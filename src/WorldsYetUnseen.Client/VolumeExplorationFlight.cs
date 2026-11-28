@@ -65,6 +65,7 @@ internal sealed partial class VolumeExploration
             return (player, false);
         }
         var revision = _published.TerrainRevision;
+        var globeMode = ProceduralGlobe.ReadMode();
         var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading);
         if (scripted)
             FlightTrace("launch", flight, revision, digest);
@@ -72,8 +73,9 @@ internal sealed partial class VolumeExploration
         {
             var buildSample = BiomeMeasurements.StartBuild();
             var globe = cave is { } geology
-                ? ProceduralGlobe.Build(Descriptor, geology.Field.SampleLandform, geology.Field.SampleMaterial, pad, null, token)
-                : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials);
+                ? ProceduralGlobe.Build(Descriptor, geology.Field.SampleLandform, geology.Field.SampleMaterial, pad, null, token,
+                    mode: globeMode)
+                : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials, globeMode);
             BiomeMeasurements.WriteBuild("globe-build", buildSample);
             return globe;
         }, token);
@@ -82,6 +84,7 @@ internal sealed partial class VolumeExploration
         var texturedOrbit = false;
         var warpReadback = renderHost.WarpReadback;
         var orbitReadback = false;
+        var orbitMeshReceipt = false;
         var skySmoke = scripted && Environment.GetEnvironmentVariable("WYU_PACKAGE_G_SMOKE") == "1" && !SkyMeasurements.Enabled;
         var recoveryAtHandoff = MeasureR09 && scripted &&
             Environment.GetEnvironmentVariable("WYU_R09_RECOVERY_AT_HANDOFF") == "1";
@@ -294,6 +297,17 @@ internal sealed partial class VolumeExploration
                 if (scripted || flight.Phase == ProceduralFlightPhase.Landed)
                     await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token,
                         pauseWhileMinimized: true).ConfigureAwait(false);
+                if (far && MeasureR09 && !orbitMeshReceipt && globeMode != ProceduralGlobe.MeshMode.Baseline)
+                {
+                    var presented = renderer.Read().LastPresentedSequence;
+                    var geometry = await globeTask.ConfigureAwait(false);
+                    if (presented != sequence || geometry.Grouped is not { } orbitRegion)
+                        throw new InvalidOperationException("R09 did not observe the exact requested grouped orbital frame.");
+                    var mode = globeMode == ProceduralGlobe.MeshMode.Horizon ? "horizon" : "grouped";
+                    Console.WriteLine(FormattableString.Invariant(
+                        $"R09 ORBIT MESH receipt mode={mode} groups={orbitRegion.Instances.Length} horizon={(orbitRegion.UsesOrbitalHorizon ? 1 : 0)} textured={(geometry.Textured ? 1 : 0)} sequence={presented} epoch={checked(terrain.View.RendererEpoch + 1)}"));
+                    orbitMeshReceipt = true;
+                }
                 var orbitReceipt = orbitSubmit != 0 ? Stopwatch.GetTimestamp() : 0;
                 if (far && !orbitPressurePrepared && MeasureR09 && renderHost.TexturePressure is not null &&
                     R09IndependentTexturePressure.OrbitRequested)

@@ -127,20 +127,29 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal Task FarAsync(ProceduralGlobe.Geometry globe, Guid world, VolumePublicationInfo near, CancellationToken token) =>
         StartAsync(owner =>
         {
+            if (SkyMeasurements.Enabled)
+                SkyMeasurements.Write(new { kind = "orbit-mesh-mode", mode = globe.Mode.ToString(),
+                    groups = globe.Grouped?.Instances.Length ?? 2,
+                    horizon = globe.Grouped?.UsesOrbitalHorizon ?? false, textured = globe.Textured,
+                    terrainRevision = near.TerrainRevision, rendererEpoch = checked(near.View.RendererEpoch + 1) });
+
             if (TexturePressure is { } pressure && OrbitMaterials is null)
             {
                 if (globe.Textured)
                     throw new InvalidOperationException("R09 Far Horizon copy pressure requires its original untextured geometry.");
                 var farView = new VolumeViewIdentity(checked(near.View.RendererEpoch + 1), 1, PlanetLocalFrame.Create(default));
-                return pressure.AttachFar(window, owner, globe.Meshes, Device,
+                return pressure.AttachFar(window, owner, globe, Device,
                     new(world, farView, near.TerrainRevision, 1), timing.Shutdown);
             }
             if (!globe.Textured || OrbitMaterials is not { } materials)
             {
                 if (TexturePressure is not null)
                     throw new InvalidOperationException("R09 Orbit Combined requires the textured production globe.");
-                return D3D12Renderer.CreateWithSessionMeshes(window, owner, globe.Meshes, Device,
-                    timing.Shutdown, timing.Shutdown);
+                return globe.Grouped is { } grouped
+                    ? D3D12Renderer.CreateWithSessionFixedOrbitalRegion(window, owner, grouped, Device,
+                        timing.Shutdown, timing.Shutdown)
+                    : D3D12Renderer.CreateWithSessionMeshes(window, owner, globe.Meshes, Device,
+                        timing.Shutdown, timing.Shutdown);
             }
 
             var view = new VolumeViewIdentity(checked(near.View.RendererEpoch + 1), 1, PlanetLocalFrame.Create(default));
@@ -149,7 +158,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
             _materialStream = stream;
             _orbitalMaterialCut = true;
             QueueMaterialCut(materials, stream, cut);
-            var region = new RenderMeshRegion([globe.Meshes.First, globe.Meshes.Second]);
+            var region = globe.Grouped ?? new RenderMeshRegion([globe.Meshes.First, globe.Meshes.Second]);
             var renderer = D3D12Renderer.CreateWithSessionTexturedMeshes(window, owner, region, Device, stream, cut,
                 timing.Shutdown, timing.Shutdown);
             TexturePressure?.AttachOrbit(renderer, stream, materials, cut);
@@ -251,15 +260,31 @@ internal static class ProceduralGlobe
     // Directions and topology depend only on the fixed globe LOD.
     internal static void Prepare() => _ = Plan.Value;
 
-    internal sealed record Geometry(RenderMeshPair Meshes, bool Textured);
+    internal enum MeshMode { Baseline, Grouped, Horizon }
+    private static readonly Lazy<bool> ClosedTopology = new(() => HasClosedTopology(Plan.Value));
+
+    internal sealed record Geometry(Lazy<RenderMeshPair> Legacy, bool Textured, RenderMeshRegion? Grouped, MeshMode Mode)
+    {
+        // Only the legacy path and existing CPU readback oracle need the two-half representation.
+        internal RenderMeshPair Meshes => Legacy.Value;
+    }
+
+    internal static MeshMode ReadMode() =>
+        Environment.GetEnvironmentVariable("WYU_ORBIT_MESHES") switch
+        {
+            null or "" or "baseline" => MeshMode.Baseline,
+            "grouped" => MeshMode.Grouped,
+            "horizon" => MeshMode.Horizon,
+            _ => throw new InvalidOperationException("WYU_ORBIT_MESHES must be baseline, grouped or horizon.")
+        };
 
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false) =>
-        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured);
+        bool textured = false, MeshMode mode = MeshMode.Baseline) =>
+        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
 
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
         Func<LatticeCoordinate, ushort> material, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false)
+        bool textured = false, MeshMode mode = MeshMode.Baseline)
     {
         var plan = Plan.Value;
         var samples = new GlobeSample[plan.Directions.Length];
@@ -276,11 +301,129 @@ internal static class ProceduralGlobe
         });
 
         token.ThrowIfCancellationRequested();
+        if (mode == MeshMode.Baseline)
+        {
+            var pair = BuildLegacy(plan, samples, pad, textured, out var mapped);
+            return new(new Lazy<RenderMeshPair>(() => pair), mapped, null, mode);
+        }
+
+        var enableHorizon = mode == MeshMode.Horizon && ClosedTopology.Value && HasPositiveRadius(plan, samples);
+        var region = BuildGrouped(plan, samples, pad, textured, enableHorizon, token);
+        return new(new Lazy<RenderMeshPair>(() => BuildLegacy(plan, samples, pad, textured, out _)),
+            textured, region, mode);
+    }
+
+    private static bool HasPositiveRadius(SamplingPlan plan, ReadOnlySpan<GlobeSample> samples)
+    {
+        for (var index = 0; index < samples.Length; index++)
+        {
+            var direction = plan.Directions[index];
+            var position = samples[index].Position;
+            var distance = direction.X * position.X + direction.Y * position.Y + direction.Z * position.Z;
+            if (!double.IsFinite(distance) || distance <= 0)
+                return false;
+        }
+
+        return true;
+    }
+
+    private static RenderMeshPair BuildLegacy(SamplingPlan plan, GlobeSample[] samples, PlanetVector pad, bool textured,
+        out bool mapped)
+    {
         var first = BuildHalf(plan.First, samples, pad, marker: false, textured, out var texturedFirst);
         var second = BuildHalf(plan.Second, samples, pad, marker: true, textured, out var texturedSecond);
-        return texturedFirst is not null && texturedSecond is not null
-            ? new(new(new(texturedFirst, Vector3.Zero), new(texturedSecond, Vector3.Zero)), true)
-            : new(new(new(first, Vector3.Zero), new(second, Vector3.Zero)), false);
+        mapped = texturedFirst is not null && texturedSecond is not null;
+        return mapped
+            ? new(new(texturedFirst!, Vector3.Zero), new(texturedSecond!, Vector3.Zero))
+            : new(new(first, Vector3.Zero), new(second, Vector3.Zero));
+    }
+
+    private static RenderMeshRegion BuildGrouped(SamplingPlan plan, GlobeSample[] samples, PlanetVector pad,
+        bool textured, bool enableHorizon, CancellationToken token)
+    {
+        const int intervals = PlanetCoordinates.IntervalsPerPatch;
+        const int positionCount = (intervals + 1) * (intervals + 1);
+        const int indexCount = intervals * intervals * 6;
+        var tiles = new RenderMeshInstance[RenderMeshRegion.FixedOrbitalTileCount];
+        var tileIndex = 0;
+        var vertices = new Vector3[positionCount];
+        var indices = new uint[indexCount];
+        var colors = new uint[positionCount];
+        var canonical = textured ? new PlanetVector[positionCount] : [];
+        var materials = textured ? new ushort[positionCount] : [];
+        BuildHalfGroups(plan.First);
+        BuildHalfGroups(plan.Second);
+
+        var markerVertices = new Vector3[4];
+        var markerIndices = new uint[6];
+        var markerColors = new uint[4];
+        AddMarker(markerVertices, markerIndices, markerColors, pad, 0);
+        var markerCanonical = textured ? Array.ConvertAll(markerVertices, p => new PlanetVector(p.X, p.Y, p.Z)) : [];
+        var markerMaterials = textured ? new ushort[4] : [];
+        Array.Fill(markerMaterials, OrbitTerrainMaterials.OrbitalMarkerMaterial);
+        var marker = BuildInstance(markerVertices, markerIndices, markerColors, markerCanonical, markerMaterials);
+        return RenderMeshRegion.CreateFixedOrbital(tiles, marker, enableHorizon);
+
+        void BuildHalfGroups(HalfPlan half)
+        {
+            for (var patch = 0; patch < half.SampleIndices.Length / positionCount; patch++)
+            {
+                token.ThrowIfCancellationRequested();
+                var firstVertex = patch * positionCount;
+                for (var vertex = 0; vertex < positionCount; vertex++)
+                {
+                    var sample = samples[half.SampleIndices[firstVertex + vertex]];
+                    vertices[vertex] = Float(sample.Position);
+                    colors[vertex] = sample.Color;
+                    if (textured)
+                    {
+                        canonical[vertex] = sample.Position;
+                        materials[vertex] = sample.Material;
+                    }
+                }
+
+                for (var index = 0; index < indexCount; index++)
+                    indices[index] = checked(half.Indices[patch * indexCount + index] - (uint)firstVertex);
+
+                tiles[tileIndex++] = BuildInstance(vertices, indices, colors, canonical, materials);
+            }
+        }
+
+        RenderMeshInstance BuildInstance(Vector3[] positions, uint[] triangles, uint[] vertexColors,
+            PlanetVector[] points, ushort[] materialIds)
+        {
+            var mesh = RenderMesh.Create(positions, triangles, vertexColors);
+            if (textured)
+            {
+                if (!D3D12Renderer.TryBuildOrbitalTerrainMesh(mesh, points, materialIds, out var mapped))
+                    throw new InvalidOperationException("A grouped orbital tile exceeded its textured vertex budget.");
+                mesh = mapped;
+            }
+
+            return new RenderMeshInstance(mesh, Vector3.Zero);
+        }
+    }
+
+    private static bool HasClosedTopology(SamplingPlan plan)
+    {
+        var edges = new HashSet<(int From, int To)>();
+        return AddHalf(plan.First) && AddHalf(plan.Second) && edges.Count == 0;
+
+        bool AddHalf(HalfPlan half)
+        {
+            for (var index = 0; index < half.Indices.Length; index += 3)
+            {
+                var a = half.SampleIndices[half.Indices[index]];
+                var b = half.SampleIndices[half.Indices[index + 1]];
+                var c = half.SampleIndices[half.Indices[index + 2]];
+                if (a == b || b == c || c == a || !AddEdge(a, b) || !AddEdge(b, c) || !AddEdge(c, a))
+                    return false;
+            }
+
+            return true;
+        }
+
+        bool AddEdge(int from, int to) => edges.Remove((to, from)) || edges.Add((from, to));
     }
 
     internal static GlobeSample Sample(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,

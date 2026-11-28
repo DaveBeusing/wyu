@@ -60,12 +60,15 @@ internal sealed class R09IndependentTexturePressure
         _renderer = renderer;
     }
 
-    internal D3D12Renderer AttachFar(WindowsHostModule window, IRuntimeOwnership owner, RenderMeshPair meshes,
+    internal D3D12Renderer AttachFar(WindowsHostModule window, IRuntimeOwnership owner, ProceduralGlobe.Geometry globe,
         D3D12DeviceSession device, D3D12TextureView view, TimeSpan timeout)
     {
         var stream = CreateStream();
-        var renderer = D3D12Renderer.CreateWithSessionMeshesForTextureCopyQualification(window, owner, meshes, device,
-            stream, view, timeout, timeout);
+        var renderer = globe.Grouped is { } region
+            ? D3D12Renderer.CreateWithSessionFixedOrbitalRegionForTextureCopyQualification(window, owner, region, device,
+                stream, view, timeout, timeout)
+            : D3D12Renderer.CreateWithSessionMeshesForTextureCopyQualification(window, owner, globe.Meshes, device,
+                stream, view, timeout, timeout);
         _stream = stream;
         _renderer = renderer;
         FarView = view;

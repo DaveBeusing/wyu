@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedManifestSha256,
     [ValidateRange(1,50)][int]$Samples = 5,
     [ValidateSet('hardware','warp')][string]$Adapter = 'hardware',
+    [ValidateSet('baseline','grouped','horizon')][string]$OrbitMeshes = 'baseline',
     [ValidateSet('Normal','Retry')][string[]]$Cohort = @('Normal','Retry'),
     [ValidateSet('Overlap','AtHandoff')][string]$RecoveryMode = 'Overlap',
     [switch]$TwilightPressure,
@@ -64,6 +65,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
         'WYU_R09_TEST_FORCE_RECOVERY_MESH_REBUILD',
         'WYU_R09_TWILIGHT_PRESSURE','WYU_R09_INDEPENDENT_TEXTURE_COPY','WYU_PACKAGE_G_MEASURE','WYU_SKY_MEASURE_SMOKE','WYU_SKY_MEASURE_PHASES',
         'WYU_SKY_DIAGNOSTICS','WYU_ORBIT_DEMO_SMOKE','WYU_ORBIT_PBR','WYU_ORBIT_BOULDER','WYU_ORBIT_PBR_MEASURE','WYU_DAWN_SMOKE',
+        'WYU_ORBIT_MESHES',
         'WYU_HOST_RETRY_SMOKE','WYU_WP13_MEASURE','WYU_PACKAGE_G','WYU_PACKAGE_G_SMOKE',
         'WYU_WP16','WYU_WP16_SMOKE','WYU_WP15','WYU_WP15_PROBE','WYU_WP15_FLIP','WYU_PACKAGE_E',
         'WYU_PACKAGE_E_MEASURE','WYU_PACKAGE_E_WALK','WYU_PACKAGE_E_TIMESTAMP_PAIRS',
@@ -75,6 +77,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
         [void]$start.Environment.Remove($name)
     }
     $start.Environment['WYU_R09_LATENCY'] = '1'
+    $start.Environment['WYU_ORBIT_MESHES'] = $OrbitMeshes.ToLowerInvariant()
     if ($TwilightPressure) {
         $start.Environment['WYU_R09_TWILIGHT_PRESSURE'] = $PressureComposition
         $start.Environment['GROUNDWORK_TWILIGHT_PREVIEW'] = '1'
@@ -970,6 +973,8 @@ try {
         Schema = 'wyu-r09-installed-flight-v11'; UTC = [DateTime]::UtcNow.ToString('o')
         OS = [Environment]::OSVersion.VersionString; LogicalProcessors = [Environment]::ProcessorCount
         Adapter = $Adapter; Cohorts = $Cohort; SamplesPerCohort = $Samples; WarmupsPerCohort = 1
+        OrbitMeshes = $OrbitMeshes.ToLowerInvariant()
+        OrbitMeshEvidence = if ($OrbitMeshes -ne 'baseline') { 'Exact first orbital renderer Present receipt in each child log' }
         TwilightPressure = [bool]$TwilightPressure
         PressureComposition = if ($TwilightPressure) { $PressureComposition }
         IndependentGpuCopyPressure = [bool]$IndependentTextureCopy
@@ -1011,6 +1016,16 @@ try {
             $errors = Join-Path $out "$label.stderr"
             Invoke-Measurement $exe $slot $mode $log $errors
             $lines = @(Get-Content -LiteralPath $log)
+            if ($OrbitMeshes -ne 'baseline') {
+                $expectedHorizon = if ($OrbitMeshes -eq 'horizon') { '1' } else { '0' }
+                $expectedTextured = if ($TwilightPressure -and $PressureComposition -eq 'orbit-combined') { '1' } else { '0' }
+                $pattern = '^R09 ORBIT MESH receipt mode={0} groups=97 horizon={1} textured={2} sequence=[1-9][0-9]* epoch=[1-9][0-9]*$' -f
+                    $OrbitMeshes.ToLowerInvariant(), $expectedHorizon, $expectedTextured
+                $receipts = @($lines -cmatch '^R09 ORBIT MESH receipt ')
+                if ($receipts.Count -ne 1 -or $receipts[0] -cnotmatch $pattern) {
+                    throw "The installed orbital renderer did not present the requested $OrbitMeshes mesh mode. See $log."
+                }
+            }
             $finalReport = $lines -cmatch '^D3D12 live-object report:' | Select-Object -Last 1
             $retainedSuffix = if ($TwilightPressure) { '; retained preview objects=0' } else { '' }
             $settledPattern = 'errors=0, corruption=0, discarded=0, HRESULT=0x00000000, live child objects=0, retained session queue=False' + $retainedSuffix + '\.$'
