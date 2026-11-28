@@ -125,6 +125,16 @@ jobs:
       - name: Verify Orbit material readiness without a GPU
         run: ./eng/Test-OrbitMaterialReadiness.ps1
 
+      - name: Verify embedded cooked prop assets without a GPU
+        run: |
+          $client = 'artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'
+          foreach ($mode in 'cooked', 'legacy') {
+            $env:WYU_STATIC_PROP_ASSETS = $mode
+            $env:WYU_STATIC_PROP_ASSETS_TRACE = '1'
+            dotnet $client --cooked-static-asset-proof
+            if ($LASTEXITCODE -ne 0) { throw "Cooked prop verification failed in $mode mode." }
+          }
+
       - name: Verify buffered sky measurement events without a GPU
         run: ./eng/Test-SkyMeasurementBuffer.ps1
 

@@ -14,6 +14,9 @@ internal sealed class ConstructionVisuals
     private const int SolidModelCount = 4;
     private const int ConstructionCellLayer = 6;
     private static readonly PropCellKey PreviewCell = new(0, 0, ConstructionCellLayer + 1);
+    private static readonly Lazy<RenderMesh> LegacyBlockTemplate = new(CreateLegacyBlockTemplate);
+    private static readonly Lazy<RenderMesh> BlockTemplate = new(() => CookedStaticAsset.WithLegacyFallback("ConstructionBlock",
+        LoadCookedBlockTemplate, LegacyBlockTemplate));
 
     private D3D12PropCells? _stream;
     private ReferenceProps? _props;
@@ -175,35 +178,56 @@ internal sealed class ConstructionVisuals
         return false;
     }
 
-    private static RenderMesh BuildMesh(Vector3 h)
+    internal static RenderMesh BuildMesh(Vector3 extent) =>
+        ColorBlockTemplate((CookedStaticAsset.UseLegacy ? LegacyBlockTemplate : BlockTemplate).Value, extent);
+
+    internal static RenderMesh LoadCookedBlockTemplate()
     {
-        Vector3[] corners =
-        [
-            new(-h.X, -h.Y, -h.Z), new(h.X, -h.Y, -h.Z), new(-h.X, h.Y, -h.Z), new(h.X, h.Y, -h.Z),
-            new(-h.X, -h.Y, h.Z), new(h.X, -h.Y, h.Z), new(-h.X, h.Y, h.Z), new(h.X, h.Y, h.Z)
-        ];
-        ReadOnlySpan<int> faceCorners = [0, 2, 3, 1, 4, 5, 7, 6, 0, 4, 6, 2, 1, 3, 7, 5, 0, 1, 5, 4, 2, 6, 7, 3];
+        var template = CookedStaticAsset.LoadProp("ConstructionBlock", 12, 0.217f).Mesh;
+        if (template.Positions.Length != 24 || template.Indices.Length != 36)
+            throw new InvalidDataException("The construction block requires six ordered quad faces.");
+        foreach (var position in template.Positions)
+        {
+            if (Vector3.Abs(position) != new Vector3(0.125f))
+                throw new InvalidDataException("The construction mesh must match the centered 25 cm block.");
+        }
+        return template;
+    }
+
+    internal static RenderMesh ColorBlockTemplate(RenderMesh template, Vector3 extent)
+    {
         ReadOnlySpan<uint> faceColors = [0xffa89d90, 0xffc0b7af, 0xffb0a697, 0xffc6bcb0, 0xff82796d, 0xffdcd3c8];
         var positions = new Vector3[24];
         var colors = new uint[24];
-        var indices = new uint[36];
-        for (var face = 0; face < 6; face++)
+        Vector3 scale = extent * 8;
+        for (int index = 0; index < positions.Length; index++)
         {
-            var vertex = face * 4;
-            for (var corner = 0; corner < 4; corner++)
-            {
-                positions[vertex + corner] = corners[faceCorners[vertex + corner]];
-                colors[vertex + corner] = faceColors[face];
-            }
-            var offset = face * 6;
-            var v = (uint)vertex;
-            indices[offset] = v;
-            indices[offset + 1] = v + 1;
-            indices[offset + 2] = v + 2;
-            indices[offset + 3] = v;
-            indices[offset + 4] = v + 2;
-            indices[offset + 5] = v + 3;
+            positions[index] = template.Positions[index] * scale;
+            colors[index] = faceColors[index / 4];
         }
-        return RenderMesh.Create(positions, indices, colors);
+        return RenderMesh.Create(positions, template.Indices, colors);
+    }
+
+    internal static RenderMesh CreateLegacyBlockTemplate()
+    {
+        const float h = 0.125f;
+        ReadOnlySpan<Vector3> corners =
+        [
+            new(-h, -h, -h), new(h, -h, -h), new(-h, h, -h), new(h, h, -h),
+            new(-h, -h, h), new(h, -h, h), new(-h, h, h), new(h, h, h),
+        ];
+        ReadOnlySpan<int> faceCorners = [0, 2, 3, 1, 4, 5, 7, 6, 0, 4, 6, 2, 1, 3, 7, 5, 0, 1, 5, 4, 2, 6, 7, 3];
+        var positions = new Vector3[24];
+        var indices = new uint[36];
+        for (int face = 0; face < 6; face++)
+        {
+            uint vertex = (uint)(face * 4);
+            for (int corner = 0; corner < 4; corner++)
+                positions[vertex + corner] = corners[faceCorners[(int)vertex + corner]];
+            uint[] winding = [vertex, vertex + 1, vertex + 2, vertex, vertex + 2, vertex + 3];
+            winding.CopyTo(indices, face * 6);
+        }
+        CookedStaticAsset.Trace("legacy", "ConstructionBlock", 12);
+        return RenderMesh.Create(positions, indices);
     }
 }

@@ -7,6 +7,9 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        if (args is ["--cooked-static-asset-proof"])
+            return CookedStaticAssetVerification.Run();
+
         string? previewData = null;
         if (args is ["--twilight-preview", ..])
         {
