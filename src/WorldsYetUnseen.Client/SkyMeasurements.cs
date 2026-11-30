@@ -40,6 +40,9 @@ internal sealed partial class SkyMeasurements
     private readonly RouteReceipt[]? _routeReceipts = RouteGpuEnabled ? new RouteReceipt[RouteCapacity] : null;
     private int _routeCount;
     private int _routeDuplicates;
+    private const int RouteDuplicateCapacity = 1024;
+    private readonly RouteDuplicate[]? _routeDuplicateReceipts = RouteGpuEnabled ? new RouteDuplicate[RouteDuplicateCapacity] : null;
+    private int _routeDuplicatesExported;
 
     internal static void RegisterRoute(D3D12Renderer renderer, ulong sequence, string phase, ulong tick,
         in VolumeCamera camera, RenderScene? scene, bool far, bool scripted)
@@ -83,7 +86,11 @@ internal sealed partial class SkyMeasurements
                 if (receipt.Sequence > sequence) { last = middle - 1; continue; }
                 if (gpu ? receipt.HasGpu : receipt.HasRecord)
                 {
-                    _routeDuplicates++;
+                    if (_routeDuplicates == RouteDuplicateCapacity)
+                        throw new InvalidOperationException("Route duplicate receipt capacity exhausted; evidence is incomplete.");
+                    _routeDuplicateReceipts![_routeDuplicates++] = new(sequence, fence, gpu,
+                        Stopwatch.GetTimestamp(), a, b, allocated, hasSky, receipt.Phase, receipt.Tick, receipt.Identity,
+                        gpu ? receipt.GpuFence : receipt.RecordFence, gpu ? receipt.GpuQpc : receipt.RecordQpc);
                     return;
                 }
                 if (gpu)
@@ -114,11 +121,15 @@ internal sealed partial class SkyMeasurements
         if (_routeReceipts is null)
             return;
         RouteReceipt[] snapshot;
+        RouteDuplicate[] duplicateSnapshot;
         int duplicates;
         lock (_routeGate)
         {
             snapshot = _routeReceipts.AsSpan(0, _routeCount).ToArray();
             duplicates = _routeDuplicates;
+            duplicateSnapshot = _routeDuplicateReceipts!.AsSpan(_routeDuplicatesExported,
+                _routeDuplicates - _routeDuplicatesExported).ToArray();
+            _routeDuplicatesExported = _routeDuplicates;
             for (int i = 0; i < _routeCount; i++)
             {
                 ref var receipt = ref _routeReceipts[i];
@@ -146,6 +157,19 @@ internal sealed partial class SkyMeasurements
                     fence = receipt.GpuFence, observedQpc = receipt.GpuQpc,
                     frameMicroseconds = receipt.FrameMicroseconds, skyMicroseconds = receipt.SkyMicroseconds, hasSky = receipt.HasSky });
         }
+        // Preserve repeated callbacks verbatim beside the first receipt. A new
+        // fence may be a real redraw; the payload makes that distinction testable.
+        foreach (var receipt in duplicateSnapshot)
+            Write(new { kind = "route-duplicate", owner = _owner, sequence = receipt.Sequence,
+                phase = receipt.Phase, tick = receipt.Tick, identity = receipt.Identity,
+                callback = receipt.Gpu ? "route-gpu" : "route-record", fence = receipt.Fence,
+                observedQpc = receipt.Qpc, originalFence = receipt.OriginalFence, originalObservedQpc = receipt.OriginalQpc,
+                frameMicroseconds = receipt.Gpu ? (double?)receipt.A : null,
+                skyMicroseconds = receipt.Gpu ? (double?)receipt.B : null,
+                hasSky = receipt.Gpu ? (bool?)receipt.HasSky : null,
+                recordMicroseconds = receipt.Gpu ? null : (double?)receipt.A,
+                draws = receipt.Gpu ? null : (int?)receipt.B,
+                allocatedBytes = receipt.Gpu ? null : (long?)receipt.Allocated });
         var missingRecord = snapshot.Where(r => !r.HasRecord).Select(r => r.Sequence).ToArray();
         var missingGpu = snapshot.Where(r => !r.HasGpu).Select(r => r.Sequence).ToArray();
         var fenceMismatches = snapshot.Where(r => r.HasRecord && r.HasGpu && r.RecordFence != r.GpuFence)
@@ -158,6 +182,10 @@ internal sealed partial class SkyMeasurements
             status = !stopped ? "COLLECTING" : missingRecord.Length + missingGpu.Length + fenceMismatches.Length + duplicates == 0
                 ? "COMPLETE" : "INCOMPLETE" });
     }
+
+    private readonly record struct RouteDuplicate(ulong Sequence, ulong Fence, bool Gpu, long Qpc,
+        double A, double B, long Allocated, bool HasSky, string? Phase, ulong Tick, string? Identity,
+        ulong OriginalFence, long OriginalQpc);
 
     private struct RouteReceipt
     {
