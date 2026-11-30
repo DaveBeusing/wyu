@@ -381,7 +381,7 @@ internal sealed partial class VolumeExploration
                     var nearView = far ? (VolumeViewIdentity?)null : _published.View;
                     var checkTextures = renderHost.BuildsOrbitalMaterials && renderHost.TerrainTexturesEnabled;
                     await CaptureHeldOrbitAsync(heldRoute, heldFrames, heldSite, flight, renderer, epoch,
-                        far ? orbitalGroups : 0, far && orbitalHorizon, far && texturedOrbit, renderHost, nearView, checkTextures,
+                        far ? orbitalGroups : 0, far && orbitalHorizon, far && texturedOrbit, renderHost, far ? null : terrain, nearView, checkTextures,
                         far ? next => renderer.TrySubmit(heldFrame with { Sequence = next })
                             : next => renderer.TrySubmitVolumeCamera(generation, next, heldCamera), token).ConfigureAwait(false);
                     nextHeldView++;
@@ -441,9 +441,15 @@ internal sealed partial class VolumeExploration
 
     private async Task CaptureHeldOrbitAsync(OrbitRouteMeasurements measurements, int frames, string site,
         ProceduralFlight flight, D3D12Renderer renderer, ulong epoch, int groups, bool horizon, bool textured,
-        ProceduralRenderHost host, VolumeViewIdentity? nearView, bool checkTextures, Func<ulong, RenderSubmissionResult> submit,
+        ProceduralRenderHost host, VolumeStreamingCoordinator? nearTerrain, VolumeViewIdentity? nearView, bool checkTextures, Func<ulong, RenderSubmissionResult> submit,
         CancellationToken token)
     {
+        // Near camera submissions append to the existing 256-entry terrain journal.
+        // Consume settled records between batches, outside the measured QPC windows.
+        const int drainInterval = 128;
+        var preexistingRecords = nearTerrain is null ? 0 : Drain(nearTerrain);
+        var warmupRecords = 0;
+        var measuredRecords = 0;
         var sequence = 0UL;
         var replacedBefore = renderer.Read().ReplacedFrames;
         Func<bool> presented = () => renderer.Read().LastPresentedSequence >= sequence;
@@ -465,8 +471,13 @@ internal sealed partial class VolumeExploration
                 _ = await WaitHeldReceiptAsync("preparation", warmup + 1, skippedBefore).ConfigureAwait(false);
 
                 var after = renderer.ReadTextureDiagnostics();
-                if (ready && AreStableTextures(before, after) && host.MaterialsResident(renderer, nearView))
+                var readyToMeasure = ready && AreStableTextures(before, after) && host.MaterialsResident(renderer, nearView);
+                if (nearTerrain is not null && ((warmup + 1) % drainInterval == 0 || readyToMeasure))
+                    warmupRecords += Drain(nearTerrain);
+                if (readyToMeasure)
                 {
+                    if (nearTerrain is not null)
+                        RequireHeldJournalHealth(nearTerrain, warmupRecords, warmup + 1);
                     settledTextures = after;
                     Console.WriteLine(FormattableString.Invariant(
                         $"ORBIT HOLD PREPARED {Environment.ProcessId} {site} {flight.Tick} {sequence} {epoch} {warmup + 1} {OrbitTerrainMaterials.MapCount} {after.ResidentAndPendingBytes} {after.UploadedBytes}"));
@@ -489,14 +500,30 @@ internal sealed partial class VolumeExploration
             var observed = Stopwatch.GetTimestamp();
             measurements.Record(flight.Phase, flight.Tick, sequence, receipt.LastPresentedSequence, epoch,
                 groups, horizon, textured, submitted, observed, site);
+            if (nearTerrain is not null && ((index + 1) % drainInterval == 0 || index + 1 == frames))
+            {
+                measuredRecords += Drain(nearTerrain);
+                RequireHeldJournalHealth(nearTerrain, measuredRecords, index + 1);
+            }
         }
 
         if (settledTextures is { } settled &&
             (!host.MaterialsResident(renderer, nearView) || !AreStableTextures(settled, renderer.ReadTextureDiagnostics())))
             throw new InvalidOperationException($"The production texture maps changed while holding {site}.");
 
+        if (nearTerrain is not null)
+            Console.WriteLine(FormattableString.Invariant(
+                $"ORBIT HOLD JOURNAL {Environment.ProcessId} {site} {flight.Tick} {sequence} {epoch} {preexistingRecords} {warmupRecords} {measuredRecords} active"));
         Console.WriteLine(FormattableString.Invariant(
             $"ORBIT HOLD COMPLETE {Environment.ProcessId} {site} {flight.Tick} {sequence - (ulong)frames + 1} {sequence} {epoch} {frames}"));
+
+        void RequireHeldJournalHealth(VolumeStreamingCoordinator terrain, int records, int expected)
+        {
+            var stopped = terrain.Statistics.Stopped;
+            if (stopped || records != expected)
+                throw new InvalidOperationException(FormattableString.Invariant(
+                    $"Stationary {site} sequence {sequence} terrain journal recorded {records} of {expected} exact held camera events, stopped={stopped}."));
+        }
 
         async Task<RendererSnapshot> WaitHeldReceiptAsync(string stage, int sample, ulong skippedBefore)
         {
