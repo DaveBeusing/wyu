@@ -42,7 +42,7 @@ Source: "{#PayloadDirectory}\*"; DestDir: "{app}"; Flags: ignoreversion recurses
 
 #if defined(TwilightPreviewInstaller)
 [Icons]
-Name: "{userprograms}\Worlds Yet Unseen Twilight Preview (Unqualified)"; Filename: "{app}\WorldsYetUnseen.Client.exe"; Parameters: "--twilight-preview"; WorkingDir: "{app}"
+Name: "{userprograms}\Worlds Yet Unseen Twilight Preview (Unqualified)"; Filename: "{app}\WorldsYetUnseen.Client.exe"; Parameters: "--twilight-atlas-preview"; WorkingDir: "{app}"
 #elif !defined(R09Installer)
 [Icons]
 Name: "{userprograms}\Worlds Yet Unseen Alpha"; Filename: "{app}\WorldsYetUnseen.Client.exe"; WorkingDir: "{app}"
