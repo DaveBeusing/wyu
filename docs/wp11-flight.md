@@ -79,3 +79,7 @@ Pass `-LandingMarkerOnly` to take one additional probe on the first Far
 renderer and exit after it retires. The view keeps the ascent eye and aims
 inside a marker triangle. Its GPU color and depth are checked against the
 marker mesh, with the globe terrain behind it as a control on the same ray.
+
+## GPU-driven Orbit follow-up
+
+See the [GPU-driven Orbit qualification plan](gpu-driven-orbit-qualification.md) for the fixed-group reference, compute/indirect and optional meshlet comparisons, and adaptive LOD. Existing flight and collision authority and the verification evidence above remain unchanged. Track integration in #114, #121 and #115.
