@@ -336,6 +336,7 @@ internal sealed partial class VolumeExploration
         camera = PrepareCamera();
         if (camera != expected)
             throw new InvalidOperationException("The held preparation does not reproduce the production atmosphere camera.");
+        var movingCamera = Environment.GetEnvironmentVariable("WYU_SKY_MOVING_CAMERA") == "1";
         var canonicalScene = far ? ProceduralGlobe.Frame(1, camera).Scene : null;
         var canonical = new { seed = Descriptor.Seed, tick, camera.Position, camera.Forward, camera.Up,
             camera.FieldOfView, camera.NearPlane, camera.FarPlane, camera.Tint, camera.ClearColor, camera.Fog,
@@ -344,7 +345,7 @@ internal sealed partial class VolumeExploration
             composition = SkyMeasurements.Composition, orbitDemo, texturedOrbit,
             pbr = SkyMeasurements.OrbitCombined && OrbitDemoPreset.PbrEnabled,
             boulder = SkyMeasurements.OrbitCombined && OrbitDemoPreset.BoulderEnabled,
-            wp15 = ReferenceSunlight.Enabled, props = Props is not null };
+            wp15 = ReferenceSunlight.Enabled, props = Props is not null, movingCamera };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(canonical, SkyMeasurementJson);
         var identity = Convert.ToHexString(SHA256.HashData(bytes));
         var count = SkyMeasurements.Warmup + SkyMeasurements.Samples;
@@ -381,6 +382,15 @@ internal sealed partial class VolumeExploration
         var heldTextures = renderer.ReadTextureDiagnostics();
         for (var i = 0; i < count + 1; i++)
         {
+            if (movingCamera)
+            {
+                var rotation = System.Numerics.Quaternion.CreateFromAxisAngle(baseCamera.Up, 0.0005f);
+                baseCamera = baseCamera with
+                {
+                    Forward = System.Numerics.Vector3.Transform(baseCamera.Forward, rotation)
+                };
+                camera = PrepareCamera();
+            }
             var allocated = GC.GetAllocatedBytesForCurrentThread();
             var started = Stopwatch.GetTimestamp();
             var prepared = PrepareCamera();
