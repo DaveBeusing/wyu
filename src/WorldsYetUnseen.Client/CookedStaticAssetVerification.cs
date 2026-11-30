@@ -42,6 +42,10 @@ internal static class CookedStaticAssetVerification
             OrbitDemoPreset.BoulderDigest(lod) == digest && active.Indices.SequenceEqual(fixture.Mesh.Indices) &&
             active.Positions.SequenceEqual(fixture.Mesh.Positions) && active.Colors.SequenceEqual(fixture.Mesh.Colors),
             "Cooked resources changed the verified Boulder 01 geometry.");
+        var evidenceDigest = R09TwilightPressure.BoulderEvidenceDigest(lod);
+        Require(!evidenceDigest.Any(char.IsAsciiLetterLower) &&
+            evidenceDigest.Equals(digest, StringComparison.OrdinalIgnoreCase),
+            "R09 Boulder evidence must preserve the uppercase SHA-256 of the active asset.");
     }
 
     private static void VerifyTypedResources()

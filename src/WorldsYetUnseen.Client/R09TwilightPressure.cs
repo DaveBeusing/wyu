@@ -113,11 +113,14 @@ internal sealed class R09TwilightPressure
             draw.IndicesPerInstance == 0 || draw.Draws <= 0 || draw.Instances < draw.Draws)
             return false;
 
-        var digest = OrbitDemoPreset.BoulderDigest(lod);
+        var digest = BoulderEvidenceDigest(lod);
         Console.WriteLine(FormattableString.Invariant(
             $"WYU R09 BOULDER boulder_01 landed-stock-los {epoch} {sequence} {gpu.DrawFence} {gpu.PresentFence} {gpu.CompletedFence} {draw.Model} {draw.Material} {lod} {draw.IndicesPerInstance} {draw.Draws} {draw.Instances} {digest} {terrain.ResourceUses} {observedShadowMaps} maps-resident"));
         return true;
     }
+
+    // The existing R09 report and its strict reader use uppercase SHA-256.
+    internal static string BoulderEvidenceDigest(int lod) => OrbitDemoPreset.BoulderDigest(lod).ToUpperInvariant();
 
     internal static bool TryReadOrbitTerrain(in D3D12ResourceSnapshot gpu, ulong sequence, out D3D12PassObservation terrain)
     {
