@@ -16,7 +16,8 @@ param(
     [string]$InstallerOutputDirectory,
     [switch]$R09MeasurementInstaller,
     [switch]$IsolatedR09Installer,
-    [switch]$TwilightPreviewInstaller
+    [switch]$TwilightPreviewInstaller,
+    [switch]$BuildOnly
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -294,7 +295,7 @@ try {
     $env:NUGET_PACKAGES = $cache
     Push-Location $root
     try {
-        & ./scripts/Verify-Bootstrap.ps1
+        & ./scripts/Verify-Bootstrap.ps1 -BuildOnly:$BuildOnly
         $assembly = Join-Path $root 'artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'
         if (-not (Test-Path -LiteralPath $assembly -PathType Leaf)) { throw 'Missing WYU Release host assembly.' }
         Invoke-HostSmoke $assembly '--headless-smoke' 'PASS: WYU headless startup and shutdown.'

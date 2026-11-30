@@ -3,7 +3,7 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all ten packages at
-`0.1.0-dev.46165165327.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.46305595742.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 ## Twilight Preview installer
@@ -69,13 +69,13 @@ gate from the WYU repository root.
 ```powershell
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('wyu-archive-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $archive | Out-Null
-gh release download archive-groundwork-0.1.0-dev.46165165327.1-immutable-complete `
+gh release download archive-groundwork-0.1.0-dev.46305595742.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
 ./eng/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
-  -ExpectedManifestSha256 599AA11759FC506A2A2AC5346B10F206832279F58FDA8518B53B89AAC2415AE6 `
-  -ExpectedSourceCommit cfeb7a9474318ef404d4cc2e6852ea248a8c9ae6 `
-  -ExpectedVersion 0.1.0-dev.46165165327.1
+  -ExpectedManifestSha256 BFA2218E5C99CCDE4602A13E9CE543FC7535EE6E584729AC144864DE108CD535 `
+  -ExpectedSourceCommit 1ba7d06489bf2f718f02fa631e98bbd9888b25f5 `
+  -ExpectedVersion 0.1.0-dev.46305595742.1
 ```
 
 The gate checks package provenance, stages a temporary external NuGet feed,
