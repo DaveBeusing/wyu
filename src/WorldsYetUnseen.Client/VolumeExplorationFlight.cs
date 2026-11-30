@@ -444,11 +444,39 @@ internal sealed partial class VolumeExploration
         ProceduralRenderHost host, VolumeViewIdentity? nearView, bool checkTextures, Func<ulong, RenderSubmissionResult> submit,
         CancellationToken token)
     {
-        if (checkTextures && !host.MaterialsResident(renderer, nearView))
-            throw new InvalidOperationException($"The production texture maps were not resident at {site}.");
-
         var sequence = 0UL;
         Func<bool> presented = () => renderer.Read().LastPresentedSequence >= sequence;
+        D3D12TextureDiagnostics? settledTextures = null;
+        if (checkTextures)
+        {
+            // The first near landing frame may retain coarse mips. Give the
+            // existing production retry loop a bounded confirmation Present at
+            // this same camera and tick before entering the timed window.
+            for (var warmup = 0; warmup < OrbitTerrainMaterials.MaximumPreparationFrames; warmup++)
+            {
+                token.ThrowIfCancellationRequested();
+                var ready = host.MaterialsResident(renderer, nearView);
+                var before = renderer.ReadTextureDiagnostics();
+                sequence = ++_sequence;
+                host.RetryMaterials(renderer, sequence);
+                RequireFrame(submit(sequence));
+                await WaitAsync(renderer, presented, token, pauseWhileMinimized: true).ConfigureAwait(false);
+                _ = ReadHeldReceipt();
+
+                var after = renderer.ReadTextureDiagnostics();
+                if (ready && AreStableTextures(before, after) && host.MaterialsResident(renderer, nearView))
+                {
+                    settledTextures = after;
+                    Console.WriteLine(FormattableString.Invariant(
+                        $"ORBIT HOLD PREPARED {Environment.ProcessId} {site} {flight.Tick} {sequence} {epoch} {warmup + 1} {OrbitTerrainMaterials.MapCount} {after.ResidentAndPendingBytes} {after.UploadedBytes}"));
+                    break;
+                }
+            }
+
+            if (settledTextures is null)
+                throw new InvalidOperationException($"The production texture maps did not settle at {site} before the stationary sample.");
+        }
+
         for (var index = 0; index < frames; index++)
         {
             token.ThrowIfCancellationRequested();
@@ -457,15 +485,26 @@ internal sealed partial class VolumeExploration
             RequireFrame(submit(sequence));
             await WaitAsync(renderer, presented, token, pauseWhileMinimized: true).ConfigureAwait(false);
             var observed = Stopwatch.GetTimestamp();
-            var receipt = renderer.Read();
-            if (receipt.AppliedWidth != 1920 || receipt.AppliedHeight != 1080)
-                throw new InvalidOperationException($"The stationary {site} sample requires native 1920x1080 rendering.");
+            var receipt = ReadHeldReceipt();
             measurements.Record(flight.Phase, flight.Tick, sequence, receipt.LastPresentedSequence, epoch,
                 groups, horizon, textured, submitted, observed, site);
         }
 
-        if (checkTextures && !host.MaterialsResident(renderer, nearView))
+        if (settledTextures is { } settled &&
+            (!host.MaterialsResident(renderer, nearView) || !AreStableTextures(settled, renderer.ReadTextureDiagnostics())))
             throw new InvalidOperationException($"The production texture maps changed while holding {site}.");
+
+        RendererSnapshot ReadHeldReceipt()
+        {
+            var receipt = renderer.Read();
+            if (receipt.AppliedWidth != 1920 || receipt.AppliedHeight != 1080 || receipt.LastPresentedSequence != sequence)
+                throw new InvalidOperationException($"The stationary {site} sample requires an exact native 1920x1080 Present.");
+            return receipt;
+        }
+
+        static bool AreStableTextures(D3D12TextureDiagnostics before, D3D12TextureDiagnostics after) =>
+            before is { StagingBytes: 0, ResidentAndPendingBytes: > 0, UploadedBytes: > 0 } && after.StagingBytes == 0 &&
+            before.ResidentAndPendingBytes == after.ResidentAndPendingBytes && before.UploadedBytes == after.UploadedBytes;
     }
 
     private sealed record FlightReturnReadback(Wp11WarpReadback Readback, int Tick, string Digest, PlanetVector Pad);
