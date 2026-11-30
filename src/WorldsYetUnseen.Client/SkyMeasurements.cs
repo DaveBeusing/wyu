@@ -32,6 +32,170 @@ internal sealed partial class SkyMeasurements
         Environment.GetEnvironmentVariable("WYU_SKY_GPU_PASS_BREAKDOWN") == "1";
     private bool _lookupPrototype;
     private bool _lookupResourceReuse;
+    private const int RouteCapacity = 8192;
+    internal static bool RouteGpuEnabled { get; } = Enabled &&
+        Environment.GetEnvironmentVariable("WYU_SKY_ROUTE_GPU") == "1";
+    private static readonly JsonSerializerOptions RouteJson = new() { IncludeFields = true };
+    private readonly Lock _routeGate = new();
+    private readonly RouteReceipt[]? _routeReceipts = RouteGpuEnabled ? new RouteReceipt[RouteCapacity] : null;
+    private int _routeCount;
+    private int _routeDuplicates;
+    private const int RouteDuplicateCapacity = 1024;
+    private readonly RouteDuplicate[]? _routeDuplicateReceipts = RouteGpuEnabled ? new RouteDuplicate[RouteDuplicateCapacity] : null;
+    private int _routeDuplicatesExported;
+
+    internal static void RegisterRoute(D3D12Renderer renderer, ulong sequence, string phase, ulong tick,
+        in VolumeCamera camera, RenderScene? scene, bool far, bool scripted)
+    {
+        if (!RouteGpuEnabled)
+            return;
+        if (!scripted)
+            throw new InvalidOperationException("Route GPU evidence requires the scripted serial flight.");
+        var observer = Owners.GetValue(renderer, _ => throw Mismatch());
+        // Hash the unmasked production camera, so sky on/off have the same input
+        // identity. Explicit fields avoid serializing any mutable renderer state.
+        var canonical = new { tick, far, camera.View, camera.Position, camera.Forward, camera.Up,
+            camera.FieldOfView, camera.NearPlane, camera.FarPlane, camera.Tint, camera.ClearColor,
+            camera.Fog, camera.Sunlight, camera.Sky, camera.TerrainShadows, scene };
+        var identity = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonical, RouteJson)));
+        lock (observer._routeGate)
+        {
+            if (observer._routeCount == RouteCapacity ||
+                observer._routeCount > 0 && observer._routeReceipts![observer._routeCount - 1].Sequence >= sequence)
+                throw new InvalidOperationException("Route GPU sequence capacity/order violated; evidence is incomplete.");
+            observer._routeReceipts![observer._routeCount++] = new()
+            {
+                Sequence = sequence, Phase = phase, Tick = tick, Far = far, Identity = identity,
+                RegisteredQpc = Stopwatch.GetTimestamp(),
+            };
+        }
+    }
+
+    private void ObserveRoute(ulong sequence, ulong fence, bool gpu, double a, double b, long allocated, bool hasSky)
+    {
+        if (_routeReceipts is null)
+            return;
+        lock (_routeGate)
+        {
+            int first = 0, last = _routeCount - 1;
+            while (first <= last)
+            {
+                int middle = first + (last - first) / 2;
+                ref var receipt = ref _routeReceipts[middle];
+                if (receipt.Sequence < sequence) { first = middle + 1; continue; }
+                if (receipt.Sequence > sequence) { last = middle - 1; continue; }
+                if (gpu ? receipt.HasGpu : receipt.HasRecord)
+                {
+                    if (_routeDuplicates == RouteDuplicateCapacity)
+                        throw new InvalidOperationException("Route duplicate receipt capacity exhausted; evidence is incomplete.");
+                    _routeDuplicateReceipts![_routeDuplicates++] = new(sequence, fence, gpu,
+                        Stopwatch.GetTimestamp(), a, b, allocated, hasSky, receipt.Phase, receipt.Tick, receipt.Identity,
+                        gpu ? receipt.GpuFence : receipt.RecordFence, gpu ? receipt.GpuQpc : receipt.RecordQpc);
+                    return;
+                }
+                if (gpu)
+                {
+                    receipt.HasGpu = true;
+                    receipt.GpuFence = fence;
+                    receipt.GpuQpc = Stopwatch.GetTimestamp();
+                    receipt.FrameMicroseconds = a;
+                    receipt.SkyMicroseconds = b;
+                    receipt.HasSky = hasSky;
+                }
+                else
+                {
+                    receipt.HasRecord = true;
+                    receipt.RecordFence = fence;
+                    receipt.RecordQpc = Stopwatch.GetTimestamp();
+                    receipt.RecordMicroseconds = a;
+                    receipt.Draws = (int)b;
+                    receipt.AllocatedBytes = allocated;
+                }
+                return;
+            }
+        }
+    }
+
+    private void FlushRouteEvidence()
+    {
+        if (_routeReceipts is null)
+            return;
+        RouteReceipt[] snapshot;
+        RouteDuplicate[] duplicateSnapshot;
+        int duplicates;
+        lock (_routeGate)
+        {
+            snapshot = _routeReceipts.AsSpan(0, _routeCount).ToArray();
+            duplicates = _routeDuplicates;
+            duplicateSnapshot = _routeDuplicateReceipts!.AsSpan(_routeDuplicatesExported,
+                _routeDuplicates - _routeDuplicatesExported).ToArray();
+            _routeDuplicatesExported = _routeDuplicates;
+            for (int i = 0; i < _routeCount; i++)
+            {
+                ref var receipt = ref _routeReceipts[i];
+                receipt.RegisteredExported = true;
+                receipt.RecordExported |= receipt.HasRecord;
+                receipt.GpuExported |= receipt.HasGpu;
+            }
+        }
+        // The native hooks only mutate bounded storage. Serialize this snapshot
+        // outside their lock and only at existing evidence-flush boundaries.
+        foreach (var receipt in snapshot)
+        {
+            if (!receipt.RegisteredExported)
+                Write(new { kind = "route-frame", owner = _owner, sequence = receipt.Sequence,
+                    phase = receipt.Phase, tick = receipt.Tick, far = receipt.Far, identity = receipt.Identity,
+                    registeredQpc = receipt.RegisteredQpc });
+            if (receipt.HasRecord && !receipt.RecordExported)
+                Write(new { kind = "route-record", owner = _owner, sequence = receipt.Sequence,
+                    phase = receipt.Phase, tick = receipt.Tick, identity = receipt.Identity,
+                    fence = receipt.RecordFence, observedQpc = receipt.RecordQpc,
+                    recordMicroseconds = receipt.RecordMicroseconds, allocatedBytes = receipt.AllocatedBytes, draws = receipt.Draws });
+            if (receipt.HasGpu && !receipt.GpuExported)
+                Write(new { kind = "route-gpu", owner = _owner, sequence = receipt.Sequence,
+                    phase = receipt.Phase, tick = receipt.Tick, identity = receipt.Identity,
+                    fence = receipt.GpuFence, observedQpc = receipt.GpuQpc,
+                    frameMicroseconds = receipt.FrameMicroseconds, skyMicroseconds = receipt.SkyMicroseconds, hasSky = receipt.HasSky });
+        }
+        // Preserve repeated callbacks verbatim beside the first receipt. A new
+        // fence may be a real redraw; the payload makes that distinction testable.
+        foreach (var receipt in duplicateSnapshot)
+            Write(new { kind = "route-duplicate", owner = _owner, sequence = receipt.Sequence,
+                phase = receipt.Phase, tick = receipt.Tick, identity = receipt.Identity,
+                callback = receipt.Gpu ? "route-gpu" : "route-record", fence = receipt.Fence,
+                observedQpc = receipt.Qpc, originalFence = receipt.OriginalFence, originalObservedQpc = receipt.OriginalQpc,
+                frameMicroseconds = receipt.Gpu ? (double?)receipt.A : null,
+                skyMicroseconds = receipt.Gpu ? (double?)receipt.B : null,
+                hasSky = receipt.Gpu ? (bool?)receipt.HasSky : null,
+                recordMicroseconds = receipt.Gpu ? null : (double?)receipt.A,
+                draws = receipt.Gpu ? null : (int?)receipt.B,
+                allocatedBytes = receipt.Gpu ? null : (long?)receipt.Allocated });
+        var missingRecord = snapshot.Where(r => !r.HasRecord).Select(r => r.Sequence).ToArray();
+        var missingGpu = snapshot.Where(r => !r.HasGpu).Select(r => r.Sequence).ToArray();
+        var fenceMismatches = snapshot.Where(r => r.HasRecord && r.HasGpu && r.RecordFence != r.GpuFence)
+            .Select(r => r.Sequence).ToArray();
+        bool stopped = _renderer.Read().Lifecycle == RendererLifecycle.Stopped;
+        Write(new { kind = "route-inventory", owner = _owner, frequency = Stopwatch.Frequency,
+            registered = snapshot.Length, recorded = snapshot.Length - missingRecord.Length,
+            retired = snapshot.Length - missingGpu.Length, duplicates, missingRecord, missingGpu, fenceMismatches,
+            ownerStopped = stopped,
+            status = !stopped ? "COLLECTING" : missingRecord.Length + missingGpu.Length + fenceMismatches.Length + duplicates == 0
+                ? "COMPLETE" : "INCOMPLETE" });
+    }
+
+    private readonly record struct RouteDuplicate(ulong Sequence, ulong Fence, bool Gpu, long Qpc,
+        double A, double B, long Allocated, bool HasSky, string? Phase, ulong Tick, string? Identity,
+        ulong OriginalFence, long OriginalQpc);
+
+    private struct RouteReceipt
+    {
+        internal ulong Sequence, Tick, RecordFence, GpuFence;
+        internal string? Phase, Identity;
+        internal long RegisteredQpc, RecordQpc, GpuQpc, AllocatedBytes;
+        internal double RecordMicroseconds, FrameMicroseconds, SkyMicroseconds;
+        internal int Draws;
+        internal bool Far, HasRecord, HasGpu, HasSky, RegisteredExported, RecordExported, GpuExported;
+    }
 
     private SkyMeasurements(D3D12Renderer renderer) => _renderer = renderer;
 
@@ -177,6 +341,7 @@ internal sealed partial class SkyMeasurements
 
     private void Retired(ulong sequence, ulong fence, double frameMicroseconds, double skyMicroseconds, bool hasSky)
     {
+        ObserveRoute(sequence, fence, true, frameMicroseconds, skyMicroseconds, 0, hasSky);
         var window = Volatile.Read(ref _window);
         if (window is not null && sequence >= window.First && sequence <= window.Last)
             Buffer(new(EventKind.Gpu, window.Phase, sequence, fence, Stopwatch.GetTimestamp(),
@@ -185,6 +350,7 @@ internal sealed partial class SkyMeasurements
 
     private void Recorded(ulong sequence, ulong fence, double recordMicroseconds, long allocatedBytes, int draws)
     {
+        ObserveRoute(sequence, fence, false, recordMicroseconds, draws, allocatedBytes, false);
         var window = Volatile.Read(ref _window);
         if (window is not null && sequence >= window.First && sequence <= window.Last)
             Buffer(new(EventKind.Record, window.Phase, sequence, fence, Stopwatch.GetTimestamp(),
@@ -333,9 +499,13 @@ internal sealed partial class VolumeExploration
         // sky and sunlight chain; never include await/logging in its CPU interval.
         var baseCamera = camera with { Tint = System.Numerics.Vector4.One, ClearColor = Sky,
             Fog = null, Sky = null, Sunlight = null, TerrainShadows = false };
+        var sampleTick = tick;
         camera = PrepareCamera();
         if (camera != expected)
             throw new InvalidOperationException("The held preparation does not reproduce the production atmosphere camera.");
+        var movingCamera = Environment.GetEnvironmentVariable("WYU_SKY_MOVING_CAMERA") == "1";
+        var dynamicInputs = Environment.GetEnvironmentVariable("WYU_SKY_DYNAMIC_INPUTS") == "1";
+        var initialBaseCamera = baseCamera;
         var canonicalScene = far ? ProceduralGlobe.Frame(1, camera).Scene : null;
         var canonical = new { seed = Descriptor.Seed, tick, camera.Position, camera.Forward, camera.Up,
             camera.FieldOfView, camera.NearPlane, camera.FarPlane, camera.Tint, camera.ClearColor, camera.Fog,
@@ -344,7 +514,8 @@ internal sealed partial class VolumeExploration
             composition = SkyMeasurements.Composition, orbitDemo, texturedOrbit,
             pbr = SkyMeasurements.OrbitCombined && OrbitDemoPreset.PbrEnabled,
             boulder = SkyMeasurements.OrbitCombined && OrbitDemoPreset.BoulderEnabled,
-            wp15 = ReferenceSunlight.Enabled, props = Props is not null };
+            wp15 = ReferenceSunlight.Enabled, props = Props is not null, movingCamera, dynamicInputs,
+            motionPolicy = "radial-4m-tick1-yaw0005-v1" };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(canonical, SkyMeasurementJson);
         var identity = Convert.ToHexString(SHA256.HashData(bytes));
         var count = SkyMeasurements.Warmup + SkyMeasurements.Samples;
@@ -381,6 +552,18 @@ internal sealed partial class VolumeExploration
         var heldTextures = renderer.ReadTextureDiagnostics();
         for (var i = 0; i < count + 1; i++)
         {
+            if (movingCamera || dynamicInputs)
+            {
+                var rotation = System.Numerics.Quaternion.CreateFromAxisAngle(initialBaseCamera.Up, 0.0005f * i);
+                baseCamera = baseCamera with
+                {
+                    Forward = System.Numerics.Vector3.Transform(initialBaseCamera.Forward, rotation),
+                    Position = dynamicInputs ? FlightVector.Add(initialBaseCamera.Position,
+                        FlightVector.Scale(FlightVector.Unit(initialBaseCamera.Position), 4.0 * i / count)) : initialBaseCamera.Position
+                };
+                sampleTick = dynamicInputs ? checked(tick + (ulong)i) : tick;
+                camera = PrepareCamera();
+            }
             var allocated = GC.GetAllocatedBytesForCurrentThread();
             var started = Stopwatch.GetTimestamp();
             var prepared = PrepareCamera();
@@ -401,8 +584,20 @@ internal sealed partial class VolumeExploration
         using var published = terrain.TryRead();
         if (!far && (published is null || published.Info.TerrainRevision != _published.TerrainRevision))
             throw new InvalidOperationException("Sky-only sampling changed the terrain revision.");
-        if (!renderer.TryReadResourceDiagnostics(out var resources))
-            throw new InvalidOperationException("Sky measurement resource snapshot is unavailable.");
+        // The native publisher may be mid-seqlock-copy after the final receipt.
+        // Retry outside the timing window; require the exact retired sample.
+        var snapshotDeadline = Stopwatch.GetTimestamp();
+        D3D12ResourceSnapshot resources;
+        while (!renderer.TryReadResourceDiagnostics(out resources) || resources.RetiredPresentSequence != _sequence)
+        {
+            token.ThrowIfCancellationRequested();
+            var state = renderer.Read();
+            if (state.FirstFault is not null || state.Lifecycle != RendererLifecycle.Running)
+                throw new InvalidOperationException($"Sky measurement renderer failed ({state}).");
+            if (Stopwatch.GetElapsedTime(snapshotDeadline) >= TimeSpan.FromSeconds(2))
+                throw new InvalidOperationException("Sky measurement resource snapshot did not reach the final retired sample.");
+            await Task.Delay(1, token).ConfigureAwait(false);
+        }
         var textureSnapshot = renderer.ReadTextureDiagnostics();
         SkyMeasurements.Write(new { kind = "textures", phase, composition = SkyMeasurements.Composition,
             textureSnapshot.UploadedBytes, textureSnapshot.NativeHighWaterBytes });
@@ -437,9 +632,9 @@ internal sealed partial class VolumeExploration
 
         VolumeCamera PrepareCamera()
         {
-            var weather = Atmosphere(baseCamera.Position, tick);
-            var environment = ApplySky(ApplyAtmosphere(baseCamera, weather), tick, 0, weather);
-            var nearCamera = ApplySunlight(environment, tick, 0);
+            var weather = Atmosphere(baseCamera.Position, sampleTick);
+            var environment = ApplySky(ApplyAtmosphere(baseCamera, weather), sampleTick, 0, weather);
+            var nearCamera = ApplySunlight(environment, sampleTick, 0);
             return !far || texturedOrbit ? nearCamera : orbitDemo && nearCamera.Sunlight is { } sun
                 ? environment with { Tint = ReferenceSunlight.GlobeTint(environment.Position, sun) } : environment;
         }

@@ -35,6 +35,21 @@ qualifies scattering, limb and 1080p rebase in its D3D12 readback tests.
 Reference-class GPU, CPU, memory and handoff
 performance remain separate acceptance gates.
 
+## Corrected Atlas Preview
+
+The unqualified Preview pins all ten Groundwork packages to
+`0.1.0-dev.46535946709.1` (source `056a6c9`). Start it with
+`--twilight-atlas-preview`; the Preview installer shortcut uses this mode.
+It opts into prefiltered Atlas, fused terrain/sky and preserved-background reuse
+for this process. `--twilight-preview` retains the Direct comparison mode.
+Camera-only rotations reuse unchanged interior decode rows; changed eye or sun
+and exterior reentry refresh them. GPU and handoff limits remain open in WYU #42.
+
+The opt-in `WYU_SKY_DYNAMIC_INPUTS=1` diagnostic varies eye, time and heading in
+fixed-scene windows. `WYU_SKY_ROUTE_GPU=1` separately records exact scripted flight
+submissions and native sequence/fence receipts. These probes are not interactive
+cadence, CPU, display or handoff qualification. Missing or duplicate receipts
+remain explicitly incomplete.
 ## Dawn and evening profile
 
 `wyu.far-horizon.daylight.v1` evaluates the canonical local solar elevation.
