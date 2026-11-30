@@ -10,6 +10,14 @@ The offline [Toposcope Sunset reference](https://polyhaven.com/a/toposcope_sunse
 
 The boulder substitutes the existing rock archetype while preserving placement, IDs, culling radius, 128 m range, and LOD hysteresis. The two embedded meshes share the same source pivot. Set `WYU_ORBIT_BOULDER=off` before launching to compare the existing rock mesh with the same scene and lighting. The CC0 asset manifest and cooking recipe are in [Assets/OrbitDemo](../../src/WorldsYetUnseen.Client/Assets/OrbitDemo/manifest.json) and [the asset cooker](../../eng/Cook-OrbitDemoAssets.ps1).
 
+## Cooked static props
+
+The normal prop paths load the two Boulder 01 LODs and the 25 cm construction template from embedded, hashed cooked manifests. Both Boulder meshes retain their previous geometry digest and their 2,500/500-triangle limits. The construction mesh retains its dimensions, face palette and regular and transparent prop submissions. Neither path reads GLB source files or uses an external decoder at runtime. The current native prop input accepts positions, indices and vertex colors. Cooked GWVA and PBR texture bindings can be validated offline. The native prop pass still uses the existing untextured material route.
+
+Run [the fixture builder](../../eng/Test-StaticGlbBoulderCompatibility.py) with the built Groundwork `StaticGlbCooker.exe`, a new work directory, and `--embed <new-resource-directory>` to stage reproducible replacements for `Assets/CookedStatic`. The comparison wraps the existing authoring-verified Boulder LODs as self-contained GLB and checks the cooker produces exactly the existing WORB payloads. Blender decimation remains the authoring step.
+
+Run the client with `--cooked-static-asset-proof` for a headless check of the embedded cooked fixtures regardless of the active selector. It compares both Boulder meshes and the construction template ordering and tints. For same-binary comparisons set `WYU_STATIC_PROP_ASSETS=cooked` or `legacy` and set `WYU_STATIC_PROP_ASSETS_TRACE=1` to see which assets the route opened. The default is cooked. Invalid cooked data in an ordinary session produces a diagnostic and uses the bundled Boulder WORB bytes or procedural construction template. The legacy setting selects those same paths explicitly. Selection affects presentation only and does not change the save format or gameplay state.
+
 ## Remaining work for #67
 
 The Orbit Demo binds Rock 01 to basalt and Rocks Ground 05 to ochre stone on the surface and the orbital proxy. The original Orbit PBR qualification used the [immutable Groundwork package archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.44510519303.1-immutable-complete) built from Groundwork master `067bb61`. Surface textures begin at mip 2 and can promote to mip 0. The orbital proxy stays at mip 2. If geometry exceeds the existing appearance budget, the surface keeps its biome-color fallback.

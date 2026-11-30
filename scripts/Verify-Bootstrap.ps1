@@ -1,5 +1,5 @@
 # Verify the WYU project graph and build from the supplied local feed.
-param()
+param([switch]$BuildOnly)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -31,7 +31,7 @@ try {
     Assert-True ($refs.Count -eq 1 -and
         $refs[0].GetAttribute('Include') -ceq '../WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj') 'Unexpected WYU host project dependency.'
     $packages = @($project.SelectNodes('//PackageReference'))
-    $expectedVersion = '0.1.0-dev.46201443081.1'
+    $expectedVersion = '0.1.0-dev.46305595742.1'
     $expectedIds = @('Core', 'Diagnostics', 'Ecs', 'Jobs', 'Persistence', 'Platform.Windows', 'Rendering', 'Rendering.D3D12', 'Simulation', 'Voxels') |
         ForEach-Object { "Groundwork.$_" }
     Assert-True ($packages.Count -eq $expectedIds.Count) 'Unexpected WYU package reference count.'
@@ -76,10 +76,12 @@ try {
     Assert-True ($generated.Count -eq 0) ('Generated files are tracked: ' + ($generated -join ', '))
     Invoke-Native 'dotnet' @('--version')
     $lockHash = (Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash
-    Invoke-Native 'dotnet' @('restore', 'WorldsYetUnseen.slnx', '--configfile', 'NuGet.Config', '--locked-mode', '--force')
+    $buildTarget = if ($BuildOnly) { $clientProject } else { 'WorldsYetUnseen.slnx' }
+    Invoke-Native 'dotnet' @('restore', $buildTarget, '--configfile', 'NuGet.Config', '--locked-mode', '--force')
     Assert-True ((Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash -eq $lockHash) 'Locked restore changed the NuGet lockfile.'
-    Invoke-Native 'dotnet' @('build', 'WorldsYetUnseen.slnx', '-c', 'Release', '--no-restore')
+    Invoke-Native 'dotnet' @('build', $buildTarget, '-c', 'Release', '--no-restore')
     Write-Host 'PASS: WYU structure, exact NuGet pins, locked restore and Release build.' -ForegroundColor Green
+    if ($BuildOnly) { return }
     $oldPreview = $env:GROUNDWORK_TWILIGHT_PREVIEW
     try {
         $env:GROUNDWORK_TWILIGHT_PREVIEW = $null

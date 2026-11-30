@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "importer": "Groundwork.StaticGlbCooker",
+  "importerVersion": 1,
+  "source": {
+    "identity": "WYU Boulder 01 LOD0 WORB round trip from https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/boulder_01/boulder_01_1k.gltf",
+    "licenseExpression": "CC0-1.0",
+    "sha256": "2b92785c287ae51c42576913d757fedf7aebc6df114078a298fb24d799a404eb"
+  },
+  "settings": {
+    "coordinateSystem": "glTF2-Y-up",
+    "geometry": "WORB-1",
+    "vertexAttributes": "GWVA-1",
+    "pngLimit": 1024
+  },
+  "primitives": [
+    {
+      "mesh": 0,
+      "primitive": 0,
+      "vertices": 1250,
+      "triangles": 2496,
+      "geometry": {
+        "file": "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948.worb",
+        "sha256": "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948",
+        "bytes": 44968
+      },
+      "vertexAttributes": null,
+      "material": {
+        "file": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat",
+        "sha256": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+        "bytes": 265
+      }
+    }
+  ],
+  "materials": [
+    {
+      "file": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat",
+      "sha256": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+      "bytes": 265
+    }
+  ],
+  "assets": [
+    {
+      "file": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat",
+      "sha256": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+      "bytes": 265
+    },
+    {
+      "file": "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948.worb",
+      "sha256": "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948",
+      "bytes": 44968
+    }
+  ]
+}
