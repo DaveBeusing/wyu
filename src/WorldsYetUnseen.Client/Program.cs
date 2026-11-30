@@ -240,7 +240,7 @@ internal static class Program
                 seed = flightSeed;
             }
             var warp = constructionContinue || terrainEditFeedback || saveSmoke || scripted && (flightSmoke ? args[3] : args[^1]) == "warp";
-            var saveRoot = previewData is not null ? Path.Combine(previewData, "Worlds")
+            var saveRoot = previewData is not null ? Path.Combine(previewData, "Worlds", "v2")
                 : fixture is not null ? freeTestWorld ? Path.Combine(fixture, "test-worlds", "v2") : Path.Combine(fixture, "v2")
                 : saveSmoke || flightSmoke ? args[2] : null;
             await GameHost.RunExplorationAsync(seed, warp, diagnostics, stop.Token,
