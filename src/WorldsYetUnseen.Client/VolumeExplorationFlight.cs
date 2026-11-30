@@ -283,12 +283,18 @@ internal sealed partial class VolumeExploration
                 if (far)
                 {
                     SkyHandoffDiagnostics.Mark("far-frame-submit", sequence);
+                    if (SkyMeasurements.RouteGpuEnabled)
+                        SkyMeasurements.RegisterRoute(renderer, sequence, flight.Phase.ToString(), presentationTick,
+                            orbitCamera, orbit.Scene, true, scripted);
                     RequireFrame(renderer.TrySubmit(SkyMeasurements.Submit(orbit)));
                 }
                 else
                 {
                     Props?.Pump();
                     SkyHandoffDiagnostics.Mark("near-frame-submit", sequence);
+                    if (SkyMeasurements.RouteGpuEnabled)
+                        SkyMeasurements.RegisterRoute(renderer, sequence, flight.Phase.ToString(), presentationTick,
+                            nearCamera, null, false, scripted);
                     RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(nearCamera)));
                 }
                 if (scripted || flight.Phase == ProceduralFlightPhase.Landed)

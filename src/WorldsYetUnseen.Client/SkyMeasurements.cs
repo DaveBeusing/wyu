@@ -32,6 +32,142 @@ internal sealed partial class SkyMeasurements
         Environment.GetEnvironmentVariable("WYU_SKY_GPU_PASS_BREAKDOWN") == "1";
     private bool _lookupPrototype;
     private bool _lookupResourceReuse;
+    private const int RouteCapacity = 8192;
+    internal static bool RouteGpuEnabled { get; } = Enabled &&
+        Environment.GetEnvironmentVariable("WYU_SKY_ROUTE_GPU") == "1";
+    private static readonly JsonSerializerOptions RouteJson = new() { IncludeFields = true };
+    private readonly Lock _routeGate = new();
+    private readonly RouteReceipt[]? _routeReceipts = RouteGpuEnabled ? new RouteReceipt[RouteCapacity] : null;
+    private int _routeCount;
+    private int _routeDuplicates;
+
+    internal static void RegisterRoute(D3D12Renderer renderer, ulong sequence, string phase, ulong tick,
+        in VolumeCamera camera, RenderScene? scene, bool far, bool scripted)
+    {
+        if (!RouteGpuEnabled)
+            return;
+        if (!scripted)
+            throw new InvalidOperationException("Route GPU evidence requires the scripted serial flight.");
+        var observer = Owners.GetValue(renderer, _ => throw Mismatch());
+        // Hash the unmasked production camera, so sky on/off have the same input
+        // identity. Explicit fields avoid serializing any mutable renderer state.
+        var canonical = new { tick, far, camera.View, camera.Position, camera.Forward, camera.Up,
+            camera.FieldOfView, camera.NearPlane, camera.FarPlane, camera.Tint, camera.ClearColor,
+            camera.Fog, camera.Sunlight, camera.Sky, camera.TerrainShadows, scene };
+        var identity = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonical, RouteJson)));
+        lock (observer._routeGate)
+        {
+            if (observer._routeCount == RouteCapacity ||
+                observer._routeCount > 0 && observer._routeReceipts![observer._routeCount - 1].Sequence >= sequence)
+                throw new InvalidOperationException("Route GPU sequence capacity/order violated; evidence is incomplete.");
+            observer._routeReceipts![observer._routeCount++] = new()
+            {
+                Sequence = sequence, Phase = phase, Tick = tick, Far = far, Identity = identity,
+                RegisteredQpc = Stopwatch.GetTimestamp(),
+            };
+        }
+    }
+
+    private void ObserveRoute(ulong sequence, ulong fence, bool gpu, double a, double b, long allocated, bool hasSky)
+    {
+        if (_routeReceipts is null)
+            return;
+        lock (_routeGate)
+        {
+            int first = 0, last = _routeCount - 1;
+            while (first <= last)
+            {
+                int middle = first + (last - first) / 2;
+                ref var receipt = ref _routeReceipts[middle];
+                if (receipt.Sequence < sequence) { first = middle + 1; continue; }
+                if (receipt.Sequence > sequence) { last = middle - 1; continue; }
+                if (gpu ? receipt.HasGpu : receipt.HasRecord)
+                {
+                    _routeDuplicates++;
+                    return;
+                }
+                if (gpu)
+                {
+                    receipt.HasGpu = true;
+                    receipt.GpuFence = fence;
+                    receipt.GpuQpc = Stopwatch.GetTimestamp();
+                    receipt.FrameMicroseconds = a;
+                    receipt.SkyMicroseconds = b;
+                    receipt.HasSky = hasSky;
+                }
+                else
+                {
+                    receipt.HasRecord = true;
+                    receipt.RecordFence = fence;
+                    receipt.RecordQpc = Stopwatch.GetTimestamp();
+                    receipt.RecordMicroseconds = a;
+                    receipt.Draws = (int)b;
+                    receipt.AllocatedBytes = allocated;
+                }
+                return;
+            }
+        }
+    }
+
+    private void FlushRouteEvidence()
+    {
+        if (_routeReceipts is null)
+            return;
+        RouteReceipt[] snapshot;
+        int duplicates;
+        lock (_routeGate)
+        {
+            snapshot = _routeReceipts.AsSpan(0, _routeCount).ToArray();
+            duplicates = _routeDuplicates;
+            for (int i = 0; i < _routeCount; i++)
+            {
+                ref var receipt = ref _routeReceipts[i];
+                receipt.RegisteredExported = true;
+                receipt.RecordExported |= receipt.HasRecord;
+                receipt.GpuExported |= receipt.HasGpu;
+            }
+        }
+        // The native hooks only mutate bounded storage. Serialize this snapshot
+        // outside their lock and only at existing evidence-flush boundaries.
+        foreach (var receipt in snapshot)
+        {
+            if (!receipt.RegisteredExported)
+                Write(new { kind = "route-frame", owner = _owner, sequence = receipt.Sequence,
+                    phase = receipt.Phase, tick = receipt.Tick, far = receipt.Far, identity = receipt.Identity,
+                    registeredQpc = receipt.RegisteredQpc });
+            if (receipt.HasRecord && !receipt.RecordExported)
+                Write(new { kind = "route-record", owner = _owner, sequence = receipt.Sequence,
+                    phase = receipt.Phase, tick = receipt.Tick, identity = receipt.Identity,
+                    fence = receipt.RecordFence, observedQpc = receipt.RecordQpc,
+                    recordMicroseconds = receipt.RecordMicroseconds, allocatedBytes = receipt.AllocatedBytes, draws = receipt.Draws });
+            if (receipt.HasGpu && !receipt.GpuExported)
+                Write(new { kind = "route-gpu", owner = _owner, sequence = receipt.Sequence,
+                    phase = receipt.Phase, tick = receipt.Tick, identity = receipt.Identity,
+                    fence = receipt.GpuFence, observedQpc = receipt.GpuQpc,
+                    frameMicroseconds = receipt.FrameMicroseconds, skyMicroseconds = receipt.SkyMicroseconds, hasSky = receipt.HasSky });
+        }
+        var missingRecord = snapshot.Where(r => !r.HasRecord).Select(r => r.Sequence).ToArray();
+        var missingGpu = snapshot.Where(r => !r.HasGpu).Select(r => r.Sequence).ToArray();
+        var fenceMismatches = snapshot.Where(r => r.HasRecord && r.HasGpu && r.RecordFence != r.GpuFence)
+            .Select(r => r.Sequence).ToArray();
+        bool stopped = _renderer.Read().Lifecycle == RendererLifecycle.Stopped;
+        Write(new { kind = "route-inventory", owner = _owner, frequency = Stopwatch.Frequency,
+            registered = snapshot.Length, recorded = snapshot.Length - missingRecord.Length,
+            retired = snapshot.Length - missingGpu.Length, duplicates, missingRecord, missingGpu, fenceMismatches,
+            ownerStopped = stopped,
+            status = !stopped ? "COLLECTING" : missingRecord.Length + missingGpu.Length + fenceMismatches.Length + duplicates == 0
+                ? "COMPLETE" : "INCOMPLETE" });
+    }
+
+    private struct RouteReceipt
+    {
+        internal ulong Sequence, Tick, RecordFence, GpuFence;
+        internal string? Phase, Identity;
+        internal long RegisteredQpc, RecordQpc, GpuQpc, AllocatedBytes;
+        internal double RecordMicroseconds, FrameMicroseconds, SkyMicroseconds;
+        internal int Draws;
+        internal bool Far, HasRecord, HasGpu, HasSky, RegisteredExported, RecordExported, GpuExported;
+    }
 
     private SkyMeasurements(D3D12Renderer renderer) => _renderer = renderer;
 
@@ -177,6 +313,7 @@ internal sealed partial class SkyMeasurements
 
     private void Retired(ulong sequence, ulong fence, double frameMicroseconds, double skyMicroseconds, bool hasSky)
     {
+        ObserveRoute(sequence, fence, true, frameMicroseconds, skyMicroseconds, 0, hasSky);
         var window = Volatile.Read(ref _window);
         if (window is not null && sequence >= window.First && sequence <= window.Last)
             Buffer(new(EventKind.Gpu, window.Phase, sequence, fence, Stopwatch.GetTimestamp(),
@@ -185,6 +322,7 @@ internal sealed partial class SkyMeasurements
 
     private void Recorded(ulong sequence, ulong fence, double recordMicroseconds, long allocatedBytes, int draws)
     {
+        ObserveRoute(sequence, fence, false, recordMicroseconds, draws, allocatedBytes, false);
         var window = Volatile.Read(ref _window);
         if (window is not null && sequence >= window.First && sequence <= window.Last)
             Buffer(new(EventKind.Record, window.Phase, sequence, fence, Stopwatch.GetTimestamp(),
