@@ -1,5 +1,5 @@
 # Verify the WYU project graph and build from the supplied local feed.
-param()
+param([switch]$BuildOnly)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -76,10 +76,12 @@ try {
     Assert-True ($generated.Count -eq 0) ('Generated files are tracked: ' + ($generated -join ', '))
     Invoke-Native 'dotnet' @('--version')
     $lockHash = (Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash
-    Invoke-Native 'dotnet' @('restore', 'WorldsYetUnseen.slnx', '--configfile', 'NuGet.Config', '--locked-mode', '--force')
+    $buildTarget = if ($BuildOnly) { $clientProject } else { 'WorldsYetUnseen.slnx' }
+    Invoke-Native 'dotnet' @('restore', $buildTarget, '--configfile', 'NuGet.Config', '--locked-mode', '--force')
     Assert-True ((Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash -eq $lockHash) 'Locked restore changed the NuGet lockfile.'
-    Invoke-Native 'dotnet' @('build', 'WorldsYetUnseen.slnx', '-c', 'Release', '--no-restore')
+    Invoke-Native 'dotnet' @('build', $buildTarget, '-c', 'Release', '--no-restore')
     Write-Host 'PASS: WYU structure, exact NuGet pins, locked restore and Release build.' -ForegroundColor Green
+    if ($BuildOnly) { return }
     $oldPreview = $env:GROUNDWORK_TWILIGHT_PREVIEW
     try {
         $env:GROUNDWORK_TWILIGHT_PREVIEW = $null
