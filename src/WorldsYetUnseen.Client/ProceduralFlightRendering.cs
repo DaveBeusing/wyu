@@ -191,6 +191,30 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
             frequency = D3D12NativePresentTrace.QpcFrequency, retained = records.Length, dropped });
         foreach (var record in records)
             SkyMeasurements.Write(new { kind = "native-present", present = record });
+        DumpNativeTeardowns(trace);
+    }
+
+    private static void DumpNativeTeardowns(D3D12NativePresentTrace trace)
+    {
+        const string schema = "groundwork-native-teardown-v1";
+        // Probe overlays can expose this newer diagnostic API while the product
+        // package stays pinned. Emit after stop, outside all sampled intervals.
+        var read = trace.GetType().GetMethod("ReadTeardowns", [typeof(long).MakeByRefType()]);
+        if (read is null)
+        {
+            SkyMeasurements.Write(new { kind = "native-teardown-inventory", schema, available = false });
+            return;
+        }
+        object?[] arguments = [0L];
+        if (read.Invoke(trace, arguments) is not Array records || arguments[0] is not long dropped)
+            throw new InvalidOperationException("Unsupported native teardown diagnostic schema.");
+        SkyMeasurements.Write(new { kind = "native-teardown-inventory", schema, available = true,
+            frequency = D3D12NativePresentTrace.QpcFrequency, retained = records.Length, dropped });
+        // Join SwapChainLifetime to native-present. Consecutive QPC boundaries:
+        // Started->QueueSettled (retirement), ->WatchdogStopped, ->SwapChainReleased,
+        // ->TargetReleased, ->GpuReleased, ->ReadyToSettle (before settlement publication).
+        foreach (var record in records)
+            SkyMeasurements.Write(new { kind = "native-teardown", schema, teardown = record });
     }
 
     private async Task StartAsync(Func<IRuntimeOwnership, D3D12Renderer> create, CancellationToken token,
