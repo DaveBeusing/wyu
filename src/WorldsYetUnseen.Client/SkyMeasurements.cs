@@ -333,10 +333,13 @@ internal sealed partial class VolumeExploration
         // sky and sunlight chain; never include await/logging in its CPU interval.
         var baseCamera = camera with { Tint = System.Numerics.Vector4.One, ClearColor = Sky,
             Fog = null, Sky = null, Sunlight = null, TerrainShadows = false };
+        var sampleTick = tick;
         camera = PrepareCamera();
         if (camera != expected)
             throw new InvalidOperationException("The held preparation does not reproduce the production atmosphere camera.");
         var movingCamera = Environment.GetEnvironmentVariable("WYU_SKY_MOVING_CAMERA") == "1";
+        var dynamicInputs = Environment.GetEnvironmentVariable("WYU_SKY_DYNAMIC_INPUTS") == "1";
+        var initialBaseCamera = baseCamera;
         var canonicalScene = far ? ProceduralGlobe.Frame(1, camera).Scene : null;
         var canonical = new { seed = Descriptor.Seed, tick, camera.Position, camera.Forward, camera.Up,
             camera.FieldOfView, camera.NearPlane, camera.FarPlane, camera.Tint, camera.ClearColor, camera.Fog,
@@ -345,7 +348,8 @@ internal sealed partial class VolumeExploration
             composition = SkyMeasurements.Composition, orbitDemo, texturedOrbit,
             pbr = SkyMeasurements.OrbitCombined && OrbitDemoPreset.PbrEnabled,
             boulder = SkyMeasurements.OrbitCombined && OrbitDemoPreset.BoulderEnabled,
-            wp15 = ReferenceSunlight.Enabled, props = Props is not null, movingCamera };
+            wp15 = ReferenceSunlight.Enabled, props = Props is not null, movingCamera, dynamicInputs,
+            motionPolicy = "radial-4m-tick1-yaw0005-v1" };
         var bytes = JsonSerializer.SerializeToUtf8Bytes(canonical, SkyMeasurementJson);
         var identity = Convert.ToHexString(SHA256.HashData(bytes));
         var count = SkyMeasurements.Warmup + SkyMeasurements.Samples;
@@ -382,13 +386,16 @@ internal sealed partial class VolumeExploration
         var heldTextures = renderer.ReadTextureDiagnostics();
         for (var i = 0; i < count + 1; i++)
         {
-            if (movingCamera)
+            if (movingCamera || dynamicInputs)
             {
-                var rotation = System.Numerics.Quaternion.CreateFromAxisAngle(baseCamera.Up, 0.0005f);
+                var rotation = System.Numerics.Quaternion.CreateFromAxisAngle(initialBaseCamera.Up, 0.0005f * i);
                 baseCamera = baseCamera with
                 {
-                    Forward = System.Numerics.Vector3.Transform(baseCamera.Forward, rotation)
+                    Forward = System.Numerics.Vector3.Transform(initialBaseCamera.Forward, rotation),
+                    Position = dynamicInputs ? FlightVector.Add(initialBaseCamera.Position,
+                        FlightVector.Scale(FlightVector.Unit(initialBaseCamera.Position), 4.0 * i / count)) : initialBaseCamera.Position
                 };
+                sampleTick = dynamicInputs ? checked(tick + (ulong)i) : tick;
                 camera = PrepareCamera();
             }
             var allocated = GC.GetAllocatedBytesForCurrentThread();
@@ -459,9 +466,9 @@ internal sealed partial class VolumeExploration
 
         VolumeCamera PrepareCamera()
         {
-            var weather = Atmosphere(baseCamera.Position, tick);
-            var environment = ApplySky(ApplyAtmosphere(baseCamera, weather), tick, 0, weather);
-            var nearCamera = ApplySunlight(environment, tick, 0);
+            var weather = Atmosphere(baseCamera.Position, sampleTick);
+            var environment = ApplySky(ApplyAtmosphere(baseCamera, weather), sampleTick, 0, weather);
+            var nearCamera = ApplySunlight(environment, sampleTick, 0);
             return !far || texturedOrbit ? nearCamera : orbitDemo && nearCamera.Sunlight is { } sun
                 ? environment with { Tint = ReferenceSunlight.GlobeTint(environment.Position, sun) } : environment;
         }
