@@ -452,7 +452,7 @@ internal sealed partial class VolumeExploration
         var measuredRecords = 0;
         var sequence = 0UL;
         var replacedBefore = renderer.Read().ReplacedFrames;
-        // Native retirement signals exact receipt updates. Polling would add
+        // Renderer owners signal their Present acknowledgments. Polling would add
         // sleep-timer latency to each producer turn of the held workload.
         using var receiptDeadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         D3D12TextureDiagnostics? settledTextures = null;
@@ -548,7 +548,7 @@ internal sealed partial class VolumeExploration
                 Console.WriteLine(FormattableString.Invariant(
                     $"ORBIT HOLD FAILED {Environment.ProcessId} {site} {flight.Tick} {sequence} {epoch} {stage} {sample} accepted={state.LastAcceptedSequence} presented={state.LastPresentedSequence} skippedBefore={skippedBefore} skipped={state.SkippedFrames} replacedBefore={replacedBefore} replaced={state.ReplacedFrames} surface={state.Surface} extent={state.AppliedWidth}x{state.AppliedHeight} window={phase} lifecycle={state.Lifecycle}"));
                 if (error is OperationCanceledException)
-                    throw new TimeoutException($"Timed out waiting for stationary {site} sequence {sequence} to retire.", error);
+                    throw new TimeoutException($"Timed out waiting for stationary {site} sequence {sequence} to receive a Present acknowledgment.", error);
                 throw;
             }
             finally
