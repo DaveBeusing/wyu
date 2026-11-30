@@ -411,8 +411,20 @@ internal sealed partial class VolumeExploration
         using var published = terrain.TryRead();
         if (!far && (published is null || published.Info.TerrainRevision != _published.TerrainRevision))
             throw new InvalidOperationException("Sky-only sampling changed the terrain revision.");
-        if (!renderer.TryReadResourceDiagnostics(out var resources))
-            throw new InvalidOperationException("Sky measurement resource snapshot is unavailable.");
+        // The native publisher may be mid-seqlock-copy after the final receipt.
+        // Retry outside the timing window; require the exact retired sample.
+        var snapshotDeadline = Stopwatch.GetTimestamp();
+        D3D12ResourceSnapshot resources;
+        while (!renderer.TryReadResourceDiagnostics(out resources) || resources.RetiredPresentSequence != _sequence)
+        {
+            token.ThrowIfCancellationRequested();
+            var state = renderer.Read();
+            if (state.FirstFault is not null || state.Lifecycle != RendererLifecycle.Running)
+                throw new InvalidOperationException($"Sky measurement renderer failed ({state}).");
+            if (Stopwatch.GetElapsedTime(snapshotDeadline) >= TimeSpan.FromSeconds(2))
+                throw new InvalidOperationException("Sky measurement resource snapshot did not reach the final retired sample.");
+            await Task.Delay(1, token).ConfigureAwait(false);
+        }
         var textureSnapshot = renderer.ReadTextureDiagnostics();
         SkyMeasurements.Write(new { kind = "textures", phase, composition = SkyMeasurements.Composition,
             textureSnapshot.UploadedBytes, textureSnapshot.NativeHighWaterBytes });
