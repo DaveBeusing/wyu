@@ -66,6 +66,9 @@ internal sealed partial class VolumeExploration
         }
         var revision = _published.TerrainRevision;
         var globeMode = ProceduralGlobe.ReadMode();
+        var route = scripted && OrbitRouteMeasurements.Enabled ? new OrbitRouteMeasurements(terrain.WorldIdentity, revision, globeMode) : null;
+        var orbitalGroups = 0;
+        var orbitalHorizon = false;
         var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading);
         if (scripted)
             FlightTrace("launch", flight, revision, digest);
@@ -219,6 +222,11 @@ internal sealed partial class VolumeExploration
                             throw new InvalidOperationException("The near renderer retained collision readers during the far handoff.");
                         await renderHost.FarAsync(globe, terrain.WorldIdentity, _published, token).ConfigureAwait(false);
                         texturedOrbit = globe.Textured;
+                        if (route is not null)
+                        {
+                            orbitalGroups = globe.Grouped?.Instances.Length ?? 2;
+                            orbitalHorizon = globe.Grouped?.UsesOrbitalHorizon ?? false;
+                        }
                         far = true;
                         usedFar = true;
                         if (warpReadback is { MarkerOnly: true })
@@ -283,20 +291,17 @@ internal sealed partial class VolumeExploration
                     warpReadback!.Arm("orbit-globe", sequence);
                 var orbitSubmit = frameStarted != 0 && orbitDemo && OrbitPbrMeasurements.Enabled
                     ? Stopwatch.GetTimestamp() : 0;
-                if (far)
-                {
-                    SkyHandoffDiagnostics.Mark("far-frame-submit", sequence);
-                    RequireFrame(renderer.TrySubmit(SkyMeasurements.Submit(orbit)));
-                }
-                else
-                {
+                if (!far)
                     Props?.Pump();
-                    SkyHandoffDiagnostics.Mark("near-frame-submit", sequence);
-                    RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(nearCamera)));
-                }
+                SkyHandoffDiagnostics.Mark(far ? "far-frame-submit" : "near-frame-submit", sequence);
+                var routeSubmit = route is null ? 0 : Stopwatch.GetTimestamp();
+                RequireFrame(far
+                    ? renderer.TrySubmit(SkyMeasurements.Submit(orbit))
+                    : renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(nearCamera)));
                 if (scripted || flight.Phase == ProceduralFlightPhase.Landed)
                     await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token,
                         pauseWhileMinimized: true).ConfigureAwait(false);
+                var routeObserved = route is null ? 0 : Stopwatch.GetTimestamp();
                 if (far && MeasureR09 && !orbitMeshReceipt && globeMode != ProceduralGlobe.MeshMode.Baseline)
                 {
                     var presented = renderer.Read().LastPresentedSequence;
@@ -309,6 +314,12 @@ internal sealed partial class VolumeExploration
                     orbitMeshReceipt = true;
                 }
                 var orbitReceipt = orbitSubmit != 0 ? Stopwatch.GetTimestamp() : 0;
+                if (route is not null)
+                {
+                    var epoch = far ? checked(terrain.View.RendererEpoch + 1) : terrain.View.RendererEpoch;
+                    route.Record(flight.Phase, flight.Tick, sequence, renderer.Read().LastPresentedSequence,
+                        epoch, far ? orbitalGroups : 0, far && orbitalHorizon, far && texturedOrbit, routeSubmit, routeObserved);
+                }
                 if (far && !orbitPressurePrepared && MeasureR09 && renderHost.TexturePressure is not null &&
                     R09IndependentTexturePressure.OrbitRequested)
                 {
@@ -384,6 +395,7 @@ internal sealed partial class VolumeExploration
         diagnostics?.Write("touchdown", FormattableString.Invariant(
             $"tick={landing.FlightTick} revision={revision} overlay={digest}"));
         Notice("Touchdown confirmed. F5 saves this landing.");
+        route?.Write();
         if (scripted)
             FlightTrace("touchdown", flight, revision, digest);
         if (scripted && Connected)
