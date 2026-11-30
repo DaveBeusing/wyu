@@ -1,7 +1,16 @@
 using System.Numerics;
+using System.Reflection;
 using Groundwork.Rendering;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Client;
+
+if (args is ["--client", var clientAssembly])
+{
+    VerifyProduction(clientAssembly);
+    return;
+}
+if (args.Length != 0)
+    throw new ArgumentException("Expected no arguments or --client <built WYU client assembly>.");
 
 var charts = Enum.GetValues<PlanetFace>();
 var pair = new RenderMeshPair(BuildHalf(charts.AsSpan(0, 3), marker: false),
@@ -26,6 +35,145 @@ Console.WriteLine($"Fixed-resolution parity: {region.Instances.Length} groups, "
     $"{(pair.First.Mesh.Indices.Length + pair.Second.Mesh.Indices.Length) / 3} triangles.");
 Console.WriteLine("Unsupported layout and cross-group triangles preserved the fallback.");
 VerifyHorizon(pair, region);
+
+static void VerifyProduction(string clientAssembly)
+{
+    const BindingFlags Internal = BindingFlags.Static | BindingFlags.NonPublic;
+    var clientPath = Path.GetFullPath(clientAssembly);
+    var client = Assembly.LoadFrom(clientPath);
+    var gameplay = Assembly.LoadFrom(Path.Combine(Path.GetDirectoryName(clientPath)!, "WorldsYetUnseen.Gameplay.dll"));
+    var planetType = gameplay.GetType("WorldsYetUnseen.Gameplay.ReferencePlanet", throwOnError: true)!;
+    var planet = Activator.CreateInstance(planetType, new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), 42UL)!;
+    var descriptor = (PlanetDescriptor)planetType.GetProperty("Descriptor")!.GetValue(planet)!;
+    var field = (PlanetDensityField)planetType.GetProperty("Field")!.GetValue(planet)!;
+    var globe = client.GetType("WorldsYetUnseen.Client.ProceduralGlobe", throwOnError: true)!;
+    var modeType = globe.GetNestedType("MeshMode", BindingFlags.NonPublic)!;
+    var build = globe.GetMethods(Internal).Single(method => method.Name == "Build" &&
+        method.GetParameters()[0].ParameterType == typeof(PlanetDescriptor));
+    var geometryType = build.ReturnType;
+    var meshesProperty = geometryType.GetProperty("Meshes", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    var groupedProperty = geometryType.GetProperty("Grouped")!;
+    var texturedProperty = geometryType.GetProperty("Textured")!;
+    var horizonProperty = typeof(RenderMeshRegion).GetProperty("UsesOrbitalHorizon")!;
+    var appearanceField = typeof(RenderMesh).GetField("_appearance", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    var pad = new PlanetVector(21, 4105, 16);
+
+    foreach (var (fixture, elevation) in new (string Name, Func<LatticeCoordinate, PlanetLandform> Read)[]
+    {
+        ("reference", field.SampleLandform),
+        ("extreme-relief", vertex =>
+        {
+            var sampled = field.SampleLandform(vertex);
+            var x = Math.Clamp(vertex.X / (double)descriptor.RadiusMeters, -1, 1);
+            var offset = (long)Math.Round(x * 240 * PlanetDensityField.UnitsPerCell);
+            return sampled with { BaseElevation = sampled.BaseElevation + offset };
+        }),
+    })
+    foreach (var textured in new[] { false, true })
+    {
+        var baseline = Build("Baseline", elevation, textured);
+        var pair = (RenderMeshPair)meshesProperty.GetValue(baseline)!;
+        if ((bool)texturedProperty.GetValue(baseline)! != textured || groupedProperty.GetValue(baseline) is not null)
+            throw new InvalidOperationException("The legacy baseline changed renderer mode.");
+
+        foreach (var mode in new[] { "Grouped", "Horizon" })
+        {
+            var candidate = Build(mode, elevation, textured);
+            if ((bool)texturedProperty.GetValue(candidate)! != textured ||
+                groupedProperty.GetValue(candidate) is not RenderMeshRegion region || region.Instances.Length != 97 ||
+                (bool)horizonProperty.GetValue(region)! != (mode == "Horizon"))
+                throw new InvalidOperationException("The production build did not select the requested mesh and horizon mode.");
+
+            var groups = region.Instances;
+            VerifyUnchanged(pair.First, groups[..48]);
+            VerifyUnchanged(pair.Second, groups[48..]);
+            if (groups[^1].Mesh.Indices.Length != 6 ||
+                groups.ToArray().Sum(group => group.Mesh.Indices.Length / 3) != 49_154)
+                throw new InvalidOperationException("Production groups must retain all 49,154 triangles and a separate marker.");
+            foreach (var group in groups)
+            {
+                var appearance = (Array)appearanceField.GetValue(group.Mesh)!;
+                if (appearance.Length != (textured ? group.Mesh.Positions.Length : 0))
+                    throw new InvalidOperationException("A production group lost its textured or untextured vertex contract.");
+            }
+            VerifyClosedShell(groups[..^1]);
+
+            if (mode == "Horizon")
+                VerifyProductionVisibility(groups[..^1]);
+            Console.WriteLine($"PASS: production {fixture}, {mode}, textured={textured}, groups=97, triangles=49154.");
+        }
+    }
+
+    object Build(string mode, Func<LatticeCoordinate, PlanetLandform> elevation, bool textured) =>
+        build.Invoke(null, [descriptor, elevation, (Func<LatticeCoordinate, ushort>)field.SampleMaterial,
+            pad, null, CancellationToken.None, textured, Enum.Parse(modeType, mode)])!;
+}
+
+static void VerifyProductionVisibility(ReadOnlySpan<RenderMeshInstance> shell)
+{
+    const float Aspect = 16f / 9;
+    const float FieldOfView = 1.05f;
+    const float Near = 1f;
+    if (!OrbitalHorizon.TryGetClosedShellRadiusBounds(shell, Vector3.Zero, out var inner, out var outer) ||
+        inner <= 0 || outer < inner)
+        throw new InvalidOperationException("The production closed shell does not supply conservative bounds.");
+
+    var height = (float)outer;
+    var east = new Vector3(2 * height, 0, 0);
+    var west = -east;
+    var corners = Math.Tan(FieldOfView * 0.5);
+    var nearRay = Near * Math.Sqrt(1 + corners * corners * (1 + Aspect * Aspect));
+    var eastHidden = Rejected(east, Vector3.Zero, shell);
+    var westHidden = Rejected(west, Vector3.Zero, shell);
+    if (eastHidden.Count == 0 || westHidden.Count == 0 || eastHidden.SetEquals(westHidden))
+        throw new InvalidOperationException("A camera cut must change the production groups behind the horizon.");
+
+    var translated = new Vector3(8192, -4096, 128);
+    var rebasedHidden = Rejected(east, translated, shell);
+    if (!eastHidden.SetEquals(rebasedHidden))
+        throw new InvalidOperationException("Moving both the origin and camera changed the hidden production groups.");
+
+    var firstBounds = GetBounds(shell[0]);
+    VerifyFailOpen(Scene(new Vector3(height + 0.25f, 0, 0), Near), "near-plane overlap");
+    VerifyFailOpen(Scene(east, Near) with { World = Matrix4x4.CreateTranslation(translated) }, "nonidentity world");
+    VerifyFailOpen(Scene(east, Near) with { View = default }, "singular camera cut");
+    Console.WriteLine($"PASS: ray oracle for production camera cut and translated rebase; {eastHidden.Count}/{westHidden.Count} rejected groups.");
+
+    HashSet<int> Rejected(Vector3 relativeEye, Vector3 center, ReadOnlySpan<RenderMeshInstance> instances)
+    {
+        OrbitalHorizon horizon;
+        var available = center == Vector3.Zero
+            ? OrbitalHorizon.TryCreateForScene(Scene(relativeEye, Near), Aspect, inner, outer, out horizon)
+            : OrbitalHorizon.TryCreate(relativeEye + center, center, inner, outer, nearRay, out horizon);
+        if (!available)
+            throw new InvalidOperationException("A valid orbital view should admit conservative horizon testing.");
+        var rejected = new HashSet<int>();
+        for (var index = 0; index < instances.Length; index++)
+        {
+            var instance = instances[index];
+            var bounds = GetBounds(new RenderMeshInstance(instance.Mesh, instance.Translation + center));
+            if (!horizon.IsOccluded(bounds))
+                continue;
+            foreach (var point in instance.Mesh.Positions)
+            {
+                if (!RayInterceptsBeforePoint(relativeEye + center, point + instance.Translation + center, inner, nearRay, center))
+                    throw new InvalidOperationException($"The production horizon falsely rejected group {index}.");
+            }
+            rejected.Add(index);
+        }
+        return rejected;
+    }
+
+    void VerifyFailOpen(RenderScene scene, string reason)
+    {
+        if (OrbitalHorizon.TryCreateForScene(scene, Aspect, inner, outer, out var horizon) ||
+            horizon.IsOccluded(firstBounds))
+            throw new InvalidOperationException($"The production horizon did not fail open for {reason}.");
+    }
+
+    RenderScene Scene(Vector3 eye, float near) => new(Matrix4x4.Identity, Vector4.One,
+        Matrix4x4.CreateLookAt(eye, Vector3.Zero, Vector3.UnitY), FieldOfView, near, 8 * height);
+}
 
 static void VerifyHorizon(RenderMeshPair pair, RenderMeshRegion region)
 {
@@ -200,14 +348,17 @@ static bool OutsideFrustum(OrbitalMeshBounds bounds, Matrix4x4 matrix)
     return common != 0;
 }
 
-static bool RayInterceptsBeforePoint(Vector3 eye, Vector3 point, double radius, double nearRay)
+static bool RayInterceptsBeforePoint(Vector3 eye, Vector3 point, double radius, double nearRay, Vector3 center = default)
 {
     var x = (double)point.X - eye.X;
     var y = (double)point.Y - eye.Y;
     var z = (double)point.Z - eye.Z;
     var length = Math.Sqrt(x * x + y * y + z * z);
-    var projection = -(eye.X * x + eye.Y * y + eye.Z * z) / length;
-    var eyeSquared = (double)eye.X * eye.X + (double)eye.Y * eye.Y + (double)eye.Z * eye.Z;
+    var eyeX = (double)eye.X - center.X;
+    var eyeY = (double)eye.Y - center.Y;
+    var eyeZ = (double)eye.Z - center.Z;
+    var projection = -(eyeX * x + eyeY * y + eyeZ * z) / length;
+    var eyeSquared = eyeX * eyeX + eyeY * eyeY + eyeZ * eyeZ;
     var discriminant = projection * projection - (eyeSquared - radius * radius);
     if (discriminant <= 0)
         return false;
