@@ -25,7 +25,8 @@ var assembly = Assembly.LoadFrom(args[0]);
 var type = assembly.GetType("WorldsYetUnseen.Client.OrbitTerrainMaterials", true)!;
 const BindingFlags members = BindingFlags.NonPublic | BindingFlags.Instance;
 var materials = type.GetMethod("Load", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null)!;
-var stream = (D3D12TextureHandoff)type.GetMethod("CreateStream", members)!.Invoke(materials, null)!;
+var createStream = type.GetMethod("CreateStream", members)!;
+var stream = (D3D12TextureHandoff)createStream.Invoke(materials, [false])!;
 var resident = type.GetMethod("IsResident", members)!;
 var publish = type.GetMethod("Publish", members)!;
 var createPalette = type.GetMethod("CreatePalette", members)!;
@@ -93,6 +94,32 @@ finally
     streamType.GetMethod("Close", members)!.Invoke(stream, null);
 }
 
+stream = (D3D12TextureHandoff)createStream.Invoke(materials, [true])!;
+installedTickets.Clear();
+try
+{
+    Schedule(true);
+    while (CompleteOne()) { }
+    Require(Ready(true), "The pressure stream must retain all six production maps before arming.");
+    var pressure = type.GetMethod("PublishPressureTarget", members)!;
+    var extra = targets[0] with { Slot = targets[0].Slot with { Material = ushort.MaxValue } };
+    Require((bool)pressure.Invoke(materials, [stream, view, extra])!, "The diagnostic target must be admitted after production.");
+    Schedule(true);
+    var reservation = new D3D12TextureReservation(1, 0, 1, 1, 1);
+    Require(stream.TryRequest(view, extra, reservation, out var ticket) == D3D12TextureResult.Accepted,
+        "Retrying production must preserve the accepted diagnostic palette revision and target.");
+    Require(stream.CompleteWorker(ticket), "The fixture reservation must settle.");
+    Require((bool)pressure.Invoke(materials, [stream, view, null])!, "The diagnostic target must retire independently.");
+    Schedule(true);
+    Require(Ready(true) && stream.TryRequest(view, extra, reservation, out _) == D3D12TextureResult.Stale,
+        "Retiring the diagnostic target must preserve the six production maps.");
+    Console.WriteLine("PASSED: diagnostic pressure admission, palette retry and retirement preserve production residency. No GPU used.");
+}
+finally
+{
+    streamType.GetMethod("Close", members)!.Invoke(stream, null);
+}
+
 bool Ready(bool orbital) => (bool)resident.Invoke(materials, [stream, view, orbital])!;
 void Schedule(bool orbital, MaterialPalette? palette = null, bool texturesEnabled = true)
 {
@@ -122,7 +149,9 @@ void Require(bool value, string message)
     if (!value) throw new InvalidOperationException(message);
 }
 '@ | Set-Content -LiteralPath (Join-Path $root 'Program.cs')
-& dotnet run --project (Join-Path $root 'Readiness.csproj') -c Release --no-launch-profile -- $client *> (Join-Path $root 'test.log')
-if ($LASTEXITCODE -ne 0) { throw "Managed Orbit readiness regression failed. Evidence $root/test.log" }
-Get-Content -LiteralPath (Join-Path $root 'test.log')
+$log = Join-Path $root 'test.log'
+& dotnet run --project (Join-Path $root 'Readiness.csproj') -c Release --no-launch-profile -- $client *> $log
+$exitCode = $LASTEXITCODE
+Get-Content -LiteralPath $log
+if ($exitCode -ne 0) { throw "Managed Orbit readiness regression failed. Evidence $log" }
 Write-Host "Evidence $root"

@@ -47,6 +47,9 @@ jobs:
             ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:')
           "consumer=$($affected.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
+      - name: Verify displayed handoff analysis
+        run: ./eng/Test-OrbitHandoffDisplay.ps1
+
       - name: Set up Windows .NET SDK
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         uses: actions/setup-dotnet@v4
