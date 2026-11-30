@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "importer": "Groundwork.StaticGlbCooker",
+  "importerVersion": 1,
+  "source": {
+    "identity": "WYU 25 cm construction block geometry fixture",
+    "licenseExpression": "CC0-1.0",
+    "sha256": "97454a5e8c34df4ffece59bc93e8f939900e55a01c7bc6c872869212cb075913"
+  },
+  "settings": {
+    "coordinateSystem": "glTF2-Y-up",
+    "geometry": "WORB-1",
+    "vertexAttributes": "GWVA-1",
+    "pngLimit": 1024
+  },
+  "primitives": [
+    {
+      "mesh": 0,
+      "primitive": 0,
+      "vertices": 24,
+      "triangles": 12,
+      "geometry": {
+        "file": "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6.worb",
+        "sha256": "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6",
+        "bytes": 448
+      },
+      "vertexAttributes": null,
+      "material": {
+        "file": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat",
+        "sha256": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+        "bytes": 265
+      }
+    }
+  ],
+  "materials": [
+    {
+      "file": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat",
+      "sha256": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+      "bytes": 265
+    }
+  ],
+  "assets": [
+    {
+      "file": "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6.worb",
+      "sha256": "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6",
+      "bytes": 448
+    },
+    {
+      "file": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat",
+      "sha256": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+      "bytes": 265
+    }
+  ]
+}
