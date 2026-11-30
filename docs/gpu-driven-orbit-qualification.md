@@ -19,3 +19,7 @@ Fixed orbit acceptance: >=20% fewer submitted triangles in declared views, CPU a
 Adaptive target remains proposed: <=2 px settled geometric error at 1080p and >=10% improvement in GPU p95 or uploads, subject to existing gates. Verify revision-consistent distant edits, cube-face and tile-level seams, hysteresis, parent coverage, landing and collision. No-go retains the qualified predecessor.
 
 PR #117 remains stacked until the reference dependency and immutable package provenance are reconciled. Do not mix compute, meshlets or adaptive LOD into the fixed-resolution reference PR.
+
+## Qualified rendering path selection
+
+Owner-approved Option B: Groundwork selects a path based on supported capabilities and qualified workload profiles; WYU supplies scene data and quality settings. Use measured break-even thresholds, bounded hysteresis and safe authorized frame boundaries; never switch on instantaneous frame timings or block protected work. Retain the qualified CPU/indexed fallback for unsupported or unqualified workloads. Diagnostic overrides do not authorize production use. Record path and selection reason, and verify threshold crossings, capability denial, rebase, pressure and recovery without additional movement holds. Mesh shaders remain separately qualified. See [Groundwork ADR-0012](https://github.com/DaveBeusing/Groundwork/blob/master/docs/adr/ADR-0012-gpu-driven-planetary-terrain.md) and Groundwork PR #230.
