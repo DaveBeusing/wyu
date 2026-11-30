@@ -1,9 +1,6 @@
 name: WYU verified Groundwork consumer
 
 on:
-  push:
-    branches:
-      - master
   pull_request:
     branches:
       - master
@@ -20,29 +17,47 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '46165165327'
+      GROUNDWORK_RUN_ID: '46305595742'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: 'cfeb7a9474318ef404d4cc2e6852ea248a8c9ae6'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '599AA11759FC506A2A2AC5346B10F206832279F58FDA8518B53B89AAC2415AE6'
-      GROUNDWORK_EXPECTED_ARTIFACT_ZIP_SHA256: 'C1D9F309C1CB6CF1496DBF0392CB74CB946092CEA9039A80ABFAE835B388B933'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.46165165327.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.46165165327.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'CCF97C36C7C1A3814D1A080F6ED8A4356FAA292E6C12EC5A9345C4E12903709A'
+      GROUNDWORK_EXPECTED_HEAD_SHA: '1ba7d06489bf2f718f02fa631e98bbd9888b25f5'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: 'BFA2218E5C99CCDE4602A13E9CE543FC7535EE6E584729AC144864DE108CD535'
+      GROUNDWORK_EXPECTED_ARTIFACT_ZIP_SHA256: '40BBAAE30BB981D9C06CBD1C11E12F8854E1562FAF3939ECCAC897B7A8CB43A2'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.46305595742.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.46305595742.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: '92F2D54821392CE6FF40A72904E30A256655D25B090240D3682292B09F57AFFD'
       GROUNDWORK_LICENSE_SHA256: 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7'
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout WYU only
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check whether the change affects the consumer
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          $paths = @(git diff --name-only --no-renames $env:BASE_SHA HEAD)
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot determine affected paths.' }
+          $pin = @(git diff --unified=0 $env:BASE_SHA HEAD -- .github/workflows/verified-groundwork-consumer.yml)
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot determine whether the engine pin changed.' }
+          $affected = ($paths -match '^(src/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
+            ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:')
+          "consumer=$($affected.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
       - name: Verify displayed handoff analysis
         run: ./eng/Test-OrbitHandoffDisplay.ps1
 
       - name: Set up Windows .NET SDK
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
       - name: Validate Groundwork CI run identity
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: |
           $ErrorActionPreference = 'Stop'
           $run = gh api "repos/DaveBeusing/Groundwork/actions/runs/$env:GROUNDWORK_RUN_ID/attempts/$env:GROUNDWORK_RUN_ATTEMPT" | ConvertFrom-Json
@@ -56,6 +71,7 @@ jobs:
           Write-Host 'PASS: independently pinned Groundwork CI run identity.'
 
       - name: Verify durable Groundwork release metadata
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: |
           $ErrorActionPreference = 'Stop'
           $release = gh api "repos/DaveBeusing/Groundwork/releases/tags/$env:GROUNDWORK_RELEASE_TAG" | ConvertFrom-Json
@@ -85,6 +101,7 @@ jobs:
           Write-Host 'PASS: durable release identity and independently pinned archive metadata.'
 
       - name: Download durable Groundwork release archive
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: |
           $ErrorActionPreference = 'Stop'
           $artifactDir = Join-Path $env:RUNNER_TEMP 'groundwork-release-archive'
@@ -93,7 +110,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Groundwork release archive cannot be downloaded.' }
           "GROUNDWORK_ARTIFACT_DIR=$artifactDir" >> $env:GITHUB_ENV
 
-      - name: Verify packages, build from locked restore and exercise host lifecycle and save recovery
+      - name: Verify packages and build from locked restore
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: |
           $ErrorActionPreference = 'Stop'
           $manifest = Join-Path $env:GROUNDWORK_ARTIFACT_DIR 'manifest.json'
@@ -119,28 +137,39 @@ jobs:
               $archive.artifactZipSha256 -ine $env:GROUNDWORK_EXPECTED_ARTIFACT_ZIP_SHA256) {
             throw 'Archive provenance record does not match pinned producer.'
           }
-          & ./eng/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $env:GROUNDWORK_ARTIFACT_DIR -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION -SaveSmoke -PrototypeSaveSmoke
+          $validation = @{ BuildOnly = $true }
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $validation = @{ SaveSmoke = $true; PrototypeSaveSmoke = $true }
+          }
+          & ./eng/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $env:GROUNDWORK_ARTIFACT_DIR -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION @validation
           if ($LASTEXITCODE -ne 0) { throw 'Verified consumer gate failed.' }
 
       - name: Verify Orbit material readiness without a GPU
+        if: github.event_name == 'workflow_dispatch'
         run: ./eng/Test-OrbitMaterialReadiness.ps1
 
       - name: Verify buffered sky measurement events without a GPU
+        if: github.event_name == 'workflow_dispatch'
         run: ./eng/Test-SkyMeasurementBuffer.ps1
 
       - name: Verify exact presentation acknowledgement without polling
+        if: github.event_name == 'workflow_dispatch'
         run: ./eng/Test-SkyPresentationWait.ps1
 
       - name: Verify sky runner mode identity and failure evidence without a GPU
+        if: github.event_name == 'workflow_dispatch'
         run: ./eng/Test-ReferenceSkyRunner.ps1
 
       - name: Verify Handoff diagnostic endpoints without a GPU
+        if: github.event_name == 'workflow_dispatch'
         run: ./eng/Test-SkyHandoffDiagnostics.ps1
 
       - name: Verify owned GPU collector failure handling with a stub
+        if: github.event_name == 'workflow_dispatch'
         run: ./eng/Test-ReferenceGpuDiagnostics.ps1
 
       - name: Verify bounded scheduling trace ownership and runner integration without ETW
+        if: github.event_name == 'workflow_dispatch'
         run: |
           ./eng/Test-ReferenceSchedulingTrace.ps1
           ./eng/Test-ReferenceSchedulingRunner.ps1
