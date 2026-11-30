@@ -143,6 +143,7 @@ internal sealed partial class SkyMeasurements
 
     private void FlushEvents()
     {
+        FlushRouteEvidence();
         lock (_eventGate)
         {
             for (var i = 0; i < _eventCount; i++)

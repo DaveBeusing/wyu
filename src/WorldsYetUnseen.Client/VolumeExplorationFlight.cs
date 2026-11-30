@@ -304,6 +304,9 @@ internal sealed partial class VolumeExploration
                 if (!far)
                     Props?.Pump();
                 SkyHandoffDiagnostics.Mark(far ? "far-frame-submit" : "near-frame-submit", sequence);
+                if (SkyMeasurements.RouteGpuEnabled)
+                    SkyMeasurements.RegisterRoute(renderer, sequence, flight.Phase.ToString(), presentationTick,
+                        far ? orbitCamera : nearCamera, far ? orbit.Scene : null, far, scripted);
                 var routeSubmit = route is null ? 0 : Stopwatch.GetTimestamp();
                 RequireFrame(far
                     ? renderer.TrySubmit(SkyMeasurements.Submit(orbit))
