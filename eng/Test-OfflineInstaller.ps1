@@ -28,7 +28,7 @@ if ((Get-FileHash -LiteralPath $installer).Hash -ine $manifest.installerSha256) 
 
 $appName = if ($TwilightPreview) { 'Worlds Yet Unseen Twilight Preview' } else { 'Worlds Yet Unseen Alpha' }
 $shortcutName = if ($TwilightPreview) { "$appName (Unqualified)" } else { $appName }
-$shortcutArguments = if ($TwilightPreview) { '--twilight-preview' } else { '' }
+$shortcutArguments = if ($TwilightPreview) { '--twilight-atlas-preview' } else { '' }
 $appId = if ($TwilightPreview) { '{0B385596-53E4-42F5-ACAD-279BFA78D5A1}' } else { '{E7123057-A9B2-46C8-A611-40C1D5504964}' }
 $app = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "Programs/$appName"
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$shortcutName.lnk"
