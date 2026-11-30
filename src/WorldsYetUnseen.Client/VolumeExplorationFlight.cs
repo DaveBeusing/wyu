@@ -445,6 +445,7 @@ internal sealed partial class VolumeExploration
         CancellationToken token)
     {
         var sequence = 0UL;
+        var replacedBefore = renderer.Read().ReplacedFrames;
         Func<bool> presented = () => renderer.Read().LastPresentedSequence >= sequence;
         D3D12TextureDiagnostics? settledTextures = null;
         if (checkTextures)
@@ -456,12 +457,12 @@ internal sealed partial class VolumeExploration
             {
                 token.ThrowIfCancellationRequested();
                 var ready = host.MaterialsResident(renderer, nearView);
+                var skippedBefore = renderer.Read().SkippedFrames;
                 var before = renderer.ReadTextureDiagnostics();
                 sequence = ++_sequence;
                 host.RetryMaterials(renderer, sequence);
                 RequireFrame(submit(sequence));
-                await WaitAsync(renderer, presented, token, pauseWhileMinimized: true).ConfigureAwait(false);
-                _ = ReadHeldReceipt();
+                _ = await WaitHeldReceiptAsync("preparation", warmup + 1, skippedBefore).ConfigureAwait(false);
 
                 var after = renderer.ReadTextureDiagnostics();
                 if (ready && AreStableTextures(before, after) && host.MaterialsResident(renderer, nearView))
@@ -481,11 +482,11 @@ internal sealed partial class VolumeExploration
         {
             token.ThrowIfCancellationRequested();
             sequence = ++_sequence;
+            var skippedBefore = renderer.Read().SkippedFrames;
             var submitted = Stopwatch.GetTimestamp();
             RequireFrame(submit(sequence));
-            await WaitAsync(renderer, presented, token, pauseWhileMinimized: true).ConfigureAwait(false);
+            var receipt = await WaitHeldReceiptAsync("measurement", index + 1, skippedBefore).ConfigureAwait(false);
             var observed = Stopwatch.GetTimestamp();
-            var receipt = ReadHeldReceipt();
             measurements.Record(flight.Phase, flight.Tick, sequence, receipt.LastPresentedSequence, epoch,
                 groups, horizon, textured, submitted, observed, site);
         }
@@ -494,12 +495,29 @@ internal sealed partial class VolumeExploration
             (!host.MaterialsResident(renderer, nearView) || !AreStableTextures(settled, renderer.ReadTextureDiagnostics())))
             throw new InvalidOperationException($"The production texture maps changed while holding {site}.");
 
-        RendererSnapshot ReadHeldReceipt()
+        Console.WriteLine(FormattableString.Invariant(
+            $"ORBIT HOLD COMPLETE {Environment.ProcessId} {site} {flight.Tick} {sequence - (ulong)frames + 1} {sequence} {epoch} {frames}"));
+
+        async Task<RendererSnapshot> WaitHeldReceiptAsync(string stage, int sample, ulong skippedBefore)
         {
-            var receipt = renderer.Read();
-            if (receipt.AppliedWidth != 1920 || receipt.AppliedHeight != 1080 || receipt.LastPresentedSequence != sequence)
-                throw new InvalidOperationException($"The stationary {site} sample requires an exact native 1920x1080 Present.");
-            return receipt;
+            try
+            {
+                await WaitAsync(renderer, presented, token, pauseWhileMinimized: true).ConfigureAwait(false);
+                var receipt = renderer.Read();
+                if (receipt.Surface != RenderSurfaceState.Drawable || receipt.AppliedWidth != 1920 ||
+                    receipt.AppliedHeight != 1080 || receipt.LastPresentedSequence != sequence ||
+                    receipt.ReplacedFrames != replacedBefore || receipt.SkippedFrames != skippedBefore)
+                    throw new InvalidOperationException($"The stationary {site} sample requires one exact drawable native 1920x1080 Present.");
+                return receipt;
+            }
+            catch (Exception error) when (error is TimeoutException or InvalidOperationException)
+            {
+                var state = renderer.Read();
+                var phase = window.Read().Phase;
+                Console.WriteLine(FormattableString.Invariant(
+                    $"ORBIT HOLD FAILED {Environment.ProcessId} {site} {flight.Tick} {sequence} {epoch} {stage} {sample} accepted={state.LastAcceptedSequence} presented={state.LastPresentedSequence} skippedBefore={skippedBefore} skipped={state.SkippedFrames} replacedBefore={replacedBefore} replaced={state.ReplacedFrames} surface={state.Surface} extent={state.AppliedWidth}x{state.AppliedHeight} window={phase} lifecycle={state.Lifecycle}"));
+                throw;
+            }
         }
 
         static bool AreStableTextures(D3D12TextureDiagnostics before, D3D12TextureDiagnostics after) =>
