@@ -30,6 +30,8 @@ internal sealed partial class SkyMeasurements
     private long _firstPresent;
     private static readonly bool GpuPassBreakdownEnabled =
         Environment.GetEnvironmentVariable("WYU_SKY_GPU_PASS_BREAKDOWN") == "1";
+    private static readonly bool GpuComputeBreakdownEnabled =
+        Environment.GetEnvironmentVariable("WYU_SKY_GPU_STAGE_BREAKDOWN") == "1";
     private bool _lookupPrototype;
     private bool _lookupResourceReuse;
     private const int RouteCapacity = 8192;
@@ -292,7 +294,18 @@ internal sealed partial class SkyMeasurements
                 Bind("AfterSkyLookupPreparationStage", (Action<string, long, long, bool>)observer.LookupPreparationStage);
             }
         }
-        field.SetValue(renderer, constructor.Invoke(arguments));
+        var hooks = constructor.Invoke(arguments);
+        if (GpuComputeBreakdownEnabled)
+        {
+            if (!SkyHandoffDiagnostics.Enabled || !GpuPassBreakdownEnabled)
+                throw Mismatch();
+            var property = hooksType.GetProperty("AfterSkyComputeDetailsRetired",
+                BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
+            if (property?.PropertyType != typeof(Action<ulong, ulong, ulong, ulong, ulong, ulong>) || !property.CanWrite)
+                throw Mismatch();
+            property.SetValue(hooks, (Action<ulong, ulong, ulong, ulong, ulong, ulong>)observer.GpuComputeDetails);
+        }
+        field.SetValue(renderer, hooks);
         Owners.Add(renderer, observer);
         RegisterEvidenceOwner(observer);
         observer.Buffer(new(EventKind.Owner, "startup", 0, 0, Stopwatch.GetTimestamp()));

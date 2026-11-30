@@ -56,7 +56,7 @@ internal sealed partial class SkyMeasurements
                 EvidenceOwners[i]!.FlushEvents();
     }
 
-    private enum EventKind : byte { Gpu, Record, Prepare, Pipeline, GpuTicks, Calibration, Owner, UnboundPresent, LookupGpu, LookupRecord, LookupStartup, GpuPrepass, GpuPassTicks }
+    private enum EventKind : byte { Gpu, Record, Prepare, Pipeline, GpuTicks, Calibration, Owner, UnboundPresent, LookupGpu, LookupRecord, LookupStartup, GpuPrepass, GpuPassTicks, GpuComputeTicks }
     private readonly record struct MeasurementEvent(EventKind Kind, string Phase, ulong Sequence, ulong Fence,
         long Qpc, double A = 0, double B = 0, long Allocated = 0, bool Flag = false,
         ulong T0 = 0, ulong T1 = 0, ulong T2 = 0, ulong T3 = 0, ulong Frequency = 0);
@@ -111,6 +111,14 @@ internal sealed partial class SkyMeasurements
     private void LookupRecordTiming(ulong sequence, ulong fence, double compute, double draw) =>
         BufferLookupTiming(EventKind.LookupRecord, sequence, fence, compute, draw);
 
+    private void GpuComputeDetails(ulong sequence, ulong fence, ulong atlasStart, ulong atlasEnd, ulong vrsStart, ulong vrsEnd)
+    {
+        var window = Volatile.Read(ref _window);
+        if (window is not null && sequence >= window.First && sequence <= window.Last)
+            Buffer(new(EventKind.GpuComputeTicks, window.Phase, sequence, fence, Stopwatch.GetTimestamp(),
+                T0: atlasStart, T1: atlasEnd, T2: vrsStart, T3: vrsEnd));
+    }
+
     private void LookupPreparationStage(string stage, long started, long ended, bool reused)
     {
         if (stage is not ("textures" or "descriptors" or "compute-pipeline" or "ready" or "resources-reused") ||
@@ -154,6 +162,7 @@ internal sealed partial class SkyMeasurements
                     case EventKind.Owner:
                         Write(new { kind = "owner", owner = _owner, mode = Mode, frequency = Stopwatch.Frequency,
                             smoke = Smoke, lookupPrototype = _lookupPrototype, lookupResourceReuse = _lookupResourceReuse,
+                            gpuPassBreakdown = GpuPassBreakdownEnabled, gpuComputeBreakdown = GpuComputeBreakdownEnabled,
                             engine = typeof(D3D12Renderer).Assembly.GetName().Version?.ToString(), engineHash = EngineHash.Value,
                             wp15 = ReferenceSunlight.Enabled, composition = Composition,
                             orbitPbr = OrbitCombined && OrbitDemoPreset.PbrEnabled,
@@ -202,6 +211,10 @@ internal sealed partial class SkyMeasurements
                     case EventKind.GpuPassTicks:
                         Write(new { kind = "gpu-pass-ticks", owner = _owner, sequence = e.Sequence, fence = e.Fence, phase = e.Phase,
                             observedQpc = e.Qpc, terrainStart = e.T0, terrainEnd = e.T1, drawStart = e.T2, drawEnd = e.T3 });
+                        break;
+                    case EventKind.GpuComputeTicks:
+                        Write(new { kind = "gpu-compute-ticks", owner = _owner, sequence = e.Sequence, fence = e.Fence, phase = e.Phase,
+                            observedQpc = e.Qpc, atlasStart = e.T0, atlasEnd = e.T1, vrsStart = e.T2, vrsEnd = e.T3 });
                         break;
                     case EventKind.Calibration:
                         Write(new { kind = "gpu-clock-calibration", owner = _owner, gpu = e.T0, cpu = e.T1,
