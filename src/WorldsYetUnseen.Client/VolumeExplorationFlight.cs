@@ -452,7 +452,9 @@ internal sealed partial class VolumeExploration
         var measuredRecords = 0;
         var sequence = 0UL;
         var replacedBefore = renderer.Read().ReplacedFrames;
-        Func<bool> presented = () => renderer.Read().LastPresentedSequence >= sequence;
+        // Native retirement signals exact receipt updates. Polling would add
+        // sleep-timer latency to each producer turn of the held workload.
+        using var receiptDeadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         D3D12TextureDiagnostics? settledTextures = null;
         if (checkTextures)
         {
@@ -527,23 +529,31 @@ internal sealed partial class VolumeExploration
 
         async Task<RendererSnapshot> WaitHeldReceiptAsync(string stage, int sample, ulong skippedBefore)
         {
+            receiptDeadline.CancelAfter(TimeSpan.FromSeconds(30));
             try
             {
-                await WaitAsync(renderer, presented, token, pauseWhileMinimized: true).ConfigureAwait(false);
-                var receipt = renderer.Read();
+                var receipt = RequireHealthyRenderer(
+                    await renderer.WaitForPresentedAsync(sequence, receiptDeadline.Token).ConfigureAwait(false));
                 if (receipt.Surface != RenderSurfaceState.Drawable || receipt.AppliedWidth != 1920 ||
                     receipt.AppliedHeight != 1080 || receipt.LastPresentedSequence != sequence ||
                     receipt.ReplacedFrames != replacedBefore || receipt.SkippedFrames != skippedBefore)
                     throw new InvalidOperationException($"The stationary {site} sample requires one exact drawable native 1920x1080 Present.");
                 return receipt;
             }
-            catch (Exception error) when (error is TimeoutException or InvalidOperationException)
+            catch (Exception error) when (error is InvalidOperationException ||
+                error is OperationCanceledException && !token.IsCancellationRequested)
             {
                 var state = renderer.Read();
                 var phase = window.Read().Phase;
                 Console.WriteLine(FormattableString.Invariant(
                     $"ORBIT HOLD FAILED {Environment.ProcessId} {site} {flight.Tick} {sequence} {epoch} {stage} {sample} accepted={state.LastAcceptedSequence} presented={state.LastPresentedSequence} skippedBefore={skippedBefore} skipped={state.SkippedFrames} replacedBefore={replacedBefore} replaced={state.ReplacedFrames} surface={state.Surface} extent={state.AppliedWidth}x{state.AppliedHeight} window={phase} lifecycle={state.Lifecycle}"));
+                if (error is OperationCanceledException)
+                    throw new TimeoutException($"Timed out waiting for stationary {site} sequence {sequence} to retire.", error);
                 throw;
+            }
+            finally
+            {
+                receiptDeadline.CancelAfter(Timeout.InfiniteTimeSpan);
             }
         }
 
