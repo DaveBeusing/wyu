@@ -66,7 +66,13 @@ internal sealed partial class VolumeExploration
         }
         var revision = _published.TerrainRevision;
         var globeMode = ProceduralGlobe.ReadMode();
-        var route = scripted && OrbitRouteMeasurements.Enabled ? new OrbitRouteMeasurements(terrain.WorldIdentity, revision, globeMode) : null;
+        var heldFrames = scripted ? OrbitRouteMeasurements.ReadHeldFrames() : 0;
+        var route = scripted && heldFrames == 0 && OrbitRouteMeasurements.Enabled
+            ? new OrbitRouteMeasurements(terrain.WorldIdentity, revision, globeMode) : null;
+        var heldRoute = heldFrames != 0
+            ? new OrbitRouteMeasurements(terrain.WorldIdentity, revision, globeMode, heldFrames) : null;
+        var nextHeldView = 0;
+        var orbitalEpoch = 0UL;
         var orbitalGroups = 0;
         var orbitalHorizon = false;
         var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading);
@@ -220,9 +226,12 @@ internal sealed partial class VolumeExploration
                         await renderHost.StopAsync(qualifyHandoff: scripted).ConfigureAwait(false);
                         if (terrain.Statistics is not { MovementHeld: true, Readers: 0 })
                             throw new InvalidOperationException("The near renderer retained collision readers during the far handoff.");
-                        await renderHost.FarAsync(globe, terrain.WorldIdentity, _published, token).ConfigureAwait(false);
+                        var farPredecessor = _published;
+                        await renderHost.FarAsync(globe, terrain.WorldIdentity, farPredecessor, token).ConfigureAwait(false);
+                        // Return prebuild can advance terrain.View while this far owner stays active.
+                        orbitalEpoch = checked(farPredecessor.View.RendererEpoch + 1);
                         texturedOrbit = globe.Textured;
-                        if (route is not null)
+                        if (route is not null || heldRoute is not null)
                         {
                             orbitalGroups = globe.Grouped?.Instances.Length ?? 2;
                             orbitalHorizon = globe.Grouped?.UsesOrbitalHorizon ?? false;
@@ -263,7 +272,8 @@ internal sealed partial class VolumeExploration
                 var renderer = renderHost.Active;
                 OrbitMaterialHost?.RetryMaterials(renderer, sequence);
                 var tick = checked(_environmentTick + (ulong)flight.Tick);
-                var fraction = SkyMeasurements.Enabled || acceptedAt == 0 || flight.Phase == ProceduralFlightPhase.Landed ? 1 :
+                var fraction = heldRoute is not null || SkyMeasurements.Enabled ||
+                    acceptedAt == 0 || flight.Phase == ProceduralFlightPhase.Landed ? 1 :
                     Math.Clamp(Stopwatch.GetElapsedTime(acceptedAt).TotalSeconds * 60, 0, 1);
                 var presentationTick = fraction == 1 ? tick : tick - 1;
                 var subTick = fraction == 1 ? 0 : fraction;
@@ -310,13 +320,13 @@ internal sealed partial class VolumeExploration
                         throw new InvalidOperationException("R09 did not observe the exact requested grouped orbital frame.");
                     var mode = globeMode == ProceduralGlobe.MeshMode.Horizon ? "horizon" : "grouped";
                     Console.WriteLine(FormattableString.Invariant(
-                        $"R09 ORBIT MESH receipt mode={mode} groups={orbitRegion.Instances.Length} horizon={(orbitRegion.UsesOrbitalHorizon ? 1 : 0)} textured={(geometry.Textured ? 1 : 0)} sequence={presented} epoch={checked(terrain.View.RendererEpoch + 1)}"));
+                        $"R09 ORBIT MESH receipt mode={mode} groups={orbitRegion.Instances.Length} horizon={(orbitRegion.UsesOrbitalHorizon ? 1 : 0)} textured={(geometry.Textured ? 1 : 0)} sequence={presented} epoch={orbitalEpoch}"));
                     orbitMeshReceipt = true;
                 }
                 var orbitReceipt = orbitSubmit != 0 ? Stopwatch.GetTimestamp() : 0;
                 if (route is not null)
                 {
-                    var epoch = far ? checked(terrain.View.RendererEpoch + 1) : terrain.View.RendererEpoch;
+                    var epoch = far ? orbitalEpoch : _published.View.RendererEpoch;
                     route.Record(flight.Phase, flight.Tick, sequence, renderer.Read().LastPresentedSequence,
                         epoch, far ? orbitalGroups : 0, far && orbitalHorizon, far && texturedOrbit, routeSubmit, routeObserved);
                 }
@@ -362,6 +372,20 @@ internal sealed partial class VolumeExploration
                     OrbitPbrMeasurements.WriteFrame("orbit", flight.Tick, sequence, 0, orbitSubmit, orbitReceipt, renderer);
                 if (transition is not null)
                     BiomeMeasurements.Write(transition, transitionStarted);
+                if (heldRoute is not null && HeldOrbitSite(nextHeldView, far, flight.Phase) is { } heldSite)
+                {
+                    var epoch = far ? orbitalEpoch : _published.View.RendererEpoch;
+                    var heldFrame = SkyMeasurements.Submit(orbit);
+                    var heldCamera = SkyMeasurements.Submit(nearCamera);
+                    var generation = _published.Generation;
+                    var nearView = far ? (VolumeViewIdentity?)null : _published.View;
+                    var checkTextures = renderHost.BuildsOrbitalMaterials && renderHost.TerrainTexturesEnabled;
+                    await CaptureHeldOrbitAsync(heldRoute, heldFrames, heldSite, flight, renderer, epoch,
+                        far ? orbitalGroups : 0, far && orbitalHorizon, far && texturedOrbit, renderHost, nearView, checkTextures,
+                        far ? next => renderer.TrySubmit(heldFrame with { Sequence = next })
+                            : next => renderer.TrySubmitVolumeCamera(generation, next, heldCamera), token).ConfigureAwait(false);
+                    nextHeldView++;
+                }
                 if (far && returnTerrain is null && !recoveryAtHandoff)
                     returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, player, center, revision, texturedOrbit, returnCancellation.Token).ConfigureAwait(false);
                 if (abortAtFar && far)
@@ -396,6 +420,7 @@ internal sealed partial class VolumeExploration
             $"tick={landing.FlightTick} revision={revision} overlay={digest}"));
         Notice("Touchdown confirmed. F5 saves this landing.");
         route?.Write();
+        heldRoute?.Write();
         if (scripted)
             FlightTrace("touchdown", flight, revision, digest);
         if (scripted && Connected)
@@ -405,6 +430,43 @@ internal sealed partial class VolumeExploration
 
     private sealed record FlightReturnTerrain(VolumeViewIdentity View, ulong Revision, VolumeStreamingSelection Selection,
         VolumeStreamingWork Work, Task<bool> Generated, R09Timing? Timing, R09Pressure? Pressure);
+
+    private static string? HeldOrbitSite(int nextView, bool far, ProceduralFlightPhase phase) => (nextView, far, phase) switch
+    {
+        (0, true, ProceduralFlightPhase.Injection) => "far-ascent",
+        (1, true, ProceduralFlightPhase.Brake) => "far-return",
+        (2, false, ProceduralFlightPhase.FinalApproach) => "near-landing",
+        _ => null,
+    };
+
+    private async Task CaptureHeldOrbitAsync(OrbitRouteMeasurements measurements, int frames, string site,
+        ProceduralFlight flight, D3D12Renderer renderer, ulong epoch, int groups, bool horizon, bool textured,
+        ProceduralRenderHost host, VolumeViewIdentity? nearView, bool checkTextures, Func<ulong, RenderSubmissionResult> submit,
+        CancellationToken token)
+    {
+        if (checkTextures && !host.MaterialsResident(renderer, nearView))
+            throw new InvalidOperationException($"The production texture maps were not resident at {site}.");
+
+        var sequence = 0UL;
+        Func<bool> presented = () => renderer.Read().LastPresentedSequence >= sequence;
+        for (var index = 0; index < frames; index++)
+        {
+            token.ThrowIfCancellationRequested();
+            sequence = ++_sequence;
+            var submitted = Stopwatch.GetTimestamp();
+            RequireFrame(submit(sequence));
+            await WaitAsync(renderer, presented, token, pauseWhileMinimized: true).ConfigureAwait(false);
+            var observed = Stopwatch.GetTimestamp();
+            var receipt = renderer.Read();
+            if (receipt.AppliedWidth != 1920 || receipt.AppliedHeight != 1080)
+                throw new InvalidOperationException($"The stationary {site} sample requires native 1920x1080 rendering.");
+            measurements.Record(flight.Phase, flight.Tick, sequence, receipt.LastPresentedSequence, epoch,
+                groups, horizon, textured, submitted, observed, site);
+        }
+
+        if (checkTextures && !host.MaterialsResident(renderer, nearView))
+            throw new InvalidOperationException($"The production texture maps changed while holding {site}.");
+    }
 
     private sealed record FlightReturnReadback(Wp11WarpReadback Readback, int Tick, string Digest, PlanetVector Pad);
 
