@@ -1154,15 +1154,18 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private static int Axis(InputSnapshot input, InputControl positive, InputControl negative) =>
         (input.HeldControls.Contains(positive) ? 1 : 0) - (input.HeldControls.Contains(negative) ? 1 : 0);
 
-    private void Drain(VolumeStreamingCoordinator terrain)
+    private int Drain(VolumeStreamingCoordinator terrain)
     {
         var trace = _consoleTelemetry is { IsTracing: true } active ? active : null;
+        var count = 0;
         while (terrain.TryReadEvent(out var entry))
         {
             if (_consoleTelemetry is not null && entry.Kind != VolumeEventKind.MovementCommit)
                 RecordStreamEvidence(terrain, entry);
             trace?.RecordTerrainEvent(entry.Kind);
+            count++;
         }
+        return count;
     }
 
     private async Task WaitAsync(D3D12Renderer renderer, Func<bool> ready, CancellationToken token,
