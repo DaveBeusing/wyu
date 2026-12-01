@@ -428,11 +428,13 @@ function Invoke-Replay([int]$Pair, [int]$Replay, [string]$Mode) {
             frameStart=$start;frameEnd=$start+90000;skyStart=$start+40000;skyEnd=$start+60000;frequency=1000000000}
         $passTickRow = [pscustomobject]@{kind='gpu-pass-ticks';owner=2;sequence=80;fence=100;phase='ascent'
             terrainStart=$start+1;terrainEnd=$start+31501;drawStart=$start+45001;drawEnd=$start+55001}
-        function Assert-PassFixture($Rows, [string]$Mode, [string]$ErrorPattern) {
+        function Assert-PassFixture($Rows, [string]$Mode, [string]$ErrorPattern, [bool]$Fused = $false,
+            [int]$Draws = -1, [double]$SkyMs = -1) {
             $failure = $null
             try {
                 $passExecution = [pscustomobject]@{Owner=2;Sequence=80;Fence=100;FrameMs=0.09
-                    SkyMs=$(if ($Mode -ceq 'on') { 0.02 } else { 0.0 })}
+                    SkyMs=$(if ($SkyMs -ge 0) { $SkyMs } elseif ($Mode -ceq 'on' -and -not $Fused) { 0.02 } else { 0.0 })
+                    Draws=$(if ($Draws -ge 0) { $Draws } elseif ($Mode -ceq 'on' -and -not $Fused) { 1 } else { 0 })}
                 $passIndex = Get-SkyPrepassIndex $Rows 'gpu-prepass'
                 $frameTickIndex = Get-SkyPrepassIndex $Rows 'gpu-ticks'
                 $passTickIndex = Get-SkyPrepassIndex $Rows 'gpu-pass-ticks'
@@ -490,13 +492,48 @@ function Invoke-Replay([int]$Pair, [int]$Replay, [string]$Mode) {
         Assert-PassFixture $copy 'off' 'Unexpected GPU sky or draw timestamps*'
         $copy[2].drawStart = $copy[2].drawEnd = 0
         Assert-PassFixture $copy 'off' ''
-        Assert-PassFixture $copy 'on' 'GPU draw timestamps are missing*'
+        Assert-PassFixture $copy 'on' 'Fused GPU timing requires zero standalone sky draws.'
         $copy[0].terrainMicroseconds = 0
         $copy[2].terrainEnd = $copy[2].terrainStart
         Assert-PassFixture $copy 'off' ''
         $copy[2].terrainStart = $copy[2].terrainEnd = 0
         Assert-PassFixture $copy 'off' ''
-        Write-Host 'PASS: GPU pass timestamps reconcile exact large counters, disabled or empty intervals and reported durations.'
+        $fusedRows = @($passRows | ForEach-Object { $_.PSObject.Copy() })
+        $fusedRows[1].skyStart = $fusedRows[1].skyEnd = 0
+        $fusedRows[2].drawStart = $start+10000
+        $fusedRows[2].drawEnd = $start+30000
+        Assert-PassFixture $fusedRows 'on' '' $true
+        Assert-PassFixture $fusedRows 'on' 'Fused GPU timing requires zero standalone sky draws.' $true 1
+        Assert-PassFixture $fusedRows 'on' 'GPU timestamp intervals do not match*' $true 0 0.02
+        Assert-PassFixture $fusedRows 'off' 'Unexpected GPU sky or draw timestamps*'
+        foreach ($case in @(
+            @{Index=1;Field='skyStart';Value=$start+40000;Error='GPU draw timestamps are missing*'},
+            @{Index=1;Field='skyEnd';Value=$start+60000;Error='GPU draw timestamps are missing*'},
+            @{Index=2;Field='sequence';Value=81;Error='GPU pass timing evidence is missing*'},
+            @{Index=2;Field='terrainStart';Value=0;Error='GPU fused draw timestamps are missing*'},
+            @{Index=2;Field='terrainStart';Value=$start-1;Error='Invalid GPU terrain timestamp interval.'},
+            @{Index=2;Field='terrainEnd';Value=$start+90001;Error='Invalid GPU terrain timestamp interval.'},
+            @{Index=2;Field='drawStart';Value=0;Error='GPU fused draw timestamps are missing*'},
+            @{Index=2;Field='drawStart';Value=$start;Error='GPU fused draw timestamps are missing*'},
+            @{Index=2;Field='drawStart';Value=$start+30001;Error='GPU fused draw timestamps are missing*'},
+            @{Index=2;Field='drawEnd';Value=0;Error='GPU fused draw timestamps are missing*'},
+            @{Index=2;Field='drawEnd';Value=$start+31502;Error='GPU fused draw timestamps are missing*'}
+        )) {
+            $copy = @($fusedRows | ForEach-Object { $_.PSObject.Copy() })
+            $copy[$case.Index].PSObject.Properties[$case.Field].Value = $case.Value
+            Assert-PassFixture $copy 'on' $case.Error $true
+        }
+        foreach ($row in $fusedRows) {
+            Assert-PassFixture @($fusedRows | Where-Object kind -CNE $row.kind) 'on' 'GPU pass timing evidence is missing*' $true
+            Assert-PassFixture ($fusedRows + $row) 'on' "Duplicate $($row.kind) timing fence." $true
+        }
+        $copy = @($fusedRows | ForEach-Object { $_.PSObject.Copy() })
+        $copy[2].PSObject.Properties.Remove('drawEnd')
+        Assert-PassFixture $copy 'on' 'Missing GPU timing integer drawEnd.' $true
+        $copy = @($fusedRows | ForEach-Object { $_.PSObject.Copy() })
+        $copy[2].drawStart = $copy[2].drawEnd
+        Assert-PassFixture $copy 'on' '' $true
+        Write-Host 'PASS: GPU pass timestamps reconcile exact large counters, standalone/fused containment, disabled or empty intervals and reported durations.'
         foreach ($requested in $false, $true) {
             $valid = @(1..3 | ForEach-Object { [pscustomobject]@{lookupPrototype=$requested} })
             Assert-SkyLookupOwners $valid $requested

@@ -288,17 +288,29 @@ function Assert-SkyPrepassTiming($Prepass, $FrameTicks, $PassTicks, $Execution, 
     if ($frequency -eq 0 -or $frameStart -eq 0 -or $frameStart -ge $frameEnd) {
         throw 'Invalid measured GPU frame timestamp interval.'
     }
+    $draws = Get-SkyGpuInteger $Execution 'Draws'
+    # The native fused pass records its draw inside terrain and deliberately
+    # leaves the standalone sky interval absent. The joined native execution
+    # already proves hasSky=on; zero standalone draws plus real terrain-contained
+    # draw edges distinguish fusion from missing standalone timing evidence.
+    $fused = $Mode -ceq 'on' -and $skyStart -eq 0 -and $skyEnd -eq 0
     if ($Mode -ceq 'on') {
-        if ($skyStart -lt $frameStart -or $skyEnd -gt $frameEnd -or $skyStart -gt $drawStart -or
+        if ($fused) {
+            if ($draws -ne 0) { throw 'Fused GPU timing requires zero standalone sky draws.' }
+            if ($terrainStart -eq 0 -or $terrainEnd -eq 0 -or $drawStart -eq 0 -or $drawEnd -eq 0 -or
+                $terrainStart -gt $drawStart -or $drawStart -gt $drawEnd -or $drawEnd -gt $terrainEnd) {
+                throw 'GPU fused draw timestamps are missing or outside the measured terrain interval.'
+            }
+        } elseif ($draws -eq 0 -or $skyStart -lt $frameStart -or $skyEnd -gt $frameEnd -or $skyStart -gt $drawStart -or
             $drawStart -gt $drawEnd -or $drawEnd -gt $skyEnd) {
             throw 'GPU draw timestamps are missing or outside the measured sky interval.'
         }
-    } elseif ($skyStart -ne 0 -or $skyEnd -ne 0 -or $drawStart -ne 0 -or $drawEnd -ne 0) {
+    } elseif ($draws -ne 0 -or $skyStart -ne 0 -or $skyEnd -ne 0 -or $drawStart -ne 0 -or $drawEnd -ne 0) {
         throw 'Unexpected GPU sky or draw timestamps in the disabled baseline.'
     }
     if (($terrainStart -ne 0 -or $terrainEnd -ne 0) -and
         ($terrainStart -lt $frameStart -or $terrainStart -gt $terrainEnd -or $terrainEnd -gt $frameEnd -or
-            ($Mode -ceq 'on' -and $terrainEnd -gt $skyStart))) {
+            ($Mode -ceq 'on' -and -not $fused -and $terrainEnd -gt $skyStart))) {
         throw 'Invalid GPU terrain timestamp interval.'
     }
     # Subtract the integer stamps before converting to double; GPU counters can exceed 2^53.
