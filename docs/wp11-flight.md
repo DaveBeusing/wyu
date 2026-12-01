@@ -80,6 +80,46 @@ renderer and exit after it retires. The view keeps the ascent eye and aims
 inside a marker triangle. Its GPU color and depth are checked against the
 marker mesh, with the globe terrain behind it as a control on the same ray.
 
+## Fixed-group Orbit preview acceptance
+
+Grouped and Horizon modes split the fixed-resolution globe into 96 terrain
+groups and an independent landing marker. Horizon culling reduced submitted triangles by 37.5% to 41.7% across
+the fixed comparison views. The production geometry fixtures exercise both
+material paths, conservative visibility at extreme relief and near clipping,
+camera cuts, translated origins and rebase, and fail-open cases.
+
+Six paired runs compared baseline, grouped and Horizon on the RTX PRO 5000
+Blackwell Laptop GPU at 1920 × 1080 with seed 42. Each run held the same ascent,
+return and landing views for 440 exact Present acknowledgments per view. After
+stabilization and journal-boundary exclusions, each arm contributed 2,544
+samples at each far view and 2,526 near landing. The measured installer used
+WYU commit `101e864ab03c2176bd3a7d90b60e3e5e8d23b980` and Groundwork commit
+`314054031f4be058b4ca0cfd2db46268a4331eee`.
+[Verified producer package](https://github.com/DaveBeusing/Groundwork/actions/runs/46527957927)
+
+| Held view | Horizon CPU p95 / p99 | Horizon GPU p95 / p99 |
+| --- | ---: | ---: |
+| Far ascent | −0.246% / −0.892% | −0.019% / +0.549% |
+| Far return | −0.596% / −0.581% | −1.002% / −1.531% |
+| Near landing | +0.028% / −0.906% | +0.875% / −1.268% |
+
+Values are percentage changes in PresentMon frame time against baseline. On
+2026-12-01, the owner approved a one-time allowance of up to +1% CPU and GPU
+p95 for Horizon at these measured fixed views. The existing +2% p99 limit
+applied. The separate grouped control reached +3.584% near-landing CPU p99 and
+falls outside the approval. The two-mesh baseline stays the default.
+Horizon remains an opt-in preview. The earlier polling-based return run
+recorded 18.5889 ms Horizon CPU p95 against 18.3660 ms baseline and remains
+in the retained evidence. [WYU #114](https://github.com/DaveBeusing/wyu/issues/114)
+
+Five WARP and three RTX visual parity fixtures passed on Groundwork
+`3140540`. The owner separately approved the physical display gate on
+2026-12-01. The automated trace identified display intervals at 35 of 42
+handoffs. The Windows UI tool could not bind the interactive hardware window,
+so this report claims only the fixture coverage and the owner's manual
+approval. The stationary results apply to the three fixed views. Dynamic flight
+frame-time and general visual parity require separate evidence.
+
 ## GPU-driven Orbit follow-up
 
 See the [GPU-driven Orbit qualification plan](gpu-driven-orbit-qualification.md) for the fixed-group reference, compute/indirect and optional meshlet comparisons, and adaptive LOD. Existing flight and collision authority and the verification evidence above remain unchanged. Track integration in #114, #121 and #115.
