@@ -2,13 +2,10 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <OrbitGroundworkSourceRoot Condition="'$(OrbitGroundworkSourceRoot)' == ''">$(MSBuildThisFileDirectory)../../../Groundwork</OrbitGroundworkSourceRoot>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/WorldsYetUnseen.Client/OrbitGroupPartition.cs" Link="OrbitGroupPartition.cs" />
-    <Compile Include="$(OrbitGroundworkSourceRoot)/src/Groundwork.Rendering/OrbitalMeshBounds.cs" Link="OrbitalMeshBounds.cs" />
-    <Compile Include="$(OrbitGroundworkSourceRoot)/src/Groundwork.Rendering/OrbitalHorizon.cs" Link="OrbitalHorizon.cs" />
-    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.46165165327.1]" />
-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.46165165327.1]" />
+    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.46541171743.1]" />
+    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.46541171743.1]" />
   </ItemGroup>
 </Project>
