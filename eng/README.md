@@ -8,14 +8,14 @@ package content hashes. NuGet.org supplies the renderer's transitive
 
 | Groundwork producer | Pinned value |
 | --- | --- |
-| Package version | `0.1.0-dev.46305595742.1` |
-| Master commit | `1ba7d06489bf2f718f02fa631e98bbd9888b25f5` |
-| Windows CI run and attempt | [`46305595742.1`](https://github.com/DaveBeusing/Groundwork/actions/runs/46305595742/attempts/1) |
-| Producer artifact ZIP SHA-256 | `40BBAAE30BB981D9C06CBD1C11E12F8854E1562FAF3939ECCAC897B7A8CB43A2` |
-| Build manifest SHA-256 | `BFA2218E5C99CCDE4602A13E9CE543FC7535EE6E584729AC144864DE108CD535` |
-| Archive record SHA-256 | `92F2D54821392CE6FF40A72904E30A256655D25B090240D3682292B09F57AFFD` |
+| Package version | `0.1.0-dev.46955831721.1` |
+| Master commit | `3dca3bbd90eedc3c7284d324907cbeaee987703a` |
+| Windows CI run and attempt | [`46955831721.1`](https://github.com/DaveBeusing/Groundwork/actions/runs/46955831721/attempts/1) |
+| Producer artifact ZIP SHA-256 | `FC6546DBBC369A9AA6BBB77CBC1D6EA82CDFC7FDBCDCE31BF4D24811C75A2D66` |
+| Build manifest SHA-256 | `D84441F6FB1B4BE0B111757D8A54E2D3E07288200B35F6AFC338E622785C2C40` |
+| Archive record SHA-256 | `D66B111D6CDC6DB94E8FCE5C6113DA138951CD59918DC9FF489155EA5D8316BA` |
 
-The [immutable GitHub release](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.46305595742.1-immutable-complete)
+The [immutable GitHub release](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.46955831721.1-immutable-complete)
 contains the original ten CI packages, the build manifest, the archive
 record, and the Apache-2.0 license. Keep the release available while any
 consumer pins the version.

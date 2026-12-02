@@ -17,7 +17,8 @@ internal static class Program
                 "GROUNDWORK_SKY_SPLIT_DRAW", "GROUNDWORK_SKY_FUSED_FLAT", "GROUNDWORK_SKY_FALLBACK_ATLAS" })
                 Environment.SetEnvironmentVariable(name, null);
             foreach (var name in new[] { "GROUNDWORK_SKY_SCATTERING_ATLAS", "GROUNDWORK_SKY_ATLAS_PREFILTER",
-                "GROUNDWORK_SKY_FUSE_TERRAIN", "GROUNDWORK_SKY_REUSE_BACKGROUND", "GROUNDWORK_SKY_PARALLEL_CHART" })
+                "GROUNDWORK_SKY_FUSE_TERRAIN", "GROUNDWORK_SKY_REUSE_BACKGROUND", "GROUNDWORK_SKY_PARALLEL_CHART",
+                "GROUNDWORK_SKY_AIR_ONLY_CHART" })
                 Environment.SetEnvironmentVariable(name, "1");
             args[0] = "--twilight-preview";
         }
