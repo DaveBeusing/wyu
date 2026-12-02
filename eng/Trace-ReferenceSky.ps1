@@ -83,43 +83,67 @@ if ($Composition -eq 'orbit-combined') {
 }
 
 function Invoke-TraceProcess([string[]]$Arguments, [string]$LogName, [int]$TimeoutSeconds) {
-    $start = [Diagnostics.ProcessStartInfo]::new($profiler)
-    $start.UseShellExecute = $false
-    $start.CreateNoWindow = $true
-    $start.WorkingDirectory = $build.FullName
-    $start.RedirectStandardOutput = $start.RedirectStandardError = $true
-    foreach ($key in @($start.Environment.Keys)) {
-        if ($key -match '^(WYU_|GROUNDWORK_|DOTNET|CORECLR|COR_|COMPLUS)') { $null = $start.Environment.Remove($key) }
+    $workerInput = @{
+        profiler = $profiler; directory = $build.FullName; output = $output; logName = $LogName; arguments = $Arguments
+    } | ConvertTo-Json -Compress
+    $inputBase64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($workerInput))
+    $worker = @'
+$ErrorActionPreference = 'Stop'
+$config = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__TRACE_INPUT__')) | ConvertFrom-Json
+$start = [Diagnostics.ProcessStartInfo]::new($config.profiler)
+$start.UseShellExecute = $false
+$start.CreateNoWindow = $true
+$start.WorkingDirectory = $config.directory
+$start.RedirectStandardOutput = $start.RedirectStandardError = $true
+foreach ($argument in $config.arguments) { $start.ArgumentList.Add($argument) }
+$stdout = $stderr = $process = $null
+try {
+    # Keep console data written before a job timeout even if the worker is terminated.
+    $stdout = [IO.FileStream]::new((Join-Path $config.output ($config.logName + '.stdout.log')),
+        [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read, 1)
+    $stderr = [IO.FileStream]::new((Join-Path $config.output ($config.logName + '.stderr.log')),
+        [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::Read, 1)
+    $process = [Diagnostics.Process]::Start($start)
+    if ($null -eq $process) { throw 'Could not start Nsight Systems.' }
+    $copies = [Threading.Tasks.Task[]]@($process.StandardOutput.BaseStream.CopyToAsync($stdout),
+        $process.StandardError.BaseStream.CopyToAsync($stderr))
+    $process.WaitForExit()
+    if (![Threading.Tasks.Task]::WaitAll($copies, 5000)) { throw 'Nsight Systems console streams did not close.' }
+    exit $process.ExitCode
+} catch {
+    [IO.File]::WriteAllText((Join-Path $config.output ($config.logName + '.worker-error.log')), $_.Exception.Message)
+    exit 1
+} finally {
+    if ($null -ne $process) { $process.Dispose() }
+    if ($null -ne $stderr) { $stderr.Dispose() }
+    if ($null -ne $stdout) { $stdout.Dispose() }
+}
+'@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($worker.Replace('__TRACE_INPUT__', $inputBase64)))
+    $childEnvironment = [Collections.Generic.SortedDictionary[string, string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in [Environment]::GetEnvironmentVariables().GetEnumerator()) {
+        if ($entry.Key -notmatch '^(WYU_|GROUNDWORK_|DOTNET|CORECLR|COR_|COMPLUS)') {
+            $childEnvironment[$entry.Key] = $entry.Value
+        }
     }
-    foreach ($key in $environment.Keys) { $start.Environment[$key] = $environment[$key] }
-    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    foreach ($key in $environment.Keys) { $childEnvironment[$key] = $environment[$key] }
+    $environmentBlock = (($childEnvironment.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "`0") + "`0`0"
 
-    $process = [Diagnostics.Process]::new()
-    $process.StartInfo = $start
-    $started = $false
-    $stdout = $stderr = $null
+    $result.cleanupVerified = $false
+    $job = [ReferenceSkyTraceJob]::new()
     try {
-        $stdout = [IO.File]::Create((Join-Path $output "$LogName.stdout.log"))
-        $stderr = [IO.File]::Create((Join-Path $output "$LogName.stderr.log"))
-        if (!$process.Start()) { throw 'Could not start Nsight Systems.' }
-        $started = $true
-        $copies = [Threading.Tasks.Task[]]@($process.StandardOutput.BaseStream.CopyToAsync($stdout),
-            $process.StandardError.BaseStream.CopyToAsync($stderr))
-        if (!$process.WaitForExit($TimeoutSeconds * 1000)) { throw "Nsight Systems exceeded its $TimeoutSeconds-second process bound." }
-        if (![Threading.Tasks.Task]::WaitAll($copies, 5000)) { throw 'Nsight Systems console streams did not close.' }
-        return $process.ExitCode
+        $job.Start((Join-Path $PSHOME 'pwsh.exe'), $encoded, $build.FullName, $environmentBlock)
+        if (!$job.WaitForRoot($TimeoutSeconds * 1000)) { throw "Nsight Systems exceeded its $TimeoutSeconds-second process bound." }
+        $workerError = Join-Path $output "$LogName.worker-error.log"
+        if (Test-Path -LiteralPath $workerError) { throw (Get-Content -LiteralPath $workerError -Raw) }
+        if (!$job.IsEmpty()) { throw 'The trace worker exited with live descendants.' }
+        $result.cleanupVerified = $true
+        return $job.ExitCode
     } finally {
         try {
-            if ($started -and !$process.HasExited) {
-                try { $process.Kill($true) }
-                catch [InvalidOperationException] { if (!$process.HasExited) { throw } }
-                if (!$process.WaitForExit(5000)) { throw 'The owned profiler process did not exit after termination.' }
-            }
-        } finally {
-            $process.Dispose()
-            if ($null -ne $stderr) { $stderr.Dispose() }
-            if ($null -ne $stdout) { $stdout.Dispose() }
-        }
+            if (!$result.cleanupVerified) { $result.cleanupVerified = $job.TerminateAndWait(5000) }
+            if (!$result.cleanupVerified) { throw 'The owned trace job did not drain after termination.' }
+        } finally { $job.Dispose() }
     }
 }
 
@@ -128,11 +152,12 @@ $arguments = @('profile', '--trace=dx12', '--sample=none', '--cpuctxsw=none', '-
     "--output=$(Join-Path $output 'game')", (Join-Path $build.FullName 'WorldsYetUnseen.Client.exe'),
     '--volume-flight-smoke', 'flight', $world, 'hardware', '42')
 $result = [ordered]@{
-    schemaVersion = 1; status = 'STARTED'; qualified = $false; exitCode = $null; error = $null
+    schemaVersion = 1; status = 'STARTED'; qualified = $false; cleanupVerified = $null; exitCode = $null; error = $null
     startedUtc = [DateTime]::UtcNow.ToString('O'); finishedUtc = $null; artifacts = @()
     targetStreams = 'SQLite ProcessStreams. Profiler console logs are not raw client logs.'
 }
 try {
+    if (-not ('ReferenceSkyTraceJob' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'ReferenceSkyTraceJob.cs') }
     if ((Invoke-TraceProcess -Arguments @('--version') -LogName 'version' -TimeoutSeconds 10) -ne 0) {
         throw 'Nsight Systems did not report its version.'
     }
