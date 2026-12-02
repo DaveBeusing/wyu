@@ -38,14 +38,17 @@ performance remain separate acceptance gates.
 ## Corrected Atlas Preview
 
 The unqualified Preview pins all ten Groundwork packages to
-`0.1.0-dev.46550471031.1` (source `331b329`). Start it with
+`0.1.0-dev.46955831721.1` (source `3dca3bb`). Start it with
 `--twilight-atlas-preview`; the Preview installer shortcut uses this mode.
 It opts into prefiltered Atlas, fused terrain/sky and preserved-background reuse
 for this process. `--twilight-preview` retains the Direct comparison mode.
 The Atlas Preview also enables the exterior-only parallel chart and conservative
 black-space VRS cells. It preserves the eight integration samples; targeted native
 image comparisons permit at most one RGB code value of rounding difference.
-Surface and ascent keep the serial kernel. Unavailable optional pipelines fall back.
+Near-surface interior views within one Rayleigh scale height skip ground-hit chart knots;
+uncovered pixels retain exact integration. Higher views keep the serial kernel.
+Style changes reclassify the effective chart only after accepted submission.
+Unavailable optional pipelines fall back.
 Camera-only rotations reuse unchanged interior decode rows; changed eye or sun
 and exterior reentry refresh them. GPU and handoff limits remain open in WYU #42.
 Eligible sessions retain complete Color and used lit pipeline pairs across handoffs.
