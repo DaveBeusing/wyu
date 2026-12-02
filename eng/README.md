@@ -47,3 +47,5 @@ dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release
 
 The test executable uses the WYU gameplay project and verified Groundwork
 packages. It runs without a Windows desktop.
+
+For a diagnostic GPU trace of one Twilight flight, run `pwsh -File eng/Trace-ReferenceSky.ps1 -NsysPath <nsys.exe> -BuildDirectory <self-contained-payload> -BuildManifest <installer-manifest.json> -OutputDirectory <fresh-directory>`. Use the manifest from the published build and select the route and sky arm with `-Composition` and `-Atmosphere`. The helper retains the `.nsys-rep`, SQLite export, and launch provenance. The game streams are in SQLite `ProcessStreams`; the console logs describe the profiler. Use `Measure-ReferenceSky.ps1` for qualification.
