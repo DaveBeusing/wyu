@@ -57,7 +57,7 @@ if ($engines.Count -ne 10 -or @($engines | Where-Object { ($_ -split '/')[1] -cn
 $runtimePackage = Join-Path $env:NUGET_PACKAGES 'microsoft.netcore.app.runtime.win-x64/10.0.14'
 $runtimeHash = (Get-FileHash -LiteralPath (Join-Path $runtimePackage 'microsoft.netcore.app.runtime.win-x64.10.0.14.nupkg')).Hash
 if ($runtimeHash -cne 'A3EA61B4A2DA6D28E562DD1CDACF80EB4DD6B9727B0A2B47F9D6ABA90DBBCB1F') { throw 'Unexpected runtime package.' }
-if ((Get-FileHash -LiteralPath $GroundworkLicense).Hash -cne 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7') {
+if ((Get-FileHash -LiteralPath $GroundworkLicense).Hash -cne 'A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF') {
     throw 'Unexpected Groundwork license.'
 }
 $licenses = Join-Path $payload 'licenses'

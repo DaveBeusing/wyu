@@ -18,8 +18,35 @@ Fixed orbit acceptance: >=20% fewer submitted triangles in declared views, CPU a
 
 Adaptive target remains proposed: <=2 px settled geometric error at 1080p and >=10% improvement in GPU p95 or uploads, subject to existing gates. Verify revision-consistent distant edits, cube-face and tile-level seams, hysteresis, parent coverage, landing and collision. No-go retains the qualified predecessor.
 
-PR #117 remains stacked until the reference dependency and immutable package provenance are reconciled. Do not mix compute, meshlets or adaptive LOD into the fixed-resolution reference PR.
+PR #117 is merged. Its historical preview evidence remains attached to its original package; it does not qualify subsequent pins. Keep compute, meshlets and adaptive LOD separate from the fixed-resolution reference.
 
 ## Qualified rendering path selection
 
 Owner-approved Option B: Groundwork selects a path based on supported capabilities and qualified workload profiles; WYU supplies scene data and quality settings. Use measured break-even thresholds, bounded hysteresis and safe authorized frame boundaries; never switch on instantaneous frame timings or block protected work. Retain the qualified CPU/indexed fallback for unsupported or unqualified workloads. Diagnostic overrides do not authorize production use. Record path and selection reason, and verify threshold crossings, capability denial, rebase, pressure and recovery without additional movement holds. Mesh shaders remain separately qualified. See [Groundwork ADR-0012](https://github.com/DaveBeusing/Groundwork/blob/master/docs/adr/ADR-0012-gpu-driven-planetary-terrain.md) and Groundwork PR #230.
+
+## Opt-in package integration · 3 December 2026
+
+The preview consumes all ten modules from immutable Groundwork
+`0.1.0-dev.47207145122.1`, source `251b6173084ce2155b9daa782904749657930fc2`.
+The [package handover](../eng/README.md) records the approved producer and hashes.
+Client, gameplay, tests, Windows-x64 installer locks and the OrbitGroupProbe lock
+are regenerated from the verified external feed; package hashes are not edited
+by hand. The consumer checks the exact successful workflow-dispatch producer,
+immutable tag and 13 assets, manifest/record/license digests and each package.
+The archive record must explicitly retain opt-in, unqualified activation.
+No expiring artifact ZIP is needed for this durable individual-asset archive.
+
+Groundwork #274 adds geometric closure admission before horizon rejection.
+Unproven, open, duplicated or reversed shells retain grouped coverage without
+horizon rejection. The package-backed production probe checks actual reference
+and extreme-relief geometry in both material paths; geometric admission remains
+independent of the caller's opacity/current-revision obligation.
+
+The existing two-mesh baseline remains the default. Select grouping only with
+`WYU_ORBIT_MESHES=grouped`, or conservative horizon with
+`WYU_ORBIT_MESHES=horizon`. Twilight remains process opt-in through
+`--twilight-atlas-preview` / `--twilight-preview`. This pin is an unqualified
+preview, not default or production activation. Installed route/visual, startup
+cost/pressure, CPU/GPU phase timings, display, memory and R09 qualification on the
+exact new payload remain open. Preview integration does not qualify Groundwork
+#226 / WYU #121 runtime implementation.
