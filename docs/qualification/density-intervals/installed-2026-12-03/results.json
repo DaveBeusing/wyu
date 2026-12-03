@@ -65,5 +65,23 @@
   "issuesRemainOpen": [
     "DaveBeusing/Groundwork#211",
     "DaveBeusing/wyu#42"
-  ]
+  ],
+  "finalOriginalProfileCheck": {
+    "utc": "2026-12-03T23:11:26.8243952Z",
+    "status": "PASSED",
+    "originalAppFilesVerified": 211,
+    "registryKeyAnd20TypedValuesEqual": true,
+    "registryExportBytesEqual": false,
+    "registryDifference": "Only value ordering changed after the other authorized rehearsal; sorted complete nonblank export lines are identical including the key and REG_SZ/DWORD encodings.",
+    "shortcutBytesEqual": true,
+    "ownTemporaryInstallAbsent": true,
+    "ownWyuProcesses": 0,
+    "scope": "Read-only after the other authorized rehearsal reported complete restoration; no further installation performed."
+  },
+  "remoteRefresh": {
+    "wyuMaster": "e99605285efeec9f639637e0cc6ccb9e983fdacb",
+    "groundworkMaster": "9111f06c440debbe7faee89854a4aaa824a0129a",
+    "groundworkNewPr": 278,
+    "impact": "PR278 adds prop measurement rendering changes after the run. The expressly pinned327c3d9 candidate and4e13395 control remain unchanged; no results apply to9111f06 or a new package."
+  }
 }
