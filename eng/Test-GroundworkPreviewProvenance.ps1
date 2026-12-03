@@ -66,7 +66,7 @@ function New-Fixture {
     $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 = Hash (Join-Path $caseRoot 'manifest.json')
     $env:GROUNDWORK_LICENSE_SHA256 = Hash (Join-Path $caseRoot 'LICENSE')
     $script:run = @{ id=$env:GROUNDWORK_RUN_ID; run_attempt=$env:GROUNDWORK_RUN_ATTEMPT; status='completed'; conclusion='success';
-        head_sha=$env:GROUNDWORK_EXPECTED_HEAD_SHA; head_branch='master'; event='workflow_dispatch'; name='Groundwork Windows CI';
+        head_sha=$env:GROUNDWORK_EXPECTED_HEAD_SHA; head_branch='master'; event='push'; name='Groundwork Windows CI';
         path='.github/workflows/windows-ci.yml'; repository=@{full_name='DaveBeusing/Groundwork'}; head_repository=@{full_name='DaveBeusing/Groundwork'} }
     $script:record = @{ schemaVersion=1; sourceRepository='DaveBeusing/Groundwork'; producerRunId=$env:GROUNDWORK_RUN_ID;
         producerRunAttempt=$env:GROUNDWORK_RUN_ATTEMPT; producerHeadSha=$env:GROUNDWORK_EXPECTED_HEAD_SHA;
@@ -110,7 +110,7 @@ try {
     Test-Case 'approved producer' $identity {} $true
     Test-Case 'approved immutable release' $metadata {} $true
     Test-Case 'approved archive record' $files {} $true
-    Test-Case 'wrong producer event' $identity { $run.event = 'push' }
+    Test-Case 'wrong producer event' $identity { $run.event = 'workflow_dispatch' }
     Test-Case 'wrong producer source' $identity { $run.head_sha = '0000000000000000000000000000000000000000' }
     Test-Case 'wrong producer repository' $identity { $run.head_repository.full_name = 'other/Groundwork' }
     Test-Case 'wrong producer attempt' $identity { $run.run_attempt = '2' }

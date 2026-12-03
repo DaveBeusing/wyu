@@ -17,13 +17,13 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '47207145122'
+      GROUNDWORK_RUN_ID: '47207925270'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: '251b6173084ce2155b9daa782904749657930fc2'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: 'D90EA0A0DFBFC3EEEC4300F238B9617EDF79B284D83E879606435EE981724F8D'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47207145122.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47207145122.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'A42E1BC46B13510BB0845E35AF13496D7DBBA0E3DBFA69BE9D29985ECA423573'
+      GROUNDWORK_EXPECTED_HEAD_SHA: '4e133951e73e05cbc353727c95d53ae0663d0c28'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '76184DD9D25A57EA23FDD29022C277538479DE938A7C40C58B59432EC062A83F'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47207925270.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: '472F4DE0DF977E4DA58BC70D687176336440A0EEF42A0B475635C6A44C3549FE'
       GROUNDWORK_LICENSE_SHA256: 'A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -68,7 +68,7 @@ jobs:
           if ($run.status -ne 'completed' -or $run.conclusion -ne 'success') { throw 'Producer CI did not pass.' }
           if ($run.head_sha -ine $env:GROUNDWORK_EXPECTED_HEAD_SHA -or $run.head_branch -cne 'master' -or
               $run.repository.full_name -cne 'DaveBeusing/Groundwork' -or $run.head_repository.full_name -cne 'DaveBeusing/Groundwork') { throw 'Producer head is not approved.' }
-          if ($run.name -cne 'Groundwork Windows CI' -or $run.event -cne 'workflow_dispatch' -or
+          if ($run.name -cne 'Groundwork Windows CI' -or $run.event -cne 'push' -or
               $run.path -cne '.github/workflows/windows-ci.yml') { throw 'Unapproved producing workflow.' }
           Write-Host 'PASS: independently pinned Groundwork CI run identity.'
 
