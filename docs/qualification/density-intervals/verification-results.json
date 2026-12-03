@@ -40,5 +40,7 @@
     "Installed evidence and versioned analytic-counter export remain pending"
   ],
   "reviewAndCi": "Pending independent review and required PR check at creation of this record; final PR metadata supplies their outcome.",
-  "orbitProbe": "PASSED for both arms: SDK-generated probe lock, locked restore and Release build with zero warnings/errors."
+  "orbitProbe": "PASSED for both arms: SDK-generated probe lock, locked restore and Release build with zero warnings/errors.",
+  "referenceArchive": "PASSED: immutable251b617 preview metadata/tag/13 assets and all ten package bytes; explicit productionQualified=false/defaultActivation=false.",
+  "referenceLicenseCheck": "The first check using the historical B1D source-license digest rejected the A99 archive-license asset. Corrected verification used independent API/record A99 digest and confirmed identical decoded content with CRLF vs LF encoding. Existing PR130 handles this archive-license adoption; no gate weakened."
 }

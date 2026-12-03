@@ -33,7 +33,10 @@
     "releaseUrl": "https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47207145122.1-immutable-complete",
     "manifestSha256": "D90EA0A0DFBFC3EEEC4300F238B9617EDF79B284D83E879606435EE981724F8D",
     "archiveRecordSha256": "A42E1BC46B13510BB0845E35AF13496D7DBBA0E3DBFA69BE9D29985ECA423573",
-    "verificationScope": "Immutable GitHub release metadata and source-tree identities inspected. Reference package assets were not re-downloaded by the author of this plan."
+    "verificationScope": "PASSED: downloaded immutable release metadata/tag/13 assets, independently pinned manifest/record/LICENSE digests, all ten original package SHA256/size checks; opt-in-only Boolean flags verified. This is not an installed freeze.",
+    "licenseSha256": "A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF",
+    "sourceLicenseSha256": "B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7",
+    "licenseByteDifference": "Archive LICENSE is CRLF (11561 bytes); source Git blob is LF (11359 bytes). Decoded lines are identical. Do not reuse the historical source hash for this archive asset."
   },
   "controlledComparison": {
     "controlRole": "Immediate pre-interval master; all source differences to the candidate are confined to density-interval implementation, tests, benchmarks and related documentation.",
