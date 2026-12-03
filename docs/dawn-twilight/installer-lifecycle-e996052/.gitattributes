@@ -1,0 +1,2 @@
+# Preserve the declared canonical-LF SHA-256 across checkouts.
+lifecycle.stdout.log text eol=lf

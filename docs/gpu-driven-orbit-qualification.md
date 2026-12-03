@@ -50,3 +50,13 @@ preview, not default or production activation. Installed route/visual, startup
 cost/pressure, CPU/GPU phase timings, display, memory and R09 qualification on the
 exact new payload remain open. Preview integration does not qualify Groundwork
 #226 / WYU #121 runtime implementation.
+
+## Completed installer lifecycle
+
+The [published e996052 installer lifecycle](dawn-twilight/installer-lifecycle-e996052/README.md)
+is **PASSED** as a standalone, exact-binary qualification: install, repair,
+uninstall and verified restoration of the previous installation/data. It does
+not close the rendering gates above. A full lifecycle repetition is reserved
+for relevant installer/payload/lifecycle changes or qualification of the registry
+correction path recorded there. Further development targets the Direct
+handoff/retention blocker without relaxing existing resource or fence guards.

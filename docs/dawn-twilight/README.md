@@ -18,6 +18,11 @@ For the integrated Orbit/master candidate, renewed evidence and remaining gates,
 see [combined candidate acceptance](final-acceptance.md). Captures and raw logs
 below retain their original source identities; they do not certify a later merge.
 
+The [published e996052 installer lifecycle](installer-lifecycle-e996052/README.md)
+is completed independently: installation, repair, uninstallation and restoration
+passed. Rendering qualification remains separate. Follow that record's bounded
+repeat policy instead of routinely repeating the complete installer campaign.
+
 These are unretouched captures of the seed-42 disposable WYU reference-world
 fixture. BMP captures were converted losslessly to PNG. Matching JSON files
 record canonical eye/view, solar elevation, clock sample, weather opacity and
