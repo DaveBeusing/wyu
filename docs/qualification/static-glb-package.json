@@ -14,8 +14,11 @@
   "wyuBaseCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
   "sdk": "10.0.403",
   "runtime": "10.0.14",
-  "distribution": "Verified producer CI artifact for local qualification under ADR-0006; not a published durable immutable release.",
+  "distribution": "Verified producer CI artifact used for measurement; subsequently matched byte-for-byte to the verified published immutable-complete archive.",
   "comparison": "Same installed binary and exact engine package with WYU_STATIC_PROP_ASSETS=legacy/cooked.",
   "scope": "Offline assets and bounded native diagnostic. Full installed WP16/PBR acceptance requires actual per-prop timings, memory, protected-load and visual evidence.",
-  "consumerCiStatus": "BLOCKED until a durable immutable package archive is prepared; existing workflow archive pin intentionally retained."
+  "consumerCiStatus": "BLOCKED: no remote CI has run on this qualification source. PR132 consumer CI covers its separate control-arm source, not this diagnostic candidate.",
+  "immutableReleaseTag": "archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete",
+  "archiveRecordSha256": "472f4de0df977e4da58bc70d687176336440a0eef42a0b475635c6a44c3549fe",
+  "durableArchiveVerified": true
 }
