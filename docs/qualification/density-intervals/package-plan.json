@@ -14,9 +14,9 @@
     "defaultActivationApproved": false,
     "performanceHypothesis": "Investigate at least 10% lower cold-brick CPU p95; this is not an approved production limit.",
     "remainingEvidence": [
-      "Complete the selected controlled rendering reference with both exact installed payloads, machine/driver/settings and matching profile evidence.",
-      "Durable immutable archives for both exact candidate and control package coordinates.",
-      "Installed paired R09 movement, first-edit and recovery evidence with the applicable protected-work, queue, memory and collision checks."
+      "Installed paired R09 movement/first-edit/recovery, pressure and timing measurements on the selected actual payload pair.",
+      "Actual accepted machine/driver/display/settings identity and installed preflight/settlement evidence.",
+      "Reviewed export of homogeneous classification counters; absent measurements must not be interpreted as zero."
     ]
   },
   "renderingReference": {
@@ -75,8 +75,8 @@
     "buildConfiguration": "Release",
     "producerIntegrityChecks": "PASSED: ten package hashes, eight tamper rejection cases and isolated consumer.",
     "fullMilestoneTestsAndWarp": "NOT RUN in this ordinary producer push; those workflow steps were skipped.",
-    "immutableArchiveStatus": "BLOCKED: no matching archive tag or immutable release found for this exact coordinate.",
-    "archiveRecordSha256": null,
+    "immutableArchiveStatus": "PASSED: published GitHub immutable prerelease; all 13 assets freshly downloaded and byte-equal to reviewed originals.",
+    "archiveRecordSha256": "9A239BBF7908E06A171B89C2B9F1A91BD59810D733929A205AF5EC19E05D82BE",
     "packages": [
       {
         "packageId": "Groundwork.Core",
@@ -148,7 +148,10 @@
         "sha256": "348957CA704B44DE69FC188E55BFD7041F691CF7226619D932672F72EDE5A102",
         "sizeBytes": 45200
       }
-    ]
+    ],
+    "releaseTag": "archive-groundwork-0.1.0-dev.47209062583.1-immutable-complete",
+    "releaseUrl": "https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47209062583.1-immutable-complete",
+    "immutableRelease": true
   },
   "control": {
     "sourceCommit": "4e133951e73e05cbc353727c95d53ae0663d0c28",
@@ -172,8 +175,8 @@
     "buildConfiguration": "Release",
     "producerIntegrityChecks": "PASSED: ten package hashes, eight tamper rejection cases and isolated consumer.",
     "fullMilestoneTestsAndWarp": "NOT RUN in this ordinary producer push; those workflow steps were skipped.",
-    "immutableArchiveStatus": "BLOCKED: no matching archive tag or immutable release found for this exact coordinate.",
-    "archiveRecordSha256": null,
+    "immutableArchiveStatus": "PASSED: published GitHub immutable prerelease; all 13 assets freshly downloaded and byte-equal to reviewed originals.",
+    "archiveRecordSha256": "472F4DE0DF977E4DA58BC70D687176336440A0EEF42A0B475635C6A44C3549FE",
     "packages": [
       {
         "packageId": "Groundwork.Core",
@@ -245,7 +248,10 @@
         "sha256": "D24B64271D0BAE987290B02F09A50984173C593CA79C5D6051FC9DE7263A7B7F",
         "sizeBytes": 45201
       }
-    ]
+    ],
+    "releaseTag": "archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete",
+    "releaseUrl": "https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete",
+    "immutableRelease": true
   },
   "selection": {
     "date": "2026-12-03",
@@ -261,5 +267,12 @@
       "Both exact installer and payload manifest hashes",
       "Current machine/driver/settings identity and installed preflight results"
     ]
-  }
+  },
+  "actualBuildScaffoldingBaseCommit": "e99605285efeec9f639637e0cc6ccb9e983fdacb",
+  "historicalWyuSourceCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
+  "actualBuildSources": {
+    "control": "9132baf8d0dc0386f1503015fda2f924484bb11e",
+    "candidate": "2a126abbf4aec0fc872eac585f5613d7bb7a1787"
+  },
+  "actualBuildSourceNote": "PR130 current provenance/installer scaffolding is common to both arms; game/R09/runtime C# sources are unchanged from the original frozen3731f116. Historical dormant patches remain anchored to3731f116 and are not the actual built source."
 }

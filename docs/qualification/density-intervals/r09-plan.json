@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "state": "PREPARED_NOT_EXECUTED",
+  "state": "INSTALLERS_BUILT_NOT_INSTALLED_OR_MEASURED",
   "runner": "eng/Measure-WyuR09.ps1",
   "sourceWyuCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
   "referenceSelection": {
@@ -101,21 +101,23 @@
     "control": {
       "groundworkVersion": "0.1.0-dev.47207925270.1",
       "groundworkCommit": "4e133951e73e05cbc353727c95d53ae0663d0c28",
-      "installerSha256": null,
-      "installerManifestSha256": null
+      "installerSha256": "D2CC2F8F7129B2E636ABD50BBAF9BFB7F8361D2A121DAF593EDE285B24954B7A",
+      "installerManifestSha256": "5B533BC202ECAECE75BD9217B7BABA6EC64335588B125C6E7796701C38B87672",
+      "wyuCommit": "9132baf8d0dc0386f1503015fda2f924484bb11e"
     },
     "candidate": {
       "groundworkVersion": "0.1.0-dev.47209062583.1",
       "groundworkCommit": "327c3d905746f512bf112e143cc74cfd1b319225",
-      "installerSha256": null,
-      "installerManifestSha256": null
+      "installerSha256": "2D9474582CFD7E6D566189C0477F5B4EBB0D8AB0E86CD4D90A254BE3AA91DBC9",
+      "installerManifestSha256": "9FBAE3888C5D01DEB8AA9E9B0BAFF74C922E2BEA206C1130054C261200AAA362",
+      "wyuCommit": "2a126abbf4aec0fc872eac585f5613d7bb7a1787"
     }
   },
   "requiredPreflight": [
-    "Verify durable immutable archives and complete consumer provenance pins before adoption.",
-    "Apply each mutually exclusive pin patch to the same WYU game source in separate clean checkouts; capture both resulting commits.",
-    "Build coherent installers with SDK10.0.403, runtime10.0.14 and reviewed InnoSetup6.7.3; no ad-hoc mixed DLL payloads.",
-    "Fill trusted installer and manifest digests above and verify every installed payload file with the existing runner.",
+    "PASSED: both immutable archives and pinned consumer provenance checks; retain the exact approved records.",
+    "Use actual built source commits in arms, not the historical dormant patch templates; all six locks were generated with SDK10.0.403.",
+    "PASSED: coherent Twilight Preview installers built with SDK10.0.403/runtime10.0.14/reviewed Inno6.7.3; no ad-hoc mixed DLLs.",
+    "Verify each actual installer against the trusted digest above, then every installed payload file with the unchanged runner before measurement.",
     "Use identical hardware, driver, native/render options, seed/fixtures, resolution and instrument cadence in both arms.",
     "Verify actual Direct pressure-profile receipts; this plan does not qualify Atlas/fused/default production paths.",
     "Use separate user-data/save fixtures per arm; retain failures, retries and final zero-resource settlement."
@@ -170,5 +172,6 @@
     "planetId": "144ad5db-7b9f-48fc-b316-beb39905c48e",
     "recipeSource": "src/WorldsYetUnseen.Gameplay/ReferencePlanet.cs at sourceWyuCommit",
     "recipeParameterSha256": "b31da48cef059e05f932952229ab9fcc5e932af0fedea1089f4043a0a5b57f5d"
-  }
+  },
+  "commonBuildScaffoldingBaseCommit": "e99605285efeec9f639637e0cc6ccb9e983fdacb"
 }

@@ -1,27 +1,38 @@
-# Density intervals: installed comparison preparation
+# Density intervals: delivered comparison installers
 
-**BLOCKED — preparation only.** No installed comparison, new installer, complete installed rendering freeze, production qualification or default activation is claimed. [Groundwork #211](https://github.com/DaveBeusing/Groundwork/issues/211) is the terrain change; [WYU #42](https://github.com/DaveBeusing/wyu/issues/42) and [#67](https://github.com/DaveBeusing/wyu/issues/67) retain installed qualification.
+**PASSED — both immutable package archives and both comparison installers are delivered. BLOCKED — installed R09 qualification has not run.** The user's explicit archive/build request is fulfilled; no production qualification or default activation is claimed. [Groundwork #211](https://github.com/DaveBeusing/Groundwork/issues/211) and [WYU #42](https://github.com/DaveBeusing/wyu/issues/42) remain open for installed evidence; [#67](https://github.com/DaveBeusing/wyu/issues/67) retains its separate composition gates.
 
-## Exact comparison and dormant package pins
+## Exact delivered comparison
 
-Use the same WYU source `3731f116a1353950b72af2a8cf5b7559f748c670` for both arms. [package-plan.json](package-plan.json) records producer identities, all package hashes and remaining provenance gaps.
+Both arms use common build/provenance scaffolding `e99605285efeec9f639637e0cc6ccb9e983fdacb` from merged [PR #130](https://github.com/DaveBeusing/wyu/pull/130). Game and R09 C# sources are unchanged from `3731f116a1353950b72af2a8cf5b7559f748c670`; retained source-equivalence evidence distinguishes that game source from the actual build commits. [package-plan.json](package-plan.json) records producer/package identities.
 
 | Arm | Groundwork source | Exact ten-module package set | Producer |
 | --- | --- | --- | --- |
 | Control | `4e133951e73e05cbc353727c95d53ae0663d0c28` | `0.1.0-dev.47207925270.1` | [47207925270](https://github.com/DaveBeusing/Groundwork/actions/runs/47207925270) |
 | Candidate | `327c3d905746f512bf112e143cc74cfd1b319225` | `0.1.0-dev.47209062583.1` | [47209062583](https://github.com/DaveBeusing/Groundwork/actions/runs/47209062583) |
 
-The two producers passed package integrity: ten package hashes and eight negative tamper cases per arm. Full milestone suites/WARP were skipped by these ordinary producer runs. Both exact immutable archives remain missing; expiring Actions artifacts do not replace them.
+The [control archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete) and [candidate archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47209062583.1-immutable-complete) are published prereleases with GitHub `immutable:true`. All 13 assets per arm (ten original packages, manifest, archive record and LICENSE) were independently downloaded and byte-verified. No package was rebuilt/repacked. Producer package identity/integrity, ten hashes, eight tamper cases and isolated consumers passed. Full milestone suites/WARP were skipped by these ordinary producer runs.
 
-[baseline-pin.patch](baseline-pin.patch) and [candidate-pin.patch](candidate-pin.patch) are dormant, mutually exclusive patches. Each updates the project package references, normal/installer/probe lockfiles and Bootstrap pin together. Active package pins, CI provenance policy and installed defaults remain unchanged. After the archive and reference gates below pass, apply one patch per isolated arm, use the existing verified consumer/bootstrap flow and record the resulting consumer commit. Never combine package versions, repack packages or substitute local DLLs.
+Actual control WYU source is `9132baf8d0dc0386f1503015fda2f924484bb11e`; candidate is `2a126abbf4aec0fc872eac585f5613d7bb7a1787`. Required consumer CI passed: [control 47216468647](https://github.com/DaveBeusing/wyu/actions/runs/47216468647), [candidate 47216479526](https://github.com/DaveBeusing/wyu/actions/runs/47216479526). [PR #132](https://github.com/DaveBeusing/wyu/pull/132) and [#133](https://github.com/DaveBeusing/wyu/pull/133) are draft comparison-source records, not alternative changes to merge into master. The main master preview pin remains `0.1.0-dev.47207145122.1` (`251b617`). Historical [baseline-pin.patch](baseline-pin.patch) and [candidate-pin.patch](candidate-pin.patch) stay dormant and anchored to `3731f116`; they are not the actual built source and must not be blindly applied to current head.
 
-The existing immutable `251b617` preview archive was also downloaded: tag/source, all 13 assets, all ten original package bytes and explicit opt-in-only flags passed verification. Its archived LICENSE uses CRLF and hash `A99DA262...`; the source LF hash `B1D2870F...` is not interchangeable. This encoding distinction is included in #130's adoption work and must remain in the final provenance checks.
+The immutable `251b617` preview archive also passed tag/source, all 13 assets, all ten original package bytes and opt-in-only flag verification. The current builder strictly verifies archived CRLF LICENSE SHA-256 `A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF`; source LF hash `B1D2870F...` is a distinct byte identity. No license, package or installer gate was weakened.
 
 Rendering, D3D12 and Windows-platform source trees match across both arms and `251b6173084ce2155b9daa782904749657930fc2` (opt-in preview package `0.1.0-dev.47207145122.1`). That source equality isolates the terrain delta; it does not prove equal packaged bytes or identify this preview as the accepted X11D rendering freeze.
 
-On **3 December 2026**, the user delegated reference selection ("was sinnvoller ist"). For #211, select the controlled `4e13395` → `327c3d9` pair above as the common current-renderer comparison, with the same WYU source/settings and the existing Direct R09 profile. This is an explicit new comparison selection under that delegation, not a transfer of historical X11D approval or production qualification. Installer and hardware identities still have to complete the installed freeze.
+On **3 December 2026**, the user delegated reference selection ("was sinnvoller ist"). For #211, the controlled `4e13395` → `327c3d9` pair is the common current-renderer comparison, with identical game source/settings and the existing Direct R09 profile. This selection does not transfer historical X11D approval or production qualification. Actual installer identities are now recorded below; machine/configuration and installed preflight/settlement evidence still have to complete the installed freeze.
 
-## Reference acceptance and prerequisites
+## Built installers and remaining prerequisites
+
+Both self-contained Windows x64 Release Twilight Preview installers were built through the verified consumer flow with isolated SDK `10.0.403`, bundled runtime `10.0.14` and reviewed Inno Setup `6.7.3`. Each payload contains **209 files**. Fresh consumer builds and headless/fault smokes passed. Both EXEs are named `WYU-Twilight-Preview-Unqualified-0.1.1-win-x64.exe`, retained in separate arm directories.
+
+| Arm | Installer SHA-256 | Installer manifest SHA-256 |
+| --- | --- | --- |
+| Control | `D2CC2F8F7129B2E636ABD50BBAF9BFB7F8361D2A121DAF593EDE285B24954B7A` | `5B533BC202ECAECE75BD9217B7BABA6EC64335588B125C6E7796701C38B87672` |
+| Candidate | `2D9474582CFD7E6D566189C0477F5B4EBB0D8AB0E86CD4D90A254BE3AA91DBC9` | `9FBAE3888C5D01DEB8AA9E9B0BAFF74C922E2BEA206C1130054C261200AAA362` |
+
+Local bundles are `WYU-R09-control-9132baf.zip` (SHA-256 `3DEDF26736EE0040CD2D783C2E53DE7FD0D1CB725C954BFACE654E7F37B3731D`) and `WYU-R09-candidate-2a126ab.zip` (`B1FDF997431F909E887963107D950F05337FEDF81C62AA99CF7BAEC59DD094DB`). Full identities/local paths are in `artifacts/density-interval-installers/installer-results.json` and the retained evidence copy. [build-2026-12-03/](build-2026-12-03/) retains archive publications, both actual manifests, toolchain summary, installer results and source C# equivalence.
+
+**Neither installer is currently installed or measured.** They share the normal Twilight Preview AppId. Future qualification must use a controlled clean profile and one installed arm at a time, checking the full payload after each arm change and preserving/isolating existing saves/settings. These are not side-by-side isolated AppIds.
 
 The [owner's X11D acceptance remains recorded](https://github.com/DaveBeusing/wyu/issues/42), separately from open GPU/handoff qualification. The original approval is not unambiguously tied there to one immutable rendering/installer tuple. Do not silently substitute the latest preview or label old visual acceptance as a production performance pass.
 
@@ -29,11 +40,9 @@ The 30-November playable preview records engine `1ba7d064`, package `0.1.0-dev.4
 
 Before an installed qualification run, resolve and record:
 
-1. Complete the selected installed freeze: retain the chosen source/package pair and Direct profile, add actual consumer/installer hashes, hardware/configuration and decision scope. Preserve the separate historical X11D record.
-2. Both exact immutable archives, verified package/manifest/archive-record hashes and successful required consumer provenance checks. Preserve the master-only producer policy.
-3. Actual self-contained Windows x64 Release installers built with SDK `10.0.403`, bundled runtime `10.0.14` and Inno Setup `6.7.3`; hash each installer and its full payload manifest independently.
-4. Installed hardware evidence on the accepted i9-10850K/RTX 5070 reference, or a separately accepted documented replacement. Record current OS, driver, display, power state, settings, seed and recipe. RTX PRO 5000 diagnostics do not automatically substitute.
-5. A coordinated idle measurement window and usable foreground desktop; retain every failed, interrupted and incomplete attempt. No profiler, startup hook or global driver/power adjustment is part of this comparison.
+1. Complete the selected installed freeze using the delivered source/package/installer identities: record actual machine/configuration, decision scope and installed preflight/settlement. Preserve the separate historical X11D record.
+2. Obtain installed hardware evidence on the accepted i9-10850K/RTX 5070 reference, or a separately accepted documented replacement. Record current OS, driver, display, power state, settings, seed and recipe. RTX PRO 5000 diagnostics do not automatically substitute.
+3. Coordinate an idle measurement window and usable foreground desktop; retain every failed, interrupted and incomplete attempt. No profiler, startup hook or global driver/power adjustment is part of this comparison.
 
 The existing [production runbook](../../dawn-twilight/reference-qualification.md) and [acceptance contract](../../dawn-twilight/final-acceptance.md) retain their separate graphics, physical-display and memory gates. No preparation result closes them.
 
@@ -51,19 +60,19 @@ For every cell, run five alternating arm pairs: control/candidate, candidate/con
 
 Natural adds no fallback switch. ForcedEarly adds `-RequireEarlyColdFallback`. ForcedRecovery adds `-RequireRecoveryColdFallback -RequireRecoveryMeshRebuild`. Retain natural reuse rather than forcing it away in the Natural cell; confirm the requested forced misses/rebuilds actually occurred in the other cells.
 
-Stock uses no Twilight switches. Both Twilight compositions add `-TwilightPressure -IndependentTextureCopy -PressureComposition <composition>`. Orbit Combined requires the independent native copy and its existing PBR/Boulder/shadow witnesses. A local isolated R09 diagnostic installer additionally requires `-DiagnosticR09Installer`; label that evidence diagnostic, not qualification of a delivered Twilight installer.
+Stock uses no Twilight switches. Both Twilight compositions add `-TwilightPressure -IndependentTextureCopy -PressureComposition <composition>`. Orbit Combined requires the independent native copy and its existing PBR/Boulder/shadow witnesses. The delivered normal Twilight Preview installers do **not** use `-DiagnosticR09Installer`.
 
 **Rendering-mode scope:** `-TwilightPressure` explicitly selects Direct Preview, clearing lookup flags and setting the existing Twilight/G/E inputs. This is the chosen common profile for the initial controlled comparison. It cannot silently qualify an Atlas/fused profile or transfer historical X11D acceptance. Run only after the installed freeze is complete and the runner's actual profile matches it; any later Atlas/fused comparison needs its own matched protocol. Do not inject overrides or reinterpret a Direct result as that profile's result.
 
 Example for one future candidate/AtHandoff/ForcedRecovery/Orbit Combined invocation, **not executed**:
 
 ```powershell
-# Deliberately non-executable placeholders: replace only after all prerequisites pass.
+# Replace the three local path placeholders after installed preflight; not executed.
 & .\eng\Measure-WyuR09.ps1 `
   -InstalledDirectory '<VERIFIED_CANDIDATE_INSTALL_DIRECTORY>' `
   -OutputDirectory '<NEW_EXTERNAL_EVIDENCE_DIRECTORY_FOR_PAIR_AND_CELL>' `
   -ManifestPath '<VERIFIED_CANDIDATE_INSTALLER_MANIFEST_JSON>' `
-  -ExpectedManifestSha256 '<64_HEX_SHA256_OF_THAT_MANIFEST>' `
+  -ExpectedManifestSha256 '9FBAE3888C5D01DEB8AA9E9B0BAFF74C922E2BEA206C1130054C261200AAA362' `
   -Samples 5 -Cohort @('Normal','Retry') -Adapter hardware -OrbitMeshes baseline `
   -RecoveryMode AtHandoff -TwilightPressure -IndependentTextureCopy `
   -PressureComposition orbit-combined `
@@ -88,8 +97,8 @@ Investigate the proposed **10% lower cold-brick CPU p95** as a hypothesis only. 
 
 ## Delivery state
 
-`package-plan.json`, `r09-plan.json`, the dormant patch pair and this runbook are reviewable preparation. Both arm consumer builds, headless/fault smokes and the ten-file dormant patches' apply checks passed; `verification-results.json` records the actual preparation checks. They do not establish installed evidence. SDK `10.0.404` is available locally, but the specified `10.0.403` is unavailable; no installer was built. Immutable control/candidate archives, completion of the selected installed freeze, verified installers and installed paired hardware evidence remain **BLOCKED**. No production pin, CI gate, launcher default or native renderer code is changed here.
+**PASSED:** both immutable archives, isolated toolchain, both actual consumer builds/CI/headless/fault smokes and both 209-file installers. `verification-results.json` and `build-2026-12-03/` record actual checks. **BLOCKED:** installed R09 runs, completion of the machine/configuration freeze, reviewed interval-counter export and applicable graphics/physical-display/pressure qualification. No installed run or performance/default-activation approval is claimed. The main master preview pin, CI safeguards and native rendering infrastructure are unchanged by this comparison preparation; #211/#42 remain open.
 
 ## Coordination with the active preview pin
 
-[WYU PR #130](https://github.com/DaveBeusing/wyu/pull/130) independently adopts the durable `47207145122.1` preview and changes the active package/installer provenance policy. This preparation changes none of those active files. The dormant patches are deliberately anchored to the frozen `3731f116` game source, not a promise that they apply after another pin is merged. Replay them in checkouts of that exact source for the controlled pair; before downstream adoption, reconcile #130, regenerate all six lockfiles, update its verified archive contract with actual new archive-record hashes, and renew affected consumer/installer checks. Never fill missing archive hashes with a placeholder or weaken its fail-closed checks.
+Merged [WYU PR #130](https://github.com/DaveBeusing/wyu/pull/130) adopts durable `47207145122.1` on master. The actual comparison arms share its scaffolding and separately pin their complete verified archive sets with SDK-generated locks. Draft #132/#133 preserve those actual source states for reproducibility; do not merge both or treat the historical dormant patches as the built commits. Further adoption requires its own coherent consumer/payload decision and renewed affected checks, without placeholder archive hashes or weakened fail-closed policy.
