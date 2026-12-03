@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "state": "INSTALLERS_BUILT_NOT_INSTALLED_OR_MEASURED",
+  "state": "INSTALLED_PARTIAL_FAR_HORIZON_FAILED_FULL_QUALIFICATION_BLOCKED",
   "runner": "eng/Measure-WyuR09.ps1",
   "sourceWyuCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
   "referenceSelection": {
@@ -14,8 +14,8 @@
     "reason": "Identical renderer/platform source trees isolate the density-interval treatment; historical X11D evidence is not transferred.",
     "installedFreezeComplete": false,
     "missingFreezeInputs": [
-      "Both exact installer and payload manifest hashes",
-      "Current machine/driver/settings identity and installed preflight results"
+      "Accepted reference hardware or explicitly accepted representative replacement protocol; current RTX PRO 5000 observations are diagnostic only.",
+      "Complete paired pressure and final settlement evidence; both Far Horizon warmups fail the unchanged contract."
     ]
   },
   "armOrderPerPair": [
@@ -153,7 +153,7 @@
     ],
     "bothHandoffIntervalsMs": 50
   },
-  "completedInstalledRuns": 0,
+  "completedInstalledRuns": 72,
   "productionApproved": false,
   "graphicsProtocol": "Any separate G/Orbit GPU qualification keeps its own five paired 2000-frame protocol; R09 samples do not substitute for it.",
   "localDiagnosticInstallerOverride": {
@@ -173,5 +173,10 @@
     "recipeSource": "src/WorldsYetUnseen.Gameplay/ReferencePlanet.cs at sourceWyuCommit",
     "recipeParameterSha256": "b31da48cef059e05f932952229ab9fcc5e932af0fedea1089f4043a0a5b57f5d"
   },
-  "commonBuildScaffoldingBaseCommit": "e99605285efeec9f639637e0cc6ccb9e983fdacb"
+  "commonBuildScaffoldingBaseCommit": "e99605285efeec9f639637e0cc6ccb9e983fdacb",
+  "attemptedInstalledFlights": 74,
+  "completedMeasuredFlights": 60,
+  "completedWarmups": 12,
+  "failedWarmups": 2,
+  "actualInstalledRecord": "installed-2026-12-03/results.json"
 }

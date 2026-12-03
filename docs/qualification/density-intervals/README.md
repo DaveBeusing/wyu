@@ -1,6 +1,6 @@
 # Density intervals: delivered comparison installers
 
-**PASSED — both immutable package archives and both comparison installers are delivered. BLOCKED — installed R09 qualification has not run.** The user's explicit archive/build request is fulfilled; no production qualification or default activation is claimed. [Groundwork #211](https://github.com/DaveBeusing/Groundwork/issues/211) and [WYU #42](https://github.com/DaveBeusing/wyu/issues/42) remain open for installed evidence; [#67](https://github.com/DaveBeusing/wyu/issues/67) retains its separate composition gates.
+**PASSED — both immutable package archives and both comparison installers are delivered. BLOCKED — installed R09 qualification is incomplete: both Far Horizon warmups fail the unchanged handoff contract.** The installed [attempt report](installed-2026-12-03/README.md) records 74 attempted flights, 72 completed (60 measured plus 12 warmups), and both failures; no production qualification or default activation is claimed. [Groundwork #211](https://github.com/DaveBeusing/Groundwork/issues/211) and [WYU #42](https://github.com/DaveBeusing/wyu/issues/42) remain open for installed evidence; [#67](https://github.com/DaveBeusing/wyu/issues/67) retains its separate composition gates.
 
 ## Exact delivered comparison
 
@@ -32,7 +32,7 @@ Both self-contained Windows x64 Release Twilight Preview installers were built t
 
 Local bundles are `WYU-R09-control-9132baf.zip` (SHA-256 `3DEDF26736EE0040CD2D783C2E53DE7FD0D1CB725C954BFACE654E7F37B3731D`) and `WYU-R09-candidate-2a126ab.zip` (`B1FDF997431F909E887963107D950F05337FEDF81C62AA99CF7BAEC59DD094DB`). Full identities/local paths are in `artifacts/density-interval-installers/installer-results.json` and the retained evidence copy. [build-2026-12-03/](build-2026-12-03/) retains archive publications, both actual manifests, toolchain summary, installer results and source C# equivalence.
 
-**Neither installer is currently installed or measured.** They share the normal Twilight Preview AppId. Future qualification must use a controlled clean profile and one installed arm at a time, checking the full payload after each arm change and preserving/isolating existing saves/settings. These are not side-by-side isolated AppIds.
+**Both installers were installed, their 209-file payloads verified and initial paired measurements performed; the full matrix remains incomplete.** See the [actual installed report](installed-2026-12-03/README.md). They share the normal Twilight Preview AppId. Future qualification must use a controlled clean profile and one installed arm at a time, checking the full payload after each arm change and preserving/isolating existing saves/settings. These are not side-by-side isolated AppIds.
 
 The [owner's X11D acceptance remains recorded](https://github.com/DaveBeusing/wyu/issues/42), separately from open GPU/handoff qualification. The original approval is not unambiguously tied there to one immutable rendering/installer tuple. Do not silently substitute the latest preview or label old visual acceptance as a production performance pass.
 
@@ -48,7 +48,7 @@ The existing [production runbook](../../dawn-twilight/reference-qualification.md
 
 ## Predeclared R09 matrix
 
-The shared [r09-plan.json](r09-plan.json) describes this proposed matrix; none of its planned runs is completed. Use the unchanged [Measure-WyuR09.ps1](../../../eng/Measure-WyuR09.ps1), `-Adapter hardware`, `-OrbitMeshes baseline`, and both `Normal`/`Retry` cohorts. The fixed route uses seed `42`, the V1 `wyu.reference-planet.v1` field and radius `4096 m`; `r09-plan.json` records its canonical recipe digest. Keep route, assets, resolution, presentation and feature inputs identical within each paired cell.
+The shared [r09-plan.json](r09-plan.json) describes this proposed matrix; its complete 18-cell protocol remains incomplete; actual partial coverage and failed attempts are recorded in the installed report. Use the unchanged [Measure-WyuR09.ps1](../../../eng/Measure-WyuR09.ps1), `-Adapter hardware`, `-OrbitMeshes baseline`, and both `Normal`/`Retry` cohorts. The fixed route uses seed `42`, the V1 `wyu.reference-planet.v1` field and radius `4096 m`; `r09-plan.json` records its canonical recipe digest. Keep route, assets, resolution, presentation and feature inputs identical within each paired cell.
 
 | Dimension | Cells |
 | --- | --- |
@@ -97,7 +97,7 @@ Investigate the proposed **10% lower cold-brick CPU p95** as a hypothesis only. 
 
 ## Delivery state
 
-**PASSED:** both immutable archives, isolated toolchain, both actual consumer builds/CI/headless/fault smokes and both 209-file installers. `verification-results.json` and `build-2026-12-03/` record actual checks. **BLOCKED:** installed R09 runs, completion of the machine/configuration freeze, reviewed interval-counter export and applicable graphics/physical-display/pressure qualification. No installed run or performance/default-activation approval is claimed. The main master preview pin, CI safeguards and native rendering infrastructure are unchanged by this comparison preparation; #211/#42 remain open.
+**PASSED:** both immutable archives, isolated toolchain, both actual consumer builds/CI/headless/fault smokes and both 209-file installers. `verification-results.json` and `build-2026-12-03/` record actual checks. **BLOCKED:** complete installed R09 qualification following the common Far Horizon handoff failure, accepted-reference/replacement-machine qualification, reviewed interval-counter export and applicable graphics/physical-display/pressure qualification. Partial local installed runs are recorded; no performance/default-activation approval is claimed. The main master preview pin, CI safeguards and native rendering infrastructure are unchanged by this comparison preparation; #211/#42 remain open.
 
 ## Coordination with the active preview pin
 

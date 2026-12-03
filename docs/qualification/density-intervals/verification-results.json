@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "PASSED_ARCHIVES_TOOLCHAIN_AND_INSTALLER_BUILD",
+  "status": "BLOCKED_INCOMPLETE_INSTALLED_QUALIFICATION",
   "date": "2026-12-03",
   "sourceWyuCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
   "packageIntegrity": {
@@ -27,13 +27,13 @@
   },
   "archivesPublished": true,
   "installerBuilt": true,
-  "installedRuns": 0,
+  "installedRuns": 72,
   "productionPinChanged": false,
   "blockers": [
-    "Installed paired R09 flights, pressure/timing/settlement evidence not run",
-    "Current accepted machine/driver/display/settings identity and installed preflight incomplete",
-    "Reviewed export of homogeneous classification counters remains pending; absent is not zero",
-    "Feature/graphics/physical display qualification remains separate and open"
+    "Both installed Far Horizon warmups fail the same Direct retained-object handoff contract (3 preview objects exceeds maximum2); remaining full matrix incomplete.",
+    "Actual machine is Ultra9/RTXPRO5000, not accepted i9/RTX5070 reference; replacement suitability is not approved.",
+    "Reviewed export of homogeneous classification counters remains pending; absent is not zero.",
+    "Feature/graphics/physical display qualification remains separate and open."
   ],
   "reviewAndCi": "PASSED: independent code and separate security reviews on both actual source commits and completed build artifacts; both real consumer PR CIs passed with tested merge IDs in installer-results. Central documentation CI is supplied by final PR131 metadata.",
   "orbitProbe": "PASSED for both arms: SDK-generated probe lock, locked restore and Release build with zero warnings/errors.",
@@ -51,5 +51,6 @@
   "actualInstallerConsumerChecks": {
     "control": "PASSED: fresh-cache locked restore, Release build, headless/fault smoke, unchanged strict installer builder",
     "candidate": "PASSED: fresh-cache locked restore, Release build, headless/fault smoke, unchanged strict installer builder"
-  }
+  },
+  "installedAttemptRecord": "installed-2026-12-03/results.json"
 }

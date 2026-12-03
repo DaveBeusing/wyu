@@ -264,8 +264,7 @@
     "reason": "Identical renderer/platform source trees isolate the density-interval treatment; historical X11D evidence is not transferred.",
     "installedFreezeComplete": false,
     "missingFreezeInputs": [
-      "Both exact installer and payload manifest hashes",
-      "Current machine/driver/settings identity and installed preflight results"
+      "Accepted-reference or explicitly accepted replacement hardware protocol and complete pressure/settlement evidence; partial local installed results are in installed-2026-12-03/results.json."
     ]
   },
   "actualBuildScaffoldingBaseCommit": "e99605285efeec9f639637e0cc6ccb9e983fdacb",
