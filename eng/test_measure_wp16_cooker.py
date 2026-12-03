@@ -48,7 +48,8 @@ class CampaignTests(unittest.TestCase):
                      selector="cooked", width=1920, height=1080, PayloadBytes=0, UploadBytes=100,
                      Draws=4, NativeBytes=100, livePropBacking=100, retainedPropBacking=0,
                      submittedAfterCulling=52001, boulderNear=1000, boulderFar=1000, boulderDraws=2,
-                     producerCpuUpperBound=100, measurement=dict(measurement, Sequence=n + 60)) for n in range(1, 2001)]
+                     producerCpuUpperBound=100, cameraInput=dict(phaseFrame=n - 1, X=0, Y=0, Z=0, angle=0, lift=0),
+                     measurement=dict(measurement, Sequence=n + 60)) for n in range(1, 2001)]
 
     def check(self, rows):
         traces = "\n".join(f"COOKED-PROP mode=cooked asset={fixture} triangles=1" for fixture in ("BoulderLod0", "BoulderLod1", "ConstructionBlock"))

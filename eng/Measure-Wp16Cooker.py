@@ -94,6 +94,8 @@ def summarize(log, seed, phase, arm, strict=True):
         raise ValueError("Repeated or unordered native frame sequence")
     for row in rows:
         m = row["measurement"]
+        if row["cameraInput"]["phaseFrame"] != row["frame"] - 1:
+            raise ValueError("Measured camera input index differs from frame index")
         if (row["Seed"] != seed or row["Phase"] != phase or row["propsEnabled"] != (arm != "off")
                 or row["selector"] != ("legacy" if arm == "legacy" else "cooked")
                 or (row["width"], row["height"]) != (1920, 1080)
@@ -128,6 +130,7 @@ def summarize(log, seed, phase, arm, strict=True):
         if arm != "off" and (summaries[0]["lodInstanceTransitions"] == 0 or summaries[0]["stableHysteresisSamples"] == 0 or max(r["PayloadBytes"] for r in rows) == 0):
             raise ValueError("Missing actual LOD hysteresis or streaming upload evidence")
     return {"gateFailures": sorted(set(gate_failures)), "measuredFrames": len(rows), "firstSequence": sequences[0], "lastSequence": sequences[-1],
+            "cameraInputsSha256": hashlib.sha256(json.dumps([r["cameraInput"] for r in rows], sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
             "metrics": {key: {"p50": percentile([r["measurement"][key] for r in rows], 50),
                               "p95": percentile([r["measurement"][key] for r in rows], 95),
                               "p99": percentile([r["measurement"][key] for r in rows], 99),
@@ -213,6 +216,8 @@ def run(args):
                               "cookedMinusLegacy": {k: {p: result["cooked"]["metrics"][k][p] - result["legacy"]["metrics"][k][p]
                                                         for p in ("p50", "p95", "p99", "max")} for k in METRICS}}
                 comparison["status"] = "PASSED"
+                if len({result[arm]["cameraInputsSha256"] for arm in arms}) != 1:
+                    raise ValueError("Paired arms used different camera inputs")
                 for percentile_name, limit in (("p95", 0.15), ("p99", 0.20)):
                     baseline = result["off"]["metrics"]["FrameGpuMicroseconds"][percentile_name]
                     enabled = result["cooked"]["metrics"]["FrameGpuMicroseconds"][percentile_name]
