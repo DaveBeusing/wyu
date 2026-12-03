@@ -23,7 +23,7 @@ On **3 December 2026**, the user delegated reference selection ("was sinnvoller 
 
 ## Built installers and remaining prerequisites
 
-Both self-contained Windows x64 Release Twilight Preview installers were built through the verified consumer flow with isolated SDK `10.0.403`, bundled runtime `10.0.14` and reviewed Inno Setup `6.7.3`. Each payload contains **209 files**. Fresh consumer builds and headless/fault smokes passed. Both EXEs are named `WYU-Twilight-Preview-Unqualified-0.1.1-win-x64.exe`, retained in separate arm directories.
+Both self-contained Windows x64 Release Twilight Preview installers were built through the verified consumer flow with isolated SDK `10.0.403`, bundled runtime `10.0.14` and reviewed Inno Setup `6.7.3`. Each payload contains **209 files**. Fresh consumer builds and headless/fault smokes passed. Each arm also passed all 20 gameplay and five Preview integration tests, with zero failures. Both EXEs are named `WYU-Twilight-Preview-Unqualified-0.1.1-win-x64.exe`, retained in separate arm directories.
 
 | Arm | Installer SHA-256 | Installer manifest SHA-256 |
 | --- | --- | --- |

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "commonWyuBuildBase": "e99605285efeec9f639637e0cc6ccb9e983fdacb",
   "sourceGameCsUnchangedFrom": "3731f116a1353950b72af2a8cf5b7559f748c670",
-  "verifiedAtUtc": "2026-12-03T22:21:26.887447+00:00",
+  "verifiedAtUtc": "2026-12-03T23:21:26.887447+01:00",
   "installers": [
     {
       "role": "control",
@@ -40,7 +40,14 @@
         "baseCommit": "e99605285efeec9f639637e0cc6ccb9e983fdacb"
       },
       "independentCodeReview": "PASSED: exact source, locks, strict provenance and completed installer artifacts",
-      "independentSecurityReview": "PASSED: source/archive/toolchain and installer artifact provenance; not installed execution"
+      "independentSecurityReview": "PASSED: source/archive/toolchain and installer artifact provenance; not installed execution",
+      "targetedGameplayTests": {
+        "status": "PASSED",
+        "normalPassed": 20,
+        "previewPassed": 5,
+        "failed": 0,
+        "logSha256": "3293E0CF4B0305061F22C32FBEBBE8E3DECDE7C4E3E0908DDF44D3C5F44EDAB8"
+      }
     },
     {
       "role": "candidate",
@@ -78,7 +85,14 @@
         "baseCommit": "e99605285efeec9f639637e0cc6ccb9e983fdacb"
       },
       "independentCodeReview": "PASSED: exact source, locks, strict provenance and completed installer artifacts",
-      "independentSecurityReview": "PASSED: source/archive/toolchain and installer artifact provenance; not installed execution"
+      "independentSecurityReview": "PASSED: source/archive/toolchain and installer artifact provenance; not installed execution",
+      "targetedGameplayTests": {
+        "status": "PASSED",
+        "normalPassed": 20,
+        "previewPassed": 5,
+        "failed": 0,
+        "logSha256": "49D3F09A1AB57EFA09AE5B32670ADC56ED9E2C8B098300B4E8EF8E59FE89689A"
+      }
     }
   ]
 }
