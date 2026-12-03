@@ -1,0 +1,441 @@
+diff --git a/scripts/Verify-Bootstrap.ps1 b/scripts/Verify-Bootstrap.ps1
+index 7635788..5c0c19e 100644
+--- a/scripts/Verify-Bootstrap.ps1
++++ b/scripts/Verify-Bootstrap.ps1
+@@ -31,7 +31,7 @@ try {
+     Assert-True ($refs.Count -eq 1 -and
+         $refs[0].GetAttribute('Include') -ceq '../WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj') 'Unexpected WYU host project dependency.'
+     $packages = @($project.SelectNodes('//PackageReference'))
+-    $expectedVersion = '0.1.0-dev.46980975202.1'
++    $expectedVersion = '0.1.0-dev.47207925270.1'
+     $expectedIds = @('Core', 'Diagnostics', 'Ecs', 'Jobs', 'Persistence', 'Platform.Windows', 'Rendering', 'Rendering.D3D12', 'Simulation', 'Voxels') |
+         ForEach-Object { "Groundwork.$_" }
+     Assert-True ($packages.Count -eq $expectedIds.Count) 'Unexpected WYU package reference count.'
+diff --git a/src/WorldsYetUnseen.Client/WorldsYetUnseen.Client.csproj b/src/WorldsYetUnseen.Client/WorldsYetUnseen.Client.csproj
+index 3d7729f..378a076 100644
+--- a/src/WorldsYetUnseen.Client/WorldsYetUnseen.Client.csproj
++++ b/src/WorldsYetUnseen.Client/WorldsYetUnseen.Client.csproj
+@@ -17,15 +17,15 @@
+     <ProjectReference Include="../WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
+   </ItemGroup>
+   <ItemGroup>
+-    <PackageReference Include="Groundwork.Core" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Diagnostics" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Ecs" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Jobs" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Persistence" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Platform.Windows" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Rendering.D3D12" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Simulation" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.46980975202.1]" />
++    <PackageReference Include="Groundwork.Core" Version="[0.1.0-dev.47207925270.1]" />
++    <PackageReference Include="Groundwork.Diagnostics" Version="[0.1.0-dev.47207925270.1]" />
++    <PackageReference Include="Groundwork.Ecs" Version="[0.1.0-dev.47207925270.1]" />
++    <PackageReference Include="Groundwork.Jobs" Version="[0.1.0-dev.47207925270.1]" />
++    <PackageReference Include="Groundwork.Persistence" Version="[0.1.0-dev.47207925270.1]" />
++    <PackageReference Include="Groundwork.Platform.Windows" Version="[0.1.0-dev.47207925270.1]" />
++    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.47207925270.1]" />
++    <PackageReference Include="Groundwork.Rendering.D3D12" Version="[0.1.0-dev.47207925270.1]" />
++    <PackageReference Include="Groundwork.Simulation" Version="[0.1.0-dev.47207925270.1]" />
++    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.47207925270.1]" />
+   </ItemGroup>
+ </Project>
+diff --git a/src/WorldsYetUnseen.Client/packages.lock.json b/src/WorldsYetUnseen.Client/packages.lock.json
+index 81b16c9..5be5d01 100644
+--- a/src/WorldsYetUnseen.Client/packages.lock.json
++++ b/src/WorldsYetUnseen.Client/packages.lock.json
+@@ -4,93 +4,93 @@
+     "net10.0-windows7.0": {
+       "Groundwork.Core": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "OPPNFQxpKTZbJUDltKpdmpZitiN1QPfR1hHXTVpQ6XWylB6rRE4NbW7LHAHyL+Z/y/ZRb8fe1+OED58gPJvvJg=="
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "PKAUWc+qBT8QcZm4yQ2aC580SCDafm70VFllN9UsRNfpbbgLgiwHBGm4JG7aNaP5VF07971Mohq+pwQih+td0g=="
+       },
+       "Groundwork.Diagnostics": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "hjiIgqdGvM4M6raqxF4ZTFHqSa6Vo5DeCZf+cZG91Yf8KaCkTpCdTaS94uJKcY11QO7DU2kiyHrDdkWaF5fLGQ==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "n3j9apQgm4T3OyfsLRwjqBtnV4uO05+CMV9i0xA1eRzYk9TXNnky9nU30uQF/RPOtOqHAoMAYthwROOIYJPaug==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Ecs": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "TPsFPLruOXCQqMUhZx2ICW+y6k9EBcrKx8CuyGqaGzloZOswaa/pFTpqBy2g+zwTutkLAOrIE9sdobdxqnQg/Q==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "dA5hNBjxi1p9c/NAYamyoU7FZiSO2fvErq4CVklrt8hAhJ+NGJn6deJXFx7cwecofENOFN+TecmhmQJEBlyKDw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Jobs": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "+EfJnuIucpj7Z+WfwRtd6wyWlcAVrq/4AILzrxLyvnKF0MoS5lhtIlPG0u6lYBVDsjp6YkyEMGZo7udVk7msrQ==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "RqfLNt9xNc21+w7uWUPsdeQgwiXENePd9I4UX6zatyXzuaFuDDwUnVsqLljJu7lH3q1dixfdB2flbxzWz0twiw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Persistence": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "cwYQwMXwB3sfb+9hv6WHB47qf0sFySIcCvlK6dQ/zaI92zJRgcvU3YC2/0U9YE+IwM7CN3rMkxh6cccIPy+v0Q==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "1lULW6zqAb30a9dq7+ks9Ouj9ZHPFj8PJBSFR8QJV+G1XNYEyfGpLodC9YqvjqjtwLu77sUZ3P4yFdnqq6ca5A==",
+         "dependencies": {
+-          "Groundwork.Voxels": "0.1.0-dev.46980975202.1"
++          "Groundwork.Voxels": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Platform.Windows": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "g34XYfyR4lJcY7EynsrBvEOpSmdaFmLabIjcmz6j0UDSDI8Q4N4XIYH1OfFtyUonm5+vG1aVjptblFfuYsZp9g==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "X6u9KjZ1fqlWvyuKKW1nsR9x8u9hxd4ZkQcDlXSTJBPNNCa778NuDdmb/T/MaiM7vzsSNqr1HKt9iGfrQ9XytQ==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Rendering": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "yrr07U0r9o7SMbsnGH3STSohDvt/sZEak6wtaEbrWYd80Eg/YranCfM2NJBaFiURiYhLxJeuedaR/gMvYb2czA==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "JGtzIOnE7SgudE1vYesMJyUP79kututSk/ONhOL6kPzgPNj2/p1hBfU6EGdBIUFPnMhcHjTMCHtvjzgpqSczaw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Rendering.D3D12": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "qi1pHdP+EI2sa7Iu1RCjXyqMZUzhEJfoWM4Gmx/KdBeuS8I01tMEhVkKoYDK4CqqUsppPRmDWmxY99CGwG69bw==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "tAvzfF/++auOIUGefc45Zvg2Bc2cVZOvuPXdUDj1Mv63+QtLIhnIR7fH6cclXLrV0Ijw9oPwdIeFki9lVMQDOQ==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1",
+-          "Groundwork.Platform.Windows": "0.1.0-dev.46980975202.1",
+-          "Groundwork.Rendering": "0.1.0-dev.46980975202.1",
+-          "Groundwork.Voxels": "0.1.0-dev.46980975202.1",
++          "Groundwork.Core": "0.1.0-dev.47207925270.1",
++          "Groundwork.Platform.Windows": "0.1.0-dev.47207925270.1",
++          "Groundwork.Rendering": "0.1.0-dev.47207925270.1",
++          "Groundwork.Voxels": "0.1.0-dev.47207925270.1",
+           "TerraFX.Interop.Windows": "[10.0.26100.6]"
+         }
+       },
+       "Groundwork.Simulation": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "tck7gW7z3g/GD1lyeCwIhi+uEvrxk7aAmQLchLlcJvlINYmVo3CqdGrOyyBsiQ1ziqeN8cuLy8fTSxWk3Nxa5w==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "FNK652nlkn1EvDghyJSC88evn2pjgspP1YQrWfyCKVzZXajDMeAyB4w2SSTYfNpMwgMxejGhtp4Kp5Ir91UV7w==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Voxels": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "yhOnnSMtyQqBDtOxCP14DjDxnjc5c6avhYUcCMIUHx9NsTktbB179tl2Eb+nojV0+gvSREO8AMqywktJoxoZfw==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "3/VvB4y4k1yXp6sok/Xx5NmXG7D/JuIadcoRiwmA8DBcCEps3ae+lNJGkTQQmGyBjMKX33JXVDlO4bkgsqDlRw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "TerraFX.Interop.Windows": {
+@@ -101,7 +101,7 @@
+       "worldsyetunseen.gameplay": {
+         "type": "Project",
+         "dependencies": {
+-          "Groundwork.Voxels": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]"
++          "Groundwork.Voxels": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]"
+         }
+       }
+     }
+diff --git a/src/WorldsYetUnseen.Client/packages.win-x64.lock.json b/src/WorldsYetUnseen.Client/packages.win-x64.lock.json
+index cacaee4..6003b7b 100644
+--- a/src/WorldsYetUnseen.Client/packages.win-x64.lock.json
++++ b/src/WorldsYetUnseen.Client/packages.win-x64.lock.json
+@@ -4,93 +4,93 @@
+     "net10.0-windows7.0": {
+       "Groundwork.Core": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "OPPNFQxpKTZbJUDltKpdmpZitiN1QPfR1hHXTVpQ6XWylB6rRE4NbW7LHAHyL+Z/y/ZRb8fe1+OED58gPJvvJg=="
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "PKAUWc+qBT8QcZm4yQ2aC580SCDafm70VFllN9UsRNfpbbgLgiwHBGm4JG7aNaP5VF07971Mohq+pwQih+td0g=="
+       },
+       "Groundwork.Diagnostics": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "hjiIgqdGvM4M6raqxF4ZTFHqSa6Vo5DeCZf+cZG91Yf8KaCkTpCdTaS94uJKcY11QO7DU2kiyHrDdkWaF5fLGQ==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "n3j9apQgm4T3OyfsLRwjqBtnV4uO05+CMV9i0xA1eRzYk9TXNnky9nU30uQF/RPOtOqHAoMAYthwROOIYJPaug==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Ecs": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "TPsFPLruOXCQqMUhZx2ICW+y6k9EBcrKx8CuyGqaGzloZOswaa/pFTpqBy2g+zwTutkLAOrIE9sdobdxqnQg/Q==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "dA5hNBjxi1p9c/NAYamyoU7FZiSO2fvErq4CVklrt8hAhJ+NGJn6deJXFx7cwecofENOFN+TecmhmQJEBlyKDw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Jobs": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "+EfJnuIucpj7Z+WfwRtd6wyWlcAVrq/4AILzrxLyvnKF0MoS5lhtIlPG0u6lYBVDsjp6YkyEMGZo7udVk7msrQ==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "RqfLNt9xNc21+w7uWUPsdeQgwiXENePd9I4UX6zatyXzuaFuDDwUnVsqLljJu7lH3q1dixfdB2flbxzWz0twiw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Persistence": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "cwYQwMXwB3sfb+9hv6WHB47qf0sFySIcCvlK6dQ/zaI92zJRgcvU3YC2/0U9YE+IwM7CN3rMkxh6cccIPy+v0Q==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "1lULW6zqAb30a9dq7+ks9Ouj9ZHPFj8PJBSFR8QJV+G1XNYEyfGpLodC9YqvjqjtwLu77sUZ3P4yFdnqq6ca5A==",
+         "dependencies": {
+-          "Groundwork.Voxels": "0.1.0-dev.46980975202.1"
++          "Groundwork.Voxels": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Platform.Windows": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "g34XYfyR4lJcY7EynsrBvEOpSmdaFmLabIjcmz6j0UDSDI8Q4N4XIYH1OfFtyUonm5+vG1aVjptblFfuYsZp9g==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "X6u9KjZ1fqlWvyuKKW1nsR9x8u9hxd4ZkQcDlXSTJBPNNCa778NuDdmb/T/MaiM7vzsSNqr1HKt9iGfrQ9XytQ==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Rendering": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "yrr07U0r9o7SMbsnGH3STSohDvt/sZEak6wtaEbrWYd80Eg/YranCfM2NJBaFiURiYhLxJeuedaR/gMvYb2czA==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "JGtzIOnE7SgudE1vYesMJyUP79kututSk/ONhOL6kPzgPNj2/p1hBfU6EGdBIUFPnMhcHjTMCHtvjzgpqSczaw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Rendering.D3D12": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "qi1pHdP+EI2sa7Iu1RCjXyqMZUzhEJfoWM4Gmx/KdBeuS8I01tMEhVkKoYDK4CqqUsppPRmDWmxY99CGwG69bw==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "tAvzfF/++auOIUGefc45Zvg2Bc2cVZOvuPXdUDj1Mv63+QtLIhnIR7fH6cclXLrV0Ijw9oPwdIeFki9lVMQDOQ==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1",
+-          "Groundwork.Platform.Windows": "0.1.0-dev.46980975202.1",
+-          "Groundwork.Rendering": "0.1.0-dev.46980975202.1",
+-          "Groundwork.Voxels": "0.1.0-dev.46980975202.1",
++          "Groundwork.Core": "0.1.0-dev.47207925270.1",
++          "Groundwork.Platform.Windows": "0.1.0-dev.47207925270.1",
++          "Groundwork.Rendering": "0.1.0-dev.47207925270.1",
++          "Groundwork.Voxels": "0.1.0-dev.47207925270.1",
+           "TerraFX.Interop.Windows": "[10.0.26100.6]"
+         }
+       },
+       "Groundwork.Simulation": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "tck7gW7z3g/GD1lyeCwIhi+uEvrxk7aAmQLchLlcJvlINYmVo3CqdGrOyyBsiQ1ziqeN8cuLy8fTSxWk3Nxa5w==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "FNK652nlkn1EvDghyJSC88evn2pjgspP1YQrWfyCKVzZXajDMeAyB4w2SSTYfNpMwgMxejGhtp4Kp5Ir91UV7w==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Voxels": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "yhOnnSMtyQqBDtOxCP14DjDxnjc5c6avhYUcCMIUHx9NsTktbB179tl2Eb+nojV0+gvSREO8AMqywktJoxoZfw==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "3/VvB4y4k1yXp6sok/Xx5NmXG7D/JuIadcoRiwmA8DBcCEps3ae+lNJGkTQQmGyBjMKX33JXVDlO4bkgsqDlRw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "TerraFX.Interop.Windows": {
+@@ -101,7 +101,7 @@
+       "worldsyetunseen.gameplay": {
+         "type": "Project",
+         "dependencies": {
+-          "Groundwork.Voxels": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]"
++          "Groundwork.Voxels": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]"
+         }
+       }
+     },
+diff --git a/src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj b/src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj
+index fa714af..9f48333 100644
+--- a/src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj
++++ b/src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj
+@@ -3,6 +3,6 @@
+     <TargetFramework>net10.0</TargetFramework>
+   </PropertyGroup>
+   <ItemGroup>
+-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.46980975202.1]" />
++    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.47207925270.1]" />
+   </ItemGroup>
+ </Project>
+diff --git a/src/WorldsYetUnseen.Gameplay/packages.lock.json b/src/WorldsYetUnseen.Gameplay/packages.lock.json
+index 36f95f0..bdd5f49 100644
+--- a/src/WorldsYetUnseen.Gameplay/packages.lock.json
++++ b/src/WorldsYetUnseen.Gameplay/packages.lock.json
+@@ -4,17 +4,17 @@
+     "net10.0": {
+       "Groundwork.Voxels": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "yhOnnSMtyQqBDtOxCP14DjDxnjc5c6avhYUcCMIUHx9NsTktbB179tl2Eb+nojV0+gvSREO8AMqywktJoxoZfw==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "3/VvB4y4k1yXp6sok/Xx5NmXG7D/JuIadcoRiwmA8DBcCEps3ae+lNJGkTQQmGyBjMKX33JXVDlO4bkgsqDlRw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Core": {
+         "type": "Transitive",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "OPPNFQxpKTZbJUDltKpdmpZitiN1QPfR1hHXTVpQ6XWylB6rRE4NbW7LHAHyL+Z/y/ZRb8fe1+OED58gPJvvJg=="
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "PKAUWc+qBT8QcZm4yQ2aC580SCDafm70VFllN9UsRNfpbbgLgiwHBGm4JG7aNaP5VF07971Mohq+pwQih+td0g=="
+       }
+     }
+   }
+diff --git a/src/WorldsYetUnseen.Gameplay/packages.win-x64.lock.json b/src/WorldsYetUnseen.Gameplay/packages.win-x64.lock.json
+index 062aecc..60d63ea 100644
+--- a/src/WorldsYetUnseen.Gameplay/packages.win-x64.lock.json
++++ b/src/WorldsYetUnseen.Gameplay/packages.win-x64.lock.json
+@@ -4,17 +4,17 @@
+     "net10.0": {
+       "Groundwork.Voxels": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "yhOnnSMtyQqBDtOxCP14DjDxnjc5c6avhYUcCMIUHx9NsTktbB179tl2Eb+nojV0+gvSREO8AMqywktJoxoZfw==",
++        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "3/VvB4y4k1yXp6sok/Xx5NmXG7D/JuIadcoRiwmA8DBcCEps3ae+lNJGkTQQmGyBjMKX33JXVDlO4bkgsqDlRw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "Groundwork.Core": {
+         "type": "Transitive",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "OPPNFQxpKTZbJUDltKpdmpZitiN1QPfR1hHXTVpQ6XWylB6rRE4NbW7LHAHyL+Z/y/ZRb8fe1+OED58gPJvvJg=="
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "PKAUWc+qBT8QcZm4yQ2aC580SCDafm70VFllN9UsRNfpbbgLgiwHBGm4JG7aNaP5VF07971Mohq+pwQih+td0g=="
+       }
+     },
+     "net10.0/win-x64": {}
+diff --git a/tests/WorldsYetUnseen.Gameplay.Tests/packages.lock.json b/tests/WorldsYetUnseen.Gameplay.Tests/packages.lock.json
+index 8cc8876..5d7e316 100644
+--- a/tests/WorldsYetUnseen.Gameplay.Tests/packages.lock.json
++++ b/tests/WorldsYetUnseen.Gameplay.Tests/packages.lock.json
+@@ -4,21 +4,21 @@
+     "net10.0": {
+       "Groundwork.Core": {
+         "type": "Transitive",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "OPPNFQxpKTZbJUDltKpdmpZitiN1QPfR1hHXTVpQ6XWylB6rRE4NbW7LHAHyL+Z/y/ZRb8fe1+OED58gPJvvJg=="
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "PKAUWc+qBT8QcZm4yQ2aC580SCDafm70VFllN9UsRNfpbbgLgiwHBGm4JG7aNaP5VF07971Mohq+pwQih+td0g=="
+       },
+       "Groundwork.Voxels": {
+         "type": "Transitive",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "yhOnnSMtyQqBDtOxCP14DjDxnjc5c6avhYUcCMIUHx9NsTktbB179tl2Eb+nojV0+gvSREO8AMqywktJoxoZfw==",
++        "resolved": "0.1.0-dev.47207925270.1",
++        "contentHash": "3/VvB4y4k1yXp6sok/Xx5NmXG7D/JuIadcoRiwmA8DBcCEps3ae+lNJGkTQQmGyBjMKX33JXVDlO4bkgsqDlRw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47207925270.1"
+         }
+       },
+       "worldsyetunseen.gameplay": {
+         "type": "Project",
+         "dependencies": {
+-          "Groundwork.Voxels": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]"
++          "Groundwork.Voxels": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]"
+         }
+       }
+     }
