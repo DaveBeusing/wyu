@@ -38,7 +38,7 @@ performance remain separate acceptance gates.
 ## Corrected Atlas Preview
 
 The unqualified Preview pins all ten Groundwork packages to
-`0.1.0-dev.46980975202.1` (source `ede8c3d`). Start it with
+`0.1.0-dev.47207145122.1` (source `251b617`). Start it with
 `--twilight-atlas-preview`; the Preview installer shortcut uses this mode.
 It opts into prefiltered Atlas, fused terrain/sky and preserved-background reuse
 for this process. `--twilight-preview` retains the Direct comparison mode.

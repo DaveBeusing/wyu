@@ -1,6 +1,6 @@
 # Groundwork package handover
 
-WYU independently versions its source at `0.1.0` and uses exact NuGet
+WYU independently versions its source at `0.1.1` and uses exact NuGet
 references to the ten Groundwork modules. `NuGet.Config` maps `Groundwork.*`
 to a verified local feed and the committed lockfile records the SDK-generated
 package content hashes. NuGet.org supplies the renderer's transitive
@@ -8,24 +8,28 @@ package content hashes. NuGet.org supplies the renderer's transitive
 
 | Groundwork producer | Pinned value |
 | --- | --- |
-| Package version | `0.1.0-dev.46980975202.1` |
-| Master commit | `ede8c3d921358cab03e5a0abb2c849535e197c5c` |
-| Windows CI run and attempt | [`46980975202.1`](https://github.com/DaveBeusing/Groundwork/actions/runs/46980975202/attempts/1) |
-| Producer artifact ZIP SHA-256 | `5BD1DD4FE38CDB35CE5D6F184E290428FB63656E633B812B724B3E99AD385FFD` |
-| Build manifest SHA-256 | `141FFC1A1C7AFC89F45E97D62A39CA73B68D09947BBA9200A477E81DB47CED04` |
-| Archive record SHA-256 | `5D78A313DCDAC2E77AC121C3C0C5FF984EA8D28572FEF8E20CE8B499ACB49116` |
+| Package version | `0.1.0-dev.47207145122.1` |
+| Master commit | `251b6173084ce2155b9daa782904749657930fc2` |
+| Windows CI run and attempt | [`47207145122.1`](https://github.com/DaveBeusing/Groundwork/actions/runs/47207145122/attempts/1) |
+| Build manifest SHA-256 | `D90EA0A0DFBFC3EEEC4300F238B9617EDF79B284D83E879606435EE981724F8D` |
+| Archive record SHA-256 | `A42E1BC46B13510BB0845E35AF13496D7DBBA0E3DBFA69BE9D29985ECA423573` |
+| License SHA-256 | `A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF` |
 
-Consumer integration requires the [immutable GitHub release](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.46980975202.1-immutable-complete)
+Consumer integration requires the [immutable GitHub release](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47207145122.1-immutable-complete)
 with the original ten CI packages, the build manifest, the archive
 record, and the Apache-2.0 license. Keep the release available while any
 consumer pins the version.
 
-CI validates the producer run and immutable release metadata, checks the
-archive asset hashes and commit, then invokes `Test-VerifiedGroundworkConsumer.ps1`.
+CI pins the exact successful `workflow_dispatch` producer on `master`, checks
+immutable release metadata, archive asset hashes and commit, then invokes
+`Test-VerifiedGroundworkConsumer.ps1`. This archive identifies its individual
+assets rather than an expiring producer artifact ZIP. The independently pinned
+record must explicitly declare opt-in activation and no production qualification.
 The script checks every package hash, rejects missing, tampered, and
 incompatible packages, then restores and builds with a fresh cache from an
-external feed. The WP07 rule tests, WP11 reference planet tests, headless startup, controlled-fault
-and save recovery tests run on every PR and `master` push. See
+external feed. Full local verification additionally runs WP07 rule and WP11
+reference planet tests. Headless startup and controlled-fault checks run on
+affected PRs; save recovery runs in explicit workflow-dispatch validation. See
 [Windows host verification](../docs/build-bootstrap.md)
 for the clean-checkout command and interactive Windows and D3D12 smoke options.
 
