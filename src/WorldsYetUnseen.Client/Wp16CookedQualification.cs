@@ -265,7 +265,11 @@ internal sealed partial class VolumeExploration
             // Fixed inputs; neither movement nor LOD transitions depend on wall-clock timing.
             float angle = configuration.Phase == "rapid-turn" ? MathF.Sin(phaseFrame * 0.12f) * 0.22f : 0;
             double lift = configuration.Phase == "lod-transition" ? 12.5 * (1 - Math.Cos(phaseFrame * Math.PI / 100)) : 0;
-            var camera = new VolumeCamera(_published.View, eye with { X = eye.X + (configuration.Phase == "lod-transition" ? 4.1 * Math.Sin(phaseFrame * Math.PI / 100) : ((phaseFrame & 1) == 0 ? 0.001 : -0.001)), Y = eye.Y + lift },
+            // Warmup also changes the camera so preserved-color reuse cannot hide
+            // the native prop population. Measured inputs depend only on observed frames.
+            var jitter = configuration.Phase != "lod-transition" || observed < 60
+                ? ((observed & 1) == 0 ? 0.001 : -0.001) : 0;
+            var camera = new VolumeCamera(_published.View, eye with { X = eye.X + (configuration.Phase == "lod-transition" ? 4.1 * Math.Sin(phaseFrame * Math.PI / 100) : 0) + jitter, Y = eye.Y + lift },
                 new Vector3(MathF.Sin(angle), -MathF.Cos(angle), 0), Vector3.UnitZ, 1.2f, 0.1f, 128, Vector4.One, new(0.1f, 0.15f, 0.2f, 1));
             camera = ApplyNearEnvironment(camera, environmentTick, 0);
             if (camera.Sunlight is null || camera.Sky is null || camera.Fog is null)
