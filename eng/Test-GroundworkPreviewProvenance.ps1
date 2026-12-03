@@ -33,6 +33,20 @@ foreach ($line in $workflow) {
     if ($line -cmatch "^      (GROUNDWORK_[A-Z0-9_]+): '([^']*)'$") { $pins[$Matches[1]] = $Matches[2] }
 }
 if ($pins.Count -lt 8) { throw 'Workflow pins unavailable.' }
+function Assert-InstallerLicensePin([string]$text) {
+    $pattern = '(?m)^if \(\(Get-FileHash -LiteralPath \$GroundworkLicense\)\.Hash -cne ''([A-F0-9]{64})''\) \{\r?\n    throw ''Unexpected Groundwork license\.''\r?\n\}\r?$'
+    $guards = [regex]::Matches($text, $pattern)
+    if ($guards.Count -ne 1 -or $guards[0].Groups[1].Value -cne $pins.GROUNDWORK_LICENSE_SHA256) {
+        throw 'Installer must have exactly one strict Groundwork license guard matching the consumer pin.'
+    }
+}
+$builder = [IO.File]::ReadAllText((Join-Path $repo 'eng/Build-OfflineInstaller.ps1'))
+Assert-InstallerLicensePin $builder
+$mismatchRejected = $false
+try { Assert-InstallerLicensePin ($builder.Replace($pins.GROUNDWORK_LICENSE_SHA256, ('0' * 64))) }
+catch { $mismatchRejected = $true }
+if (-not $mismatchRejected) { throw 'Installer license drift control was accepted.' }
+Write-Host 'PASS: actual installer license guard matches the workflow pin; mismatched control rejected.'
 $names = @($pins.Keys) + 'GROUNDWORK_ARTIFACT_DIR'
 foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
