@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "engineRepository": "DaveBeusing/Groundwork",
+  "engineCommit": "4e133951e73e05cbc353727c95d53ae0663d0c28",
+  "producerRun": 47207925270,
+  "producerAttempt": 1,
+  "producerConclusion": "success",
+  "artifactId": 15774747481,
+  "artifactName": "groundwork-packages",
+  "artifactZipSha256": "328debd35874eee49ee7b6ad249bcf6fe9c0dd689d6f95631ef1dd1a15648ce2",
+  "manifestSha256": "76184dd9d25a57ea23fdd29022c277538479de938a7c40c58b59432ec062a83f",
+  "packageVersion": "0.1.0-dev.47207925270.1",
+  "cookerSourceCommit": "4e133951e73e05cbc353727c95d53ae0663d0c28",
+  "wyuBaseCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
+  "sdk": "10.0.403",
+  "runtime": "10.0.14",
+  "distribution": "Verified producer CI artifact for local qualification under ADR-0006; not a published durable immutable release.",
+  "comparison": "Same installed binary and exact engine package with WYU_STATIC_PROP_ASSETS=legacy/cooked.",
+  "scope": "Offline assets and bounded native diagnostic. Full installed WP16/PBR acceptance requires actual per-prop timings, memory, protected-load and visual evidence.",
+  "consumerCiStatus": "BLOCKED until a durable immutable package archive is prepared; existing workflow archive pin intentionally retained."
+}

@@ -2,10 +2,26 @@
   "version": 1,
   "importer": "Groundwork.StaticGlbCooker",
   "importerVersion": 1,
+  "parser": {
+    "name": "SharpGLTF.Core",
+    "version": "1.0.7"
+  },
+  "dependencyGraphVersion": 1,
+  "textureRecipeVersion": 1,
+  "dependencies": [
+    {
+      "file": "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6.worb",
+      "dependsOn": []
+    },
+    {
+      "file": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat",
+      "dependsOn": []
+    }
+  ],
   "source": {
     "identity": "WYU 25 cm construction block geometry fixture",
     "licenseExpression": "CC0-1.0",
-    "sha256": "97454a5e8c34df4ffece59bc93e8f939900e55a01c7bc6c872869212cb075913"
+    "sha256": "3d1504f601a73834177f5b1af89a0b21b11c205a04f24067c936f04dc7750f49"
   },
   "settings": {
     "coordinateSystem": "glTF2-Y-up",

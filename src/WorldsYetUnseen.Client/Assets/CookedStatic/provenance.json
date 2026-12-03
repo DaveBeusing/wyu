@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "cookerSourceRepository": "https://github.com/DaveBeusing/Groundwork",
+  "cookerSourceCommit": "4e133951e73e05cbc353727c95d53ae0663d0c28",
+  "cookerBuildSdk": "10.0.403",
+  "wyuGeometrySourceCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
+  "fixtureGenerator": "eng/Test-StaticGlbBoulderCompatibility.py",
+  "fixtureGeneratorSha256": "c8ae28a8f1872a10742429942afff3068af198cd1ccefca96a3f3607b92e8fa0",
+  "upstreamAssetManifest": "src/WorldsYetUnseen.Client/Assets/OrbitDemo/manifest.json",
+  "upstreamAssetManifestSha256": "475c14101d1bc92095020a985aa5877279d6230d2827b7cdcc5442b6641f41cf",
+  "preparation": "Wrap the original authoring-verified WORB geometry in embedded GLB; preserve positions, indices, pivot and LODs. No new Blender decimation or PBR prop shading.",
+  "determinism": "Each fixture cooked in two separate clean roots; complete output file hashes identical.",
+  "cookerExecutableSha256": "34786d3e980d93fa413bf64ae40cd48aa1f1b3b17ec5a9d8e9d135fed46ba131",
+  "cookerFiles": {
+    "Groundwork.Core.dll": "e4252320f260afed89271f44c2ae08e184eaa73cbe863591d54f40a51ac323bd",
+    "Groundwork.Rendering.dll": "d1e331e992b1cf0e86985eef3479e40641273aeed9cf14e9d916b13756f42641",
+    "SharpGLTF.Core.dll": "11f88815a24749206650ed18a38af2a68679ffbd0cc8a1c23650294015237539",
+    "StaticGlbCooker.deps.json": "985be0ee0e40b347a021070c4d70c8a0969d79a2172bfcafba0b76535a7566cd",
+    "StaticGlbCooker.dll": "2681a9ba5d75d266d5798e5cb0b71153bd3055b672a8ad39e59418101fa2c8c0",
+    "StaticGlbCooker.exe": "34786d3e980d93fa413bf64ae40cd48aa1f1b3b17ec5a9d8e9d135fed46ba131",
+    "StaticGlbCooker.runtimeconfig.json": "96bc2946dff8790400d652ec7f8de7bb043e954980d59470c112788b68a1fbd3"
+  },
+  "parser": {
+    "name": "SharpGLTF.Core",
+    "version": "1.0.7"
+  },
+  "boulderWorbCompatibility": [
+    {
+      "lod": 0,
+      "triangles": 2496,
+      "sourceSha256": "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948",
+      "normalizedWorbSha256": "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948",
+      "glbSha256": "aa8581234f477ae43a5d49132480892cdb78d0cd5e59ffff4ac3920de6ed0cb8",
+      "outputs": {
+        "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+        "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948.worb": "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948",
+        "manifest.json": "c62508de45db01f7a2817b4127dc946e6a76671eb195fcdcba7dbccaa5b7d44c"
+      }
+    },
+    {
+      "lod": 1,
+      "triangles": 496,
+      "sourceSha256": "ab9c68d6097c319b8ba103c6f20bdea9766d06d6ad169ce6450f1528a4033192",
+      "normalizedWorbSha256": "ab9c68d6097c319b8ba103c6f20bdea9766d06d6ad169ce6450f1528a4033192",
+      "glbSha256": "ed2bfc44f710a9a492b17c6b3db525301553c8083ca8c09f5836eb45c88f7dc1",
+      "outputs": {
+        "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+        "ab9c68d6097c319b8ba103c6f20bdea9766d06d6ad169ce6450f1528a4033192.worb": "ab9c68d6097c319b8ba103c6f20bdea9766d06d6ad169ce6450f1528a4033192",
+        "manifest.json": "34788c404692b2a869103e1b7ef75a0eaefef3f851c1ddc0f9e0dcd0008baa81"
+      }
+    }
+  ],
+  "constructionBlockFixture": {
+    "triangles": 12,
+    "sourceSha256": "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6",
+    "normalizedWorbSha256": "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6",
+    "glbSha256": "3d1504f601a73834177f5b1af89a0b21b11c205a04f24067c936f04dc7750f49",
+    "outputs": {
+      "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6.worb": "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6",
+      "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+      "manifest.json": "9960339c426e3fff520ad72004b8965db92d5cf76970f63386901aea84c9e3f5"
+    }
+  }
+}

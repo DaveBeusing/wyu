@@ -4,17 +4,17 @@
     "net10.0": {
       "Groundwork.Voxels": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
-        "resolved": "0.1.0-dev.46980975202.1",
-        "contentHash": "yhOnnSMtyQqBDtOxCP14DjDxnjc5c6avhYUcCMIUHx9NsTktbB179tl2Eb+nojV0+gvSREO8AMqywktJoxoZfw==",
+        "requested": "[0.1.0-dev.47207925270.1, 0.1.0-dev.47207925270.1]",
+        "resolved": "0.1.0-dev.47207925270.1",
+        "contentHash": "3/VvB4y4k1yXp6sok/Xx5NmXG7D/JuIadcoRiwmA8DBcCEps3ae+lNJGkTQQmGyBjMKX33JXVDlO4bkgsqDlRw==",
         "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
+          "Groundwork.Core": "0.1.0-dev.47207925270.1"
         }
       },
       "Groundwork.Core": {
         "type": "Transitive",
-        "resolved": "0.1.0-dev.46980975202.1",
-        "contentHash": "OPPNFQxpKTZbJUDltKpdmpZitiN1QPfR1hHXTVpQ6XWylB6rRE4NbW7LHAHyL+Z/y/ZRb8fe1+OED58gPJvvJg=="
+        "resolved": "0.1.0-dev.47207925270.1",
+        "contentHash": "PKAUWc+qBT8QcZm4yQ2aC580SCDafm70VFllN9UsRNfpbbgLgiwHBGm4JG7aNaP5VF07971Mohq+pwQih+td0g=="
       }
     },
     "net10.0/win-x64": {}

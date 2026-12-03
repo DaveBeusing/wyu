@@ -2,10 +2,26 @@
   "version": 1,
   "importer": "Groundwork.StaticGlbCooker",
   "importerVersion": 1,
+  "parser": {
+    "name": "SharpGLTF.Core",
+    "version": "1.0.7"
+  },
+  "dependencyGraphVersion": 1,
+  "textureRecipeVersion": 1,
+  "dependencies": [
+    {
+      "file": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat",
+      "dependsOn": []
+    },
+    {
+      "file": "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948.worb",
+      "dependsOn": []
+    }
+  ],
   "source": {
     "identity": "WYU Boulder 01 LOD0 WORB round trip from https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/boulder_01/boulder_01_1k.gltf",
     "licenseExpression": "CC0-1.0",
-    "sha256": "2b92785c287ae51c42576913d757fedf7aebc6df114078a298fb24d799a404eb"
+    "sha256": "aa8581234f477ae43a5d49132480892cdb78d0cd5e59ffff4ac3920de6ed0cb8"
   },
   "settings": {
     "coordinateSystem": "glTF2-Y-up",
