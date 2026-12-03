@@ -81,3 +81,16 @@ Before claiming full WP16 qualification: classify native warning IDs; separately
 ## Local evidence
 
 Machine-readable summary: [qualification-summary.json](../../artifacts/cooker-qualification/qualification-summary.json). Raw logs, all 28 twilight BMPs, dense captures, package provenance, installer manifests and explicit failure records are retained under `artifacts/cooker-qualification/`. The full acceptance status remains BLOCKED.
+
+
+## Instrumented follow-up · 4 December 2026
+
+The owner authorized separate Groundwork measurement instrumentation. [Groundwork PR278](https://github.com/DaveBeusing/Groundwork/pull/278) merged as `9111f06c440debbe7faee89854a4aaa824a0129a`, after required CI47223414204 and independent code/security reviews. The exact consumer package is `0.1.0-dev.47223925032.1`, produced by successful master CI47223925032 attempt1. All ten package lengths/digests and thirteen immutable archive assets were checked. [Immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47223925032.1-immutable-complete). The package manifest and archive-record pins are in `static-glb-package.json`; this package supersedes the earlier package only for the new measurements.
+
+New diagnostics expose retired native GPU frame/prop timestamps, CPU visibility/LOD/recording, render-owner allocations and bounded retained memory. They are disabled by default. CPU array payloads, conservative retained upper bounds, caller placement storage and diagnostic overhead are identified separately. Native warning details are preserved without filters. Native targeted tests identify IDs820 and1328; the exact WYU warnings still require the installed rerun.
+
+The new runner `eng/Measure-Wp16Cooker.py` collects five alternating off/legacy/cooked runs per phase and seed, each with60warmup plus2000measured frames. It pins feature settings, verifies actual asset-arm traces, checks every installed payload digest before each run/resume and requires the complete90run/30comparison matrix before declaring matrix completion. Collection continues through numeric/warning acceptance failures and retains them as CHANGES REQUIRED. The separate lifecycle route requires an exclusively owned qualification directory and ordinary Save/Continue in two processes.
+
+Reproduction: build the isolated installer through `eng/Test-VerifiedGroundworkConsumer.ps1 -CookerQualificationInstaller`; then pass the installed executable, its verified `installer-manifest.json` as `--package-receipt`, and a fresh `--evidence` directory to the Python runner. Lifecycle runs use `WYU_WP16_LIFECYCLE_DIR` with the same new directory for the create/continue pair, and `WYU_WP16_QUALIFICATION_SEED` for each seed. Do not mix lifecycle directories across legacy/cooked arms. Native GPU runs must remain serial.
+
+Status at source preparation: implementation and CPU cooker checks PASSED; installed matrix, lifecycle, warning identity, final consumer CI and visual follow-up remain pending. The original measurements and failures above remain historical evidence and do not qualify this new candidate.

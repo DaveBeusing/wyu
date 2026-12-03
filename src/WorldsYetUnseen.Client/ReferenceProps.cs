@@ -8,7 +8,7 @@ using static WorldsYetUnseen.Client.FlightVector;
 namespace WorldsYetUnseen.Client;
 
 /// <summary>Versioned Far Horizon placement in a planet-centred lattice.</summary>
-internal sealed class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false)
+internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false)
 {
     private const uint Recipe = 1;
     private const int CellSize = 8;
@@ -67,6 +67,7 @@ internal sealed class ReferenceProps(ReferencePlanet planet, bool orbitBoulder =
         if (_stream is not { } stream)
             return;
 
+        QualificationReset();
         Supersede();
         var cells = Coverage(position);
         var overlap = _previous.TerrainRevision == publication.TerrainRevision && _previous.View.RendererEpoch == publication.View.RendererEpoch;
@@ -158,6 +159,7 @@ internal sealed class ReferenceProps(ReferencePlanet planet, bool orbitBoulder =
                 if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), cell.Placements)
                     != PropCellResult.Accepted || cell.Placements.Length == 0)
                     continue;
+                QualificationRecord(cell);
                 _supports[cell.Request.Cell] = cell.Supports;
                 if (_observedBoulders is { } observed)
                     foreach (var placement in cell.Placements)
