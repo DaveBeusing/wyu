@@ -8,11 +8,13 @@ param(
     [Parameter(Mandatory)][string]$GroundworkLicense,
     [switch]$R09Measurement,
     [switch]$IsolatedR09,
-    [switch]$TwilightPreview
+    [switch]$TwilightPreview,
+    [switch]$CookerQualification
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+if ($CookerQualification -and ($R09Measurement -or $TwilightPreview)) { throw 'Specify one installer mode.' }
 if ($R09Measurement -and $TwilightPreview) { throw 'Specify one installer mode.' }
 if ($IsolatedR09 -and !$R09Measurement) { throw 'An isolated R09 instance requires the R09 measurement installer.' }
 
@@ -72,10 +74,12 @@ $compilerArguments = @("/DAppVersion=$version", "/DPayloadDirectory=$payload", "
 if ($R09Measurement) { $compilerArguments += '/DR09Installer=1' }
 if ($IsolatedR09) { $compilerArguments += '/DIsolatedR09Installer=1' }
 if ($TwilightPreview) { $compilerArguments += '/DTwilightPreviewInstaller=1' }
+if ($CookerQualification) { $compilerArguments += '/DCookerQualificationInstaller=1' }
 $compilerArguments += (Join-Path $PSScriptRoot 'WyuAlpha.iss')
 & $compilerFile.FullName @compilerArguments
 if ($LASTEXITCODE) { throw 'Inno Setup compilation failed.' }
-$name = if ($TwilightPreview) { "WYU-Twilight-Preview-Unqualified-$version-win-x64.exe" }
+$name = if ($CookerQualification) { "WYU-Cooker-Qualification-$version-win-x64.exe" }
+    elseif ($TwilightPreview) { "WYU-Twilight-Preview-Unqualified-$version-win-x64.exe" }
     elseif ($R09Measurement) { "WYU-R09-$version-win-x64.exe" }
     else { "WYU-Alpha-$version-win-x64.exe" }
 $installer = Join-Path $OutputDirectory $name
@@ -103,5 +107,6 @@ $manifest = [ordered]@{
     payload = $files
 }
 if ($IsolatedR09) { $manifest.diagnosticR09Instance = $true }
+if ($CookerQualification) { $manifest.diagnosticCookerQualification = $true }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'installer-manifest.json')
 Write-Host "PASS: Built offline installer $installer"

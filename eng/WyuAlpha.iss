@@ -1,5 +1,12 @@
 [Setup]
-#if defined(TwilightPreviewInstaller)
+#if defined(CookerQualificationInstaller)
+AppId={{40CE197E-95D2-4F91-A3C4-8E00669643AF}
+AppName=Worlds Yet Unseen Cooker Qualification
+DefaultDirName={localappdata}\Programs\Worlds Yet Unseen Cooker Qualification
+DisableDirPage=yes
+UsePreviousAppDir=no
+OutputBaseFilename=WYU-Cooker-Qualification-{#AppVersion}-win-x64
+#elif defined(TwilightPreviewInstaller)
 AppId={{0B385596-53E4-42F5-ACAD-279BFA78D5A1}
 AppName=Worlds Yet Unseen Twilight Preview (Unqualified)
 DefaultDirName={localappdata}\Programs\Worlds Yet Unseen Twilight Preview
@@ -43,7 +50,7 @@ Source: "{#PayloadDirectory}\*"; DestDir: "{app}"; Flags: ignoreversion recurses
 #if defined(TwilightPreviewInstaller)
 [Icons]
 Name: "{userprograms}\Worlds Yet Unseen Twilight Preview (Unqualified)"; Filename: "{app}\WorldsYetUnseen.Client.exe"; Parameters: "--twilight-atlas-preview"; WorkingDir: "{app}"
-#elif !defined(R09Installer)
+#elif !defined(R09Installer) && !defined(CookerQualificationInstaller)
 [Icons]
 Name: "{userprograms}\Worlds Yet Unseen Alpha"; Filename: "{app}\WorldsYetUnseen.Client.exe"; WorkingDir: "{app}"
 #endif
