@@ -81,8 +81,7 @@
       "name": "far-horizon",
       "switches": [
         "TwilightPressure",
-        "IndependentTextureCopy",
-        "DiagnosticR09Installer"
+        "IndependentTextureCopy"
       ],
       "PressureComposition": "far-horizon"
     },
@@ -90,8 +89,7 @@
       "name": "orbit-combined",
       "switches": [
         "TwilightPressure",
-        "IndependentTextureCopy",
-        "DiagnosticR09Installer"
+        "IndependentTextureCopy"
       ],
       "PressureComposition": "orbit-combined"
     }
@@ -155,5 +153,22 @@
   },
   "completedInstalledRuns": 0,
   "productionApproved": false,
-  "graphicsProtocol": "Any separate G/Orbit GPU qualification keeps its own five paired 2000-frame protocol; R09 samples do not substitute for it."
+  "graphicsProtocol": "Any separate G/Orbit GPU qualification keeps its own five paired 2000-frame protocol; R09 samples do not substitute for it.",
+  "localDiagnosticInstallerOverride": {
+    "switch": "DiagnosticR09Installer",
+    "condition": "Only for an independently verified isolated WYU-R09-* installer with diagnosticR09Instance=true, together with TwilightPressure and IndependentTextureCopy.",
+    "evidenceScope": "Local diagnostic only; not qualification of a delivered Twilight Preview installer.",
+    "default": false
+  },
+  "fixture": {
+    "seed": 42,
+    "radiusMeters": 4096,
+    "generatorVersion": 1,
+    "terrainSchemaVersion": 1,
+    "cellSizeMeters": 1,
+    "recipeId": "wyu.reference-planet.v1",
+    "planetId": "144ad5db-7b9f-48fc-b316-beb39905c48e",
+    "recipeSource": "src/WorldsYetUnseen.Gameplay/ReferencePlanet.cs at sourceWyuCommit",
+    "recipeParameterSha256": "b31da48cef059e05f932952229ab9fcc5e932af0fedea1089f4043a0a5b57f5d"
+  }
 }

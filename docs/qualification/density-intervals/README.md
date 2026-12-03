@@ -39,7 +39,7 @@ The existing [production runbook](../../dawn-twilight/reference-qualification.md
 
 ## Predeclared R09 matrix
 
-The shared [r09-plan.json](r09-plan.json) describes this proposed matrix; none of its planned runs is completed. Use the unchanged [Measure-WyuR09.ps1](../../../eng/Measure-WyuR09.ps1), `-Adapter hardware`, `-OrbitMeshes baseline`, and both `Normal`/`Retry` cohorts. Keep seed, route, assets, resolution, presentation and feature inputs identical within each paired cell.
+The shared [r09-plan.json](r09-plan.json) describes this proposed matrix; none of its planned runs is completed. Use the unchanged [Measure-WyuR09.ps1](../../../eng/Measure-WyuR09.ps1), `-Adapter hardware`, `-OrbitMeshes baseline`, and both `Normal`/`Retry` cohorts. The fixed route uses seed `42`, the V1 `wyu.reference-planet.v1` field and radius `4096 m`; `r09-plan.json` records its canonical recipe digest. Keep route, assets, resolution, presentation and feature inputs identical within each paired cell.
 
 | Dimension | Cells |
 | --- | --- |
@@ -47,7 +47,7 @@ The shared [r09-plan.json](r09-plan.json) describes this proposed matrix; none o
 | Recovery schedule | `Overlap`; `AtHandoff` |
 | Fallback profile | Natural; ForcedEarly; ForcedRecovery |
 
-For every cell, run five alternating arm pairs: control/candidate, candidate/control, control/candidate, candidate/control, control/candidate. Each invocation uses `-Samples 5 -Cohort Normal,Retry`; the runner additionally retains one warmup per cohort. This is 25 measured observations per cohort/arm/cell, plus five warmups. The full 18-cell plan is 2,160 flights including warmups. Preserve pair identity and per-cell results; do not pool compositions or recovery schedules into one pass.
+For every cell, run five alternating arm pairs: control/candidate, candidate/control, control/candidate, candidate/control, control/candidate. Each direct PowerShell script invocation uses `-Samples 5 -Cohort @('Normal','Retry')`; the runner additionally retains one warmup per cohort. This is 25 measured observations per cohort/arm/cell, plus five warmups. The full 18-cell plan is 2,160 flights including warmups. Preserve pair identity and per-cell results; do not pool compositions or recovery schedules into one pass.
 
 Natural adds no fallback switch. ForcedEarly adds `-RequireEarlyColdFallback`. ForcedRecovery adds `-RequireRecoveryColdFallback -RequireRecoveryMeshRebuild`. Retain natural reuse rather than forcing it away in the Natural cell; confirm the requested forced misses/rebuilds actually occurred in the other cells.
 
@@ -59,12 +59,12 @@ Example for one future candidate/AtHandoff/ForcedRecovery/Orbit Combined invocat
 
 ```powershell
 # Deliberately non-executable placeholders: replace only after all prerequisites pass.
-pwsh -NoProfile -File .\eng\Measure-WyuR09.ps1 `
+& .\eng\Measure-WyuR09.ps1 `
   -InstalledDirectory '<VERIFIED_CANDIDATE_INSTALL_DIRECTORY>' `
   -OutputDirectory '<NEW_EXTERNAL_EVIDENCE_DIRECTORY_FOR_PAIR_AND_CELL>' `
   -ManifestPath '<VERIFIED_CANDIDATE_INSTALLER_MANIFEST_JSON>' `
   -ExpectedManifestSha256 '<64_HEX_SHA256_OF_THAT_MANIFEST>' `
-  -Samples 5 -Cohort Normal,Retry -Adapter hardware -OrbitMeshes baseline `
+  -Samples 5 -Cohort @('Normal','Retry') -Adapter hardware -OrbitMeshes baseline `
   -RecoveryMode AtHandoff -TwilightPressure -IndependentTextureCopy `
   -PressureComposition orbit-combined `
   -RequireRecoveryColdFallback -RequireRecoveryMeshRebuild
