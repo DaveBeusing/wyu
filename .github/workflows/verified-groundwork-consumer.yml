@@ -17,15 +17,14 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '46980975202'
+      GROUNDWORK_RUN_ID: '47207145122'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: 'ede8c3d921358cab03e5a0abb2c849535e197c5c'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '141FFC1A1C7AFC89F45E97D62A39CA73B68D09947BBA9200A477E81DB47CED04'
-      GROUNDWORK_EXPECTED_ARTIFACT_ZIP_SHA256: '5BD1DD4FE38CDB35CE5D6F184E290428FB63656E633B812B724B3E99AD385FFD'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.46980975202.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.46980975202.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: '5D78A313DCDAC2E77AC121C3C0C5FF984EA8D28572FEF8E20CE8B499ACB49116'
-      GROUNDWORK_LICENSE_SHA256: 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7'
+      GROUNDWORK_EXPECTED_HEAD_SHA: '251b6173084ce2155b9daa782904749657930fc2'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: 'D90EA0A0DFBFC3EEEC4300F238B9617EDF79B284D83E879606435EE981724F8D'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47207145122.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47207145122.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'A42E1BC46B13510BB0845E35AF13496D7DBBA0E3DBFA69BE9D29985ECA423573'
+      GROUNDWORK_LICENSE_SHA256: 'A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF'
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout WYU only
@@ -50,6 +49,9 @@ jobs:
       - name: Verify displayed handoff analysis
         run: ./eng/Test-OrbitHandoffDisplay.ps1
 
+      - name: Verify pinned preview provenance rejection cases
+        run: ./eng/Test-GroundworkPreviewProvenance.ps1
+
       - name: Set up Windows .NET SDK
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         uses: actions/setup-dotnet@v4
@@ -66,7 +68,7 @@ jobs:
           if ($run.status -ne 'completed' -or $run.conclusion -ne 'success') { throw 'Producer CI did not pass.' }
           if ($run.head_sha -ine $env:GROUNDWORK_EXPECTED_HEAD_SHA -or $run.head_branch -cne 'master' -or
               $run.repository.full_name -cne 'DaveBeusing/Groundwork' -or $run.head_repository.full_name -cne 'DaveBeusing/Groundwork') { throw 'Producer head is not approved.' }
-          if ($run.name -cne 'Groundwork Windows CI' -or $run.event -cne 'push' -or
+          if ($run.name -cne 'Groundwork Windows CI' -or $run.event -cne 'workflow_dispatch' -or
               $run.path -cne '.github/workflows/windows-ci.yml') { throw 'Unapproved producing workflow.' }
           Write-Host 'PASS: independently pinned Groundwork CI run identity.'
 
@@ -133,9 +135,15 @@ jobs:
               $archive.producerHeadSha -ine $env:GROUNDWORK_EXPECTED_HEAD_SHA -or
               $archive.packagedCommitSha -ine $env:GROUNDWORK_EXPECTED_HEAD_SHA -or
               $archive.packageVersion -cne $env:GROUNDWORK_EXPECTED_VERSION -or
-              $archive.manifestSha256 -ine $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -or
-              $archive.artifactZipSha256 -ine $env:GROUNDWORK_EXPECTED_ARTIFACT_ZIP_SHA256) {
+              $archive.manifestSha256 -ine $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256) {
             throw 'Archive provenance record does not match pinned producer.'
+          }
+          if ($archive.archiveType -cne 'pinned-development-package' -or
+              $archive.archiveTag -cne $env:GROUNDWORK_RELEASE_TAG -or
+              $archive.activation -cne 'opt-in-preview-only' -or
+              $archive.defaultActivation -isnot [bool] -or $archive.defaultActivation -or
+              $archive.productionQualified -isnot [bool] -or $archive.productionQualified) {
+            throw 'Archive preview record must explicitly preserve opt-in and unqualified activation.'
           }
           $validation = @{ BuildOnly = $true }
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
