@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Groundwork.Core;
 using Groundwork.Diagnostics;
@@ -193,17 +194,46 @@ internal sealed partial class VolumeExploration
         int peakDraws = 0;
         int observed = 0;
         var selector = CookedStaticAsset.UseLegacy ? "legacy" : "cooked";
+        var environmentTick = _environmentTick;
+        var originalPublication = _published;
+        var captureDirectory = Environment.GetEnvironmentVariable("WYU_DENSE_CAPTURE_DIR");
+        if (captureDirectory is not null)
+        {
+            if (captureDirectory.Length > 1024 || captureDirectory.Any(char.IsControl))
+                throw new InvalidOperationException("Dense capture directory is invalid.");
+            captureDirectory = Path.GetFullPath(captureDirectory);
+            if (!Directory.Exists(captureDirectory) ||
+                (File.GetAttributes(captureDirectory) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("Create a regular dense capture directory before running the route.");
+        }
+        using var captureWindow = captureDirectory is null ? null : new SkyPixels.CaptureWindow();
         for (int frame = 0; frame < 120 + 60 + Wp16CookedScene.MeasuredFrames; frame++)
         {
+            // Every camera registration occupies the bounded terrain event journal.
+            // Retire it through the same empty engine barriers/drain as Twilight,
+            // without advancing the environment clock or changing the terrain cut.
+            var begin = await BeginAsync(token).ConfigureAwait(false);
+            terrain.BeginTick(begin);
+            Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
             var sequence = ++_sequence;
             var camera = new VolumeCamera(_published.View, eye with { X = eye.X + ((frame & 1) == 0 ? 0.001 : -0.001) },
                 -Vector3.UnitY, Vector3.UnitZ, 1.2f, 0.1f, 128, Vector4.One, new(0.1f, 0.15f, 0.2f, 1));
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, sequence, camera));
             D3D12ResourceSnapshot snapshot = default;
-            await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence &&
-                renderer.TryReadResourceDiagnostics(out snapshot) && snapshot.FrameSequence == sequence &&
-                snapshot.PresentedSequence == sequence && snapshot.RetiredPresentSequence == sequence &&
-                snapshot.CompletedFence >= snapshot.PresentFence, token).ConfigureAwait(false);
+            try
+            {
+                await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence &&
+                    renderer.TryReadResourceDiagnostics(out snapshot) && snapshot.FrameSequence == sequence &&
+                    snapshot.PresentedSequence == sequence && snapshot.RetiredPresentSequence == sequence &&
+                    snapshot.CompletedFence >= snapshot.PresentFence, token).ConfigureAwait(false);
+            }
+            catch (TimeoutException error)
+            {
+                throw new TimeoutException($"Dense {selector}, attempted frame {frame}, complete frames {observed}, " +
+                    $"sequence {sequence}, generation {_published.Generation}, renderer {renderer.Read()}, " +
+                    $"diagnostics {renderer.ReadDiagnostics()}, terrain {terrain.Statistics}, props {props.ReadStatistics()}.", error);
+            }
+            Drain(terrain);
             var rendered = renderer.Read();
             if (rendered.AppliedWidth != 1920 || rendered.AppliedHeight != 1080)
                 throw new InvalidOperationException("Dense qualification lost its 1920x1080 render size.");
@@ -233,6 +263,25 @@ internal sealed partial class VolumeExploration
                 continue;
             if (statistics.PayloadBytes != 0)
                 throw new InvalidOperationException("Camera-only dense frames uploaded mesh or instance payload.");
+            if (observed == 61 && captureDirectory is not null)
+            {
+                string capturePath = Path.Combine(captureDirectory, $"{selector}-dense-first.bmp");
+                if (File.Exists(capturePath))
+                    throw new InvalidOperationException("Dense capture already exists; choose a fresh capture directory.");
+                await Task.Delay(50, token).ConfigureAwait(false);
+                captureWindow!.RequireUnobstructed(rendered.AppliedWidth, rendered.AppliedHeight);
+                var capture = SkyPixels.Capture(rendered.AppliedWidth, rendered.AppliedHeight, clientSurface: true);
+                if (capture.Width != 1920 || capture.Height != 1080)
+                    throw new InvalidOperationException("Dense capture must cover the physical 1920x1080 client.");
+                capture.SaveBmp(capturePath);
+                Console.WriteLine("WP16 DENSE CAPTURE " + JsonSerializer.Serialize(new
+                {
+                    selector, sequence, file = Path.GetFileName(capturePath), capture.Width, capture.Height,
+                    captureRegion = "full-physical-client", sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(capturePath))),
+                    eye = new[] { camera.Position.X, camera.Position.Y, camera.Position.Z },
+                    forward = new[] { camera.Forward.X, camera.Forward.Y, camera.Forward.Z }, camera.FieldOfView,
+                }));
+            }
             Console.WriteLine("WP16 DENSE FRAME " + JsonSerializer.Serialize(new
             {
                 selector, frame = observed - 60, sequence, width = rendered.AppliedWidth, height = rendered.AppliedHeight,
@@ -248,8 +297,8 @@ internal sealed partial class VolumeExploration
         if (observed != 60 + Wp16CookedScene.MeasuredFrames)
             throw new InvalidOperationException("Dense qualification did not collect its complete frame denominator.");
         using var publication = terrain.TryRead();
-        if (publication?.Info != _published)
-            throw new InvalidOperationException("Dense camera-only diagnostic changed the terrain publication.");
+        if (publication?.Info != originalPublication || _published != originalPublication || _environmentTick != environmentTick)
+            throw new InvalidOperationException("Dense camera-only diagnostic changed the environment clock or terrain publication.");
         Console.WriteLine("WP16 DENSE SUMMARY " + JsonSerializer.Serialize(new
         {
             selector, measuredFrames = Wp16CookedScene.MeasuredFrames, warmupFrames = 60,
