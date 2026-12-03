@@ -1,3 +1,58 @@
+diff --git a/eng/OrbitGroupProbe/OrbitGroupProbe.csproj b/eng/OrbitGroupProbe/OrbitGroupProbe.csproj
+index a402040..2b0420d 100644
+--- a/eng/OrbitGroupProbe/OrbitGroupProbe.csproj
++++ b/eng/OrbitGroupProbe/OrbitGroupProbe.csproj
+@@ -5,7 +5,7 @@
+   </PropertyGroup>
+   <ItemGroup>
+     <Compile Include="../../src/WorldsYetUnseen.Client/OrbitGroupPartition.cs" Link="OrbitGroupPartition.cs" />
+-    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.46980975202.1]" />
+-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.46980975202.1]" />
++    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.47209062583.1]" />
++    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.47209062583.1]" />
+   </ItemGroup>
+ </Project>
+diff --git a/eng/OrbitGroupProbe/packages.lock.json b/eng/OrbitGroupProbe/packages.lock.json
+index 0e236f2..ee55274 100644
+--- a/eng/OrbitGroupProbe/packages.lock.json
++++ b/eng/OrbitGroupProbe/packages.lock.json
+@@ -4,26 +4,26 @@
+     "net10.0-windows7.0": {
+       "Groundwork.Rendering": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "yrr07U0r9o7SMbsnGH3STSohDvt/sZEak6wtaEbrWYd80Eg/YranCfM2NJBaFiURiYhLxJeuedaR/gMvYb2czA==",
++        "requested": "[0.1.0-dev.47209062583.1, 0.1.0-dev.47209062583.1]",
++        "resolved": "0.1.0-dev.47209062583.1",
++        "contentHash": "a4wUyz9HhHU1YWnOf69hKQ3gRPL6NPUCkZ6DM8GKLzzo019ggIHB0JS8+bwBEzgoiNX+4APx0H4SJay+bAUdMA==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47209062583.1"
+         }
+       },
+       "Groundwork.Voxels": {
+         "type": "Direct",
+-        "requested": "[0.1.0-dev.46980975202.1, 0.1.0-dev.46980975202.1]",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "yhOnnSMtyQqBDtOxCP14DjDxnjc5c6avhYUcCMIUHx9NsTktbB179tl2Eb+nojV0+gvSREO8AMqywktJoxoZfw==",
++        "requested": "[0.1.0-dev.47209062583.1, 0.1.0-dev.47209062583.1]",
++        "resolved": "0.1.0-dev.47209062583.1",
++        "contentHash": "5a9HnQXcSpE/uYiRcAVr10bzkCbKuEtX30UDLNlZtKbbrqr1UWnSOHhpmi5uGNIYLUyVO/QDjKWmn1Pnlj0sEw==",
+         "dependencies": {
+-          "Groundwork.Core": "0.1.0-dev.46980975202.1"
++          "Groundwork.Core": "0.1.0-dev.47209062583.1"
+         }
+       },
+       "Groundwork.Core": {
+         "type": "Transitive",
+-        "resolved": "0.1.0-dev.46980975202.1",
+-        "contentHash": "OPPNFQxpKTZbJUDltKpdmpZitiN1QPfR1hHXTVpQ6XWylB6rRE4NbW7LHAHyL+Z/y/ZRb8fe1+OED58gPJvvJg=="
++        "resolved": "0.1.0-dev.47209062583.1",
++        "contentHash": "4vBMHj4E8Wsj/IsRoRv4MYvehtqfBeGdDZWr5DJj+A3HeWc7wXOEplRbIBmukRp1UL+T4GmzBq3mwtRceayShg=="
+       }
+     }
+   }
 diff --git a/scripts/Verify-Bootstrap.ps1 b/scripts/Verify-Bootstrap.ps1
 index 7635788..87003c3 100644
 --- a/scripts/Verify-Bootstrap.ps1
