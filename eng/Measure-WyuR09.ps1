@@ -14,7 +14,8 @@ param(
     [switch]$DiagnosticR09Installer,
     [switch]$RequireEarlyColdFallback,
     [switch]$RequireRecoveryColdFallback,
-    [switch]$RequireRecoveryMeshRebuild
+    [switch]$RequireRecoveryMeshRebuild,
+    [ValidateSet('ConservativeProof','FullSignScan')][string]$DensityIntervalMode = 'ConservativeProof'
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -54,6 +55,16 @@ function Assert-InstalledPayload([string]$Directory, $Manifest) {
     if ($expected.Count) { throw "Missing installed files: $($expected.Keys -join ', ')" }
 }
 
+function Clear-R09InheritedSkyProfile([Diagnostics.ProcessStartInfo]$Start) {
+    # Only the measurement child's environment is changed. All optional native
+    # sky profiles, including future additions, must be absent for declared Direct.
+    foreach ($name in @($Start.Environment.Keys)) {
+        if ($name.StartsWith('GROUNDWORK_SKY_', [StringComparison]::OrdinalIgnoreCase)) {
+            [void]$Start.Environment.Remove($name)
+        }
+    }
+}
+
 function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [string]$Log, [string]$Errors) {
     $start = [Diagnostics.ProcessStartInfo]::new($Executable)
     $start.WorkingDirectory = Split-Path -LiteralPath $Executable
@@ -62,7 +73,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
     $start.RedirectStandardError = $true
     foreach ($argument in '--volume-flight-smoke','flight',$Slot,$Adapter) { $start.ArgumentList.Add($argument) }
     foreach ($name in 'WYU_R09_RECOVERY_AT_HANDOFF','WYU_R09_TEST_FORCE_PREFETCH_MISS','WYU_R09_TEST_FORCE_RECOVERY_COLD',
-        'WYU_R09_TEST_FORCE_RECOVERY_MESH_REBUILD',
+        'WYU_R09_TEST_FORCE_RECOVERY_MESH_REBUILD','WYU_R09_DENSITY_INTERVAL_MODE',
         'WYU_R09_TWILIGHT_PRESSURE','WYU_R09_INDEPENDENT_TEXTURE_COPY','WYU_PACKAGE_G_MEASURE','WYU_SKY_MEASURE_SMOKE','WYU_SKY_MEASURE_PHASES',
         'WYU_SKY_DIAGNOSTICS','WYU_ORBIT_DEMO_SMOKE','WYU_ORBIT_PBR','WYU_ORBIT_BOULDER','WYU_ORBIT_PBR_MEASURE','WYU_DAWN_SMOKE',
         'WYU_ORBIT_MESHES','WYU_ORBIT_ROUTE_MEASURE','WYU_ORBIT_ROUTE_HOLD_FRAMES',
@@ -77,8 +88,10 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
         [void]$start.Environment.Remove($name)
     }
     $start.Environment['WYU_R09_LATENCY'] = '1'
+    $start.Environment['WYU_R09_DENSITY_INTERVAL_MODE'] = $DensityIntervalMode
     $start.Environment['WYU_ORBIT_MESHES'] = $OrbitMeshes.ToLowerInvariant()
     if ($TwilightPressure) {
+        Clear-R09InheritedSkyProfile $start
         $start.Environment['WYU_R09_TWILIGHT_PRESSURE'] = $PressureComposition
         $start.Environment['GROUNDWORK_TWILIGHT_PREVIEW'] = '1'
         $start.Environment['WYU_PACKAGE_G'] = 'on'
@@ -326,6 +339,95 @@ function Complete-ResourceSamples($ResourceSamples, $GpuOwners, $Intervals, $Ide
             }
         }
     }
+}
+
+# Versioned process/worker receipts are audited separately from Groundwork's
+# native role validator. This function never substitutes a second role policy.
+function Read-R09ComparisonEvidence([string[]]$Lines, [string]$ExpectedDensityMode,
+    [bool]$RequireRetention, [hashtable]$BricksByGroup, [string]$Mode, [int]$Sample) {
+    if ($ExpectedDensityMode -cnotin @('ConservativeProof','FullSignScan')) { throw 'Unknown requested density mode.' }
+    $densityModes = [Collections.Generic.List[string]]::new()
+    $classification = @{}
+    $retention = [Collections.Generic.List[object]]::new()
+    foreach ($line in $Lines) {
+        if ($line.StartsWith('WYU R09 DENSITYMODE', [StringComparison]::Ordinal)) {
+            if ($line -cnotmatch '^WYU R09 DENSITYMODE v1 (ConservativeProof|FullSignScan)$') {
+                throw "Invalid density-mode receipt: $line"
+            }
+            $densityModes.Add($Matches[1])
+        } elseif ($line.StartsWith('WYU R09 CLASSIFICATION', [StringComparison]::Ordinal)) {
+            if ($line -cnotmatch '^WYU R09 CLASSIFICATION v1 (Movement|FirstEdit|Recovery) (publishing|private) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)$') {
+                throw "Invalid classification receipt: $line"
+            }
+            $path, $role = $Matches[1], $Matches[2]
+            $proof, $scan, $surfaceFree, $generated = 3..6 | ForEach-Object { [int]$Matches[$_] }
+            $key = "$path/$role"
+            if ($classification.ContainsKey($key) -or [long]$proof + $scan -ne $generated -or
+                $surfaceFree -gt $generated -or ($ExpectedDensityMode -ceq 'FullSignScan' -and $proof -ne 0)) {
+                throw "Invalid or duplicate classification denominator: $line"
+            }
+            $classification[$key] = [pscustomobject]@{
+                Cohort=$Mode; Run=$Sample; Warmup=($Sample -eq 0); Path=$path; Role=$role
+                DensityIntervalMode=$ExpectedDensityMode; IntervalProvenBricks=$proof
+                FullSignScanBricks=$scan; SurfaceFreeBricks=$surfaceFree; NewlyGeneratedBricks=$generated
+            }
+        } elseif ($line.StartsWith('WYU R09 RETENTION', [StringComparison]::Ordinal)) {
+            if ($line -cnotmatch '^WYU R09 RETENTION v1 (\{.*\})$') { throw 'Invalid retention receipt version or body.' }
+            $receipt = $Matches[1] | ConvertFrom-Json
+            $sessionId = [guid]::Empty
+            $snapshotId = [guid]::Empty
+            if ($receipt.valid -isnot [bool] -or !$receipt.valid -or
+                $receipt.phase -cnotin @('ActiveSessionHandoff','SessionEnded') -or
+                ![guid]::TryParse([string]$receipt.knownSessionIdentity, [ref]$sessionId) -or $sessionId -eq [guid]::Empty -or
+                ![guid]::TryParse([string]$receipt.DirectRetention.SessionIdentity, [ref]$snapshotId) -or $snapshotId -ne $sessionId -or
+                $receipt.DirectRetention.Complete -isnot [bool] -or !$receipt.DirectRetention.Complete -or
+                $receipt.DirectRetention.DirectOnly -isnot [bool] -or !$receipt.DirectRetention.DirectOnly -or
+                $receipt.DirectRetention.SessionActive -isnot [bool] -or
+                $receipt.DirectRetention.SessionActive -ne ($receipt.phase -ceq 'ActiveSessionHandoff') -or
+                ($receipt.nativeChildCount -isnot [int] -and $receipt.nativeChildCount -isnot [long]) -or
+                $receipt.nativeChildCount -lt 0 -or $receipt.nativeChildCount -gt [int]::MaxValue -or
+                ($receipt.previewCount -isnot [int] -and $receipt.previewCount -isnot [long]) -or
+                $receipt.previewCount -lt 0 -or $receipt.previewCount -gt [int]::MaxValue -or $receipt.queue -isnot [bool]) {
+                throw 'Invalid successful native retention receipt.'
+            }
+            if ($receipt.phase -ceq 'SessionEnded' -and
+                ($receipt.nativeChildCount -ne 0 -or $receipt.previewCount -ne 0 -or $receipt.queue)) {
+                throw 'Terminal native retention receipt is not settled.'
+            }
+            $retention.Add([pscustomobject]@{
+                Cohort=$Mode; Run=$Sample; Warmup=($Sample -eq 0); Ordinal=$retention.Count
+                Phase=$receipt.phase; KnownSessionIdentity=$sessionId.ToString('D'); Valid=$receipt.valid
+                NativeChildCount=$receipt.nativeChildCount; PreviewCount=$receipt.previewCount; Queue=$receipt.queue
+                SnapshotJson=($receipt.DirectRetention | ConvertTo-Json -Depth 12 -Compress)
+                ReceiptJson=($receipt | ConvertTo-Json -Depth 14 -Compress)
+            })
+        }
+    }
+    if ($densityModes.Count -ne 1 -or $densityModes[0] -cne $ExpectedDensityMode) {
+        throw 'Missing, duplicate or wrong effective density-mode receipt.'
+    }
+    foreach ($path in @('Movement','FirstEdit','Recovery')) {
+        foreach ($role in @('publishing','private')) {
+            $key = "$path/$role"
+            if (!$classification.ContainsKey($key) -or !$BricksByGroup.ContainsKey($key)) {
+                throw "Missing density classification/inventory group $key."
+            }
+            $newBricks = @($BricksByGroup[$key].Values | Where-Object { !$_.Reused }).Count
+            if ($classification[$key].NewlyGeneratedBricks -ne $newBricks) {
+                throw "Classification does not match the actual newly generated inventory for $key."
+            }
+        }
+    }
+    if ($classification.Count -ne 6) { throw 'Unexpected classification group count.' }
+    if ($RequireRetention) {
+        # The unchanged R09 route has near->far and far->near handoffs, then shutdown.
+        if ($retention.Count -ne 3 -or $retention[0].Phase -cne 'ActiveSessionHandoff' -or
+            $retention[1].Phase -cne 'ActiveSessionHandoff' -or $retention[2].Phase -cne 'SessionEnded' -or
+            @($retention.KnownSessionIdentity | Select-Object -Unique).Count -ne 1) {
+            throw 'R09 did not retain both correlated active handoffs and the final ended-session receipt.'
+        }
+    } elseif ($retention.Count -ne 0) { throw 'Stock R09 unexpectedly reported Direct Twilight retention.' }
+    [pscustomobject]@{ Classification=$classification.Values; Retention=$retention.ToArray() }
 }
 
 function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
@@ -900,12 +1002,14 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
             ReleaseToRetiredMs=1000.0 * ($far.RetiredObservationQpc - $far.ReleasedQpc) / $frequency
         })
     }
+    $comparison = Read-R09ComparisonEvidence $Lines $DensityIntervalMode ([bool]$TwilightPressure) $bricksByGroup $Mode $Sample
     $resourcePeaks = @(Complete-ResourceSamples $resourceSamples $gpuOwners $intervals $identities $frequency)
     [pscustomobject]@{
         Intervals = $intervals.Values; Identities = $identities.Values; Pressure = $pressure.Values; Frequency = $frequency
         Bricks = $brickRows; Meshes = $meshRows; BrickTimings = $brickTimingRows
         BrickOverlap = $brickOverlap; MeshOverlap = $meshOverlap; Reuse = $reuse.Values
         ResourceSamples = $resourceSamples.Values; GpuOwners = $gpuOwners.Values; ResourcePeaks = $resourcePeaks
+        Classification = $comparison.Classification; Retention = $comparison.Retention
         TextureCopies = $textureCopies.Values
         RecoveryCopy = $recoveryCopy
         BoulderDraw = $boulderDraw
@@ -940,6 +1044,8 @@ $reuseRows = [Collections.Generic.List[object]]::new()
 $textureCopyRows = [Collections.Generic.List[object]]::new()
 $recoveryCopyRows = [Collections.Generic.List[object]]::new()
 $boulderDrawRows = [Collections.Generic.List[object]]::new()
+$classificationRows = [Collections.Generic.List[object]]::new()
+$retentionRows = [Collections.Generic.List[object]]::new()
 $work = $null
 try {
     $manifestFile = (Get-Item -LiteralPath $ManifestPath).FullName
@@ -970,12 +1076,16 @@ try {
     Assert-InstalledPayload $installRoot $manifest
     $exe = Join-Path $installRoot 'WorldsYetUnseen.Client.exe'
     $meta = [ordered]@{
-        Schema = 'wyu-r09-installed-flight-v11'; UTC = [DateTime]::UtcNow.ToString('o')
+        Schema = 'wyu-r09-installed-flight-v12'; UTC = [DateTime]::UtcNow.ToString('o')
         OS = [Environment]::OSVersion.VersionString; LogicalProcessors = [Environment]::ProcessorCount
         Adapter = $Adapter; Cohorts = $Cohort; SamplesPerCohort = $Samples; WarmupsPerCohort = 1
+        DensityIntervalMode = $DensityIntervalMode
+        ComparisonArm = if ($DensityIntervalMode -ceq 'FullSignScan') { 'control' } else { 'candidate' }
         OrbitMeshes = $OrbitMeshes.ToLowerInvariant()
         OrbitMeshEvidence = if ($OrbitMeshes -ne 'baseline') { 'Exact first orbital renderer Present receipt in each child log' }
         TwilightPressure = [bool]$TwilightPressure
+        RenderingProfile = if ($TwilightPressure) { 'Direct' } else { 'Stock' }
+        DirectProfileEnvironmentSanitized = [bool]$TwilightPressure
         PressureComposition = if ($TwilightPressure) { $PressureComposition }
         IndependentGpuCopyPressure = [bool]$IndependentTextureCopy
         IndependentGpuCopyPaths = if ($IndependentTextureCopy) { @('Movement','FirstEdit','Recovery') } else { @() }
@@ -1046,6 +1156,8 @@ try {
             if ($rows.Count -gt 0 -and $run.Frequency -ne $rows[0].Frequency) {
                 throw "$label used a different QPC frequency. See $log."
             }
+            foreach ($record in $run.Classification) { $classificationRows.Add($record) }
+            foreach ($record in $run.Retention) { $retentionRows.Add($record) }
             foreach ($record in $run.Intervals) { $rows.Add($record) }
             foreach ($record in $run.Identities) { $identities.Add($record) }
             foreach ($record in $run.Pressure) { $pressure.Add($record) }
@@ -1111,6 +1223,8 @@ try {
         if ($PressureComposition -ceq 'orbit-combined') {
             $boulderDrawRows | Sort-Object Cohort,Run | Export-Csv -LiteralPath (Join-Path $out 'orbit-boulder-draws.csv') -NoTypeInformation
         }
+        $classificationRows | Sort-Object Cohort,Run,Path,Role | Export-Csv -LiteralPath (Join-Path $out 'classification.csv') -NoTypeInformation
+        $retentionRows | Sort-Object Cohort,Run,Ordinal | Export-Csv -LiteralPath (Join-Path $out 'retention.csv') -NoTypeInformation
         $evidence = Get-ChildItem -LiteralPath $out -File
         Compress-Archive -LiteralPath $evidence.FullName -DestinationPath "$out.zip"
         Write-Host "Evidence: $out.zip"

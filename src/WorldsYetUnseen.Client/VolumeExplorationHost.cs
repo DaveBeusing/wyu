@@ -273,7 +273,8 @@ internal static partial class GameHost
 
         if (scripted)
         {
-            DesktopSmoke.VerifyShutdown(renderer!, requireDebugLayer: !measure, requireNvidia: !useWarp, useWarp: useWarp);
+            DesktopSmoke.VerifyShutdown(renderer!, requireDebugLayer: !measure, requireNvidia: !useWarp, useWarp: useWarp,
+                expectedSessionIdentity: renderHost.RetentionIdentity);
             if (terrain!.Statistics is not { Readers: 0, Generations: 0 } settled || settled.Used != default)
                 throw new InvalidOperationException("Exploration retained terrain after shutdown.");
             if (measureR09)

@@ -23,14 +23,28 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         Environment.GetEnvironmentVariable("WYU_NATIVE_PRESENT_TRACE") == "1"
         ? new D3D12NativePresentTrace()
         : null;
-    private D3D12DeviceSession Device => _device ??= new(new D3D12DiagnosticsOptions(!measure || TexturePressure is not null, true)
+    // Capture the identity from our actual session before attaching the first
+    // renderer. Keep it through session disposal for final settlement correlation.
+    internal Guid RetentionIdentity { get; private set; }
+
+    private D3D12DeviceSession Device
     {
-        EnableResourceSnapshots = qualifyR09 || SkyMeasurements.Enabled,
-        ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
-        ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
-        TextureCopyQualification = TexturePressure?.Qualification,
-        NativePresentTrace = _nativePresentTrace,
-    }, warp, reuseDirectQueue: true);
+        get
+        {
+            if (_device is not null)
+                return _device;
+            _device = new(new D3D12DiagnosticsOptions(!measure || TexturePressure is not null, true)
+            {
+                EnableResourceSnapshots = qualifyR09 || SkyMeasurements.Enabled,
+                ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
+                ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
+                TextureCopyQualification = TexturePressure?.Qualification,
+                NativePresentTrace = _nativePresentTrace,
+            }, warp, reuseDirectQueue: true);
+            RetentionIdentity = _device.RetentionIdentity;
+            return _device;
+        }
+    }
     internal D3D12Renderer? Current { get; private set; }
     internal Wp11WarpReadback? WarpReadback { get; init; }
     internal R09NativeUploadGate? R09UploadGate { get; private set; }
@@ -291,7 +305,8 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         _orbitalMaterialCut = false;
         if (qualifyHandoff && renderer is not null)
             DesktopSmoke.VerifyAdapterSettlement(renderer, requireDebugLayer: !measure, requireNvidia: !warp,
-                useWarp: warp, allowRetainedSessionQueue: true);
+                useWarp: warp, retentionPhase: D3D12RetentionPhase.ActiveSessionHandoff,
+                expectedSessionIdentity: RetentionIdentity);
         SkyHandoffDiagnostics.Mark("previous-stop-end");
     }
 }

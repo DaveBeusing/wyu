@@ -17,13 +17,13 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '47223925032'
+      GROUNDWORK_RUN_ID: '47304555720'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: '9111f06c440debbe7faee89854a4aaa824a0129a'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '276DE1650207BA8B48A08C000A40FCBAA325FD40F1D6F6D6CF67C97ECDF5EB22'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47223925032.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47223925032.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'C1E7C1B90F69F3E358D0CEA0DDE4145996DC2A94CFA9EA54F366C81D90601AAB'
+      GROUNDWORK_EXPECTED_HEAD_SHA: '0f08229fdf706b3b18efb411d7b873b68b2e11a1'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '6B39717894A07505EA77EC5A99ADA527A8D03175CF127D685CCF63FF11872FA3'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47304555720.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47304555720.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: '5D1E5768D21813D73954AE257E562BBB92DEC006BCCCE884A7355146109EEB02'
       GROUNDWORK_LICENSE_SHA256: 'A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -168,8 +168,11 @@ jobs:
           }
 
       - name: Verify buffered sky measurement events without a GPU
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: ./eng/Test-SkyMeasurementBuffer.ps1
+
+      - name: Verify the R09 density comparison protocol without a GPU
+        run: ./eng/Test-R09ComparisonProtocol.ps1
 
       - name: Verify exact presentation acknowledgement without polling
         if: github.event_name == 'workflow_dispatch'

@@ -9,6 +9,8 @@ $client = (Resolve-Path -LiteralPath $Assembly).Path
 if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a fresh, exclusively owned buffer-test directory.' }
 $root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $clientHash = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
+$retentionChecksPath = Join-Path $PSScriptRoot 'DirectRetentionConsumerChecks.cs'
+$retentionChecksSource = [Security.SecurityElement]::Escape($retentionChecksPath)
 $references = foreach ($file in Get-ChildItem -LiteralPath (Split-Path -Parent $client) -Filter '*.dll') {
     $path = [Security.SecurityElement]::Escape($file.FullName)
     "<Reference Include=`"$($file.BaseName)`"><HintPath>$path</HintPath></Reference>"
@@ -18,7 +20,7 @@ $references = foreach ($file in Get-ChildItem -LiteralPath (Split-Path -Parent $
   <PropertyGroup><ImportDirectoryBuildProps>false</ImportDirectoryBuildProps><ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets></PropertyGroup>
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
   <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NuGetAudit>false</NuGetAudit></PropertyGroup>
-  <ItemGroup><Compile Include="Program.cs" />$($references -join "`n")</ItemGroup>
+  <ItemGroup><Compile Include="Program.cs" /><Compile Include="$retentionChecksSource" />$($references -join "`n")</ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 </Project>
 "@ | Set-Content -LiteralPath (Join-Path $root 'Buffer.csproj')
@@ -30,7 +32,7 @@ using System.Text;
 using System.Text.Json;
 using Groundwork.Rendering.D3D12;
 
-// Managed event storage only: no renderer constructor, initialization, disposal,
+// Managed retention and event storage only: no renderer constructor, initialization, disposal,
 // device, native window, query heap or GPU method is called by this regression.
 var client = Assembly.LoadFrom(args[0]);
 var type = client.GetType("WorldsYetUnseen.Client.SkyMeasurements", true)!;
@@ -41,35 +43,7 @@ Require(previewAbi(typeof(PreviewAbi)) && !previewAbi(typeof(MissingPreviewAbi))
     !previewAbi(typeof(WrongPreviewAbi)) && !previewAbi(typeof(NonLiteralPreviewAbi)),
     "Twilight Preview accepted a missing, wrong or mutable ABI stamp.");
 var desktopSmoke = client.GetType("WorldsYetUnseen.Client.DesktopSmoke", true)!;
-var clean = desktopSmoke.GetMethod("HasCleanDebugSettlement", statics)!
-    .CreateDelegate<Func<D3D12DebugMessages?, bool, int, int, bool>>();
-var settled = new D3D12DebugMessages(1, 0, 0, 0, 0, 0);
-var retained = settled with { RetainedSessionQueue = true, LiveChildObjects = 3 };
-Require(clean(settled, false, 0, 0) && clean(retained with { LiveChildObjects = 1 }, true, 0, 0) &&
-    clean(retained, true, 2, 2) && clean(retained with { LiveChildObjects = 6 }, true, 5, 5),
-    "Clean shutdown, legacy queue or named Preview inventory was rejected.");
-Require(!clean(retained, false, 2, 2) && !clean(retained with { RetainedSessionQueue = false }, true, 2, 2) &&
-    !clean(retained with { LiveChildObjects = 4 }, true, 2, 2) && !clean(retained, true, 2, 0) &&
-    !clean(retained with { LiveChildObjects = 4 }, true, 3, 2) && !clean(retained, true, -1, 2) &&
-    !clean(retained with { LiveChildObjects = null }, true, 2, 2),
-    "Preview settlement accepted an unclassified, disallowed or out-of-range object count.");
-Require(!clean(retained with { Errors = 1 }, true, 2, 2) &&
-    !clean(retained with { Corruption = 1 }, true, 2, 2) &&
-    !clean(retained with { Discarded = 1 }, true, 2, 2) &&
-    !clean(retained with { LiveObjectReportResult = -1 }, true, 2, 2),
-    "Preview settlement accepted invalid native diagnostics.");
-var readPreviewObjects = desktopSmoke.GetMethod("ReadRetainedPreviewObjects", statics)!
-    .CreateDelegate<Func<D3D12DebugMessages, int>>();
-if (typeof(D3D12DebugMessages).GetProperty("RetainedSessionPreviewObjects") is null)
-{
-    var rejected = false;
-    try { _ = readPreviewObjects(settled); }
-    catch (InvalidOperationException) { rejected = true; }
-    Require(rejected, "Preview audit accepted a provider with no native classification.");
-}
-else
-    Require(readPreviewObjects(settled) == 0, "A new debug report did not start with zero classified objects.");
-Console.WriteLine("PASSED: classified preview settlement accepts only exact session objects and rejects invalid native reports.");
+DirectRetentionConsumerChecks.Verify(desktopSmoke);
 var renderer = (D3D12Renderer)RuntimeHelpers.GetUninitializedObject(typeof(D3D12Renderer));
 GC.SuppressFinalize(renderer);
 var observer = type.GetConstructor(instance, null, [typeof(D3D12Renderer)], null)!.Invoke([renderer]);
@@ -430,6 +404,7 @@ finally {
         VerificationSucceeded=$verificationSucceeded; Failure=$verificationFailure
         Client=$client; ClientSha256=$clientHash; TestSourceSha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash
         GeneratedSourceSha256=(Get-FileHash -LiteralPath (Join-Path $root 'Program.cs') -Algorithm SHA256).Hash
+        RetentionChecksSourceSha256=(Get-FileHash -LiteralPath $retentionChecksPath -Algorithm SHA256).Hash
         NoGpu=$true; ExitCode=$(if ($verificationSucceeded) { 0 } else { 1 }); DotnetExitCode=$exitCode
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'result.json')
 }
