@@ -1,2 +1,3 @@
 *.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 first-control-attempt/run-error.txt -text whitespace=-blank-at-eof,cr-at-eol
+*.csv -text whitespace=cr-at-eol
