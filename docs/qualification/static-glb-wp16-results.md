@@ -1,96 +1,91 @@
-# Static GLB cooker: installed WYU / WP16 qualification
+# Static GLB / WP16 instrumented qualification · 4 December 2026
 
-Date: 2026-12-03. Refs WYU #44/#67, Groundwork #213/#114/#161/#162 and roadmap #210.
+**Overall reference acceptance: CHANGES REQUIRED.** The instrumented collection and functional asset/lifecycle checks completed. CPU time, relative GPU cost, warm allocation and native zero-warning gates failed. Full WYU #67 material/Construction close-view and owner acceptance remains BLOCKED.
 
-**Overall: BLOCKED.** The offline migration and bounded native-counter evidence below passed. Full installed WP16/PBR acceptance has not passed. The dense executable returns **1** in both modes because its zero-warning gate detects three native warnings; this result is retained, not waived. No cooker-introduced vulnerability or visual regression was confirmed.
+## Exact candidates and integration
 
-## Frozen identities
+| Purpose | Verified identity |
+| --- | --- |
+| Groundwork implementation | [PR278](https://github.com/DaveBeusing/Groundwork/pull/278), head `bb4b54ab51f7e781d3a506ce249883242454307c`, merged master `9111f06c440debbe7faee89854a4aaa824a0129a`, base `327c3d905746f512bf112e143cc74cfd1b319225` |
+| Exact engine package | `0.1.0-dev.47223925032.1`, successful master producer [47223925032](https://github.com/DaveBeusing/Groundwork/actions/runs/47223925032), attempt 1 |
+| Durable distribution | [Immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47223925032.1-immutable-complete); all ten package lengths/hashes and thirteen published assets verified |
+| Package manifest / archive record SHA-256 | `276de1650207ba8b48a08c000a40fcbaa325fd40f1d6f6d6cf67c97ecdf5eb22` / `c1e7c1b90f69f3e358d0cea0dde4145996dc2a94cfa9ea54f366c81d90601aab` |
+| Renderer performance binary | Installed WYU `77e0962bad77a5ce3d6991373d78a4a44a399e9b` |
+| Installed lifecycle / native regression binary | WYU `040eb3b125e0d628f5b7f68052abe270200edcb9` |
+| Installed headless proofs | WYU `7cace6a2d5d84ca8b96831413e43792f3bed4751`; later changes affect only the lifecycle diagnostic, not these proof functions |
+| Consumer target | `master`, actual default branch, integrated through `a16bdf6e42cb4f3da3dccfb13790b6dce114e399` ([PR135](https://github.com/DaveBeusing/wyu/pull/135)); [qualification PR134](https://github.com/DaveBeusing/wyu/pull/134) |
 
-- Groundwork source `4e133951e73e05cbc353727c95d53ae0663d0c28`, merged PR #276; exact ten-module package `0.1.0-dev.47207925270.1`.
-- Successful master producer [47207925270](https://github.com/DaveBeusing/Groundwork/actions/runs/47207925270), attempt 1; artifact ID `15774747481`, `groundwork-packages`.
-- The subsequently published [immutable-complete archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete) is now independently verified: immutable=true, exact tag/commit and all ten package bytes match the measured CI artifact. Archive-record SHA-256 `472f4de0df977e4da58bc70d687176336440a0eef42a0b475635c6a44c3549fe`. Its CRLF LICENSE hash `a99da262f66cb0d3881991d9f79d690db18f83f84d22fde5e56ee43eea9151bf` remains distinct from the LF source license used by this frozen installer. No bytes were silently substituted.
-- Independently corroborated ZIP SHA-256 `328debd35874eee49ee7b6ad249bcf6fe9c0dd689d6f95631ef1dd1a15648ce2`; manifest SHA-256 `76184dd9d25a57ea23fdd29022c277538479de938a7c40c58b59432ec062a83f`. Downloaded bytes match both, and all ten package IDs, versions, lengths and SHA-256 values passed verification before staging into a separate feed.
-- WYU game base `3731f116a1353950b72af2a8cf5b7559f748c670`; ordinary combined-scene runs/old installer `b0ca8ac72cd8a9a4d177650aa4a9f77cfe52fa80`; corrected dense/strict installed candidate `d3394d2ce835c15e381200773c3fbcd2b8453098`. The latter changes only the diagnostic journal/capture path. Ordinary game, assets and package pins are unchanged, so their earlier scoped results remain applicable.
-- Final self-contained installer SHA-256 `fda15c05d0554291080a0b68debcf14da539e3e72d8ad318e5258c84fb315fd2`. All 209 installed payload files matched the manifest.
-- SDK `10.0.403`, bundled runtime `10.0.14`; reviewed Inno Setup `6.7.3`, compiler SHA-256 `0a8757031b33777e4c9cbffee40f11a5062b36d25cbe144c1db73b6102b80ad7`. Official distribution digest and publisher signature also passed.
-- NVIDIA RTX PRO 5000 Blackwell Generation Laptop GPU, `10DE:2C38`, driver `32.0.15.9653` / `596.53`, 24,463 MiB reported memory; Intel Core Ultra 9 285HX. This is workstation evidence, not a newly approved WP11 reference-hardware substitution.
+Every arm within a comparison used the same executable and exact engine package. Later lifecycle corrections use existing atomic relocation and normalize the baseline to the committed player pose. They do not change the synthetic stress path; independent review established applicability of its frozen `77e0962` evidence. Do not relabel those measurements as executions of `040eb3b`.
 
-Package provenance is in [static-glb-package.json](static-glb-package.json). Asset/tool/source hashes are in [the asset provenance](../../src/WorldsYetUnseen.Client/Assets/CookedStatic/provenance.json).
+The self-contained Windows x64 installers were built with SDK 10.0.403 and runtime 10.0.14 using a fresh locked, verified feed. All 209 installed payload digests were checked before each process. Runtime execution cleared SDK/feed/override variables; no runtime GLB parser or GLB source files are shipped. This is not a claim that the machine's network was physically disconnected. Full package provenance is in [static-glb-package.json](static-glb-package.json).
 
-## Executed results
+## Cooker and asset contracts — PASSED
 
-| Check | Result | Evidence and scope |
+The new engine tree was rebuilt headlessly and passed `Test-StaticGlbCooker.py`, `Test-StaticGlbFixtures.py`, and WYU `Test-StaticGlbBoulderCompatibility.py`. Boulder LOD0/LOD1 and the 25 cm Construction fixture cooked in two fresh directories with identical complete outputs. Their files also match the embedded WYU assets byte-for-byte. Incremental, malformed/unsupported input and texture-only-change checks passed; a texture-only change preserves the mesh hash. SharpGLTF.Core remains pinned to 1.0.7 in the offline tool.
+
+| Fixture | Triangles | Geometry SHA-256 |
+| --- | ---: | --- |
+| Boulder01 LOD0 | 2496 | `c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948` |
+| Boulder01 LOD1 | 496 | `ab9c68d6097c319b8ba103c6f20bdea9766d06d6ad169ce6450f1528a4033192` |
+| Construction block | 12 | `248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6` |
+
+Six installed headless processes passed: static asset validation, Construction collision, and inventory/checkpoint proof in each asset arm. [Cooker verification](static-glb-instrumented/cooker-verification.json), [byte comparison](static-glb-instrumented/cooked-byte-comparison.json), [installed proofs](static-glb-instrumented/headless-regressions.json).
+
+## Renderer campaign — complete data, CHANGES REQUIRED
+
+**90 runs, 30 three-arm comparisons, 180,000 measured frames.** Seeds 42/20261111; dense, rapid-turn, cell/LOD phases; five alternating repetitions per phase with props-off, legacy and cooked arms. Each process used 60 warmup and 2000 measured frames. The stress workload was 50,000 grass quads, 2000 Boulder instances and one Construction block after culling. It is not a claim of a fully populated mixed tree/scree reference world.
+
+Hardware: NVIDIA RTX PRO 5000 Blackwell Generation Laptop GPU, driver 32.0.15.9653 (596.53), Core Ultra 9 285HX. Native renderer and physical captures were 1920×1080 with `HIGHDPIAWARE`. Windowed DXGI flip-discard presentation uses sync interval1. Package B colors and E/G/WP15 lighting, fog and sky inputs were fixed within pairs. Actual camera inputs were hash-compared across all three arms. GPU durations come from retired direct-queue timestamp queries; they are recorded GPU command work, not process wall time or end-to-end presentation latency. CPU selection uses the documented instrumented two-pass path and includes its diagnostic overhead.
+
+| Check | Observed result | Status |
 | --- | --- | --- |
-| Exact package / fresh cache | PASSED | Verified consumer negative cases reject wrong version, missing package and changed bytes; fresh-cache locked restore and Release builds have zero warnings/errors. |
-| Existing gameplay / preview regressions | PASSED | 20 gameplay and five preview checks passed; six-map material residency/off-on/fallback/stale-cut checks passed. Managed texture checks do not replace native mixed-load qualification. All four combined native routes also report identical texture maxima: resident/pending 6,356,992 bytes, native high-water 7,471,104 bytes and cumulative uploaded 6,684,672 bytes; these are not per-prop GPU timings or per-frame upload deltas. |
-| Cooker fixture reproducibility | PASSED | Both Boulder LODs and the 25 cm construction block cooked twice in separate clean roots. Complete bundles match. New strict parser POSITION bounds were added to the WYU fixture generator. WORB and material payloads remain unchanged. |
-| Installed offline resource loading | PASSED | Both selectors pass strict embedded GWVA/GWMAT/GWTX/resource-fault checks, construction collision and inventory/construction checkpoint proofs. The bundled runtime works with source/feed/SDK environment removed. Runtime deps contain no SharpGLTF; no GLB source is installed. Network access was not physically disconnected. |
-| Native two-seed combined route | PASSED, scoped | Same installed binary, legacy/cooked, seeds 42 and 20261111, PBR + Boulder + shadows + E/G. Four exits 0; each has 480 frame rows and actual 1920x1080 renderer output. Placement-block movement, rebase/mixed LOD and camera-only payload reuse checks pass. These measurement-mode routes disable the debug layer and provide only 440 post-warmup samples overall per run. |
-| Dense native counters | PASSED, scoped | Final candidate, one legacy/cooked pair, 60 warmups + 2,000 measured frames per selector. All 4,000 rows meet the counts/bounds below. Actual physical 1920x1080 capture verified. |
-| Dense process exit / warning gate | CHANGES REQUIRED | Both exits 1 after the complete denominator: three warnings, zero errors/corruption/discarded messages and zero live child objects. Identical counts are not proof of identical message IDs. No introduced cooker defect was established; warning classification remains required. |
-| GPU/CPU timing and CPU memory gates | BLOCKED | No qualified per-prop GPU p95/p99, total-GPU delta, render-owner visibility/LOD/recording timings, allocation counter or CPU high-water. Process wall time and renderer receipts are not substitutes. |
-| Full paired / pressure / lifecycle acceptance | BLOCKED | No five paired 2,000-frame runs per applicable phase, dense props-disabled baseline, protected mixed load, full support-removal/Save-Continue prop-identity and LOD-hysteresis campaign. Ordinary smoke evidence does not establish these gates. |
-| ETW / physical-display timing | BLOCKED | Existing collector reports UNAVAILABLE: administrator token absent. No ETL was started; no physical display timing is claimed. |
-| Durable archive | PASSED | The archive appeared during final refresh. Tag, immutable status, 13-asset layout, manifest/archive-record hashes and all ten identical package bytes were independently verified. |
-| Qualification-source consumer CI | BLOCKED | The diagnostic branch is local and has no current-head remote CI. Separate PR #132 consumer CI passes with the same package on its control-arm source; this is not a pass for this diagnostic candidate. |
+| Prop GPU p95≤2 ms / p99≤3 ms | Per-run p99 0.395–0.914 ms; worst individual sample6.694 ms | PASSED for the required percentiles |
+| Combined visibility+LOD+recording CPU p99≤0.50 ms | 13.8005–45.235 ms; all 60 enabled runs fail | CHANGES REQUIRED |
+| Relative recorded GPU p95≤+15% / p99≤+20% | Both enabled arms fail all 30 comparisons; p95 +97.63–278.96%, p99 +97.60–281.25% | CHANGES REQUIRED |
+| Zero warm render-owner prop allocation | Four runs report up to7856 bytes | CHANGES REQUIRED |
+| ≤96 draws, Boulder≤2 draws | At most4 total /2 Boulder draws | PASSED |
+| ≤2 MiB uploads/frame | Warmup peak1,873,128 bytes; measured peak864,016 bytes | PASSED |
+| Camera-only mesh/instance payload | Zero; metadata traffic is separately832,016 bytes/frame | PASSED |
+| Actual cell streaming |19 measured coverage transitions/run; maximum32,000 bytes instance payload per transition | PASSED |
+| Installed LOD/hysteresis oracle | Every complete native population matched the independent per-instance threshold calculation | PASSED |
+| Recorded retained CPU / native prop backing |10.37 MiB /4.06 MiB | PASSED, scoped accounting |
 
-## Dense observed counters
+The CPU bound covers retained engine storage, declared producer inputs and the managed diagnostic ring; it does not establish a complete process/transient/driver-memory peak. Native prop backing and the diagnostic readback are distinct. Texture-specific upload/residency budgets and a complete absolute all-effects frame budget cannot be inferred from these rows.
 
-Both selectors produce the same counters on every measured frame:
+One run stopped before measured frame one because another window obstructed capture. Its log/hash is preserved as a failed attempt; the exact arm was rerun and fully validated. No failed rows were converted to passing data. [All per-run metrics and comparisons](static-glb-instrumented/renderer-rollup.json), [five-run ranges](static-glb-instrumented/renderer-rollup.md).
 
-| Metric | Observed | Existing limit |
-| --- | --- | --- |
-| Submitted instances after frustum/LOD admission | 50,000 grass + 1,000 near Boulder + 1,000 far Boulder + 1 construction = 52,001 | At least 50,000 grass + 2,000 other props |
-| Color-pass draws | 4 total; exactly 2 Boulder | <=96 total; <=2 Boulder |
-| Boulder LOD triangles | 2,496 / 496 | <=2,500 / <=500 |
-| Peak per-frame prop upload | 1,873,128 bytes = 1.79 MiB | <=2 MiB |
-| Camera-only mesh/instance payload | 0 bytes | 0 |
-| Live + retained prop GPU backing | 4,259,840 bytes = 4.06 MiB; retained 0 in measured rows | <=64 MiB |
+## Exact native warning classification
 
-There is 832,016 bytes/frame of camera-dependent metadata upload. It is not mesh/instance payload and remains counted in total upload. This synthetic diagnostic uses a flat quad grass fixture and overlapping Boulder layers, not a completed representative dense-vegetation gameplay scene. Submitted instance counts do not prove every instance has an unoccluded pixel. The terrain cut and environment clock remain unchanged; this does not prove protected-work progress under saturated queues.
+All 255 renderer-campaign warnings are ID1328 `CREATERESOURCE_STATE_IGNORED`: D3D12 ignores requested `GENERIC_READ` and creates the buffers in `COMMON`. Seed 42 reports1/3/3 warnings and seed 20261111 reports2/4/4 for Off/Legacy/Cooked. Both asset paths add the same two prop-buffer warnings. The original three-warning case is therefore three ID1328 messages, not an ID820 clear-warning combination. ID820 appeared only in separate offscreen diagnostics.
 
-## Rendered comparison
+The eight installed lifecycle processes report 9–10 additional per-process ID1328 warnings as terrain buffers are recreated. All 98 strict diagnostic processes report zero errors, corruption, discarded messages and live children. These are existing resource-state configuration warnings, not evidence of corrupted cooked assets. The strict zero-warning gate remains failed; no suppression or native resource-state correction was introduced. [Groundwork classification PR280](https://github.com/DaveBeusing/Groundwork/pull/280).
 
-- The two dense first-frame BMPs are byte-identical, SHA-256 `0eee8f0e178e7a303ddbb8b504ac20e0b67e8a7895b3f0df7714ce634b6dacb9`. They contain actual physical 1920x1080 client pixels. The child processes use the explicitly recorded `HIGHDPIAWARE` compatibility setting; no global DPI setting or rendering pipeline was changed.
-- Four paired twilight PNG views were independently inspected across darkness and twilight. No confirmed new missing/changed Boulder geometry, scale, placement or color was found. Flat colored props are existing supported fallback behavior, not newly textured PBR props.
-- All 14 twilight pairs have equal scene/camera metadata. They are **not** byte-identical: maximum pair mean absolute RGB difference is 1.414/255, with localized channel differences up to 243. No approved numeric image threshold is inferred. Render size is 1920x1080 but physical captures are 2880x1620 at the desktop's 150% scaling; these are not labeled native-1080p display measurements.
-- The isolated construction block matches in the dense pair but occupies about 12x8 pixels. Its presence/outline are visible; detailed face/material appearance is supported by exact geometry/vertex-color checks, not a strong close-up screenshot qualification. Owner art-direction approval remains open.
+## Real lifecycle, protected work and producer timing
 
-[Dense cooked capture](../../artifacts/cooker-qualification/dense-fixed-cooked-capture/cooked-dense-first.png) · [Twilight cooked capture](../../artifacts/cooker-qualification/twilight-cooked/sunrise-072.png)
+**Functional checks PASSED in all eight installed processes**: Create/Continue for both seeds and asset arms. Each pair preserved exact accepted placement IDs/transforms and counts across disjoint terrain unload/reload and ordinary Save/Continue. Existing atomic relocation keeps player and collision authority coherent. Before support removal a real native tree group was present; the first changed-revision content had zero old prop draws/instances. The density changed from solid to air and the terrain revision advanced. 128 cells / 1024 instance reservations were saturated while 12 nonzero movement drafts committed. Planned terrain-selection requests remained 64→64. This is the actual configured ReferenceProps capacity; the separate stress fixture supplies52,001 instances. It does not replace full WP11 production pressure/performance acceptance.
 
-## Retained failures and corrections
+Producer telemetry contains 56 actual jobs and 6368 request admissions: 32 completed, 24 cancelled, quota 2048/process, no omissions. Eight missing sampler intervals remain null. Admitted task queue, explicit gate await and actual sampler elapsed use separate QPC intervals. Waiting before admission is not measured; sampler elapsed includes preemption and is not thread CPU time. Seven batches/process are diagnostic job observations, not 2000-frame latency percentiles. Native technical gates remain CHANGES REQUIRED because all eight processes exit1 at the unchanged warning gate. [Exact producer and functional evidence](static-glb-instrumented/producer-placement.json), [separate latency table](static-glb-instrumented/producer-placement.md).
 
-1. The first installer build rejected the CRLF checkout LICENSE digest. Replaced only the supplied artifact license with the exact LF bytes from the pinned Git commit; the strict license check remained unchanged. Text hashes in source/asset provenance refer to the Windows file bytes used, so an LF checkout can have different text hashes.
-2. The R09 diagnostic AppId was already installed. The guard stopped before writing; a dedicated cooker-qualification AppId/directory with no shortcuts was added and independently reviewed. Existing game installations were preserved.
-3. Initial dense legacy/cooked runs each stopped after 195 measured rows at sequence 258. Each registration occupied the bounded 256-entry terrain journal. The diagnostic now follows the existing empty BeginTick/CommitResults + Drain pattern, with unchanged clock/publication assertions. The original failed logs remain available; the corrected runs complete 2,000 rows each.
-4. The corrected runs still fail their zero-warning gate. It was not weakened or relabeled as passed. Source inspection confirms the summary counts messages before the live-object report, so the three warnings cannot simply be attributed to that report.
+## Installed regression and visual checks
 
-## Independent review and delivery
+Four 480-tick actual game routes (both seeds/arms) and two Twilight routes exited0. All 14 Legacy/Cooked Twilight image pairs and metadata sidecars are byte-identical at 1920×1080: RGB/alpha differences are zero. The dense pair is also byte-identical. Independent screenshot inspection covered both contact sheets and full-size representative frames, without interaction, and found no introduced Boulder, terrain, sky or lighting regression. [Native route results](static-glb-instrumented/native-regressions.json), [visual review](static-glb-instrumented/twilight-visual-review.json), [image statistics](static-glb-instrumented/twilight-pairs.json).
 
-- Separate code/CLI and security reviewers passed source review on `d3394d2`, retaining applicable package/assets/installer conclusions. Code review did not discover the initial journal exhaustion; actual execution did. Corrected hardware runs provide the missing bounded-run evidence.
-- A separate visual reviewer inspected the paired PNGs and selected source/metadata. This was screenshot inspection, not owner approval or interactive UI testing. Navigation/keyboard GUI review is NOT APPLICABLE: no GUI flow changed.
-- Nonblocking limitations: capture creation has a potential concurrent-writer race because the existing saver uses File.Create; these runs used exclusive fresh directories and were serialized. No hostile-local-writer or concurrency safety is claimed.
-- The exact source pin and fixes are local commits on `tasks/issue-44-cooker-qualification`; no WYU PR, remote pin adoption, release publication or deployment was performed. The task-only installation was uninstalled after verification; installer/payload manifests and raw evidence remain. The task-only Inno compiler installation was also removed after use; its verified distribution remains available for reproduction.
-- At final refresh, both repositories have remote `master`, also their default/integration target. Frozen WYU game base is `3731f116`; current WYU master advanced through #130 to `e99605285efeec9f639637e0cc6ccb9e983fdacb`. Current Groundwork master advanced through #277 to `327c3d905746f512bf112e143cc74cfd1b319225`. The measured package stays deliberately pinned to `4e13395`; results are not transferred to the newer density implementation or current active preview pin.
-- PRs checked: Groundwork #276 and WYU #116 merged; WYU #130 overlaps package/lock/bootstrap/installer-pin files and is now merged; #131 prepares a separate density comparison with frozen source; newly opened #132/#133 contain mutually exclusive control/candidate package pins, have passing CI and no unresolved review threads; component-filtered diffs show overlap in package/lock/provenance/bootstrap files, not the cooker fixtures or diagnostic; Groundwork #201 is unrelated diagnostics. WYU #44/#67 and Groundwork #114/#161/#162 remain open. A future consumer PR must reconcile #130/#131/#132/#133 and reuse the now-verified exact durable archive instead of overwriting active pins. The separate comparison arms must not be merged together.
+![Sunrise comparison contact sheet](static-glb-instrumented/sunrise-contact.png)
 
-## Required next capability
+Full #67 acceptance remains BLOCKED: foreground props remain flat colored, Construction occupies only 12×8 pixels in the dense view and is not uniquely identifiable in the Twilight views; close material/Construction quality and owner approval were not established. Byte parity is migration evidence, not new textured-prop PBR or future weather-feature approval. Ordinary measurement routes do not replace the strict native debug audit above.
 
-Before claiming full WP16 qualification: classify native warning IDs; separately coordinate opt-in Groundwork instrumentation for per-prop GPU timing, render-owner CPU phases/allocations and CPU memory; provide a qualified display/profiler capture capability; then execute the required five paired 2,000-frame phase/mixed-load matrix, lifecycle controls and owner visual acceptance on one immutable installed candidate. Shared rendering-contract or native-pipeline changes were not made because the original task requires those to be coordinated separately. The immutable archive requirement is now satisfied; current-head consumer CI remains required before downstream adoption. The separately coordinated instrumentation scope would be: opt-in, bounded timestamp pairs around prop commands in the existing D3D12 owner/query ring; visibility/LOD/draw-recording CPU phase and render-thread allocation counters; prop CPU/live/staging/retiring byte accounting; bounded debug message IDs and severity. Reuse existing fence retirement with asynchronous delayed query reads, keep instrumentation off by default, preserve existing draw/resource contracts unless separately agreed, and reject unavailable measurements instead of zero-filling. Review code/security independently and validate WARP/NVIDIA pixel/draw parity before publishing an exact new package for the five-pair installed campaign. This is a proposed next workpackage, not implemented instrumentation or approval to alter shared rendering contracts.
+## Reviews, builds and delivery
 
-## Local evidence
+Independent code/architecture/API UX and separate security reviews passed the engine implementation and final lifecycle code `040eb3b`. A separate reviewer recomputed raw campaign and producer statistics, checked the logs/digests, and verified the failure counts. Visual review used actual screenshots; interface interaction/accessibility is NOT APPLICABLE to these diagnostics. Renderer default behavior, native shading, voxel generation and meshlet/geometry-residency implementation were not changed.
 
-Machine-readable summary: [qualification-summary.json](../../artifacts/cooker-qualification/qualification-summary.json). Raw logs, all 28 twilight BMPs, dense captures, package provenance, installer manifests and explicit failure records are retained under `artifacts/cooker-qualification/`. The full acceptance status remains BLOCKED.
+Local validation passed 163 Rendering tests, 216 D3D12 tests, four focused measurement cases, four native-message cases including WARP/NVIDIA, 25 gameplay/domain checks, all cooker scripts, and the installed cases above. Four unrelated experimental sky/recording cases require explicit opt-in and were not executed. Focused measurement cases used console results; existing TRXs must not be attributed to them without matching test names. Required engine PR CI 47223414204 and warning-doc CI 47239220715 passed; engine PRs278/280 are merged. Consumer code CI [47242560084](https://github.com/DaveBeusing/wyu/actions/runs/47242560084) passed at 040eb3b; final documentation-head CI and merge are recorded by [PR134](https://github.com/DaveBeusing/wyu/pull/134).
 
+Related open work remains Groundwork#114/#210 and WYU#44/#67. Groundwork#213 is delivered through merged PR276. Groundwork PR201 is conflicting/overlapping prior marker work; PR279 owns separate Direct-retention changes and was not adopted. WYU PRs131/132/133 retain their separate R09 roles; their package arms were not combined with this qualification. Neither the failed WP16 budgets nor missing #67 acceptance are marked resolved or production-qualified.
 
-## Instrumented follow-up · 4 December 2026
+## Reproduction and retained history
 
-The owner authorized separate Groundwork measurement instrumentation. [Groundwork PR278](https://github.com/DaveBeusing/Groundwork/pull/278) merged as `9111f06c440debbe7faee89854a4aaa824a0129a`, after required CI47223414204 and independent code/security reviews. The exact consumer package is `0.1.0-dev.47223925032.1`, produced by successful master CI47223925032 attempt1. All ten package lengths/digests and thirteen immutable archive assets were checked. [Immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47223925032.1-immutable-complete). The package manifest and archive-record pins are in `static-glb-package.json`; this package supersedes the earlier package only for the new measurements.
+Build the isolated installer through `eng/Test-VerifiedGroundworkConsumer.ps1 -CookerQualificationInstaller` with the exact pins above. Run `python -B eng/Measure-Wp16Cooker.py --executable <installed-exe> --package-receipt <installer-manifest.json> --evidence <fresh-directory>`. The runner validates all installed payloads, fixed settings, arm traces and matrix completeness and returns failure for failed acceptance gates.
 
-New diagnostics expose retired native GPU frame/prop timestamps, CPU visibility/LOD/recording, render-owner allocations and bounded retained memory. They are disabled by default. CPU array payloads, conservative retained upper bounds, caller placement storage and diagnostic overhead are identified separately. Native warning details are preserved without filters. Native targeted tests identify IDs820 and1328; the exact WYU warnings still require the installed rerun.
+For lifecycle cases, set the same feature flags plus `WYU_WP16_QUALIFICATION_SEED`, `WYU_STATIC_PROP_ASSETS`, and `WYU_WP16_LIFECYCLE_DIR` to a new, empty, local directory named `v2`, owned exclusively by the fixture. Run `--wp16-cooked-qualification hardware` twice per seed/arm. Use the normal native desktop context: sandbox NTFS handle failures are not product save results. Ownership markers and process locks prevent reuse of ordinary worlds. Failed setup/recovery logs are retained; unsupported bare terrain-cut changes,512m distance overflow, unsettled baseline and recursive resource serialization were corrected in the harness, not in engine rules.
 
-The new runner `eng/Measure-Wp16Cooker.py` collects five alternating off/legacy/cooked runs per phase and seed, each with60warmup plus2000measured frames. It pins feature settings, verifies actual asset-arm traces, checks every installed payload digest before each run/resume and requires the complete90run/30comparison matrix before declaring matrix completion. Collection continues through numeric/warning acceptance failures and retains them as CHANGES REQUIRED. The separate lifecycle route requires an exclusively owned qualification directory and ordinary Save/Continue in two processes.
-
-Reproduction: build the isolated installer through `eng/Test-VerifiedGroundworkConsumer.ps1 -CookerQualificationInstaller`; then pass the installed executable, its verified `installer-manifest.json` as `--package-receipt`, and a fresh `--evidence` directory to the Python runner. Lifecycle runs use `WYU_WP16_LIFECYCLE_DIR` with the same new directory for the create/continue pair, and `WYU_WP16_QUALIFICATION_SEED` for each seed. Do not mix lifecycle directories across legacy/cooked arms. Native GPU runs must remain serial.
-
-Status at source preparation: implementation and CPU cooker checks PASSED; installed matrix, lifecycle, warning identity, final consumer CI and visual follow-up remain pending. The original measurements and failures above remain historical evidence and do not qualify this new candidate.
+The [machine evidence index](static-glb-instrumented/index.json) hashes committed compact data and screenshots. Full raw logs, capture attempts, scripts, installers and original package bytes remain under `artifacts/cooker-qualification/`. [Pre-instrumentation report](static-glb-wp16-results-before-instrumentation.md) preserves the earlier partial results and proposals as history, not current approval.

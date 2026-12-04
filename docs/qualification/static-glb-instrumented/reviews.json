@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "engineImplementation": {
+    "snapshot": "bb4b54ab51f7e781d3a506ce249883242454307c",
+    "codeArchitectureApiUx": "PASSED",
+    "security": "PASSED",
+    "visualUi": "NOT APPLICABLE: default-off diagnostic API; native pixel parity tested"
+  },
+  "wyuRuntime": {
+    "snapshot": "040eb3b125e0d628f5b7f68052abe270200edcb9",
+    "code": "PASSED",
+    "security": "PASSED",
+    "method": "independent source inspection; scratch and installed evidence separately identified",
+    "rendererCampaignApplicability": "Frozen77e0962 stress code unchanged by lifecycle-only corrections; measurements are not relabeled."
+  },
+  "numericEvidence": {
+    "status": "PASSED",
+    "method": "Independent raw-log QPC/percentile/count/hash recomputation; includes producer cancellations/null intervals and native warning failures"
+  },
+  "visual": {
+    "status": "PASSED, scoped migration comparison",
+    "method": "Actual screenshots: both contact sheets and representative full-size views; no interaction or additional GPU launches",
+    "fullIssue67": "BLOCKED: close textured prop/Construction quality and owner acceptance not established"
+  },
+  "qualification": "CHANGES REQUIRED: failed numeric/allocation/native warning gates remain unresolved"
+}

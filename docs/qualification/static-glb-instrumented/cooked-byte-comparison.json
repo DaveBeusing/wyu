@@ -1,0 +1,36 @@
+{
+  "sdk": "10.0.403",
+  "groundworkHead": "bb4b54ab51f7e781d3a506ce249883242454307c",
+  "mergedMaster": "9111f06c440debbe7faee89854a4aaa824a0129a",
+  "fixtures": {
+    "BoulderLod0": {
+      "identicalAcrossFreshRoots": true,
+      "identicalToCheckedInCookedAssets": true,
+      "files": {
+        "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+        "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948.worb": "c44605fce6fad2f71c8096763ad6222fe40f82e31aeb23edf88210d185b8f948",
+        "manifest.json": "c62508de45db01f7a2817b4127dc946e6a76671eb195fcdcba7dbccaa5b7d44c"
+      }
+    },
+    "BoulderLod1": {
+      "identicalAcrossFreshRoots": true,
+      "identicalToCheckedInCookedAssets": true,
+      "files": {
+        "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+        "ab9c68d6097c319b8ba103c6f20bdea9766d06d6ad169ce6450f1528a4033192.worb": "ab9c68d6097c319b8ba103c6f20bdea9766d06d6ad169ce6450f1528a4033192",
+        "manifest.json": "34788c404692b2a869103e1b7ef75a0eaefef3f851c1ddc0f9e0dcd0008baa81"
+      }
+    },
+    "ConstructionBlock": {
+      "identicalAcrossFreshRoots": true,
+      "identicalToCheckedInCookedAssets": true,
+      "files": {
+        "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6.worb": "248cf4e0afa3461577b0bef84ce61e4b4f567b28d76b2a3e1d86efe8d8b9cae6",
+        "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985.gwmat": "419dbfa76dd6ea1af723a64d6734fb03c05baee203aab7dd0800979c2cbc8985",
+        "manifest.json": "9960339c426e3fff520ad72004b8965db92d5cf76970f63386901aea84c9e3f5"
+      }
+    }
+  },
+  "sourceTreesVerifiedIdentical": true,
+  "sourceTree": "946e92b025df1fe0b8ddab9f05288dfa8ea77356"
+}

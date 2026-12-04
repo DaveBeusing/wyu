@@ -1,0 +1,184 @@
+{
+  "identity": {
+    "wyuCommit": "7cace6a2d5d84ca8b96831413e43792f3bed4751",
+    "groundworkCommit": "9111f06c440debbe7faee89854a4aaa824a0129a",
+    "groundworkVersion": "0.1.0-dev.47223925032.1",
+    "installerReceiptSha256": "0ed39059319d898cb7330a3d6030c5db8cd4059638097d817e14ba6daac71f01",
+    "installerSha256": "151C56272FF308CFB856FED9D920215CA858033A9D0F9FC2280CA7B29637CF14",
+    "payloadFilesVerifiedPerProcess": 209,
+    "runnerSha256": "bbd764c1f9448c45b016b0fdd634b7f0a3c3bd23e1ca5e051d0b4df0887b7a42",
+    "fixedSettings": {
+      "WYU_WP15": "on",
+      "WYU_PACKAGE_E": "on",
+      "WYU_PACKAGE_G": "on",
+      "WYU_WP13_MEASURE": "on",
+      "WYU_STATIC_PROP_ASSETS_TRACE": "1",
+      "WYU_ORBIT_PBR": "on",
+      "WYU_ORBIT_BOULDER": "on",
+      "WYU_ORBIT_PBR_MEASURE": "1",
+      "WYU_ORBIT_DEMO_SMOKE": "1",
+      "WYU_WP16_SMOKE": "1",
+      "__COMPAT_LAYER": "HIGHDPIAWARE"
+    },
+    "referenceRunnerSha256": "d928eee3a0f681a09c3dd25697e417a22130036f10aa71d29a3621272308b511",
+    "referenceTwilightRunnerSha256": "323349f41903a610367d7145d394e9fb9206489294833696fc52764560a3728c"
+  },
+  "selectedPhases": [
+    "headless"
+  ],
+  "results": [
+    {
+      "phase": "headless",
+      "arm": "legacy",
+      "case": "cooked-static-asset-proof",
+      "command": [
+        "D:\\Codex\\worktrees\\issue-44-cooker-qualification\\wyu\\artifacts\\cooker-qualification\\installed-7cace6a\\WorldsYetUnseen.Client.exe",
+        "--cooked-static-asset-proof"
+      ],
+      "startedUtc": "2026-12-04T00:58:48.208732+00:00",
+      "exitCode": 0,
+      "elapsedWallSeconds": 0.24,
+      "stdoutSha256": "bb2800552f6d3b1804780a0d7224a4a9bba9aeb20384c9844e8518eb3991eff3",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "nativeWarnings": null,
+      "gateFailures": [],
+      "proof": {
+        "proofReceipts": [
+          "PASS: embedded Boulder 01 LODs, 25 cm construction geometry, GWVA attributes, GWMAT bindings and GWTX validation."
+        ]
+      },
+      "dataStatus": "PASSED",
+      "status": "PASSED"
+    },
+    {
+      "phase": "headless",
+      "arm": "legacy",
+      "case": "construction-collision-proof",
+      "command": [
+        "D:\\Codex\\worktrees\\issue-44-cooker-qualification\\wyu\\artifacts\\cooker-qualification\\installed-7cace6a\\WorldsYetUnseen.Client.exe",
+        "--construction-collision-proof"
+      ],
+      "startedUtc": "2026-12-04T00:58:48.640933+00:00",
+      "exitCode": 0,
+      "elapsedWallSeconds": 0.187,
+      "stdoutSha256": "7202361fa90332bb64f275d81f3f33ffb95fad9a9daf447b417245530b4e0c58",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "nativeWarnings": null,
+      "gateFailures": [],
+      "proof": {
+        "proofReceipts": [
+          "PASS: StationaryTouchAndWithdrawal",
+          "PASS: WallAndFloorContacts",
+          "PASS: TangentFaceAndDiagonalClearance",
+          "PASS: NearestRayAndRebase",
+          "PASS: CrossAnchorOverlap",
+          "PASS: InventoryContainerClearance"
+        ]
+      },
+      "dataStatus": "PASSED",
+      "status": "PASSED"
+    },
+    {
+      "phase": "headless",
+      "arm": "legacy",
+      "case": "inventory-checkpoint-proof",
+      "command": [
+        "D:\\Codex\\worktrees\\issue-44-cooker-qualification\\wyu\\artifacts\\cooker-qualification\\installed-7cace6a\\WorldsYetUnseen.Client.exe",
+        "--inventory-checkpoint-proof"
+      ],
+      "startedUtc": "2026-12-04T00:58:49.023340+00:00",
+      "exitCode": 0,
+      "elapsedWallSeconds": 0.401,
+      "stdoutSha256": "f74c09000a2e5f2224628923be3c123e8257efa8f931eadc484307ac783cf9f4",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "nativeWarnings": null,
+      "gateFailures": [],
+      "proof": {
+        "proofReceipts": [
+          "Inventory checkpoint proof passed: round trip, malformed data, shared limits, legacy mapping and ore admission.",
+          "Construction checkpoint proof passed: 32 anchors, 1,440 blocks, mixed round trip, format limits and compatibility."
+        ]
+      },
+      "dataStatus": "PASSED",
+      "status": "PASSED"
+    },
+    {
+      "phase": "headless",
+      "arm": "cooked",
+      "case": "cooked-static-asset-proof",
+      "command": [
+        "D:\\Codex\\worktrees\\issue-44-cooker-qualification\\wyu\\artifacts\\cooker-qualification\\installed-7cace6a\\WorldsYetUnseen.Client.exe",
+        "--cooked-static-asset-proof"
+      ],
+      "startedUtc": "2026-12-04T00:58:49.633924+00:00",
+      "exitCode": 0,
+      "elapsedWallSeconds": 0.219,
+      "stdoutSha256": "d4da8b06e1e6446b6729ae51efeb674c81501e90873dfe0443eef48140630558",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "nativeWarnings": null,
+      "gateFailures": [],
+      "proof": {
+        "proofReceipts": [
+          "PASS: embedded Boulder 01 LODs, 25 cm construction geometry, GWVA attributes, GWMAT bindings and GWTX validation."
+        ]
+      },
+      "dataStatus": "PASSED",
+      "status": "PASSED"
+    },
+    {
+      "phase": "headless",
+      "arm": "cooked",
+      "case": "construction-collision-proof",
+      "command": [
+        "D:\\Codex\\worktrees\\issue-44-cooker-qualification\\wyu\\artifacts\\cooker-qualification\\installed-7cace6a\\WorldsYetUnseen.Client.exe",
+        "--construction-collision-proof"
+      ],
+      "startedUtc": "2026-12-04T00:58:50.051907+00:00",
+      "exitCode": 0,
+      "elapsedWallSeconds": 0.18,
+      "stdoutSha256": "7202361fa90332bb64f275d81f3f33ffb95fad9a9daf447b417245530b4e0c58",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "nativeWarnings": null,
+      "gateFailures": [],
+      "proof": {
+        "proofReceipts": [
+          "PASS: StationaryTouchAndWithdrawal",
+          "PASS: WallAndFloorContacts",
+          "PASS: TangentFaceAndDiagonalClearance",
+          "PASS: NearestRayAndRebase",
+          "PASS: CrossAnchorOverlap",
+          "PASS: InventoryContainerClearance"
+        ]
+      },
+      "dataStatus": "PASSED",
+      "status": "PASSED"
+    },
+    {
+      "phase": "headless",
+      "arm": "cooked",
+      "case": "inventory-checkpoint-proof",
+      "command": [
+        "D:\\Codex\\worktrees\\issue-44-cooker-qualification\\wyu\\artifacts\\cooker-qualification\\installed-7cace6a\\WorldsYetUnseen.Client.exe",
+        "--inventory-checkpoint-proof"
+      ],
+      "startedUtc": "2026-12-04T00:58:50.434398+00:00",
+      "exitCode": 0,
+      "elapsedWallSeconds": 0.515,
+      "stdoutSha256": "f74c09000a2e5f2224628923be3c123e8257efa8f931eadc484307ac783cf9f4",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "nativeWarnings": null,
+      "gateFailures": [],
+      "proof": {
+        "proofReceipts": [
+          "Inventory checkpoint proof passed: round trip, malformed data, shared limits, legacy mapping and ore admission.",
+          "Construction checkpoint proof passed: 32 anchors, 1,440 blocks, mixed round trip, format limits and compatibility."
+        ]
+      },
+      "dataStatus": "PASSED",
+      "status": "PASSED"
+    }
+  ],
+  "status": "PASSED",
+  "scopeComplete": true,
+  "fullRegressionScope": false
+}

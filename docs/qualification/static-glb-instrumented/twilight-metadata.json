@@ -1,0 +1,604 @@
+[
+  {
+    "name": "sunrise-000",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunrise",
+      "frame": 0,
+      "Seed": 42,
+      "tick": 28817,
+      "fraction": 0.03695763173891464,
+      "solarElevation": -0.17746173136544258,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        0.71381587,
+        0.09942503,
+        -0.69323987
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.39079508,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 146,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        -0.4273787,
+        -0.17233881,
+        -0.88749456
+      ]
+    },
+    "legacyMetadataSha256": "eb6906b2fdf634792ee98b43694d702a800cdafa435240c16321bb9943203289",
+    "cookedMetadataSha256": "eb6906b2fdf634792ee98b43694d702a800cdafa435240c16321bb9943203289"
+  },
+  {
+    "name": "sunrise-024",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunrise",
+      "frame": 24,
+      "Seed": 42,
+      "tick": 32067,
+      "fraction": 0.9016998363076709,
+      "solarElevation": -0.11830782091029504,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        0.71381587,
+        0.09942503,
+        -0.69323987
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.35792345,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 146,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        0.120688915,
+        -0.114936434,
+        -0.9860141
+      ]
+    },
+    "legacyMetadataSha256": "20b866d14af46f82815ffb5be932e45fae00cd9bb4d54ae6542a48d39d5206b0",
+    "cookedMetadataSha256": "20b866d14af46f82815ffb5be932e45fae00cd9bb4d54ae6542a48d39d5206b0"
+  },
+  {
+    "name": "sunrise-048",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunrise",
+      "frame": 48,
+      "Seed": 42,
+      "tick": 34151,
+      "fraction": 0.4038940781902056,
+      "solarElevation": -0.05915391045514751,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        0.71381587,
+        0.09942503,
+        -0.69323987
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.30679482,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 146,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        0.46300206,
+        -0.057511773,
+        -0.8844894
+      ]
+    },
+    "legacyMetadataSha256": "e0fba54e09f7537e1f76d61c713b2cd02c9f6d1c579c195400677cf3419be414",
+    "cookedMetadataSha256": "e0fba54e09f7537e1f76d61c713b2cd02c9f6d1c579c195400677cf3419be414"
+  },
+  {
+    "name": "sunrise-072",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunrise",
+      "frame": 72,
+      "Seed": 42,
+      "tick": 35997,
+      "fraction": 0.5497237550589489,
+      "solarElevation": 0,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        0.71381587,
+        0.09942503,
+        -0.69323987
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.6378005,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 146,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        0.7169863,
+        -7.7569486e-05,
+        -0.6970873
+      ]
+    },
+    "legacyMetadataSha256": "5d7db2dc4660c6aaa4cdbb5944d8de5e23b12d305161e966f7eba8b87523ad35",
+    "cookedMetadataSha256": "5d7db2dc4660c6aaa4cdbb5944d8de5e23b12d305161e966f7eba8b87523ad35"
+  },
+  {
+    "name": "sunrise-096",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunrise",
+      "frame": 96,
+      "Seed": 42,
+      "tick": 1843,
+      "fraction": 0.6955534319276921,
+      "solarElevation": 0.05915391045514756,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        0.71381587,
+        0.09942503,
+        -0.69323987
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.4399306,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 146,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        0.8971738,
+        0.05736462,
+        -0.4379366
+      ]
+    },
+    "legacyMetadataSha256": "58f7f16f80b089914ac2d414978e794bab46911745313b7148ff61d43a352509",
+    "cookedMetadataSha256": "58f7f16f80b089914ac2d414978e794bab46911745313b7148ff61d43a352509"
+  },
+  {
+    "name": "sunrise-120",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunrise",
+      "frame": 120,
+      "Seed": 42,
+      "tick": 3927,
+      "fraction": 0.19774767381022684,
+      "solarElevation": 0.11830782091029507,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        0.71381587,
+        0.09942503,
+        -0.69323987
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.3610405,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 146,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        0.9890325,
+        0.114816375,
+        -0.09290847
+      ]
+    },
+    "legacyMetadataSha256": "de3366f1bc1819da17b2fe4571f4ab1f24b30f1a19ad6221e0cc66f37fa066d6",
+    "cookedMetadataSha256": "de3366f1bc1819da17b2fe4571f4ab1f24b30f1a19ad6221e0cc66f37fa066d6"
+  },
+  {
+    "name": "sunrise-144",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunrise",
+      "frame": 144,
+      "Seed": 42,
+      "tick": 7178,
+      "fraction": 0.06248987838625908,
+      "solarElevation": 0.17746173136544258,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        0.71381587,
+        0.09942503,
+        -0.69323987
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.53727365,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 146,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        0.8751365,
+        0.17229037,
+        0.45216376
+      ]
+    },
+    "legacyMetadataSha256": "b8d9c9b0d42721ceccc088a20d483c77fd9216aed02ab706af9e75f8664fc314",
+    "cookedMetadataSha256": "b8d9c9b0d42721ceccc088a20d483c77fd9216aed02ab706af9e75f8664fc314"
+  },
+  {
+    "name": "sunset-000",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunset",
+      "frame": 0,
+      "Seed": 42,
+      "tick": 10817,
+      "fraction": 0.03695763173709565,
+      "solarElevation": 0.17746173136544258,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        -0.7130401,
+        0.0995794,
+        0.6940156
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.4119841,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 159,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        0.4273787,
+        0.17233881,
+        0.88749456
+      ]
+    },
+    "legacyMetadataSha256": "b56a786a5957ee1dff97f3303b1510a01a522f98d19bedd970955382fbe42406",
+    "cookedMetadataSha256": "b56a786a5957ee1dff97f3303b1510a01a522f98d19bedd970955382fbe42406"
+  },
+  {
+    "name": "sunset-024",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunset",
+      "frame": 24,
+      "Seed": 42,
+      "tick": 14067,
+      "fraction": 0.9016998363113089,
+      "solarElevation": 0.11830782091029504,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        -0.7130401,
+        0.0995794,
+        0.6940156
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.31093076,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 159,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        -0.120688915,
+        0.114936434,
+        0.9860141
+      ]
+    },
+    "legacyMetadataSha256": "72401789eff9a480553fd82c5b61f0282e8ab79adb82fddd444dcb2b1091a72d",
+    "cookedMetadataSha256": "72401789eff9a480553fd82c5b61f0282e8ab79adb82fddd444dcb2b1091a72d"
+  },
+  {
+    "name": "sunset-048",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunset",
+      "frame": 48,
+      "Seed": 42,
+      "tick": 16151,
+      "fraction": 0.40389407818838663,
+      "solarElevation": 0.05915391045514751,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        -0.7130401,
+        0.0995794,
+        0.6940156
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.25420734,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 159,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        -0.46300206,
+        0.057511773,
+        0.8844894
+      ]
+    },
+    "legacyMetadataSha256": "6fb5c9c48f64d19a828a424e8c8a9786a476d2fa728e235d6ed127aa07f36027",
+    "cookedMetadataSha256": "6fb5c9c48f64d19a828a424e8c8a9786a476d2fa728e235d6ed127aa07f36027"
+  },
+  {
+    "name": "sunset-072",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunset",
+      "frame": 72,
+      "Seed": 42,
+      "tick": 17997,
+      "fraction": 0.5497237550589489,
+      "solarElevation": 0,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        -0.7130401,
+        0.0995794,
+        0.6940156
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.35571468,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 159,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        -0.7169863,
+        7.7569486e-05,
+        0.6970873
+      ]
+    },
+    "legacyMetadataSha256": "20d00a6d505fb61add78a2104a0db917ca26c05e2947d1a5714ad7a6bfbb5038",
+    "cookedMetadataSha256": "20d00a6d505fb61add78a2104a0db917ca26c05e2947d1a5714ad7a6bfbb5038"
+  },
+  {
+    "name": "sunset-096",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunset",
+      "frame": 96,
+      "Seed": 42,
+      "tick": 19843,
+      "fraction": 0.6955534319313301,
+      "solarElevation": -0.05915391045514756,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        -0.7130401,
+        0.0995794,
+        0.6940156
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.31335908,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 159,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        -0.8971738,
+        -0.05736462,
+        0.4379366
+      ]
+    },
+    "legacyMetadataSha256": "77447272918485fe80caa320564c81cd44edae933f877d36040c73fac4b8a8f1",
+    "cookedMetadataSha256": "77447272918485fe80caa320564c81cd44edae933f877d36040c73fac4b8a8f1"
+  },
+  {
+    "name": "sunset-120",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunset",
+      "frame": 120,
+      "Seed": 42,
+      "tick": 21927,
+      "fraction": 0.19774767381022684,
+      "solarElevation": -0.11830782091029507,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        -0.7130401,
+        0.0995794,
+        0.6940156
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.5013983,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 159,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        -0.9890325,
+        -0.114816375,
+        0.09290847
+      ]
+    },
+    "legacyMetadataSha256": "0bd9a4254983b2f30b41099eadf99c510d6b137c5e20039bff2ae22efec95010",
+    "cookedMetadataSha256": "0bd9a4254983b2f30b41099eadf99c510d6b137c5e20039bff2ae22efec95010"
+  },
+  {
+    "name": "sunset-144",
+    "metadataEqual": true,
+    "differentFields": {},
+    "metadata": {
+      "phase": "sunset",
+      "frame": 144,
+      "Seed": 42,
+      "tick": 25178,
+      "fraction": 0.06248987838625908,
+      "solarElevation": -0.17746173136544258,
+      "eye": [
+        16.00642124612468,
+        4106.146438201559,
+        16.00642124612468
+      ],
+      "forward": [
+        -0.7130401,
+        0.0995794,
+        0.6940156
+      ],
+      "fov": 1,
+      "profile": "wyu.far-horizon.atmosphere.v2",
+      "daylight": "wyu.far-horizon.daylight.v1",
+      "weather": "wyu.reference-weather.v1",
+      "haze": 0.38638598,
+      "wp15": true,
+      "composition": "orbit-combined",
+      "propInstances": 159,
+      "renderWidth": 1920,
+      "renderHeight": 1080,
+      "captureWidth": 1920,
+      "captureHeight": 1080,
+      "captureRegion": "full-physical-client",
+      "sunDirection": [
+        -0.8751365,
+        -0.17229037,
+        -0.45216376
+      ]
+    },
+    "legacyMetadataSha256": "fda9fe0be7536ddfbb4b4c1bb889a5281ef38a3e953f2f0819c9416f578bda0d",
+    "cookedMetadataSha256": "fda9fe0be7536ddfbb4b4c1bb889a5281ef38a3e953f2f0819c9416f578bda0d"
+  }
+]
