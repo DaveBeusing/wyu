@@ -18,6 +18,7 @@ param(
     [switch]$IsolatedR09Installer,
     [switch]$TwilightPreviewInstaller,
     [switch]$CookerQualificationInstaller,
+    [switch]$ModularCraftInstaller,
     [switch]$BuildOnly
 )
 Set-StrictMode -Version Latest
@@ -25,6 +26,8 @@ $ErrorActionPreference = 'Stop'
 if ([bool]$InstallerCompiler -ne [bool]$InstallerOutputDirectory) {
     throw 'Specify InstallerCompiler and InstallerOutputDirectory together.'
 }
+if ($ModularCraftInstaller -and !$InstallerCompiler) { throw 'The modular craft installer requires the installer compiler and output directory.' }
+if ($ModularCraftInstaller -and ($R09MeasurementInstaller -or $IsolatedR09Installer -or $TwilightPreviewInstaller -or $CookerQualificationInstaller)) { throw 'Specify one installer mode.' }
 if ($R09MeasurementInstaller -and !$InstallerCompiler) { throw 'The R09 installer requires the installer compiler and output directory.' }
 if ($IsolatedR09Installer -and !$R09MeasurementInstaller) { throw 'The isolated installation requires the R09 measurement installer.' }
 if ($CookerQualificationInstaller -and !$InstallerCompiler) { throw 'The cooker qualification installer requires the installer compiler and output directory.' }
@@ -316,7 +319,7 @@ try {
                 -OutputDirectory $InstallerOutputDirectory -WorkDirectory $work -GroundworkVersion $ExpectedVersion `
                 -GroundworkCommit $ExpectedSourceCommit -GroundworkManifestHash $ExpectedManifestSha256 `
                 -GroundworkLicense (Join-Path $artifactRoot 'LICENSE') -R09Measurement:$R09MeasurementInstaller -IsolatedR09:$IsolatedR09Installer `
-                -TwilightPreview:$TwilightPreviewInstaller -CookerQualification:$CookerQualificationInstaller
+                -TwilightPreview:$TwilightPreviewInstaller -CookerQualification:$CookerQualificationInstaller -ModularCraftPrototype:$ModularCraftInstaller
         }
         Write-Host "PASS: WYU consumed $($expectedIds.Count) verified Groundwork $ExpectedVersion packages with a fresh locked restore."
         $global:LASTEXITCODE = 0

@@ -1,5 +1,12 @@
 [Setup]
-#if defined(CookerQualificationInstaller)
+#if defined(ModularCraftInstaller)
+AppId={{BFB6C278-3FA5-493D-97C4-802DBBF3E24A}
+AppName=WYU Modular Craft Prototype (Unqualified)
+DefaultDirName={localappdata}\Programs\WYU Modular Craft Prototype
+DisableDirPage=yes
+UsePreviousAppDir=no
+OutputBaseFilename=WYU-Modular-Craft-Unqualified-{#AppVersion}-win-x64
+#elif defined(CookerQualificationInstaller)
 AppId={{40CE197E-95D2-4F91-A3C4-8E00669643AF}
 AppName=Worlds Yet Unseen Cooker Qualification
 DefaultDirName={localappdata}\Programs\Worlds Yet Unseen Cooker Qualification
@@ -50,7 +57,7 @@ Source: "{#PayloadDirectory}\*"; DestDir: "{app}"; Flags: ignoreversion recurses
 #if defined(TwilightPreviewInstaller)
 [Icons]
 Name: "{userprograms}\Worlds Yet Unseen Twilight Preview (Unqualified)"; Filename: "{app}\WorldsYetUnseen.Client.exe"; Parameters: "--twilight-atlas-preview"; WorkingDir: "{app}"
-#elif !defined(R09Installer) && !defined(CookerQualificationInstaller)
+#elif !defined(R09Installer) && !defined(CookerQualificationInstaller) && !defined(ModularCraftInstaller)
 [Icons]
 Name: "{userprograms}\Worlds Yet Unseen Alpha"; Filename: "{app}\WorldsYetUnseen.Client.exe"; WorkingDir: "{app}"
 #endif

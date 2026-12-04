@@ -9,11 +9,13 @@ param(
     [switch]$R09Measurement,
     [switch]$IsolatedR09,
     [switch]$TwilightPreview,
-    [switch]$CookerQualification
+    [switch]$CookerQualification,
+    [switch]$ModularCraftPrototype
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+if ($ModularCraftPrototype -and ($R09Measurement -or $IsolatedR09 -or $TwilightPreview -or $CookerQualification)) { throw 'Specify one installer mode.' }
 if ($CookerQualification -and ($R09Measurement -or $TwilightPreview)) { throw 'Specify one installer mode.' }
 if ($R09Measurement -and $TwilightPreview) { throw 'Specify one installer mode.' }
 if ($IsolatedR09 -and !$R09Measurement) { throw 'An isolated R09 instance requires the R09 measurement installer.' }
@@ -90,10 +92,12 @@ if ($R09Measurement) { $compilerArguments += '/DR09Installer=1' }
 if ($IsolatedR09) { $compilerArguments += '/DIsolatedR09Installer=1' }
 if ($TwilightPreview) { $compilerArguments += '/DTwilightPreviewInstaller=1' }
 if ($CookerQualification) { $compilerArguments += '/DCookerQualificationInstaller=1' }
+if ($ModularCraftPrototype) { $compilerArguments += '/DModularCraftInstaller=1' }
 $compilerArguments += (Join-Path $PSScriptRoot 'WyuAlpha.iss')
 & $compilerFile.FullName @compilerArguments
 if ($LASTEXITCODE) { throw 'Inno Setup compilation failed.' }
-$name = if ($CookerQualification) { "WYU-Cooker-Qualification-$version-win-x64.exe" }
+$name = if ($ModularCraftPrototype) { "WYU-Modular-Craft-Unqualified-$version-win-x64.exe" }
+    elseif ($CookerQualification) { "WYU-Cooker-Qualification-$version-win-x64.exe" }
     elseif ($TwilightPreview) { "WYU-Twilight-Preview-Unqualified-$version-win-x64.exe" }
     elseif ($R09Measurement) { "WYU-R09-$version-win-x64.exe" }
     else { "WYU-Alpha-$version-win-x64.exe" }
@@ -123,5 +127,6 @@ $manifest = [ordered]@{
 }
 if ($IsolatedR09) { $manifest.diagnosticR09Instance = $true }
 if ($CookerQualification) { $manifest.diagnosticCookerQualification = $true }
+if ($ModularCraftPrototype) { $manifest.diagnosticModularCraftPrototype = $true }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'installer-manifest.json')
 Write-Host "PASS: Built offline installer $installer"
