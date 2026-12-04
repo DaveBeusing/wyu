@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "observedUtc": "2026-12-04T12:38:06.2043626Z",
+  "status": "BLOCKED",
+  "reason": "Coordinated WP16 profiler session 219 cleanup unresolved; owner reports paused, target detached and E_ACCESSDENIED on stop; no profiler-free host confirmation",
+  "source": "Explicit owner coordination messages; profiler state not independently queried by R09",
+  "mainProgressSha256": "8C6D59BDF73B7309E0FD7BD56AABC6E1614B3D4A0A6F46C758D76FBC414A316E",
+  "completedBatches": 17,
+  "executedFlights": 204,
+  "numericFailureCount": 2,
+  "nextBatchIndex": 18,
+  "qualificationStatus": "CHANGES REQUIRED",
+  "newThresholdApproved": false,
+  "productionQualified": false,
+  "defaultActivation": false,
+  "issuesRemainOpen": [
+    "DaveBeusing/Groundwork#211",
+    "DaveBeusing/wyu#42"
+  ]
+}
