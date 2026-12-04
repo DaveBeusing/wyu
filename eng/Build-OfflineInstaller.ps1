@@ -9,11 +9,13 @@ param(
     [switch]$R09Measurement,
     [switch]$IsolatedR09,
     [switch]$TwilightPreview,
-    [switch]$CookerQualification
+    [switch]$CookerQualification,
+    [switch]$ModularCraftPrototype
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+if ($ModularCraftPrototype -and ($R09Measurement -or $IsolatedR09 -or $TwilightPreview -or $CookerQualification)) { throw 'Specify one installer mode.' }
 if ($CookerQualification -and ($R09Measurement -or $TwilightPreview)) { throw 'Specify one installer mode.' }
 if ($R09Measurement -and $TwilightPreview) { throw 'Specify one installer mode.' }
 if ($IsolatedR09 -and !$R09Measurement) { throw 'An isolated R09 instance requires the R09 measurement installer.' }
@@ -53,19 +55,34 @@ if ($runtime.Count -ne 1 -or $runtime[0] -cne 'runtimepack.Microsoft.NETCore.App
     throw 'Installer build requires the reviewed .NET 10.0.14 runtime.'
 }
 $engines = @($deps.libraries.PSObject.Properties.Name | Where-Object { $_ -like 'Groundwork.*/*' })
-if ($engines.Count -ne 10 -or @($engines | Where-Object { ($_ -split '/')[1] -cne $GroundworkVersion }).Count) {
+$expectedEngineIds = @('Core','Diagnostics','Ecs','Jobs','Persistence','Physics.Bepu','Platform.Windows',
+    'Rendering','Rendering.D3D12','Simulation','Voxels') | ForEach-Object { "Groundwork.$_/$GroundworkVersion" }
+if ($engines.Count -ne $expectedEngineIds.Count -or @($expectedEngineIds | Where-Object { $_ -cnotin $engines }).Count) {
     throw 'Published Groundwork versions do not match the verified package pin.'
 }
 $runtimePackage = Join-Path $env:NUGET_PACKAGES 'microsoft.netcore.app.runtime.win-x64/10.0.14'
 $runtimeHash = (Get-FileHash -LiteralPath (Join-Path $runtimePackage 'microsoft.netcore.app.runtime.win-x64.10.0.14.nupkg')).Hash
 if ($runtimeHash -cne 'A3EA61B4A2DA6D28E562DD1CDACF80EB4DD6B9727B0A2B47F9D6ABA90DBBCB1F') { throw 'Unexpected runtime package.' }
-if ((Get-FileHash -LiteralPath $GroundworkLicense).Hash -cne 'A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF') {
+if ((Get-FileHash -LiteralPath $GroundworkLicense).Hash -cne 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7') {
     throw 'Unexpected Groundwork license.'
 }
 $licenses = Join-Path $payload 'licenses'
 New-Item -ItemType Directory -Path $licenses | Out-Null
 Copy-Item -LiteralPath $GroundworkLicense -Destination (Join-Path $licenses 'Groundwork.txt')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses/TerraFX.txt') -Destination $licenses
+# Ship the license and provenance from the exact verified engine archive, not mutable expanded files.
+$solverArchive = Join-Path $env:NUGET_PACKAGES "groundwork.physics.bepu/$GroundworkVersion/groundwork.physics.bepu.$GroundworkVersion.nupkg"
+if ((Get-FileHash -LiteralPath $solverArchive -Algorithm SHA256).Hash -cne 'DC5BAD467C8319416D23F44B4B79DCDE70DC0E2B70AA792E023C0AC8437DF13A') {
+    throw 'Unexpected Groundwork solver package for installer notices.'
+}
+$solverZip = [IO.Compression.ZipFile]::OpenRead($solverArchive)
+try {
+    foreach ($name in 'Bepu.LICENSE.txt','Bepu.PROVENANCE.txt') {
+        $entry = $solverZip.GetEntry("licenses/$name")
+        if ($null -eq $entry) { throw "Verified solver package lacks $name" }
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $licenses $name))
+    }
+} finally { $solverZip.Dispose() }
 Copy-Item -LiteralPath (Join-Path $runtimePackage 'LICENSE.TXT') -Destination (Join-Path $licenses 'dotnet.txt')
 Copy-Item -LiteralPath (Join-Path $runtimePackage 'THIRD-PARTY-NOTICES.TXT') -Destination (Join-Path $licenses 'dotnet-third-party-notices.txt')
 
@@ -75,10 +92,12 @@ if ($R09Measurement) { $compilerArguments += '/DR09Installer=1' }
 if ($IsolatedR09) { $compilerArguments += '/DIsolatedR09Installer=1' }
 if ($TwilightPreview) { $compilerArguments += '/DTwilightPreviewInstaller=1' }
 if ($CookerQualification) { $compilerArguments += '/DCookerQualificationInstaller=1' }
+if ($ModularCraftPrototype) { $compilerArguments += '/DModularCraftInstaller=1' }
 $compilerArguments += (Join-Path $PSScriptRoot 'WyuAlpha.iss')
 & $compilerFile.FullName @compilerArguments
 if ($LASTEXITCODE) { throw 'Inno Setup compilation failed.' }
-$name = if ($CookerQualification) { "WYU-Cooker-Qualification-$version-win-x64.exe" }
+$name = if ($ModularCraftPrototype) { "WYU-Modular-Craft-Unqualified-$version-win-x64.exe" }
+    elseif ($CookerQualification) { "WYU-Cooker-Qualification-$version-win-x64.exe" }
     elseif ($TwilightPreview) { "WYU-Twilight-Preview-Unqualified-$version-win-x64.exe" }
     elseif ($R09Measurement) { "WYU-R09-$version-win-x64.exe" }
     else { "WYU-Alpha-$version-win-x64.exe" }
@@ -108,5 +127,6 @@ $manifest = [ordered]@{
 }
 if ($IsolatedR09) { $manifest.diagnosticR09Instance = $true }
 if ($CookerQualification) { $manifest.diagnosticCookerQualification = $true }
+if ($ModularCraftPrototype) { $manifest.diagnosticModularCraftPrototype = $true }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'installer-manifest.json')
 Write-Host "PASS: Built offline installer $installer"

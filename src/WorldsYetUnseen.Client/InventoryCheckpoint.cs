@@ -14,12 +14,14 @@ internal static class InventoryCheckpoint
     internal const int OtherBytesLimit = 8 * 1024;
     private const int EnvironmentBytes = 17;
     private const int EnvironmentWithLandingBytes = 53;
+    private const int ExtendedOtherHeaderBytes = 12;
 
-    internal static bool IsCurrent(ReadOnlySpan<byte> bytes) => bytes.StartsWith("WYUGAME1"u8);
+    internal static bool IsCurrent(ReadOnlySpan<byte> bytes) =>
+        bytes.StartsWith("WYUGAME1"u8) || bytes.StartsWith("WYUGAME2"u8);
 
     internal static SaveGameValidation Validate(VolumeCheckpoint checkpoint)
     {
-        if (IsCurrent(checkpoint.Game))
+        if (checkpoint.Game.StartsWith("WYUGAME"u8))
             return Read(checkpoint, out _, out _, out _);
         if (IsLegacyCave(checkpoint))
             return CaveInventory.ReadLegacy(checkpoint, out _, out _);
@@ -31,8 +33,14 @@ internal static class InventoryCheckpoint
         Read(checkpoint, out inventory, out _, out landing, out environmentTick);
 
     internal static SaveGameValidation Read(VolumeCheckpoint checkpoint, out InventoryState? inventory,
-        out ConstructionState? construction, out ProceduralLanding? landing, out ulong environmentTick)
+        out ConstructionState? construction, out ProceduralLanding? landing, out ulong environmentTick) =>
+        Read(checkpoint, out inventory, out construction, out landing, out environmentTick, out _);
+
+    internal static SaveGameValidation Read(VolumeCheckpoint checkpoint, out InventoryState? inventory,
+        out ConstructionState? construction, out ProceduralLanding? landing, out ulong environmentTick,
+        out ModularCraftState? craft)
     {
+        craft = null;
         inventory = null;
         construction = null;
         landing = null;
@@ -40,6 +48,8 @@ internal static class InventoryCheckpoint
         var bytes = checkpoint.Game;
         if (!IsCurrent(bytes))
         {
+            if (bytes.StartsWith("WYUGAME"u8))
+                return SaveGameValidation.Unsupported;
             if (IsLegacyCave(checkpoint))
             {
                 var cave = CaveInventory.ReadLegacy(checkpoint, out var ore, out var revision);
@@ -70,20 +80,53 @@ internal static class InventoryCheckpoint
             bytes.Length != HeaderBytes + inventoryLength + constructionLength + otherLength)
             return SaveGameValidation.Malformed;
         var inventoryEnd = HeaderBytes + inventoryLength;
+        var other = bytes[(inventoryEnd + constructionLength)..];
+        ModularCraftState? restoredCraft = null;
+        var craftEnvelope = bytes.StartsWith("WYUGAME2"u8);
+        if (craftEnvelope)
+        {
+            if (!other.StartsWith("WYUVOL04"u8))
+                return SaveGameValidation.Unsupported;
+        }
+        else if (other.StartsWith("WYUVOL04"u8))
+            return SaveGameValidation.Unsupported;
+        if (craftEnvelope)
+        {
+            if (other.Length < ExtendedOtherHeaderBytes)
+                return SaveGameValidation.Malformed;
+            var environmentLength = ReadUInt16LittleEndian(other[8..]);
+            var craftLength = ReadUInt16LittleEndian(other[10..]);
+            if (environmentLength is not (EnvironmentBytes or EnvironmentWithLandingBytes) ||
+                craftLength != CraftCheckpoint.Bytes || other.Length != ExtendedOtherHeaderBytes + environmentLength + craftLength)
+                return SaveGameValidation.Malformed;
+            var craftStatus = CraftCheckpoint.Read(other.Slice(ExtendedOtherHeaderBytes + environmentLength, craftLength), out restoredCraft);
+            if (craftStatus != SaveGameValidation.Valid)
+                return craftStatus;
+            other = other.Slice(ExtendedOtherHeaderBytes, environmentLength);
+        }
+        else
+        {
+            if (other.Length < 8)
+                return SaveGameValidation.Malformed;
+            if (!other.StartsWith("WYUVOL03"u8))
+                return SaveGameValidation.Unsupported;
+            if (otherLength is not (EnvironmentBytes or EnvironmentWithLandingBytes))
+                return SaveGameValidation.Malformed;
+        }
+        if (!other.StartsWith("WYUVOL03"u8))
+            return SaveGameValidation.Unsupported;
         var constructionStatus = ConstructionCheckpoint.Read(bytes.Slice(inventoryEnd, constructionLength), out var buildings);
         if (constructionStatus != SaveGameValidation.Valid)
             return constructionStatus;
-        if (otherLength is not (EnvironmentBytes or EnvironmentWithLandingBytes))
-            return SaveGameValidation.Malformed;
-        var other = bytes[(inventoryEnd + constructionLength)..];
-        if (!other.StartsWith("WYUVOL03"u8))
-            return SaveGameValidation.Unsupported;
         var environment = ProceduralLanding.Read(checkpoint, other, out landing, out environmentTick);
         if (environment != SaveGameValidation.Valid)
             return environment;
         var inventoryStatus = ReadInventory(bytes.Slice(HeaderBytes, inventoryLength), out inventory);
         if (inventoryStatus == SaveGameValidation.Valid)
+        {
             construction = buildings;
+            craft = restoredCraft;
+        }
         return inventoryStatus;
     }
 
@@ -92,9 +135,15 @@ internal static class InventoryCheckpoint
         Write(inventory, ConstructionState.Empty, landing, player, terrainRevision, environmentTick, destination);
 
     internal static int Write(InventoryState inventory, ConstructionState construction, ProceduralLanding? landing,
-        PlanetWalkState? player, ulong terrainRevision, ulong environmentTick, Span<byte> destination)
+        PlanetWalkState? player, ulong terrainRevision, ulong environmentTick, Span<byte> destination) =>
+        Write(inventory, construction, landing, player, terrainRevision, environmentTick, null, destination);
+
+    internal static int Write(InventoryState inventory, ConstructionState construction, ProceduralLanding? landing,
+        PlanetWalkState? player, ulong terrainRevision, ulong environmentTick, ModularCraftState? craft,
+        Span<byte> destination)
     {
-        if (player is null || !inventory.IsValid() || !construction.IsValid())
+        if (player is null || !inventory.IsValid() || !construction.IsValid() ||
+            craft is { } craftState && !ModularCraftOperations.IsValid(craftState))
             return -1;
         var inventoryLength = inventory.EncodedBytes;
         var constructionLength = ConstructionCheckpoint.Measure(construction);
@@ -102,12 +151,28 @@ internal static class InventoryCheckpoint
             return -1;
         var inventoryEnd = HeaderBytes + inventoryLength;
         var constructionEnd = inventoryEnd + constructionLength;
-        Span<byte> other = stackalloc byte[EnvironmentWithLandingBytes];
-        var otherLength = ProceduralLanding.Write(landing, player, terrainRevision, environmentTick, other);
+        Span<byte> other = stackalloc byte[ExtendedOtherHeaderBytes + EnvironmentWithLandingBytes + CraftCheckpoint.Bytes];
+        int otherLength;
+        if (craft is { } savedCraft)
+        {
+            var environmentLength = ProceduralLanding.Write(landing, player, terrainRevision, environmentTick,
+                other[ExtendedOtherHeaderBytes..]);
+            "WYUVOL04"u8.CopyTo(other);
+            WriteUInt16LittleEndian(other[8..], (ushort)environmentLength);
+            WriteUInt16LittleEndian(other[10..], CraftCheckpoint.Bytes);
+            if (CraftCheckpoint.Write(savedCraft, other[(ExtendedOtherHeaderBytes + environmentLength)..]) != CraftCheckpoint.Bytes)
+                return -1;
+            otherLength = ExtendedOtherHeaderBytes + environmentLength + CraftCheckpoint.Bytes;
+        }
+        else
+            otherLength = ProceduralLanding.Write(landing, player, terrainRevision, environmentTick, other);
         var length = constructionEnd + otherLength;
-        if (length > destination.Length || length > VolumeCheckpoint.MaximumGameBytes)
+        if (HeaderBytes + otherLength > OtherBytesLimit || length > destination.Length || length > VolumeCheckpoint.MaximumGameBytes)
             return -1;
-        "WYUGAME1"u8.CopyTo(destination);
+        if (craft.HasValue)
+            "WYUGAME2"u8.CopyTo(destination);
+        else
+            "WYUGAME1"u8.CopyTo(destination);
         WriteUInt16LittleEndian(destination[8..], (ushort)inventoryLength);
         WriteUInt16LittleEndian(destination[10..], (ushort)constructionLength);
         WriteUInt16LittleEndian(destination[12..], (ushort)otherLength);

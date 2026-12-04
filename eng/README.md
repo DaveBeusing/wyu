@@ -1,26 +1,31 @@
 # Groundwork package handover
 
 WYU independently versions its source at `0.1.1` and uses exact NuGet
-references to the ten Groundwork modules. `NuGet.Config` maps `Groundwork.*`
+references to the eleven Groundwork modules. `NuGet.Config` maps `Groundwork.*`
 to a verified local feed and the committed lockfile records the SDK-generated
 package content hashes. NuGet.org supplies the renderer's transitive
-`TerraFX.Interop.Windows` dependency at `10.0.26100.6`.
+`TerraFX.Interop.Windows` dependency at `10.0.26100.6` and the optional
+client solver's `BepuPhysics` and `BepuUtilities` dependencies at `2.4.0`.
+The gameplay library consumes only `Groundwork.Voxels`; solver ownership stays
+in the client. `Confirm-BepuDependencies.ps1` verifies the BEPU archive hashes,
+NuGet signatures and restored assembly bytes before build.
 
 | Groundwork producer | Pinned value |
 | --- | --- |
-| Package version | `0.1.0-dev.47207145122.1` |
-| Master commit | `251b6173084ce2155b9daa782904749657930fc2` |
-| Windows CI run and attempt | [`47207145122.1`](https://github.com/DaveBeusing/Groundwork/actions/runs/47207145122/attempts/1) |
-| Build manifest SHA-256 | `D90EA0A0DFBFC3EEEC4300F238B9617EDF79B284D83E879606435EE981724F8D` |
-| Archive record SHA-256 | `A42E1BC46B13510BB0845E35AF13496D7DBBA0E3DBFA69BE9D29985ECA423573` |
-| License SHA-256 | `A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF` |
+| Package version | `0.1.0-dev.47330351087.1` |
+| Master commit | `dabddbbe35cb520e17c6e99902ad2dabd5c99331` |
+| Windows CI run and attempt | [`47330351087.1`](https://github.com/DaveBeusing/Groundwork/actions/runs/47330351087/attempts/1) |
+| Build manifest SHA-256 | `6A23814DBC5150C7395AC17EADFCA01603FE45D4F0AE184B5966C601A68A5326` |
+| Archive record SHA-256 | `3724569E539C1E01F7AB668E1303EEA49C9968501A1050A79036EDB70BDA6F69` |
+| License SHA-256 | `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7` |
 
-Consumer integration requires the [immutable GitHub release](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47207145122.1-immutable-complete)
-with the original ten CI packages, the build manifest, the archive
+Consumer integration requires the [immutable GitHub release](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47330351087.1-immutable-complete)
+with the original eleven CI packages, the build manifest, the archive
 record, and the Apache-2.0 license. Keep the release available while any
-consumer pins the version.
+consumer pins the version. The archived license preserves the exact bytes of
+the pinned source commit; the installer and CI enforce its digest.
 
-CI pins the exact successful `workflow_dispatch` producer on `master`, checks
+CI pins the exact successful `push` producer on `master`, checks
 immutable release metadata, archive asset hashes and commit, then invokes
 `Test-VerifiedGroundworkConsumer.ps1`. This archive identifies its individual
 assets rather than an expiring producer artifact ZIP. The independently pinned

@@ -31,8 +31,8 @@ try {
     Assert-True ($refs.Count -eq 1 -and
         $refs[0].GetAttribute('Include') -ceq '../WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj') 'Unexpected WYU host project dependency.'
     $packages = @($project.SelectNodes('//PackageReference'))
-    $expectedVersion = '0.1.0-dev.47304555720.1'
-    $expectedIds = @('Core', 'Diagnostics', 'Ecs', 'Jobs', 'Persistence', 'Platform.Windows', 'Rendering', 'Rendering.D3D12', 'Simulation', 'Voxels') |
+    $expectedVersion = '0.1.0-dev.47330351087.1'
+    $expectedIds = @('Core', 'Diagnostics', 'Ecs', 'Jobs', 'Persistence', 'Physics.Bepu', 'Platform.Windows', 'Rendering', 'Rendering.D3D12', 'Simulation', 'Voxels') |
         ForEach-Object { "Groundwork.$_" }
     Assert-True ($packages.Count -eq $expectedIds.Count) 'Unexpected WYU package reference count.'
     $lockPath = 'src/WorldsYetUnseen.Client/packages.lock.json'
@@ -40,7 +40,7 @@ try {
     $lock = Get-Content $lockPath -Raw | ConvertFrom-Json
     $framework = $lock.dependencies.PSObject.Properties | Where-Object { $_.Name -like 'net10.0-windows*' } | Select-Object -First 1
     Assert-True ($null -ne $framework) 'Unexpected lockfile target framework.'
-    Assert-True ($framework.Value.PSObject.Properties.Name.Count -eq ($expectedIds.Count + 2)) 'Unexpected WYU lockfile dependency count.'
+    Assert-True ($framework.Value.PSObject.Properties.Name.Count -eq ($expectedIds.Count + 4)) 'Unexpected WYU lockfile dependency count.'
     $gameplayLock = $framework.Value.PSObject.Properties['worldsyetunseen.gameplay']
     Assert-True ($null -ne $gameplayLock -and $gameplayLock.Value.type -ceq 'Project') 'Missing local gameplay project in the lockfile.'
     foreach ($id in $expectedIds) {
@@ -54,13 +54,18 @@ try {
     $binding = $framework.Value.PSObject.Properties['TerraFX.Interop.Windows']
     Assert-True (($null -ne $binding) -and ($binding.Value.type -ceq 'Transitive') -and
         ($binding.Value.resolved -ceq '10.0.26100.6')) 'Unexpected D3D12 binding in the lockfile.'
+    foreach ($id in 'BepuPhysics','BepuUtilities') {
+        $dependency = $framework.Value.PSObject.Properties[$id]
+        Assert-True (($null -ne $dependency) -and ($dependency.Value.type -ceq 'Transitive') -and
+            ($dependency.Value.resolved -ceq '2.4.0')) "Unexpected BEPU package: $id."
+    }
     [xml] $config = Get-Content 'NuGet.Config' -Raw
     $feed = $config.SelectSingleNode('//packageSources/add[@key="groundwork-validated-local"]')
     Assert-True (($null -ne $feed) -and ($feed.GetAttribute('value') -eq '%GROUNDWORK_NUGET_FEED%')) 'Validated feed environment mapping is missing.'
     $groundworkMapping = $config.SelectSingleNode('//packageSourceMapping/packageSource[@key="groundwork-validated-local"]/package[@pattern="Groundwork.*"]')
     Assert-True ($null -ne $groundworkMapping) 'Groundwork packages must map to the validated local feed.'
     $publicMapping = @($config.SelectNodes('//packageSourceMapping/packageSource[@key="nuget.org"]/package'))
-    $allowedPublicPackages = @('TerraFX.Interop.Windows','Microsoft.NETCore.App.Runtime.win-x64',
+    $allowedPublicPackages = @('BepuPhysics','BepuUtilities','TerraFX.Interop.Windows','Microsoft.NETCore.App.Runtime.win-x64',
         'Microsoft.NETCore.App.Host.win-x64','Microsoft.WindowsDesktop.App.Runtime.win-x64','Microsoft.AspNetCore.App.Runtime.win-x64')
     $mappedPublicPackages = @($publicMapping | ForEach-Object { $_.GetAttribute('pattern') })
     Assert-True ($mappedPublicPackages.Count -eq $allowedPublicPackages.Count -and
@@ -79,6 +84,8 @@ try {
     $buildTarget = if ($BuildOnly) { $clientProject } else { 'WorldsYetUnseen.slnx' }
     Invoke-Native 'dotnet' @('restore', $buildTarget, '--configfile', 'NuGet.Config', '--locked-mode', '--force')
     Assert-True ((Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash -eq $lockHash) 'Locked restore changed the NuGet lockfile.'
+    $packageCache = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget/packages' }
+    & (Join-Path $root 'eng/Confirm-BepuDependencies.ps1') -PackageCacheRoot $packageCache
     Invoke-Native 'dotnet' @('build', $buildTarget, '-c', 'Release', '--no-restore')
     Write-Host 'PASS: WYU structure, exact NuGet pins, locked restore and Release build.' -ForegroundColor Green
     if ($BuildOnly) { return }

@@ -1,0 +1,70 @@
+{
+  "schema": "wyu.modular-craft.installed-qualification.v1",
+  "status": "PASSED",
+  "wyuCommit": "f40e50ba76cfaa7374b0075b946768efd6092629",
+  "startedUtc": "2026-12-04T12:55:09.7702792Z",
+  "completedUtc": "2026-12-04T12:55:24.5973967Z",
+  "performanceExitCode": 0,
+  "processor": "Intel(R) Core(TM) Ultra 9 285HX",
+  "architecture": "X64",
+  "runtime": ".NET 10.0.14",
+  "native": {
+    "status": "PASSED",
+    "attempts": 240,
+    "accepted": 230,
+    "paused": 10,
+    "energyMilliJoules": 988000,
+    "finalStatus": "Ready",
+    "warnings": 0,
+    "errors": 0,
+    "corruption": 0,
+    "liveChildObjects": 0,
+    "retainedSessionQueue": false,
+    "adapter": "Microsoft Basic Render Driver",
+    "driver": "10.0.26100.9711",
+    "debugLayer": true,
+    "DRED": true,
+    "nativeCloseAndCoreRelease": "PASSED",
+    "log": "installed-native.log",
+    "exitCode": 0
+  },
+  "exclusiveHost": {
+    "status": "PASSED",
+    "coordinatedWith": [
+      "R09 reference qualification",
+      "WP16 runtime performance"
+    ],
+    "profilerSession219": "confirmed stopped before handover",
+    "returnedAfterProcessExit": true,
+    "laterWork": "file inspection, review, Git and remote CI only"
+  },
+  "harnessAttempts": [
+    {
+      "status": "FAILED",
+      "reason": "Hidden window was absent from Process.MainWindowHandle; native close failed after 230 accepted steps",
+      "log": "excluded-hidden-native.log",
+      "error": "excluded-hidden-native.err"
+    },
+    {
+      "status": "EXCLUDED",
+      "reason": "PowerShell GUI invocation did not wait or capture exit code; report retained, not used for acceptance or selected by timing",
+      "report": "excluded-uncaptured-performance.json",
+      "samples": "excluded-uncaptured-samples.csv.gz"
+    },
+    {
+      "status": "PASSED",
+      "reason": "Explicit Start-Process, bounded WaitForExit and captured exit code 0",
+      "report": "performance.json",
+      "samples": "craft-samples.csv.gz"
+    }
+  ],
+  "limits": [
+    "Elapsed host-attempt latency, not summed CPU execution time; includes scheduling/wait, pauses, holds, terrain and checkpoint events.",
+    "Measured loops do not export per-attempt accepted/held/rejected outcomes.",
+    "Worker GC allocations cover read/solve/copy only, excluding startup/disposal and completion. Caller allocations are measured separately; neither is total process allocation.",
+    "Process high-water includes verification replays, measurement, runtime/JIT, terrain, arrays, checkpoint IO and raw sample output before JSON serialization; not incremental physics memory.",
+    "Presentation rebase is verified in the two initial traces, not included in the five measured repetition loops.",
+    "WARP native functional qualification and prototype observations only; no GPU performance, production activation or new approved time/memory budget."
+  ],
+  "limitationsAboveNominalCadence": "The 53.1557 ms maximum at input tick 5000 includes synchronous full-checkpoint recreation and exceeds the nominal 16.667 ms step interval; this prototype result is not an uninterrupted real-time guarantee."
+}

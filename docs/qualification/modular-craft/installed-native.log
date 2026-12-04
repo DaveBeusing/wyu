@@ -1,0 +1,8 @@
+CRAFT ROUTE PASS attempts=240 accepted=230 tick=230 energy=988000 status=Ready scans=38822 sweeps=1
+D3D12 presented WP11 exploration frame 241 at 944x501; native close requested.
+D3D12 adapter: Microsoft Basic Render Driver (1414:008C), driver 10.0.26100.9711; software=True.
+D3D12 debug layer=True; DRED=True.
+D3D12 live-object report: warnings=0, errors=0, corruption=0, discarded=0, HRESULT=0x00000000, live child objects=0, retained session queue=False.
+D3D12 retention contract: requested=Legacy; phase=SessionEnded; session=6c9774c9-22d6-4cf9-8e0b-87a2c28936e3.
+D3D12 renderer stopped; native window closed; Core resources released.
+PASS: WYU WP11 exploration, rebase and native shutdown.
