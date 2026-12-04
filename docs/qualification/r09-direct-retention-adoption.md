@@ -59,7 +59,7 @@ The v12 runner retains seed 42, reference recipe, route, trace endpoints, fixtur
 
 The 480 measured classification rows contain candidate 640 proof / 4,520 full-scan bricks and control 0 proof / 5,160 full-scan bricks. Both arms have 5,160 fresh and 3,840 surface-free bricks. FirstEdit/private always takes full-scan fallback. Surface-free counts are identical and do not establish additional mesh skips. [Classification](r09-direct-retention-2026-12-04/classification-counts.csv) and [reuse counts](r09-direct-retention-2026-12-04/inventory-reuse-counts.csv) keep proof, sampling, surface-free and existing reuse separate.
 
-Far-Horizon Movement `prebuild-worker-bricks` CPU milliseconds are shown below as p50 / p95 / p99. Each row has only five measured observations per arm; nearest-rank p95 and p99 are the observed maximum.
+Far-Horizon Movement `prebuild-worker-bricks` QPC elapsed milliseconds around CPU work are shown below as p50 / p95 / p99. These intervals include scheduling/preemption effects; queue wait is reported separately. Each row has only five measured observations per arm; nearest-rank p95 and p99 are the observed maximum.
 
 | Pair/cohort | Control | Candidate |
 | --- | --- | --- |
