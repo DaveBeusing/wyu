@@ -1,0 +1,14 @@
+[
+  {
+    "file": "volume.a",
+    "sha256": "4b75d588e61d295f9c8fbf5e89d7ea0362cb5d4404b4881db023feae8ca2c372",
+    "bodyTick": 3284,
+    "energyMilliJoules": 1000000
+  },
+  {
+    "file": "volume.b",
+    "sha256": "e632bf6e5c8381e04c4166dc402ba77f13870a29a59f9357b101ff62aa0c030c",
+    "bodyTick": 4653,
+    "energyMilliJoules": 999700
+  }
+]

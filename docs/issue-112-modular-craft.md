@@ -16,10 +16,20 @@ WorldsYetUnseen.Client.exe --modular-test-craft [save-directory [warp|hardware]]
 ```
 
 The default pilot root is `%LOCALAPPDATA%/WorldsYetUnseen/ModularCraftPilot`.
-Use a separate directory for experiments. The route opens the Free Test World
-selector; create a world or Continue a supported pilot checkpoint. The player
-stays parked while the craft is controlled. Mouse look remains available.
-Continue through this opt-in route to resume craft control.
+Interactive slots live in `<save-directory>/v2`, with settings in the sibling
+`<save-directory>/settings`. Use a separate directory for experiments. The
+**Modular craft worlds** selector offers **New Test World / Far Horizon** and
+Continue. Cave profiles are unsupported in this pilot; selecting one reports
+the limitation and preserves its slot. The player stays parked while the craft
+is controlled. The initial footprint is centered on the verified support under
+the player; mouse look remains available. Continue through this opt-in route
+to resume craft control. Fast key taps and held controls both request actuation.
+
+The verified consumer's `-ModularCraftInstaller` option builds a separate
+**WYU Modular Craft Prototype (Unqualified)** installation identity. It requires
+the installer compiler and output-directory arguments from the
+[verified consumer workflow](build-bootstrap.md). It does not activate the
+prototype in the ordinary alpha or Twilight shortcuts.
 
 | Input | Action in the pilot |
 | --- | --- |
@@ -93,8 +103,58 @@ an isolated directory marked with `wyu-volume-smoke.fixture`. It checks 230
 accepted active steps and ten paused steps in a 240-attempt script. This
 scripted check does not replace manual controls, save/Continue or visual review.
 
-**Final qualification pending:** the final verified Groundwork master package
-following the solver angular-admission correction in Groundwork PR #286, its
-immutable archive, and final replay, installed-route and review evidence must
-be recorded before this prototype is accepted. Earlier package or native
-results are not automatically transferred to that final build.
+## Recorded verification and remaining evidence
+
+The exact engine package is `0.1.0-dev.47330351087.1`, produced from Groundwork
+master `dabddbbe35cb520e17c6e99902ad2dabd5c99331` after the angular-admission fix
+in [PR #286](https://github.com/DaveBeusing/Groundwork/pull/286).
+[Master CI 47330351087](https://github.com/DaveBeusing/Groundwork/actions/runs/47330351087)
+passed. The [verified immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47330351087.1-immutable-complete)
+has build-manifest SHA-256
+`6A23814DBC5150C7395AC17EADFCA01603FE45D4F0AE184B5966C601A68A5326`.
+
+On functional WYU commit `6c0599a25cb7f3383fce5d39354bbaf15d6c477c`, both
+10,000-input-tick traces produced SHA-256
+`0E0FE77831B03F6EA9F134F9EA5DBBB9383C8591D2EDFD128F6E4D0205CFD7A9`.
+Each accepted 9,850 steps, paused 100, held 40 and rejected ten actual Core root
+publications. The uninterrupted trace exercised 98 real terrain-view rebases;
+the second restored a full `VolumeCheckpoint` containing `WYUGAME2` into a fresh
+host at input tick 5,000. Both ended with 751,400 mJ and an accepted debit of
+248,600 mJ. The observed maxima were four contacts, 2,032 scanned triangles,
+one terrain sweep and 1,966,080 retained pool bytes, below the configured
+16 MiB retention ceiling. These are scenario observations, not peak guarantees.
+
+Local interactive checks observed a W tap debit 100 mJ, a Q tap debit 200 mJ,
+free coasting and pause/resume. Save/Continue restored body tick 3,284 and
+subsequently advanced to 3,308. F10 saved body tick 4,653 with 999,700 mJ.
+These checks cover the source-build route; they do not establish installed
+payload qualification. Packaging commit `f40e50ba76cfaa7374b0075b946768efd6092629`
+adds the isolated installer route.
+
+[Recorded evidence](qualification/modular-craft/checks.json) includes the
+[replay report](qualification/modular-craft/replay.json),
+[manual-control screenshot](qualification/modular-craft/manual-debit.png),
+[manual save receipt](qualification/modular-craft/manual-save.json) and
+[installer manifest](qualification/modular-craft/installer-manifest.json).
+Independent code and separate security reviews passed source `f40e50b`;
+UI/UX review used source, the screenshot and recorded coordinator interactions,
+without claiming direct reviewer interaction or other viewport/DPI coverage.
+[WYU CI 47333999067](https://github.com/DaveBeusing/wyu/actions/runs/47333999067)
+passed the tested merge `bddfe2b` of that source against `6064e839`, including
+both matching replay hashes. All 24 gameplay tests and 43 provenance cases pass.
+
+The isolated installer was built with reviewed Inno Setup 6.7.3 and installed
+as a separate current-user prototype. All 214 installed payload files match
+its manifest. Installer SHA-256:
+`912465D88CF9FD046DA1DF0FEFF6EBE62B4701B0A48AB094A912A57B615FDFD8`.
+The ordinary Alpha installation was not replaced. A preliminary build exhausted
+D: during compression; the successful final build and installation use C:.
+
+**BLOCKED:** installed native smoke and five measured 10,000-tick repetitions
+await an exclusive host window after a parallel profiler session is confirmed
+stopped. Neither has been executed on the installed payload. No CPU quantiles,
+measured allocation totals or performance acceptance are claimed. The prepared
+smoke requires all 230 unpaused steps to succeed; the full replay command above
+produces the measurement JSON and hashed raw samples. PR #139 remains draft and
+issue #112 remains open until these checks cover the delivered state. No
+production activation or new binding performance budget is implied.

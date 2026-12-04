@@ -25,6 +25,9 @@ saved position.
 
 The [opt-in modular craft pilot](issue-112-modular-craft.md) saves its canonical
 body state and remaining charge alongside inventory and static construction.
+Interactive pilot slots live in `<save-directory>/v2`; settings use its sibling
+`<save-directory>/settings`. Cave-profile slots remain preserved when the pilot
+rejects them as unsupported.
 Checkpoints containing a craft use `WYUGAME2`; its `WYUVOL04` game-state wrapper
 contains the existing `WYUVOL03` environment record and a fixed 152-byte,
 versioned `WYUCRAFT` record. Solver handles, caches and contacts are rebuilt.

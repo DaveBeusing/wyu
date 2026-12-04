@@ -1,0 +1,59 @@
+{
+  "schema": "wyu.modular-craft.acceptance.v1",
+  "status": "BLOCKED",
+  "sourceCommit": "f40e50ba76cfaa7374b0075b946768efd6092629",
+  "baseCommit": "6064e839b3ff8a9b09c3074f8e5905d6df7d573f",
+  "groundwork": {
+    "version": "0.1.0-dev.47330351087.1",
+    "sourceCommit": "dabddbbe35cb520e17c6e99902ad2dabd5c99331",
+    "masterCi": "https://github.com/DaveBeusing/Groundwork/actions/runs/47330351087",
+    "masterCiStatus": "PASSED",
+    "manifestSha256": "6A23814DBC5150C7395AC17EADFCA01603FE45D4F0AE184B5966C601A68A5326",
+    "archiveRecordSha256": "3724569E539C1E01F7AB668E1303EEA49C9968501A1050A79036EDB70BDA6F69",
+    "archive": "https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47330351087.1-immutable-complete",
+    "immutableAssetsVerified": 14,
+    "packageHashesVerified": 11,
+    "negativeIntegrityCases": 8
+  },
+  "verification": {
+    "gameplayTests": {
+      "passed": 24,
+      "failed": 0
+    },
+    "provenanceCases": 43,
+    "lockedRestores": "solution, win-x64 installer, Orbit probe; SDK 10.0.403; NuGet audit; BEPU archive/signature/expanded DLL verification",
+    "build": "Release; zero warnings/errors; headless and fault smokes passed",
+    "ci": {
+      "url": "https://github.com/DaveBeusing/wyu/actions/runs/47333999067",
+      "status": "PASSED",
+      "head": "f40e50ba76cfaa7374b0075b946768efd6092629",
+      "testedMerge": "bddfe2b442a8a12cf3fac7da795775e1a2b278fa"
+    }
+  },
+  "reviews": {
+    "code": "PASSED; independent read-only review of source and packaging commits",
+    "security": "PASSED; separate independent read-only review; stale installer hash corrected and reviewed",
+    "ui": "PASSED within one screenshot at the current desktop size; no DPI/accessibility qualification",
+    "ux": "PASSED within source, screenshot and recorded coordinator interactions; reviewer did not perform direct interaction"
+  },
+  "installedPayload": {
+    "status": "PASSED",
+    "installerSha256": "912465D88CF9FD046DA1DF0FEFF6EBE62B4701B0A48AB094A912A57B615FDFD8",
+    "manifestSha256": "0CED31DAD3FFAD64BFA0E755D11C08D45D01BB636B2B4CB48A96CC4B4DD33A75",
+    "verifiedFiles": 214,
+    "isolatedAppId": "BFB6C278-3FA5-493D-97C4-802DBBF3E24A",
+    "privileges": "current user; unique temporary directory; no shortcuts; existing Alpha/R09/cooker identities untouched"
+  },
+  "remaining": {
+    "installedNativeSmoke": "BLOCKED: shared host profiler session has not been confirmed stopped; not executed",
+    "performance": "BLOCKED: same host prerequisite; no p50/p95/p99 or measured allocation claim",
+    "acceptance": "BLOCKED; draft PR; issue remains open; no production qualification or activation"
+  },
+  "limits": [
+    "one prescribed six-module craft, one serialized owner at 60 Hz",
+    "retained pool admission ceiling is not a hard transient byte quota",
+    "headless slab proof gravity is 1 m/s2; native pilot uses planetary gravity",
+    "manual source-build observations do not replace the installed native smoke",
+    "preliminary installer compression exhausted D:; final installer succeeded on C:; superseded own generated copies removed and failure log retained"
+  ]
+}

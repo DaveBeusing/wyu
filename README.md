@@ -45,7 +45,8 @@ without arguments. The sidebar includes these session entry points.
 
 For the opt-in manual modular craft pilot, run
 `WorldsYetUnseen.Client.exe --modular-test-craft [save-directory [warp|hardware]]`.
-It uses a separate pilot save root and a prescribed six-module craft.
+It opens the **Modular craft worlds** selector for a Far Horizon test world or
+Continue, using a separate pilot save root and a prescribed six-module craft.
 See [modular craft controls and prototype scope](docs/issue-112-modular-craft.md)
 for controls, persistence and validation commands.
 
