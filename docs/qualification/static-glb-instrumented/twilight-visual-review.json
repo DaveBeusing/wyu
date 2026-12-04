@@ -1,0 +1,69 @@
+{
+  "sourceCommit": "040eb3b125e0d628f5b7f68052abe270200edcb9",
+  "engineCommit": "9111f06c440debbe7faee89854a4aaa824a0129a",
+  "enginePackage": "0.1.0-dev.47223925032.1",
+  "scope": "Native physical-client Twilight sunrise/sunset regression, seed 42, fourteen matched checkpoints; legacy versus cooked in one exact installed candidate.",
+  "method": "Independent read-only analysis of all 28 original BMPs and all 28 JSON sidecars. Decoded dimensions and RGB/alpha differences were computed directly from validated uncompressed 32bpp BMP payloads. Inspected both contact sheets (all 14pairs) and full 1920x1080 cooked sunrise 144/sunset 000 views. AllPNG conversions were lossless System.Drawing conversions; originals unchanged. No application interaction or GPU workloads launched.",
+  "scopedVisualRegressionStatus": "PASSED",
+  "statistics": {
+    "pairCount": 14,
+    "byteIdenticalImagePairs": 14,
+    "metadataByteAndSemanticEqualPairs": 14,
+    "renderAndPhysicalCaptureDimensions": [
+      1920,
+      1080
+    ],
+    "maximumMeanAbsoluteRgb": 0,
+    "maximumAbsoluteChannelDifference": 0,
+    "totalDifferingRgbPixels": 0,
+    "totalDifferingAlphaPixels": 0
+  },
+  "fixedInputsVerified": [
+    "phase",
+    "frame",
+    "Seed",
+    "tick",
+    "fraction",
+    "solarElevation",
+    "eye",
+    "forward",
+    "fov",
+    "profile",
+    "daylight",
+    "weather",
+    "haze",
+    "wp15",
+    "composition",
+    "propInstances",
+    "renderWidth",
+    "renderHeight",
+    "captureWidth",
+    "captureHeight",
+    "captureRegion",
+    "sunDirection"
+  ],
+  "observations": [
+    "Boulder silhouettes and placement, simple cone-tree/grass geometry, textured terrain and the sky/lighting gradients match exactly at every captured checkpoint.",
+    "The sunrise sequence becomes brighter and warmer and sunset becomes darker in both arms identically. Stars, horizon glow and terrain illumination have no introduced screenshot difference.",
+    "Foreground Boulders are visible at substantially larger scale than in the dense benchmark; they retain the same pale flat color in both arms. These screenshots do not demonstrate textured prop PBR material detail.",
+    "No uniquely identifiable Construction block was visible in the inspected Twilight views. Earlier dense parity evidence remains scoped to its 12x8pixel presence."
+  ],
+  "blockingImplementationFindings": [],
+  "limits": [
+    "No image-error tolerance is needed for this comparison because every original BMP byte is identical.",
+    "Identical screenshots prove no regression only at these fourteen checkpoints, seed 42, composition orbit-combined and recorded settings. They do not prove every camera/lighting/material combination, animation smoothness, performance or gameplay behavior.",
+    "No interactive responsiveness, keyboard/focus or accessibility testing was performed; UI/UX behavior is not changed by this diagnostic asset comparison.",
+    "Full WYU67 close-material/Construction and owner aesthetic acceptance remain unverified. Pixel parity is not owner approval."
+  ],
+  "fullWyu67AcceptanceStatus": "BLOCKED: close-material/Construction and owner acceptance not established",
+  "pairStats": "pair-stats.json",
+  "metadataComparison": "metadata-comparison.json",
+  "inspectedContactSheets": [
+    "sunrise-contact.png",
+    "sunset-contact.png"
+  ],
+  "inspectedFullSizeViews": [
+    "cooked-sunrise-144.png",
+    "cooked-sunset-000.png"
+  ]
+}

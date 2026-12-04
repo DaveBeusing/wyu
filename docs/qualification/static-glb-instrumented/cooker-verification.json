@@ -1,0 +1,43 @@
+{
+  "build": {
+    "status": "PASSED",
+    "sdk": "10.0.403",
+    "configuration": "Release",
+    "restoreLockedMode": true,
+    "warnings": 0,
+    "errors": 0
+  },
+  "Test-StaticGlbCooker.py": {
+    "status": "PASSED",
+    "covers": [
+      "deterministic outputs",
+      "texture-only mesh hash stability",
+      "dependency hash isolation",
+      "incremental cache reuse and tamper fallback",
+      "malformed and unsupported input rejection"
+    ]
+  },
+  "Test-StaticGlbFixtures.py": {
+    "status": "PASSED",
+    "covers": [
+      "authentic Boulder LOD0/LOD1",
+      "construction block",
+      "identical clean roots",
+      "exact normalized WORB hashes"
+    ]
+  },
+  "Test-StaticGlbBoulderCompatibility.py": {
+    "status": "PASSED",
+    "twoFreshOutputDirectories": [
+      "roundtrip/first",
+      "roundtrip/second"
+    ],
+    "identicalToCheckedInAssets": true
+  },
+  "head": "bb4b54ab51f7e781d3a506ce249883242454307c",
+  "tree": "946e92b025df1fe0b8ddab9f05288dfa8ea77356",
+  "mergedMaster": "9111f06c440debbe7faee89854a4aaa824a0129a",
+  "mergeTree": "946e92b025df1fe0b8ddab9f05288dfa8ea77356",
+  "gpuWorkloadsRun": false,
+  "trackedFilesChanged": false
+}

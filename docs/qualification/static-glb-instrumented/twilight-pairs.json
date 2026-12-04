@@ -1,0 +1,282 @@
+[
+  {
+    "name": "sunrise-000",
+    "legacySha256": "CDF26D54901EF494F7AB3C47F94ADEF84114084E01568C0BA9431CFD49BD50DF",
+    "cookedSha256": "CDF26D54901EF494F7AB3C47F94ADEF84114084E01568C0BA9431CFD49BD50DF",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunrise-024",
+    "legacySha256": "718AF76BF6E5285E56830F2B84B0F92C9769D636E6EAF39A4F25C496C9C0D131",
+    "cookedSha256": "718AF76BF6E5285E56830F2B84B0F92C9769D636E6EAF39A4F25C496C9C0D131",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunrise-048",
+    "legacySha256": "F3A98D4B451973E4CF2910813BF4DCF2A5861750361084BA2EA0D922ACD62A24",
+    "cookedSha256": "F3A98D4B451973E4CF2910813BF4DCF2A5861750361084BA2EA0D922ACD62A24",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunrise-072",
+    "legacySha256": "C57541339CC84C77C3ADA2B452E99C13EBB153CFF8F81764FBC795955262BBB9",
+    "cookedSha256": "C57541339CC84C77C3ADA2B452E99C13EBB153CFF8F81764FBC795955262BBB9",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunrise-096",
+    "legacySha256": "DA2909E3A17A3E0806C40B2542DE4BEAC78773317B414551BCCE5A8ECD8011EF",
+    "cookedSha256": "DA2909E3A17A3E0806C40B2542DE4BEAC78773317B414551BCCE5A8ECD8011EF",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunrise-120",
+    "legacySha256": "F3E2B21685923488DAF3ABF96FA458BD28159924DE8ACB162E2613B8A28A11B9",
+    "cookedSha256": "F3E2B21685923488DAF3ABF96FA458BD28159924DE8ACB162E2613B8A28A11B9",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunrise-144",
+    "legacySha256": "F760E42D6C919511DADF1A2C47688293B0D77602F6485A1D9308009195CC9372",
+    "cookedSha256": "F760E42D6C919511DADF1A2C47688293B0D77602F6485A1D9308009195CC9372",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunset-000",
+    "legacySha256": "5BE55C02A3561B9579E5E44B8B2AF0D12FB6B36ED820A9BF3EC109D7450931E1",
+    "cookedSha256": "5BE55C02A3561B9579E5E44B8B2AF0D12FB6B36ED820A9BF3EC109D7450931E1",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunset-024",
+    "legacySha256": "37D1AE59231F641A196069DADD9924FCEF7C59FD5ED3226EEA9B2CD006F8C591",
+    "cookedSha256": "37D1AE59231F641A196069DADD9924FCEF7C59FD5ED3226EEA9B2CD006F8C591",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunset-048",
+    "legacySha256": "779FB6AB635C7AE280F0A272B3F925246597F3A241848DB871F9E6D91A64FE2B",
+    "cookedSha256": "779FB6AB635C7AE280F0A272B3F925246597F3A241848DB871F9E6D91A64FE2B",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunset-072",
+    "legacySha256": "3C24540352FDBFADB946724E70B0B02516D13BF88B725D68776A6EB1272EF639",
+    "cookedSha256": "3C24540352FDBFADB946724E70B0B02516D13BF88B725D68776A6EB1272EF639",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunset-096",
+    "legacySha256": "DB7259EBF61ECD5D81E5218C0552C01426525DA9F2B96E8D0250A29F7704D24A",
+    "cookedSha256": "DB7259EBF61ECD5D81E5218C0552C01426525DA9F2B96E8D0250A29F7704D24A",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunset-120",
+    "legacySha256": "3A9E3089123F062B278BD30A54E553E8FD2A522B1E383D00E72C5C1F86194B80",
+    "cookedSha256": "3A9E3089123F062B278BD30A54E553E8FD2A522B1E383D00E72C5C1F86194B80",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  },
+  {
+    "name": "sunset-144",
+    "legacySha256": "80859ABF50850A1A544B5F6274529AB1FC1B054D78BC94DD7EF2A78645AEE198",
+    "cookedSha256": "80859ABF50850A1A544B5F6274529AB1FC1B054D78BC94DD7EF2A78645AEE198",
+    "stats": {
+      "width": 1920,
+      "height": 1080,
+      "meanAbsoluteRgb": 0.0,
+      "maxAbsoluteChannel": 0,
+      "differingRgbPixels": 0,
+      "differingAlphaPixels": 0,
+      "differingPixelFraction": 0.0,
+      "diffBoundsStorageRows": {
+        "minimumX": 1920,
+        "minimumY": 1080,
+        "maximumX": -1,
+        "maximumY": -1
+      }
+    }
+  }
+]

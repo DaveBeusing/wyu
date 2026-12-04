@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "rendererAppSource": "77e0962bad77a5ce3d6991373d78a4a44a399e9b",
+  "lifecycleAndNativeRegressionAppSource": "040eb3b125e0d628f5b7f68052abe270200edcb9",
+  "headlessAppSource": "7cace6a2d5d84ca8b96831413e43792f3bed4751",
+  "engineSource": "9111f06c440debbe7faee89854a4aaa824a0129a",
+  "engineVersion": "0.1.0-dev.47223925032.1",
+  "files": [
+    {
+      "path": "cooked-byte-comparison.json",
+      "sizeBytes": 1911,
+      "sha256": "b1b1b1851bbcbacf76023b869a71c58f0261eae08ce43c60690b459e7e29d9fc"
+    },
+    {
+      "path": "cooked-sunrise-144.png",
+      "sizeBytes": 1193646,
+      "sha256": "53df8ce8ebd5a0e9c16c252142b2d0da51ba8c2f87e564e4c0d1eb154a71aa39"
+    },
+    {
+      "path": "cooked-sunset-000.png",
+      "sizeBytes": 1126135,
+      "sha256": "7869872941d52964ed04dd2b05233e4fbd835cb0b2925f9bf27ec33d7e67d81e"
+    },
+    {
+      "path": "cooker-verification.json",
+      "sizeBytes": 1213,
+      "sha256": "d57dd3f9cefbd0a7a3d16fbbf7e4a5a8ac4eb60934a2931a5d1a060984cbc372"
+    },
+    {
+      "path": "headless-regressions.json",
+      "sizeBytes": 7446,
+      "sha256": "b91c75553154c4ed71b74769066ebd95349acb04524e93cbae2c8dc904ba41b1"
+    },
+    {
+      "path": "native-regressions.json",
+      "sizeBytes": 52583,
+      "sha256": "a43a7bad212dd86dcc9bbb9ff7cd1c990935af5e4f36c83e046573be8b4afe41"
+    },
+    {
+      "path": "producer-placement.json",
+      "sizeBytes": 83919,
+      "sha256": "9bfde4dbee499e2dc1a898f2627fe116d9745984d5ec8f84bddf3b52599dee56"
+    },
+    {
+      "path": "producer-placement.md",
+      "sizeBytes": 3469,
+      "sha256": "d0e581b8e48dba9badc82590a57d766e0dddcd3a5a4e8290405203d1539d8fc4"
+    },
+    {
+      "path": "renderer-rollup.json",
+      "sizeBytes": 795043,
+      "sha256": "fcb4a9fbed6bc72a87d3b9b588c12c25ca073b8c0e691d4107cf936d66f12e4b"
+    },
+    {
+      "path": "renderer-rollup.md",
+      "sizeBytes": 1957,
+      "sha256": "796f0290a1e4d0288e2803de19e3abb4b3097db43172477e6c53175286b1492d"
+    },
+    {
+      "path": "reviews.json",
+      "sizeBytes": 1266,
+      "sha256": "bf5c6dee83bb8a82469ef8abd5e49e1d47cdf941f8b6dbf4555ec212eb2504e0"
+    },
+    {
+      "path": "sunrise-contact.png",
+      "sizeBytes": 780673,
+      "sha256": "7dec081f50f0dde18f4fe1bf330b3e582516770f2ee1074c0ad7dd1c3fd72324"
+    },
+    {
+      "path": "sunset-contact.png",
+      "sizeBytes": 716881,
+      "sha256": "566fb7a8ad3b8dc52520226f11d8399029ddd8ae42eb4b5081fe1ff36d1b83c9"
+    },
+    {
+      "path": "twilight-metadata.json",
+      "sizeBytes": 17192,
+      "sha256": "91cd812d1788cc4638c099ccf89cc162df893623fb6f888e20bf09a591f716c9"
+    },
+    {
+      "path": "twilight-pairs.json",
+      "sizeBytes": 8370,
+      "sha256": "2ee9e8bc719cd69a6168029f20cbab6925df1eac6557c1fa0153abf86bdae966"
+    },
+    {
+      "path": "twilight-visual-review.json",
+      "sizeBytes": 3500,
+      "sha256": "f696ec79b3b07ad74cc94d687da92a885a4629484ed9b954a11634db3b55b6cb"
+    }
+  ]
+}

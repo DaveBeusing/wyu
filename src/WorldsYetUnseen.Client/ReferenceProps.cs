@@ -8,7 +8,7 @@ using static WorldsYetUnseen.Client.FlightVector;
 namespace WorldsYetUnseen.Client;
 
 /// <summary>Versioned Far Horizon placement in a planet-centred lattice.</summary>
-internal sealed class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false)
+internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false)
 {
     private const uint Recipe = 1;
     private const int CellSize = 8;
@@ -67,6 +67,7 @@ internal sealed class ReferenceProps(ReferencePlanet planet, bool orbitBoulder =
         if (_stream is not { } stream)
             return;
 
+        QualificationReset();
         Supersede();
         var cells = Coverage(position);
         var overlap = _previous.TerrainRevision == publication.TerrainRevision && _previous.View.RendererEpoch == publication.View.RendererEpoch;
@@ -135,13 +136,35 @@ internal sealed class ReferenceProps(ReferencePlanet planet, bool orbitBoulder =
             return;
 
         var cancel = CancellationTokenSource.CreateLinkedTokenSource(work.Token);
+        var timing = BeginPlacementTiming(requests, work.Gate is not null);
         var result = Task.Run(async () =>
         {
-            if (work.Gate is { } gate)
-                await gate.WaitAsync(cancel.Token).ConfigureAwait(false);
-            return Sample(work.Terrain, work.Publication, requests, cancel.Token);
+            timing?.WorkerStarted();
+            try
+            {
+                if (work.Gate is { } gate)
+                {
+                    timing?.GateStarted();
+                    try { await gate.WaitAsync(cancel.Token).ConfigureAwait(false); }
+                    finally { timing?.GateFinished(); }
+                }
+                timing?.SampleStarted();
+                try { return Sample(work.Terrain, work.Publication, requests, cancel.Token); }
+                finally { timing?.SampleFinished(); }
+            }
+            catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+            {
+                timing?.SetOutcome("Cancelled");
+                throw;
+            }
+            catch
+            {
+                timing?.SetOutcome("Failed");
+                throw;
+            }
+            finally { timing?.WorkerFinished(); }
         }, cancel.Token);
-        _running = new(work, requests, cancel, result);
+        _running = new(work, requests, cancel, result, timing);
     }
 
     private void Finish(PlacementRun run)
@@ -158,6 +181,7 @@ internal sealed class ReferenceProps(ReferencePlanet planet, bool orbitBoulder =
                 if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), cell.Placements)
                     != PropCellResult.Accepted || cell.Placements.Length == 0)
                     continue;
+                QualificationRecord(cell);
                 _supports[cell.Request.Cell] = cell.Supports;
                 if (_observedBoulders is { } observed)
                     foreach (var placement in cell.Placements)
@@ -178,6 +202,9 @@ internal sealed class ReferenceProps(ReferencePlanet planet, bool orbitBoulder =
         }
         finally
         {
+            // A cancelled Task.Run may never execute its delegate. Preserve missing
+            // intervals rather than reporting zero worker or sampling durations.
+            run.Timing?.FinishUnstarted(run.Result.IsCanceled ? "Cancelled" : "Failed");
             foreach (var request in run.Requests)
                 run.Work.Stream.CompleteWorker(request);
             run.Cancel.Dispose();
@@ -227,7 +254,7 @@ internal sealed class ReferenceProps(ReferencePlanet planet, bool orbitBoulder =
     private sealed record PlacementWork(VolumeStreamingCoordinator Terrain, D3D12PropCells Stream,
         VolumePublicationInfo Publication, List<PropCellKey> Cells, Task? Gate, CancellationToken Token);
     private sealed record PlacementRun(PlacementWork Work, List<PropCellRequest> Requests,
-        CancellationTokenSource Cancel, Task<List<Cell>> Result);
+        CancellationTokenSource Cancel, Task<List<Cell>> Result, PlacementTiming? Timing);
     private static List<PropCellKey> Coverage(PlanetVector position)
     {
         // Face coordinates are half-open. A chart owns a candidate only when its signed dominant axis matches.

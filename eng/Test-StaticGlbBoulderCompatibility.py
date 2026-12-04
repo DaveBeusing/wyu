@@ -29,6 +29,7 @@ def write_fixture(source, destination, triangle_limit):
             struct.pack_into("<I", normalized, offset, 0)
     payload = bytes(normalized[16:])
     topology_offset = 12 * vertices
+    positions = [struct.unpack_from("<3f", normalized, 16 + 12 * vertex) for vertex in range(vertices)]
     document = {
         "asset": {"version": "2.0"},
         "scene": 0,
@@ -41,11 +42,13 @@ def write_fixture(source, destination, triangle_limit):
             {"buffer": 0, "byteOffset": topology_offset, "byteLength": 4 * indices},
         ],
         "accessors": [
-            {"bufferView": 0, "componentType": 5126, "count": vertices, "type": "VEC3"},
+            {"bufferView": 0, "componentType": 5126, "count": vertices, "type": "VEC3",
+             "min": [min(position[axis] for position in positions) for axis in range(3)],
+             "max": [max(position[axis] for position in positions) for axis in range(3)]},
             {"bufferView": 1, "componentType": 5125, "count": indices, "type": "SCALAR"},
         ],
     }
-    encoded = json.dumps(document, separators=(",", ":")).encode()
+    encoded = json.dumps(document, separators=(",", ":"), allow_nan=False).encode("utf-8")
     encoded += b" " * (-len(encoded) % 4)
     header = struct.pack("<4sII", b"glTF", 2, 28 + len(encoded) + len(payload))
     destination.write_bytes(header + struct.pack("<I4s", len(encoded), b"JSON") + encoded
@@ -62,6 +65,10 @@ def round_trip(cooker, source, work, artifact, identity, license_expression, tri
         cooked = root / artifact
         subprocess.run([str(cooker), str(fixture), str(cooked), identity, license_expression], check=True)
         cut = json.loads((cooked / "manifest.json").read_text(encoding="utf-8"))
+        if cut.get("parser") != {"name": "SharpGLTF.Core", "version": "1.0.7"}:
+            raise ValueError(f"Unexpected reviewed parser identity for {artifact}")
+        if cut.get("dependencyGraphVersion") != 1 or cut["source"]["sha256"] != sha256(fixture.read_bytes()):
+            raise ValueError(f"Incorrect source or dependency graph provenance for {artifact}")
         geometry = cut["primitives"][0]["geometry"]
         filename = geometry["file"]
         digest = sha256(expected)
@@ -77,7 +84,7 @@ def round_trip(cooker, source, work, artifact, identity, license_expression, tri
     if runs[0] != runs[1]:
         raise ValueError(f"Cooked outputs differ between directories on {artifact}")
     return {"triangles": triangles, "sourceSha256": sha256(source.read_bytes()),
-            "normalizedWorbSha256": sha256(expected), "outputs": runs[0]}
+            "normalizedWorbSha256": sha256(expected), "glbSha256": sha256(fixture.read_bytes()), "outputs": runs[0]}
 
 
 def construction_fixture(work):
@@ -115,7 +122,11 @@ def verify(cooker, asset_root, work, embed):
         for source, name in (("lod0", "BoulderLod0"), ("lod1", "BoulderLod1"),
                              ("construction-block", "ConstructionBlock")):
             shutil.copytree(work / "first" / source, embed / name)
-    print(json.dumps({"boulderWorbCompatibility": results, "constructionBlockFixture": block}, indent=2))
+    cooker_files = {path.name: sha256(path.read_bytes()) for path in sorted(cooker.parent.iterdir())
+                    if path.is_file() and path.suffix in (".exe", ".dll", ".json")}
+    print(json.dumps({"cookerExecutableSha256": sha256(cooker.read_bytes()), "cookerFiles": cooker_files,
+                      "parser": {"name": "SharpGLTF.Core", "version": "1.0.7"},
+                      "boulderWorbCompatibility": results, "constructionBlockFixture": block}, indent=2))
 
 
 def main():

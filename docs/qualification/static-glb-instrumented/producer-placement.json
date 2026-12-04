@@ -1,0 +1,2585 @@
+{
+  "schemaVersion": 1,
+  "functionalStatus": "PASSED",
+  "timingDataStatus": "PASSED",
+  "technicalStatus": "CHANGES REQUIRED",
+  "identity": {
+    "wyuCommit": "040eb3b125e0d628f5b7f68052abe270200edcb9",
+    "groundworkCommit": "9111f06c440debbe7faee89854a4aaa824a0129a",
+    "groundworkVersion": "0.1.0-dev.47223925032.1",
+    "installerSha256": "BDA25D74533EE96E7473CA7D2B7783FC34FA14AC72C45E0CAF65B9697FBF289A",
+    "installerManifestSha256": "ffea77a192e078174df8b6a3cbb3d00c122d03d8ab9cc88a134f055198c22a21",
+    "resultsSha256": "7bb5e1bb45eddbcdf64cdb8cb526ac1ff82a3715df6fe4636992d11c6d459edc",
+    "runnerSha256": "64b9365968135bd93322a1b493696d9ae98e7d940ce1757400d9ce8f3de0648f"
+  },
+  "scope": "Eight real ReferenceProps lifecycle processes; request-batch intervals in microseconds, nearest-rank percentiles. Task queue begins after admission; waiting before admission is not covered. Deliberate gate await is separate. Sample elapsed includes worker preemption, not thread CPU time. Missing intervals remain null; ungated jobs have no gate interval. Request counts are sums across jobs, not distinct prop instance counts.",
+  "separateEvidence": "90-run renderer performance campaign uses app 77e0962, same exact engine package; its applicability and release gates are assessed separately, not replaced by this lifecycle timing data.",
+  "processes": [
+    {
+      "seed": 42,
+      "arm": "legacy",
+      "stage": "create",
+      "sourceLog": "seed-42-legacy-create.log",
+      "sourceLogSha256": "aec9e7f93f87e508cdb4cb6f644f9fbed00872dc9cc021ca17a3d738571aeb57",
+      "frequency": 10000000,
+      "captureStatus": "AVAILABLE",
+      "sampleLimitPerProcess": 2048,
+      "omittedJobs": 0,
+      "functionalStatus": "PASSED",
+      "nativeGateStatus": "CHANGES REQUIRED",
+      "nativeGateFailures": [
+        "Process exitCode=1",
+        "Native zero-warning gate failed"
+      ],
+      "exitCode": 1,
+      "nativeWarningCounts": [
+        9
+      ],
+      "placementDigest": "e66d1a3bc6b2c07c150268d63df952c705be8efd20a919e7fd65d35b4b8ec89e",
+      "initialInstances": 1008,
+      "lifecycle": {
+        "actualSave": true,
+        "actualContinueCompared": false,
+        "disjointCoverageUnloadReloadAssertedByRoute": true,
+        "supportProof": {
+          "status": "PASSED",
+          "Id": {
+            "Seed": 42,
+            "Recipe": 1,
+            "Cell": {
+              "X": 0,
+              "Y": 1,
+              "Z": 2
+            },
+            "Ordinal": 6
+          },
+          "support": {
+            "X": 5,
+            "Y": 4104,
+            "Z": 14
+          },
+          "supportBefore": -6,
+          "beforeSequence": 15,
+          "treeInstancesBefore": 40,
+          "firstSequence": 17,
+          "oldRevision": 1,
+          "newRevision": 2,
+          "Instances": 0,
+          "Draws": 0,
+          "saturatedPropCellReservations": 128,
+          "saturatedPropInstanceReservations": 1024,
+          "movementCommits": 12,
+          "terrainRequestsBefore": 64,
+          "terrainRequestsAfter": 64,
+          "actualTerrainBefore": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "actualTerrainAfter": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "qualificationScope": "actual configured ReferenceProps optional capacity; separate dense matrix supplies 52001 instances"
+        }
+      },
+      "jobCount": 7,
+      "requestCount": 797,
+      "outcomes": {
+        "Cancelled": 3,
+        "Completed": 4
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 7,
+          "p50": 45.8,
+          "p95": 636.8,
+          "p99": 636.8,
+          "max": 636.8
+        },
+        "deliberateGateAwait": {
+          "count": 3,
+          "p50": 133982.2,
+          "p95": 274006.4,
+          "p99": 274006.4,
+          "max": 274006.4
+        },
+        "sampleElapsed": {
+          "count": 6,
+          "p50": 428796.2,
+          "p95": 858715.2,
+          "p99": 858715.2,
+          "max": 858715.2
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 1
+      },
+      "gateNotApplicableJobs": 4,
+      "jobs": [
+        {
+          "job": 0,
+          "requestCount": 128,
+          "requestIdentitySha256": "3592d7d89543571a1c343a8ffaf09658ac34399b1a072fac76441ddec7973d04",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174517983881,
+            "WorkerStartQpc": 3174517990249,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174517990903,
+            "SampleEndQpc": 3174522278865,
+            "TerminalQpc": 3174522280016
+          },
+          "microseconds": {
+            "admittedTaskQueue": 636.8,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 428796.2
+          }
+        },
+        {
+          "job": 1,
+          "requestCount": 128,
+          "requestIdentitySha256": "ea72156d3f4f7f2a2c36ce80daf41ad67718b5fef63310f1938d81c6bfc53621",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174522348907,
+            "WorkerStartQpc": 3174522349281,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174522349286,
+            "SampleEndQpc": 3174529102648,
+            "TerminalQpc": 3174529102657
+          },
+          "microseconds": {
+            "admittedTaskQueue": 37.4,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 675336.2
+          }
+        },
+        {
+          "job": 2,
+          "requestCount": 128,
+          "requestIdentitySha256": "98915b100d58c2cc2906b38583986c46f814a437290a5cedfd1e55f9aeba2b14",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174531485667,
+            "WorkerStartQpc": 3174531486144,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174531486150,
+            "SampleEndQpc": 3174533229019,
+            "TerminalQpc": 3174533229099
+          },
+          "microseconds": {
+            "admittedTaskQueue": 47.7,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 174286.9
+          }
+        },
+        {
+          "job": 3,
+          "requestCount": 128,
+          "requestIdentitySha256": "41a8c708de8d30936a37e7f4f6c588d19d26c91f912bba6fc72f62cbb3c68408",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174533314910,
+            "WorkerStartQpc": 3174533315148,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174533315151,
+            "SampleEndQpc": 3174541902303,
+            "TerminalQpc": 3174541902314
+          },
+          "microseconds": {
+            "admittedTaskQueue": 23.8,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 858715.2
+          }
+        },
+        {
+          "job": 4,
+          "requestCount": 128,
+          "requestIdentitySha256": "a273b459d53ced34cd98e7802826915531e0922ac69a9c6a7ff66180639c9734",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174544117571,
+            "WorkerStartQpc": 3174544117925,
+            "GateStartQpc": 3174544119657,
+            "GateEndQpc": 3174545459479,
+            "SampleStartQpc": null,
+            "SampleEndQpc": null,
+            "TerminalQpc": 3174545460450
+          },
+          "microseconds": {
+            "admittedTaskQueue": 35.4,
+            "deliberateGateAwait": 133982.2,
+            "sampleElapsed": null
+          }
+        },
+        {
+          "job": 5,
+          "requestCount": 128,
+          "requestIdentitySha256": "79a57130634ce799f3bef9b212a17fdfd773ff0422540517cbd0977723c7bd53",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174545464252,
+            "WorkerStartQpc": 3174545464710,
+            "GateStartQpc": 3174545464719,
+            "GateEndQpc": 3174548204783,
+            "SampleStartQpc": 3174548204794,
+            "SampleEndQpc": 3174555632559,
+            "TerminalQpc": 3174555632569
+          },
+          "microseconds": {
+            "admittedTaskQueue": 45.8,
+            "deliberateGateAwait": 274006.4,
+            "sampleElapsed": 742776.5
+          }
+        },
+        {
+          "job": 6,
+          "requestCount": 29,
+          "requestIdentitySha256": "cc5272565e9f29c7f759550f3e60a43dfb2f3d4150d85060e3a6b21b9e65d6d1",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174557317015,
+            "WorkerStartQpc": 3174557317487,
+            "GateStartQpc": 3174557317497,
+            "GateEndQpc": 3174557328955,
+            "SampleStartQpc": 3174557328958,
+            "SampleEndQpc": 3174558713637,
+            "TerminalQpc": 3174558713666
+          },
+          "microseconds": {
+            "admittedTaskQueue": 47.2,
+            "deliberateGateAwait": 1145.8,
+            "sampleElapsed": 138467.9
+          }
+        }
+      ]
+    },
+    {
+      "seed": 42,
+      "arm": "legacy",
+      "stage": "continue",
+      "sourceLog": "seed-42-legacy-continue.log",
+      "sourceLogSha256": "cb9e4ee5a7aeb285f30e2c18cba35e6cb4068ea70ef9ce55bef29dacff0a3ead",
+      "frequency": 10000000,
+      "captureStatus": "AVAILABLE",
+      "sampleLimitPerProcess": 2048,
+      "omittedJobs": 0,
+      "functionalStatus": "PASSED",
+      "nativeGateStatus": "CHANGES REQUIRED",
+      "nativeGateFailures": [
+        "Process exitCode=1",
+        "Native zero-warning gate failed"
+      ],
+      "exitCode": 1,
+      "nativeWarningCounts": [
+        9
+      ],
+      "placementDigest": "e66d1a3bc6b2c07c150268d63df952c705be8efd20a919e7fd65d35b4b8ec89e",
+      "initialInstances": 1008,
+      "lifecycle": {
+        "actualSave": true,
+        "actualContinueCompared": true,
+        "disjointCoverageUnloadReloadAssertedByRoute": true,
+        "supportProof": {
+          "status": "PASSED",
+          "Id": {
+            "Seed": 42,
+            "Recipe": 1,
+            "Cell": {
+              "X": 0,
+              "Y": 1,
+              "Z": 2
+            },
+            "Ordinal": 6
+          },
+          "support": {
+            "X": 5,
+            "Y": 4104,
+            "Z": 14
+          },
+          "supportBefore": -6,
+          "beforeSequence": 15,
+          "treeInstancesBefore": 40,
+          "firstSequence": 17,
+          "oldRevision": 1,
+          "newRevision": 2,
+          "Instances": 0,
+          "Draws": 0,
+          "saturatedPropCellReservations": 128,
+          "saturatedPropInstanceReservations": 1024,
+          "movementCommits": 12,
+          "terrainRequestsBefore": 64,
+          "terrainRequestsAfter": 64,
+          "actualTerrainBefore": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "actualTerrainAfter": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "qualificationScope": "actual configured ReferenceProps optional capacity; separate dense matrix supplies 52001 instances"
+        }
+      },
+      "jobCount": 7,
+      "requestCount": 797,
+      "outcomes": {
+        "Cancelled": 3,
+        "Completed": 4
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 7,
+          "p50": 39.1,
+          "p95": 650.2,
+          "p99": 650.2,
+          "max": 650.2
+        },
+        "deliberateGateAwait": {
+          "count": 3,
+          "p50": 111465.7,
+          "p95": 140892.7,
+          "p99": 140892.7,
+          "max": 140892.7
+        },
+        "sampleElapsed": {
+          "count": 6,
+          "p50": 501445.9,
+          "p95": 774339.6,
+          "p99": 774339.6,
+          "max": 774339.6
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 1
+      },
+      "gateNotApplicableJobs": 4,
+      "jobs": [
+        {
+          "job": 0,
+          "requestCount": 128,
+          "requestIdentitySha256": "0c752b4b08d2cf89163902df84a4635a852d46aca557f87c1930a3a251a926b1",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174574807879,
+            "WorkerStartQpc": 3174574814381,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174574814992,
+            "SampleEndQpc": 3174579829451,
+            "TerminalQpc": 3174579831210
+          },
+          "microseconds": {
+            "admittedTaskQueue": 650.2,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 501445.9
+          }
+        },
+        {
+          "job": 1,
+          "requestCount": 128,
+          "requestIdentitySha256": "ea72156d3f4f7f2a2c36ce80daf41ad67718b5fef63310f1938d81c6bfc53621",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174579872273,
+            "WorkerStartQpc": 3174579872699,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174579872702,
+            "SampleEndQpc": 3174587576022,
+            "TerminalQpc": 3174587576031
+          },
+          "microseconds": {
+            "admittedTaskQueue": 42.6,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 770332.0
+          }
+        },
+        {
+          "job": 2,
+          "requestCount": 128,
+          "requestIdentitySha256": "98915b100d58c2cc2906b38583986c46f814a437290a5cedfd1e55f9aeba2b14",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174589757494,
+            "WorkerStartQpc": 3174589757841,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174589757847,
+            "SampleEndQpc": 3174591467141,
+            "TerminalQpc": 3174591467217
+          },
+          "microseconds": {
+            "admittedTaskQueue": 34.7,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 170929.4
+          }
+        },
+        {
+          "job": 3,
+          "requestCount": 128,
+          "requestIdentitySha256": "41a8c708de8d30936a37e7f4f6c588d19d26c91f912bba6fc72f62cbb3c68408",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174591505670,
+            "WorkerStartQpc": 3174591505893,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174591505897,
+            "SampleEndQpc": 3174599249293,
+            "TerminalQpc": 3174599249303
+          },
+          "microseconds": {
+            "admittedTaskQueue": 22.3,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 774339.6
+          }
+        },
+        {
+          "job": 4,
+          "requestCount": 128,
+          "requestIdentitySha256": "a273b459d53ced34cd98e7802826915531e0922ac69a9c6a7ff66180639c9734",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174601560898,
+            "WorkerStartQpc": 3174601561289,
+            "GateStartQpc": 3174601563086,
+            "GateEndQpc": 3174602972013,
+            "SampleStartQpc": null,
+            "SampleEndQpc": null,
+            "TerminalQpc": 3174602972645
+          },
+          "microseconds": {
+            "admittedTaskQueue": 39.1,
+            "deliberateGateAwait": 140892.7,
+            "sampleElapsed": null
+          }
+        },
+        {
+          "job": 5,
+          "requestCount": 128,
+          "requestIdentitySha256": "79a57130634ce799f3bef9b212a17fdfd773ff0422540517cbd0977723c7bd53",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174602976164,
+            "WorkerStartQpc": 3174602976722,
+            "GateStartQpc": 3174602976728,
+            "GateEndQpc": 3174604091385,
+            "SampleStartQpc": 3174604091391,
+            "SampleEndQpc": 3174611528966,
+            "TerminalQpc": 3174611528976
+          },
+          "microseconds": {
+            "admittedTaskQueue": 55.8,
+            "deliberateGateAwait": 111465.7,
+            "sampleElapsed": 743757.5
+          }
+        },
+        {
+          "job": 6,
+          "requestCount": 29,
+          "requestIdentitySha256": "cc5272565e9f29c7f759550f3e60a43dfb2f3d4150d85060e3a6b21b9e65d6d1",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174613111883,
+            "WorkerStartQpc": 3174613112185,
+            "GateStartQpc": 3174613112192,
+            "GateEndQpc": 3174613123326,
+            "SampleStartQpc": 3174613123331,
+            "SampleEndQpc": 3174614650422,
+            "TerminalQpc": 3174614650456
+          },
+          "microseconds": {
+            "admittedTaskQueue": 30.2,
+            "deliberateGateAwait": 1113.4,
+            "sampleElapsed": 152709.1
+          }
+        }
+      ]
+    },
+    {
+      "seed": 42,
+      "arm": "cooked",
+      "stage": "create",
+      "sourceLog": "seed-42-cooked-create.log",
+      "sourceLogSha256": "315954f095f0f0d5636d39351cbaa964ccbba4379408b811af5f5f810757f871",
+      "frequency": 10000000,
+      "captureStatus": "AVAILABLE",
+      "sampleLimitPerProcess": 2048,
+      "omittedJobs": 0,
+      "functionalStatus": "PASSED",
+      "nativeGateStatus": "CHANGES REQUIRED",
+      "nativeGateFailures": [
+        "Process exitCode=1",
+        "Native zero-warning gate failed"
+      ],
+      "exitCode": 1,
+      "nativeWarningCounts": [
+        9
+      ],
+      "placementDigest": "e66d1a3bc6b2c07c150268d63df952c705be8efd20a919e7fd65d35b4b8ec89e",
+      "initialInstances": 1008,
+      "lifecycle": {
+        "actualSave": true,
+        "actualContinueCompared": false,
+        "disjointCoverageUnloadReloadAssertedByRoute": true,
+        "supportProof": {
+          "status": "PASSED",
+          "Id": {
+            "Seed": 42,
+            "Recipe": 1,
+            "Cell": {
+              "X": 0,
+              "Y": 1,
+              "Z": 2
+            },
+            "Ordinal": 6
+          },
+          "support": {
+            "X": 5,
+            "Y": 4104,
+            "Z": 14
+          },
+          "supportBefore": -6,
+          "beforeSequence": 15,
+          "treeInstancesBefore": 40,
+          "firstSequence": 17,
+          "oldRevision": 1,
+          "newRevision": 2,
+          "Instances": 0,
+          "Draws": 0,
+          "saturatedPropCellReservations": 128,
+          "saturatedPropInstanceReservations": 1024,
+          "movementCommits": 12,
+          "terrainRequestsBefore": 64,
+          "terrainRequestsAfter": 64,
+          "actualTerrainBefore": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "actualTerrainAfter": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "qualificationScope": "actual configured ReferenceProps optional capacity; separate dense matrix supplies 52001 instances"
+        }
+      },
+      "jobCount": 7,
+      "requestCount": 797,
+      "outcomes": {
+        "Cancelled": 3,
+        "Completed": 4
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 7,
+          "p50": 29.8,
+          "p95": 1209.0,
+          "p99": 1209.0,
+          "max": 1209.0
+        },
+        "deliberateGateAwait": {
+          "count": 3,
+          "p50": 120983.8,
+          "p95": 136066.1,
+          "p99": 136066.1,
+          "max": 136066.1
+        },
+        "sampleElapsed": {
+          "count": 6,
+          "p50": 399647.5,
+          "p95": 743343.2,
+          "p99": 743343.2,
+          "max": 743343.2
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 1
+      },
+      "gateNotApplicableJobs": 4,
+      "jobs": [
+        {
+          "job": 0,
+          "requestCount": 128,
+          "requestIdentitySha256": "4261c77560e767fea9904fdf83413f6841ea99492640f84c3b9cd2eb8c205395",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174631728904,
+            "WorkerStartQpc": 3174631740994,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174631742420,
+            "SampleEndQpc": 3174635738895,
+            "TerminalQpc": 3174635740238
+          },
+          "microseconds": {
+            "admittedTaskQueue": 1209.0,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 399647.5
+          }
+        },
+        {
+          "job": 1,
+          "requestCount": 128,
+          "requestIdentitySha256": "505a36f14aee1c7a7bcc3b9180e8e8d6b7a9cbfd93acd1e4d54b232454283687",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174635810053,
+            "WorkerStartQpc": 3174635810296,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174635810298,
+            "SampleEndQpc": 3174643210889,
+            "TerminalQpc": 3174643210900
+          },
+          "microseconds": {
+            "admittedTaskQueue": 24.3,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 740059.1
+          }
+        },
+        {
+          "job": 2,
+          "requestCount": 128,
+          "requestIdentitySha256": "c110e1e25b10b1a2065427e6e758fe7755befcbecba02daabcfe09368039c4f4",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174645513545,
+            "WorkerStartQpc": 3174645513907,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174645513911,
+            "SampleEndQpc": 3174647225144,
+            "TerminalQpc": 3174647225231
+          },
+          "microseconds": {
+            "admittedTaskQueue": 36.2,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 171123.3
+          }
+        },
+        {
+          "job": 3,
+          "requestCount": 128,
+          "requestIdentitySha256": "6b19662659956ce34f088e71d4c7d99e1e419dc7161d84aa03a91da141a97545",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174647298942,
+            "WorkerStartQpc": 3174647299109,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174647299112,
+            "SampleEndQpc": 3174654732544,
+            "TerminalQpc": 3174654732560
+          },
+          "microseconds": {
+            "admittedTaskQueue": 16.7,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 743343.2
+          }
+        },
+        {
+          "job": 4,
+          "requestCount": 128,
+          "requestIdentitySha256": "ca45381ba9884ad3c6e1333ae7c158e8115843b8b84fbd733c9ba26ff313f4cb",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174656916677,
+            "WorkerStartQpc": 3174656917001,
+            "GateStartQpc": 3174656918721,
+            "GateEndQpc": 3174658279382,
+            "SampleStartQpc": null,
+            "SampleEndQpc": null,
+            "TerminalQpc": 3174658279681
+          },
+          "microseconds": {
+            "admittedTaskQueue": 32.4,
+            "deliberateGateAwait": 136066.1,
+            "sampleElapsed": null
+          }
+        },
+        {
+          "job": 5,
+          "requestCount": 128,
+          "requestIdentitySha256": "418eceb6062b95b59af3d4e85e736a0c35e3fc63ed137ca11229c7aff14f4071",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174658281980,
+            "WorkerStartQpc": 3174658282278,
+            "GateStartQpc": 3174658282282,
+            "GateEndQpc": 3174659492120,
+            "SampleStartQpc": 3174659492125,
+            "SampleEndQpc": 3174666308212,
+            "TerminalQpc": 3174666308231
+          },
+          "microseconds": {
+            "admittedTaskQueue": 29.8,
+            "deliberateGateAwait": 120983.8,
+            "sampleElapsed": 681608.7
+          }
+        },
+        {
+          "job": 6,
+          "requestCount": 29,
+          "requestIdentitySha256": "ca11465b82659a3e799adc2ea894bd46de0b6937715612021e10232887ce15e4",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174667900293,
+            "WorkerStartQpc": 3174667900484,
+            "GateStartQpc": 3174667900489,
+            "GateEndQpc": 3174667911271,
+            "SampleStartQpc": 3174667911275,
+            "SampleEndQpc": 3174669570767,
+            "TerminalQpc": 3174669570787
+          },
+          "microseconds": {
+            "admittedTaskQueue": 19.1,
+            "deliberateGateAwait": 1078.2,
+            "sampleElapsed": 165949.2
+          }
+        }
+      ]
+    },
+    {
+      "seed": 42,
+      "arm": "cooked",
+      "stage": "continue",
+      "sourceLog": "seed-42-cooked-continue.log",
+      "sourceLogSha256": "92ec432db8d1150f64db7eed03f0f244949e65631f94b1ea3635e78d565d576f",
+      "frequency": 10000000,
+      "captureStatus": "AVAILABLE",
+      "sampleLimitPerProcess": 2048,
+      "omittedJobs": 0,
+      "functionalStatus": "PASSED",
+      "nativeGateStatus": "CHANGES REQUIRED",
+      "nativeGateFailures": [
+        "Process exitCode=1",
+        "Native zero-warning gate failed"
+      ],
+      "exitCode": 1,
+      "nativeWarningCounts": [
+        9
+      ],
+      "placementDigest": "e66d1a3bc6b2c07c150268d63df952c705be8efd20a919e7fd65d35b4b8ec89e",
+      "initialInstances": 1008,
+      "lifecycle": {
+        "actualSave": true,
+        "actualContinueCompared": true,
+        "disjointCoverageUnloadReloadAssertedByRoute": true,
+        "supportProof": {
+          "status": "PASSED",
+          "Id": {
+            "Seed": 42,
+            "Recipe": 1,
+            "Cell": {
+              "X": 0,
+              "Y": 1,
+              "Z": 2
+            },
+            "Ordinal": 6
+          },
+          "support": {
+            "X": 5,
+            "Y": 4104,
+            "Z": 14
+          },
+          "supportBefore": -6,
+          "beforeSequence": 15,
+          "treeInstancesBefore": 40,
+          "firstSequence": 17,
+          "oldRevision": 1,
+          "newRevision": 2,
+          "Instances": 0,
+          "Draws": 0,
+          "saturatedPropCellReservations": 128,
+          "saturatedPropInstanceReservations": 1024,
+          "movementCommits": 12,
+          "terrainRequestsBefore": 64,
+          "terrainRequestsAfter": 64,
+          "actualTerrainBefore": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "actualTerrainAfter": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "qualificationScope": "actual configured ReferenceProps optional capacity; separate dense matrix supplies 52001 instances"
+        }
+      },
+      "jobCount": 7,
+      "requestCount": 797,
+      "outcomes": {
+        "Cancelled": 3,
+        "Completed": 4
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 7,
+          "p50": 39.3,
+          "p95": 1353.9,
+          "p99": 1353.9,
+          "max": 1353.9
+        },
+        "deliberateGateAwait": {
+          "count": 3,
+          "p50": 120029.6,
+          "p95": 179871.6,
+          "p99": 179871.6,
+          "max": 179871.6
+        },
+        "sampleElapsed": {
+          "count": 6,
+          "p50": 460799.6,
+          "p95": 1308650.2,
+          "p99": 1308650.2,
+          "max": 1308650.2
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 1
+      },
+      "gateNotApplicableJobs": 4,
+      "jobs": [
+        {
+          "job": 0,
+          "requestCount": 128,
+          "requestIdentitySha256": "c4a2a07302d5f2e256715f2c2e75b9ed8a57a24b099ea891f317556b5f64e083",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174689443210,
+            "WorkerStartQpc": 3174689456749,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174689458481,
+            "SampleEndQpc": 3174694066477,
+            "TerminalQpc": 3174694068142
+          },
+          "microseconds": {
+            "admittedTaskQueue": 1353.9,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 460799.6
+          }
+        },
+        {
+          "job": 1,
+          "requestCount": 128,
+          "requestIdentitySha256": "505a36f14aee1c7a7bcc3b9180e8e8d6b7a9cbfd93acd1e4d54b232454283687",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174694189113,
+            "WorkerStartQpc": 3174694189387,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174694189390,
+            "SampleEndQpc": 3174707275892,
+            "TerminalQpc": 3174707275905
+          },
+          "microseconds": {
+            "admittedTaskQueue": 27.4,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 1308650.2
+          }
+        },
+        {
+          "job": 2,
+          "requestCount": 128,
+          "requestIdentitySha256": "c110e1e25b10b1a2065427e6e758fe7755befcbecba02daabcfe09368039c4f4",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174709946806,
+            "WorkerStartQpc": 3174709947199,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174709947204,
+            "SampleEndQpc": 3174711791539,
+            "TerminalQpc": 3174711791710
+          },
+          "microseconds": {
+            "admittedTaskQueue": 39.3,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 184433.5
+          }
+        },
+        {
+          "job": 3,
+          "requestCount": 128,
+          "requestIdentitySha256": "6b19662659956ce34f088e71d4c7d99e1e419dc7161d84aa03a91da141a97545",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174711875625,
+            "WorkerStartQpc": 3174711875793,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174711875795,
+            "SampleEndQpc": 3174722183374,
+            "TerminalQpc": 3174722183386
+          },
+          "microseconds": {
+            "admittedTaskQueue": 16.8,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 1030757.9
+          }
+        },
+        {
+          "job": 4,
+          "requestCount": 128,
+          "requestIdentitySha256": "ca45381ba9884ad3c6e1333ae7c158e8115843b8b84fbd733c9ba26ff313f4cb",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174724640893,
+            "WorkerStartQpc": 3174724641318,
+            "GateStartQpc": 3174724642256,
+            "GateEndQpc": 3174726440972,
+            "SampleStartQpc": null,
+            "SampleEndQpc": null,
+            "TerminalQpc": 3174726441600
+          },
+          "microseconds": {
+            "admittedTaskQueue": 42.5,
+            "deliberateGateAwait": 179871.6,
+            "sampleElapsed": null
+          }
+        },
+        {
+          "job": 5,
+          "requestCount": 128,
+          "requestIdentitySha256": "418eceb6062b95b59af3d4e85e736a0c35e3fc63ed137ca11229c7aff14f4071",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174726445261,
+            "WorkerStartQpc": 3174726445659,
+            "GateStartQpc": 3174726445664,
+            "GateEndQpc": 3174727645960,
+            "SampleStartQpc": 3174727645968,
+            "SampleEndQpc": 3174735963873,
+            "TerminalQpc": 3174735963885
+          },
+          "microseconds": {
+            "admittedTaskQueue": 39.8,
+            "deliberateGateAwait": 120029.6,
+            "sampleElapsed": 831790.5
+          }
+        },
+        {
+          "job": 6,
+          "requestCount": 29,
+          "requestIdentitySha256": "ca11465b82659a3e799adc2ea894bd46de0b6937715612021e10232887ce15e4",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174738053573,
+            "WorkerStartQpc": 3174738053922,
+            "GateStartQpc": 3174738053930,
+            "GateEndQpc": 3174738064041,
+            "SampleStartQpc": 3174738064045,
+            "SampleEndQpc": 3174740200051,
+            "TerminalQpc": 3174740200090
+          },
+          "microseconds": {
+            "admittedTaskQueue": 34.9,
+            "deliberateGateAwait": 1011.1,
+            "sampleElapsed": 213600.6
+          }
+        }
+      ]
+    },
+    {
+      "seed": 20261111,
+      "arm": "legacy",
+      "stage": "create",
+      "sourceLog": "seed-20261111-legacy-create.log",
+      "sourceLogSha256": "298d250b18d8351a827b07293b2b36e007107f1b32f48e0ba1cd33a89e8a3c29",
+      "frequency": 10000000,
+      "captureStatus": "AVAILABLE",
+      "sampleLimitPerProcess": 2048,
+      "omittedJobs": 0,
+      "functionalStatus": "PASSED",
+      "nativeGateStatus": "CHANGES REQUIRED",
+      "nativeGateFailures": [
+        "Process exitCode=1",
+        "Native zero-warning gate failed"
+      ],
+      "exitCode": 1,
+      "nativeWarningCounts": [
+        10
+      ],
+      "placementDigest": "afc234c5e384ec79d9db651269ab1f703770ac84067a4554c4f31e5100e0a9d0",
+      "initialInstances": 980,
+      "lifecycle": {
+        "actualSave": true,
+        "actualContinueCompared": false,
+        "disjointCoverageUnloadReloadAssertedByRoute": true,
+        "supportProof": {
+          "status": "PASSED",
+          "Id": {
+            "Seed": 20261111,
+            "Recipe": 1,
+            "Cell": {
+              "X": 5,
+              "Y": 1,
+              "Z": 2
+            },
+            "Ordinal": 6
+          },
+          "support": {
+            "X": 45,
+            "Y": 4134,
+            "Z": 13
+          },
+          "supportBefore": -215,
+          "beforeSequence": 17,
+          "treeInstancesBefore": 78,
+          "firstSequence": 19,
+          "oldRevision": 1,
+          "newRevision": 2,
+          "Instances": 0,
+          "Draws": 0,
+          "saturatedPropCellReservations": 128,
+          "saturatedPropInstanceReservations": 1024,
+          "movementCommits": 12,
+          "terrainRequestsBefore": 64,
+          "terrainRequestsAfter": 64,
+          "actualTerrainBefore": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "actualTerrainAfter": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "qualificationScope": "actual configured ReferenceProps optional capacity; separate dense matrix supplies 52001 instances"
+        }
+      },
+      "jobCount": 7,
+      "requestCount": 795,
+      "outcomes": {
+        "Cancelled": 3,
+        "Completed": 4
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 7,
+          "p50": 38.0,
+          "p95": 767.5,
+          "p99": 767.5,
+          "max": 767.5
+        },
+        "deliberateGateAwait": {
+          "count": 3,
+          "p50": 189818.0,
+          "p95": 372021.5,
+          "p99": 372021.5,
+          "max": 372021.5
+        },
+        "sampleElapsed": {
+          "count": 6,
+          "p50": 477701.9,
+          "p95": 1273170.8,
+          "p99": 1273170.8,
+          "max": 1273170.8
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 1
+      },
+      "gateNotApplicableJobs": 4,
+      "jobs": [
+        {
+          "job": 0,
+          "requestCount": 128,
+          "requestIdentitySha256": "0e9d9628281e68af2aa9759332e7c3d0b428e026657f446533786cd3890c28ac",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174762639063,
+            "WorkerStartQpc": 3174762646738,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174762647415,
+            "SampleEndQpc": 3174767424434,
+            "TerminalQpc": 3174767427142
+          },
+          "microseconds": {
+            "admittedTaskQueue": 767.5,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 477701.9
+          }
+        },
+        {
+          "job": 1,
+          "requestCount": 128,
+          "requestIdentitySha256": "b6cf4d197eeaf74c2b890483060dd22f7e4bc404d929ad52c09b35a32797acef",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174769671497,
+            "WorkerStartQpc": 3174769671877,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174769671881,
+            "SampleEndQpc": 3174780745799,
+            "TerminalQpc": 3174780745811
+          },
+          "microseconds": {
+            "admittedTaskQueue": 38.0,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 1107391.8
+          }
+        },
+        {
+          "job": 2,
+          "requestCount": 128,
+          "requestIdentitySha256": "16a50f8202ec48f3bd19ff807015e4fff10bb600cf46fdf2871edf26438b753f",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174783318325,
+            "WorkerStartQpc": 3174783318675,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174783318679,
+            "SampleEndQpc": 3174785369838,
+            "TerminalQpc": 3174785370065
+          },
+          "microseconds": {
+            "admittedTaskQueue": 35.0,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 205115.9
+          }
+        },
+        {
+          "job": 3,
+          "requestCount": 128,
+          "requestIdentitySha256": "14608dec70ac7ed767c4910ac536365278741c057ea55f05f30d4a8dc136a489",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174785418698,
+            "WorkerStartQpc": 3174785419031,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174785419034,
+            "SampleEndQpc": 3174798150742,
+            "TerminalQpc": 3174798150753
+          },
+          "microseconds": {
+            "admittedTaskQueue": 33.3,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 1273170.8
+          }
+        },
+        {
+          "job": 4,
+          "requestCount": 128,
+          "requestIdentitySha256": "7f0c3671e25e835d50096af9291484ef00bbe05c77a36bae97ba6e44dcb4b289",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174801236677,
+            "WorkerStartQpc": 3174801237064,
+            "GateStartQpc": 3174801238254,
+            "GateEndQpc": 3174803136434,
+            "SampleStartQpc": null,
+            "SampleEndQpc": null,
+            "TerminalQpc": 3174803137093
+          },
+          "microseconds": {
+            "admittedTaskQueue": 38.7,
+            "deliberateGateAwait": 189818.0,
+            "sampleElapsed": null
+          }
+        },
+        {
+          "job": 5,
+          "requestCount": 128,
+          "requestIdentitySha256": "e31151683ed0af7b4efb11e6100c9a69364c3ec750d131f0834cada22e411095",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174803141378,
+            "WorkerStartQpc": 3174803141774,
+            "GateStartQpc": 3174803141778,
+            "GateEndQpc": 3174806861993,
+            "SampleStartQpc": 3174806861998,
+            "SampleEndQpc": 3174817456629,
+            "TerminalQpc": 3174817456640
+          },
+          "microseconds": {
+            "admittedTaskQueue": 39.6,
+            "deliberateGateAwait": 372021.5,
+            "sampleElapsed": 1059463.1
+          }
+        },
+        {
+          "job": 6,
+          "requestCount": 27,
+          "requestIdentitySha256": "a00baf9c177cf0411dbfd60e8ab5cfb42a3dd10d419141e269a6522758aa3cd5",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174819039896,
+            "WorkerStartQpc": 3174819040245,
+            "GateStartQpc": 3174819040253,
+            "GateEndQpc": 3174819050509,
+            "SampleStartQpc": 3174819050513,
+            "SampleEndQpc": 3174820581507,
+            "TerminalQpc": 3174820581532
+          },
+          "microseconds": {
+            "admittedTaskQueue": 34.9,
+            "deliberateGateAwait": 1025.6,
+            "sampleElapsed": 153099.4
+          }
+        }
+      ]
+    },
+    {
+      "seed": 20261111,
+      "arm": "legacy",
+      "stage": "continue",
+      "sourceLog": "seed-20261111-legacy-continue.log",
+      "sourceLogSha256": "53fef28a32b558a1ebf205feed8b77e2c084acdc0522febac43057b92a13cf28",
+      "frequency": 10000000,
+      "captureStatus": "AVAILABLE",
+      "sampleLimitPerProcess": 2048,
+      "omittedJobs": 0,
+      "functionalStatus": "PASSED",
+      "nativeGateStatus": "CHANGES REQUIRED",
+      "nativeGateFailures": [
+        "Process exitCode=1",
+        "Native zero-warning gate failed"
+      ],
+      "exitCode": 1,
+      "nativeWarningCounts": [
+        9
+      ],
+      "placementDigest": "afc234c5e384ec79d9db651269ab1f703770ac84067a4554c4f31e5100e0a9d0",
+      "initialInstances": 980,
+      "lifecycle": {
+        "actualSave": true,
+        "actualContinueCompared": true,
+        "disjointCoverageUnloadReloadAssertedByRoute": true,
+        "supportProof": {
+          "status": "PASSED",
+          "Id": {
+            "Seed": 20261111,
+            "Recipe": 1,
+            "Cell": {
+              "X": 5,
+              "Y": 1,
+              "Z": 2
+            },
+            "Ordinal": 6
+          },
+          "support": {
+            "X": 45,
+            "Y": 4134,
+            "Z": 13
+          },
+          "supportBefore": -215,
+          "beforeSequence": 15,
+          "treeInstancesBefore": 78,
+          "firstSequence": 17,
+          "oldRevision": 1,
+          "newRevision": 2,
+          "Instances": 0,
+          "Draws": 0,
+          "saturatedPropCellReservations": 128,
+          "saturatedPropInstanceReservations": 1024,
+          "movementCommits": 12,
+          "terrainRequestsBefore": 64,
+          "terrainRequestsAfter": 64,
+          "actualTerrainBefore": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "actualTerrainAfter": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "qualificationScope": "actual configured ReferenceProps optional capacity; separate dense matrix supplies 52001 instances"
+        }
+      },
+      "jobCount": 7,
+      "requestCount": 795,
+      "outcomes": {
+        "Cancelled": 3,
+        "Completed": 4
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 7,
+          "p50": 31.3,
+          "p95": 909.9,
+          "p99": 909.9,
+          "max": 909.9
+        },
+        "deliberateGateAwait": {
+          "count": 3,
+          "p50": 163646.6,
+          "p95": 263079.2,
+          "p99": 263079.2,
+          "max": 263079.2
+        },
+        "sampleElapsed": {
+          "count": 6,
+          "p50": 670274.6,
+          "p95": 1107719.5,
+          "p99": 1107719.5,
+          "max": 1107719.5
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 1
+      },
+      "gateNotApplicableJobs": 4,
+      "jobs": [
+        {
+          "job": 0,
+          "requestCount": 128,
+          "requestIdentitySha256": "8d729f15cb824c4851c7eab3e3d0ae6cc8923f4c9a055722cdc135ef695c51b4",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174837847075,
+            "WorkerStartQpc": 3174837856174,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174837857822,
+            "SampleEndQpc": 3174844560568,
+            "TerminalQpc": 3174844561912
+          },
+          "microseconds": {
+            "admittedTaskQueue": 909.9,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 670274.6
+          }
+        },
+        {
+          "job": 1,
+          "requestCount": 128,
+          "requestIdentitySha256": "1b7f424b5e353284946d7114d95eeea3316a8b230524d09ad7f15a8292673203",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174844665528,
+            "WorkerStartQpc": 3174844665836,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174844665840,
+            "SampleEndQpc": 3174855743035,
+            "TerminalQpc": 3174855743044
+          },
+          "microseconds": {
+            "admittedTaskQueue": 30.8,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 1107719.5
+          }
+        },
+        {
+          "job": 2,
+          "requestCount": 128,
+          "requestIdentitySha256": "a538dfb5fc124b9e833b3fd3099e9a4a760cee5645d2064fbffee2a6f2104430",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174858116089,
+            "WorkerStartQpc": 3174858116411,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174858116415,
+            "SampleEndQpc": 3174859964443,
+            "TerminalQpc": 3174859964522
+          },
+          "microseconds": {
+            "admittedTaskQueue": 32.2,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 184802.8
+          }
+        },
+        {
+          "job": 3,
+          "requestCount": 128,
+          "requestIdentitySha256": "9f2a83c19764f290ec7c3ce330850867bda49f31553aa9e26f66d953c0a03ce0",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174859973786,
+            "WorkerStartQpc": 3174859973951,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174859973953,
+            "SampleEndQpc": 3174869021243,
+            "TerminalQpc": 3174869021261
+          },
+          "microseconds": {
+            "admittedTaskQueue": 16.5,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 904729.0
+          }
+        },
+        {
+          "job": 4,
+          "requestCount": 128,
+          "requestIdentitySha256": "242a48f8674223f90f324f25114d780c51ec05c180081ea8026f192989e3be7e",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174871232519,
+            "WorkerStartQpc": 3174871232832,
+            "GateStartQpc": 3174871234701,
+            "GateEndQpc": 3174872871167,
+            "SampleStartQpc": null,
+            "SampleEndQpc": null,
+            "TerminalQpc": 3174872871477
+          },
+          "microseconds": {
+            "admittedTaskQueue": 31.3,
+            "deliberateGateAwait": 163646.6,
+            "sampleElapsed": null
+          }
+        },
+        {
+          "job": 5,
+          "requestCount": 128,
+          "requestIdentitySha256": "b38a9d63c0f88023675db6ef63e07e013f9efb2029d62df2fd1a5021576615d4",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174872873270,
+            "WorkerStartQpc": 3174872873578,
+            "GateStartQpc": 3174872873584,
+            "GateEndQpc": 3174875504376,
+            "SampleStartQpc": 3174875504381,
+            "SampleEndQpc": 3174885178496,
+            "TerminalQpc": 3174885178506
+          },
+          "microseconds": {
+            "admittedTaskQueue": 30.8,
+            "deliberateGateAwait": 263079.2,
+            "sampleElapsed": 967411.5
+          }
+        },
+        {
+          "job": 6,
+          "requestCount": 27,
+          "requestIdentitySha256": "dd6808dea28e16d101ba5a6f64ed466f9a49f896f5ed0df1cedeedb265b3fc2a",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174886976559,
+            "WorkerStartQpc": 3174886976921,
+            "GateStartQpc": 3174886976928,
+            "GateEndQpc": 3174886987972,
+            "SampleStartQpc": 3174886987973,
+            "SampleEndQpc": 3174888377343,
+            "TerminalQpc": 3174888377368
+          },
+          "microseconds": {
+            "admittedTaskQueue": 36.2,
+            "deliberateGateAwait": 1104.4,
+            "sampleElapsed": 138937.0
+          }
+        }
+      ]
+    },
+    {
+      "seed": 20261111,
+      "arm": "cooked",
+      "stage": "create",
+      "sourceLog": "seed-20261111-cooked-create.log",
+      "sourceLogSha256": "0b879c0771b84a3a8861fc5c1018e066a559f80a43f16775c8aa81b35c5eb2e3",
+      "frequency": 10000000,
+      "captureStatus": "AVAILABLE",
+      "sampleLimitPerProcess": 2048,
+      "omittedJobs": 0,
+      "functionalStatus": "PASSED",
+      "nativeGateStatus": "CHANGES REQUIRED",
+      "nativeGateFailures": [
+        "Process exitCode=1",
+        "Native zero-warning gate failed"
+      ],
+      "exitCode": 1,
+      "nativeWarningCounts": [
+        10
+      ],
+      "placementDigest": "afc234c5e384ec79d9db651269ab1f703770ac84067a4554c4f31e5100e0a9d0",
+      "initialInstances": 980,
+      "lifecycle": {
+        "actualSave": true,
+        "actualContinueCompared": false,
+        "disjointCoverageUnloadReloadAssertedByRoute": true,
+        "supportProof": {
+          "status": "PASSED",
+          "Id": {
+            "Seed": 20261111,
+            "Recipe": 1,
+            "Cell": {
+              "X": 5,
+              "Y": 1,
+              "Z": 2
+            },
+            "Ordinal": 6
+          },
+          "support": {
+            "X": 45,
+            "Y": 4134,
+            "Z": 13
+          },
+          "supportBefore": -215,
+          "beforeSequence": 17,
+          "treeInstancesBefore": 78,
+          "firstSequence": 19,
+          "oldRevision": 1,
+          "newRevision": 2,
+          "Instances": 0,
+          "Draws": 0,
+          "saturatedPropCellReservations": 128,
+          "saturatedPropInstanceReservations": 1024,
+          "movementCommits": 12,
+          "terrainRequestsBefore": 64,
+          "terrainRequestsAfter": 64,
+          "actualTerrainBefore": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "actualTerrainAfter": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "qualificationScope": "actual configured ReferenceProps optional capacity; separate dense matrix supplies 52001 instances"
+        }
+      },
+      "jobCount": 7,
+      "requestCount": 795,
+      "outcomes": {
+        "Cancelled": 3,
+        "Completed": 4
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 7,
+          "p50": 33.0,
+          "p95": 1619.8,
+          "p99": 1619.8,
+          "max": 1619.8
+        },
+        "deliberateGateAwait": {
+          "count": 3,
+          "p50": 140254.9,
+          "p95": 233182.2,
+          "p99": 233182.2,
+          "max": 233182.2
+        },
+        "sampleElapsed": {
+          "count": 6,
+          "p50": 398777.3,
+          "p95": 853105.6,
+          "p99": 853105.6,
+          "max": 853105.6
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 1
+      },
+      "gateNotApplicableJobs": 4,
+      "jobs": [
+        {
+          "job": 0,
+          "requestCount": 128,
+          "requestIdentitySha256": "29294e8ada5723a1d744306f9c748c2dece2786c56d333229449a71f031fda9f",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174905678360,
+            "WorkerStartQpc": 3174905694558,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174905696155,
+            "SampleEndQpc": 3174909683928,
+            "TerminalQpc": 3174909685344
+          },
+          "microseconds": {
+            "admittedTaskQueue": 1619.8,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 398777.3
+          }
+        },
+        {
+          "job": 1,
+          "requestCount": 128,
+          "requestIdentitySha256": "a4bb2cce1060d535c8abb976ff38734dfd2a5b87fce39766c56815b49d43e58c",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174912064758,
+            "WorkerStartQpc": 3174912065088,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174912065092,
+            "SampleEndQpc": 3174920406011,
+            "TerminalQpc": 3174920406025
+          },
+          "microseconds": {
+            "admittedTaskQueue": 33.0,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 834091.9
+          }
+        },
+        {
+          "job": 2,
+          "requestCount": 128,
+          "requestIdentitySha256": "e09652a84945c31544e87a59523d3833937e8b6be239696fc8d019670602b062",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174922779148,
+            "WorkerStartQpc": 3174922779364,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174922779368,
+            "SampleEndQpc": 3174924693186,
+            "TerminalQpc": 3174924693274
+          },
+          "microseconds": {
+            "admittedTaskQueue": 21.6,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 191381.8
+          }
+        },
+        {
+          "job": 3,
+          "requestCount": 128,
+          "requestIdentitySha256": "5bf37b6fbb49b821b67a1c2f2d87da1806f4b1fed05ab6a15587514b90e82f76",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174924743778,
+            "WorkerStartQpc": 3174924743958,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174924743960,
+            "SampleEndQpc": 3174933275016,
+            "TerminalQpc": 3174933275032
+          },
+          "microseconds": {
+            "admittedTaskQueue": 18.0,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 853105.6
+          }
+        },
+        {
+          "job": 4,
+          "requestCount": 128,
+          "requestIdentitySha256": "76fb44b74e3a4d93ac1eec3e8810979f517e892f7a2cad4b47bf3ce34a498413",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174935712335,
+            "WorkerStartQpc": 3174935712692,
+            "GateStartQpc": 3174935713317,
+            "GateEndQpc": 3174937115866,
+            "SampleStartQpc": null,
+            "SampleEndQpc": null,
+            "TerminalQpc": 3174937116156
+          },
+          "microseconds": {
+            "admittedTaskQueue": 35.7,
+            "deliberateGateAwait": 140254.9,
+            "sampleElapsed": null
+          }
+        },
+        {
+          "job": 5,
+          "requestCount": 128,
+          "requestIdentitySha256": "3a1c47e8883a04751b2431701d32761dd73b6366978f4eb6c87627233abc0e65",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174937118131,
+            "WorkerStartQpc": 3174937118437,
+            "GateStartQpc": 3174937118441,
+            "GateEndQpc": 3174939450263,
+            "SampleStartQpc": 3174939450269,
+            "SampleEndQpc": 3174947714640,
+            "TerminalQpc": 3174947714652
+          },
+          "microseconds": {
+            "admittedTaskQueue": 30.6,
+            "deliberateGateAwait": 233182.2,
+            "sampleElapsed": 826437.1
+          }
+        },
+        {
+          "job": 6,
+          "requestCount": 27,
+          "requestIdentitySha256": "ec857a00d472e110220e7bc058115cf75debbfa28c71da6619e2c5097bca7ac2",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3174949372326,
+            "WorkerStartQpc": 3174949372705,
+            "GateStartQpc": 3174949372714,
+            "GateEndQpc": 3174949382621,
+            "SampleStartQpc": 3174949382646,
+            "SampleEndQpc": 3174951012141,
+            "TerminalQpc": 3174951012173
+          },
+          "microseconds": {
+            "admittedTaskQueue": 37.9,
+            "deliberateGateAwait": 990.7,
+            "sampleElapsed": 162949.5
+          }
+        }
+      ]
+    },
+    {
+      "seed": 20261111,
+      "arm": "cooked",
+      "stage": "continue",
+      "sourceLog": "seed-20261111-cooked-continue.log",
+      "sourceLogSha256": "4475184a6b2c987fc80c2f3c707f07adb23648fa992aea164d5432db80191315",
+      "frequency": 10000000,
+      "captureStatus": "AVAILABLE",
+      "sampleLimitPerProcess": 2048,
+      "omittedJobs": 0,
+      "functionalStatus": "PASSED",
+      "nativeGateStatus": "CHANGES REQUIRED",
+      "nativeGateFailures": [
+        "Process exitCode=1",
+        "Native zero-warning gate failed"
+      ],
+      "exitCode": 1,
+      "nativeWarningCounts": [
+        9
+      ],
+      "placementDigest": "afc234c5e384ec79d9db651269ab1f703770ac84067a4554c4f31e5100e0a9d0",
+      "initialInstances": 980,
+      "lifecycle": {
+        "actualSave": true,
+        "actualContinueCompared": true,
+        "disjointCoverageUnloadReloadAssertedByRoute": true,
+        "supportProof": {
+          "status": "PASSED",
+          "Id": {
+            "Seed": 20261111,
+            "Recipe": 1,
+            "Cell": {
+              "X": 5,
+              "Y": 1,
+              "Z": 2
+            },
+            "Ordinal": 6
+          },
+          "support": {
+            "X": 45,
+            "Y": 4134,
+            "Z": 13
+          },
+          "supportBefore": -215,
+          "beforeSequence": 15,
+          "treeInstancesBefore": 78,
+          "firstSequence": 17,
+          "oldRevision": 1,
+          "newRevision": 2,
+          "Instances": 0,
+          "Draws": 0,
+          "saturatedPropCellReservations": 128,
+          "saturatedPropInstanceReservations": 1024,
+          "movementCommits": 12,
+          "terrainRequestsBefore": 64,
+          "terrainRequestsAfter": 64,
+          "actualTerrainBefore": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "actualTerrainAfter": {
+            "used": {
+              "CpuBytes": 50388576,
+              "NativeBytes": 8388608,
+              "UploadBytes": 8388608,
+              "RetirementBytes": 8388608,
+              "DensityJobs": 0,
+              "MeshJobs": 0,
+              "QueueSlots": 0,
+              "LeaseSlots": 65,
+              "RetirementSlots": 1
+            },
+            "peak": {
+              "CpuBytes": 100777152,
+              "NativeBytes": 16777216,
+              "UploadBytes": 16777216,
+              "RetirementBytes": 16777216,
+              "DensityJobs": 1,
+              "MeshJobs": 1,
+              "QueueSlots": 1,
+              "LeaseSlots": 132,
+              "RetirementSlots": 2
+            },
+            "Generations": 1,
+            "Readers": 1,
+            "MovementHeld": true,
+            "Stopped": false
+          },
+          "qualificationScope": "actual configured ReferenceProps optional capacity; separate dense matrix supplies 52001 instances"
+        }
+      },
+      "jobCount": 7,
+      "requestCount": 795,
+      "outcomes": {
+        "Cancelled": 3,
+        "Completed": 4
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 7,
+          "p50": 34.4,
+          "p95": 709.9,
+          "p99": 709.9,
+          "max": 709.9
+        },
+        "deliberateGateAwait": {
+          "count": 3,
+          "p50": 140135.3,
+          "p95": 236414.7,
+          "p99": 236414.7,
+          "max": 236414.7
+        },
+        "sampleElapsed": {
+          "count": 6,
+          "p50": 482540.4,
+          "p95": 1198150.8,
+          "p99": 1198150.8,
+          "max": 1198150.8
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 1
+      },
+      "gateNotApplicableJobs": 4,
+      "jobs": [
+        {
+          "job": 0,
+          "requestCount": 128,
+          "requestIdentitySha256": "ebb484b958c72a2c53a8745160f172cd0df2aebfe3f1e3d63a30dab4576d76fe",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174967968510,
+            "WorkerStartQpc": 3174967975609,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174967976260,
+            "SampleEndQpc": 3174972801664,
+            "TerminalQpc": 3174972802674
+          },
+          "microseconds": {
+            "admittedTaskQueue": 709.9,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 482540.4
+          }
+        },
+        {
+          "job": 1,
+          "requestCount": 128,
+          "requestIdentitySha256": "3495c1b60ad044a43ca3ed94c47890ed5703094f5f1f1a1b1e89c2aaa9deaef9",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174972916990,
+            "WorkerStartQpc": 3174972917237,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174972917239,
+            "SampleEndQpc": 3174984898747,
+            "TerminalQpc": 3174984898765
+          },
+          "microseconds": {
+            "admittedTaskQueue": 24.7,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 1198150.8
+          }
+        },
+        {
+          "job": 2,
+          "requestCount": 128,
+          "requestIdentitySha256": "b1a7968100c227b84b483794e7367c359c287d072edbca67a7b371743d904e70",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174987210149,
+            "WorkerStartQpc": 3174987210459,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174987210464,
+            "SampleEndQpc": 3174988746106,
+            "TerminalQpc": 3174988746183
+          },
+          "microseconds": {
+            "admittedTaskQueue": 31.0,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 153564.2
+          }
+        },
+        {
+          "job": 3,
+          "requestCount": 128,
+          "requestIdentitySha256": "7a402545534725fcc35dc20989e5eeb60684dec2e67825e8bc2aca0c6f22520d",
+          "outcome": "Completed",
+          "hasDeliberateGate": false,
+          "qpc": {
+            "AcceptedQpc": 3174988831735,
+            "WorkerStartQpc": 3174988832288,
+            "GateStartQpc": null,
+            "GateEndQpc": null,
+            "SampleStartQpc": 3174988832292,
+            "SampleEndQpc": 3174998866506,
+            "TerminalQpc": 3174998866524
+          },
+          "microseconds": {
+            "admittedTaskQueue": 55.3,
+            "deliberateGateAwait": null,
+            "sampleElapsed": 1003421.4
+          }
+        },
+        {
+          "job": 4,
+          "requestCount": 128,
+          "requestIdentitySha256": "29a9e419aa74526a96153911c517cee4e9e3d11be96688d21241c41c4da9928e",
+          "outcome": "Cancelled",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3175001233425,
+            "WorkerStartQpc": 3175001233734,
+            "GateStartQpc": 3175001235181,
+            "GateEndQpc": 3175002636534,
+            "SampleStartQpc": null,
+            "SampleEndQpc": null,
+            "TerminalQpc": 3175002637086
+          },
+          "microseconds": {
+            "admittedTaskQueue": 30.9,
+            "deliberateGateAwait": 140135.3,
+            "sampleElapsed": null
+          }
+        },
+        {
+          "job": 5,
+          "requestCount": 128,
+          "requestIdentitySha256": "388eba911efd9a0dc7c751395e020a2bdfdcae7704a11029914ee5da6bed49b9",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3175002641060,
+            "WorkerStartQpc": 3175002641421,
+            "GateStartQpc": 3175002641426,
+            "GateEndQpc": 3175005005573,
+            "SampleStartQpc": 3175005005581,
+            "SampleEndQpc": 3175014388463,
+            "TerminalQpc": 3175014388480
+          },
+          "microseconds": {
+            "admittedTaskQueue": 36.1,
+            "deliberateGateAwait": 236414.7,
+            "sampleElapsed": 938288.2
+          }
+        },
+        {
+          "job": 6,
+          "requestCount": 27,
+          "requestIdentitySha256": "f1ae48dce461e4fdfa8ae7e2e2a09b7b387744cb5b147f711e894cfe4d5e1a47",
+          "outcome": "Completed",
+          "hasDeliberateGate": true,
+          "qpc": {
+            "AcceptedQpc": 3175016257424,
+            "WorkerStartQpc": 3175016257768,
+            "GateStartQpc": 3175016257777,
+            "GateEndQpc": 3175016270657,
+            "SampleStartQpc": 3175016270661,
+            "SampleEndQpc": 3175017901503,
+            "TerminalQpc": 3175017901582
+          },
+          "microseconds": {
+            "admittedTaskQueue": 34.4,
+            "deliberateGateAwait": 1288.0,
+            "sampleElapsed": 163084.2
+          }
+        }
+      ]
+    }
+  ],
+  "seedArmGroups": [
+    {
+      "seed": 42,
+      "arm": "legacy",
+      "processCount": 2,
+      "saveContinueDigestCompared": true,
+      "jobCount": 14,
+      "requestCount": 1594,
+      "outcomes": {
+        "Cancelled": 6,
+        "Completed": 8
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 14,
+          "p50": 39.1,
+          "p95": 650.2,
+          "p99": 650.2,
+          "max": 650.2
+        },
+        "deliberateGateAwait": {
+          "count": 6,
+          "p50": 111465.7,
+          "p95": 274006.4,
+          "p99": 274006.4,
+          "max": 274006.4
+        },
+        "sampleElapsed": {
+          "count": 12,
+          "p50": 501445.9,
+          "p95": 858715.2,
+          "p99": 858715.2,
+          "max": 858715.2
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 2
+      },
+      "gateNotApplicableJobs": 8
+    },
+    {
+      "seed": 42,
+      "arm": "cooked",
+      "processCount": 2,
+      "saveContinueDigestCompared": true,
+      "jobCount": 14,
+      "requestCount": 1594,
+      "outcomes": {
+        "Cancelled": 6,
+        "Completed": 8
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 14,
+          "p50": 32.4,
+          "p95": 1353.9,
+          "p99": 1353.9,
+          "max": 1353.9
+        },
+        "deliberateGateAwait": {
+          "count": 6,
+          "p50": 120029.6,
+          "p95": 179871.6,
+          "p99": 179871.6,
+          "max": 179871.6
+        },
+        "sampleElapsed": {
+          "count": 12,
+          "p50": 460799.6,
+          "p95": 1308650.2,
+          "p99": 1308650.2,
+          "max": 1308650.2
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 2
+      },
+      "gateNotApplicableJobs": 8
+    },
+    {
+      "seed": 20261111,
+      "arm": "legacy",
+      "processCount": 2,
+      "saveContinueDigestCompared": true,
+      "jobCount": 14,
+      "requestCount": 1590,
+      "outcomes": {
+        "Cancelled": 6,
+        "Completed": 8
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 14,
+          "p50": 34.9,
+          "p95": 909.9,
+          "p99": 909.9,
+          "max": 909.9
+        },
+        "deliberateGateAwait": {
+          "count": 6,
+          "p50": 163646.6,
+          "p95": 372021.5,
+          "p99": 372021.5,
+          "max": 372021.5
+        },
+        "sampleElapsed": {
+          "count": 12,
+          "p50": 670274.6,
+          "p95": 1273170.8,
+          "p99": 1273170.8,
+          "max": 1273170.8
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 2
+      },
+      "gateNotApplicableJobs": 8
+    },
+    {
+      "seed": 20261111,
+      "arm": "cooked",
+      "processCount": 2,
+      "saveContinueDigestCompared": true,
+      "jobCount": 14,
+      "requestCount": 1590,
+      "outcomes": {
+        "Cancelled": 6,
+        "Completed": 8
+      },
+      "microseconds": {
+        "admittedTaskQueue": {
+          "count": 14,
+          "p50": 33.0,
+          "p95": 1619.8,
+          "p99": 1619.8,
+          "max": 1619.8
+        },
+        "deliberateGateAwait": {
+          "count": 6,
+          "p50": 140135.3,
+          "p95": 236414.7,
+          "p99": 236414.7,
+          "max": 236414.7
+        },
+        "sampleElapsed": {
+          "count": 12,
+          "p50": 482540.4,
+          "p95": 1198150.8,
+          "p99": 1198150.8,
+          "max": 1198150.8
+        }
+      },
+      "missingIntervals": {
+        "admittedTaskQueue": 0,
+        "deliberateGateAwait": 0,
+        "sampleElapsed": 2
+      },
+      "gateNotApplicableJobs": 8
+    }
+  ]
+}

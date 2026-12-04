@@ -9,6 +9,8 @@ internal static class Program
     {
         if (args is ["--cooked-static-asset-proof"])
             return CookedStaticAssetVerification.Run();
+        if (args is ["--wp16-cooked-qualification", "hardware" or "warp"])
+            return await GameHost.RunWp16CookedQualificationAsync(args[1] == "warp").ConfigureAwait(false);
 
         if (args is ["--twilight-atlas-preview", ..])
         {
