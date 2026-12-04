@@ -1,0 +1,55 @@
+{
+  "workerPairedBlocks": 540,
+  "p50AtLeast10PercentFaster": 90,
+  "p95AtLeast10PercentFaster": 138,
+  "p99AtLeast10PercentFaster": 138,
+  "p50Slower": 293,
+  "classification": [
+    {
+      "arm": "control",
+      "proof": 0.0,
+      "scan": 135000.0,
+      "surfaceFree": 100800.0,
+      "generated": 135000.0
+    },
+    {
+      "arm": "candidate",
+      "proof": 19200.0,
+      "scan": 115800.0,
+      "surfaceFree": 100800.0,
+      "generated": 135000.0
+    }
+  ],
+  "memory": [
+    {
+      "arm": "control",
+      "CpuChargedSampleMaxBytes": 151165728.0,
+      "ProcessWorkingSetSampleMaxBytes": 407949312.0,
+      "ProcessPrivateSampleMaxBytes": 417931264.0,
+      "GpuBackingSampleMaxBytes": 46333952.0,
+      "GpuTerrainBackingSampleMaxBytes": 4849664.0
+    },
+    {
+      "arm": "candidate",
+      "CpuChargedSampleMaxBytes": 151165728.0,
+      "ProcessWorkingSetSampleMaxBytes": 407687168.0,
+      "ProcessPrivateSampleMaxBytes": 418381824.0,
+      "GpuBackingSampleMaxBytes": 46333952.0,
+      "GpuTerrainBackingSampleMaxBytes": 4849664.0
+    }
+  ],
+  "fingerprints": [
+    {
+      "status": "N/A_OPTIONAL_ROLE_AVAILABILITY",
+      "rows": 1200,
+      "controlRecords": 0.0,
+      "candidateRecords": 0.0
+    },
+    {
+      "status": "PASSED_EQUAL",
+      "rows": 9600,
+      "controlRecords": 345600.0,
+      "candidateRecords": 345600.0
+    }
+  ]
+}
