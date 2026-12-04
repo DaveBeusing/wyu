@@ -20,6 +20,13 @@ internal static class Program
             (nameof(ConstructionTests.AtomicOwnershipAndOverlap), ConstructionTests.AtomicOwnershipAndOverlap),
             (nameof(ConstructionTests.RecordLimitsAndRestoreValidation), ConstructionTests.RecordLimitsAndRestoreValidation),
         ];
+        (string Name, Action Run)[] craft =
+        [
+            (nameof(ModularCraftTests.AggregateFixtureAndGrid), ModularCraftTests.AggregateFixtureAndGrid),
+            (nameof(ModularCraftTests.ManualActuatorsProducePhysicalWrenches), ModularCraftTests.ManualActuatorsProducePhysicalWrenches),
+            (nameof(ModularCraftTests.CompletionStagesMotionAndDebitTogether), ModularCraftTests.CompletionStagesMotionAndDebitTogether),
+            (nameof(ModularCraftTests.InvalidAndInsufficientReserveStayBounded), ModularCraftTests.InvalidAndInsufficientReserveStayBounded),
+        ];
         var previewOnly = args.Contains("--twilight-preview-only", StringComparer.Ordinal);
         (string Name, Action Run)[] twilight =
         [
@@ -29,7 +36,8 @@ internal static class Program
             (nameof(ReferenceDaylightTests.ClockAndRestoreParity), ReferenceDaylightTests.ClockAndRestoreParity),
             (nameof(ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather), ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather),
         ];
-        (string Name, Action Run)[] tests = args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
+        (string Name, Action Run)[] tests = args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
+            args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
         [
@@ -45,6 +53,7 @@ internal static class Program
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),
             .. inventory,
             .. construction,
+            .. craft,
         ];
         if (args.Contains("--measure-construction", StringComparer.Ordinal))
             tests = [.. tests, (nameof(ConstructionTests.MeasureStaging), ConstructionTests.MeasureStaging)];

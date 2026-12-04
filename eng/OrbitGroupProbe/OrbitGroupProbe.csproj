@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/WorldsYetUnseen.Client/OrbitGroupPartition.cs" Link="OrbitGroupPartition.cs" />
-    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.47304555720.1]" />
-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.47304555720.1]" />
+    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.47330351087.1]" />
+    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.47330351087.1]" />
   </ItemGroup>
 </Project>

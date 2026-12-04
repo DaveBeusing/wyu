@@ -16,7 +16,7 @@ internal static partial class GameHost
         CancellationToken cancellationToken, string? settingsDirectory = null,
         string? saveRoot = null, string? saveSmoke = null, bool flightSmoke = false, string? caveSmoke = null, bool freeTestWorld = false,
         bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
-        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false)
+        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false)
     {
         var terrainEditFeedback = terrainEditProof != TerrainEditFeedbackMode.None;
         var clock = TimeProvider.System;
@@ -52,7 +52,7 @@ internal static partial class GameHost
         var orbitPressure = measureR09 && R09IndependentTexturePressure.OrbitRequested;
         using var renderHost = new ProceduralRenderHost(window, useWarp, timing, RuntimeQuota, measure, measureR09)
         {
-            ConstructionVisuals = scripted ? null : new ConstructionVisuals(),
+            ConstructionVisuals = scripted && !modularCraft ? null : new ConstructionVisuals { CraftEnabled = modularCraft },
             WarpReadback = readbackSmoke
                 ? new Wp11WarpReadback(saveRoot!, markerOnly: saveSmoke == "marker-readback") : null,
         };
@@ -89,7 +89,7 @@ internal static partial class GameHost
             }
             else if (!scripted)
                 slot = await ChooseVolumeSlotAsync(window, overlay!, saveRoot ?? (freeTestWorld ? Path.Combine(FreeTestWorldRoot(), "v2") : DefaultVolumeRoot()),
-                    token, freeTestWorld).ConfigureAwait(false);
+                    token, freeTestWorld, modularCraft).ConfigureAwait(false);
             else if (caveSmoke is not null)
                 slot = await OpenCaveSmokeSlotAsync(saveRoot!, caveSmoke, token).ConfigureAwait(false);
             else if (saveSmoke is not null)
@@ -110,10 +110,11 @@ internal static partial class GameHost
             InventoryState? inventory = scripted ? InventoryState.Empty : InventoryState.Starter;
             ConstructionState? construction = ConstructionState.Empty;
             ProceduralLanding? landed = null;
+            ModularCraftState? restoredCraft = null;
             if (slot?.Checkpoint is { } checkpoint &&
-                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _) != SaveGameValidation.Valid)
+                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
-            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction! };
+            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft };
             var world = runtime.OpenWorld(id, WorldQuota,
                 new BarrierSupervisorPolicy(WorldQuota.Diagnostics.RequiredEvidenceRecords), initial,
                 measureR09 ? new R09JobScope() : new ExplorationJobScope(), slot?.Checkpoint?.Tick ?? 0);
@@ -207,9 +208,9 @@ internal static partial class GameHost
                 await exploration.RunCaveSmokeAsync(terrain, renderHost, caveSmoke, token).ConfigureAwait(false);
             else if (flightSmoke)
                 await exploration.RunFlightSmokeAsync(terrain, renderHost, saveSmoke!, token).ConfigureAwait(false);
-            else if (saveSmoke is null)
+            else if (saveSmoke is null || modularCraft)
                 await exploration.ExploreAsync(terrain, renderHost, scripted, token, constructionContinue, constructionMotion, constructionMeasure,
-                    terrainEditProof)
+                    terrainEditProof, modularCraft)
                     .ConfigureAwait(false);
             else
                 await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token).ConfigureAwait(false);
@@ -324,16 +325,16 @@ internal static partial class GameHost
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WorldsYetUnseen", "TestWorlds");
 
     private static async Task<VolumeWorldSlot?> ChooseVolumeSlotAsync(WindowsHostModule window, AlphaOverlay overlay,
-        string root, CancellationToken token, bool freeTestWorld = false)
+        string root, CancellationToken token, bool freeTestWorld = false, bool craftPilot = false)
     {
         var slots = VolumeWorldSlot.List(root);
-        var defaultProfile = VolumeWorldSlot.DefaultProfile;
+        var defaultProfile = craftPilot ? VolumeWorldSlot.WorldProfile.Reference : VolumeWorldSlot.DefaultProfile;
         var selected = 0;
         var caveOption = slots.Length + 1;
         var connectedOption = caveOption + 1;
         var orbitOption = freeTestWorld ? connectedOption + 1 : -1;
         var referenceOption = connectedOption + (freeTestWorld ? 2 : 1);
-        var optionCount = referenceOption + 1;
+        var optionCount = craftPilot ? slots.Length + 1 : referenceOption + 1;
         ulong? replacementSeed = null;
         string? notice = null;
         var noticeSelection = -1;
@@ -344,8 +345,8 @@ internal static partial class GameHost
                 selected == referenceOption ? "New Far Horizon World\nBiomes, weather, sky, shadows and vegetation" : selected == connectedOption
                 ? $"New V3 World\n{CavePlanet.ConnectedName} · seed {CavePlanet.Seed}" : selected == caveOption
                 ? $"New Cave World\n{CavePlanet.Name} · seed {CavePlanet.Seed}" : $"Continue {selected}/{slots.Length}\n{slots[selected - 1]:N}";
-            var guidance = selected == 0 ? (freeTestWorld ? "Up for Far Horizon features\n" : "Up for Far Horizon\n") : "";
-            var menuTitle = freeTestWorld ? "Free Test World" : "Planet worlds";
+            var guidance = !craftPilot && selected == 0 ? (freeTestWorld ? "Up for Far Horizon features\n" : "Up for Far Horizon\n") : "";
+            var menuTitle = craftPilot ? "Modular craft worlds" : freeTestWorld ? "Free Test World" : "Planet worlds";
             var slotNotice = selected == noticeSelection ? notice : null;
             const string controls = "Up / Down to choose\nEnter to open\nEsc to exit";
             overlay.Menu = slotNotice is null
@@ -388,6 +389,11 @@ internal static partial class GameHost
             }).ConfigureAwait(false);
             if (opened.loaded is { } slot)
             {
+                if (craftPilot && slot.Cave is not null)
+                {
+                    notice = "The craft pilot supports Far Horizon worlds. Choose New Test World; this slot was kept.";
+                    noticeSelection = selected; slot.Dispose(); continue;
+                }
                 if (!slot.NeedsInventoryImport)
                     return slot;
                 if (slot.InventoryImportError is { } importError)
