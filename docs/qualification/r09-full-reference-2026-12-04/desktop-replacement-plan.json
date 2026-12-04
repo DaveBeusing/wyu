@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "state": "PREDECLARED_NOT_EXECUTED",
+  "reason": "Conservative foreign-native/CPU envelope reconstructed from reported Craft activity and original log creation times",
+  "policy": "Replace whole paired blocks2,3,4 in Stock/Natural/AtHandoff, both arms/cohorts; retain originals, no result-based choice. Keep all other matrix data.",
+  "overlapSourceSha256": "F07E79BC6255E47336F89646B91E4035D96BA9D21E725CE70FC895CB6FB5E8A8",
+  "executionGate": "Same exclusive RunRoot lock and clean main finish/stop, reviewed launcher; never during Craft/WP16 slot",
+  "baseBuildRecordSha256": "2DDC520D669399C9A4BD44F7D0801690D3455140BE13CDE22909044B6C6893D1",
+  "unchangedBatchHarnessSha256": "C47A380D4980207CE1204F2DAF4220437DEB86BBEB657C7B9522FF8A99B310BA",
+  "expectedAdditionalFlights": 72,
+  "originalMeasuredFlightsExcluded": 60,
+  "replacementMeasuredFlights": 60,
+  "replacementWarmups": 12,
+  "qualificationStatus": "CHANGES REQUIRED",
+  "newThresholdApproved": false,
+  "productionQualified": false,
+  "defaultActivation": false,
+  "batches": [
+    {
+      "cell": "stock-natural-athandoff-desktop-replacement-pair2",
+      "arm": "candidate",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "AtHandoff",
+      "originalCell": "stock-natural-athandoff-pair2",
+      "originalPair": 2,
+      "replacesCohorts": [
+        "Normal",
+        "Retry"
+      ],
+      "expectedFlights": 12
+    },
+    {
+      "cell": "stock-natural-athandoff-desktop-replacement-pair2",
+      "arm": "control",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "AtHandoff",
+      "originalCell": "stock-natural-athandoff-pair2",
+      "originalPair": 2,
+      "replacesCohorts": [
+        "Normal",
+        "Retry"
+      ],
+      "expectedFlights": 12
+    },
+    {
+      "cell": "stock-natural-athandoff-desktop-replacement-pair3",
+      "arm": "control",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "AtHandoff",
+      "originalCell": "stock-natural-athandoff-pair3",
+      "originalPair": 3,
+      "replacesCohorts": [
+        "Normal",
+        "Retry"
+      ],
+      "expectedFlights": 12
+    },
+    {
+      "cell": "stock-natural-athandoff-desktop-replacement-pair3",
+      "arm": "candidate",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "AtHandoff",
+      "originalCell": "stock-natural-athandoff-pair3",
+      "originalPair": 3,
+      "replacesCohorts": [
+        "Normal",
+        "Retry"
+      ],
+      "expectedFlights": 12
+    },
+    {
+      "cell": "stock-natural-athandoff-desktop-replacement-pair4",
+      "arm": "candidate",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "AtHandoff",
+      "originalCell": "stock-natural-athandoff-pair4",
+      "originalPair": 4,
+      "replacesCohorts": [
+        "Normal",
+        "Retry"
+      ],
+      "expectedFlights": 12
+    },
+    {
+      "cell": "stock-natural-athandoff-desktop-replacement-pair4",
+      "arm": "control",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "AtHandoff",
+      "originalCell": "stock-natural-athandoff-pair4",
+      "originalPair": 4,
+      "replacesCohorts": [
+        "Normal",
+        "Retry"
+      ],
+      "expectedFlights": 12
+    }
+  ]
+}

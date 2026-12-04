@@ -1,0 +1,22 @@
+{
+  "status": "IN_PROGRESS_CHANGES_REQUIRED",
+  "checkpointUtc": "2026-12-04T12:13:38.9525425Z",
+  "controllerPhase": "StoppedBeforeNextBatch",
+  "completedArmBatches": 17,
+  "executedFlights": 204,
+  "targetFlights": 2160,
+  "numericFailureCount": 2,
+  "nextBatch": {
+    "index": 18,
+    "cell": "stock-natural-athandoff-pair4",
+    "arm": "control"
+  },
+  "pendingTargetedReplacementFlights": 96,
+  "matrixComplete": false,
+  "productionQualified": false,
+  "defaultActivation": false,
+  "issuesRemainOpen": [
+    "DaveBeusing/Groundwork#211",
+    "DaveBeusing/wyu#42"
+  ]
+}

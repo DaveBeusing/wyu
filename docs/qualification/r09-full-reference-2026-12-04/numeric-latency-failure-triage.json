@@ -1,0 +1,44 @@
+{
+  "status": "CHANGES_REQUIRED_NUMERIC_LATENCY",
+  "runRoot": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904",
+  "batch": "stock-natural-athandoff-pair1-candidate",
+  "cohort": "Retry",
+  "run": 4,
+  "unsafeNativeOrCleanupFailure": false,
+  "limitsUnchanged": true,
+  "productionQualified": false,
+  "defaultActivation": false,
+  "reason": "Two held-upload-release-to-ready observations exceed existing50ms",
+  "affectedRows": [
+    {
+      "Cohort": "Retry",
+      "Run": "4",
+      "Warmup": "False",
+      "Path": "FirstEdit",
+      "Phase": "held-upload-release-to-ready",
+      "MeasurementScope": "",
+      "FromQpc": "3547682054331",
+      "ToQpc": "3547682779040",
+      "Frequency": "10000000",
+      "Milliseconds": "72.4709",
+      "Attempts": "0",
+      "Denials": "0"
+    },
+    {
+      "Cohort": "Retry",
+      "Run": "4",
+      "Warmup": "False",
+      "Path": "Movement",
+      "Phase": "held-upload-release-to-ready",
+      "MeasurementScope": "",
+      "FromQpc": "3547676984357",
+      "ToQpc": "3547678330534",
+      "Frequency": "10000000",
+      "Milliseconds": "134.6177",
+      "Attempts": "0",
+      "Denials": "0"
+    }
+  ],
+  "baseProgressSha256": "3B936D9F3754B6E70B65E3946820913C94621F421E2BF09FDE4F4067F07774FF",
+  "decision": "Retain all failures; after independent triage collect remaining unchanged matrix without numeric acceptance waiver"
+}
