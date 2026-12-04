@@ -56,9 +56,9 @@ One run stopped before measured frame one because another window obstructed capt
 
 ## Exact native warning classification
 
-All 255 renderer-campaign warnings are ID1328 `CREATERESOURCE_STATE_IGNORED`: D3D12 ignores requested `GENERIC_READ` and creates the buffers in `COMMON`. Seed 42 reports1/3/3 warnings and seed 20261111 reports2/4/4 for Off/Legacy/Cooked. Both asset paths add the same two prop-buffer warnings. The original three-warning case is therefore three ID1328 messages, not an ID820 clear-warning combination. ID820 appeared only in separate offscreen diagnostics.
+All 255 renderer-campaign warnings are ID1328 `CREATERESOURCE_STATE_IGNORED`: D3D12 ignores requested `GENERIC_READ` and creates the buffers in `COMMON`. Seed 42 reports1/3/3 warnings and seed 20261111 reports2/4/4 for Off/Legacy/Cooked. Both asset paths add the same two prop-buffer warnings. The repeated instrumented three-warning case contains three ID1328 messages, not an ID820 clear-warning combination. Earlier aggregate-only captures did not retain their historical message IDs. ID820 appeared only in separate offscreen diagnostics.
 
-The eight installed lifecycle processes report 9–10 additional per-process ID1328 warnings as terrain buffers are recreated. All 98 strict diagnostic processes report zero errors, corruption, discarded messages and live children. These are existing resource-state configuration warnings, not evidence of corrupted cooked assets. The strict zero-warning gate remains failed; no suppression or native resource-state correction was introduced. [Groundwork classification PR280](https://github.com/DaveBeusing/Groundwork/pull/280).
+The eight installed lifecycle processes report 9–10 ID1328 warnings per process as terrain buffers are recreated. All 98 strict diagnostic processes report zero errors, corruption, discarded messages and live children. These are existing resource-state configuration warnings, not evidence of corrupted cooked assets. The strict zero-warning gate remains failed; no suppression or native resource-state correction was introduced. [Groundwork classification PR280](https://github.com/DaveBeusing/Groundwork/pull/280).
 
 ## Real lifecycle, protected work and producer timing
 
@@ -80,7 +80,7 @@ Independent code/architecture/API UX and separate security reviews passed the en
 
 Local validation passed 163 Rendering tests, 216 D3D12 tests, four focused measurement cases, four native-message cases including WARP/NVIDIA, 25 gameplay/domain checks, all cooker scripts, and the installed cases above. Four unrelated experimental sky/recording cases require explicit opt-in and were not executed. Focused measurement cases used console results; existing TRXs must not be attributed to them without matching test names. Required engine PR CI 47223414204 and warning-doc CI 47239220715 passed; engine PRs278/280 are merged. Consumer code CI [47242560084](https://github.com/DaveBeusing/wyu/actions/runs/47242560084) passed at 040eb3b; final documentation-head CI and merge are recorded by [PR134](https://github.com/DaveBeusing/wyu/pull/134).
 
-Related open work remains Groundwork#114/#210 and WYU#44/#67. Groundwork#213 is delivered through merged PR276. Groundwork PR201 is conflicting/overlapping prior marker work; PR279 owns separate Direct-retention changes and was not adopted. WYU PRs131/132/133 retain their separate R09 roles; their package arms were not combined with this qualification. Neither the failed WP16 budgets nor missing #67 acceptance are marked resolved or production-qualified.
+Related open work remains Groundwork#114/#210/#161/#162 and WYU#44/#67. Groundwork#213 is delivered through merged PR276. Groundwork PR201 is conflicting/overlapping prior marker work; PR279 owns separate Direct-retention changes and was not adopted. WYU PRs131/132/133 retain their separate R09 roles; their package arms were not combined with this qualification. Neither the failed WP16 budgets nor missing #67 acceptance are marked resolved or production-qualified.
 
 ## Reproduction and retained history
 
