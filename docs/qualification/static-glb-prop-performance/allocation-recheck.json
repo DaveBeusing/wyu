@@ -1,0 +1,270 @@
+{
+  "kind": "unqualified-source-overlay",
+  "configurationSha256": "983f96250253538974dee44836ea7d2b8177dc1eab02fa4d60d5865685b8254e",
+  "sources": {
+    "before": "0f08229fdf706b3b18efb411d7b873b68b2e11a1",
+    "candidate": "e5bd72726b56e4b5fce7efa64365f77e90fd7164"
+  },
+  "matrix": "seed20261111; 2xLOD/cooked allocation-only; 60+2000 frames",
+  "dataStatus": "PASSED",
+  "productionQualified": false,
+  "defaultActivation": false,
+  "measuredFrames": 4000,
+  "comparisons": [],
+  "allocationGate": "CHANGES REQUIRED",
+  "status": "CHANGES REQUIRED",
+  "runs": [
+    {
+      "phase": "lod-transition",
+      "trial": 1,
+      "variant": "candidate",
+      "arm": "cooked",
+      "exitCode": 0,
+      "log": "lod-transition-1-candidate-cooked/native.log",
+      "logSha256": "fbffb77d169f1a697da79533a4f958920751146eb8fbc3f593c7d2a93835b5e8",
+      "dataStatus": "PASSED",
+      "summary": {
+        "gateFailures": [
+          "Combined prop CPU p99 exceeds 0.50 ms",
+          "Post-warmup render-owner prop allocation is nonzero"
+        ],
+        "measuredFrames": 2000,
+        "firstSequence": 66,
+        "lastSequence": 2065,
+        "cameraInputsSha256": "86a4d8281c0a3ff949434fa5d50fbd7de799b90ece33e20750fa8b77dedd4521",
+        "metrics": {
+          "FrameGpuMicroseconds": {
+            "p50": 659.936,
+            "p95": 809.376,
+            "p99": 1004.224,
+            "max": 1364.224
+          },
+          "PropGpuMicroseconds": {
+            "p50": 290.432,
+            "p95": 405.024,
+            "p99": 623.872,
+            "max": 979.808
+          },
+          "VisibilityCpuMicroseconds": {
+            "p50": 1725,
+            "p95": 3373.1,
+            "p99": 3847.3,
+            "max": 6280.9
+          },
+          "LodCpuMicroseconds": {
+            "p50": 329.6,
+            "p95": 456.2,
+            "p99": 526.1,
+            "max": 1422.3
+          },
+          "DrawRecordingCpuMicroseconds": {
+            "p50": 2293.4,
+            "p95": 3301.8999999999996,
+            "p99": 4309.9,
+            "max": 10590.900000000001
+          },
+          "RenderOwnerAllocatedBytes": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "max": 7856
+          }
+        }
+      },
+      "combinedCpuMicroseconds": {
+        "p50": 4382.8,
+        "p95": 6640.0,
+        "p99": 7856.2
+      },
+      "allocationEvents": [
+        {
+          "frame": 102,
+          "sequence": 167,
+          "bytes": 1400,
+          "payloadBytes": 32000,
+          "metadataBytes": 0
+        },
+        {
+          "frame": 1927,
+          "sequence": 1992,
+          "bytes": 7856,
+          "payloadBytes": 0,
+          "metadataBytes": 0
+        }
+      ],
+      "uploads": {
+        "metadataTotal": 1721920,
+        "metadataFrames": 110,
+        "payloadTotal": 640000,
+        "payloadFrames": 20,
+        "maximum": 32000
+      },
+      "accountedCpuMaximum": 14666488,
+      "nativeBackingMaximum": 4259840,
+      "nativeWarningIds": [],
+      "nativeDebug": {
+        "Warnings": 0,
+        "Errors": 0,
+        "Corruption": 0,
+        "Discarded": 0,
+        "LiveObjectReportResult": 0,
+        "LiveChildObjects": 0,
+        "Details": [],
+        "DetailsOmitted": 0,
+        "RetainedSessionQueue": false,
+        "RetainedSessionPreviewObjects": 0,
+        "DirectRetention": {
+          "SessionIdentity": "00000000-0000-0000-0000-000000000000",
+          "SessionActive": false,
+          "PreparedVariants": 0,
+          "DirectOnly": true,
+          "Complete": true,
+          "ExpectedObjects": [],
+          "ObservedObjects": []
+        }
+      },
+      "nativeSummaryLines": [
+        "D3D12 live-object report: warnings=0, errors=0, corruption=0, discarded=0, HRESULT=0x00000000, live child objects=0, retained session queue=False."
+      ],
+      "capture": {
+        "selector": "cooked",
+        "sequence": 66,
+        "file": "cooked-lod-transition-first.bmp",
+        "Width": 1920,
+        "Height": 1080,
+        "captureRegion": "full-physical-client",
+        "sha256": "a75d036347c047b17966fbec0d594c766aff468e2b0bd69e7f3fcafa20fcd6db",
+        "eye": [
+          48,
+          4234.531658935547,
+          16
+        ],
+        "forward": [
+          0,
+          -1,
+          0
+        ],
+        "FieldOfView": 1.2,
+        "pixelSha256": "ed83327d1ee2a7ac55854721e341e90a7e0d19698477a17ab2257de4db46d845"
+      }
+    },
+    {
+      "phase": "lod-transition",
+      "trial": 2,
+      "variant": "candidate",
+      "arm": "cooked",
+      "exitCode": 0,
+      "log": "lod-transition-2-candidate-cooked/native.log",
+      "logSha256": "269a20c691fc3f2d07987cc61ce2522c2dac5a4286556df1d7241211d4d0954a",
+      "dataStatus": "PASSED",
+      "summary": {
+        "gateFailures": [
+          "Combined prop CPU p99 exceeds 0.50 ms"
+        ],
+        "measuredFrames": 2000,
+        "firstSequence": 66,
+        "lastSequence": 2065,
+        "cameraInputsSha256": "86a4d8281c0a3ff949434fa5d50fbd7de799b90ece33e20750fa8b77dedd4521",
+        "metrics": {
+          "FrameGpuMicroseconds": {
+            "p50": 683.936,
+            "p95": 809.792,
+            "p99": 981.12,
+            "max": 1461.504
+          },
+          "PropGpuMicroseconds": {
+            "p50": 301.856,
+            "p95": 405.728,
+            "p99": 622.784,
+            "max": 1061.536
+          },
+          "VisibilityCpuMicroseconds": {
+            "p50": 1939.4,
+            "p95": 3545.5,
+            "p99": 3820.5,
+            "max": 6479.5
+          },
+          "LodCpuMicroseconds": {
+            "p50": 355.9,
+            "p95": 475.1,
+            "p99": 556.5,
+            "max": 958.7
+          },
+          "DrawRecordingCpuMicroseconds": {
+            "p50": 2398.3999999999996,
+            "p95": 3958.9000000000005,
+            "p99": 4772.700000000001,
+            "max": 8149.5
+          },
+          "RenderOwnerAllocatedBytes": {
+            "p50": 0,
+            "p95": 0,
+            "p99": 0,
+            "max": 0
+          }
+        }
+      },
+      "combinedCpuMicroseconds": {
+        "p50": 4816.6,
+        "p95": 7427.6,
+        "p99": 8618.8
+      },
+      "allocationEvents": [],
+      "uploads": {
+        "metadataTotal": 1721920,
+        "metadataFrames": 110,
+        "payloadTotal": 640000,
+        "payloadFrames": 20,
+        "maximum": 32000
+      },
+      "accountedCpuMaximum": 14666488,
+      "nativeBackingMaximum": 4259840,
+      "nativeWarningIds": [],
+      "nativeDebug": {
+        "Warnings": 0,
+        "Errors": 0,
+        "Corruption": 0,
+        "Discarded": 0,
+        "LiveObjectReportResult": 0,
+        "LiveChildObjects": 0,
+        "Details": [],
+        "DetailsOmitted": 0,
+        "RetainedSessionQueue": false,
+        "RetainedSessionPreviewObjects": 0,
+        "DirectRetention": {
+          "SessionIdentity": "00000000-0000-0000-0000-000000000000",
+          "SessionActive": false,
+          "PreparedVariants": 0,
+          "DirectOnly": true,
+          "Complete": true,
+          "ExpectedObjects": [],
+          "ObservedObjects": []
+        }
+      },
+      "nativeSummaryLines": [
+        "D3D12 live-object report: warnings=0, errors=0, corruption=0, discarded=0, HRESULT=0x00000000, live child objects=0, retained session queue=False."
+      ],
+      "capture": {
+        "selector": "cooked",
+        "sequence": 66,
+        "file": "cooked-lod-transition-first.bmp",
+        "Width": 1920,
+        "Height": 1080,
+        "captureRegion": "full-physical-client",
+        "sha256": "a75d036347c047b17966fbec0d594c766aff468e2b0bd69e7f3fcafa20fcd6db",
+        "eye": [
+          48,
+          4234.531658935547,
+          16
+        ],
+        "forward": [
+          0,
+          -1,
+          0
+        ],
+        "FieldOfView": 1.2,
+        "pixelSha256": "ed83327d1ee2a7ac55854721e341e90a7e0d19698477a17ab2257de4db46d845"
+      }
+    }
+  ]
+}
