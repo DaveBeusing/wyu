@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "status": "PASSED",
+  "globalInstallationChanged": false,
+  "originalLocalToolchainRecordSha256": "8AB9C79E8F9E5D41CEAB5C93E20C97DFAD00C834FDC3ACE0E6B4DDBBF0ABFFEE",
+  "dotnet": {
+    "sdkVersion": "10.0.403",
+    "runtimeVersion": "10.0.14",
+    "architecture": "x64",
+    "sourceUrl": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-win-x64.zip",
+    "zipFilename": "dotnet-sdk-10.0.403-win-x64.zip",
+    "zipSizeBytes": 300745255,
+    "zipSha512": "7A114C318FA7F1D9822991B534B2814D0E78386CEDA816B371F5141ACEFE741D87CCB606EDE06CADAC8F9AC5070E32B708A67BBD1619FF5E5A7858A27874EF48",
+    "zipSha256": "F398979A9CAC2DBA760771C4E01F16E431DCD6BCFB2213E3E8F5B3D354095CC0",
+    "trustAnchorUrl": "https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json",
+    "metadataFilename": "dotnet-10.0-releases.json",
+    "metadataSha256": "482B9D79E76B331EF4CD5BCAB02AF3188F874CE78FD7AAE07CB6163650DA87C0"
+  },
+  "innoSetup": {
+    "version": "6.7.3",
+    "compilerSha256": "0A8757031B33777E4C9CBFFEE40F11A5062B36D25CBE144C1DB73B6102B80AD7",
+    "setupMode": "Copied the existing local compiler directory only; the preserved signed installer was not executed.",
+    "distributionFilename": "innosetup-6.7.3.exe",
+    "distributionSha256": "9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732",
+    "distributionSizeBytes": 10592232,
+    "officialSourceUrl": "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe",
+    "releaseUrl": "https://github.com/jrsoftware/issrc/releases/tag/is-6_7_3",
+    "releaseId": "329538987",
+    "immutableRelease": true,
+    "metadataFilename": "inno-6.7.3-release.json",
+    "metadataSha256": "D03F7BD954476A4FB52EA283560F930D8DA58B1088B3EA179C3C93BF3B7A32B2",
+    "officialDistributionDigestMatched": true,
+    "reviewedCompilerDigestMatched": true,
+    "compilerHelpInvoked": true,
+    "compilerHelpExitCode": 1,
+    "compilerHelpScope": "ISCC /? prints usage and returns 1; no compilation was requested."
+  },
+  "authenticode": "Independently rechecked Valid for dotnet.exe, coreclr.dll, ISCC.exe and original Inno distribution; full local record is included in each installer bundle."
+}

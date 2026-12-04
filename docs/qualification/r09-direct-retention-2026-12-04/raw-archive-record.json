@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "archive": "raw-evidence.zip",
+  "sha256": "0B9674452E83DDC375FB2A4DFD826E5F826003826D4B250660EF2D98913E3775",
+  "bytes": 3705172,
+  "manifestSha256": "321BC26E344B7EDAE9B90B27CDBAB402CE0BFA8A1B80D7D96CF514399B2D2AFB",
+  "stage": "C:\\Users\\david.beusing\\AppData\\Local\\Temp\\wyu-r09-retention-evidence-803f32f207ac42d8ad77e1735a5cfce8",
+  "scope": "COMMIT_BOUND_RAW_DIAGNOSTIC_EVIDENCE",
+  "productionQualified": false,
+  "defaultActivation": false
+}

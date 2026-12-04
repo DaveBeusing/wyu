@@ -1,0 +1,277 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Package provenance and controlled comparison plan for Groundwork density intervals; this data does not approve production use or default activation.",
+  "issues": [
+    "https://github.com/DaveBeusing/Groundwork/issues/211",
+    "https://github.com/DaveBeusing/wyu/issues/42"
+  ],
+  "wyuSourceCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
+  "qualification": {
+    "status": "BLOCKED",
+    "installedR09ComparisonCompleted": false,
+    "acceptedInstalledRenderingFreeze": false,
+    "productionApproved": false,
+    "defaultActivationApproved": false,
+    "performanceHypothesis": "Investigate at least 10% lower cold-brick CPU p95; this is not an approved production limit.",
+    "remainingEvidence": [
+      "Installed paired R09 movement/first-edit/recovery, pressure and timing measurements on the selected actual payload pair.",
+      "Actual accepted machine/driver/display/settings identity and installed preflight/settlement evidence.",
+      "Reviewed export of homogeneous classification counters; absent measurements must not be interpreted as zero."
+    ]
+  },
+  "renderingReference": {
+    "sourceCommit": "251b6173084ce2155b9daa782904749657930fc2",
+    "packageVersion": "0.1.0-dev.47207145122.1",
+    "producerRunId": "47207145122",
+    "producerRunAttempt": 1,
+    "producerUrl": "https://github.com/DaveBeusing/Groundwork/actions/runs/47207145122",
+    "activationState": "opt-in-preview",
+    "acceptedInstalledFreeze": false,
+    "productionQualified": false,
+    "immutableRelease": true,
+    "releaseTag": "archive-groundwork-0.1.0-dev.47207145122.1-immutable-complete",
+    "releaseUrl": "https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47207145122.1-immutable-complete",
+    "manifestSha256": "D90EA0A0DFBFC3EEEC4300F238B9617EDF79B284D83E879606435EE981724F8D",
+    "archiveRecordSha256": "A42E1BC46B13510BB0845E35AF13496D7DBBA0E3DBFA69BE9D29985ECA423573",
+    "verificationScope": "PASSED: downloaded immutable release metadata/tag/13 assets, independently pinned manifest/record/LICENSE digests, all ten original package SHA256/size checks; opt-in-only Boolean flags verified. This is not an installed freeze.",
+    "licenseSha256": "A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF",
+    "sourceLicenseSha256": "B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7",
+    "licenseByteDifference": "Archive LICENSE is CRLF (11561 bytes); source Git blob is LF (11359 bytes). Decoded lines are identical. Do not reuse the historical source hash for this archive asset."
+  },
+  "controlledComparison": {
+    "controlRole": "Immediate pre-interval master; all source differences to the candidate are confined to density-interval implementation, tests, benchmarks and related documentation.",
+    "sourceRenderingEquivalent": true,
+    "identicalAtCommits": [
+      "251b6173084ce2155b9daa782904749657930fc2",
+      "4e133951e73e05cbc353727c95d53ae0663d0c28",
+      "327c3d905746f512bf112e143cc74cfd1b319225"
+    ],
+    "sourceTreeIds": {
+      "src/Groundwork.Rendering": "0b34cf56265ceb9cfa684fd15f62a92a1dc9df49",
+      "src/Groundwork.Rendering.D3D12": "3952395856575e2a52fe6220ce0c606d91a70e33",
+      "src/Groundwork.Platform.Windows": "b69b24ffc77d9362f3f7c87ad64355d6eee0ddfd"
+    },
+    "limitation": "Equal renderer source trees do not establish equal package bytes, installed rendering qualification or an accepted installed reference freeze. Each variant must consume its complete exact producer package set without local repacking."
+  },
+  "candidate": {
+    "sourceCommit": "327c3d905746f512bf112e143cc74cfd1b319225",
+    "packageVersion": "0.1.0-dev.47209062583.1",
+    "producerRunId": "47209062583",
+    "producerRunAttempt": 1,
+    "producerBranch": "master",
+    "producerEvent": "push",
+    "producerConclusion": "success",
+    "producerUrl": "https://github.com/DaveBeusing/Groundwork/actions/runs/47209062583",
+    "producerJobId": "144621245815",
+    "artifactName": "groundwork-packages",
+    "artifactId": "15777080706",
+    "artifactSizeBytes": 2083093,
+    "artifactZipSha256": "0090328CCF3871D1F4A35CBB399E57392C79C1E6730F59A3E08F70D6853B853A",
+    "artifactExpiresAtUtc": "2027-03-03T21:40:06Z",
+    "artifactZipDigestEvidence": "GitHub Actions artifact API metadata; not a claim that the original ZIP was independently hashed locally.",
+    "manifestSha256": "F91C713162360CF9EFCB451C7CC335AC8849D1300D58B148F96750197CA7EC19",
+    "manifestTrustAnchor": "Separately fetched producer job log; Manifest SHA256 output.",
+    "manifestAndAllPackageBytesVerified": true,
+    "buildConfiguration": "Release",
+    "producerIntegrityChecks": "PASSED: ten package hashes, eight tamper rejection cases and isolated consumer.",
+    "fullMilestoneTestsAndWarp": "NOT RUN in this ordinary producer push; those workflow steps were skipped.",
+    "immutableArchiveStatus": "PASSED: published GitHub immutable prerelease; all 13 assets freshly downloaded and byte-equal to reviewed originals.",
+    "archiveRecordSha256": "9A239BBF7908E06A171B89C2B9F1A91BD59810D733929A205AF5EC19E05D82BE",
+    "packages": [
+      {
+        "packageId": "Groundwork.Core",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Core.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "8AB76A49A1718321BA6D8144815E2987671AB0FAF2AC028447A20403B525898C",
+        "sizeBytes": 87309
+      },
+      {
+        "packageId": "Groundwork.Platform.Windows",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Platform.Windows.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "9085E490EF3463E1D92064221887A9B106FAF097E7D7EC30FD50B46572BB656E",
+        "sizeBytes": 22114
+      },
+      {
+        "packageId": "Groundwork.Simulation",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Simulation.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "81781142EF22406E4197290398830FA478A78EDAAE4D33F8FBDCBA03A151BE78",
+        "sizeBytes": 13270
+      },
+      {
+        "packageId": "Groundwork.Ecs",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Ecs.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "B3B5565176657B59C210C4A7D84E5F843858941E75CE610A01D1D07C3F43EF68",
+        "sizeBytes": 33396
+      },
+      {
+        "packageId": "Groundwork.Jobs",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Jobs.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "493962506CC257AE4AFA80696FBEA8CBC04AF99A8E64277944B80090645CEC86",
+        "sizeBytes": 24822
+      },
+      {
+        "packageId": "Groundwork.Diagnostics",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Diagnostics.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "FEC94BF12CFC9ED178308D7B2140317253BA8FB51A55F77B6BDC61AA26911818",
+        "sizeBytes": 11940
+      },
+      {
+        "packageId": "Groundwork.Rendering",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Rendering.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "2D5D360077C730BD527255B9E0EA9EBEACA748A96BC212291EB660079973F602",
+        "sizeBytes": 68292
+      },
+      {
+        "packageId": "Groundwork.Rendering.D3D12",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Rendering.D3D12.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "EDFE781CE9A3E971A08D1B03683C8FB241D3C40EF0676A0D67CA652B532C5A2D",
+        "sizeBytes": 1589226
+      },
+      {
+        "packageId": "Groundwork.Voxels",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Voxels.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "405B086659DDCDA7A5B82CE464D8B3EBF4CD3502E0C25265CFE292C74800FD9C",
+        "sizeBytes": 182284
+      },
+      {
+        "packageId": "Groundwork.Persistence",
+        "packageVersion": "0.1.0-dev.47209062583.1",
+        "filename": "Groundwork.Persistence.0.1.0-dev.47209062583.1.nupkg",
+        "sha256": "348957CA704B44DE69FC188E55BFD7041F691CF7226619D932672F72EDE5A102",
+        "sizeBytes": 45200
+      }
+    ],
+    "releaseTag": "archive-groundwork-0.1.0-dev.47209062583.1-immutable-complete",
+    "releaseUrl": "https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47209062583.1-immutable-complete",
+    "immutableRelease": true
+  },
+  "control": {
+    "sourceCommit": "4e133951e73e05cbc353727c95d53ae0663d0c28",
+    "packageVersion": "0.1.0-dev.47207925270.1",
+    "producerRunId": "47207925270",
+    "producerRunAttempt": 1,
+    "producerBranch": "master",
+    "producerEvent": "push",
+    "producerConclusion": "success",
+    "producerUrl": "https://github.com/DaveBeusing/Groundwork/actions/runs/47207925270",
+    "producerJobId": "144617165949",
+    "artifactName": "groundwork-packages",
+    "artifactId": "15774747481",
+    "artifactSizeBytes": 2081900,
+    "artifactZipSha256": "328DEBD35874EEE49EE7B6AD249BCF6FE9C0DD689D6F95631EF1DD1A15648CE2",
+    "artifactExpiresAtUtc": "2027-03-03T21:33:42Z",
+    "artifactZipDigestEvidence": "GitHub Actions artifact API metadata; not a claim that the original ZIP was independently hashed locally.",
+    "manifestSha256": "76184DD9D25A57EA23FDD29022C277538479DE938A7C40C58B59432EC062A83F",
+    "manifestTrustAnchor": "Separately fetched producer job log; Manifest SHA256 output.",
+    "manifestAndAllPackageBytesVerified": true,
+    "buildConfiguration": "Release",
+    "producerIntegrityChecks": "PASSED: ten package hashes, eight tamper rejection cases and isolated consumer.",
+    "fullMilestoneTestsAndWarp": "NOT RUN in this ordinary producer push; those workflow steps were skipped.",
+    "immutableArchiveStatus": "PASSED: published GitHub immutable prerelease; all 13 assets freshly downloaded and byte-equal to reviewed originals.",
+    "archiveRecordSha256": "472F4DE0DF977E4DA58BC70D687176336440A0EEF42A0B475635C6A44C3549FE",
+    "packages": [
+      {
+        "packageId": "Groundwork.Core",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Core.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "A6A7BB0237B6B3C33EECEFB63BC715412776BF282F52B8BCE83FD0BF87BA8648",
+        "sizeBytes": 87311
+      },
+      {
+        "packageId": "Groundwork.Platform.Windows",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Platform.Windows.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "C51AFE931D8399F297C415DCA8838A07F5D0240A374B1661625BEE0AA476BB59",
+        "sizeBytes": 22110
+      },
+      {
+        "packageId": "Groundwork.Simulation",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Simulation.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "903945B8F8B1223F8D4A109EA0D32C7E9EAAFA982A2BE534CFB068F1A409D6E4",
+        "sizeBytes": 13263
+      },
+      {
+        "packageId": "Groundwork.Ecs",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Ecs.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "DB6659B168E70919E2D7FC0CD66B9D4415A098431D05064061005E66B48B95B8",
+        "sizeBytes": 33390
+      },
+      {
+        "packageId": "Groundwork.Jobs",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Jobs.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "1C222AF0E76BAC403202FA0B4B34CFCEDC96C9AADE08B0390499BE8DD8EE2409",
+        "sizeBytes": 24824
+      },
+      {
+        "packageId": "Groundwork.Diagnostics",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Diagnostics.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "1DBCE2FFBBC7B628E6502661F2FB89EB7755CF6D9D1C6AE3C8AA18885122AD6A",
+        "sizeBytes": 11941
+      },
+      {
+        "packageId": "Groundwork.Rendering",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Rendering.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "CC3FF0AE2E7D1996CBAA8D9BC1C8887A2F4F037A008DCB415579DFF517E3BB55",
+        "sizeBytes": 68291
+      },
+      {
+        "packageId": "Groundwork.Rendering.D3D12",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Rendering.D3D12.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "6609CCEEBECEA70953E3F20D2248546D12E811551BABBAD52E1AB8F1F38F3EBD",
+        "sizeBytes": 1589228
+      },
+      {
+        "packageId": "Groundwork.Voxels",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Voxels.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "082F114D88E807E832D83882E85C54D1EED701434DF614EC8838E7851D3C51AD",
+        "sizeBytes": 181101
+      },
+      {
+        "packageId": "Groundwork.Persistence",
+        "packageVersion": "0.1.0-dev.47207925270.1",
+        "filename": "Groundwork.Persistence.0.1.0-dev.47207925270.1.nupkg",
+        "sha256": "D24B64271D0BAE987290B02F09A50984173C593CA79C5D6051FC9DE7263A7B7F",
+        "sizeBytes": 45201
+      }
+    ],
+    "releaseTag": "archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete",
+    "releaseUrl": "https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete",
+    "immutableRelease": true
+  },
+  "selection": {
+    "date": "2026-12-03",
+    "authority": "User delegated the reference selection in this task (was sinnvoller ist).",
+    "role": "Controlled qualification reference for issue211; no production acceptance.",
+    "controlSource": "4e133951e73e05cbc353727c95d53ae0663d0c28",
+    "candidateSource": "327c3d905746f512bf112e143cc74cfd1b319225",
+    "sharedWyuGameSource": "3731f116a1353950b72af2a8cf5b7559f748c670",
+    "renderingProfile": "Existing Direct Twilight R09 pressure profile; stock R09 is a separate regression control.",
+    "reason": "Identical renderer/platform source trees isolate the density-interval treatment; historical X11D evidence is not transferred.",
+    "installedFreezeComplete": false,
+    "missingFreezeInputs": [
+      "Accepted-reference or explicitly accepted replacement hardware protocol and complete pressure/settlement evidence; partial local installed results are in installed-2026-12-03/results.json."
+    ]
+  },
+  "actualBuildScaffoldingBaseCommit": "e99605285efeec9f639637e0cc6ccb9e983fdacb",
+  "historicalWyuSourceCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
+  "actualBuildSources": {
+    "control": "9132baf8d0dc0386f1503015fda2f924484bb11e",
+    "candidate": "2a126abbf4aec0fc872eac585f5613d7bb7a1787"
+  },
+  "actualBuildSourceNote": "PR130 current provenance/installer scaffolding is common to both arms; game/R09/runtime C# sources are unchanged from the original frozen3731f116. Historical dormant patches remain anchored to3731f116 and are not the actual built source."
+}

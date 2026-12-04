@@ -1,0 +1,87 @@
+{
+  "schema": "wyu-r09-local-retention-results-v1",
+  "status": "PASSED_LOCAL_DIAGNOSTIC_NOT_FORMAL_QUALIFICATION",
+  "runtimeSource": "599801afff85e139aecfbfa2005199a4fd24b476",
+  "runnerSource": "8d645bd1928e0024aa0fead8bc7b25e8d69a159e",
+  "runnerSha256": "BCE03F0587227E4C9044C300335819AFCB47E8CFCE14A58D32309B2BC35EBE1F",
+  "groundworkSource": "0f08229fdf706b3b18efb411d7b873b68b2e11a1",
+  "groundworkVersion": "0.1.0-dev.47304555720.1",
+  "completePairs": 4,
+  "completeBatches": 8,
+  "completeFlights": 96,
+  "measuredFlights": 80,
+  "warmups": 16,
+  "farHorizonFlights": 48,
+  "stockFlights": 24,
+  "orbitCombinedFlights": 24,
+  "firstAttempt": "FAILED_MEASUREMENT_PARSER_ONE_NATIVE_WARMUP_PASSED_NOT_A_PAIR",
+  "unexecutedFirstAttemptFlights": 11,
+  "correspondingBrickPairs": 15360,
+  "correspondingMeshPairs": 1920,
+  "fingerprintMismatches": 0,
+  "duplicateInventoryKeys": 0,
+  "measuredClassificationRows": 480,
+  "classification": {
+    "control": {
+      "fullScan": 5160,
+      "surfaceFree": 3840,
+      "proof": 0,
+      "fresh": 5160
+    },
+    "candidate": {
+      "fullScan": 4520,
+      "surfaceFree": 3840,
+      "proof": 640,
+      "fresh": 5160
+    }
+  },
+  "completeDirectFlights": 72,
+  "completeDirectReceipts": 216,
+  "stockFlightsWithoutDirectReceipts": 24,
+  "coreTimingRows": 192,
+  "coreTimingPhases": [
+    "worker",
+    "worker-queue",
+    "worker-bricks",
+    "worker-mesh",
+    "prebuild-worker",
+    "prebuild-worker-queue",
+    "prebuild-worker-bricks",
+    "prebuild-worker-mesh"
+  ],
+  "quantiles": "Nearest rank; N=5 per cell/pair/arm/cohort/path/phase; p95/p99=max; no pooling",
+  "independentDataReview": {
+    "policyLimits": 1360,
+    "status": "PASSED",
+    "memoryMaxima": 240,
+    "quantiles": 4080,
+    "artifactHashes": 154,
+    "groups": 680
+  },
+  "acceptedReferenceHardware": "BLOCKED_UNAVAILABLE",
+  "localHardware": "RTX PRO 5000 / Ultra 9 diagnostic workstation",
+  "formalMatrix": {
+    "pairsPerCell": 5,
+    "cells": 18,
+    "unrunCells": 15,
+    "plannedFlights": 2160,
+    "status": "NOT_COMPLETED"
+  },
+  "productionThresholdApproved": false,
+  "defaultActivation": false,
+  "issuesRemainOpen": [
+    "DaveBeusing/Groundwork#211",
+    "DaveBeusing/wyu#42"
+  ],
+  "rawEvidence": {
+    "path": "raw-evidence.zip",
+    "status": "PASSED_INDEPENDENT_BYTE_AUDIT_AND_OFFLINE_REPLAY",
+    "scope": "COMMIT_BOUND_RAW_DIAGNOSTIC_EVIDENCE",
+    "record": "raw-archive-record.json",
+    "containsInstallerExecutable": false,
+    "containsOriginalProfileBackup": false,
+    "sha256": "0B9674452E83DDC375FB2A4DFD826E5F826003826D4B250660EF2D98913E3775",
+    "bytes": 3705172,
+    "manifestSha256": "321BC26E344B7EDAE9B90B27CDBAB402CE0BFA8A1B80D7D96CF514399B2D2AFB"
+  }
+}

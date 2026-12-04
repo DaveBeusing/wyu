@@ -113,6 +113,7 @@ internal sealed partial class VolumeExploration
 
             var role = prefix == "worker" ? "publishing" : "private";
             var brickTiming = Profile.BrickTiming;
+            R09DensityComparison.WriteClassification(timing.Path, role, Profile);
             Console.WriteLine(FormattableString.Invariant(
                 $"WYU R09 BRICKTIMING {timing.Path} {role} {brickTiming.ReservationTicks} {brickTiming.AllocationTicks} {brickTiming.DensityTicks} {brickTiming.MaterialTicks} {brickTiming.SharedVertexTicks} {brickTiming.PublishTicks}"));
             foreach (var brick in Profile.Bricks.Span)

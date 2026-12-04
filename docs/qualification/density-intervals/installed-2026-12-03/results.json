@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED_INCOMPLETE_INSTALLED_QUALIFICATION",
+  "scope": "Local installed diagnostic comparison; not accepted-reference or production qualification",
+  "utc": "2026-12-03T23:05:17.8518354Z",
+  "wyuDocumentationCommitBeforeRun": "b3a5a026f93099659399ffa2e4465d172e7fd6ad",
+  "wyuMaster": "e99605285efeec9f639637e0cc6ccb9e983fdacb",
+  "groundworkMaster": "327c3d905746f512bf112e143cc74cfd1b319225",
+  "runnerSha256": "CBCCCDC7CFC544ACE00146CAEEAE72692374712200CFD5F9A9507EFAE8B0F25D",
+  "flightsAttempted": 74,
+  "flightsCompleted": 72,
+  "completedMeasuredFlights": 60,
+  "completedWarmups": 12,
+  "failedWarmups": 2,
+  "stockNaturalOverlapCompletedPairs": 2,
+  "stockMeasuredPerCohortPerArm": 10,
+  "orbitCombinedNaturalOverlapCompletedPairs": 1,
+  "orbitMeasuredPerCohortPerArm": 5,
+  "predeclaredPairsPerCell": 5,
+  "predeclaredMeasuredPerCohortPerArm": 25,
+  "fullMatrixCompleted": false,
+  "limitsExceededInCompletedBatches": 0,
+  "densityMaterialStrideMatchedBrickRecords": 11520,
+  "geometryLodTriangleMatchedMeshRecords": 1440,
+  "crossArmInventoryMismatches": 0,
+  "intervalProvenBricks": null,
+  "surfaceFreeBricks": null,
+  "counterGap": "Installed evidence schema does not export interval proof counters; reuse counts are not skipped-sampling counts.",
+  "farHorizonFailure": {
+    "bothArms": true,
+    "failedPhase": "Normal-0 warmup, handoff settlement",
+    "guard": "DesktopSmoke.VerifyAdapterSettlement",
+    "retainedQueue": true,
+    "retainedPreviewObjects": 3,
+    "maximumDirectPreviewObjects": 2,
+    "liveChildren": 4,
+    "deviceErrors": 0,
+    "deviceCorruption": 0,
+    "finalZeroSettlementProven": false,
+    "causeStatus": "Common retention-contract mismatch plausible; exact third object not identified; not a proven GPU leak or issue211 regression."
+  },
+  "hardware": {
+    "cpu": "Intel Core Ultra 9 285HX",
+    "gpu": "NVIDIA RTX PRO 5000 Blackwell Generation Laptop GPU",
+    "driver": "32.0.15.9653",
+    "os": "Windows 11 Enterprise 10.0.26300",
+    "acceptedReference": false
+  },
+  "sharedProfile": {
+    "yieldedAtUtc": "2026-12-03T23:02:33.8378381Z",
+    "ownMeasurementProcessesAtYield": 0,
+    "ownTemporaryInstallAbsent": true,
+    "originalAppFilesVerified": 211,
+    "registryAndShortcutByteVerifiedAtYield": true,
+    "scope": "Snapshot at yield only; another explicitly authorized installer rehearsal then took ownership.",
+    "furtherInstallsInhibited": true
+  },
+  "evidenceBundle": {
+    "file": "WYU-R09-installed-incomplete-2026-12-03.zip",
+    "sha256": "EEC96012186AB03585EE5672290913B370391B1974B859C86171296241EDBB6D",
+    "bytes": 2120440
+  },
+  "productionApproved": false,
+  "defaultActivationChanged": false,
+  "issuesRemainOpen": [
+    "DaveBeusing/Groundwork#211",
+    "DaveBeusing/wyu#42"
+  ],
+  "finalOriginalProfileCheck": {
+    "utc": "2026-12-03T23:11:26.8243952Z",
+    "status": "PASSED",
+    "originalAppFilesVerified": 211,
+    "registryKeyAnd20TypedValuesEqual": true,
+    "registryExportBytesEqual": false,
+    "registryDifference": "Only value ordering changed after the other authorized rehearsal; sorted complete nonblank export lines are identical including the key and REG_SZ/DWORD encodings.",
+    "shortcutBytesEqual": true,
+    "ownTemporaryInstallAbsent": true,
+    "ownWyuProcesses": 0,
+    "scope": "Read-only after the other authorized rehearsal reported complete restoration; no further installation performed."
+  },
+  "remoteRefresh": {
+    "wyuMaster": "e99605285efeec9f639637e0cc6ccb9e983fdacb",
+    "groundworkMaster": "9111f06c440debbe7faee89854a4aaa824a0129a",
+    "groundworkNewPr": 278,
+    "impact": "PR278 adds prop measurement rendering changes after the run. The expressly pinned327c3d9 candidate and4e13395 control remain unchanged; no results apply to9111f06 or a new package."
+  }
+}

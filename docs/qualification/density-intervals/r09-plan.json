@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "state": "INSTALLED_PARTIAL_FAR_HORIZON_FAILED_FULL_QUALIFICATION_BLOCKED",
+  "runner": "eng/Measure-WyuR09.ps1",
+  "sourceWyuCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
+  "referenceSelection": {
+    "date": "2026-12-03",
+    "authority": "User delegated the reference selection in this task (was sinnvoller ist).",
+    "role": "Controlled qualification reference for issue211; no production acceptance.",
+    "controlSource": "4e133951e73e05cbc353727c95d53ae0663d0c28",
+    "candidateSource": "327c3d905746f512bf112e143cc74cfd1b319225",
+    "sharedWyuGameSource": "3731f116a1353950b72af2a8cf5b7559f748c670",
+    "renderingProfile": "Existing Direct Twilight R09 pressure profile; stock R09 is a separate regression control.",
+    "reason": "Identical renderer/platform source trees isolate the density-interval treatment; historical X11D evidence is not transferred.",
+    "installedFreezeComplete": false,
+    "missingFreezeInputs": [
+      "Accepted reference hardware or explicitly accepted representative replacement protocol; current RTX PRO 5000 observations are diagnostic only.",
+      "Complete paired pressure and final settlement evidence; both Far Horizon warmups fail the unchanged contract."
+    ]
+  },
+  "armOrderPerPair": [
+    [
+      "control",
+      "candidate"
+    ],
+    [
+      "candidate",
+      "control"
+    ],
+    [
+      "control",
+      "candidate"
+    ],
+    [
+      "candidate",
+      "control"
+    ],
+    [
+      "control",
+      "candidate"
+    ]
+  ],
+  "samplesPerArmBatchPerCohort": 5,
+  "measuredSamplesPerArmPerCohortPerCell": 25,
+  "cohort": [
+    "Normal",
+    "Retry"
+  ],
+  "adapter": "hardware",
+  "orbitMeshes": "baseline",
+  "recoveryModes": [
+    "Overlap",
+    "AtHandoff"
+  ],
+  "profiles": [
+    {
+      "name": "natural",
+      "switches": []
+    },
+    {
+      "name": "forced-early",
+      "switches": [
+        "RequireEarlyColdFallback"
+      ]
+    },
+    {
+      "name": "forced-recovery",
+      "switches": [
+        "RequireRecoveryColdFallback",
+        "RequireRecoveryMeshRebuild"
+      ]
+    }
+  ],
+  "compositions": [
+    {
+      "name": "stock-r09",
+      "switches": [],
+      "scope": "Original stock regression control; no Twilight qualification."
+    },
+    {
+      "name": "far-horizon",
+      "switches": [
+        "TwilightPressure",
+        "IndependentTextureCopy"
+      ],
+      "PressureComposition": "far-horizon"
+    },
+    {
+      "name": "orbit-combined",
+      "switches": [
+        "TwilightPressure",
+        "IndependentTextureCopy"
+      ],
+      "PressureComposition": "orbit-combined"
+    }
+  ],
+  "cellsPerArm": 18,
+  "warmups": "Preserve the existing runner warmup for each batch/cohort; exclude from quantiles and retain raw logs.",
+  "hardwareSubstitution": "Requires suitability/acceptance under the reference policy; do not relabel workstation observations as accepted-reference evidence.",
+  "arms": {
+    "control": {
+      "groundworkVersion": "0.1.0-dev.47207925270.1",
+      "groundworkCommit": "4e133951e73e05cbc353727c95d53ae0663d0c28",
+      "installerSha256": "D2CC2F8F7129B2E636ABD50BBAF9BFB7F8361D2A121DAF593EDE285B24954B7A",
+      "installerManifestSha256": "5B533BC202ECAECE75BD9217B7BABA6EC64335588B125C6E7796701C38B87672",
+      "wyuCommit": "9132baf8d0dc0386f1503015fda2f924484bb11e"
+    },
+    "candidate": {
+      "groundworkVersion": "0.1.0-dev.47209062583.1",
+      "groundworkCommit": "327c3d905746f512bf112e143cc74cfd1b319225",
+      "installerSha256": "2D9474582CFD7E6D566189C0477F5B4EBB0D8AB0E86CD4D90A254BE3AA91DBC9",
+      "installerManifestSha256": "9FBAE3888C5D01DEB8AA9E9B0BAFF74C922E2BEA206C1130054C261200AAA362",
+      "wyuCommit": "2a126abbf4aec0fc872eac585f5613d7bb7a1787"
+    }
+  },
+  "requiredPreflight": [
+    "PASSED: both immutable archives and pinned consumer provenance checks; retain the exact approved records.",
+    "Use actual built source commits in arms, not the historical dormant patch templates; all six locks were generated with SDK10.0.403.",
+    "PASSED: coherent Twilight Preview installers built with SDK10.0.403/runtime10.0.14/reviewed Inno6.7.3; no ad-hoc mixed DLLs.",
+    "Verify each actual installer against the trusted digest above, then every installed payload file with the unchanged runner before measurement.",
+    "Use identical hardware, driver, native/render options, seed/fixtures, resolution and instrument cadence in both arms.",
+    "Verify actual Direct pressure-profile receipts; this plan does not qualify Atlas/fused/default production paths.",
+    "Use separate user-data/save fixtures per arm; retain failures, retries and final zero-resource settlement."
+  ],
+  "metrics": [
+    "CPU p50/p95/p99 by Movement/FirstEdit/Recovery and publishing/private role",
+    "Queue wait and host admission/retry separately",
+    "Brick generation phases, mesh planning and construction",
+    "Density/material/mesh fingerprints and reuse hits",
+    "Logical CPU/native/upload/retirement credits and physical memory evidence by scope",
+    "Upload-release to native-ready and authorized-receipt to consuming BeginTick"
+  ],
+  "metricGaps": [
+    "The existing installed runner does not export IntervalProvenBricks or SurfaceFreeBricks. Add a reviewed versioned evidence record before claiming those counters; unavailable is not zero."
+  ],
+  "hypothesis": "Investigate 10% lower cold-brick CPU p95; no new production acceptance threshold.",
+  "approvedLimits": {
+    "terrainCpuBytes": 302593600,
+    "nativeBytes": 50331648,
+    "uploadBytes": 50331648,
+    "retirementBytes": 50331648,
+    "densityMeshQueueReservations": [
+      4,
+      4,
+      4
+    ],
+    "leaseSlots": 400,
+    "retirementSlots": 6,
+    "attemptCapsMovementFirstEditRecovery": [
+      3,
+      2,
+      3
+    ],
+    "bothHandoffIntervalsMs": 50
+  },
+  "completedInstalledRuns": 72,
+  "productionApproved": false,
+  "graphicsProtocol": "Any separate G/Orbit GPU qualification keeps its own five paired 2000-frame protocol; R09 samples do not substitute for it.",
+  "localDiagnosticInstallerOverride": {
+    "switch": "DiagnosticR09Installer",
+    "condition": "Only for an independently verified isolated WYU-R09-* installer with diagnosticR09Instance=true, together with TwilightPressure and IndependentTextureCopy.",
+    "evidenceScope": "Local diagnostic only; not qualification of a delivered Twilight Preview installer.",
+    "default": false
+  },
+  "fixture": {
+    "seed": 42,
+    "radiusMeters": 4096,
+    "generatorVersion": 1,
+    "terrainSchemaVersion": 1,
+    "cellSizeMeters": 1,
+    "recipeId": "wyu.reference-planet.v1",
+    "planetId": "144ad5db-7b9f-48fc-b316-beb39905c48e",
+    "recipeSource": "src/WorldsYetUnseen.Gameplay/ReferencePlanet.cs at sourceWyuCommit",
+    "recipeParameterSha256": "b31da48cef059e05f932952229ab9fcc5e932af0fedea1089f4043a0a5b57f5d"
+  },
+  "commonBuildScaffoldingBaseCommit": "e99605285efeec9f639637e0cc6ccb9e983fdacb",
+  "attemptedInstalledFlights": 74,
+  "completedMeasuredFlights": 60,
+  "completedWarmups": 12,
+  "failedWarmups": 2,
+  "actualInstalledRecord": "installed-2026-12-03/results.json"
+}

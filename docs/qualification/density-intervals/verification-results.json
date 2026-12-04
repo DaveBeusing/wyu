@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED_INCOMPLETE_INSTALLED_QUALIFICATION",
+  "date": "2026-12-03",
+  "sourceWyuCommit": "3731f116a1353950b72af2a8cf5b7559f748c670",
+  "packageIntegrity": {
+    "candidate": "PASSED: ten exact package bytes/identities and eight negative cases",
+    "control": "PASSED: ten exact package bytes/identities and eight negative cases",
+    "trustAnchor": "Manifest SHA256 from separately retrieved successful producer job logs; source/run/attempt/event checked against GitHub."
+  },
+  "normalAndInstallerLocks": "Historical dormant patch locks were initially generated with SDK10.0.404; actual control/candidate build arms regenerated all six normal/installer/probe locks with verified SDK10.0.403/runtime10.0.14. Both real installer builds passed.",
+  "patches": {
+    "baseline-pin.patch": {
+      "sha256": "0d73fbfa845342c2efaf41e874462794413c3f57d46a516925d781b5e9c47b1f",
+      "applyCheck": "PASSED against exact sourceWyuCommit",
+      "active": false,
+      "hashEncoding": "Git blob / LF-normalized patch bytes",
+      "fileCount": 10
+    },
+    "candidate-pin.patch": {
+      "sha256": "b919a776543b1e04a98a1c3a979fd19c90df2c99104c1539d9b77d3f1abbb862",
+      "applyCheck": "PASSED against exact sourceWyuCommit",
+      "active": false,
+      "hashEncoding": "Git blob / LF-normalized patch bytes",
+      "fileCount": 10
+    }
+  },
+  "archivesPublished": true,
+  "installerBuilt": true,
+  "installedRuns": 72,
+  "productionPinChanged": false,
+  "blockers": [
+    "Both installed Far Horizon warmups fail the same Direct retained-object handoff contract (3 preview objects exceeds maximum2); remaining full matrix incomplete.",
+    "Actual machine is Ultra9/RTXPRO5000, not accepted i9/RTX5070 reference; replacement suitability is not approved.",
+    "Reviewed export of homogeneous classification counters remains pending; absent is not zero.",
+    "Feature/graphics/physical display qualification remains separate and open."
+  ],
+  "reviewAndCi": "PASSED: independent code and separate security reviews on both actual source commits and completed build artifacts; both real consumer PR CIs passed with tested merge IDs in installer-results. Central documentation CI is supplied by final PR131 metadata.",
+  "orbitProbe": "PASSED for both arms: SDK-generated probe lock, locked restore and Release build with zero warnings/errors.",
+  "referenceArchive": "PASSED: immutable251b617 preview metadata/tag/13 assets and all ten package bytes; explicit productionQualified=false/defaultActivation=false.",
+  "referenceLicenseCheck": "The historical LF source LICENSE digest is B1D... and existing archived CRLF bytes are A99...; decoded license lines are equal. PR130 adopted strictA99 and is the common actual build scaffolding; actual arm archives and installer guards matchA99 exactly. No gate was weakened.",
+  "comparisonArmPinsCommitted": true,
+  "actualInstallerBuildRecord": "build-2026-12-03/installer-results.json",
+  "archivePublicationRecord": "build-2026-12-03/archive-publication.json",
+  "toolchainRecord": "build-2026-12-03/toolchain-evidence.json",
+  "actualBuildSourceNote": "Actual build arms use common latest e996052 scaffolding and exact source commits in installer-results; original dormant patches and initial preparation checks remain historical3731 evidence.",
+  "initialPreparationConsumerChecks": {
+    "candidate": "PASSED: fresh-cache locked restore, Release build 0warnings/0errors, headless startup/shutdown and controlled fault shutdown",
+    "control": "PASSED: fresh-cache locked restore, Release build 0warnings/0errors, headless startup/shutdown and controlled fault shutdown"
+  },
+  "actualInstallerConsumerChecks": {
+    "control": "PASSED: fresh-cache locked restore, Release build, headless/fault smoke, unchanged strict installer builder",
+    "candidate": "PASSED: fresh-cache locked restore, Release build, headless/fault smoke, unchanged strict installer builder"
+  },
+  "installedAttemptRecord": "installed-2026-12-03/results.json"
+}

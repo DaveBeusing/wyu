@@ -1,0 +1,13 @@
+{
+  "Status": "PASSED",
+  "VerificationSucceeded": true,
+  "Failure": null,
+  "Client": "D:\\Codex\\worktrees\\issue-42-density-interval-qualification\\wyu\\artifacts\\bin\\WorldsYetUnseen.Client\\release\\WorldsYetUnseen.Client.dll",
+  "ClientSha256": "C19469F41681A562AB2978C9DC47A0DB82CF123F7B59F249D64D9B3AE9B4C09F",
+  "TestSourceSha256": "2333FD528A3624AB051CBA822D30E140E83B2E2488838EBD6EABA0BB16C0C300",
+  "GeneratedSourceSha256": "C2E712E97BF76C90C0621A4426CC52D9D5CB71FD8AB25BDD23D715A0FD685BED",
+  "RetentionChecksSourceSha256": "328E9AF805041E92791EAEF62652B1911208E152346BC9B647EC7BFE1D94393F",
+  "NoGpu": true,
+  "ExitCode": 0,
+  "DotnetExitCode": 0
+}

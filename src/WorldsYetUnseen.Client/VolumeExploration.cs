@@ -69,12 +69,24 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         _streamingBudget = baseline + unit + unit + unit + unit;
         var limits = new VolumeStreamingLimits(_streamingBudget,
             baseline, movement, unit, unit, unit, 12, 12, 256);
+        var intervalMode = MeasureR09 ? R09DensityComparison.Mode : DensityIntervalMode.ConservativeProof;
         var terrain = restore && slot?.Checkpoint is { } checkpoint
             ? checkpoint.RestoreTerrain(world, Field, limits, OverlayLimit,
                 cave is null ? VolumeWorldSlot.SupportsMaterial : CavePlanet.SupportsMaterial)
-            : new VolumeStreamingCoordinator(world, Field, limits, OverlayLimit);
+            : new VolumeStreamingCoordinator(world, Field, limits, OverlayLimit, intervalMode);
         if (MeasureR09)
-            terrain.EnableEventTiming();
+        {
+            try
+            {
+                R09DensityComparison.RequireAndReport(terrain);
+                terrain.EnableEventTiming();
+            }
+            catch
+            {
+                terrain.Dispose();
+                throw;
+            }
+        }
         return terrain;
     }
 

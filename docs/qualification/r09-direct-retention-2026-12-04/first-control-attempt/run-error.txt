@@ -1,0 +1,7 @@
+Exception: D:\Codex\worktrees\issue-42-density-interval-qualification\wyu\eng\Measure-WyuR09.ps1:700
+Line |
+ 700 |              throw "Malformed R09 record: $line"
+     |              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Malformed R09 record: WYU R09 DENSITYMODE v1 FullSignScan
+
+

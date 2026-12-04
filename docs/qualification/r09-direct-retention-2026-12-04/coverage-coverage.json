@@ -1,0 +1,19 @@
+{
+  "Schema": "wyu-r09-observed-coverage-v1",
+  "ObservedInputSchema": "wyu-r09-installed-flight-v12",
+  "CreatedUtc": "2026-12-04T10:25:26.4180055Z",
+  "InputDirectory": "D:\\Codex\\worktrees\\issue-42-density-interval-qualification\\wyu\\artifacts\\r09-retention-installed",
+  "CheckerSha256": "D0EFC0E9C74A483BA45D219A0CDF76875FAFFE6A8B861A594EB4A28C989D28A2",
+  "Scope": "ACTUAL_OBSERVED_INPUTS_ONLY_NOT_FORMAL_QUALIFICATION",
+  "Status": "PASSED",
+  "CompleteExecutionBatches": 8,
+  "SkippedIncompleteBatches": 1,
+  "MeasuredFlightsChecked": 80,
+  "WarmupsChecked": 16,
+  "IncludeWarmups": true,
+  "Contract": "This R09 v12 fixture: Normal/Retry samples1..5; 3 paths x2 roles; group64 unique bricks/8 unique meshes/1 fresh-denominator classification; each role9 required worker stages",
+  "Timing": "All actual generic QPC stdout interval keys/fields and elapsed milliseconds round-trip to observations.csv; required worker stages also checked against Read-Measurements workerStages/roles",
+  "ContractSource": "D:\\Codex\\worktrees\\issue-42-density-interval-qualification\\wyu\\eng\\Measure-WyuR09.ps1",
+  "Binding": "Every observed input read is SHA256-bound before reading and rechecked after audit; measured runner hashes remain in bound input-hashes.csv",
+  "Limitations": "Counts/key coverage do not prove fingerprint equality, actual density correctness, native retention role validity, installer provenance approval, performance qualification, or a new production limit. Group PASSED rows are local checks only; use flight/batch/overall status to reject partial coverage."
+}

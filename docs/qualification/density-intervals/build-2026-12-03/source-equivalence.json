@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "commits": [
+    "3731f116a1353950b72af2a8cf5b7559f748c670",
+    "e99605285efeec9f639637e0cc6ccb9e983fdacb",
+    "9132baf8d0dc0386f1503015fda2f924484bb11e",
+    "2a126abbf4aec0fc872eac585f5613d7bb7a1787"
+  ],
+  "trackedRuntimeCsFiles": 123,
+  "allTrackedSrcCsGitBlobsIdentical": true,
+  "fileBlobMapSha256": "438de7149484e95720405f8112d2070b09ba91f513d0eb01b9c5643cc8ec8103",
+  "scope": "Same tracked game/runtime/R09 C# source in src; package references, locks, provenance scripts and source commit metadata intentionally differ. This is not a binary-identity or installed-performance assertion."
+}
