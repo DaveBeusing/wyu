@@ -344,7 +344,20 @@ function Complete-ResourceSamples($ResourceSamples, $GpuOwners, $Intervals, $Ide
 # Versioned process/worker receipts are audited separately from Groundwork's
 # native role validator. This function never substitutes a second role policy.
 function Read-R09ComparisonEvidence([string[]]$Lines, [string]$ExpectedDensityMode,
-    [bool]$RequireRetention, [hashtable]$BricksByGroup, [string]$Mode, [int]$Sample) {
+    [bool]$RequireRetention, [hashtable]$BricksByGroup, [string]$Mode, [int]$Sample,
+    [string[]]$ExpectedClassificationGroups) {
+    # Caller derives this set from source/reuse roles that Read-Measurements has
+    # already validated, never from received classification records.
+    $expected = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($group in $ExpectedClassificationGroups) {
+        if ($group -cnotmatch '^(Movement|FirstEdit|Recovery)/(publishing|private)$' -or !$expected.Add($group)) {
+            throw 'Invalid or duplicate expected classification group.'
+        }
+    }
+    foreach ($required in @('Movement/publishing','FirstEdit/publishing','Recovery/publishing','Recovery/private')) {
+        if (!$expected.Contains($required)) { throw "Missing mandatory expected classification group $required." }
+    }
+    if ($expected.Count -lt 4 -or $expected.Count -gt 6) { throw 'Invalid expected classification group count.' }
     if ($ExpectedDensityMode -cnotin @('ConservativeProof','FullSignScan')) { throw 'Unknown requested density mode.' }
     $densityModes = [Collections.Generic.List[string]]::new()
     $classification = @{}
@@ -406,19 +419,19 @@ function Read-R09ComparisonEvidence([string[]]$Lines, [string]$ExpectedDensityMo
     if ($densityModes.Count -ne 1 -or $densityModes[0] -cne $ExpectedDensityMode) {
         throw 'Missing, duplicate or wrong effective density-mode receipt.'
     }
-    foreach ($path in @('Movement','FirstEdit','Recovery')) {
-        foreach ($role in @('publishing','private')) {
-            $key = "$path/$role"
-            if (!$classification.ContainsKey($key) -or !$BricksByGroup.ContainsKey($key)) {
-                throw "Missing density classification/inventory group $key."
-            }
-            $newBricks = @($BricksByGroup[$key].Values | Where-Object { !$_.Reused }).Count
-            if ($classification[$key].NewlyGeneratedBricks -ne $newBricks) {
-                throw "Classification does not match the actual newly generated inventory for $key."
-            }
+    foreach ($key in $expected) {
+        if (!$classification.ContainsKey($key) -or !$BricksByGroup.ContainsKey($key)) {
+            throw "Missing density classification/inventory group $key."
+        }
+        $newBricks = @($BricksByGroup[$key].Values | Where-Object { !$_.Reused }).Count
+        if ($classification[$key].NewlyGeneratedBricks -ne $newBricks) {
+            throw "Classification does not match the actual newly generated inventory for $key."
         }
     }
-    if ($classification.Count -ne 6) { throw 'Unexpected classification group count.' }
+    if ($classification.Count -ne $expected.Count -or
+        @($classification.Keys | Where-Object { !$expected.Contains($_) }).Count -ne 0) {
+        throw 'Classification groups do not match the validated offered roles.'
+    }
     if ($RequireRetention) {
         # The unchanged R09 route has near->far and far->near handoffs, then shutdown.
         if ($retention.Count -ne 3 -or $retention[0].Phase -cne 'ActiveSessionHandoff' -or
@@ -441,6 +454,7 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
     $phases += @($workerStages | ForEach-Object { "worker-$_" })
     $privatePhases = @('prebuild-worker','prebuild-worker-queue','prebuild-worker-completion-observation')
     $privatePhases += @($workerStages | ForEach-Object { "prebuild-worker-$_" })
+    $expectedClassificationGroups = [Collections.Generic.List[string]]::new()
     $intervals = @{}
     $identities = @{}
     $twilightDraws = @{}
@@ -842,6 +856,7 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
         $measuredRoles = if ($hasPrivate) { $roles } else { @('publishing') }
         foreach ($role in $measuredRoles) {
             $group = "$path/$role"
+            $expectedClassificationGroups.Add($group)
             $bricks = $bricksByGroup[$group]
             $meshes = $meshesByGroup[$group]
             if (!$meshes.Count -or $meshes.Count * 8 -ne $bricks.Count) {
@@ -1005,7 +1020,7 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
             ReleaseToRetiredMs=1000.0 * ($far.RetiredObservationQpc - $far.ReleasedQpc) / $frequency
         })
     }
-    $comparison = Read-R09ComparisonEvidence $Lines $DensityIntervalMode ([bool]$TwilightPressure) $bricksByGroup $Mode $Sample
+    $comparison = Read-R09ComparisonEvidence $Lines $DensityIntervalMode ([bool]$TwilightPressure) $bricksByGroup $Mode $Sample ($expectedClassificationGroups.ToArray())
     $resourcePeaks = @(Complete-ResourceSamples $resourceSamples $gpuOwners $intervals $identities $frequency)
     [pscustomobject]@{
         Intervals = $intervals.Values; Identities = $identities.Values; Pressure = $pressure.Values; Frequency = $frequency

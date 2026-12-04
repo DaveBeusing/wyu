@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "observedUtc": "2026-12-04T12:44:43.9799824Z",
+  "type": "CHECKPOINT_ATOMIC_REPLACE_FAILURE",
+  "failedProgressSha256": "E71D660C89A903A33308505F72817BB58375C45CCD07CF8805EF07242A3F8484",
+  "oldControllerSha256": "843B9D498330EC5BA1A8278617F52DA65BF9B6ED1F11E477FF1ADF45F034E89E",
+  "completedReceiptedBatches": 18,
+  "alreadyStartedBatch": 19,
+  "ownedHarnessPid": 53140,
+  "ownedHarnessNowExited": true,
+  "currentInstallAbsent": true,
+  "batch19ResultSha256": "527FCCE8B156421AD769F3635A7F59123094CF43B9CDBB02E06F95DA13303E78",
+  "batch19IndependentVerificationSha256": "FAE9F4B2DBB0369D108794DBA42593D8B8399DBE1C04B7B35CD166A8B2020A58",
+  "childExitCodeUnavailable": true,
+  "childExitEvidence": "Own process no longer exists; full runner receipts, measurement result and cleanup verification passed",
+  "confirmedControllerDefect": "Status exception after child start but before pipe drains could release lock without waiting own child",
+  "underlyingWindowsDenialCause": "UNPROVEN",
+  "proposedFix": "Bounded atomic replace retry and unconditional owned-child join plus both pipe drains before lock release",
+  "qualificationStatus": "CHANGES REQUIRED",
+  "numericFailureCount": 2,
+  "newThresholdApproved": false
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "reason": "recover checkpoint atomic-write failure after verified owned batch completion; qualification CHANGES REQUIRED",
+  "baseBuildRecordSha256": "2DDC520D669399C9A4BD44F7D0801690D3455140BE13CDE22909044B6C6893D1",
+  "continuationRecordSha256": "DA6CEED766ED7684DEDB2F46CB40528F67C150AE7F4C8B0040952A94BD64D243",
+  "recoveryOrchestratorSha256": "58423ECCF1F0893FBEA8CCD013B5EAFAD5DF9369CD4A26EA9055D30518A0EF67",
+  "failedProgressPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\checkpoint-write-failure-progress.json",
+  "failedProgressSha256": "E71D660C89A903A33308505F72817BB58375C45CCD07CF8805EF07242A3F8484",
+  "adoptedBatchIndex": 19,
+  "adoptedOriginalExitCode": "UNKNOWN_NOT_OBSERVED",
+  "adoptedCompletionEvidence": "FULL_RUNNER_RECEIPTS_AND_MEASUREMENT_CLEANUP_RESULT",
+  "independentVerificationPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\batch19-independent-recovery-verification.json",
+  "independentVerificationSha256": "FAE9F4B2DBB0369D108794DBA42593D8B8399DBE1C04B7B35CD166A8B2020A58",
+  "qualificationStatus": "CHANGES REQUIRED",
+  "newThresholdApproved": false,
+  "productionQualified": false,
+  "defaultActivation": false,
+  "supersedesReviewOnlyRecordSha256": "8D7776C8A3D9EBB97C263BB80D1794862402583744F72352E68A98B94B48AB16"
+}
