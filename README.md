@@ -43,6 +43,12 @@ without arguments. The sidebar includes these session entry points.
 | **F5**, **F10** | Save or save and exit in Free Test World |
 | **F6** | Request flight on supported worlds, subject to the launch-site check |
 
+For the opt-in manual modular craft pilot, run
+`WorldsYetUnseen.Client.exe --modular-test-craft [save-directory [warp|hardware]]`.
+It uses a separate pilot save root and a prescribed six-module craft.
+See [modular craft controls and prototype scope](docs/issue-112-modular-craft.md)
+for controls, persistence and validation commands.
+
 In Free Test World, Ember Ridges and Ember Caves can grant ore through the
 setup menu. **New Far Horizon World** exposes time and fog controls and includes
 biomes, vegetation, sky, and terrain shadows.

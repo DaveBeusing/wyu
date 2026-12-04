@@ -21,6 +21,22 @@ writes it through the two-member NTFS protocol. The restore path rebuilds
 terrain from the saved seed and overlay before admitting movement at the
 saved position.
 
+## Modular craft state
+
+The [opt-in modular craft pilot](issue-112-modular-craft.md) saves its canonical
+body state and remaining charge alongside inventory and static construction.
+Checkpoints containing a craft use `WYUGAME2`; its `WYUVOL04` game-state wrapper
+contains the existing `WYUVOL03` environment record and a fixed 152-byte,
+versioned `WYUCRAFT` record. Solver handles, caches and contacts are rebuilt.
+This game-state wrapper is separate from the world-slot presentation marker.
+
+Without a craft, the writer retains the existing `WYUGAME1` encoding. The new
+reader accepts supported older saves; unsupported game, craft or fixture
+versions follow protected-slot handling instead of being treated as an empty
+craft. Older clients reject `WYUGAME2` through their unsupported-save path.
+The shared game-state limit remains 65,536 bytes: inventory retains 32 KiB,
+construction 24 KiB, and other state 8 KiB including the 16-byte shared header.
+
 ## Windows verification
 
 After a Release build with the [verified feed](build-bootstrap.md), run

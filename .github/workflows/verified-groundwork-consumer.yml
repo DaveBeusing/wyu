@@ -17,14 +17,14 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '47304555720'
+      GROUNDWORK_RUN_ID: '47330351087'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: '0f08229fdf706b3b18efb411d7b873b68b2e11a1'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '6B39717894A07505EA77EC5A99ADA527A8D03175CF127D685CCF63FF11872FA3'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47304555720.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47304555720.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: '5D1E5768D21813D73954AE257E562BBB92DEC006BCCCE884A7355146109EEB02'
-      GROUNDWORK_LICENSE_SHA256: 'A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF'
+      GROUNDWORK_EXPECTED_HEAD_SHA: 'dabddbbe35cb520e17c6e99902ad2dabd5c99331'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '6A23814DBC5150C7395AC17EADFCA01603FE45D4F0AE184B5966C601A68A5326'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47330351087.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47330351087.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: '3724569E539C1E01F7AB668E1303EEA49C9968501A1050A79036EDB70BDA6F69'
+      GROUNDWORK_LICENSE_SHA256: 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7'
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout WYU only
@@ -43,7 +43,8 @@ jobs:
           $pin = @(git diff --unified=0 $env:BASE_SHA HEAD -- .github/workflows/verified-groundwork-consumer.yml)
           if ($LASTEXITCODE -ne 0) { throw 'Cannot determine whether the engine pin changed.' }
           $affected = ($paths -match '^(src/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
-            ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:')
+            ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:') -or
+            ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|eng/(Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Build-OfflineInstaller)\.ps1$)')
           "consumer=$($affected.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
       - name: Verify displayed handoff analysis
@@ -82,7 +83,7 @@ jobs:
           if ([string]$release.target_commitish -ine $env:GROUNDWORK_EXPECTED_HEAD_SHA) { throw 'Unexpected archived commit.' }
           $assets = @($release.assets)
           $names = @('manifest.json','archive-record.json','LICENSE')
-          $modules = @('Core','Diagnostics','Ecs','Jobs','Persistence','Platform.Windows','Rendering','Rendering.D3D12','Simulation','Voxels')
+          $modules = @('Core','Diagnostics','Ecs','Jobs','Persistence','Physics.Bepu','Platform.Windows','Rendering','Rendering.D3D12','Simulation','Voxels')
           $names += @($modules | ForEach-Object { "Groundwork.$_.$env:GROUNDWORK_EXPECTED_VERSION.nupkg" })
           if ($assets.Count -ne $names.Count) { throw 'Unexpected archived asset count.' }
           foreach ($name in $names) {
@@ -151,6 +152,15 @@ jobs:
           }
           & ./eng/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $env:GROUNDWORK_ARTIFACT_DIR -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION @validation
           if ($LASTEXITCODE -ne 0) { throw 'Verified consumer gate failed.' }
+
+      - name: Verify deterministic modular craft without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        run: |
+          $client = 'artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'
+          $output = Join-Path $env:RUNNER_TEMP 'modular-craft-proof.json'
+          dotnet $client --modular-craft-proof --verify-only --output $output
+          if ($LASTEXITCODE -ne 0) { throw 'Modular craft verification failed.' }
+          if (-not (Test-Path -LiteralPath $output -PathType Leaf)) { throw 'Missing modular craft proof report.' }
 
       - name: Verify Orbit material readiness without a GPU
         if: github.event_name == 'workflow_dispatch'

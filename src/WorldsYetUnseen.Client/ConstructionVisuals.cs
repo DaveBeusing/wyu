@@ -27,6 +27,8 @@ internal sealed class ConstructionVisuals
     private uint _previewColor;
     private ulong _sceneRevision;
     private bool _ready;
+    private ModularCraftState? _craft;
+    internal bool CraftEnabled { get; init; }
 
     internal void Attach(D3D12Renderer renderer, ReferenceProps? props = null)
     {
@@ -47,8 +49,8 @@ internal sealed class ConstructionVisuals
         }
 
         var decorativeCells = props is null ? 0 : ReferenceProps.RenderCellCapacity;
-        var maxCells = decorativeCells + ConstructionState.MaximumBlocks + 1;
-        var maxInstances = decorativeCells * ReferenceProps.RenderInstancesPerCell + ConstructionState.MaximumBlocks + 1;
+        var maxCells = decorativeCells + ConstructionState.MaximumBlocks + 1 + (CraftEnabled ? 6 : 0);
+        var maxInstances = decorativeCells * ReferenceProps.RenderInstancesPerCell + ConstructionState.MaximumBlocks + 1 + (CraftEnabled ? 6 : 0);
         var perCell = props is null ? 1 : ReferenceProps.RenderInstancesPerCell;
         _stream = new(new(maxCells, maxCells, maxInstances, maxInstances, assets.Length * 2),
             perCell, props?.RenderSeed ?? 0, 1, assets);
@@ -63,15 +65,16 @@ internal sealed class ConstructionVisuals
     }
 
     internal bool Update(Guid world, VolumePublicationInfo terrain, ConstructionState construction,
-        ConstructionBox? preview = null, uint previewColor = ReadyPreviewTint)
+        ConstructionBox? preview = null, uint previewColor = ReadyPreviewTint, ModularCraftState? craft = null)
     {
-        if (_stream is not { } stream || world == Guid.Empty || terrain.Generation == 0)
+        if (_stream is not { } stream || world == Guid.Empty || terrain.Generation == 0 || craft is not null && !CraftEnabled)
             return false;
         var publication = new PropPublication(world, terrain.View.RendererEpoch, terrain.TerrainRevision, terrain.Generation);
         var newCut = publication != _publication;
         var sameBlocks = ReferenceEquals(_built, construction);
         var samePreview = _preview == preview && (preview is null || _previewColor == previewColor);
-        if (!newCut && _ready && sameBlocks && samePreview)
+        var sameCraft = _craft == craft;
+        if (!newCut && _ready && sameBlocks && samePreview && sameCraft)
             return true;
 
         if (newCut)
@@ -89,7 +92,9 @@ internal sealed class ConstructionVisuals
         var previous = _built;
         var restageBlocks = newCut || !_ready || !sameBlocks;
         var restagePreview = newCut || !_ready || !samePreview;
-        var required = new PropCellKey[construction.Blocks.Length + (preview is null ? 0 : 1)];
+        var craftCount = craft.HasValue ? ModularCraftFixture.Definition.Elements.Length : 0;
+        var craftStart = construction.Blocks.Length + (preview is null ? 0 : 1);
+        var required = new PropCellKey[craftStart + craftCount];
         var invalidated = new List<PropCellKey>();
         var toStage = new List<int>();
         for (var i = 0; i < construction.Blocks.Length; i++)
@@ -106,9 +111,16 @@ internal sealed class ConstructionVisuals
         }
         if (preview is not null)
         {
-            required[^1] = PreviewCell;
+            required[construction.Blocks.Length] = PreviewCell;
             if (restagePreview)
                 invalidated.Add(PreviewCell);
+        }
+
+        for (int i = 0; i < craftCount; i++)
+        {
+            var key = new PropCellKey((long)ModularCraftFixture.Definition.Elements[i].Id, 0, ConstructionCellLayer + 2);
+            required[craftStart + i] = key;
+            if (newCut || !_ready || !sameCraft) invalidated.Add(key);
         }
 
         var decorative = _props is null ? ReadOnlySpan<PropCellKey>.Empty : _props.RenderCoverage;
@@ -119,6 +131,7 @@ internal sealed class ConstructionVisuals
         _publication = publication;
         _built = construction;
         _preview = preview;
+        _craft = craft;
         _previewColor = previewColor;
         _ready = false;
         // Every distinct ghost, including a tint change or removal, needs its own real Present.
@@ -136,6 +149,18 @@ internal sealed class ConstructionVisuals
         if (restagePreview && preview is { } box && !TryStage(stream, PreviewCell, box, preview: true, previewColor))
             return false;
 
+        if (craft is { } flying && (newCut || !sameCraft || !_ready))
+        {
+            var q = flying.Body.Orientation;
+            foreach (var element in ModularCraftFixture.Definition.Elements)
+            {
+                var center = FlightVector.Add(flying.Body.Anchor, CraftPose.Rotate(q, element.LocalCenter));
+                var craftBox = new ConstructionBox(center, CraftPose.Rotate(q, new(1,0,0)), CraftPose.Rotate(q, new(0,1,0)),
+                    CraftPose.Rotate(q, new(0,0,1)), new(0.125,0.125,0.125));
+                uint tint = element.Id == 5 ? 0xfff0a448u : element.Id == 6 ? 0xff5fe6e9u : 0xffffffffu;
+                if (!TryStage(stream, new((long)element.Id, 0, ConstructionCellLayer + 2), craftBox, preview: false, tint)) return false;
+            }
+        }
         _ready = true;
         return true;
     }
