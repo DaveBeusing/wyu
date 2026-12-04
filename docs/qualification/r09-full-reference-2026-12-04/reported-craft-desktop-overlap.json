@@ -1,0 +1,31 @@
+{
+  "reportedUtc": "2026-12-04T12:03:49.114785Z",
+  "requestingThread": "01a23dbe-e1f8-7b23-8629-329197a0f958",
+  "reportedPid": 30652,
+  "liveProcessMetadata": null,
+  "overlapStatus": "CONSERVATIVE_ENVELOPE_RECONSTRUCTED_FROM_FOREIGN_LOG_CREATION_AND_REPORTED_STOP",
+  "qualificationTimingCreditPending": true,
+  "action": "Cooperative stop after current complete own batch; no foreign process touched",
+  "observedForeignLogs": [
+    {
+      "path": "D:\\Codex\\worktrees\\issue-112-modular-test-craft\\wyu\\artifacts\\craft-ui\\ui.log",
+      "createdUtc": "2026-12-04T11:56:15.6693027Z",
+      "note": "initial failed startup, error log ended11:56:16.2973302Z"
+    },
+    {
+      "path": "D:\\Codex\\worktrees\\issue-112-modular-test-craft\\wyu\\artifacts\\craft-ui\\ui-visible.log",
+      "createdUtc": "2026-12-04T11:56:43.2059555Z",
+      "note": "native/menu activity; precise exit unknown"
+    },
+    {
+      "path": "D:\\Codex\\worktrees\\issue-112-modular-test-craft\\wyu\\artifacts\\craft-ui\\ui-unique.log",
+      "createdUtc": "2026-12-04T11:58:07.9897820Z",
+      "pid": 30652,
+      "note": "start command/PIDconfirmed via thread read-only; stoppedbefore12:03:49.1147850Z snapshot"
+    }
+  ],
+  "conservativeStartUtc": "2026-12-04T11:56:15.6693027Z",
+  "conservativeEndUtc": "2026-12-04T12:03:49.1147850Z",
+  "affectedFlightEnvelopes": 58,
+  "limitations": "Conservative envelope, not exact live CPU/GPU occupancy or per-QPC-phase attribution; precise foreign exits unavailable. Original observations retained."
+}

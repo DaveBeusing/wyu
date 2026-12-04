@@ -1,0 +1,21 @@
+{
+  "schema": "wyu-r09-matrix-comparison-v1",
+  "status": "PASSED_COMPARISON_RECONCILIATION",
+  "qualificationStatus": "CHANGES REQUIRED",
+  "newThresholdApproved": false,
+  "productionQualified": false,
+  "defaultActivation": false,
+  "effectiveMeasured": 1800,
+  "coverageCellArmCohortGroups": 72,
+  "coverageSamplesPerCellArmCohort": 25,
+  "primaryPairArmCohortGroups": 360,
+  "primarySamplesPerPairArmCohort": 5,
+  "rawAuditManifestSha256": "93250761568D0D59378CF81A5C28EAB6C5FBFFF860A7F670EF28FFFCA7563145",
+  "exporterSha256": "8C8F11B8D0778460B1F7FF4C7F0B700DC57171E1954A7D3A585AEBBA330C0D82",
+  "aggregation": "PAIR_PRIMARY_NO_POOLING: all summaries retain Pair/cohort/cell/path and applicable phase/role. N25 is matrix coverage only; no pooled quantiles, no best-of-pair selection. Constant phase labels on counts/residency describe metric scope, not elapsed pipeline stages.",
+  "numeric": "Known index12 two failures and all excluded/new failures stay in raw-audit numeric-checks.csv; no numeric waiver or 10% production gate",
+  "measurement": "Worker/queue/meshing/brick QPC wall latency, not thread CPU or GPU/display time",
+  "memory": "Separate logical CPU charges/process WS/private/GPU backing sampled maxima; not continuous peaks or total driver VRAM",
+  "surfaceFree": "Fresh proof/scan/surface-free classification and reuse are separate; no claim that all surface-free meshes are additional savings over master",
+  "scope": "No package,2000-frame,display,default-activation or formal qualification approval"
+}

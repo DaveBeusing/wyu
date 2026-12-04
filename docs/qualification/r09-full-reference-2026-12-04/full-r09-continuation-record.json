@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "baseBuildRecordSha256": "2DDC520D669399C9A4BD44F7D0801690D3455140BE13CDE22909044B6C6893D1",
+  "baseOrchestratorSha256": "3581BE6D724F8CE89B6D4116465A1628EF79934E81239C97F6A5AE7EA153F826",
+  "baseProgressPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\orchestrator-progress.json",
+  "baseProgressSha256": "3B936D9F3754B6E70B65E3946820913C94621F421E2BF09FDE4F4067F07774FF",
+  "continuationOrchestratorSha256": "843B9D498330EC5BA1A8278617F52DA65BF9B6ED1F11E477FF1ADF45F034E89E",
+  "reason": "record numeric failure while collecting full matrix; qualification CHANGES REQUIRED",
+  "newThresholdApproved": false,
+  "productionQualified": false,
+  "defaultActivation": false
+}

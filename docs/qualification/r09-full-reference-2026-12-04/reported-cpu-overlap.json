@@ -1,0 +1,75 @@
+{
+  "scope": "External CPU probes reported by concurrent task; originals preserved",
+  "reportedIntervals": [
+    {
+      "id": "cpu-abba-before-run",
+      "start": "2026-12-04T11:05:46Z",
+      "end": "2026-12-04T11:06:45Z"
+    },
+    {
+      "id": "cpu-probe-1",
+      "start": "2026-12-04T11:25:15Z",
+      "end": "2026-12-04T11:25:23Z"
+    },
+    {
+      "id": "cpu-probe-2",
+      "start": "2026-12-04T11:28:40Z",
+      "end": "2026-12-04T11:28:47Z"
+    }
+  ],
+  "matchedFlightEnvelopes": [
+    {
+      "batch": "stock-natural-overlap-pair1-control",
+      "flight": "Normal-3",
+      "logCreatedUtc": "2026-12-04T11:25:14.6942585Z",
+      "logLastWriteUtc": "2026-12-04T11:25:21.6772558Z",
+      "reportedProbe": "cpu-probe-1",
+      "probeStartUtc": "2026-12-04T11:25:15.0000000Z",
+      "probeEndUtc": "2026-12-04T11:25:23.0000000Z",
+      "status": "POTENTIAL_TIMING_CONTAMINATION_NOT_QUALIFICATION_CREDIT",
+      "rawPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\stock-natural-overlap-pair1-control\\Normal-3.stdout",
+      "rawSha256": "625DE2E04E691411036D352E502CA9BD479CB1A1998D45D69713F07F6035507A"
+    },
+    {
+      "batch": "stock-natural-overlap-pair1-control",
+      "flight": "Normal-4",
+      "logCreatedUtc": "2026-12-04T11:25:21.7437818Z",
+      "logLastWriteUtc": "2026-12-04T11:25:28.7043177Z",
+      "reportedProbe": "cpu-probe-1",
+      "probeStartUtc": "2026-12-04T11:25:15.0000000Z",
+      "probeEndUtc": "2026-12-04T11:25:23.0000000Z",
+      "status": "POTENTIAL_TIMING_CONTAMINATION_NOT_QUALIFICATION_CREDIT",
+      "rawPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\stock-natural-overlap-pair1-control\\Normal-4.stdout",
+      "rawSha256": "33160BED5D10E53535B7B4C56B0E0DC892C516C95E1D33C1773EAA9A50023B85"
+    },
+    {
+      "batch": "stock-natural-overlap-pair2-candidate",
+      "flight": "Normal-4",
+      "logCreatedUtc": "2026-12-04T11:28:38.8423086Z",
+      "logLastWriteUtc": "2026-12-04T11:28:45.0302310Z",
+      "reportedProbe": "cpu-probe-2",
+      "probeStartUtc": "2026-12-04T11:28:40.0000000Z",
+      "probeEndUtc": "2026-12-04T11:28:47.0000000Z",
+      "status": "POTENTIAL_TIMING_CONTAMINATION_NOT_QUALIFICATION_CREDIT",
+      "rawPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\stock-natural-overlap-pair2-candidate\\Normal-4.stdout",
+      "rawSha256": "3D5F2C6E37F1F7E8BA9EDD7D13AAAE883467998B7CDF87C3323916B780F87E6E"
+    },
+    {
+      "batch": "stock-natural-overlap-pair2-candidate",
+      "flight": "Normal-5",
+      "logCreatedUtc": "2026-12-04T11:28:45.0832321Z",
+      "logLastWriteUtc": "2026-12-04T11:28:51.2018193Z",
+      "reportedProbe": "cpu-probe-2",
+      "probeStartUtc": "2026-12-04T11:28:40.0000000Z",
+      "probeEndUtc": "2026-12-04T11:28:47.0000000Z",
+      "status": "POTENTIAL_TIMING_CONTAMINATION_NOT_QUALIFICATION_CREDIT",
+      "rawPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\stock-natural-overlap-pair2-candidate\\Normal-5.stdout",
+      "rawSha256": "E3C3834B21E7E6098C7C2A3AE641DC2EF67B93305DC52BE3DDFD199C58779D41"
+    }
+  ],
+  "method": "UTC-normalized conservative overlap of stdout creation/last-write envelopes; inner QPC phase overlap not asserted",
+  "qualificationCreditPending": true,
+  "productionQualified": false,
+  "replacementPolicy": "Preserve every original; replace the entire paired Normal cohort for stock/natural/Overlap pairs1 and2 with new control/candidate Normal cohorts, including their warmups. Retain unaffected Retry cohorts and all other matrix data. No result-based selection.",
+  "expectedAdditionalFlights": 24
+}

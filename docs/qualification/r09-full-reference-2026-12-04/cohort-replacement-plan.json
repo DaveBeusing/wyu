@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "state": "PREPARED_NOT_EXECUTED",
+  "scope": "USER_ACCEPTED_REFERENCE_PAIRED_COHORT_REPLACEMENT",
+  "policy": "Replace the entire paired Normal cohorts in Stock Natural/Overlap pairs 1 and 2, both arms, based solely on reported external CPU probe time overlap; no result-based selection.",
+  "executionGate": "Execute only after the main 2160-flight matrix finishes or a clean stop, and after independent review; never concurrently with the main matrix.",
+  "sourceHarness": "Invoke-FullR09InstalledBatch.ps1",
+  "sourceHarnessSha256": "C47A380D4980207CE1204F2DAF4220437DEB86BBEB657C7B9522FF8A99B310BA",
+  "replacementHarness": "Invoke-R09CohortReplacement.ps1",
+  "replacementHarnessSha256": "AE8D7BB6DF07803AD1ABE7EBDD7DAE491DD55E8FB0E420E1E357AB38C33C6823",
+  "baseBuildRecord": "full-r09-build-record.json",
+  "baseBuildRecordSha256": "2DDC520D669399C9A4BD44F7D0801690D3455140BE13CDE22909044B6C6893D1",
+  "derivedBuildRecordStatus": "PENDING_COORDINATOR_CREATION: separate file; retain baseBuildRecordSha256 and set batchHarnessSha256 to replacementHarnessSha256; never modify the original record.",
+  "replacementPlanBinding": "Coordinator derived record should bind planSha256 to this separate replacement plan; preserve mainPlanSha256 separately if needed.",
+  "wyuSource": "6064e839b3ff8a9b09c3074f8e5905d6df7d573f",
+  "engineVersion": "0.1.0-dev.47304555720.1",
+  "engineSource": "0f08229fdf706b3b18efb411d7b873b68b2e11a1",
+  "engineManifestSha256": "6B39717894A07505EA77EC5A99ADA527A8D03175CF127D685CCF63FF11872FA3",
+  "installerSha256": "28E2794314884FE5E51CA74DCB40E7A7E8537692B3E937DF3660B65DE50137D2",
+  "installerManifestSha256": "1465239A6D5872D6FE3032166969C63B4F4B70992C557F478EB3A2952114C0C7",
+  "runnerSha256": "BCE03F0587227E4C9044C300335819AFCB47E8CFCE14A58D32309B2BC35EBE1F",
+  "referenceSnapshotSha256": "2DE73BCF2DE5E539304DC1053A5AAC2FD207301E66D924369DF1D472A6DB7036",
+  "reportedCpuOverlapAudit": {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\reported-cpu-overlap.csv",
+    "sha256": "FB3BC116FA0A3C5D6CF5D30550148A834E212754A3B82AEBABACDA0161AF6C8B",
+    "entries": [
+      {
+        "batch": "stock-natural-overlap-pair1-control",
+        "flight": "Normal-3",
+        "logCreatedUtc": "2026-12-04T11:25:14.6942585Z",
+        "logLastWriteUtc": "2026-12-04T11:25:21.6772558Z",
+        "reportedProbe": "cpu-probe-1",
+        "probeStartUtc": "2026-12-04T11:25:15.0000000Z",
+        "probeEndUtc": "2026-12-04T11:25:23.0000000Z",
+        "status": "POTENTIAL_TIMING_CONTAMINATION_NOT_QUALIFICATION_CREDIT",
+        "rawPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\stock-natural-overlap-pair1-control\\Normal-3.stdout",
+        "rawSha256": "625DE2E04E691411036D352E502CA9BD479CB1A1998D45D69713F07F6035507A"
+      },
+      {
+        "batch": "stock-natural-overlap-pair1-control",
+        "flight": "Normal-4",
+        "logCreatedUtc": "2026-12-04T11:25:21.7437818Z",
+        "logLastWriteUtc": "2026-12-04T11:25:28.7043177Z",
+        "reportedProbe": "cpu-probe-1",
+        "probeStartUtc": "2026-12-04T11:25:15.0000000Z",
+        "probeEndUtc": "2026-12-04T11:25:23.0000000Z",
+        "status": "POTENTIAL_TIMING_CONTAMINATION_NOT_QUALIFICATION_CREDIT",
+        "rawPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\stock-natural-overlap-pair1-control\\Normal-4.stdout",
+        "rawSha256": "33160BED5D10E53535B7B4C56B0E0DC892C516C95E1D33C1773EAA9A50023B85"
+      },
+      {
+        "batch": "stock-natural-overlap-pair2-candidate",
+        "flight": "Normal-4",
+        "logCreatedUtc": "2026-12-04T11:28:38.8423086Z",
+        "logLastWriteUtc": "2026-12-04T11:28:45.0302310Z",
+        "reportedProbe": "cpu-probe-2",
+        "probeStartUtc": "2026-12-04T11:28:40.0000000Z",
+        "probeEndUtc": "2026-12-04T11:28:47.0000000Z",
+        "status": "POTENTIAL_TIMING_CONTAMINATION_NOT_QUALIFICATION_CREDIT",
+        "rawPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\stock-natural-overlap-pair2-candidate\\Normal-4.stdout",
+        "rawSha256": "3D5F2C6E37F1F7E8BA9EDD7D13AAAE883467998B7CDF87C3323916B780F87E6E"
+      },
+      {
+        "batch": "stock-natural-overlap-pair2-candidate",
+        "flight": "Normal-5",
+        "logCreatedUtc": "2026-12-04T11:28:45.0832321Z",
+        "logLastWriteUtc": "2026-12-04T11:28:51.2018193Z",
+        "reportedProbe": "cpu-probe-2",
+        "probeStartUtc": "2026-12-04T11:28:40.0000000Z",
+        "probeEndUtc": "2026-12-04T11:28:47.0000000Z",
+        "status": "POTENTIAL_TIMING_CONTAMINATION_NOT_QUALIFICATION_CREDIT",
+        "rawPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\stock-natural-overlap-pair2-candidate\\Normal-5.stdout",
+        "rawSha256": "E3C3834B21E7E6098C7C2A3AE641DC2EF67B93305DC52BE3DDFD199C58779D41"
+      }
+    ]
+  },
+  "affectedMeasuredLogs": [
+    "stock-natural-overlap-pair1-control/Normal-3",
+    "stock-natural-overlap-pair1-control/Normal-4",
+    "stock-natural-overlap-pair2-candidate/Normal-4",
+    "stock-natural-overlap-pair2-candidate/Normal-5"
+  ],
+  "replacementSelection": "Four entire Normal cohort blocks: pair1/control, pair1/candidate, pair2/candidate, pair2/control. Each contains five measured flights and one warmup.",
+  "originalMeasuredFlightsExcludedFromQualificationCredit": 20,
+  "originalMeasuredFlightsExcludedPerArm": 10,
+  "replacementMeasuredFlights": 20,
+  "replacementWarmups": 4,
+  "expectedBatches": 4,
+  "expectedFlights": 24,
+  "creditRules": [
+    "Retain every original raw log, CSV, result, summary and archive unchanged. Original cohort blocks remain historical evidence and are explicitly excluded from credited comparison data.",
+    "Replace, do not append: 20 new measured flights replace 20 excluded original Normal measurements; four new warmups remain excluded from quantiles.",
+    "Keep unaffected Retry cohorts and all other original cells/pairs; do not select individual measurements based on results.",
+    "Keep failed/incomplete replacement attempts. Require fresh paths; no overwrites or deletion of original evidence.",
+    "Final checker/export must explicitly support this Normal-only six-flight shape and original/replacement lineage before any replacement is credited."
+  ],
+  "profilePreservation": "Identical reviewed original Preview/isolated profile backup and restoration logic; separate fresh install per replacement batch.",
+  "issuesRemainOpen": [
+    "DaveBeusing/Groundwork#211",
+    "DaveBeusing/wyu#42"
+  ],
+  "productionQualified": false,
+  "defaultActivation": false,
+  "newThresholdApproved": false,
+  "batches": [
+    {
+      "index": 1,
+      "cell": "stock-natural-overlap-cpu-replacement-pair1",
+      "originalCell": "stock-natural-overlap-pair1",
+      "originalPair": 1,
+      "arm": "control",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "Overlap",
+      "cohorts": [
+        "Normal"
+      ],
+      "samplesPerCohort": 5,
+      "warmupsPerCohort": 1,
+      "expectedFlights": 6,
+      "densityMode": "FullSignScan"
+    },
+    {
+      "index": 2,
+      "cell": "stock-natural-overlap-cpu-replacement-pair1",
+      "originalCell": "stock-natural-overlap-pair1",
+      "originalPair": 1,
+      "arm": "candidate",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "Overlap",
+      "cohorts": [
+        "Normal"
+      ],
+      "samplesPerCohort": 5,
+      "warmupsPerCohort": 1,
+      "expectedFlights": 6,
+      "densityMode": "ConservativeProof"
+    },
+    {
+      "index": 3,
+      "cell": "stock-natural-overlap-cpu-replacement-pair2",
+      "originalCell": "stock-natural-overlap-pair2",
+      "originalPair": 2,
+      "arm": "candidate",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "Overlap",
+      "cohorts": [
+        "Normal"
+      ],
+      "samplesPerCohort": 5,
+      "warmupsPerCohort": 1,
+      "expectedFlights": 6,
+      "densityMode": "ConservativeProof"
+    },
+    {
+      "index": 4,
+      "cell": "stock-natural-overlap-cpu-replacement-pair2",
+      "originalCell": "stock-natural-overlap-pair2",
+      "originalPair": 2,
+      "arm": "control",
+      "composition": "stock",
+      "profile": "natural",
+      "recoveryMode": "Overlap",
+      "cohorts": [
+        "Normal"
+      ],
+      "samplesPerCohort": 5,
+      "warmupsPerCohort": 1,
+      "expectedFlights": 6,
+      "densityMode": "FullSignScan"
+    }
+  ]
+}

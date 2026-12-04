@@ -1,0 +1,82 @@
+{
+  "schema": "wyu-r09-effective-selection-plan-v2",
+  "scope": "PLAN_ONLY_NOT_EVIDENCE_VALIDATION",
+  "status": "BLOCKED_PENDING_ALL_RECEIPTS_AND_INDEPENDENT_RAW_AUDIT",
+  "createdUtc": "2026-12-04T18:09:23.3622577Z",
+  "selectorSha256": "C47688D4B4426DC18C5B71BA181A871D68971876141D46A6A7BC8AF91C38C2D6",
+  "inputs": [
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-reference-plan.json",
+      "Sha256": "06B6A0F65FC2D1AA6D45C4DD3A1934571C827B5A4F4C40EDC470903A5B0F0406"
+    },
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\cohort-replacement-plan.json",
+      "Sha256": "2A245C7AC065088634189A56ACC4828A9B9B4D93946C6228ED7804556FC9E2A5"
+    },
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\desktop-replacement-plan.json",
+      "Sha256": "7473759F637ACDC36811804CE8DF169F960B2CB1629EBB8389350F1AE04076E8"
+    },
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-build-record.json",
+      "Sha256": "2DDC520D669399C9A4BD44F7D0801690D3455140BE13CDE22909044B6C6893D1"
+    },
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-parser-continuation-record-v2.json",
+      "Sha256": "982EB69BA5CBBB1BF8D0C8C9795656DA592E0F5CA6E8A7222D9F20553805A51F"
+    },
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-decoder-build-record.json",
+      "Sha256": "C7497D8E87264C3ED2555204B75E36AE5BF9C4DE533EA58798449805699B4040"
+    }
+  ],
+  "parserContinuationApplied": true,
+  "defaultDecoderFromMainBatchIndex": 21,
+  "parserAuthoritySha256": "982EB69BA5CBBB1BF8D0C8C9795656DA592E0F5CA6E8A7222D9F20553805A51F",
+  "excludedFailedParserWarmups": 1,
+  "excludedFailedParserWarmupsIncludedInRequiredRawFlights": false,
+  "outputs": [
+    {
+      "File": "selected-cohorts.csv",
+      "Bytes": 245449,
+      "Sha256": "2ED4EA387D8E8DC2D765CFB6C3C76F5176936BE31C810764FDE9F8D1E85B62DD"
+    },
+    {
+      "File": "excluded-original-cohorts.csv",
+      "Bytes": 4444,
+      "Sha256": "246E5FB52E4C1688364E96717A8A400AC3F93E4322DB0B248D82695640466F02"
+    },
+    {
+      "File": "required-batch-receipts.csv",
+      "Bytes": 98966,
+      "Sha256": "1DE2E4A34C630EB9DEF77A86549A842E39A767F43713D53ED788E06305D17790"
+    }
+  ],
+  "requiredBatchReceipts": 190,
+  "originalBatches": 180,
+  "cpuReplacementBatches": 4,
+  "desktopReplacementBatches": 6,
+  "selectedCohorts": 360,
+  "excludedOriginalCohorts": 16,
+  "effectiveMeasuredFlights": 1800,
+  "effectiveWarmups": 360,
+  "requiredRawFlights": 2256,
+  "numericWaiver": false,
+  "qualificationStatus": "CHANGES REQUIRED",
+  "allPlannedReceiptsPresent": null,
+  "evidenceAudited": false,
+  "productionQualified": false,
+  "defaultActivation": false,
+  "newThresholdApproved": false,
+  "qualificationRequirements": [
+    "All 190 planned batch receipts, including excluded originals, must be present and independently bound/validated. Missing/incomplete selected replacements block; never fall back to originals.",
+    "Normalize only by selected-cohorts.csv OriginalCell/OriginalPair/Arm/Cohort; retain physical EvidenceBatch and all excluded original timings and failures.",
+    "Validate each batch declared cohort shape: four CPU batches are Normal-only; the other 186 have Normal and Retry.",
+    "Retain all numeric failures, including stock-natural-athandoff-pair1, and validate unchanged numeric policy against QPC/summary data. Selection never grants a numeric waiver.",
+    "Require identical runtime/package/installer/reference provenance and the explicitly scheduled runner revision; canonical inventory coverage/fingerprints, raw/CSV elapsed timings and native role/lifecycle receipts remain mandatory.",
+    "With parser authority, main1..20 retain legacy runner provenance, main21..180 use the approved decoder; only main21/22 use decoder-v2 physical aliases. Replacement natural batches retain the legacy runner.",
+    "CPU replacement receipt buildrecords must independently bind their derived harness/plan to SourceFreezeBuildRecordSha256; that source freeze hash is not a claim that the actual derived receipt buildrecord hash equals the base hash.",
+    "Preserve the one failed original parser warmup separately and uncredited; requiredRawFlights2256 does not include that failed attempt.",
+    "Without an explicit parser authority path+approved hash this manifest describes only the original plan, cannot discover aliases, and cannot grant qualification."
+  ]
+}

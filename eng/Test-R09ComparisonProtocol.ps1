@@ -71,8 +71,10 @@ function New-RetentionLine([string]$Phase, [string]$Session=$session) {
     }
     return 'WYU R09 RETENTION v1 ' + ($receipt | ConvertTo-Json -Depth 12 -Compress)
 }
-function Read-Fixture([string[]]$Lines, [string]$Mode='ConservativeProof', [bool]$Twilight=$false, [hashtable]$Inventory=(New-Inventory)) {
-    Read-R09ComparisonEvidence $Lines $Mode $Twilight $Inventory 'Normal' 1
+function Read-Fixture([string[]]$Lines, [string]$Mode='ConservativeProof', [bool]$Twilight=$false,
+    [hashtable]$Inventory=(New-Inventory), [string[]]$ExpectedGroups=@(
+        'Movement/publishing','Movement/private','FirstEdit/publishing','FirstEdit/private','Recovery/publishing','Recovery/private')) {
+    Read-R09ComparisonEvidence $Lines $Mode $Twilight $Inventory 'Normal' 1 $ExpectedGroups
 }
 foreach ($mode in @('ConservativeProof','FullSignScan')) {
     $lines = @(New-ClassificationLines $mode)
@@ -183,4 +185,72 @@ Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU 
 Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 RETENTION v1 .*"phase":"SessionEnded"' }) 'Normal' 0 } 'full parser missing final retention receipt'
 Assert-Rejected { Read-Measurements ($raw + 'WYU R09 UNKNOWN v1 data') 'Normal' 0 } 'full parser unknown record family'
 Assert-Rejected { Read-Measurements ($raw + 'WYU R09 DENSITYMODE_EXTRA v1 FullSignScan') 'Normal' 0 } 'full parser unknown family prefix'
+# Authentic forced-pending Stock stdout: the held early producers were never
+# offered, so Movement/FirstEdit have no private profile, inventory or classification.
+# Comparison-mode projections below are synthetic tests of the same validated roles.
+$forcedPath = Join-Path $PSScriptRoot 'fixtures/r09-forced-early-stock-control.stdout'
+if ((Get-FileHash -LiteralPath $forcedPath -Algorithm SHA256).Hash -cne
+    '320B98EBAEB52EBE12646777BE7CE6F4B7EC8EF4355B961888D0D4DF18725C8B') {
+    throw 'Authentic forced-early stdout fixture bytes changed.'
+}
+$forced = [IO.File]::ReadAllLines($forcedPath)
+function Read-ForcedFixture([string[]]$Lines, [string]$ExpectedMode='FullSignScan') {
+    $TwilightPressure = $false
+    $IndependentTextureCopy = $false
+    $PressureComposition = 'far-horizon'
+    $RecoveryMode = 'Overlap'
+    $DensityIntervalMode = $ExpectedMode
+    $OrbitMeshes = 'baseline'
+    $RequireEarlyColdFallback = $true
+    $RequireRecoveryColdFallback = $false
+    $RequireRecoveryMeshRebuild = $false
+    Read-Measurements $Lines 'Normal' 0
+}
+foreach ($mode in @('FullSignScan','ConservativeProof')) {
+    $inputLines = if ($mode -ceq 'FullSignScan') { $forced } else {
+        $forced -creplace 'DENSITYMODE v1 FullSignScan$', 'DENSITYMODE v1 ConservativeProof'
+    }
+    $read = Read-ForcedFixture $inputLines $mode
+    $actual = @($read.Classification | ForEach-Object { "$($_.Path)/$($_.Role)" } | Sort-Object)
+    if (($actual -join ',') -cne 'FirstEdit/publishing,Movement/publishing,Recovery/private,Recovery/publishing' -or
+        @($read.Retention).Count -ne 0 -or @($read.Classification | Where-Object DensityIntervalMode -CNE $mode).Count -ne 0 -or
+        @($read.Reuse | Where-Object { $_.Path -cin @('Movement','FirstEdit') -and $_.PrivateGeneration -ne 0 }).Count -ne 0) {
+        throw 'Forced-pending full parser did not preserve the exact four validated classification groups.'
+    }
+    $script:passed++
+}
+foreach ($group in @('Movement publishing','FirstEdit publishing','Recovery publishing','Recovery private')) {
+    Assert-Rejected { Read-ForcedFixture @($forced | Where-Object { $_ -cnotmatch "^WYU R09 CLASSIFICATION v1 $group " }) } "forced missing required $group"
+}
+foreach ($path in @('Movement','FirstEdit')) {
+    Assert-Rejected { Read-ForcedFixture ($forced + "WYU R09 CLASSIFICATION v1 $path private 0 0 0 0") } "phantom nonoffered $path/private classification"
+}
+$privateBrick = @($forced -cmatch '^WYU R09 BRICK Recovery private ')[0] -creplace 'BRICK Recovery private', 'BRICK Movement private'
+$privateMesh = @($forced -cmatch '^WYU R09 MESH Recovery private ')[0] -creplace 'MESH Recovery private', 'MESH Movement private'
+$privateTiming = @($forced -cmatch '^WYU R09 BRICKTIMING Recovery private ')[0] -creplace 'BRICKTIMING Recovery private', 'BRICKTIMING Movement private'
+$privatePhase = @($forced -cmatch '^WYU R09 Recovery prebuild-worker ')[0] -creplace 'Recovery prebuild-worker', 'Movement prebuild-worker'
+Assert-Rejected { Read-ForcedFixture ($forced + $privateBrick) } 'Pending producer with private brick'
+Assert-Rejected { Read-ForcedFixture ($forced + $privateMesh) } 'Pending producer with private mesh'
+Assert-Rejected { Read-ForcedFixture ($forced + $privateTiming) } 'Pending producer with private timing'
+Assert-Rejected { Read-ForcedFixture ($forced + $privatePhase) } 'Pending producer with private profile'
+Assert-Rejected { Read-ForcedFixture @($forced | Where-Object { $_ -cnotmatch '^WYU R09 EARLY Movement ' }) } 'forced missing EARLY'
+Assert-Rejected { Read-ForcedFixture ($forced -creplace '^WYU R09 EARLY Movement Pending ', 'WYU R09 EARLY Movement Ready ') } 'Ready without offered private producer'
+Assert-Rejected { Read-ForcedFixture ($forced -creplace '^(WYU R09 EARLY Movement Pending) ([0-9]+) ([0-9]+) ([0-9]+)$', '$1 $3 $2 $4') } 'forced wrong EARLY ordering'
+Assert-Rejected { Read-ForcedFixture ($forced -creplace '^WYU R09 CLASSIFICATION v1 Movement publishing 0 64 48 64$', 'WYU R09 CLASSIFICATION v1 Movement publishing 0 63 48 64') } 'forced proof scan denominator mismatch'
+Assert-Rejected { Read-ForcedFixture ($forced -creplace '^WYU R09 CLASSIFICATION v1 Movement publishing 0 64 48 64$', 'WYU R09 CLASSIFICATION v1 Movement publishing 0 63 48 63') } 'forced actual fresh denominator mismatch'
+Assert-Rejected { Read-ForcedFixture ($forced -creplace '^WYU R09 CLASSIFICATION v1 Movement publishing 0 64 48 64$', 'WYU R09 CLASSIFICATION v1 Movement publishing -1 65 48 64') } 'forced negative classification count'
+Assert-Rejected { Read-ForcedFixture $forced 'ConservativeProof' } 'forced wrong effective density mode'
+# Ready/offered producers in the original full fixture still require private evidence.
+Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 CLASSIFICATION v1 Movement private ' }) 'Normal' 0 } 'Ready source missing private classification'
+Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 Movement prebuild-worker' }) 'Normal' 0 } 'Ready source missing private profile'
+Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 BRICK Movement private ' }) 'Normal' 0 } 'Ready source missing private inventory'
+# The explicit helper contract also accepts the intermediate five-group case.
+$fiveGroups = @('Movement/publishing','Movement/private','FirstEdit/publishing','Recovery/publishing','Recovery/private')
+$fiveLines = @(New-ClassificationLines 'ConservativeProof') | Where-Object { $_ -cnotmatch '^WYU R09 CLASSIFICATION v1 FirstEdit private ' }
+$read = Read-Fixture $fiveLines 'ConservativeProof' $false (New-Inventory) $fiveGroups
+if (@($read.Classification).Count -ne 5) { throw 'Explicit five-group helper contract failed.' }
+$script:passed++
+Assert-Rejected { Read-Fixture $good 'ConservativeProof' $false (New-Inventory) ($fiveGroups + $fiveGroups[0]) } 'duplicate expected group'
+Assert-Rejected { Read-Fixture $good 'ConservativeProof' $false (New-Inventory) @('Movement/publishing','FirstEdit/publishing','Recovery/publishing','Movement/private') } 'expected set missing mandatory Recovery private'
+
 Write-Host "PASS: $script:passed actual R09 protocol/environment checks; no native client or installer launched."

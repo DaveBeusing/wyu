@@ -1,0 +1,25 @@
+{
+  "OS": "Microsoft Windows NT 10.0.26300.0",
+  "LogicalProcessors": 24,
+  "Processor": [
+    {
+      "Name": "Intel(R) Core(TM) Ultra 9 285HX",
+      "NumberOfCores": 24,
+      "NumberOfLogicalProcessors": 24
+    }
+  ],
+  "MemoryBytes": 68137205760,
+  "Video": [
+    {
+      "Name": "NVIDIA RTX PRO 5000 Blackwell Generation Laptop GPU",
+      "DriverVersion": "32.0.15.9653"
+    },
+    {
+      "Name": "Intel(R) Graphics",
+      "DriverVersion": "32.0.101.8724"
+    }
+  ],
+  "acceptedAuthority": "User explicitly accepted this Ultra-9 / RTX-PRO-5000 workstation on 2026-12-04",
+  "productionQualified": false,
+  "defaultActivation": false
+}

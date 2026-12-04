@@ -1,0 +1,26 @@
+[
+  {
+    "arm": "control",
+    "inventory": "brick",
+    "reused": 172200.0,
+    "fresh": 135000.0
+  },
+  {
+    "arm": "control",
+    "inventory": "mesh",
+    "reused": 16200.0,
+    "fresh": 22200.0
+  },
+  {
+    "arm": "candidate",
+    "inventory": "brick",
+    "reused": 172200.0,
+    "fresh": 135000.0
+  },
+  {
+    "arm": "candidate",
+    "inventory": "mesh",
+    "reused": 16200.0,
+    "fresh": 22200.0
+  }
+]

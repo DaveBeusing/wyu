@@ -1,0 +1,387 @@
+[
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-reference-plan.json",
+    "bytes": 60794,
+    "sha256": "06B6A0F65FC2D1AA6D45C4DD3A1934571C827B5A4F4C40EDC470903A5B0F0406"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-build-record.json",
+    "bytes": 1784,
+    "sha256": "2DDC520D669399C9A4BD44F7D0801690D3455140BE13CDE22909044B6C6893D1"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-decoder-build-record.json",
+    "bytes": 1795,
+    "sha256": "C7497D8E87264C3ED2555204B75E36AE5BF9C4DE533EA58798449805699B4040"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-continuation-record.json",
+    "bytes": 773,
+    "sha256": "DA6CEED766ED7684DEDB2F46CB40528F67C150AE7F4C8B0040952A94BD64D243"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-recovery-record-v2.json",
+    "bytes": 1426,
+    "sha256": "657C9173678C9C782E3EA388E2DCF83EA32B7CD02E05B9DC6730EED64E7B9DA6"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\full-r09-parser-continuation-record-v2.json",
+    "bytes": 2919,
+    "sha256": "982EB69BA5CBBB1BF8D0C8C9795656DA592E0F5CA6E8A7222D9F20553805A51F"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\cohort-replacement-plan.json",
+    "bytes": 8845,
+    "sha256": "2A245C7AC065088634189A56ACC4828A9B9B4D93946C6228ED7804556FC9E2A5"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\cohort-replacement-build-record.json",
+    "bytes": 1969,
+    "sha256": "C5CAF01BCF778E8F5E5B965D844748C2BFA7452458BD30F371A95C1DD17DC3F9"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\desktop-replacement-plan.json",
+    "bytes": 3434,
+    "sha256": "7473759F637ACDC36811804CE8DF169F960B2CB1629EBB8389350F1AE04076E8"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\replacement-execution-record.json",
+    "bytes": 1148,
+    "sha256": "70613E3877962F72C683C733886E62F606E6CF3FFCDABDC63A6E556CA7B005F2"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Invoke-FullR09Matrix.ps1",
+    "bytes": 22013,
+    "sha256": "3581BE6D724F8CE89B6D4116465A1628EF79934E81239C97F6A5AE7EA153F826"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Invoke-R09MatrixContinuation.ps1",
+    "bytes": 28563,
+    "sha256": "843B9D498330EC5BA1A8278617F52DA65BF9B6ED1F11E477FF1ADF45F034E89E"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Invoke-R09MatrixRecovery.ps1",
+    "bytes": 34337,
+    "sha256": "58423ECCF1F0893FBEA8CCD013B5EAFAD5DF9369CD4A26EA9055D30518A0EF67"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Invoke-R09ParserContinuation.ps1",
+    "bytes": 39234,
+    "sha256": "9E7FCA9E7C0E056CEB5690215FBFAE7E5A1FB0FE782DD2708C6C3F88B632BB93"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Invoke-FullR09InstalledBatch.ps1",
+    "bytes": 11349,
+    "sha256": "C47A380D4980207CE1204F2DAF4220437DEB86BBEB657C7B9522FF8A99B310BA"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Invoke-R09CohortReplacement.ps1",
+    "bytes": 12982,
+    "sha256": "AE8D7BB6DF07803AD1ABE7EBDD7DAE491DD55E8FB0E420E1E357AB38C33C6823"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Invoke-R09ReplacementSet.ps1",
+    "bytes": 32868,
+    "sha256": "C2565930870D78371F719093B8958DA2D3872031555E1737437F5B7CC372D1FE"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\New-R09EffectiveSelection.ps1",
+    "bytes": 17954,
+    "sha256": "C47688D4B4426DC18C5B71BA181A871D68971876141D46A6A7BC8AF91C38C2D6"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Test-R09DecoderCarryover.ps1",
+    "bytes": 7392,
+    "sha256": "C6589EB4CE1C4974DEB9359620B7D2D1137B5EC7065B48B5055AAA6DE0E543FB"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Invoke-R09RawAudit.ps1",
+    "bytes": 59784,
+    "sha256": "B57186DD84AB3F5C3412BD01F098E095819ABD09FF713AC73BB1BD7278BCBA41"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Export-R09MatrixComparison.ps1",
+    "bytes": 20040,
+    "sha256": "24827F43276E623D6E3A175E2A1578BC4D9F700F36D8B72123E45F9F493A426E"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Test-R09MatrixAudit.ps1",
+    "bytes": 17236,
+    "sha256": "D44C18F3EDF58F8B8741B8DEFA944D8B06BEA887DFC202E1FB9686FCE5532DF2"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Archive-R09Evidence.ps1",
+    "bytes": 20704,
+    "sha256": "80409C2A92882CCAEC2196648358038DC072415B62F7BF33C7BA35FC617E234C"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\accepted-reference.json",
+    "bytes": 669,
+    "sha256": "2DE73BCF2DE5E539304DC1053A5AAC2FD207301E66D924369DF1D472A6DB7036"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\orchestrator-progress.json",
+    "bytes": 141857,
+    "sha256": "3B936D9F3754B6E70B65E3946820913C94621F421E2BF09FDE4F4067F07774FF"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\checkpoint-write-failure-progress.json",
+    "bytes": 214211,
+    "sha256": "E71D660C89A903A33308505F72817BB58375C45CCD07CF8805EF07242A3F8484"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\parser-failure-progress.json",
+    "bytes": 238747,
+    "sha256": "8F9B0A05B91D72C71F4C12B4A86838A45FED19F437E6593A539DB8F61B64CF36"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\orchestrator-parser-continuation-progress.json",
+    "bytes": 2318323,
+    "sha256": "7B8E83A7ABF83AFB4828678227171EF33F663ACF90E1182D8D65EB69C3E7C83D"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\replacement-progress.json",
+    "bytes": 114200,
+    "sha256": "2A722E8C0421A233854CB07DDDFFA74563B49A379D99B6EA2E154BF3B381D99D"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\reported-cpu-overlap.csv",
+    "bytes": 1989,
+    "sha256": "FB3BC116FA0A3C5D6CF5D30550148A834E212754A3B82AEBABACDA0161AF6C8B"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\reported-cpu-overlap.json",
+    "bytes": 3862,
+    "sha256": "F5A7EA73E19160496EB375C4FAD43425B7B4FDF31FC8893FDDE161B75B3407E2"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\reported-craft-overlap-flights.csv",
+    "bytes": 13446,
+    "sha256": "F07E79BC6255E47336F89646B91E4035D96BA9D21E725CE70FC895CB6FB5E8A8"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\reported-craft-desktop-overlap.json",
+    "bytes": 1562,
+    "sha256": "BCE43CBB08D600A678FDB41F480228A7A8002367503FFF656E988710F95BFE9E"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\numeric-latency-failure-triage.json",
+    "bytes": 1477,
+    "sha256": "7AC4B87AE3594574D7D9DAA476D47E03BEFBC9AC0E8327166D286FEEDDD41C84"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\checkpoint-write-failure-triage.json",
+    "bytes": 1270,
+    "sha256": "2FA92EB82A95124048D9EB12F704257E431BB6E46476DEB2E74972391DB0D133"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\forced-early-parser-failure-triage.json",
+    "bytes": 603,
+    "sha256": "E6A9BD6893A53893DD67971077DF2402056EC12AE15A04994A36B2662025140C"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\recovery-real-input-preflight.json",
+    "bytes": 619,
+    "sha256": "E29D98D383CBDB7E42252D2C0B9C3B5ABF3ABE33E20432C3729D20DDC9F9FF88"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\parser-continuation-real-input-preflight.json",
+    "bytes": 724,
+    "sha256": "DCA5E5F4A9AB619536120174A020928AD09280FA36F40E3A8E917C9994CBC668"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\wp16-host-release.json",
+    "bytes": 343,
+    "sha256": "A878DF8C7DA9B0219699D83BDC0575B51E3A10A595615C8B0FB5E546DAB1F0BD"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\host-blocked-checkpoint.json",
+    "bytes": 816,
+    "sha256": "63D247EA86BC09AFF8DBEC5275D580FB2418B1A95D19B52DDF2A4F04DBAE5F82"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\craft-desktop-handover.json",
+    "bytes": 296,
+    "sha256": "3BA4466FA458CCF48825F96027D2C49C18BEFBC2FF16217573FDA165D356FA2B"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\wp16-native-handover.json",
+    "bytes": 275,
+    "sha256": "4DA2C5A5DFDC828B303D2F2B9BA66F2003F33911BDE323112B3F47B35E8A9907"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\decoder-natural-carryover\\result.json",
+    "bytes": 806,
+    "sha256": "60E13F4144D3FA0932FE036498FCC9A7FA62B7FA5554EF372709CD2B10097C7C"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\decoder-natural-carryover\\post-audit-bindings.json",
+    "bytes": 499,
+    "sha256": "246C050DA677669CE694301AA8E1338284D2A17CF16FE7923F5456E21D6161E7"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\decoder-natural-carryover\\flights.csv",
+    "bytes": 51431,
+    "sha256": "D28727AC6C33A5D130777050D3995A37F8BE22D36722604172CE6CFCA28BDBE6"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\frozen\\Measure-WyuR09.ps1",
+    "bytes": 84506,
+    "sha256": "BCE03F0587227E4C9044C300335819AFCB47E8CFCE14A58D32309B2BC35EBE1F"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\frozen-decoder-v2\\Measure-WyuR09.ps1",
+    "bytes": 85564,
+    "sha256": "BE172BF8E77157686D0297D2D682C91AB17B722A7AB991C92D04F3C277ADCCAA"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\shared-package\\immutable-download\\manifest.json",
+    "bytes": 3182,
+    "sha256": "6B39717894A07505EA77EC5A99ADA527A8D03175CF127D685CCF63FF11872FA3"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\shared-package\\immutable-download\\archive-record.json",
+    "bytes": 4477,
+    "sha256": "5D1E5768D21813D73954AE257E562BBB92DEC006BCCCE884A7355146109EEB02"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Metadata-b7040904\\engine-package-LICENSE.txt",
+    "bytes": 11561,
+    "sha256": "A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Metadata-b7040904\\audit-attempts.json",
+    "bytes": 1114,
+    "sha256": "EA047D3203E70C0CDFFE21A909DF64426B1CCE614876600BC9047348DA34CC3A"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Audit-b7040904\\audit.json",
+    "bytes": 767,
+    "sha256": "59F3E013AD8EC841D5DF736FC0BC5B7EA7C0A2AED0DAC375F3A642982F1AABB8"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Export-R09MatrixComparisonIndexed.ps1",
+    "bytes": 23790,
+    "sha256": "8C8F11B8D0778460B1F7FF4C7F0B700DC57171E1954A7D3A585AEBBA330C0D82"
+  },
+  {
+    "path": "D:\\Codex\\worktrees\\issue-211-density-intervals\\groundwork-stabilize\\artifacts\\rendering-stability\\Test-R09MatrixIndex.ps1",
+    "bytes": 11147,
+    "sha256": "A0C8BB6B8B1DC048652288020B8BD8369D9A76F347AFC99049881EBCCEFECB44"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\Temp\\r09-index-equivalence-49556b785fa645888f68531a47844cf6.json",
+    "bytes": 40622,
+    "sha256": "8D5CE55F2CA8B25EBC87C088FA6CDEF326CEB520E20BA953CA628055E567E828"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Metadata-b7040904\\golden-export-comparison.csv",
+    "bytes": 1394,
+    "sha256": "E5F28DB85D93568515E2F327BF34A663F5F53051C7ACB949079690334D7E516E"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Metadata-b7040904\\export-attempts.json",
+    "bytes": 662,
+    "sha256": "00B18EF2E90B113B809D44EDA6E117C4EE54FBD7E8B3E99DF0A5B6A9A58F59E6"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Metadata-b7040904\\headline-results.json",
+    "bytes": 1418,
+    "sha256": "EC98BE07B132DF4749BA7C56A4BB0536D23E3EEF2C183F1EA3D444F6029B53AD"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Metadata-b7040904\\pair-quantile-ranges.json",
+    "bytes": 4114,
+    "sha256": "A485A36D098B588F0CBE1ECBB09FFEBCBCE37A353BDF9CC51668FF0A11FC36FD"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Metadata-b7040904\\reuse-totals.json",
+    "bytes": 439,
+    "sha256": "22120EABEEA1A169F6B79008CF3AA956419A7F43A960B451A31628C58D82EA68"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\brick-stage-observations.csv",
+    "bytes": 20712433,
+    "sha256": "BAEE72A516B3F8DC2D645C43DFDB33EF9BE6F26986B3255F25E149D6344718E9"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\brick-stage-quantiles.csv",
+    "bytes": 3802521,
+    "sha256": "990BD0C2511003B1A2C1DE4C92A26C88A580EC6B7AA8D9A6DEEDC0BCF2B70EC0"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\classification-counts.csv",
+    "bytes": 283376,
+    "sha256": "93A697331B79AA190FF6FB24391C543EF0E6435FE6F21C453E714A81B0E4A79F"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\classification-observations.csv",
+    "bytes": 2858667,
+    "sha256": "EDBC6B4731A6F38B51AAB3451379F45C2A58E292A56FBB670BB745D654420001"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\comparison.json",
+    "bytes": 1550,
+    "sha256": "F4F1D244BED023F00A3677D5B68B0A9FA10266011E863C6087CEB9F900833E7F"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\fingerprints.csv",
+    "bytes": 5142396,
+    "sha256": "D455CFA35CCCC826BF91E9BC1F09C79F848647E919D6C0C84DCC5B1CB8953E6A"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\input-bindings.csv",
+    "bytes": 774920,
+    "sha256": "F5F04EE4EC7E2E9B51A79252D83E227C05CBEDBD2CE67FF522DBE7C58F62ED66"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\inventory-reuse-counts.csv",
+    "bytes": 563638,
+    "sha256": "8248CAAD61783AEE5B7C8EEE3FECED7B8D1EAF46639E3E123CF7DC712EE5E88D"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\inventory-reuse-observations.csv",
+    "bytes": 5199818,
+    "sha256": "AB909D0905921D3AEAC35554E153AF416146B47AA3BE9DFE0200B41EF36CF090"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\memory-observations.csv",
+    "bytes": 1704534,
+    "sha256": "2CE000FD50BC5B43F70145BD0EFDDBA14BBABFCCE1424DBA5E584A646DEC23E5"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\memory-sampled-maxima.csv",
+    "bytes": 217848,
+    "sha256": "846B83A84B67C008BFF7DB62A60A5310281B7368701BE6CAE32255FD9A193076"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\reuse-observations.csv",
+    "bytes": 1961373,
+    "sha256": "707DA29DA115EE87E83AE606931A44BA17C1A91FF08CBF0F5CC015BE9330733B"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\role-availability-summary.csv",
+    "bytes": 377161,
+    "sha256": "E3234716FC56B735C3CCBCC5DB3ED1C4561511ACACEA5CE15D5D98D681F9475D"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\role-availability.csv",
+    "bytes": 2955608,
+    "sha256": "4FFFC434C54BC88DADBAA9406678CC828C133980A62A329142E6795A3E1919E0"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\timing-comparison.csv",
+    "bytes": 4326865,
+    "sha256": "51B58953570E0E12379B63B443D83278069F47839D86D09DBC0B09C0286FA33D"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\timing-observations.csv",
+    "bytes": 49969325,
+    "sha256": "874F9DD2F104CDF6A7C5754B9FE8A16890EFCD778C62D5FFA4CF4029AE572F5E"
+  },
+  {
+    "path": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09Comparison-b7040904-indexed\\timing-quantiles.csv",
+    "bytes": 8679474,
+    "sha256": "B9F77D18E31322626B962F1B344A00568AC5F1BC96E5E45A8E3B7AA149084848"
+  }
+]

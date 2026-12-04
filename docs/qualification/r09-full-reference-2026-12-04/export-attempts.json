@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "originalExporterSha256": "24827F43276E623D6E3A175E2A1578BC4D9F700F36D8B72123E45F9F493A426E",
+  "originalProcess": 17940,
+  "originalStartedUtc": "2026-12-04T19:13:48.5566049Z",
+  "originalStatus": "STOPPED_OWN_CPU_EXPORT_AFTER_INDEXED_EQUIVALENCE_AND_FULL_SUCCESS",
+  "indexedStatus": "PASSED_COMPARISON_RECONCILIATION",
+  "indexedExporterSha256": "8C8F11B8D0778460B1F7FF4C7F0B700DC57171E1954A7D3A585AEBBA330C0D82",
+  "goldenCsvFiles": 11,
+  "goldenCsvStatus": "IDENTICAL_BYTES",
+  "nativeAppsStopped": 0,
+  "nativeMeasurementsRepeated": 0,
+  "qualificationStatus": "CHANGES REQUIRED",
+  "newThresholdApproved": false
+}

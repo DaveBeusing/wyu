@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "status": "PASSED_REAL_INPUT_STOP_PREFLIGHT",
+  "utc": "2026-12-04T12:57:51.3864172Z",
+  "controllerSha256": "58423ECCF1F0893FBEA8CCD013B5EAFAD5DF9369CD4A26EA9055D30518A0EF67",
+  "recordSha256": "657C9173678C9C782E3EA388E2DCF83EA32B7CD02E05B9DC6730EED64E7B9DA6",
+  "progressSha256": "49B86C46BFAC581E1E1EC35DDDA0DA92DC5CAA37AD53F448FFCCD2D7FC421702",
+  "completedBatches": 19,
+  "executedFlights": 228,
+  "nextBatch": 20,
+  "numericFailureCount": 2,
+  "qualificationStatus": "CHANGES REQUIRED",
+  "newNativeAppsStarted": 0,
+  "originalBatch19ExitCode": "UNKNOWN_NOT_OBSERVED"
+}

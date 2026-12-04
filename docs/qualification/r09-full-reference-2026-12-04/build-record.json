@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "runRoot": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904",
+  "wyuSourceCommit": "6064e839b3ff8a9b09c3074f8e5905d6df7d573f",
+  "engineSourceCommit": "0f08229fdf706b3b18efb411d7b873b68b2e11a1",
+  "engineVersion": "0.1.0-dev.47304555720.1",
+  "engineManifestSha256": "6B39717894A07505EA77EC5A99ADA527A8D03175CF127D685CCF63FF11872FA3",
+  "installerDirectory": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\installer",
+  "installerManifestPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\installer\\installer-manifest.json",
+  "installerManifestSha256": "1465239A6D5872D6FE3032166969C63B4F4B70992C557F478EB3A2952114C0C7",
+  "installerSha256": "28E2794314884FE5E51CA74DCB40E7A7E8537692B3E937DF3660B65DE50137D2",
+  "runnerPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\frozen\\Measure-WyuR09.ps1",
+  "runnerSha256": "BCE03F0587227E4C9044C300335819AFCB47E8CFCE14A58D32309B2BC35EBE1F",
+  "batchHarnessSha256": "C47A380D4980207CE1204F2DAF4220437DEB86BBEB657C7B9522FF8A99B310BA",
+  "planSha256": "06B6A0F65FC2D1AA6D45C4DD3A1934571C827B5A4F4C40EDC470903A5B0F0406",
+  "referenceSnapshotPath": "C:\\Users\\david.beusing\\AppData\\Local\\WorldsYetUnseenQualification\\R09-0f08229-20261204-b7040904\\accepted-reference.json",
+  "referenceSnapshotSha256": "2DE73BCF2DE5E539304DC1053A5AAC2FD207301E66D924369DF1D472A6DB7036",
+  "productionQualified": false,
+  "defaultActivation": false,
+  "newThresholdApproved": false,
+  "orchestratorSha256": "3581BE6D724F8CE89B6D4116465A1628EF79934E81239C97F6A5AE7EA153F826"
+}

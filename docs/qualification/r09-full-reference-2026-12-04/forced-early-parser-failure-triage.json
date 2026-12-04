@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "status": "FAILED_NO_MEASURED_CREDIT",
+  "cell": "stock-forced-early-overlap-pair1",
+  "arm": "control",
+  "cohort": "Normal",
+  "sample": 0,
+  "reason": "Missing density classification/inventory group Movement/private.",
+  "rawSha256": "320B98EBAEB52EBE12646777BE7CE6F4B7EC8EF4355B961888D0D4DF18725C8B",
+  "resultSha256": "E8BFFA2E991FCAF8952AA6297004A015BFB4606834980CC8AA7974F61F04B70E",
+  "nativePass": true,
+  "cleanup": "PASSED_NEW_INSTALL_REMOVED_ORIGINAL_PREVIEW_UNCHANGED",
+  "qualificationStatus": "CHANGES REQUIRED",
+  "newThresholdApproved": false
+}

@@ -1,0 +1,10 @@
+{
+  "safeStopUtc": "2026-12-04T12:06:13.7197083Z",
+  "phase": "StoppedBeforeNextBatch",
+  "completedBatches": 17,
+  "executedFlights": 204,
+  "nextBatch": 18,
+  "handover": "Craft manual desktop/native check5-10minutes",
+  "ownInstallationRemoved": true,
+  "stopMarkerRetained": true
+}
