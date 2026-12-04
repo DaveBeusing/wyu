@@ -1,0 +1,104 @@
+{
+  "schema": "wyu.modular-craft.v1",
+  "verifyOnly": false,
+  "build": "0.1.1\u002Bf40e50ba76cfaa7374b0075b946768efd6092629",
+  "runtime": ".NET 10.0.14",
+  "os": "Microsoft Windows 10.0.26300",
+  "architecture": "X64",
+  "groundworkVersion": "0.1.0-dev.47330351087.1",
+  "groundworkSource": "dabddbbe35cb520e17c6e99902ad2dabd5c99331",
+  "groundworkManifestSha256": "6A23814DBC5150C7395AC17EADFCA01603FE45D4F0AE184B5966C601A68A5326",
+  "first": {
+    "Hash": "0E0FE77831B03F6EA9F134F9EA5DBBB9383C8591D2EDFD128F6E4D0205CFD7A9",
+    "Accepted": 9850,
+    "Paused": 100,
+    "Held": 40,
+    "Rejected": 10,
+    "RenderRebases": 98,
+    "FinalEnergyMilliJoules": 751400,
+    "AcceptedDebitMilliJoules": 248600,
+    "AcceptedBodyTicks": 9850,
+    "RecreatedFromFullCheckpoint": false,
+    "MaximumContacts": 4,
+    "MaximumScannedTriangles": 2032,
+    "MaximumTerrainSweeps": 1,
+    "MaximumRetainedPoolBytes": 1966080
+  },
+  "second": {
+    "Hash": "0E0FE77831B03F6EA9F134F9EA5DBBB9383C8591D2EDFD128F6E4D0205CFD7A9",
+    "Accepted": 9850,
+    "Paused": 100,
+    "Held": 40,
+    "Rejected": 10,
+    "RenderRebases": 0,
+    "FinalEnergyMilliJoules": 751400,
+    "AcceptedDebitMilliJoules": 248600,
+    "AcceptedBodyTicks": 9850,
+    "RecreatedFromFullCheckpoint": true,
+    "MaximumContacts": 4,
+    "MaximumScannedTriangles": 2032,
+    "MaximumTerrainSweeps": 1,
+    "MaximumRetainedPoolBytes": 1966080
+  },
+  "measurement": {
+    "repetitions": 5,
+    "warmupTicks": 256,
+    "measuredTicksPerRepetition": 10000,
+    "unit": "nanoseconds per complete serialized craft host step",
+    "p50": 110300,
+    "p95": 201900,
+    "p99": 300900,
+    "max": 53155700,
+    "callerAllocatedBytes": [
+      134445744,
+      134448048,
+      134447856,
+      134453720,
+      134446384
+    ],
+    "solverWorkerAllocatedBytes": [
+      475104,
+      475104,
+      474848,
+      483048,
+      475104
+    ],
+    "solverPoolHighWaterBytes": [
+      1966080,
+      1966080,
+      1966080,
+      1966080,
+      1966080
+    ],
+    "rawSamples": "craft-samples.csv.gz",
+    "rawSha256": "F671E88FD476A1C6E3D8DA3A6AAAE6808C9930682B0E2DAF694F4B20EADACC54"
+  },
+  "admittedScene": {
+    "bodies": 1,
+    "colliderChildren": 6,
+    "constraints": 0,
+    "fixedStepHz": 60,
+    "solverMaximumBodies": 16,
+    "solverMaximumChildren": 64,
+    "solverMaximumConstraints": 16,
+    "solverMaximumTerrainTriangles": 4096,
+    "solverMaximumScannedTriangles": 131072,
+    "solverMaximumContacts": 1024,
+    "retainedPoolCeilingBytes": 16777216,
+    "hardTransientByteQuota": false
+  },
+  "processPeak": {
+    "workingSetBytes": 285114368,
+    "pagedMemoryBytes": 254578688
+  },
+  "quantization": {
+    "positionMeters": 0.0001,
+    "orientation": 1E-06,
+    "momentum": 0.0001,
+    "energy": "exact integer millijoules",
+    "rounding": "ties-to-even",
+    "encoding": "little-endian int64 SHA-256"
+  },
+  "scope": "Manual prescribed six-module craft, real Core root commits and dedicated solver owner; finite slab at 1m/s2 proof gravity. Native installed route uses planetary gravity separately. No flight computer or production qualification.",
+  "notes": "Diagnostic observations, not approved timing budgets. Caller and solver-thread allocations are separate; process peaks include terrain, runtime, JIT, both replays, measurement arrays and output processing. Edit/restoration and checkpoint operations are included in timed scenario events. Read/commit holds preserve body and charge. No incremental-physics peak or zero-allocation claim."
+}
