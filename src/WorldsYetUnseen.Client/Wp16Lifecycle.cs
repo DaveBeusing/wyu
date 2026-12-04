@@ -75,7 +75,13 @@ internal sealed partial class VolumeExploration
         var props = Props ?? throw new InvalidOperationException("Lifecycle route requires real reference placement.");
         var continued = slot?.Checkpoint is not null;
         var state = await OpenTerrainAsync(terrain, renderer, token).ConfigureAwait(false);
+        state = await CommitInitialSmokePoseAsync(terrain, state, token).ConfigureAwait(false);
+        // Spawn search initially loads around a candidate, whereas the walker
+        // commits its collision-settled pose. Normalize the proof's source cut
+        // to that committed pose before recording deterministic placements.
+        await LoadAsync(terrain, renderer, state.Position, state.Heading, terrain.View.Frame, token).ConfigureAwait(false);
         await SettleAsync().ConfigureAwait(false);
+        var initialSelection = _selection!;
         var initialDigest = props.QualificationDigest();
         var initialInstances = props.QualificationInstances;
         var receiptPath = Path.Combine(directory, "placement.json");
@@ -95,15 +101,17 @@ internal sealed partial class VolumeExploration
         // Move the real terrain window far enough that its 128-cell prop coverage
         // is disjoint. No synthetic cell invalidation substitutes for unloading.
         var initialCoverage = props.RenderCoverage.ToArray();
-        var candidate = state.Position with { X = state.Position.X + 512 };
-        var away = FlightVector.Scale(FlightVector.Unit(candidate), FlightVector.Length(state.Position));
-        await LoadAsync(terrain, renderer, away, state.Heading, PlanetLocalFrame.Create(away), token).ConfigureAwait(false);
+        var source = state;
+        var away = FindWp16LifecycleDestination(state.Position.X + 256, state.Position.Z);
+        state = await RelocateWp16LifecycleAsync(terrain, renderer, state, away, token).ConfigureAwait(false);
         if (props.RenderCoverage.ToArray().Intersect(initialCoverage).Any())
             throw new InvalidOperationException("Lifecycle terrain window did not unload every original prop cell.");
-        await LoadAsync(terrain, renderer, state.Position, state.Heading, PlanetLocalFrame.Create(state.Position), token).ConfigureAwait(false);
+        state = await RelocateWp16LifecycleAsync(terrain, renderer, state, source.Position, token).ConfigureAwait(false);
         await SettleAsync().ConfigureAwait(false);
         if (props.QualificationDigest() != initialDigest || props.QualificationInstances != initialInstances)
-            throw new InvalidOperationException("Real terrain unload/reload changed accepted prop IDs or transforms.");
+            throw new InvalidOperationException($"Real terrain unload/reload changed accepted prop IDs or transforms: " +
+                $"before={initialInstances}/{initialDigest}, after={props.QualificationInstances}/{props.QualificationDigest()}, " +
+                $"sameCollisionCut={ReferenceProps.SameCollisionCut(initialSelection, _selection!)}; source={source}, returned={state}.");
 
         // Commit an actual supported player draft so Save uses the ordinary
         // checkpoint reservation/writer and the next process uses normal restore.
@@ -116,9 +124,10 @@ internal sealed partial class VolumeExploration
             ?? throw new InvalidOperationException("Lifecycle checkpoint player draft could not prepare.");
         if (Finish(commit, prepared).Status != BarrierStatus.Committed)
             throw new InvalidOperationException("Lifecycle player draft did not commit.");
+        state = movement.Result.State;
         var saved = await SaveAsync(terrain, token).ConfigureAwait(false);
         if (saved.Status != VolumeSlotStatus.Committed)
-            throw new InvalidOperationException($"Lifecycle ordinary Save failed: {saved.Status}.");
+            throw new InvalidOperationException($"Lifecycle ordinary Save failed: {saved.Status}, member={saved.Member}.", saved.Error);
         var supportProof = await VerifyWp16ProtectedWorkAsync(terrain, renderer, state, away, token).ConfigureAwait(false);
         Console.WriteLine("WP16 LIFECYCLE " + JsonSerializer.Serialize(new
         {
@@ -143,6 +152,42 @@ internal sealed partial class VolumeExploration
             await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token).ConfigureAwait(false);
             Drain(terrain);
         }
+    }
+
+    private PlanetVector FindWp16LifecycleDestination(double x, double z)
+    {
+        // This chooses only a diagnostic destination. The ordinary relocation
+        // path still verifies support/collision against its generated terrain.
+        if (Descriptor.CellSizeMeters != 1)
+            throw new InvalidOperationException("The reference lifecycle fixture expects the existing one-metre lattice.");
+        var latticeX = checked((long)Math.Round(x));
+        var latticeZ = checked((long)Math.Round(z));
+        var square = Descriptor.RadiusMeters * Descriptor.RadiusMeters - latticeX * latticeX - latticeZ * latticeZ;
+        if (square <= 0) throw new InvalidOperationException("Lifecycle destination leaves the positive-Y reference face.");
+        var top = checked((long)Math.Ceiling(Math.Sqrt(square)) + 64);
+        long above = planet.Field.SampleDensity(new LatticeCoordinate(latticeX, top, latticeZ));
+        for (long y = top - 1; y >= top - 128; y--)
+        {
+            long density = planet.Field.SampleDensity(new LatticeCoordinate(latticeX, y, latticeZ));
+            if (density < 0 && above >= 0)
+                return new(latticeX, y + (double)-density / (above - density) + 0.3, latticeZ);
+            above = density;
+        }
+        throw new InvalidOperationException("No bounded reference surface was found for the lifecycle relocation.");
+    }
+
+    private async Task<PlanetWalkState> RelocateWp16LifecycleAsync(VolumeStreamingCoordinator terrain,
+        D3D12Renderer renderer, PlanetWalkState source, PlanetVector destination, CancellationToken token)
+    {
+        // A terrain-only Load cannot drop coverage beneath the committed player.
+        // Use the ordinary verified relocation publication instead, including
+        // its acknowledgement and its atomic player/terrain swap.
+        await ConsumeTerrainProofPresentAsync(terrain, token).ConfigureAwait(false);
+        var moved = await RelocateConsoleAsync(terrain, renderer, source, destination, token).ConfigureAwait(false);
+        if (moved.Pose is not { } pose)
+            throw new InvalidOperationException($"Lifecycle relocation rejected: {moved.Result}");
+        Drain(terrain);
+        return pose;
     }
 
     private async Task<object> VerifyWp16ProtectedWorkAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
@@ -173,8 +218,9 @@ internal sealed partial class VolumeExploration
         props.PlacementGateForSmoke = gate.Task;
         try
         {
-            await LoadAsync(terrain, renderer, away, state.Heading, PlanetLocalFrame.Create(away), token).ConfigureAwait(false);
-            await LoadAsync(terrain, renderer, state.Position, state.Heading, PlanetLocalFrame.Create(state.Position), token).ConfigureAwait(false);
+            var source = state;
+            state = await RelocateWp16LifecycleAsync(terrain, renderer, state, away, token).ConfigureAwait(false);
+            state = await RelocateWp16LifecycleAsync(terrain, renderer, state, source.Position, token).ConfigureAwait(false);
             if (!props.PlacementActive || props.QualificationPendingRequests != ReferenceProps.RenderCellCapacity)
                 throw new InvalidOperationException("Protected-work proof did not saturate all optional placement cell reservations.");
             var before = terrain.Statistics;
@@ -255,7 +301,7 @@ internal sealed partial class VolumeExploration
                 saturatedPropCellReservations = blockedRequests,
                 saturatedPropInstanceReservations = blockedRequests * ReferenceProps.RenderInstancesPerCell,
                 movementCommits, terrainRequestsBefore, terrainRequestsAfter = _selection!.Requests.Length,
-                actualTerrainBefore = before, actualTerrainAfter = terrain.Statistics,
+                actualTerrainBefore = Wp16TerrainStatistics(before), actualTerrainAfter = Wp16TerrainStatistics(terrain.Statistics),
                 qualificationScope = "actual configured ReferenceProps optional capacity; separate dense matrix supplies 52001 instances",
             };
         }
@@ -266,4 +312,16 @@ internal sealed partial class VolumeExploration
             await WaitAsync(renderer, () => { props.Pump(); return !props.PlacementActive; }, token).ConfigureAwait(false);
         }
     }
+
+    private static object Wp16TerrainStatistics(VolumeStreamingStatistics statistics) => new
+    {
+        used = Dimensions(statistics.Used), peak = Dimensions(statistics.Peak),
+        statistics.Generations, statistics.Readers, statistics.MovementHeld, statistics.Stopped,
+    };
+
+    private static object Dimensions(VolumeResources resources) => new
+    {
+        resources.CpuBytes, resources.NativeBytes, resources.UploadBytes, resources.RetirementBytes,
+        resources.DensityJobs, resources.MeshJobs, resources.QueueSlots, resources.LeaseSlots, resources.RetirementSlots,
+    };
 }

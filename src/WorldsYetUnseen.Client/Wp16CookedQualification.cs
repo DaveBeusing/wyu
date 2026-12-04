@@ -48,7 +48,8 @@ internal static partial class GameHost
                 new BarrierSupervisorPolicy(WorldQuota.Diagnostics.RequiredEvidenceRecords),
                 new CaveInventory(id, InventoryState.Empty), new ExplorationJobScope(), lifecycleSlot?.Checkpoint?.Tick ?? 0);
             var planet = lifecycleSlot?.Planet ?? new ReferencePlanet(new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), configuration.Seed);
-            var exploration = new VolumeExploration(world, planet, window, null, null, lifecycleSlot, null);
+            var exploration = new VolumeExploration(world, planet, window, null, null, lifecycleSlot, null,
+                freeTestWorld: lifecycleDirectory is not null);
             terrain = exploration.CreateTerrain();
             var diagnostics = new D3D12DiagnosticsOptions(true, true)
             {
