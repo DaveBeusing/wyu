@@ -1,0 +1,16 @@
+{
+  "arm": "control",
+  "cell": "far-horizon-natural-overlap-pair1",
+  "composition": "far-horizon",
+  "startedUtc": "2026-12-04T09:46:04.7307989Z",
+  "scope": "LOCAL_INSTALLED_DIAGNOSTIC_NOT_ACCEPTED_REFERENCE",
+  "installerSha256": "0B46B34115C9C3DF4CA568BAB5E5CCBFB7E200995DE74159B11C0DF2F5E288D4",
+  "manifestSha256": "BA4A20A2CEFCFEA552C221B7FFF82519496A2F416D5EAA52C24F41A02741E1F8",
+  "densityMode": "FullSignScan",
+  "installation": "PASSED",
+  "payload": "PASSED_209_FILES",
+  "measurement": "FAILED",
+  "cleanup": "PASSED_NEW_INSTALL_REMOVED_ORIGINAL_ISOLATED_AND_PREVIEW_UNCHANGED",
+  "error": "Malformed R09 record: WYU R09 DENSITYMODE v1 FullSignScan",
+  "finishedUtc": "2026-12-04T09:46:27.2659998Z"
+}

@@ -696,6 +696,9 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
                 Model=$model; Material=$material; Lod=$lod; IndicesPerInstance=$indices; Draws=$draws; Instances=$instances
                 MeshSha256=$digest; TerrainResourceUses=$terrainUses; ObservedShadowMaps=$observedShadowMaps; MapsResident=$true
             }
+        } elseif ($line -cmatch '^WYU R09 (DENSITYMODE|CLASSIFICATION|RETENTION)(?: |$)') {
+            # Validated below by Read-R09ComparisonEvidence after inventories are
+            # complete. Only these exact families bypass the legacy parser.
         } elseif ($line.StartsWith('WYU R09 ', [StringComparison]::Ordinal)) {
             throw "Malformed R09 record: $line"
         }

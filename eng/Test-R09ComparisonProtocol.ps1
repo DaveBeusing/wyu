@@ -8,13 +8,20 @@ $errors = $null
 $script = [Management.Automation.Language.Parser]::ParseFile(
     (Join-Path $PSScriptRoot 'Measure-WyuR09.ps1'), [ref]$tokens, [ref]$errors)
 if ($errors.Count) { throw ($errors -join "`n") }
-foreach ($name in 'Read-R09ComparisonEvidence','Clear-R09InheritedSkyProfile') {
-    $definition = $script.Find({
-        param($element)
-        $element -is [Management.Automation.Language.FunctionDefinitionAst] -and $element.Name -ceq $name
-    }, $false)
-    if (!$definition) { throw "Missing actual protocol function $name." }
+# Load definitions only: never evaluate the runner's measurement entry point.
+foreach ($definition in $script.EndBlock.Statements | Where-Object {
+    $_ -is [Management.Automation.Language.FunctionDefinitionAst]
+}) {
     . ([scriptblock]::Create($definition.Extent.Text))
+}
+# Reuse the runner's exact protocol constants rather than mirroring their values.
+foreach ($name in 'r09GpuOwners','r09RendererPhases','r09RecoveryPhases') {
+    $assignment = @($script.EndBlock.Statements | Where-Object {
+        $_ -is [Management.Automation.Language.AssignmentStatementAst] -and
+        $_.Left.Extent.Text -ceq ('$' + $name)
+    })
+    if ($assignment.Count -ne 1) { throw "Missing actual protocol constant $name." }
+    . ([scriptblock]::Create($assignment[0].Extent.Text))
 }
 $script:passed = 0
 function Assert-Rejected([scriptblock]$Action, [string]$Case) {
@@ -127,4 +134,53 @@ if (@($child.Environment.Keys | Where-Object { $_.StartsWith('GROUNDWORK_SKY_', 
     throw 'Child Direct-profile sanitization changed global state or retained a profile override.'
 }
 $script:passed++
+# Authentic stdout from the first installed Far-Horizon control attempt: native
+# CLI passed, but the original runner failed. This fixture does not relabel that
+# historical attempt as passed. This invokes the full
+# parser, including its legacy generic-record gate and inventory/resource gates.
+$TwilightPressure = $true
+$IndependentTextureCopy = $true
+$PressureComposition = 'far-horizon'
+$RecoveryMode = 'Overlap'
+$DensityIntervalMode = 'FullSignScan'
+$OrbitMeshes = 'baseline'
+$RequireEarlyColdFallback = $false
+$RequireRecoveryColdFallback = $false
+$RequireRecoveryMeshRebuild = $false
+$fixturePath = Join-Path $PSScriptRoot 'fixtures/r09-direct-retention-control.stdout'
+if ((Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256).Hash -cne
+    'EE0361A4B00810C8CFC177A9D800CB1EE39E0237EB0A20C652B4D44C67057D01') {
+    throw 'Authentic installed stdout fixture bytes changed.'
+}
+$raw = [IO.File]::ReadAllLines($fixturePath)
+$full = Read-Measurements $raw 'Normal' 0
+if (@($full.Classification).Count -ne 6 -or @($full.Retention).Count -ne 3 -or
+    (@($full.Retention.Phase) -join ',') -cne 'ActiveSessionHandoff,ActiveSessionHandoff,SessionEnded' -or
+    @($full.Classification | Where-Object { $_.IntervalProvenBricks -ne 0 }).Count -ne 0 -or
+    $full.Retention[2].NativeChildCount -ne 0 -or $full.Retention[2].PreviewCount -ne 0 -or $full.Retention[2].Queue) {
+    throw 'Full installed-log parser lost classifications, active handoffs or final zero settlement.'
+}
+# Preserve the actual identity witness: the second owner adds the Base pipeline
+# (role bit 2), while retaining the first owner's Sunlit pipeline (role bit 8).
+# This is fixture evidence, not a second implementation of native validation.
+$first = $full.Retention[0].SnapshotJson | ConvertFrom-Json
+$second = $full.Retention[1].SnapshotJson | ConvertFrom-Json
+$sunlit = @($first.ObservedObjects | Where-Object { $_.Kind -eq 1 -and ($_.Roles -band 8) -ne 0 })
+$baseAdded = @($second.ObservedObjects | Where-Object {
+    $_.Kind -eq 1 -and ($_.Roles -band 2) -ne 0 -and $_.Identity -notin $first.ObservedObjects.Identity
+})
+if ($baseAdded.Count -ne 1 -or
+    $sunlit.Count -ne 1 -or $sunlit[0].Identity -notin $second.ObservedObjects.Identity -or
+    $baseAdded[0].Identity -notin $second.ExpectedObjects.Identity) {
+    throw 'Authentic handoff fixture no longer identifies the added Base pipeline.'
+}
+$script:passed++
+Assert-Rejected { Read-Measurements ($raw -creplace 'DENSITYMODE v1', 'DENSITYMODE v2') 'Normal' 0 } 'full parser wrong mode version'
+Assert-Rejected { Read-Measurements ($raw -creplace 'CLASSIFICATION v1', 'CLASSIFICATION v2') 'Normal' 0 } 'full parser wrong classification version'
+Assert-Rejected { Read-Measurements ($raw -creplace 'RETENTION v1', 'RETENTION v2') 'Normal' 0 } 'full parser wrong retention version'
+Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 DENSITYMODE ' }) 'Normal' 0 } 'full parser missing mode receipt'
+Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 CLASSIFICATION v1 Movement publishing ' }) 'Normal' 0 } 'full parser missing classification'
+Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 RETENTION v1 .*"phase":"SessionEnded"' }) 'Normal' 0 } 'full parser missing final retention receipt'
+Assert-Rejected { Read-Measurements ($raw + 'WYU R09 UNKNOWN v1 data') 'Normal' 0 } 'full parser unknown record family'
+Assert-Rejected { Read-Measurements ($raw + 'WYU R09 DENSITYMODE_EXTRA v1 FullSignScan') 'Normal' 0 } 'full parser unknown family prefix'
 Write-Host "PASS: $script:passed actual R09 protocol/environment checks; no native client or installer launched."

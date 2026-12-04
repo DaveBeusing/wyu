@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "status": "PASSED",
+  "worktreeHead": "47b264c93fe2dfc0419bd8f300b2a4b281d5f6be",
+  "sourceScope": "Dirty integration candidate, not a committed-head or CI approval. Existing parent-owned source changes were preserved.",
+  "packageVersion": "0.1.0-dev.47304555720.1",
+  "packageSourceCommit": "0f08229fdf706b3b18efb411d7b873b68b2e11a1",
+  "producerRunId": "47304555720",
+  "producerAttempt": 1,
+  "manifestSha256": "6B39717894A07505EA77EC5A99ADA527A8D03175CF127D685CCF63FF11872FA3",
+  "archiveRecordSha256": "5D1E5768D21813D73954AE257E562BBB92DEC006BCCCE884A7355146109EEB02",
+  "sourceFeed": "C:\\Users\\DAVID~1.BEU\\AppData\\Local\\Temp\\wyu-rendering-stability-feed",
+  "privateSdkVersion": "10.0.403",
+  "runtimePackageVersion": "10.0.14",
+  "runtimePackageSha256": "A3EA61B4A2DA6D28E562DD1CDACF80EB4DD6B9727B0A2B47F9D6ABA90DBBCB1F",
+  "directReferenceCount": 13,
+  "regeneratedLockCount": 6,
+  "lockedGroundworkEntryCount": 29,
+  "actualFeedSha512Matches": 29,
+  "distinctVerifiedGroundworkModules": 10,
+  "lockedRestores": [
+    "normal solution: PASSED; installer client plus gameplay: PASSED; probe: PASSED; all six lock hashes unchanged"
+  ],
+  "builds": [
+    "Release solution: PASSED, zero warnings/errors",
+    "Release probe: PASSED, zero warnings/errors"
+  ],
+  "gameplay": {
+    "normalPassed": 20,
+    "previewPassed": 5,
+    "failed": 0
+  },
+  "clientAssemblySha256": "51A3F22474B149EC0AFF62CEA01A080B8C693610063A20801CCDFF3D254E5165",
+  "sourcePins": [
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-42-density-interval-qualification\\wyu\\.github\\workflows\\verified-groundwork-consumer.yml",
+      "Hash": "E3C501675D4E58FBA3F98B7E6A07E6093183C0F332705BF5413711BEDFEAB346"
+    },
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-42-density-interval-qualification\\wyu\\scripts\\Verify-Bootstrap.ps1",
+      "Hash": "7BBF13E7A7885B5989BC7E3445AB49B7909F7EFE47F26298619478707C1529DA"
+    },
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-42-density-interval-qualification\\wyu\\src\\WorldsYetUnseen.Client\\WorldsYetUnseen.Client.csproj",
+      "Hash": "4F02AC015D87991F8890C16DA01F31FD5EECC26B0C33F38FCCFF25FBB7EF34ED"
+    },
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-42-density-interval-qualification\\wyu\\src\\WorldsYetUnseen.Gameplay\\WorldsYetUnseen.Gameplay.csproj",
+      "Hash": "258246DE88BED4867B1F9BBC1F1C2450F3A94B92FD8A3D7D68CE67528F379D23"
+    },
+    {
+      "Path": "D:\\Codex\\worktrees\\issue-42-density-interval-qualification\\wyu\\eng\\OrbitGroupProbe\\OrbitGroupProbe.csproj",
+      "Hash": "BA4C02FF4E24CAD954F71CBAAE6DF97D03CD59A856884F7AF99865AED08DEDF3"
+    }
+  ],
+  "gpuOrNativeRendererStarted": false,
+  "installerBuiltOrStarted": false,
+  "requiredCiApproval": "NOT RUN by this local subtask",
+  "delegatedFollowup": "Parent owns the verified-consumer gate and managed retention/protocol tests. No duplicate complete runs were started here."
+}
