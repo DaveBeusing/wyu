@@ -56,7 +56,7 @@ There is 832,016 bytes/frame of camera-dependent metadata upload. It is not mesh
 - All 14 twilight pairs have equal scene/camera metadata. They are **not** byte-identical: maximum pair mean absolute RGB difference is 1.414/255, with localized channel differences up to 243. No approved numeric image threshold is inferred. Render size is 1920x1080 but physical captures are 2880x1620 at the desktop's 150% scaling; these are not labeled native-1080p display measurements.
 - The isolated construction block matches in the dense pair but occupies about 12x8 pixels. Its presence/outline are visible; detailed face/material appearance is supported by exact geometry/vertex-color checks, not a strong close-up screenshot qualification. Owner art-direction approval remains open.
 
-[Dense cooked capture](../../artifacts/cooker-qualification/dense-fixed-cooked-capture/cooked-dense-first.png) · [Twilight cooked capture](../../artifacts/cooker-qualification/twilight-cooked/sunrise-072.png)
+[Dense cooked capture](../../artifacts/cooker-qualification/dense-fixed-cooked-capture/cooked-dense-first.png) Â· [Twilight cooked capture](../../artifacts/cooker-qualification/twilight-cooked/sunrise-072.png)
 
 ## Retained failures and corrections
 
@@ -83,7 +83,7 @@ Before claiming full WP16 qualification: classify native warning IDs; separately
 Machine-readable summary: [qualification-summary.json](../../artifacts/cooker-qualification/qualification-summary.json). Raw logs, all 28 twilight BMPs, dense captures, package provenance, installer manifests and explicit failure records are retained under `artifacts/cooker-qualification/`. The full acceptance status remains BLOCKED.
 
 
-## Instrumented follow-up · 4 December 2026
+## Instrumented follow-up Â· 4 December 2026
 
 The owner authorized separate Groundwork measurement instrumentation. [Groundwork PR278](https://github.com/DaveBeusing/Groundwork/pull/278) merged as `9111f06c440debbe7faee89854a4aaa824a0129a`, after required CI47223414204 and independent code/security reviews. The exact consumer package is `0.1.0-dev.47223925032.1`, produced by successful master CI47223925032 attempt1. All ten package lengths/digests and thirteen immutable archive assets were checked. [Immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47223925032.1-immutable-complete). The package manifest and archive-record pins are in `static-glb-package.json`; this package supersedes the earlier package only for the new measurements.
 

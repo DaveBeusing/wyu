@@ -126,6 +126,7 @@ internal sealed partial class VolumeExploration
             actualCheckpointSaved = true, actualContinueCompared = continued,
             status = continued ? "PASSED" : "BLOCKED: run a second process against this directory to verify Continue",
             supportProof,
+            placementTiming = props.PlacementTimingSnapshot(),
         }));
 
         async Task SettleAsync()
