@@ -2,6 +2,8 @@
 
 **Overall reference acceptance: CHANGES REQUIRED.** The instrumented collection and functional asset/lifecycle checks completed. CPU time, relative GPU cost, warm allocation and native zero-warning gates failed. Full WYU #67 material/Construction close-view and owner acceptance remains BLOCKED.
 
+The [bounded prop performance follow-up](static-glb-prop-performance/README.md) records targeted corrections and 36,000 additional diagnostic frames. It preserves this original campaign and its failed acceptance status; the overlays are not a newly qualified immutable package.
+
 ## Exact candidates and integration
 
 | Purpose | Verified identity |

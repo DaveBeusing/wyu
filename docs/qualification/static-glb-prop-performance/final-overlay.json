@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "kind": "unqualified-source-overlay",
+  "baselineReceiptSha256": "214e018d6ffd689411c335a467b9d8696bdab7004f0d58c48893df26be5cdec0",
+  "frozenClientSource": "77e0962bad77a5ce3d6991373d78a4a44a399e9b",
+  "variants": {
+    "before": {
+      "source": "0f08229fdf706b3b18efb411d7b873b68b2e11a1",
+      "overrides": {
+        "Groundwork.Core.dll": "403da125c2efff30841dea47685b0d60cb22772860f7eecbfafeebc01da0953b",
+        "Groundwork.Platform.Windows.dll": "fd50548cdec24fdfb0fbcec758757974332b3aa30ed388d42a21622baf86f0ab",
+        "Groundwork.Rendering.D3D12.dll": "876973886f02234526d8981333c9e3067464910f1a5069b03c14aaf2df7e470f",
+        "Groundwork.Rendering.dll": "5952731f2eaecec3f4041fc8ddebf51fb5c830c64a776e9ae80cdc8d504320e2",
+        "Groundwork.Voxels.dll": "ce27fda9d2685081141c3da96a3cc3f8268e517f4017fdec86e6f40aff076f5a"
+      }
+    },
+    "candidate": {
+      "source": "e5bd72726b56e4b5fce7efa64365f77e90fd7164",
+      "overrides": {
+        "Groundwork.Core.dll": "19062a84b3cae95c1850c458fa24b81aba211c66241e4e592cb7333500ebad5b",
+        "Groundwork.Platform.Windows.dll": "d0601dd24e2dd7fc41da3c2fec9d846574434b17a445feedf7c6ace9f5c8e8ee",
+        "Groundwork.Rendering.D3D12.dll": "cf2dc0df4affafb15c209f343f2f5d98bf25bf064f14dc2beb7eaab8eb9c6b32",
+        "Groundwork.Rendering.dll": "38bdd0cdc8d83c1928233d3b773fc0ef841fe319a9c95ed89029a0bc30bec6be",
+        "Groundwork.Voxels.dll": "b6a94dd9b541741616fa9a3776670dd4bf74f8e9ed2ab680b92d99967d32cf37"
+      }
+    }
+  }
+}
