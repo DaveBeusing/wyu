@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "archiveType": "pinned-development-package",
+  "sourceRepository": "DaveBeusing/Groundwork",
+  "producerRunId": "47209062583",
+  "producerRunAttempt": 1,
+  "producerHeadSha": "327c3d905746f512bf112e143cc74cfd1b319225",
+  "packagedCommitSha": "327c3d905746f512bf112e143cc74cfd1b319225",
+  "packageVersion": "0.1.0-dev.47209062583.1",
+  "manifestSha256": "F91C713162360CF9EFCB451C7CC335AC8849D1300D58B148F96750197CA7EC19",
+  "archiveTag": "archive-groundwork-0.1.0-dev.47209062583.1-immutable-complete",
+  "preparedAtUtc": "2026-12-03T22:11:30.518560+00:00",
+  "archiveMethod": "Owner-authorized original CI artifact preservation; draft assets verified before publication; no archive workflow run claimed.",
+  "producerEvent": "push",
+  "producerArtifactId": "15777080706",
+  "artifactZipSha256": "0090328CCF3871D1F4A35CBB399E57392C79C1E6730F59A3E08F70D6853B853A",
+  "artifactZipDigestEvidence": "GitHub artifact API digest; original individual package bytes independently verified.",
+  "activation": "opt-in-preview-only",
+  "productionQualified": false,
+  "defaultActivation": false,
+  "qualificationRole": "candidate",
+  "comparisonIssue": "DaveBeusing/Groundwork#211; DaveBeusing/wyu#42",
+  "licenseSha256": "A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF",
+  "licenseEncoding": "CRLF, same decoded Apache2.0 text as source; exact approved archived LICENSE bytes.",
+  "packages": [
+    {
+      "packageId": "Groundwork.Core",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Core.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "8AB76A49A1718321BA6D8144815E2987671AB0FAF2AC028447A20403B525898C",
+      "sizeBytes": 87309
+    },
+    {
+      "packageId": "Groundwork.Platform.Windows",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Platform.Windows.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "9085E490EF3463E1D92064221887A9B106FAF097E7D7EC30FD50B46572BB656E",
+      "sizeBytes": 22114
+    },
+    {
+      "packageId": "Groundwork.Simulation",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Simulation.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "81781142EF22406E4197290398830FA478A78EDAAE4D33F8FBDCBA03A151BE78",
+      "sizeBytes": 13270
+    },
+    {
+      "packageId": "Groundwork.Ecs",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Ecs.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "B3B5565176657B59C210C4A7D84E5F843858941E75CE610A01D1D07C3F43EF68",
+      "sizeBytes": 33396
+    },
+    {
+      "packageId": "Groundwork.Jobs",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Jobs.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "493962506CC257AE4AFA80696FBEA8CBC04AF99A8E64277944B80090645CEC86",
+      "sizeBytes": 24822
+    },
+    {
+      "packageId": "Groundwork.Diagnostics",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Diagnostics.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "FEC94BF12CFC9ED178308D7B2140317253BA8FB51A55F77B6BDC61AA26911818",
+      "sizeBytes": 11940
+    },
+    {
+      "packageId": "Groundwork.Rendering",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Rendering.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "2D5D360077C730BD527255B9E0EA9EBEACA748A96BC212291EB660079973F602",
+      "sizeBytes": 68292
+    },
+    {
+      "packageId": "Groundwork.Rendering.D3D12",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Rendering.D3D12.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "EDFE781CE9A3E971A08D1B03683C8FB241D3C40EF0676A0D67CA652B532C5A2D",
+      "sizeBytes": 1589226
+    },
+    {
+      "packageId": "Groundwork.Voxels",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Voxels.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "405B086659DDCDA7A5B82CE464D8B3EBF4CD3502E0C25265CFE292C74800FD9C",
+      "sizeBytes": 182284
+    },
+    {
+      "packageId": "Groundwork.Persistence",
+      "packageVersion": "0.1.0-dev.47209062583.1",
+      "filename": "Groundwork.Persistence.0.1.0-dev.47209062583.1.nupkg",
+      "sha256": "348957CA704B44DE69FC188E55BFD7041F691CF7226619D932672F72EDE5A102",
+      "sizeBytes": 45200
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "releases": [
+    {
+      "role": "control",
+      "releaseId": 468422552,
+      "url": "https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete",
+      "tag": "archive-groundwork-0.1.0-dev.47207925270.1-immutable-complete",
+      "sourceCommit": "4e133951e73e05cbc353727c95d53ae0663d0c28",
+      "version": "0.1.0-dev.47207925270.1",
+      "immutable": true,
+      "assetCount": 13,
+      "allPublishedAssetsFreshDownloadedAndByteEqual": true,
+      "manifestSha256": "76184DD9D25A57EA23FDD29022C277538479DE938A7C40C58B59432EC062A83F",
+      "archiveRecordSha256": "472F4DE0DF977E4DA58BC70D687176336440A0EEF42A0B475635C6A44C3549FE",
+      "licenseSha256": "A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF",
+      "publishedAt": "2026-12-03T22:16:18Z",
+      "verifiedAtUtc": "2026-12-03T22:16:22.126025+00:00",
+      "productionQualified": false,
+      "defaultActivation": false
+    },
+    {
+      "role": "candidate",
+      "releaseId": 468423674,
+      "url": "https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47209062583.1-immutable-complete",
+      "tag": "archive-groundwork-0.1.0-dev.47209062583.1-immutable-complete",
+      "sourceCommit": "327c3d905746f512bf112e143cc74cfd1b319225",
+      "version": "0.1.0-dev.47209062583.1",
+      "immutable": true,
+      "assetCount": 13,
+      "allPublishedAssetsFreshDownloadedAndByteEqual": true,
+      "manifestSha256": "F91C713162360CF9EFCB451C7CC335AC8849D1300D58B148F96750197CA7EC19",
+      "archiveRecordSha256": "9A239BBF7908E06A171B89C2B9F1A91BD59810D733929A205AF5EC19E05D82BE",
+      "licenseSha256": "A99DA262F66CB0D3881991D9F79D690DB18F83F84D22FDE5E56EE43EEA9151BF",
+      "publishedAt": "2026-12-03T22:16:23Z",
+      "verifiedAtUtc": "2026-12-03T22:16:28.120729+00:00",
+      "productionQualified": false,
+      "defaultActivation": false
+    }
+  ]
+}
