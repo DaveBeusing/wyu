@@ -189,6 +189,9 @@ jobs:
       - name: Verify the R09 density comparison protocol without a GPU
         run: ./eng/Test-R09ComparisonProtocol.ps1
 
+      - name: Preserve the original R09 upload latency failures without a GPU
+        run: ./eng/Test-R09HistoricalLatency.ps1
+
       - name: Verify exact presentation acknowledgement without polling
         if: github.event_name == 'workflow_dispatch'
         run: ./eng/Test-SkyPresentationWait.ps1

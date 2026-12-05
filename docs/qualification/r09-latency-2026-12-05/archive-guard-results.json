@@ -1,0 +1,7 @@
+{
+  "status": "PASSED",
+  "positiveRoundtrip": 1,
+  "negativeGuards": 3,
+  "helperSha256": "A4EEDB371B90C04D8CDC7B771D90F2118D5B2F34B2AD2FEBFF81979C35CB5126",
+  "scope": "Archive integrity only; no native/qualification evidence"
+}

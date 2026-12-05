@@ -1,0 +1,310 @@
+{
+  "schema": "wyu-r09-latency-evidence-v1",
+  "status": "PASSED_BYTE_PRESERVATION_ONLY",
+  "helperSha256": "A4EEDB371B90C04D8CDC7B771D90F2118D5B2F34B2AD2FEBFF81979C35CB5126",
+  "qualification": "CHANGES REQUIRED",
+  "installedQualification": false,
+  "productionQualified": false,
+  "defaultActivation": false,
+  "archive": "r09-latency-2026-12-05-evidence.zip",
+  "bytes": 736922,
+  "sha256": "AA5DE6F19C80284EEE6AC94AF8443854030DBBC74080EB5A50CB98AE0E2DD91C",
+  "entries": [
+    {
+      "entry": "raw/control-Retry-0.stdout",
+      "bytes": 94807,
+      "sha256": "DF8A1BF82AEBD75F1AC1227FE5717F001CFBD6B97B4194E00E70FA23E505D965"
+    },
+    {
+      "entry": "raw/control-Retry-0.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/control-Retry-0.parsed.json",
+      "bytes": 307667,
+      "sha256": "47DFC3D72691E7681180F72770FDA8BC4C5EDEF920AF4C519DA4DCBDDA18F5A8"
+    },
+    {
+      "entry": "raw/control-Retry-1.stdout",
+      "bytes": 94774,
+      "sha256": "5B01ACDA9EC98306B7DF894323E75EE7FB19E4E95B03670041427BFAE63B92A4"
+    },
+    {
+      "entry": "raw/control-Retry-1.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/control-Retry-1.parsed.json",
+      "bytes": 308258,
+      "sha256": "FFF422AECA7A3146DC4B4E10A6DA70BF6E5BE24F7274EBFA31CA3756611B7B6D"
+    },
+    {
+      "entry": "raw/control-Retry-2.stdout",
+      "bytes": 94791,
+      "sha256": "C6EF3CE3B087CBB5ECDE4A2552AA56AC19497F2AFDEB8E44807B997F6AAB61D2"
+    },
+    {
+      "entry": "raw/control-Retry-2.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/control-Retry-2.parsed.json",
+      "bytes": 308285,
+      "sha256": "EB13152D25CF26ED1E18E0F045EC91F022CDB2B10041F86E6000756510C06DD7"
+    },
+    {
+      "entry": "raw/control-Retry-3.stdout",
+      "bytes": 94781,
+      "sha256": "CB633CA778F9CDBB99F0E5866924B18EC960BAD159496187973CA05122DE9AA4"
+    },
+    {
+      "entry": "raw/control-Retry-3.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/control-Retry-3.parsed.json",
+      "bytes": 308289,
+      "sha256": "07A50CE1083AAF66A9684757138C8742E5CEE70EF1B777324F93532947B7ADB1"
+    },
+    {
+      "entry": "raw/control-Retry-4.stdout",
+      "bytes": 94781,
+      "sha256": "81B9D3DF7873771B3D9CA6E5E565454EE0752281B9DA8F60819B93AC4AF1BF6C"
+    },
+    {
+      "entry": "raw/control-Retry-4.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/control-Retry-4.parsed.json",
+      "bytes": 308264,
+      "sha256": "1ADE4A9C42EDE6C5B31D847B01E423944624C281059D7023DBE99E255DD380D4"
+    },
+    {
+      "entry": "raw/control-Retry-5.stdout",
+      "bytes": 94788,
+      "sha256": "4ADDF2A2CB641A2B4176AE9FAC22B93F20F0840698C50418A5B2857D0747C628"
+    },
+    {
+      "entry": "raw/control-Retry-5.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/control-Retry-5.parsed.json",
+      "bytes": 308297,
+      "sha256": "1204E45E4A5D57D4FE583D8F6BD644CDA464C2E3CC9887D7CA2BCD1D94774581"
+    },
+    {
+      "entry": "raw/candidate-Retry-0.stdout",
+      "bytes": 94783,
+      "sha256": "F71BA56B13C7341DA57B2B93E1258144384AED483EAD824A8F5E1A510BB72E47"
+    },
+    {
+      "entry": "raw/candidate-Retry-0.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/candidate-Retry-0.parsed.json",
+      "bytes": 307656,
+      "sha256": "2802F35E39CCAFC94CE286873BA30717632DDBE6A12CE518D6E9F4175A58F295"
+    },
+    {
+      "entry": "raw/candidate-Retry-1.stdout",
+      "bytes": 94789,
+      "sha256": "9A9B1E43A9AC6A815FD5F38960E7BE673E658D2269DD363C690A2BD138C99FB0"
+    },
+    {
+      "entry": "raw/candidate-Retry-1.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/candidate-Retry-1.parsed.json",
+      "bytes": 308285,
+      "sha256": "EA2C546BFA286F02C8E11A274A02323B0A8D0D683666FC7D9F3FF1C930BD2898"
+    },
+    {
+      "entry": "raw/candidate-Retry-2.stdout",
+      "bytes": 94780,
+      "sha256": "F33C67047294E23108D1C830A20DCE759FCC32C3D32889888C06C41D02A86F8D"
+    },
+    {
+      "entry": "raw/candidate-Retry-2.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/candidate-Retry-2.parsed.json",
+      "bytes": 308306,
+      "sha256": "C6682BFA8194703BF1F59A7922C5920E0D939B04132E1C7AFD8EC69752411EFA"
+    },
+    {
+      "entry": "raw/candidate-Retry-3.stdout",
+      "bytes": 94781,
+      "sha256": "F713955DF19E6EFC8B17517732B1E88179ABEA2082C2A56362DDED5C0252DEE0"
+    },
+    {
+      "entry": "raw/candidate-Retry-3.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/candidate-Retry-3.parsed.json",
+      "bytes": 308290,
+      "sha256": "A8143C93B9FF89198891C64795DE54831AEB1CFCAFB702DB4EFC5EF37FA975F0"
+    },
+    {
+      "entry": "raw/candidate-Retry-4.stdout",
+      "bytes": 94770,
+      "sha256": "E4F5E8BC965BCC588D3CE8FABA8C38E028618F8083C116229153949935D802C2"
+    },
+    {
+      "entry": "raw/candidate-Retry-4.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/candidate-Retry-4.parsed.json",
+      "bytes": 308276,
+      "sha256": "FE323D539223A65A7C7D0904FA10C7A2E796F0F3DC4DAB3960F866EA6ABFB924"
+    },
+    {
+      "entry": "raw/candidate-Retry-5.stdout",
+      "bytes": 94786,
+      "sha256": "00DD8D03F3496C2244E4202F1BB1730500AD674AB05475B4A17D4A6F7B9CF20F"
+    },
+    {
+      "entry": "raw/candidate-Retry-5.stderr",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "entry": "parsed/candidate-Retry-5.parsed.json",
+      "bytes": 308294,
+      "sha256": "221931D96BC7C70D29FA399319DCDC4325793B4C3F440DEFBA32D693F512F71B"
+    },
+    {
+      "entry": "metadata/analysis.json",
+      "bytes": 10928,
+      "sha256": "4AA818B883E3EB673EEC8E32FF395237FE98F1E51DE7B718B3DA1A5AF668CEB4"
+    },
+    {
+      "entry": "metadata/diagnostic-record.json",
+      "bytes": 4455,
+      "sha256": "F2B29B3D360CBDE83C397BBA050F63F52612D994D2ED3D030DFD83010012C3F8"
+    },
+    {
+      "entry": "metadata/numeric-checks.json",
+      "bytes": 182,
+      "sha256": "374C00152749250AEB417815F215FD189B2F4ABC2337DF3511E9FF49F4905F23"
+    },
+    {
+      "entry": "metadata/payload-bindings.csv",
+      "bytes": 21987,
+      "sha256": "B4A767F751E7A435CEC604C75283632DE03EDA2C702D3C466B89467C615D01B8"
+    },
+    {
+      "entry": "metadata/diagnostic-observations.csv",
+      "bytes": 4261,
+      "sha256": "A6711A1D4C82AD58B67B4A3C1A672F7CE5562E9E72657B5F4EE5BD1EA6A7D1F1"
+    },
+    {
+      "entry": "metadata/diagnostic-quantiles.csv",
+      "bytes": 1499,
+      "sha256": "36C9D1983D2A5808E5319EED2E4B0CDB6DC4B427BB3523B1C32BB72DC1447C4A"
+    },
+    {
+      "entry": "metadata/first-attempt.json",
+      "bytes": 542,
+      "sha256": "CB4FB1ECEF792C825A6D1DC962C347CCD931C655434DBC274D2FB148597ED5B1"
+    },
+    {
+      "entry": "metadata/validation.json",
+      "bytes": 618,
+      "sha256": "4B17D47F8633011A655D3CAC41AAFD2486023194C2741FBCD950743BA4A0ABA4"
+    },
+    {
+      "entry": "metadata/source-overlays.json",
+      "bytes": 1605,
+      "sha256": "E2D6367AD7F02EA53CBC15A9B539D1B69BD10F0E4109A0CCBDB793F8819F5B9D"
+    },
+    {
+      "entry": "source/runner/Measure-WyuR09.ps1",
+      "bytes": 90078,
+      "sha256": "FA1EF2099A1E4246800BF5ACF0B834F08EE40DB6D82BE57D8B110D167FA6B98B"
+    },
+    {
+      "entry": "source/runner/Read-R09UploadLatency.ps1",
+      "bytes": 10360,
+      "sha256": "E3EB639B2C9169AAFC259793B27A81FD3F5216891DB0ABF117D629D83ADC157B"
+    },
+    {
+      "entry": "source/engine/GpuVolumeUploadTrace.cs",
+      "bytes": 5459,
+      "sha256": "C809110FA2879BCEE7C58F891C6CE9145DB4A59CAA9F4DB2D67090F43D61604F"
+    },
+    {
+      "entry": "source/engine/GpuRetirementTestHooks.cs",
+      "bytes": 3187,
+      "sha256": "44A0C0654F76D4E1E533E9C9D0CBE90D0432ECE554CF890598D4099DE9475105"
+    },
+    {
+      "entry": "source/engine/D3D12VolumeTerrain.cs",
+      "bytes": 38503,
+      "sha256": "857C2A1031B700A8AE6049EFF8EFAA23E309D80E6C25B84412360589FD5FF8A7"
+    },
+    {
+      "entry": "source/client/R09UploadLatencyTrace.cs",
+      "bytes": 6715,
+      "sha256": "89E14A099F6B1FDC7A0BA4E2C7A6E9D11A3ACC5041E6AB611325F0C6A8D68B56"
+    },
+    {
+      "entry": "source/client/R09NativeUploadGate.cs",
+      "bytes": 6055,
+      "sha256": "475D7B113D3E5BC003FDA6907885D8C29A1CC543124B744CD03B9B5D9E004DD7"
+    },
+    {
+      "entry": "source/client/VolumeR09Pressure.cs",
+      "bytes": 22523,
+      "sha256": "BEF4BEE5AB19B5300ACD83C60DE05E903EB91EB1B55871ABC0C85057E88A321C"
+    },
+    {
+      "entry": "source/reproduction/Invoke-R09LatencyDiagnostic.ps1",
+      "bytes": 7185,
+      "sha256": "C973E674634910C8CEA7E4F3C0DBFA11B49794C2440F6FBE5F1325D448BE278E"
+    },
+    {
+      "entry": "source/reproduction/Summarize-R09LatencyDiagnostic.ps1",
+      "bytes": 5468,
+      "sha256": "1A321C5D9C0E91E96DFB24FB8553B14DCB2E0B55ECE0E2872CDE025227C7B6D7"
+    },
+    {
+      "entry": "source/tests/GpuVolumeUploadTraceTests.cs",
+      "bytes": 10083,
+      "sha256": "FE72E8AF289428399FCBEB27A756EA6C64B9B9622E1D2AA0998CB8E3AADCB477"
+    },
+    {
+      "entry": "source/tests/Test-R09UploadLatency.ps1",
+      "bytes": 6730,
+      "sha256": "4169281D46402BD43477FD8BDE72682C663F58BF349E87592CBF563B50849B6F"
+    },
+    {
+      "entry": "source/tests/Test-R09ComparisonProtocol.ps1",
+      "bytes": 22378,
+      "sha256": "CA44BD0CD461C1D4DFFF22A3A3796567B114AC5CC46B5DAAD34CB341346F1CAA"
+    },
+    {
+      "entry": "metadata/engine-base-manifest.json",
+      "bytes": 3182,
+      "sha256": "6B39717894A07505EA77EC5A99ADA527A8D03175CF127D685CCF63FF11872FA3"
+    }
+  ],
+  "scope": "Exact selected technical text/code only. No slot worlds, profile backups, binaries or ETL. Original failed and successful data retained separately."
+}

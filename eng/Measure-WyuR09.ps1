@@ -11,6 +11,7 @@ param(
     [switch]$TwilightPressure,
     [ValidateSet('far-horizon','orbit-combined')][string]$PressureComposition = 'far-horizon',
     [switch]$IndependentTextureCopy,
+    [switch]$UploadLatencyTrace,
     [switch]$DiagnosticR09Installer,
     [switch]$RequireEarlyColdFallback,
     [switch]$RequireRecoveryColdFallback,
@@ -19,6 +20,8 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$r09UploadTraceDecoderPath = Join-Path $PSScriptRoot 'Read-R09UploadLatency.ps1'
+$r09UploadTraceDecoderSha256 = $null
 if ($IndependentTextureCopy -and !$TwilightPressure) { throw 'Independent texture copy pressure requires Twilight pressure.' }
 if ($PressureComposition -ceq 'orbit-combined' -and (!$TwilightPressure -or !$IndependentTextureCopy)) {
     throw 'Orbit Combined requires both Twilight pressure and an independent native copy.'
@@ -73,7 +76,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
     $start.RedirectStandardError = $true
     foreach ($argument in '--volume-flight-smoke','flight',$Slot,$Adapter) { $start.ArgumentList.Add($argument) }
     foreach ($name in 'WYU_R09_RECOVERY_AT_HANDOFF','WYU_R09_TEST_FORCE_PREFETCH_MISS','WYU_R09_TEST_FORCE_RECOVERY_COLD',
-        'WYU_R09_TEST_FORCE_RECOVERY_MESH_REBUILD','WYU_R09_DENSITY_INTERVAL_MODE',
+        'WYU_R09_TEST_FORCE_RECOVERY_MESH_REBUILD','WYU_R09_DENSITY_INTERVAL_MODE','WYU_R09_UPLOAD_LATENCY_TRACE',
         'WYU_R09_TWILIGHT_PRESSURE','WYU_R09_INDEPENDENT_TEXTURE_COPY','WYU_PACKAGE_G_MEASURE','WYU_SKY_MEASURE_SMOKE','WYU_SKY_MEASURE_PHASES',
         'WYU_SKY_DIAGNOSTICS','WYU_ORBIT_DEMO_SMOKE','WYU_ORBIT_PBR','WYU_ORBIT_BOULDER','WYU_ORBIT_PBR_MEASURE','WYU_DAWN_SMOKE',
         'WYU_ORBIT_MESHES','WYU_ORBIT_ROUTE_MEASURE','WYU_ORBIT_ROUTE_HOLD_FRAMES',
@@ -88,6 +91,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
         [void]$start.Environment.Remove($name)
     }
     $start.Environment['WYU_R09_LATENCY'] = '1'
+    if ($UploadLatencyTrace) { $start.Environment['WYU_R09_UPLOAD_LATENCY_TRACE'] = '1' }
     $start.Environment['WYU_R09_DENSITY_INTERVAL_MODE'] = $DensityIntervalMode
     $start.Environment['WYU_ORBIT_MESHES'] = $OrbitMeshes.ToLowerInvariant()
     if ($TwilightPressure) {
@@ -443,7 +447,43 @@ function Read-R09ComparisonEvidence([string[]]$Lines, [string]$ExpectedDensityMo
     [pscustomobject]@{ Classification=$classification.Values; Retention=$retention.ToArray() }
 }
 
-function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
+function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]$RequireUploadTrace=$false) {
+    $uploadTraceRows = @()
+    if ($RequireUploadTrace) {
+        # Load the actual bounded decoder's function definitions, never its CLI.
+        $helper = Get-Item -LiteralPath $r09UploadTraceDecoderPath
+        if ($helper.PSIsContainer -or ($helper.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $helper.Length -gt 1048576) {
+            throw 'Invalid upload trace decoder source.'
+        }
+        # Hash and parse the same bounded byte buffer. A later source replacement
+        # must not silently change the decoder named by the evidence digest.
+        $helperStream = [IO.File]::Open($helper.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+        try {
+            if ($helperStream.Length -gt 1048576) { throw 'Upload trace decoder source exceeds limit.' }
+            $helperBytes = [byte[]]::new([int]$helperStream.Length)
+            $helperStream.ReadExactly($helperBytes, 0, $helperBytes.Length)
+        } finally { $helperStream.Dispose() }
+        $helperDigest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($helperBytes))
+        if ($r09UploadTraceDecoderSha256 -isnot [string] -or $r09UploadTraceDecoderSha256 -cnotmatch '^[A-Fa-f0-9]{64}$' -or
+            $helperDigest -ine $r09UploadTraceDecoderSha256) { throw 'Upload trace decoder source digest mismatch.' }
+        $helperText = [Text.UTF8Encoding]::new($false,$true).GetString($helperBytes)
+        $helperTokens=$null; $helperErrors=$null
+        $helperAst = [Management.Automation.Language.Parser]::ParseInput($helperText, [ref]$helperTokens, [ref]$helperErrors)
+        if ($helperErrors.Count) { throw 'Invalid upload trace decoder syntax.' }
+        $definitions = @($helperAst.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] })
+        if (($definitions.Name | Sort-Object) -join ',' -cne 'Assert-R09TraceFields,Assert-R09TraceLong,Convert-R09TraceObject,Read-R09UploadLatency') {
+            throw 'Unexpected upload trace decoder definitions.'
+        }
+        foreach ($definition in $definitions) { . ([scriptblock]::Create($definition.Extent.Text)) }
+        # Validate all trace paths against original identity/interval rows before
+        # accepting this one additional record family in the legacy parser.
+        $uploadTraceRows = @(Read-R09UploadLatency $Lines)
+        foreach ($record in $uploadTraceRows) {
+            $record | Add-Member -NotePropertyName Cohort -NotePropertyValue $Mode
+            $record | Add-Member -NotePropertyName Run -NotePropertyValue $Sample
+            $record | Add-Member -NotePropertyName Warmup -NotePropertyValue ($Sample -eq 0)
+        }
+    }
     $paths = @('Movement','FirstEdit','Recovery')
     $roles = @('publishing','private')
     $workerStages = @('overlay','bricks','plan','mesh','evidence','handoff')
@@ -480,6 +520,7 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
     }
     $frequency = 0L
     foreach ($line in $Lines) {
+        if ($RequireUploadTrace -and $line -cmatch '^WYU R09 UPLOADTRACE v1 \{.*\}$') { continue }
         if ($line -cmatch '^WYU R09 IDENTITY (Movement|FirstEdit|Recovery) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)$') {
             $path = $Matches[1]
             $generation, $frame, $view, $epoch, $accepted, $opened = 2..7 | ForEach-Object { [uint64]$Matches[$_] }
@@ -1022,7 +1063,7 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
     }
     $comparison = Read-R09ComparisonEvidence $Lines $DensityIntervalMode ([bool]$TwilightPressure) $bricksByGroup $Mode $Sample ($expectedClassificationGroups.ToArray())
     $resourcePeaks = @(Complete-ResourceSamples $resourceSamples $gpuOwners $intervals $identities $frequency)
-    [pscustomobject]@{
+    $result = [pscustomobject]@{
         Intervals = $intervals.Values; Identities = $identities.Values; Pressure = $pressure.Values; Frequency = $frequency
         Bricks = $brickRows; Meshes = $meshRows; BrickTimings = $brickTimingRows
         BrickOverlap = $brickOverlap; MeshOverlap = $meshOverlap; Reuse = $reuse.Values
@@ -1032,6 +1073,8 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample) {
         RecoveryCopy = $recoveryCopy
         BoulderDraw = $boulderDraw
     }
+    if ($RequireUploadTrace) { $result | Add-Member -NotePropertyName UploadLatencyTrace -NotePropertyValue $uploadTraceRows }
+    $result
 }
 
 $out = [IO.Path]::GetFullPath($OutputDirectory)
@@ -1064,13 +1107,22 @@ $recoveryCopyRows = [Collections.Generic.List[object]]::new()
 $boulderDrawRows = [Collections.Generic.List[object]]::new()
 $classificationRows = [Collections.Generic.List[object]]::new()
 $retentionRows = [Collections.Generic.List[object]]::new()
+$uploadLatencyRows = [Collections.Generic.List[object]]::new()
 $work = $null
 try {
     $manifestFile = (Get-Item -LiteralPath $ManifestPath).FullName
     $archivedManifest = Join-Path $out 'installer-manifest.json'
     Copy-Item -LiteralPath $manifestFile -Destination $archivedManifest
     $manifestHash = (Get-FileHash -LiteralPath $archivedManifest).Hash
-    Get-FileHash -LiteralPath $archivedManifest,$PSCommandPath |
+    $inputPaths = @($archivedManifest,$PSCommandPath)
+    if ($UploadLatencyTrace) {
+        $helperSource = Join-Path $PSScriptRoot 'Read-R09UploadLatency.ps1'
+        $r09UploadTraceDecoderPath = Join-Path $out 'Read-R09UploadLatency.ps1'
+        Copy-Item -LiteralPath $helperSource -Destination $r09UploadTraceDecoderPath
+        $r09UploadTraceDecoderSha256 = (Get-FileHash -LiteralPath $r09UploadTraceDecoderPath).Hash
+        $inputPaths += $r09UploadTraceDecoderPath
+    }
+    Get-FileHash -LiteralPath $inputPaths |
         Select-Object @{n='File';e={Split-Path $_.Path -Leaf}},Hash |
         Export-Csv -LiteralPath (Join-Path $out 'input-hashes.csv') -NoTypeInformation
     if ($manifestHash -ine $ExpectedManifestSha256) { throw 'Unexpected installer manifest digest.' }
@@ -1098,6 +1150,8 @@ try {
         OS = [Environment]::OSVersion.VersionString; LogicalProcessors = [Environment]::ProcessorCount
         Adapter = $Adapter; Cohorts = $Cohort; SamplesPerCohort = $Samples; WarmupsPerCohort = 1
         DensityIntervalMode = $DensityIntervalMode
+        UploadLatencyTrace = [bool]$UploadLatencyTrace
+        UploadLatencyDecoderSha256 = $r09UploadTraceDecoderSha256
         ComparisonArm = if ($DensityIntervalMode -ceq 'FullSignScan') { 'control' } else { 'candidate' }
         OrbitMeshes = $OrbitMeshes.ToLowerInvariant()
         OrbitMeshEvidence = if ($OrbitMeshes -ne 'baseline') { 'Exact first orbital renderer Present receipt in each child log' }
@@ -1163,7 +1217,8 @@ try {
                 ($mode -eq 'Retry' -and $lines -cnotcontains 'WP11 HOST RETRY SETTLED terrain=0 readers=0 generations=0')) {
                 throw "$label did not demonstrate landing and clean settlement. See $log and $errors."
             }
-            $run = Read-Measurements $lines $mode $sample
+            $run = Read-Measurements $lines $mode $sample ([bool]$UploadLatencyTrace)
+            if ($UploadLatencyTrace) { foreach ($record in $run.UploadLatencyTrace) { $uploadLatencyRows.Add($record) } }
             if ($RequireEarlyColdFallback) {
                 foreach ($decision in $run.Reuse | Where-Object Path -In @('Movement','FirstEdit')) {
                     if ($decision.EarlyStatus -cne 'Pending' -or !$decision.ColdFallback) {
@@ -1222,6 +1277,9 @@ try {
     throw
 } finally {
     try {
+        if ($UploadLatencyTrace -and ((Get-FileHash -LiteralPath $r09UploadTraceDecoderPath).Hash -ine $r09UploadTraceDecoderSha256)) {
+            throw 'Archived upload trace decoder changed during measurement.'
+        }
         $rows | Sort-Object Cohort,Run,Path,Phase | Export-Csv -LiteralPath (Join-Path $out 'observations.csv') -NoTypeInformation
         $identities | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'identities.csv') -NoTypeInformation
         $pressure | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'pressure.csv') -NoTypeInformation
@@ -1243,6 +1301,9 @@ try {
         }
         $classificationRows | Sort-Object Cohort,Run,Path,Role | Export-Csv -LiteralPath (Join-Path $out 'classification.csv') -NoTypeInformation
         $retentionRows | Sort-Object Cohort,Run,Ordinal | Export-Csv -LiteralPath (Join-Path $out 'retention.csv') -NoTypeInformation
+        if ($UploadLatencyTrace) {
+            $uploadLatencyRows | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'upload-latency.csv') -NoTypeInformation
+        }
         $evidence = Get-ChildItem -LiteralPath $out -File
         Compress-Archive -LiteralPath $evidence.FullName -DestinationPath "$out.zip"
         Write-Host "Evidence: $out.zip"

@@ -156,6 +156,48 @@ if ((Get-FileHash -LiteralPath $fixturePath -Algorithm SHA256).Hash -cne
 }
 $raw = [IO.File]::ReadAllLines($fixturePath)
 $full = Read-Measurements $raw 'Normal' 0
+$r09UploadTraceDecoderPath = Join-Path $PSScriptRoot 'Read-R09UploadLatency.ps1'
+$r09UploadTraceDecoderSha256 = (Get-FileHash -LiteralPath $r09UploadTraceDecoderPath).Hash
+if ($full.PSObject.Properties.Name -contains 'UploadLatencyTrace') { throw 'Legacy parser result schema changed.' }
+# Append diagnostics to the authentic immutable installed log, using its actual
+# path identities and original release/observed-ready endpoints.
+$traceLines = @(
+    foreach ($path in 'Movement','FirstEdit','Recovery') {
+        $identity = @($full.Identities | Where-Object Path -CEQ $path)[0]
+        $interval = @($raw -cmatch ("^WYU R09 $path held-upload-release-to-ready "))[0].Split(' ')
+        $release=[long]$interval[4]; $observed=[long]$interval[5]; $clock=[long]$interval[6]
+        $before = [ordered]@{ Qpc=$release; TotalGcPauseTimeSpanTicks=0; Gen0Collections=0; Gen1Collections=0; Gen2Collections=0
+            ApproximateAllocatedBytes=0; ThreadPoolThreads=1; ThreadPoolPending=0; ThreadPoolCompleted=0 }
+        $after = [ordered]@{ Qpc=$observed; TotalGcPauseTimeSpanTicks=0; Gen0Collections=0; Gen1Collections=0; Gen2Collections=0
+            ApproximateAllocatedBytes=0; ThreadPoolThreads=1; ThreadPoolPending=0; ThreadPoolCompleted=0 }
+        $trace = [ordered]@{ Path=$path; RendererEpoch=$identity.Epoch; Generation=$identity.Generation; Frequency=$clock
+            ReleaseRequested=$release; ReleaseSignalReturned=$release; OwnerResumed=$release; PreparationStarted=$release
+            Prepared=$release; ConfirmationRequested=$release; ConfirmationEntered=$release; NativeReadyWritten=$release
+            Completed=0; ServiceComplete=$false; ObservedReady=$observed; Before=$before; After=$after }
+        'WYU R09 UPLOADTRACE v1 ' + ($trace | ConvertTo-Json -Depth 4 -Compress)
+    }
+)
+$tracedRaw = @($raw) + $traceLines
+$tracedFull = Read-Measurements $tracedRaw 'Normal' 0 $true
+$expectedDecoderDigest = $r09UploadTraceDecoderSha256
+try {
+    $r09UploadTraceDecoderSha256 = '0' * 64
+    Assert-Rejected { Read-Measurements $tracedRaw 'Normal' 0 $true } 'full parser unexpected decoder source digest'
+} finally { $r09UploadTraceDecoderSha256 = $expectedDecoderDigest }
+if (@($tracedFull.UploadLatencyTrace).Count -ne 3 -or
+    @($tracedFull.UploadLatencyTrace | Where-Object { $_.Cohort -cne 'Normal' -or $_.Run -ne 0 -or !$_.Warmup }).Count -ne 0 -or
+    @($tracedFull.Intervals).Count -ne @($full.Intervals).Count) { throw 'Full opt-in trace integration changed original measurements.' }
+foreach ($traceRow in $tracedFull.UploadLatencyTrace) {
+    $originalRow = @($full.Intervals | Where-Object { $_.Path -ceq $traceRow.Path -and $_.Phase -ceq 'held-upload-release-to-ready' })[0]
+    if ([Math]::Abs($traceRow.OriginalTotalMs - $originalRow.Milliseconds) -gt 0.000001) { throw 'Trace replaced original gate timing.' }
+}
+$script:passed++
+Assert-Rejected { Read-Measurements $tracedRaw 'Normal' 0 } 'full parser unexpected opt-out upload trace'
+Assert-Rejected { Read-Measurements $raw 'Normal' 0 $true } 'full parser required upload traces missing'
+Assert-Rejected { Read-Measurements (@($raw) + $traceLines[0..1]) 'Normal' 0 $true } 'full parser one upload trace missing'
+Assert-Rejected { Read-Measurements ($tracedRaw -creplace '"RendererEpoch":[0-9]+','"RendererEpoch":999999') 'Normal' 0 $true } 'full parser trace foreign epoch'
+Assert-Rejected { Read-Measurements ($tracedRaw -creplace 'UPLOADTRACE v1','UPLOADTRACE v2') 'Normal' 0 $true } 'full parser unsupported upload version'
+Assert-Rejected { Read-Measurements ($tracedRaw + 'WYU R09 UPLOADTRACE_EXTRA v1 {}') 'Normal' 0 $true } 'full parser unknown upload prefix'
 if (@($full.Classification).Count -ne 6 -or @($full.Retention).Count -ne 3 -or
     (@($full.Retention.Phase) -join ',') -cne 'ActiveSessionHandoff,ActiveSessionHandoff,SessionEnded' -or
     @($full.Classification | Where-Object { $_.IntervalProvenBricks -ne 0 }).Count -ne 0 -or
@@ -254,3 +296,6 @@ Assert-Rejected { Read-Fixture $good 'ConservativeProof' $false (New-Inventory) 
 Assert-Rejected { Read-Fixture $good 'ConservativeProof' $false (New-Inventory) @('Movement/publishing','FirstEdit/publishing','Recovery/publishing','Movement/private') } 'expected set missing mandatory Recovery private'
 
 Write-Host "PASS: $script:passed actual R09 protocol/environment checks; no native client or installer launched."
+
+# Diagnose the upload endpoint without changing the existing R09 gates.
+& (Join-Path $PSScriptRoot 'Test-R09UploadLatency.ps1')
