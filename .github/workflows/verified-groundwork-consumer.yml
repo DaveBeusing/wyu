@@ -53,6 +53,11 @@ jobs:
       - name: Verify pinned preview provenance rejection cases
         run: ./eng/Test-GroundworkPreviewProvenance.ps1
 
+      - name: Verify bounded fixed-Orbit qualification preparation
+        run: |
+          ./eng/Test-FixedOrbitQualificationPlan.ps1
+          ./eng/Test-FixedOrbitCaptures.ps1
+
       - name: Set up Windows .NET SDK
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         uses: actions/setup-dotnet@v4

@@ -48,6 +48,10 @@ static void VerifyProduction(string clientAssembly)
     var field = (PlanetDensityField)planetType.GetProperty("Field")!.GetValue(planet)!;
     var globe = client.GetType("WorldsYetUnseen.Client.ProceduralGlobe", throwOnError: true)!;
     var modeType = globe.GetNestedType("MeshMode", BindingFlags.NonPublic)!;
+    var admissionType = client.GetType("WorldsYetUnseen.Client.OrbitalOccluderAdmission", throwOnError: true)!;
+    var unavailable = Activator.CreateInstance(admissionType)!;
+    var fixtureAdmission = Admission();
+    VerifyAdmission();
     var build = globe.GetMethods(Internal).Single(method => method.Name == "Build" &&
         method.GetParameters()[0].ParameterType == typeof(PlanetDescriptor));
     var geometryType = build.ReturnType;
@@ -81,8 +85,8 @@ static void VerifyProduction(string clientAssembly)
             var candidate = Build(mode, elevation, textured);
             if ((bool)texturedProperty.GetValue(candidate)! != textured ||
                 groupedProperty.GetValue(candidate) is not RenderMeshRegion region || region.Instances.Length != 97 ||
-                (bool)horizonProperty.GetValue(region)! != (mode == "Horizon"))
-                throw new InvalidOperationException("The production build did not select the requested mesh and horizon mode.");
+                (bool)horizonProperty.GetValue(region)!)
+                throw new InvalidOperationException("The production build must retain requested grouping and deny horizon without an authoritative proof.");
 
             var groups = region.Instances;
             VerifyUnchanged(pair.First, groups[..48]);
@@ -99,14 +103,60 @@ static void VerifyProduction(string clientAssembly)
             VerifyClosedShell(groups[..^1]);
 
             if (mode == "Horizon")
-                VerifyProductionVisibility(groups[..^1]);
-            Console.WriteLine($"PASS: production {fixture}, {mode}, textured={textured}, groups=97, triangles=49154.");
+            {
+                var reason = geometryType.GetProperty("HorizonAdmission", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(candidate)!.ToString();
+                if (reason != "NoAuthoritativeProof") throw new InvalidOperationException("Live-world horizon denial reason was lost.");
+                // This certificate belongs only to the immutable synthetic proof fixture. It is not
+                // constructed from a real world's base field, mesh closure or nominal radius.
+                var admitted = Build("Horizon", elevation, textured, fixtureAdmission);
+                var certified = (RenderMeshRegion)groupedProperty.GetValue(admitted)!;
+                if (!certified.UsesOrbitalHorizon) throw new InvalidOperationException("The explicit immutable fixture proof was not admitted.");
+                VerifyUnchanged(pair.First, certified.Instances[..48]);
+                VerifyUnchanged(pair.Second, certified.Instances[48..]);
+                VerifyProductionVisibility(certified.Instances[..^1]);
+                var edited = Build("Horizon", elevation, textured, Admission(destructive: true));
+                if (((RenderMeshRegion)groupedProperty.GetValue(edited)!).UsesOrbitalHorizon)
+                    throw new InvalidOperationException("Destructive edits must disable production-builder horizon rejection.");
+            }
+            Console.WriteLine($"PASS: production {fixture}, {mode}, textured={textured}, groups=97, triangles=49154; live horizon denied without world proof.");
         }
     }
 
-    object Build(string mode, Func<LatticeCoordinate, PlanetLandform> elevation, bool textured) =>
+    object Build(string mode, Func<LatticeCoordinate, PlanetLandform> elevation, bool textured, object? admission = null) =>
         build.Invoke(null, [descriptor, elevation, (Func<LatticeCoordinate, ushort>)field.SampleMaterial,
-            pad, null, CancellationToken.None, textured, Enum.Parse(modeType, mode)])!;
+            pad, null, CancellationToken.None, textured, Enum.Parse(modeType, mode), admission ?? unavailable])!;
+
+    object Admission(Guid? world = null, Guid? planetId = null, ulong revision = 41, ulong currentRevision = 41,
+        ulong epoch = 9, ulong currentEpoch = 9, bool proof = true, bool bounds = true,
+        bool coverage = true, bool opaque = true, bool destructive = false, bool openings = false) =>
+        Activator.CreateInstance(admissionType, world ?? descriptor.WorldId, planetId ?? descriptor.PlanetId,
+            revision, currentRevision, epoch, currentEpoch, proof, bounds, coverage, opaque, destructive, openings)!;
+
+    void VerifyAdmission()
+    {
+        var evaluate = admissionType.GetMethod("Evaluate", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        (string Name, object Admission, string Reason)[] cases =
+        [
+            ("immutable fixture", fixtureAdmission, "Eligible"),
+            ("missing world proof", unavailable, "NoAuthoritativeProof"),
+            ("unproven closure-only source", Admission(proof: false), "NoAuthoritativeProof"),
+            ("cross-world", Admission(world: new Guid("a0000000-0000-0000-0000-000000000001")), "IdentityMismatch"),
+            ("cross-planet", Admission(planetId: new Guid("a0000000-0000-0000-0000-000000000002")), "IdentityMismatch"),
+            ("empty identity", Admission(world: Guid.Empty), "IdentityMismatch"),
+            ("async terrain revision", Admission(currentRevision: 42), "StaleRevision"),
+            ("camera-cut/rebase epoch", Admission(currentEpoch: 10), "StaleEpoch"),
+            ("missing epoch", Admission(epoch: 0, currentEpoch: 0), "StaleEpoch"),
+            ("incomplete bounds", Admission(bounds: false), "IncompleteBounds"),
+            ("interrupted coverage", Admission(coverage: false), "IncompleteCoverage"),
+            ("terrain edit/large removal", Admission(destructive: true), "DestructiveChanges"),
+            ("cave/tunnel opening", Admission(openings: true), "Openings"),
+            ("unknown opacity", Admission(opaque: false), "UnprovenOpacity"),
+        ];
+        foreach (var item in cases)
+            if (evaluate.Invoke(item.Admission, [descriptor.WorldId, descriptor.PlanetId])!.ToString() != item.Reason)
+                throw new InvalidOperationException($"Occluder admission did not fail open for {item.Name}.");
+        Console.WriteLine($"PASS: {cases.Length} explicit occluder-admission cases, including destructive changes, revisions and epochs.");
+    }
 }
 
 static void VerifyProductionVisibility(ReadOnlySpan<RenderMeshInstance> shell)
@@ -408,17 +458,43 @@ static double Height(PlanetSampleKey sample)
 
 static void VerifyUnchanged(RenderMeshInstance source, ReadOnlySpan<RenderMeshInstance> partition)
 {
+    const BindingFlags Internal = BindingFlags.Instance | BindingFlags.NonPublic;
+    var appearanceField = typeof(RenderMesh).GetField("_appearance", Internal)!;
+    var normalsField = typeof(RenderMesh).GetField("_normals", Internal)!;
+    var sourceAppearance = (Array)appearanceField.GetValue(source.Mesh)!;
+    var sourceNormals = (uint[])normalsField.GetValue(source.Mesh)!;
     var corner = 0;
     foreach (var group in partition)
     {
         var sourceMesh = source.Mesh;
         var groupMesh = group.Mesh;
+        var groupAppearance = (Array)appearanceField.GetValue(groupMesh)!;
+        var groupNormals = (uint[])normalsField.GetValue(groupMesh)!;
+        if ((sourceAppearance.Length == 0) != (groupAppearance.Length == 0) ||
+            (sourceNormals.Length == 0) != (groupNormals.Length == 0))
+            throw new InvalidOperationException("A group changed shader-attribute presence.");
         foreach (var index in groupMesh.Indices)
         {
             var original = (int)sourceMesh.Indices[corner++];
             if (sourceMesh.Positions[original] + source.Translation != groupMesh.Positions[(int)index] + group.Translation ||
                 sourceMesh.Colors[original] != groupMesh.Colors[(int)index])
                 throw new InvalidOperationException("A position, material color or triangle order changed.");
+            if (sourceNormals.Length != 0 && sourceNormals[original] != groupNormals[(int)index])
+                throw new InvalidOperationException("A packed normal changed at a draw corner.");
+            if (sourceAppearance.Length != 0)
+            {
+                var a = sourceAppearance.GetValue(original)!;
+                var b = groupAppearance.GetValue((int)index)!;
+                var type = a.GetType();
+                var texels = type.GetProperty("Texels")!;
+                var mapping = type.GetProperty("MaterialAndMapping")!;
+                var at = (Vector3)texels.GetValue(a)!; var bt = (Vector3)texels.GetValue(b)!;
+                if (BitConverter.SingleToInt32Bits(at.X) != BitConverter.SingleToInt32Bits(bt.X) ||
+                    BitConverter.SingleToInt32Bits(at.Y) != BitConverter.SingleToInt32Bits(bt.Y) ||
+                    BitConverter.SingleToInt32Bits(at.Z) != BitConverter.SingleToInt32Bits(bt.Z) ||
+                    (uint)mapping.GetValue(a)! != (uint)mapping.GetValue(b)!)
+                    throw new InvalidOperationException("A canonical PBR texel coordinate or material/mapping attribute changed at a draw corner.");
+            }
         }
     }
 
