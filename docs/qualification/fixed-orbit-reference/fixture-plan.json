@@ -3,8 +3,8 @@
   "purpose": "PREPARATION_ONLY",
   "nativeExecutorImplemented": false,
   "sourceBaseline": {
-    "groundwork": "dabddbbe35cb520e17c6e99902ad2dabd5c99331",
-    "wyu": "a7211839cb333517ba9fdd31aa25713d66f19162"
+    "groundwork": "915cdde64c62f0c9349320851f7fece8c27ee853",
+    "wyu": "b830ce4bec2c8e9a09bacdbccc9ddeabdb59255c"
   },
   "quality": {
     "id": "fixed-level-2",
@@ -6647,7 +6647,7 @@
     }
   },
   "binding": {
-    "availablePackage": "0.1.0-dev.47330351087.1",
+    "availablePackage": "0.1.0-dev.47511523128.1",
     "candidateEngine": null,
     "candidateManifestSha256": null,
     "candidateWyu": null,
@@ -6706,8 +6706,8 @@
     },
     {
       "id": "unculled-B",
-      "status": "BLOCKED",
-      "reason": "Pinned master package does not expose the new no-frustum reference API; unmerged engine work must be integrated and verified first"
+      "status": "PASSED",
+      "reason": "Verified immutable master package exposes the explicit no-frustum API; grouped-unculled production probe confirms B policy at fixed canonical quality"
     },
     {
       "id": "opaque-proof",

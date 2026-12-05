@@ -12,14 +12,14 @@ NuGet signatures and restored assembly bytes before build.
 
 | Groundwork producer | Pinned value |
 | --- | --- |
-| Package version | `0.1.0-dev.47330351087.1` |
-| Master commit | `dabddbbe35cb520e17c6e99902ad2dabd5c99331` |
-| Windows CI run and attempt | [`47330351087.1`](https://github.com/DaveBeusing/Groundwork/actions/runs/47330351087/attempts/1) |
-| Build manifest SHA-256 | `6A23814DBC5150C7395AC17EADFCA01603FE45D4F0AE184B5966C601A68A5326` |
-| Archive record SHA-256 | `3724569E539C1E01F7AB668E1303EEA49C9968501A1050A79036EDB70BDA6F69` |
+| Package version | `0.1.0-dev.47511523128.1` |
+| Master commit | `915cdde64c62f0c9349320851f7fece8c27ee853` |
+| Windows CI run and attempt | [`47511523128.1`](https://github.com/DaveBeusing/Groundwork/actions/runs/47511523128/attempts/1) |
+| Build manifest SHA-256 | `910C42ACBC2F27E2B7D82A91D4BA3948990412013609090ED57A625E0ADB466C` |
+| Archive record SHA-256 | `2766F12EB1AA200142BBC3BD41A4BC0CD94EE1F4AB728F7B0AB4F12BFA6344C3` |
 | License SHA-256 | `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7` |
 
-Consumer integration requires the [immutable GitHub release](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47330351087.1-immutable-complete)
+Consumer integration requires the [immutable GitHub release](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47511523128.1-immutable-complete)
 with the original eleven CI packages, the build manifest, the archive
 record, and the Apache-2.0 license. Keep the release available while any
 consumer pins the version. The archived license preserves the exact bytes of

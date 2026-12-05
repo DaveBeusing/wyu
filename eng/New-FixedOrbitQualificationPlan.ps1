@@ -53,14 +53,14 @@ function New-Plan {
     }
     $metrics=[ordered]@{}; foreach($name in $metricNames){$metrics[$name]=[ordered]@{value=$null;unavailableReason='NOT RUN: installed capture prerequisites are not satisfied'}}
     return [ordered]@{ schema='wyu.fixed-orbit-preparation.v1';purpose='PREPARATION_ONLY';nativeExecutorImplemented=$false;
-        sourceBaseline=[ordered]@{groundwork='dabddbbe35cb520e17c6e99902ad2dabd5c99331';wyu='a7211839cb333517ba9fdd31aa25713d66f19162'};
+        sourceBaseline=[ordered]@{groundwork='915cdde64c62f0c9349320851f7fece8c27ee853';wyu='b830ce4bec2c8e9a09bacdbccc9ddeabdb59255c'};
         quality=[ordered]@{id='fixed-level-2';level=2;trianglesIncludingMarker=49154;tiles=96;resolution=@(1920,1080);
             canonicalSampling='unchanged';materialEvaluation='unchanged';collisionAuthority='published-volumetric-terrain';adaptiveLod=$false};
         variants=@([ordered]@{id='A';terrainMeshes=2;terrainGroups=$null;frustum='existing-two-mesh-policy';horizon=$false},
             [ordered]@{id='B';terrainMeshes=$null;terrainGroups=96;frustum='disabled';horizon=$false},
             [ordered]@{id='C';terrainMeshes=$null;terrainGroups=96;frustum='conservative';horizon=$true});
         fixtures=$fixtures;runs=$runs;metrics=$metrics;
-        binding=[ordered]@{availablePackage='0.1.0-dev.47330351087.1';candidateEngine=$null;candidateManifestSha256=$null;
+        binding=[ordered]@{availablePackage='0.1.0-dev.47511523128.1';candidateEngine=$null;candidateManifestSha256=$null;
             candidateWyu=$null;installerSha256=$null;payloadManifestSha256=$null;hardwareDriverSettings=$null;
             canonicalGeometryMaterialDigest=$null;authoritativeOccluderProof=$null;displayMeasurementMethod=$null};
         requirements=[ordered]@{minimumOrbitTriangleReduction=0.20;cpuP95RatioMaximum=1.0;gpuP95RatioMaximum=1.0;
@@ -72,7 +72,7 @@ function New-Plan {
             cameraStatus='deterministic requested fixture descriptors; runtime camera receipts still required';
             endpoints='CPU observations, GPU timestamps, DXGI Present and physical display remain separate'};
         blockers=@([ordered]@{id='r09';status='CHANGES REQUIRED';reason='Current full R09 matrix retains 134.6177 ms and 72.4709 ms against the unchanged 50 ms limit'},
-            [ordered]@{id='unculled-B';status='BLOCKED';reason='Pinned master package does not expose the new no-frustum reference API; unmerged engine work must be integrated and verified first'},
+            [ordered]@{id='unculled-B';status='PASSED';reason='Verified immutable master package exposes the explicit no-frustum API; grouped-unculled production probe confirms B policy at fixed canonical quality'},
             [ordered]@{id='opaque-proof';status='BLOCKED';reason='No authoritative current-world opaque-volume proof producer; requested horizon mode must fail open'},
             [ordered]@{id='phase-capture';status='BLOCKED';reason='Existing held collector offers 400..1000 frames in three views; 2000-frame full-phase collector is not yet available'},
             [ordered]@{id='metrics';status='BLOCKED';reason='Actual group/draw/triangle costs, GPU frame and physical display evidence require matching installed collectors'},
@@ -94,7 +94,7 @@ function Read-Plan([string]$Path) {
 function Validate-Plan($P) {
     Require ($P.schema -ceq 'wyu.fixed-orbit-preparation.v1' -and $P.purpose -ceq 'PREPARATION_ONLY') 'schema/purpose'
     Require ($P.nativeExecutorImplemented -is [bool] -and !$P.nativeExecutorImplemented) 'this revision has no native executor'
-    Require ($P.sourceBaseline.groundwork -ceq 'dabddbbe35cb520e17c6e99902ad2dabd5c99331' -and $P.sourceBaseline.wyu -ceq 'a7211839cb333517ba9fdd31aa25713d66f19162') 'source baseline identity'
+    Require ($P.sourceBaseline.groundwork -ceq '915cdde64c62f0c9349320851f7fece8c27ee853' -and $P.sourceBaseline.wyu -ceq 'b830ce4bec2c8e9a09bacdbccc9ddeabdb59255c') 'source baseline identity'
     Require ($P.quality.id -ceq 'fixed-level-2' -and $P.quality.level -eq 2 -and $P.quality.trianglesIncludingMarker -eq 49154 -and $P.quality.tiles -eq 96 -and
         ($P.quality.resolution -join ',') -ceq '1920,1080' -and !$P.quality.adaptiveLod -and
         $P.quality.canonicalSampling -ceq 'unchanged' -and $P.quality.materialEvaluation -ceq 'unchanged' -and
@@ -132,7 +132,7 @@ function Validate-Plan($P) {
     Require ($P.metrics.Count -eq $metricNames.Count) 'metric coverage'
     foreach($name in $metricNames) { Require ($P.metrics.Contains($name) -and $null -eq $P.metrics[$name].value -and
         ![string]::IsNullOrWhiteSpace($P.metrics[$name].unavailableReason)) "missing/unavailable metric must not be fabricated: $name" }
-    Require ($P.binding.availablePackage -ceq '0.1.0-dev.47330351087.1') 'available baseline package identity'
+    Require ($P.binding.availablePackage -ceq '0.1.0-dev.47511523128.1') 'available baseline package identity'
     foreach($name in @('candidateEngine','candidateManifestSha256','candidateWyu','installerSha256','payloadManifestSha256',
         'hardwareDriverSettings','canonicalGeometryMaterialDigest','authoritativeOccluderProof','displayMeasurementMethod')) {
         Require ($P.binding.Contains($name) -and $null -eq $P.binding[$name]) "candidate binding is not qualified here: $name"

@@ -167,6 +167,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
             if (SkyMeasurements.Enabled)
                 SkyMeasurements.Write(new { kind = "orbit-mesh-mode", mode = globe.Mode.ToString(),
                     groups = globe.Grouped?.Instances.Length ?? 2,
+                    frustum = globe.Grouped?.UsesFrustumCulling ?? true,
                     horizon = globe.Grouped?.UsesOrbitalHorizon ?? false, textured = globe.Textured,
                     horizonAdmission = globe.HorizonAdmission.ToString(),
                     terrainRevision = near.TerrainRevision, rendererEpoch = checked(near.View.RendererEpoch + 1) });
@@ -323,7 +324,7 @@ internal static class ProceduralGlobe
     // Directions and topology depend only on the fixed globe LOD.
     internal static void Prepare() => _ = Plan.Value;
 
-    internal enum MeshMode { Baseline, Grouped, Horizon }
+    internal enum MeshMode { Baseline, Grouped, Horizon, GroupedUnculled }
     private static readonly Lazy<bool> ClosedTopology = new(() => HasClosedTopology(Plan.Value));
 
     internal sealed record Geometry(Lazy<RenderMeshPair> Legacy, bool Textured, RenderMeshRegion? Grouped, MeshMode Mode)
@@ -338,8 +339,9 @@ internal static class ProceduralGlobe
         {
             null or "" or "baseline" => MeshMode.Baseline,
             "grouped" => MeshMode.Grouped,
+            "grouped-unculled" => MeshMode.GroupedUnculled,
             "horizon" => MeshMode.Horizon,
-            _ => throw new InvalidOperationException("WYU_ORBIT_MESHES must be baseline, grouped or horizon.")
+            _ => throw new InvalidOperationException("WYU_ORBIT_MESHES must be baseline, grouped, grouped-unculled or horizon.")
         };
 
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
@@ -378,7 +380,8 @@ internal static class ProceduralGlobe
         if (reason == OrbitalOccluderReason.Eligible && (!ClosedTopology.Value || !HasPositiveRadius(plan, samples)))
             reason = OrbitalOccluderReason.IncompleteGeometry;
         var enableHorizon = reason == OrbitalOccluderReason.Eligible;
-        var region = BuildGrouped(plan, samples, pad, textured, enableHorizon, token);
+        var region = BuildGrouped(plan, samples, pad, textured, enableHorizon,
+            enableFrustum: mode != MeshMode.GroupedUnculled, token);
         // Engine closure admission may conservatively deny even an otherwise eligible fixture.
         if (enableHorizon && !region.UsesOrbitalHorizon) reason = OrbitalOccluderReason.IncompleteGeometry;
         if (mode == MeshMode.Horizon)
@@ -413,7 +416,7 @@ internal static class ProceduralGlobe
     }
 
     private static RenderMeshRegion BuildGrouped(SamplingPlan plan, GlobeSample[] samples, PlanetVector pad,
-        bool textured, bool enableHorizon, CancellationToken token)
+        bool textured, bool enableHorizon, bool enableFrustum, CancellationToken token)
     {
         const int intervals = PlanetCoordinates.IntervalsPerPatch;
         const int positionCount = (intervals + 1) * (intervals + 1);
@@ -436,7 +439,7 @@ internal static class ProceduralGlobe
         var markerMaterials = textured ? new ushort[4] : [];
         Array.Fill(markerMaterials, OrbitTerrainMaterials.OrbitalMarkerMaterial);
         var marker = BuildInstance(markerVertices, markerIndices, markerColors, markerCanonical, markerMaterials);
-        return RenderMeshRegion.CreateFixedOrbital(tiles, marker, enableHorizon);
+        return RenderMeshRegion.CreateFixedOrbital(tiles, marker, enableHorizon, enableFrustum);
 
         void BuildHalfGroups(HalfPlan half)
         {

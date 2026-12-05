@@ -38,7 +38,7 @@ recursive property-reordering case and malformed UTF-8 rejection.
 | Variant | Intended rendering path | Current availability |
 | --- | --- | --- |
 | A | Existing two-mesh reference and its existing culling policy | Existing baseline |
-| B | Fixed 96 terrain groups plus marker, **without** frustum or horizon culling | Requires a new integrated and verified engine API; current `grouped` still means frustum-only |
+| B | Fixed 96 terrain groups plus marker, **without** frustum or horizon culling | Available via `WYU_ORBIT_MESHES=grouped-unculled`; current `grouped` still means frustum-only |
 | C | Fixed groups with conservative frustum and certified horizon culling | Real-world opaque authority is unavailable; requested horizon must fail open |
 
 All variants request level 2, the same 49,154 indexed triangles including the
@@ -46,8 +46,7 @@ marker, canonical sampling, material evaluation and volumetric collision
 publication authority. Resolution is 1920 Ã— 1080; adaptive LOD is forbidden.
 No existing R09 script, retention policy, default mode or terrain quality is
 changed. The available immutable baseline remains the eleven-module package
-`0.1.0-dev.47330351087.1`; it is not misrepresented as the future no-frustum
-candidate. Candidate engine/WYU/installer/payload, canonical geometry/material,
+`0.1.0-dev.47511523128.1`; it supplies the explicit grouped-unculled API. Installed qualification is still unavailable. Candidate engine/WYU/installer/payload, canonical geometry/material,
 reference hardware/driver/settings, current-world proof and display-method
 bindings remain null until independently verified and frozen.
 
@@ -110,9 +109,7 @@ frame time) are separate, nonbinding goals.
    comparison on WYU `a721183` remains CHANGES REQUIRED: 134.6177 ms and
    72.4709 ms exceed the unchanged 50 ms limit. No full installed Orbit
    campaign is permitted before this dependency passes.
-2. Review and integrate the engine's no-frustum reference API, produce a new
-   successful master package, verify its immutable provenance, and regenerate
-   exact WYU locks. This mission does not authorize either repository merge.
+2. PASSED in this integration: Groundwork #287 supplies the no-frustum API; the new immutable master package and exact portable/installer locks enable B. Package provenance is recorded in [handover](../../../eng/README.md). Installed evidence is still unavailable.
 3. Supply a trusted current-world opaque-volume proof producer. Geometry
    closure or nominal radius alone cannot certify a destructible world;
    stale/edit/cave/tunnel/missing coverage must fail open.
@@ -132,3 +129,5 @@ meshlets, adaptive LOD, physics or gameplay is introduced by this preparation.
 ## Offline raw-capture comparison
 
 See [capture-contract.md](capture-contract.md). Run ./eng/Test-FixedOrbitCaptures.ps1 for synthetic regression checks and ./eng/Compare-FixedOrbitCaptures.ps1 -ManifestPath <capture.json> -PlanPath docs/qualification/fixed-orbit-reference/fixture-plan.json for a single scenario. It recomputes paired statistics from bounded hash-bound CSV data; overall qualification remains BLOCKED until authenticated installed evidence and prerequisite approval exist. This tool does not collect measurements or launch native workloads.
+
+The existing R09 receipt labels every non-horizon selection grouped and cannot certify B. Its protected implementation is unchanged. Future capture adapters must record actual frustum/horizon admission rather than infer identity from that receipt.
