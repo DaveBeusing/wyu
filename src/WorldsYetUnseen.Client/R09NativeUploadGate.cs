@@ -11,6 +11,7 @@ internal sealed class R09NativeUploadGate
 {
     private UploadHold? _armed;
     internal R09TwilightPressure? Twilight { get; }
+    internal R09UploadLatencyTrace? LatencyTrace { get; private set; }
 
     private R09NativeUploadGate(R09TwilightPressure? twilight) => Twilight = twilight;
 
@@ -57,6 +58,7 @@ internal sealed class R09NativeUploadGate
             arguments[initializeIndex] = Delegate.CreateDelegate(callbackType, verifyDevice.Target, verifyDevice.Method);
         }
         var hooks = constructor.Invoke(arguments);
+        gate.LatencyTrace = R09UploadLatencyTrace.Attach(hooks);
         field.SetValue(renderer, hooks);
         if (!ReferenceEquals(field.GetValue(renderer), hooks))
             throw BindingMismatch();
@@ -82,6 +84,9 @@ internal sealed class R09NativeUploadGate
         private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        private long _signalReturned, _ownerResumed;
+        internal long SignalReturned => Volatile.Read(ref _signalReturned);
+        internal long OwnerResumed => Volatile.Read(ref _ownerResumed);
         internal Task Entered => _entered.Task;
 
         internal long Release()
@@ -92,6 +97,8 @@ internal sealed class R09NativeUploadGate
             var releasedAt = Stopwatch.GetTimestamp();
             if (!_released.TrySetResult())
                 throw new InvalidOperationException("The R09 native upload hold is no longer active.");
+            if (gate.LatencyTrace is not null)
+                Volatile.Write(ref _signalReturned, Stopwatch.GetTimestamp());
             return releasedAt;
         }
 
@@ -104,8 +111,13 @@ internal sealed class R09NativeUploadGate
 
         internal void WaitAtUploadEntry()
         {
-            if (_entered.TrySetResult() && !_released.Task.Wait(MaximumWait) && _released.TrySetCanceled())
-                throw new TimeoutException("The R09 qualification did not release the native terrain upload.");
+            if (_entered.TrySetResult())
+            {
+                if (!_released.Task.Wait(MaximumWait) && _released.TrySetCanceled())
+                    throw new TimeoutException("The R09 qualification did not release the native terrain upload.");
+                if (gate.LatencyTrace is not null)
+                    Volatile.Write(ref _ownerResumed, Stopwatch.GetTimestamp());
+            }
         }
     }
 }
