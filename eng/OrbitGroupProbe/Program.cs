@@ -48,6 +48,7 @@ static void VerifyProduction(string clientAssembly)
     var field = (PlanetDensityField)planetType.GetProperty("Field")!.GetValue(planet)!;
     var globe = client.GetType("WorldsYetUnseen.Client.ProceduralGlobe", throwOnError: true)!;
     var modeType = globe.GetNestedType("MeshMode", BindingFlags.NonPublic)!;
+    VerifyModeSelection();
     var admissionType = client.GetType("WorldsYetUnseen.Client.OrbitalOccluderAdmission", throwOnError: true)!;
     var unavailable = Activator.CreateInstance(admissionType)!;
     var fixtureAdmission = Admission();
@@ -79,14 +80,18 @@ static void VerifyProduction(string clientAssembly)
         var pair = (RenderMeshPair)meshesProperty.GetValue(baseline)!;
         if ((bool)texturedProperty.GetValue(baseline)! != textured || groupedProperty.GetValue(baseline) is not null)
             throw new InvalidOperationException("The legacy baseline changed renderer mode.");
+        var baselinePolicy = new RenderMeshRegion([pair.First, pair.Second]);
+        if (!baselinePolicy.UsesFrustumCulling || baselinePolicy.UsesOrbitalHorizon)
+            throw new InvalidOperationException("The existing two-mesh reference must retain its original frustum policy.");
 
-        foreach (var mode in new[] { "Grouped", "Horizon" })
+        foreach (var mode in new[] { "Grouped", "GroupedUnculled", "Horizon" })
         {
-            var candidate = Build(mode, elevation, textured);
+            // Even an explicitly supplied fixture proof cannot enable horizon in reference B.
+            var candidate = Build(mode, elevation, textured, mode == "GroupedUnculled" ? fixtureAdmission : null);
             if ((bool)texturedProperty.GetValue(candidate)! != textured ||
                 groupedProperty.GetValue(candidate) is not RenderMeshRegion region || region.Instances.Length != 97 ||
-                (bool)horizonProperty.GetValue(region)!)
-                throw new InvalidOperationException("The production build must retain requested grouping and deny horizon without an authoritative proof.");
+                (bool)horizonProperty.GetValue(region)! || region.UsesFrustumCulling != (mode != "GroupedUnculled"))
+                throw new InvalidOperationException("The production build must retain the actual grouped frustum/horizon policy.");
 
             var groups = region.Instances;
             VerifyUnchanged(pair.First, groups[..48]);
@@ -110,7 +115,8 @@ static void VerifyProduction(string clientAssembly)
                 // constructed from a real world's base field, mesh closure or nominal radius.
                 var admitted = Build("Horizon", elevation, textured, fixtureAdmission);
                 var certified = (RenderMeshRegion)groupedProperty.GetValue(admitted)!;
-                if (!certified.UsesOrbitalHorizon) throw new InvalidOperationException("The explicit immutable fixture proof was not admitted.");
+                if (!certified.UsesOrbitalHorizon || !certified.UsesFrustumCulling)
+                    throw new InvalidOperationException("The explicit immutable C fixture must admit both frustum and horizon.");
                 VerifyUnchanged(pair.First, certified.Instances[..48]);
                 VerifyUnchanged(pair.Second, certified.Instances[48..]);
                 VerifyProductionVisibility(certified.Instances[..^1]);
@@ -118,8 +124,38 @@ static void VerifyProduction(string clientAssembly)
                 if (((RenderMeshRegion)groupedProperty.GetValue(edited)!).UsesOrbitalHorizon)
                     throw new InvalidOperationException("Destructive edits must disable production-builder horizon rejection.");
             }
-            Console.WriteLine($"PASS: production {fixture}, {mode}, textured={textured}, groups=97, triangles=49154; live horizon denied without world proof.");
+            Console.WriteLine($"PASS: production {fixture}, {mode}, textured={textured}, groups=97, triangles=49154, " +
+                $"frustum={region.UsesFrustumCulling}, horizon={region.UsesOrbitalHorizon}; no live-world proof inferred.");
         }
+    }
+
+    void VerifyModeSelection()
+    {
+        var readMode = globe.GetMethod("ReadMode", Internal)!;
+        var previous = Environment.GetEnvironmentVariable("WYU_ORBIT_MESHES");
+        try
+        {
+            (string? Value, string Mode)[] cases =
+            [
+                (null, "Baseline"), ("", "Baseline"), ("baseline", "Baseline"),
+                ("grouped", "Grouped"), ("grouped-unculled", "GroupedUnculled"), ("horizon", "Horizon"),
+            ];
+            foreach (var (value, expected) in cases)
+            {
+                Environment.SetEnvironmentVariable("WYU_ORBIT_MESHES", value);
+                if (readMode.Invoke(null, null)!.ToString() != expected)
+                    throw new InvalidOperationException($"Unexpected fixed Orbit selection for {value ?? "default"}.");
+            }
+            Environment.SetEnvironmentVariable("WYU_ORBIT_MESHES", "unknown-reference");
+            try
+            {
+                _ = readMode.Invoke(null, null);
+                throw new InvalidOperationException("An invalid fixed Orbit selection was accepted.");
+            }
+            catch (TargetInvocationException error) when (error.InnerException is InvalidOperationException) { }
+            Console.WriteLine("PASS: six explicit/default Orbit selections and invalid selection rejection; legacy grouped remains frustum-only.");
+        }
+        finally { Environment.SetEnvironmentVariable("WYU_ORBIT_MESHES", previous); }
     }
 
     object Build(string mode, Func<LatticeCoordinate, PlanetLandform> elevation, bool textured, object? admission = null) =>

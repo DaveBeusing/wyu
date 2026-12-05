@@ -64,14 +64,14 @@ handoff/retention blocker without relaxing existing resource or fence guards.
 ## Current reference preparation · 5 December 2026
 
 Both repositories retain `master` as default and PR target. The preparation bases
-are Groundwork `dabddbbe35cb520e17c6e99902ad2dabd5c99331` and WYU
-`a7211839cb333517ba9fdd31aa25713d66f19162`. Existing #117/#220/#274 grouping,
+are Groundwork `915cdde64c62f0c9349320851f7fece8c27ee853` and WYU
+`b830ce4bec2c8e9a09bacdbccc9ddeabdb59255c`. Existing #117/#220/#274 grouping,
 closure, index packing and visibility caches are reused, not reimplemented.
 The current client, gameplay, tests, installer and OrbitGroupProbe locks consume
-all eleven modules from exact immutable `0.1.0-dev.47330351087.1`, engine
-`dabddbbe`; its producer is push run 47330351087 attempt 1, with fourteen
+all eleven modules from exact immutable `0.1.0-dev.47511523128.1`, engine
+`915cdde`; its producer is push run 47511523128 attempt 1, with fourteen
 archive assets and manifest SHA-256
-`6A23814DBC5150C7395AC17EADFCA01603FE45D4F0AE184B5966C601A68A5326`.
+`910C42ACBC2F27E2B7D82A91D4BA3948990412013609090ED57A625E0ADB466C`.
 Pins, source mapping, license/signature verification and locks remain unchanged.
 
 ### Explicit A/B/C semantics
@@ -79,12 +79,12 @@ Pins, source mapping, license/signature verification and locks remain unchanged.
 | Path | Meaning | Current availability |
 | --- | --- | --- |
 | A | Existing two-mesh renderer and existing coarse-frustum behavior | Default, unchanged |
-| B | Fixed 96 terrain groups plus marker, with no CPU group frustum/horizon rejection | Requires the new immutable frustum-bypass API in [Groundwork #287](https://github.com/DaveBeusing/Groundwork/pull/287), authorized integration and a newly verified master package |
+| B | Fixed 96 terrain groups plus marker, with no CPU group frustum/horizon rejection | Explicit `WYU_ORBIT_MESHES=grouped-unculled`, verified package `0.1.0-dev.47511523128.1` |
 | C | Same fixed groups with conservative frustum plus horizon admitted by trusted current-world proof | Requested `horizon` fails open without authority; actual-world proof producer is absent |
 
 Legacy `WYU_ORBIT_MESHES=grouped` still means **frustum-only**, not B. The old
 factory horizon boolean never disabled frustum checks. This consumer does not
-use reflection or a project reference to reach the unmerged API. No new package
+use reflection or a project reference to reach the engine API. No new package
 coordinate, installer or current A/B/C equivalence is fabricated.
 
 `ProceduralGlobe.Build` now defaults to unavailable occluder authority. Every
@@ -143,10 +143,24 @@ window; none was used for this preparation.
 
 **GO:** portable correction, deterministic fixture/protocol and offline analysis
 preparation. **NO-GO:** Groundwork #226 / WYU #121 runtime implementation and
-installed acceptance. The fixed reference is not qualified, true B's package and
-actual C's opacity authority are missing, R09 is not accepted, and capture adapters
+installed acceptance. The fixed reference is not qualified;
+actual C's opacity authority is missing, R09 is not accepted, and capture adapters
 are incomplete. #214 retains its own independent WP16 gates. No GPU Scene,
 compute, ExecuteIndirect, meshlets, adaptive LOD, default activation, physics or
-gameplay change is introduced. These PRs require independent code, architecture,
-security review and final-head CI; this mission authorizes no merge or production
-release.
+gameplay change is introduced. Package integration requires independent review and required CI; installed production/default activation remains unapproved.
+
+### Exact package integration and B usage
+
+Groundwork #287 and WYU #140 are merged. This integration consumes the new master archive described in [package handover](../eng/README.md); both portable and win-x64 installer locks are regenerated from original verified package bytes. Use WYU_ORBIT_MESHES=grouped-unculled before starting the existing client for reference B. Leave the variable unset for A; grouped remains legacy frustum-only, and horizon still fails open without authoritative opacity proof. No default changes.
+
+The production probe checks twelve reference/extreme-relief, textured/untextured and grouped/grouped-unculled/horizon combinations, actual flags, selection validation and exact geometry/PBR parity. B disables both visibility predicates even if a synthetic positive proof is supplied. This is portable correctness evidence, not native visual/performance qualification.
+
+The protected legacy VolumeExplorationFlight R09 receipt maps non-horizon modes to grouped and cannot certify B identity. Use the actual geometry/probe policy metadata for portable checks; a separately reviewed capture adapter must record actual flags before any installed B measurement can receive qualification credit. No R09 collector or lifecycle implementation is changed. Full installed qualification remains prohibited until R09 passes. No proof producer, GPU path or production activation is added.
+
+Later manual use on a coordinated desktop (not executed for this integration):
+
+```powershell
+$env:WYU_ORBIT_MESHES = 'grouped-unculled'
+dotnet run --project src/WorldsYetUnseen.Client -c Release -- --flight C:/Temp/wyu-reference-b-slot
+Remove-Item Env:WYU_ORBIT_MESHES
+```

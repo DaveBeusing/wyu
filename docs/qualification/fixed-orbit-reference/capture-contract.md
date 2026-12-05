@@ -36,7 +36,7 @@ Every `runs` item contains the scenario's `fixture`, `phase`, `seed`, `compariso
 - B: `terrainGroups: 96`, `frustum: false`, `horizonAdmitted: false`.
 - C: `terrainGroups: 96`, `frustum: true`, `horizonAdmitted: true`; `proof` contains nonempty GUID `world`, positive `epoch`, equal `currentEpoch`, `revision`, equal `currentRevision`, and boolean `authoritative: true`.
 
-A current proof declaration is necessary for parsing C, but cannot establish actual authoritative admission. Existing fail-open captures are not C evidence. The absent producer, unavailable installed uncullable-B API, known R09 failure, exact approved capture provenance and held collector's inadequate sample/view coverage remain external blockers.
+A current proof declaration is necessary for parsing C, but cannot establish actual authoritative admission. Existing fail-open captures are not C evidence. The pinned package now exposes the uncullable-B API and the explicit grouped-unculled policy is portably verified. The absent authoritative C proof producer, known R09 failure, exact approved installed capture provenance and held collector's inadequate sample/view coverage remain external blockers.
 
 `endpoints.present` is `{ "kind": "DXGI-Present", "receipt": <file reference> }`; `endpoints.physicalDisplay` separately uses `kind: physical-display`. Missing receipts are unavailable. A receipt is only a bound external declaration: it is not a CPU/GPU sample or proof of displayed pixels. Present and physical-display latency must remain separate qualifications.
 
