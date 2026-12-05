@@ -168,6 +168,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 SkyMeasurements.Write(new { kind = "orbit-mesh-mode", mode = globe.Mode.ToString(),
                     groups = globe.Grouped?.Instances.Length ?? 2,
                     horizon = globe.Grouped?.UsesOrbitalHorizon ?? false, textured = globe.Textured,
+                    horizonAdmission = globe.HorizonAdmission.ToString(),
                     terrainRevision = near.TerrainRevision, rendererEpoch = checked(near.View.RendererEpoch + 1) });
 
             if (TexturePressure is { } pressure && OrbitMaterials is null)
@@ -329,6 +330,7 @@ internal static class ProceduralGlobe
     {
         // Only the legacy path and existing CPU readback oracle need the two-half representation.
         internal RenderMeshPair Meshes => Legacy.Value;
+        internal OrbitalOccluderReason HorizonAdmission { get; init; } = OrbitalOccluderReason.NotRequested;
     }
 
     internal static MeshMode ReadMode() =>
@@ -341,12 +343,12 @@ internal static class ProceduralGlobe
         };
 
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline) =>
-        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        bool textured = false, MeshMode mode = MeshMode.Baseline, OrbitalOccluderAdmission admission = default) =>
+        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode, admission);
 
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
         Func<LatticeCoordinate, ushort> material, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline)
+        bool textured = false, MeshMode mode = MeshMode.Baseline, OrbitalOccluderAdmission admission = default)
     {
         var plan = Plan.Value;
         var samples = new GlobeSample[plan.Directions.Length];
@@ -369,10 +371,20 @@ internal static class ProceduralGlobe
             return new(new Lazy<RenderMeshPair>(() => pair), mapped, null, mode);
         }
 
-        var enableHorizon = mode == MeshMode.Horizon && ClosedTopology.Value && HasPositiveRadius(plan, samples);
+        // This geometry is sampled from the base field; it does not incorporate the live edit overlay.
+        // A closed immutable mesh is necessary but cannot prove a destructive world's opacity.
+        var reason = mode == MeshMode.Horizon
+            ? admission.Evaluate(descriptor.WorldId, descriptor.PlanetId) : OrbitalOccluderReason.NotRequested;
+        if (reason == OrbitalOccluderReason.Eligible && (!ClosedTopology.Value || !HasPositiveRadius(plan, samples)))
+            reason = OrbitalOccluderReason.IncompleteGeometry;
+        var enableHorizon = reason == OrbitalOccluderReason.Eligible;
         var region = BuildGrouped(plan, samples, pad, textured, enableHorizon, token);
+        // Engine closure admission may conservatively deny even an otherwise eligible fixture.
+        if (enableHorizon && !region.UsesOrbitalHorizon) reason = OrbitalOccluderReason.IncompleteGeometry;
+        if (mode == MeshMode.Horizon)
+            Console.WriteLine($"ORBIT HORIZON admission={reason}; enabled={(region.UsesOrbitalHorizon ? 1 : 0)}");
         return new(new Lazy<RenderMeshPair>(() => BuildLegacy(plan, samples, pad, textured, out _)),
-            textured, region, mode);
+            textured, region, mode) { HorizonAdmission = reason };
     }
 
     private static bool HasPositiveRadius(SamplingPlan plan, ReadOnlySpan<GlobeSample> samples)

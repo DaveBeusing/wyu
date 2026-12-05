@@ -303,6 +303,11 @@ try {
         & ./scripts/Verify-Bootstrap.ps1 -BuildOnly:$BuildOnly
         $assembly = Join-Path $root 'artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'
         if (-not (Test-Path -LiteralPath $assembly -PathType Leaf)) { throw 'Missing WYU Release host assembly.' }
+        # Exercise the actual client geometry against the same authenticated temporary feed/cache.
+        dotnet restore eng/OrbitGroupProbe --locked-mode
+        if ($LASTEXITCODE) { throw 'Fixed Orbit probe locked restore failed.' }
+        dotnet run --project eng/OrbitGroupProbe -c Release --no-restore -- --client $assembly
+        if ($LASTEXITCODE) { throw 'Fixed Orbit production geometry/admission probe failed.' }
         Invoke-HostSmoke $assembly '--headless-smoke' 'PASS: WYU headless startup and shutdown.'
         Invoke-HostSmoke $assembly '--fault-smoke' 'PASS: WYU controlled fault shutdown.'
         if ($WindowSmoke) { Invoke-HostSmoke $assembly '--window-smoke' 'PASS: WYU Windows startup and shutdown.' }

@@ -1,0 +1,6733 @@
+{
+  "schema": "wyu.fixed-orbit-preparation.v1",
+  "purpose": "PREPARATION_ONLY",
+  "nativeExecutorImplemented": false,
+  "sourceBaseline": {
+    "groundwork": "dabddbbe35cb520e17c6e99902ad2dabd5c99331",
+    "wyu": "a7211839cb333517ba9fdd31aa25713d66f19162"
+  },
+  "quality": {
+    "id": "fixed-level-2",
+    "level": 2,
+    "trianglesIncludingMarker": 49154,
+    "tiles": 96,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "canonicalSampling": "unchanged",
+    "materialEvaluation": "unchanged",
+    "collisionAuthority": "published-volumetric-terrain",
+    "adaptiveLod": false
+  },
+  "variants": [
+    {
+      "id": "A",
+      "terrainMeshes": 2,
+      "terrainGroups": null,
+      "frustum": "existing-two-mesh-policy",
+      "horizon": false
+    },
+    {
+      "id": "B",
+      "terrainMeshes": null,
+      "terrainGroups": 96,
+      "frustum": "disabled",
+      "horizon": false
+    },
+    {
+      "id": "C",
+      "terrainMeshes": null,
+      "terrainGroups": 96,
+      "frustum": "conservative",
+      "horizon": true
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "surface",
+      "phase": "surface",
+      "kind": "route-phase",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          1.0005,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "surface",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1701,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          1.0005,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "ascent",
+      "phase": "ascent",
+      "kind": "route-phase",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          1.02,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "ascent",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1702,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          1.02,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "horizon",
+      "phase": "horizon",
+      "kind": "route-phase",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          1.15,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.8695652173913044,
+          0.4938181170261106,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "horizon",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1703,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          1.15,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "orbit",
+      "phase": "orbit",
+      "kind": "route-phase",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "orbit",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1704,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "return",
+      "phase": "return",
+      "kind": "route-phase",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          1.15,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "return",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1705,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          1.15,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "landing",
+      "phase": "landing",
+      "kind": "route-phase",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          1.0005,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "landing",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1706,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          1.0005,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "extreme-relief",
+      "phase": "horizon",
+      "kind": "adversarial-control",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "extreme-relief",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1707,
+        "reliefOffsetMeters": 240,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "rapid-camera-turns",
+      "phase": "orbit",
+      "kind": "adversarial-control",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "rapid-camera-turns",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          3.141592653589793,
+          -3.141592653589793
+        ]
+      },
+      "perturbation": {
+        "seed": 1708,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 8,
+        "cutPositionRadii": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "camera-cuts",
+      "phase": "orbit",
+      "kind": "adversarial-control",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "camera-cuts",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          3.141592653589793,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1709,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          -2.0,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "terrain-edits",
+      "phase": "surface",
+      "kind": "adversarial-control",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          1.0005,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "terrain-edits",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1710,
+        "reliefOffsetMeters": 0,
+        "editState": "cave-tunnel-large-removal-and-stale-certificate",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          1.0005,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": [
+          {
+            "kind": "remove-sphere",
+            "localCenterMeters": [
+              0,
+              0,
+              -8
+            ],
+            "radiusMeters": 4
+          },
+          {
+            "kind": "remove-capsule",
+            "localStartMeters": [
+              -8,
+              0,
+              -8
+            ],
+            "localEndMeters": [
+              8,
+              0,
+              -8
+            ],
+            "radiusMeters": 1
+          },
+          {
+            "kind": "remove-sphere",
+            "localCenterMeters": [
+              24,
+              0,
+              -12
+            ],
+            "radiusMeters": 8
+          }
+        ],
+        "proofStates": [
+          "current-before-edit",
+          "stale-revision",
+          "opening",
+          "missing-bounds",
+          "incomplete-coverage"
+        ],
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "rebases",
+      "phase": "orbit",
+      "kind": "adversarial-control",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "rebases",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1711,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          8192,
+          -4096,
+          128
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          2.0,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "saturated-uploads",
+      "phase": "return",
+      "kind": "adversarial-control",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          1.15,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "saturated-uploads",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1712,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          1.15,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 256,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "saturated"
+      }
+    },
+    {
+      "id": "handoff",
+      "phase": "handoff",
+      "kind": "adversarial-control",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          1.02,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "handoff",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1713,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "complete-requested",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          1.02,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    },
+    {
+      "id": "recovery",
+      "phase": "recovery",
+      "kind": "adversarial-control",
+      "quality": "fixed-level-2",
+      "camera": {
+        "coordinateSystem": "canonical-planet-radii",
+        "position": [
+          1.0005,
+          0.0,
+          0.0
+        ],
+        "target": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "up": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "verticalFovRadians": 1.05,
+        "scenario": "recovery",
+        "placement": "requested descriptor; resolve and freeze verified runtime pose before execution",
+        "keyframeTicks": [
+          0,
+          1000,
+          1999
+        ],
+        "keyframeYawRadians": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "perturbation": {
+        "seed": 1714,
+        "reliefOffsetMeters": 0,
+        "editState": "unchanged",
+        "rebaseMeters": [
+          0,
+          0,
+          0
+        ],
+        "coverage": "missing-then-restored",
+        "eventTicks": [
+          500,
+          1000,
+          1500
+        ],
+        "turnPeriodFrames": 0,
+        "cutPositionRadii": [
+          1.0005,
+          0.0,
+          0.0
+        ],
+        "heldUploadFrames": 0,
+        "editRequests": null,
+        "proofStates": "current-requested",
+        "uploadState": "normal"
+      }
+    }
+  ],
+  "runs": [
+    {
+      "id": "surface-42-A-B-1-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-B-1-B",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-B-2-B",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-B-2-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-B-3-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-B-3-B",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-B-4-B",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-B-4-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-B-5-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-B-5-B",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-1-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-1-C",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-2-C",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-2-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-3-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-3-C",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-4-C",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-4-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-5-A",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-42-A-C-5-C",
+      "fixture": "surface",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-1-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-1-B",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-2-B",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-2-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-3-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-3-B",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-4-B",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-4-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-5-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-B-5-B",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-1-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-1-C",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-2-C",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-2-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-3-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-3-C",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-4-C",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-4-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-5-A",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "surface-20261111-A-C-5-C",
+      "fixture": "surface",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-1-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-1-B",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-2-B",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-2-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-3-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-3-B",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-4-B",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-4-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-5-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-B-5-B",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-1-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-1-C",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-2-C",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-2-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-3-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-3-C",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-4-C",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-4-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-5-A",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-42-A-C-5-C",
+      "fixture": "ascent",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-1-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-1-B",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-2-B",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-2-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-3-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-3-B",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-4-B",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-4-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-5-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-B-5-B",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-1-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-1-C",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-2-C",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-2-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-3-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-3-C",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-4-C",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-4-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-5-A",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "ascent-20261111-A-C-5-C",
+      "fixture": "ascent",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-1-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-1-B",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-2-B",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-2-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-3-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-3-B",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-4-B",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-4-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-5-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-B-5-B",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-1-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-1-C",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-2-C",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-2-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-3-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-3-C",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-4-C",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-4-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-5-A",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-42-A-C-5-C",
+      "fixture": "horizon",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-1-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-1-B",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-2-B",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-2-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-3-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-3-B",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-4-B",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-4-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-5-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-B-5-B",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-1-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-1-C",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-2-C",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-2-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-3-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-3-C",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-4-C",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-4-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-5-A",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "horizon-20261111-A-C-5-C",
+      "fixture": "horizon",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-1-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-1-B",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-2-B",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-2-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-3-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-3-B",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-4-B",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-4-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-5-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-B-5-B",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-1-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-1-C",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-2-C",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-2-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-3-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-3-C",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-4-C",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-4-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-5-A",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-42-A-C-5-C",
+      "fixture": "orbit",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-1-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-1-B",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-2-B",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-2-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-3-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-3-B",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-4-B",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-4-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-5-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-B-5-B",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-1-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-1-C",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-2-C",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-2-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-3-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-3-C",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-4-C",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-4-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-5-A",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "orbit-20261111-A-C-5-C",
+      "fixture": "orbit",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-1-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-1-B",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-2-B",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-2-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-3-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-3-B",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-4-B",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-4-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-5-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-B-5-B",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-1-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-1-C",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-2-C",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-2-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-3-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-3-C",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-4-C",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-4-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-5-A",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-42-A-C-5-C",
+      "fixture": "return",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-1-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-1-B",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-2-B",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-2-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-3-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-3-B",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-4-B",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-4-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-5-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-B-5-B",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-1-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-1-C",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-2-C",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-2-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-3-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-3-C",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-4-C",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-4-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-5-A",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "return-20261111-A-C-5-C",
+      "fixture": "return",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-1-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-1-B",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-2-B",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-2-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-3-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-3-B",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-4-B",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-4-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-5-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-B-5-B",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-1-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-1-C",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-2-C",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-2-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-3-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-3-C",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-4-C",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-4-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-5-A",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-42-A-C-5-C",
+      "fixture": "landing",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-1-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-1-B",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-2-B",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-2-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-3-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-3-B",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-4-B",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-4-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-5-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-B-5-B",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-1-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-1-C",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-2-C",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-2-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-3-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-3-C",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-4-C",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-4-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-5-A",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "landing-20261111-A-C-5-C",
+      "fixture": "landing",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-1-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-1-B",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-2-B",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-2-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-3-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-3-B",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-4-B",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-4-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-5-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-B-5-B",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-1-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-1-C",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-2-C",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-2-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-3-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-3-C",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-4-C",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-4-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-5-A",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-42-A-C-5-C",
+      "fixture": "extreme-relief",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-1-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-1-B",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-2-B",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-2-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-3-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-3-B",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-4-B",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-4-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-5-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-B-5-B",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-1-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-1-C",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-2-C",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-2-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-3-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-3-C",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-4-C",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-4-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-5-A",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "extreme-relief-20261111-A-C-5-C",
+      "fixture": "extreme-relief",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-1-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-1-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-2-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-2-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-3-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-3-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-4-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-4-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-5-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-B-5-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-1-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-1-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-2-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-2-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-3-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-3-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-4-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-4-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-5-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-42-A-C-5-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-1-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-1-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-2-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-2-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-3-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-3-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-4-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-4-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-5-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-B-5-B",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-1-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-1-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-2-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-2-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-3-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-3-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-4-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-4-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-5-A",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rapid-camera-turns-20261111-A-C-5-C",
+      "fixture": "rapid-camera-turns",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-1-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-1-B",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-2-B",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-2-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-3-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-3-B",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-4-B",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-4-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-5-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-B-5-B",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-1-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-1-C",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-2-C",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-2-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-3-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-3-C",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-4-C",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-4-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-5-A",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-42-A-C-5-C",
+      "fixture": "camera-cuts",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-1-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-1-B",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-2-B",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-2-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-3-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-3-B",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-4-B",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-4-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-5-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-B-5-B",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-1-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-1-C",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-2-C",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-2-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-3-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-3-C",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-4-C",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-4-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-5-A",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "camera-cuts-20261111-A-C-5-C",
+      "fixture": "camera-cuts",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-1-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-1-B",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-2-B",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-2-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-3-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-3-B",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-4-B",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-4-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-5-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-B-5-B",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-1-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-1-C",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-2-C",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-2-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-3-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-3-C",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-4-C",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-4-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-5-A",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-42-A-C-5-C",
+      "fixture": "terrain-edits",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-1-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-1-B",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-2-B",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-2-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-3-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-3-B",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-4-B",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-4-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-5-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-B-5-B",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-1-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-1-C",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-2-C",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-2-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-3-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-3-C",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-4-C",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-4-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-5-A",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "terrain-edits-20261111-A-C-5-C",
+      "fixture": "terrain-edits",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-1-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-1-B",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-2-B",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-2-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-3-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-3-B",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-4-B",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-4-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-5-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-B-5-B",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-1-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-1-C",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-2-C",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-2-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-3-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-3-C",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-4-C",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-4-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-5-A",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-42-A-C-5-C",
+      "fixture": "rebases",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-1-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-1-B",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-2-B",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-2-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-3-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-3-B",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-4-B",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-4-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-5-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-B-5-B",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-1-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-1-C",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-2-C",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-2-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-3-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-3-C",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-4-C",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-4-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-5-A",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "rebases-20261111-A-C-5-C",
+      "fixture": "rebases",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-1-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-1-B",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-2-B",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-2-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-3-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-3-B",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-4-B",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-4-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-5-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-B-5-B",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-1-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-1-C",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-2-C",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-2-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-3-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-3-C",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-4-C",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-4-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-5-A",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-42-A-C-5-C",
+      "fixture": "saturated-uploads",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-1-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-1-B",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-2-B",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-2-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-3-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-3-B",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-4-B",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-4-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-5-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-B-5-B",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-1-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-1-C",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-2-C",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-2-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-3-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-3-C",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-4-C",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-4-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-5-A",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "saturated-uploads-20261111-A-C-5-C",
+      "fixture": "saturated-uploads",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-1-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-1-B",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-2-B",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-2-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-3-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-3-B",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-4-B",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-4-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-5-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-B-5-B",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-1-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-1-C",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-2-C",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-2-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-3-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-3-C",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-4-C",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-4-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-5-A",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-42-A-C-5-C",
+      "fixture": "handoff",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-1-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-1-B",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-2-B",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-2-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-3-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-3-B",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-4-B",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-4-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-5-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-B-5-B",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-1-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-1-C",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-2-C",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-2-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-3-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-3-C",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-4-C",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-4-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-5-A",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "handoff-20261111-A-C-5-C",
+      "fixture": "handoff",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-1-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-1-B",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-2-B",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-2-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-3-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-3-B",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-4-B",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-4-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-5-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-B-5-B",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-1-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-1-C",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-2-C",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-2-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-3-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-3-C",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-4-C",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-4-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-5-A",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-42-A-C-5-C",
+      "fixture": "recovery",
+      "seed": 42,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-1-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-1-B",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 1,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-2-B",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-2-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-3-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-3-B",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 3,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-4-B",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-4-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-5-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-B-5-B",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-B",
+      "pair": 5,
+      "arm": "B",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-1-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-1-C",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 1,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-2-C",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-2-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 2,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-3-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-3-C",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 3,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-4-C",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-4-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 4,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-5-A",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "A",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    },
+    {
+      "id": "recovery-20261111-A-C-5-C",
+      "fixture": "recovery",
+      "seed": 20261111,
+      "comparison": "A-C",
+      "pair": 5,
+      "arm": "C",
+      "warmupFrames": 256,
+      "measuredFrames": 2000
+    }
+  ],
+  "metrics": {
+    "submittedTriangles": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "visibleGroups": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "rejectedGroups": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "drawCalls": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "cpuVisibilityNs": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "cpuSubmissionNs": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "cpuFrameP50Ns": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "cpuFrameP95Ns": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "cpuFrameP99Ns": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "gpuFrameP50Ns": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "gpuFrameP95Ns": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "gpuFrameP99Ns": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "uploadedBytes": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "residentBytes": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "retainedBytes": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "movementHolds": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "presentEndpoint": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "physicalDisplayEndpoint": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    },
+    "visualEquivalence": {
+      "value": null,
+      "unavailableReason": "NOT RUN: installed capture prerequisites are not satisfied"
+    }
+  },
+  "binding": {
+    "availablePackage": "0.1.0-dev.47330351087.1",
+    "candidateEngine": null,
+    "candidateManifestSha256": null,
+    "candidateWyu": null,
+    "installerSha256": null,
+    "payloadManifestSha256": null,
+    "hardwareDriverSettings": null,
+    "canonicalGeometryMaterialDigest": null,
+    "authoritativeOccluderProof": null,
+    "displayMeasurementMethod": null
+  },
+  "requirements": {
+    "minimumOrbitTriangleReduction": 0.2,
+    "cpuP95RatioMaximum": 1.0,
+    "gpuP95RatioMaximum": 1.0,
+    "cpuP99RatioMaximum": 1.02,
+    "gpuP99RatioMaximum": 1.02,
+    "falseRejections": 0,
+    "additionalMovementHolds": 0,
+    "visualRegressions": 0
+  },
+  "stretch": {
+    "orbitTriangleReductionRange": [
+      0.4,
+      0.5
+    ],
+    "orbitGpuFrameImprovement": 0.1,
+    "bindingAcceptance": false
+  },
+  "protocol": {
+    "pairedRuns": 5,
+    "measuredFramesPerArm": 2000,
+    "warmupFramesPerArm": 256,
+    "comparisons": [
+      "A-B",
+      "A-C"
+    ],
+    "quantile": "empirical nearest rank",
+    "partitionBy": [
+      "fixture",
+      "seed",
+      "comparison",
+      "pair",
+      "arm"
+    ],
+    "poolAcrossPhases": false,
+    "poolAcrossSeeds": false,
+    "retain": "all warmups, raw frames, failures, exclusions and complete-pair denominators",
+    "cameraStatus": "deterministic requested fixture descriptors; runtime camera receipts still required",
+    "endpoints": "CPU observations, GPU timestamps, DXGI Present and physical display remain separate"
+  },
+  "blockers": [
+    {
+      "id": "r09",
+      "status": "CHANGES REQUIRED",
+      "reason": "Current full R09 matrix retains 134.6177 ms and 72.4709 ms against the unchanged 50 ms limit"
+    },
+    {
+      "id": "unculled-B",
+      "status": "BLOCKED",
+      "reason": "Pinned master package does not expose the new no-frustum reference API; unmerged engine work must be integrated and verified first"
+    },
+    {
+      "id": "opaque-proof",
+      "status": "BLOCKED",
+      "reason": "No authoritative current-world opaque-volume proof producer; requested horizon mode must fail open"
+    },
+    {
+      "id": "phase-capture",
+      "status": "BLOCKED",
+      "reason": "Existing held collector offers 400..1000 frames in three views; 2000-frame full-phase collector is not yet available"
+    },
+    {
+      "id": "metrics",
+      "status": "BLOCKED",
+      "reason": "Actual group/draw/triangle costs, GPU frame and physical display evidence require matching installed collectors"
+    },
+    {
+      "id": "candidate-binding",
+      "status": "BLOCKED",
+      "reason": "Freeze and verify the exact candidate package, installer, payload, hardware, driver, quality and fixtures after prerequisites pass"
+    }
+  ]
+}
