@@ -1,0 +1,49 @@
+{
+  "schema": "groundwork.native-recovery-tests.v1",
+  "sourceCommit": "c888cb524b6d5a586e6b2ae4edd5d7b78d8e243d",
+  "sourceBase": "0beac514c1705d344b9464252fe051eaba4c2a42",
+  "originalTrxSha256": "BF8728AEC3D2DCAB277C5C2E2AF4B5BE920737BBB5EDF4C8C05F018CE696B337",
+  "scope": "TARGETED_NATIVE_CORRECTNESS_NOT_PERFORMANCE",
+  "results": [
+    {
+      "test": "NvidiaMixedDirectSkyRetentionMatchesNativeObjectIdentityAcrossOwnerHandoffs (True)",
+      "outcome": "Passed"
+    },
+    {
+      "test": "WarpMixedDirectSkyRetentionMatchesNativeObjectIdentityAcrossOwnerHandoffs (False,True)",
+      "outcome": "Passed"
+    },
+    {
+      "test": "WarpVolumeReadbackCoversTransitionAndCavityAcrossRebase",
+      "outcome": "Passed"
+    },
+    {
+      "test": "WarpMixedDirectSkyRetentionMatchesNativeObjectIdentityAcrossOwnerHandoffs (False,False)",
+      "outcome": "Passed"
+    },
+    {
+      "test": "NvidiaMixedDirectSkyRetentionMatchesNativeObjectIdentityAcrossOwnerHandoffs (False)",
+      "outcome": "Passed"
+    },
+    {
+      "test": "WarpMixedDirectSkyRetentionMatchesNativeObjectIdentityAcrossOwnerHandoffs (True,False)",
+      "outcome": "Passed"
+    },
+    {
+      "test": "VolumePresentRetainsGenerationUntilFenceAndRejectsStaleView (True)",
+      "outcome": "Passed"
+    },
+    {
+      "test": "VolumePresentRetainsGenerationUntilFenceAndRejectsStaleView (False)",
+      "outcome": "Passed"
+    },
+    {
+      "test": "WarpEditedTerrainRebaseRetiresTheMatchingCollisionRevision",
+      "outcome": "Passed"
+    },
+    {
+      "test": "WarpMixedDirectSkyRetentionMatchesNativeObjectIdentityAcrossOwnerHandoffs (True,True)",
+      "outcome": "Passed"
+    }
+  ]
+}
