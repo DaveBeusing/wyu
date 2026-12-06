@@ -3,28 +3,28 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.47648816107.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.47662974611.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses the original successful master producer
-[47648816107, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/47648816107),
-source `60d6d12cb62238e1f0206bb72f9cef14e1a3d22f`. Its complete
-[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47648816107.1-immutable-complete)
+[47662974611, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/47662974611),
+source `4a67c89e886979e0ed44a0dcfbf32cfc3a812094`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47662974611.1-immutable-complete)
 was published on 6 December 2026 with fourteen assets. Manifest SHA-256:
-`F5332198B32D05B46DF23EF217F9B42D85B4576356770D8D7169884DBBC9D58B`;
-archive record: `E7C86452E1881A046DA653E91A9DDB0C7897D4B9B63079D81547549BCA2EC478`.
+`BB726729036D3C1E61D1D6DFC630B0A5EED93A8FC87041E349D7B55EFE89E8ED`;
+archive record: `47E8B434C6948A9277AD3F3969FC41B9C09EA7F0B7DB8B07F455C097493764DF`.
 The authenticated original artifact ZIP has SHA-256
-`CEF08935559A9115192C1179864DBD895187E00990FC0BFCF8D22971AFA476B1`.
+`298A0783B1BD6D1009CE1C1695FA72AD324E26ABEE0568C9C4C9E2AD3B9163CF`.
 
-Rebuild every consumer from source against this exact package. The imported material
-contract changes the `PbrMaterialDescriptor` constructor ABI; previously compiled
-consumer/source-overlay DLLs cannot be relabelled as this candidate. All fourteen direct
+Rebuild every consumer from source against this exact package. The new package includes per-frame orbital proof suppression and the native prop
+material contracts; previously compiled consumers or source-overlay DLLs cannot be
+relabelled as this candidate. All fourteen direct
 references and six portable/win-x64 locks are updated; their thirty-one Groundwork content
 hashes match the original package bytes. External dependency versions and hashes, source
 mapping, signature checks and the installer runtime `10.0.14` remain unchanged.
 Fresh locked restores, Release builds, the production CPU geometry/admission probe,
-headless/fault smokes and 24 gameplay plus five preview cases passed locally using SDK
-`10.0.404`. These are package-integration checks, not a new installed reference campaign.
+headless/fault smokes and 24 gameplay plus five preview checks passed with SDK
+`10.0.404`. The production probe includes 584 charged-lease/current-world admission checks. These are package-integration checks, not a new installed reference campaign.
 Reuse the accepted B availability from WYU #141 and prior installer evidence at their
 original identities. R09 and installed C qualification remain open; this pin neither
 repeats those campaigns nor activates a new default.
@@ -92,13 +92,13 @@ gate from the WYU repository root.
 ```powershell
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('wyu-archive-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $archive | Out-Null
-gh release download archive-groundwork-0.1.0-dev.47648816107.1-immutable-complete `
+gh release download archive-groundwork-0.1.0-dev.47662974611.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
 ./eng/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
-  -ExpectedManifestSha256 F5332198B32D05B46DF23EF217F9B42D85B4576356770D8D7169884DBBC9D58B `
-  -ExpectedSourceCommit 60d6d12cb62238e1f0206bb72f9cef14e1a3d22f `
-  -ExpectedVersion 0.1.0-dev.47648816107.1
+  -ExpectedManifestSha256 BB726729036D3C1E61D1D6DFC630B0A5EED93A8FC87041E349D7B55EFE89E8ED `
+  -ExpectedSourceCommit 4a67c89e886979e0ed44a0dcfbf32cfc3a812094 `
+  -ExpectedVersion 0.1.0-dev.47662974611.1
 ```
 
 The gate checks package provenance, stages a temporary external NuGet feed,

@@ -110,9 +110,9 @@ frame time) are separate, nonbinding goals.
    72.4709 ms exceed the unchanged 50 ms limit. No full installed Orbit
    campaign is permitted before this dependency passes.
 2. PASSED in this integration: Groundwork #287 supplies the no-frustum API; the new immutable master package and exact portable/installer locks enable B. Package provenance is recorded in [handover](../../../eng/README.md). Installed evidence is still unavailable.
-3. Supply a trusted current-world opaque-volume proof producer. Geometry
-   closure or nominal radius alone cannot certify a destructible world;
-   stale/edit/cave/tunnel/missing coverage must fail open.
+3. Qualify the live current-world opaque-volume producer described below against
+   native and installed captures. Geometry closure or nominal radius alone cannot
+   certify a destructible world; stale/edit/cave/tunnel/missing coverage must fail open.
 4. Implement and review the missing installed capture adapters. The existing
    held-frame collector supports only 400â€“1000 frames in three views; it cannot
    satisfy these 2,000-frame phase requirements. Obtain actual group/draw/
@@ -133,9 +133,9 @@ See [capture-contract.md](capture-contract.md). Run ./eng/Test-FixedOrbitCapture
 The existing R09 receipt labels every non-horizon selection grouped and cannot certify B. Its protected implementation is unchanged. Future capture adapters must record actual frustum/horizon admission rather than infer identity from that receipt.
 
 
-## Recovery integration candidate · 6 December 2026
+## Historical recovery integration candidate · 6 December 2026
 
-B package/installer availability remains accepted under #141; it is not repeated. The unchanged current pin is diagnostic successor `0.1.0-dev.47532206000.1`, engine `5e33e9f19b6ef69985da920093fe23ffd58941d7`, manifest `DA8B8FA7BC7A204418C31A119A193FD56A62405327DE19E56525A18705E1D77F`, consumed at master `a3000b061dacfb2730f7e9f727412a923880f3e6`. The existing installed report retains installer/payload provenance; no new installed candidate is claimed here.
+B package/installer availability remains accepted under #141; it is not repeated. At that checkpoint the pin was diagnostic successor `0.1.0-dev.47532206000.1`, engine `5e33e9f19b6ef69985da920093fe23ffd58941d7`, manifest `DA8B8FA7BC7A204418C31A119A193FD56A62405327DE19E56525A18705E1D77F`, consumed at master `a3000b061dacfb2730f7e9f727412a923880f3e6`. The existing installed report retains installer/payload provenance; no new installed candidate is claimed here.
 
 The optional detailed R09 consumer requires `WYU_R09_PREPARATION_TRACE=1` and existing `WYU_R09_UPLOAD_LATENCY_TRACE=1`. It emits a separate `PREPARATION v2` record while preserving `UPLOADTRACE v1`, original observed-ready timing and both 50-ms endpoints. A pinned engine without `TryReadPreparation` explicitly rejects the new opt-in. The ordinary route and package locks are unchanged. Decode a future detailed log with `eng/Read-R09PreparationLatency.ps1 -LogPath <log> -OutputPath <new.csv>`; offline cases run through `eng/Test-R09PreparationLatency.ps1`.
 
@@ -147,3 +147,46 @@ The paired engine candidate adds a conservative solid-density certificate obtain
 The [6December raw evidence and provenance](../r09-preparation-2026-12-06/analysis.json) records12 credited source-build flights,36 detailed rows,144 unchanged numeric checks without violations and equal2,304 brick/288 mesh pairs including warmups. Original elapsed max9.1193ms; native prepare max3.5921ms including warmups (measured N5 max2.2482ms). Ten targeted WARP/NVIDIA lifetime/retention/edit/rebase cases passed. Two failed collector attempts remain uncredited, including one actual native flight and one prelaunch failure. The known134.6177/72.4709ms episodes did not recur; no historical cause or runtime performance correction is established. All original50-ms gates remain.
 
 Runtime engine `c888cb524b6d5a586e6b2ae4edd5d7b78d8e243d` plus WYU `68375fe344a1b5276a7465d189f2145bac76c523` is explicitly a source-overlay payload, with exact DLL/source/collector hashes in the archive. It is not a verified successor package or installed reference; no installer lifecycle was repeated. Solid-density proof is implemented in the paired engine PR, but live C opacity/admission and full-phase CPU/GPU/display/visual collectors remain open. #226 stays NO-GO.
+
+
+## Live current-world admission candidate · 6 December 2026
+
+The current source candidate pins all eleven original packages from successful master
+producer [47662974611.1](https://github.com/DaveBeusing/Groundwork/actions/runs/47662974611),
+engine `4a67c89e886979e0ed44a0dcfbf32cfc3a812094`, exact version
+`0.1.0-dev.47662974611.1`. The [immutable complete archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47662974611.1-immutable-complete)
+has fourteen independently verified assets. Manifest SHA256
+`BB726729036D3C1E61D1D6DFC630B0A5EED93A8FC87041E349D7B55EFE89E8ED`;
+archive record `47E8B434C6948A9277AD3F3969FC41B9C09EA7F0B7DB8B07F455C097493764DF`.
+See [build provenance](../../build-bootstrap.md). Reuse accepted B availability from
+#141 at its original identity; no installer lifecycle or installed campaign is repeated.
+
+Explicit `WYU_ORBIT_MESHES=horizon` now obtains its solid-core certificate from the
+already charged committed terrain lease before the near owner settles. Admission
+binds the full committed source publication and descriptor, the destination far
+renderer epoch, complete immutable globe geometry, and the actual opaque vertex/PBR
+terrain factory. The geometric inner radius is clamped by the certified current-world
+solid core. Unknown or destroyed cores, stale publications/epochs, unknown appearance,
+foreign geometry and missing coverage fail open. No terrain sampling, collision,
+fixed resolution or default selection changes. The B path remains unculled.
+
+Every far-frame submit, including held/readback paths, rechecks current committed
+source identity. Failed authority only suppresses horizon rejection for that frame;
+it neither recreates resources nor introduces a movement hold. Suppression transitions
+invalidate retained atlas color in the engine. A return prebuild's mutable view is
+not confused with the committed source publication or the active far renderer epoch.
+
+The actual client and production probe build against the verified package. Twelve
+geometry/material/mode combinations and 584 actual lease/proof/admission/frame/mesh
+checks passed, covering V1/V2/V3, caves, destructive removal, destroyed core, refill,
+unknown sources, stale identity and epochs, coverage and unchanged mesh identities.
+Portable camera-cut/rebase ray oracles and partition/fallback controls also passed.
+These checks do not substitute for installed visual or timing acceptance.
+
+`orbit-horizon-host-eligibility` is explicitly a pre-submit host estimate and emits
+`nativeRecordAvailable=false`. Legacy `horizon` receipts retain their static region
+capability meaning. A native sequence-bound record of effective admission and actual
+rejected groups is still required, together with full-phase CPU/GPU/residency/display
+collectors and the complete installed paired matrix. No installed C qualification
+or default activation is claimed. Historical R09 failures remain unresolved and
+**#226 runtime remains NO-GO**.

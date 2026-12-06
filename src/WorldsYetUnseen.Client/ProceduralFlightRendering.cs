@@ -63,6 +63,48 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal OrbitTerrainMaterials? OrbitMaterials { private get; set; }
 
     internal bool BuildsOrbitalMaterials => OrbitMaterials is not null;
+    internal ProceduralGlobe.Geometry? OrbitalGeometry { get; private set; }
+    private PlanetDescriptor? _orbitalDescriptor;
+    private Func<VolumePublicationInfo?>? _readOrbitalSource;
+    private ulong _orbitalEpoch;
+    // Host eligibility before enqueue only. This is not a native recording, rejection-count,
+    // GPU or display observation and cannot qualify an installed C capture.
+    internal bool LastOrbitalHorizonHostEligible { get; private set; }
+
+    // This profile follows the exact factory branch below. Independent copy-pressure
+    // diagnostics and mismatched material hosts are deliberately not admitted.
+    internal OrbitalTerrainProfile OrbitalProfile(ProceduralGlobe.Geometry globe) =>
+        TexturePressure is not null ? OrbitalTerrainProfile.Unknown :
+        globe.Textured ? OrbitMaterials is not null ? OrbitalTerrainProfile.OpaquePbrTerrain : OrbitalTerrainProfile.Unknown :
+        OrbitalTerrainProfile.OpaqueVertexTerrain;
+
+    internal RenderFrame GuardOrbitalFrame(D3D12Renderer renderer, RenderFrame frame)
+    {
+        LastOrbitalHorizonHostEligible = false;
+        if (!ReferenceEquals(renderer, Current) || OrbitalGeometry is not { } globe)
+            return OrbitalOccluderAdmission.Suppress(frame);
+        // A/B and ordinary grouping retain their exact scene and avoid world reads,
+        // proof work and changed record/cache keys on the original submission path.
+        if (globe.Mode != ProceduralGlobe.MeshMode.Horizon) return frame;
+        if (_orbitalDescriptor is not { } descriptor || globe.Grouped is not { UsesOrbitalHorizon: true } ||
+            globe.HorizonAdmission != OrbitalOccluderReason.Eligible)
+            return OrbitalOccluderAdmission.Suppress(frame);
+        frame = globe.Admission.Guard(frame, descriptor, _readOrbitalSource?.Invoke(), _orbitalEpoch, OrbitalProfile(globe));
+        var extent = renderer.Read();
+        LastOrbitalHorizonHostEligible = frame.Scene is { SuppressOrbitalHorizon: false } scene && extent.AppliedHeight > 0 &&
+            OrbitalHorizon.TryCreateForScene(scene, (float)extent.AppliedWidth / extent.AppliedHeight,
+                globe.HorizonInnerRadius, globe.HorizonOuterRadius, out _);
+        return frame;
+    }
+
+    internal void ClearOrbitalAdmission()
+    {
+        OrbitalGeometry = null;
+        _orbitalDescriptor = null;
+        _readOrbitalSource = null;
+        _orbitalEpoch = 0;
+        LastOrbitalHorizonHostEligible = false;
+    }
 
     internal bool MaterialsResident(D3D12Renderer renderer, VolumeViewIdentity? nearView) =>
         ReferenceEquals(renderer, Current) && OrbitMaterials is { } materials &&
@@ -161,14 +203,25 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         return true;
     }
 
-    internal Task FarAsync(ProceduralGlobe.Geometry globe, Guid world, VolumePublicationInfo near, CancellationToken token) =>
+    internal Task FarAsync(ProceduralGlobe.Geometry globe, PlanetDescriptor descriptor, VolumePublicationInfo near,
+        OrbitalOccluderAdmission admission, Func<VolumePublicationInfo?> readCurrentSource, CancellationToken token) =>
         StartAsync(owner =>
         {
+            var world = descriptor.WorldId;
+            _orbitalEpoch = checked(near.View.RendererEpoch + 1);
+            _orbitalDescriptor = descriptor;
+            _readOrbitalSource = readCurrentSource;
+            // Validate again after near Stop, at the exact far factory cut. Reuse tile
+            // objects; canonical sampling, texture generation and mesh ordering are unchanged.
+            globe = ProceduralGlobe.BindOccluder(globe, admission, descriptor, readCurrentSource(), _orbitalEpoch, OrbitalProfile(globe));
+            OrbitalGeometry = globe;
             if (SkyMeasurements.Enabled)
                 SkyMeasurements.Write(new { kind = "orbit-mesh-mode", mode = globe.Mode.ToString(),
                     groups = globe.Grouped?.Instances.Length ?? 2,
                     frustum = globe.Grouped?.UsesFrustumCulling ?? true,
+                    // Legacy horizon denotes immutable region capability, not a native per-frame observation.
                     horizon = globe.Grouped?.UsesOrbitalHorizon ?? false, textured = globe.Textured,
+                    sourceEpoch = near.View.RendererEpoch, sourceGeneration = near.Generation,
                     horizonAdmission = globe.HorizonAdmission.ToString(),
                     terrainRevision = near.TerrainRevision, rendererEpoch = checked(near.View.RendererEpoch + 1) });
 
@@ -305,6 +358,11 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         _materialCut = null;
         _materialRequestsPending = false;
         _orbitalMaterialCut = false;
+        OrbitalGeometry = null;
+        _orbitalDescriptor = null;
+        _readOrbitalSource = null;
+        _orbitalEpoch = 0;
+        LastOrbitalHorizonHostEligible = false;
         if (qualifyHandoff && renderer is not null)
             DesktopSmoke.VerifyAdapterSettlement(renderer, requireDebugLayer: !measure, requireNvidia: !warp,
                 useWarp: warp, retentionPhase: D3D12RetentionPhase.ActiveSessionHandoff,
@@ -325,13 +383,40 @@ internal static class ProceduralGlobe
     internal static void Prepare() => _ = Plan.Value;
 
     internal enum MeshMode { Baseline, Grouped, Horizon, GroupedUnculled }
-    private static readonly Lazy<bool> ClosedTopology = new(() => HasClosedTopology(Plan.Value));
 
     internal sealed record Geometry(Lazy<RenderMeshPair> Legacy, bool Textured, RenderMeshRegion? Grouped, MeshMode Mode)
     {
         // Only the legacy path and existing CPU readback oracle need the two-half representation.
         internal RenderMeshPair Meshes => Legacy.Value;
+        internal PlanetDescriptor? Descriptor { get; init; }
         internal OrbitalOccluderReason HorizonAdmission { get; init; } = OrbitalOccluderReason.NotRequested;
+        internal OrbitalOccluderAdmission Admission { get; init; }
+        internal double HorizonInnerRadius { get; init; }
+        internal double HorizonOuterRadius { get; init; }
+    }
+
+    internal static Geometry BindOccluder(Geometry geometry, OrbitalOccluderAdmission admission, PlanetDescriptor descriptor,
+        VolumePublicationInfo? current, ulong destinationEpoch, OrbitalTerrainProfile profile)
+    {
+        if (geometry.Mode != MeshMode.Horizon) return geometry;
+        var reason = geometry.Descriptor == descriptor ? admission.Evaluate(descriptor, current, destinationEpoch, profile) :
+            OrbitalOccluderReason.IdentityMismatch;
+        var region = geometry.Grouped;
+        var inner = 0d;
+        var outer = 0d;
+        if (region is not { Instances.Length: 97 }) reason = OrbitalOccluderReason.IncompleteGeometry;
+        if (reason == OrbitalOccluderReason.Eligible)
+        {
+            var tiles = region!.Instances[..^1];
+            // Sample positions and Frame's camera are planet-centred metres;
+            // neither chart coordinates nor lattice-cell units enter this region.
+            region = RenderMeshRegion.CreateFixedOrbital(tiles, region.Instances[^1], true, true, admission.RadiusMeters);
+            if (!region.UsesOrbitalHorizon || !OrbitalHorizon.TryGetClosedShellRadiusBounds(tiles, Vector3.Zero, out inner, out outer))
+                reason = OrbitalOccluderReason.IncompleteGeometry;
+            inner = Math.Min(inner, admission.RadiusMeters);
+        }
+        return geometry with { Grouped = region, HorizonAdmission = reason, Admission = admission,
+            HorizonInnerRadius = inner, HorizonOuterRadius = outer };
     }
 
     internal static MeshMode ReadMode() =>
@@ -345,12 +430,12 @@ internal static class ProceduralGlobe
         };
 
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline, OrbitalOccluderAdmission admission = default) =>
-        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode, admission);
+        bool textured = false, MeshMode mode = MeshMode.Baseline) =>
+        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
 
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
         Func<LatticeCoordinate, ushort> material, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline, OrbitalOccluderAdmission admission = default)
+        bool textured = false, MeshMode mode = MeshMode.Baseline)
     {
         var plan = Plan.Value;
         var samples = new GlobeSample[plan.Directions.Length];
@@ -370,38 +455,15 @@ internal static class ProceduralGlobe
         if (mode == MeshMode.Baseline)
         {
             var pair = BuildLegacy(plan, samples, pad, textured, out var mapped);
-            return new(new Lazy<RenderMeshPair>(() => pair), mapped, null, mode);
+            return new(new Lazy<RenderMeshPair>(() => pair), mapped, null, mode) { Descriptor = descriptor };
         }
 
-        // This geometry is sampled from the base field; it does not incorporate the live edit overlay.
-        // A closed immutable mesh is necessary but cannot prove a destructive world's opacity.
-        var reason = mode == MeshMode.Horizon
-            ? admission.Evaluate(descriptor.WorldId, descriptor.PlanetId) : OrbitalOccluderReason.NotRequested;
-        if (reason == OrbitalOccluderReason.Eligible && (!ClosedTopology.Value || !HasPositiveRadius(plan, samples)))
-            reason = OrbitalOccluderReason.IncompleteGeometry;
-        var enableHorizon = reason == OrbitalOccluderReason.Eligible;
-        var region = BuildGrouped(plan, samples, pad, textured, enableHorizon,
+        // A base proxy is not a current-world proof. Horizon is bound later using a charged committed lease.
+        var reason = mode == MeshMode.Horizon ? OrbitalOccluderReason.NoAuthoritativeProof : OrbitalOccluderReason.NotRequested;
+        var region = BuildGrouped(plan, samples, pad, textured, enableHorizon: false,
             enableFrustum: mode != MeshMode.GroupedUnculled, token);
-        // Engine closure admission may conservatively deny even an otherwise eligible fixture.
-        if (enableHorizon && !region.UsesOrbitalHorizon) reason = OrbitalOccluderReason.IncompleteGeometry;
-        if (mode == MeshMode.Horizon)
-            Console.WriteLine($"ORBIT HORIZON admission={reason}; enabled={(region.UsesOrbitalHorizon ? 1 : 0)}");
         return new(new Lazy<RenderMeshPair>(() => BuildLegacy(plan, samples, pad, textured, out _)),
-            textured, region, mode) { HorizonAdmission = reason };
-    }
-
-    private static bool HasPositiveRadius(SamplingPlan plan, ReadOnlySpan<GlobeSample> samples)
-    {
-        for (var index = 0; index < samples.Length; index++)
-        {
-            var direction = plan.Directions[index];
-            var position = samples[index].Position;
-            var distance = direction.X * position.X + direction.Y * position.Y + direction.Z * position.Z;
-            if (!double.IsFinite(distance) || distance <= 0)
-                return false;
-        }
-
-        return true;
+            textured, region, mode) { Descriptor = descriptor, HorizonAdmission = reason };
     }
 
     private static RenderMeshPair BuildLegacy(SamplingPlan plan, GlobeSample[] samples, PlanetVector pad, bool textured,
@@ -479,28 +541,6 @@ internal static class ProceduralGlobe
 
             return new RenderMeshInstance(mesh, Vector3.Zero);
         }
-    }
-
-    private static bool HasClosedTopology(SamplingPlan plan)
-    {
-        var edges = new HashSet<(int From, int To)>();
-        return AddHalf(plan.First) && AddHalf(plan.Second) && edges.Count == 0;
-
-        bool AddHalf(HalfPlan half)
-        {
-            for (var index = 0; index < half.Indices.Length; index += 3)
-            {
-                var a = half.SampleIndices[half.Indices[index]];
-                var b = half.SampleIndices[half.Indices[index + 1]];
-                var c = half.SampleIndices[half.Indices[index + 2]];
-                if (a == b || b == c || c == a || !AddEdge(a, b) || !AddEdge(b, c) || !AddEdge(c, a))
-                    return false;
-            }
-
-            return true;
-        }
-
-        bool AddEdge(int from, int to) => edges.Remove((to, from)) || edges.Add((from, to));
     }
 
     internal static GlobeSample Sample(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,

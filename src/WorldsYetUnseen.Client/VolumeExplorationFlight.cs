@@ -19,6 +19,17 @@ internal sealed partial class VolumeExploration
     private const double GearRadius = 0.4;
     private const double GearHeight = 1.25;
     private static readonly VolumeQueryLimits FlightQueries = new(8_000_000, 128);
+    private ProceduralRenderHost? _flightRenderHost;
+
+    private VolumePublicationInfo? ReadCurrentOrbitalSource() =>
+        _ports.Committed.Read().Root is VolumeWorldRoot root ? root.Terrain : null;
+
+    // World publications and submissions are sequenced by this single-writer host.
+    // The guard binds this frame to the immutable committed cut; render owners never
+    // read or mutate world authority. Unsupported/out-of-flight calls only disable horizon.
+    private RenderSubmissionResult SubmitOrbitalFrame(D3D12Renderer renderer, RenderFrame frame) =>
+        renderer.TrySubmit(_flightRenderHost?.GuardOrbitalFrame(renderer, frame) ?? OrbitalOccluderAdmission.Suppress(frame));
+
     private double FlightBoundary => Descriptor.RadiusMeters + FlightOuterHeight;
 
     private async Task<(PlanetWalkState Player, bool Quit)> FlyAsync(VolumeStreamingCoordinator terrain,
@@ -102,6 +113,7 @@ internal sealed partial class VolumeExploration
         var previousPhase = flight.Phase;
         using var returnCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         FlightReturnTerrain? returnTerrain = null;
+        _flightRenderHost = renderHost;
         try
         {
             while (flight.Phase != ProceduralFlightPhase.Landed)
@@ -223,11 +235,22 @@ internal sealed partial class VolumeExploration
                         if (warpReadback is { MarkerOnly: false })
                             await CaptureHandoffAsync(warpReadback, "near-before-ascent", renderHost.Active, terrain, player,
                                 flight, digest, pad, null, token).ConfigureAwait(false);
+                        var farPredecessor = _published;
+                        var admission = default(OrbitalOccluderAdmission);
+                        if (globeMode == ProceduralGlobe.MeshMode.Horizon)
+                        {
+                            // Explicit proof work stays outside the protected worker and uses the
+                            // already-accounted reader. Drop it before the unchanged zero-reader cut.
+                            using var source = terrain.TryRead();
+                            if (source is not null)
+                                admission = OrbitalOccluderAdmission.FromCommitted(source, Descriptor, farPredecessor,
+                                    checked(farPredecessor.View.RendererEpoch + 1), renderHost.OrbitalProfile(globe));
+                        }
                         await renderHost.StopAsync(qualifyHandoff: scripted).ConfigureAwait(false);
                         if (terrain.Statistics is not { MovementHeld: true, Readers: 0 })
                             throw new InvalidOperationException("The near renderer retained collision readers during the far handoff.");
-                        var farPredecessor = _published;
-                        await renderHost.FarAsync(globe, terrain.WorldIdentity, farPredecessor, token).ConfigureAwait(false);
+                        await renderHost.FarAsync(globe, Descriptor, farPredecessor, admission, ReadCurrentOrbitalSource, token).ConfigureAwait(false);
+                        globe = renderHost.OrbitalGeometry ?? throw new InvalidOperationException("Far geometry was not bound.");
                         // Return prebuild can advance terrain.View while this far owner stays active.
                         orbitalEpoch = checked(farPredecessor.View.RendererEpoch + 1);
                         texturedOrbit = globe.Textured;
@@ -309,8 +332,9 @@ internal sealed partial class VolumeExploration
                         far ? orbitCamera : nearCamera, far ? orbit.Scene : null, far, scripted);
                 var routeSubmit = route is null ? 0 : Stopwatch.GetTimestamp();
                 RequireFrame(far
-                    ? renderer.TrySubmit(SkyMeasurements.Submit(orbit))
+                    ? SubmitOrbitalFrame(renderer, SkyMeasurements.Submit(orbit))
                     : renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(nearCamera)));
+                var orbitalHorizonHostEligible = far && renderHost.LastOrbitalHorizonHostEligible;
                 if (scripted || flight.Phase == ProceduralFlightPhase.Landed)
                     await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token,
                         pauseWhileMinimized: true).ConfigureAwait(false);
@@ -318,7 +342,7 @@ internal sealed partial class VolumeExploration
                 if (far && MeasureR09 && !orbitMeshReceipt && globeMode != ProceduralGlobe.MeshMode.Baseline)
                 {
                     var presented = renderer.Read().LastPresentedSequence;
-                    var geometry = await globeTask.ConfigureAwait(false);
+                    var geometry = renderHost.OrbitalGeometry ?? throw new InvalidOperationException("No bound far geometry.");
                     if (presented != sequence || geometry.Grouped is not { } orbitRegion)
                         throw new InvalidOperationException("R09 did not observe the exact requested grouped orbital frame.");
                     var mode = globeMode == ProceduralGlobe.MeshMode.Horizon ? "horizon" : "grouped";
@@ -326,6 +350,15 @@ internal sealed partial class VolumeExploration
                         $"R09 ORBIT MESH receipt mode={mode} groups={orbitRegion.Instances.Length} horizon={(orbitRegion.UsesOrbitalHorizon ? 1 : 0)} textured={(geometry.Textured ? 1 : 0)} sequence={presented} epoch={orbitalEpoch}"));
                     orbitMeshReceipt = true;
                 }
+                // Legacy R09/route/hold horizon fields retain region-capability semantics.
+                // The separate host decision cannot certify C: a native, sequence-bound record
+                // of suppression/camera admission and actual rejected groups is still missing.
+                if (far && globeMode == ProceduralGlobe.MeshMode.Horizon && SkyMeasurements.Enabled)
+                    SkyMeasurements.Write(new { kind = "orbit-horizon-host-eligibility", sequence,
+                        hostEligible = orbitalHorizonHostEligible,
+                        regionHorizonCapable = renderHost.OrbitalGeometry?.Grouped?.UsesOrbitalHorizon ?? false,
+                        nativeRecordAvailable = false,
+                        source = renderHost.OrbitalGeometry?.Admission.Source, destinationEpoch = orbitalEpoch });
                 var orbitReceipt = orbitSubmit != 0 ? Stopwatch.GetTimestamp() : 0;
                 if (route is not null)
                 {
@@ -339,7 +372,7 @@ internal sealed partial class VolumeExploration
                     if (!texturedOrbit)
                         throw new InvalidOperationException("Orbit Combined pressure requires a textured orbit frame.");
                     await PrepareOrbitPressureMaterialsAsync(renderer, null,
-                        next => renderer.TrySubmit(orbit with { Sequence = next }), token).ConfigureAwait(false);
+                        next => SubmitOrbitalFrame(renderer, orbit with { Sequence = next }), token).ConfigureAwait(false);
                     orbitPressurePrepared = true;
                 }
                 if (SkyMeasurements.Enabled && far && !orbitSkyChecked && flight.Phase == ProceduralFlightPhase.Orbit)
@@ -385,7 +418,7 @@ internal sealed partial class VolumeExploration
                     var checkTextures = renderHost.BuildsOrbitalMaterials && renderHost.TerrainTexturesEnabled;
                     await CaptureHeldOrbitAsync(heldRoute, heldFrames, heldSite, flight, renderer, epoch,
                         far ? orbitalGroups : 0, far && orbitalHorizon, far && texturedOrbit, renderHost, far ? null : terrain, nearView, checkTextures,
-                        far ? next => renderer.TrySubmit(heldFrame with { Sequence = next })
+                        far ? next => SubmitOrbitalFrame(renderer, heldFrame with { Sequence = next })
                             : next => renderer.TrySubmitVolumeCamera(generation, next, heldCamera), token).ConfigureAwait(false);
                     nextHeldView++;
                 }
@@ -404,6 +437,8 @@ internal sealed partial class VolumeExploration
         }
         finally
         {
+            _flightRenderHost = null;
+            renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {
                 await returnCancellation.CancelAsync().ConfigureAwait(false);
@@ -592,7 +627,7 @@ internal sealed partial class VolumeExploration
             }
             var frame = readback.MarkerOnly ? ProceduralGlobe.Frame(sequence, camera) :
                 GlobeFrame(sequence, camera, flight.State.Position, player.Heading, tick, 0);
-            RequireFrame(renderer.TrySubmit(frame));
+            RequireFrame(SubmitOrbitalFrame(renderer, frame));
             await readback.CompleteAsync(renderer, terrain, _published,
                 new(Descriptor.Seed, flight.Tick, tick, 0, digest, pad, null, frame.Scene!.Value, false, readback.MarkerOnly), globe, token)
                 .ConfigureAwait(false);
@@ -913,7 +948,7 @@ internal sealed partial class VolumeExploration
         {
             var sequence = ++_sequence;
             var sample = views[index];
-            RequireFrame(far ? renderer.TrySubmit(new RenderFrame(sequence, sample.ClearColor) { Sky = sample.Sky }) :
+            RequireFrame(far ? SubmitOrbitalFrame(renderer, new RenderFrame(sequence, sample.ClearColor) { Sky = sample.Sky }) :
                 renderer.TrySubmitVolumeCamera(_published.Generation, sequence, sample));
             await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token).ConfigureAwait(false);
             await Task.Delay(100, token).ConfigureAwait(false);
