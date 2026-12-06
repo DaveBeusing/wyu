@@ -12,6 +12,7 @@ param(
     [ValidateSet('far-horizon','orbit-combined')][string]$PressureComposition = 'far-horizon',
     [switch]$IndependentTextureCopy,
     [switch]$UploadLatencyTrace,
+    [switch]$PreparationTrace,
     [switch]$DiagnosticR09Installer,
     [switch]$RequireEarlyColdFallback,
     [switch]$RequireRecoveryColdFallback,
@@ -22,6 +23,9 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $r09UploadTraceDecoderPath = Join-Path $PSScriptRoot 'Read-R09UploadLatency.ps1'
 $r09UploadTraceDecoderSha256 = $null
+$r09PreparationTraceDecoderPath = Join-Path $PSScriptRoot 'Read-R09PreparationLatency.ps1'
+$r09PreparationTraceDecoderSha256 = $null
+if ($PreparationTrace -and !$UploadLatencyTrace) { throw 'Detailed preparation requires upload latency tracing.' }
 if ($IndependentTextureCopy -and !$TwilightPressure) { throw 'Independent texture copy pressure requires Twilight pressure.' }
 if ($PressureComposition -ceq 'orbit-combined' -and (!$TwilightPressure -or !$IndependentTextureCopy)) {
     throw 'Orbit Combined requires both Twilight pressure and an independent native copy.'
@@ -76,7 +80,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
     $start.RedirectStandardError = $true
     foreach ($argument in '--volume-flight-smoke','flight',$Slot,$Adapter) { $start.ArgumentList.Add($argument) }
     foreach ($name in 'WYU_R09_RECOVERY_AT_HANDOFF','WYU_R09_TEST_FORCE_PREFETCH_MISS','WYU_R09_TEST_FORCE_RECOVERY_COLD',
-        'WYU_R09_TEST_FORCE_RECOVERY_MESH_REBUILD','WYU_R09_DENSITY_INTERVAL_MODE','WYU_R09_UPLOAD_LATENCY_TRACE',
+        'WYU_R09_TEST_FORCE_RECOVERY_MESH_REBUILD','WYU_R09_DENSITY_INTERVAL_MODE','WYU_R09_UPLOAD_LATENCY_TRACE','WYU_R09_PREPARATION_TRACE',
         'WYU_R09_TWILIGHT_PRESSURE','WYU_R09_INDEPENDENT_TEXTURE_COPY','WYU_PACKAGE_G_MEASURE','WYU_SKY_MEASURE_SMOKE','WYU_SKY_MEASURE_PHASES',
         'WYU_SKY_DIAGNOSTICS','WYU_ORBIT_DEMO_SMOKE','WYU_ORBIT_PBR','WYU_ORBIT_BOULDER','WYU_ORBIT_PBR_MEASURE','WYU_DAWN_SMOKE',
         'WYU_ORBIT_MESHES','WYU_ORBIT_ROUTE_MEASURE','WYU_ORBIT_ROUTE_HOLD_FRAMES',
@@ -92,6 +96,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
     }
     $start.Environment['WYU_R09_LATENCY'] = '1'
     if ($UploadLatencyTrace) { $start.Environment['WYU_R09_UPLOAD_LATENCY_TRACE'] = '1' }
+    if ($PreparationTrace) { $start.Environment['WYU_R09_PREPARATION_TRACE'] = '1' }
     $start.Environment['WYU_R09_DENSITY_INTERVAL_MODE'] = $DensityIntervalMode
     $start.Environment['WYU_ORBIT_MESHES'] = $OrbitMeshes.ToLowerInvariant()
     if ($TwilightPressure) {
@@ -447,7 +452,10 @@ function Read-R09ComparisonEvidence([string[]]$Lines, [string]$ExpectedDensityMo
     [pscustomobject]@{ Classification=$classification.Values; Retention=$retention.ToArray() }
 }
 
-function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]$RequireUploadTrace=$false) {
+function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]$RequireUploadTrace=$false,
+    [bool]$RequirePreparationTrace=$false) {
+    if ($RequirePreparationTrace -and !$RequireUploadTrace) { throw 'Detailed preparation requires original upload traces.' }
+    $preparationTraceRows = @()
     $uploadTraceRows = @()
     if ($RequireUploadTrace) {
         # Load the actual bounded decoder's function definitions, never its CLI.
@@ -479,6 +487,39 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]
         # accepting this one additional record family in the legacy parser.
         $uploadTraceRows = @(Read-R09UploadLatency $Lines)
         foreach ($record in $uploadTraceRows) {
+            $record | Add-Member -NotePropertyName Cohort -NotePropertyValue $Mode
+            $record | Add-Member -NotePropertyName Run -NotePropertyValue $Sample
+            $record | Add-Member -NotePropertyName Warmup -NotePropertyValue ($Sample -eq 0)
+        }
+    }
+    if ($RequirePreparationTrace) {
+        $helper = Get-Item -LiteralPath $r09PreparationTraceDecoderPath
+        if ($helper.PSIsContainer -or ($helper.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $helper.Length -gt 1048576) {
+            throw 'Invalid preparation trace decoder source.'
+        }
+        $helperStream = [IO.File]::Open($helper.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+        try {
+            if ($helperStream.Length -gt 1048576) { throw 'Preparation trace decoder source exceeds limit.' }
+            $helperBytes = [byte[]]::new([int]$helperStream.Length)
+            $helperStream.ReadExactly($helperBytes, 0, $helperBytes.Length)
+        } finally { $helperStream.Dispose() }
+        $helperDigest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($helperBytes))
+        if ($r09PreparationTraceDecoderSha256 -isnot [string] -or $r09PreparationTraceDecoderSha256 -cnotmatch '^[A-Fa-f0-9]{64}$' -or
+            $helperDigest -ine $r09PreparationTraceDecoderSha256) { throw 'Preparation trace decoder source digest mismatch.' }
+        $helperText = [Text.UTF8Encoding]::new($false,$true).GetString($helperBytes)
+        $helperTokens=$null; $helperErrors=$null
+        $helperAst = [Management.Automation.Language.Parser]::ParseInput($helperText, [ref]$helperTokens, [ref]$helperErrors)
+        if ($helperErrors.Count) { throw 'Invalid preparation trace decoder syntax.' }
+        $definitions = @($helperAst.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] })
+        if (($definitions.Name | Sort-Object) -join ',' -cne 'Import-R09OriginalReader,Read-R09PreparationLatency') {
+            throw 'Unexpected preparation trace decoder definitions.'
+        }
+        # Original functions above are already bound to the exact pinned v1 bytes.
+        # Never invoke the detail helper's disk-reading import or either decoder CLI.
+        $definition = @($definitions | Where-Object Name -CEQ 'Read-R09PreparationLatency')[0]
+        . ([scriptblock]::Create($definition.Extent.Text))
+        $preparationTraceRows = @(Read-R09PreparationLatency $Lines)
+        foreach ($record in $preparationTraceRows) {
             $record | Add-Member -NotePropertyName Cohort -NotePropertyValue $Mode
             $record | Add-Member -NotePropertyName Run -NotePropertyValue $Sample
             $record | Add-Member -NotePropertyName Warmup -NotePropertyValue ($Sample -eq 0)
@@ -521,6 +562,7 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]
     $frequency = 0L
     foreach ($line in $Lines) {
         if ($RequireUploadTrace -and $line -cmatch '^WYU R09 UPLOADTRACE v1 \{.*\}$') { continue }
+        if ($RequirePreparationTrace -and $line -cmatch '^WYU R09 PREPARATION v2 \{.*\}$') { continue }
         if ($line -cmatch '^WYU R09 IDENTITY (Movement|FirstEdit|Recovery) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)$') {
             $path = $Matches[1]
             $generation, $frame, $view, $epoch, $accepted, $opened = 2..7 | ForEach-Object { [uint64]$Matches[$_] }
@@ -1074,6 +1116,7 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]
         BoulderDraw = $boulderDraw
     }
     if ($RequireUploadTrace) { $result | Add-Member -NotePropertyName UploadLatencyTrace -NotePropertyValue $uploadTraceRows }
+    if ($RequirePreparationTrace) { $result | Add-Member -NotePropertyName PreparationTrace -NotePropertyValue $preparationTraceRows }
     $result
 }
 
@@ -1108,6 +1151,7 @@ $boulderDrawRows = [Collections.Generic.List[object]]::new()
 $classificationRows = [Collections.Generic.List[object]]::new()
 $retentionRows = [Collections.Generic.List[object]]::new()
 $uploadLatencyRows = [Collections.Generic.List[object]]::new()
+$preparationTraceRows = [Collections.Generic.List[object]]::new()
 $work = $null
 try {
     $manifestFile = (Get-Item -LiteralPath $ManifestPath).FullName
@@ -1121,6 +1165,13 @@ try {
         Copy-Item -LiteralPath $helperSource -Destination $r09UploadTraceDecoderPath
         $r09UploadTraceDecoderSha256 = (Get-FileHash -LiteralPath $r09UploadTraceDecoderPath).Hash
         $inputPaths += $r09UploadTraceDecoderPath
+    }
+    if ($PreparationTrace) {
+        $helperSource = Join-Path $PSScriptRoot 'Read-R09PreparationLatency.ps1'
+        $r09PreparationTraceDecoderPath = Join-Path $out 'Read-R09PreparationLatency.ps1'
+        Copy-Item -LiteralPath $helperSource -Destination $r09PreparationTraceDecoderPath
+        $r09PreparationTraceDecoderSha256 = (Get-FileHash -LiteralPath $r09PreparationTraceDecoderPath).Hash
+        $inputPaths += $r09PreparationTraceDecoderPath
     }
     Get-FileHash -LiteralPath $inputPaths |
         Select-Object @{n='File';e={Split-Path $_.Path -Leaf}},Hash |
@@ -1152,6 +1203,8 @@ try {
         DensityIntervalMode = $DensityIntervalMode
         UploadLatencyTrace = [bool]$UploadLatencyTrace
         UploadLatencyDecoderSha256 = $r09UploadTraceDecoderSha256
+        PreparationTrace = [bool]$PreparationTrace
+        PreparationDecoderSha256 = $r09PreparationTraceDecoderSha256
         ComparisonArm = if ($DensityIntervalMode -ceq 'FullSignScan') { 'control' } else { 'candidate' }
         OrbitMeshes = $OrbitMeshes.ToLowerInvariant()
         OrbitMeshEvidence = if ($OrbitMeshes -ne 'baseline') { 'Exact first orbital renderer Present receipt in each child log' }
@@ -1217,8 +1270,9 @@ try {
                 ($mode -eq 'Retry' -and $lines -cnotcontains 'WP11 HOST RETRY SETTLED terrain=0 readers=0 generations=0')) {
                 throw "$label did not demonstrate landing and clean settlement. See $log and $errors."
             }
-            $run = Read-Measurements $lines $mode $sample ([bool]$UploadLatencyTrace)
+            $run = Read-Measurements $lines $mode $sample ([bool]$UploadLatencyTrace) ([bool]$PreparationTrace)
             if ($UploadLatencyTrace) { foreach ($record in $run.UploadLatencyTrace) { $uploadLatencyRows.Add($record) } }
+            if ($PreparationTrace) { foreach ($record in $run.PreparationTrace) { $preparationTraceRows.Add($record) } }
             if ($RequireEarlyColdFallback) {
                 foreach ($decision in $run.Reuse | Where-Object Path -In @('Movement','FirstEdit')) {
                     if ($decision.EarlyStatus -cne 'Pending' -or !$decision.ColdFallback) {
@@ -1280,6 +1334,9 @@ try {
         if ($UploadLatencyTrace -and ((Get-FileHash -LiteralPath $r09UploadTraceDecoderPath).Hash -ine $r09UploadTraceDecoderSha256)) {
             throw 'Archived upload trace decoder changed during measurement.'
         }
+        if ($PreparationTrace -and ((Get-FileHash -LiteralPath $r09PreparationTraceDecoderPath).Hash -ine $r09PreparationTraceDecoderSha256)) {
+            throw 'Archived preparation trace decoder changed during measurement.'
+        }
         $rows | Sort-Object Cohort,Run,Path,Phase | Export-Csv -LiteralPath (Join-Path $out 'observations.csv') -NoTypeInformation
         $identities | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'identities.csv') -NoTypeInformation
         $pressure | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'pressure.csv') -NoTypeInformation
@@ -1303,6 +1360,9 @@ try {
         $retentionRows | Sort-Object Cohort,Run,Ordinal | Export-Csv -LiteralPath (Join-Path $out 'retention.csv') -NoTypeInformation
         if ($UploadLatencyTrace) {
             $uploadLatencyRows | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'upload-latency.csv') -NoTypeInformation
+        }
+        if ($PreparationTrace) {
+            $preparationTraceRows | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'preparation-trace.csv') -NoTypeInformation
         }
         $evidence = Get-ChildItem -LiteralPath $out -File
         Compress-Archive -LiteralPath $evidence.FullName -DestinationPath "$out.zip"
