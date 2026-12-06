@@ -17,7 +17,7 @@ internal static class PropMaterialPublicationVerification
 
     private static void Verify(bool uv)
     {
-        var materials = OrbitTerrainMaterials.Load(uv);
+        var materials = OrbitTerrainMaterials.LoadWithPropMaterials(uv);
         var targets = materials.Targets.ToArray();
         Require(targets.Length == (uv ? 9 : 6) && targets.Count(target => target.Slot.IsProp) == (uv ? 3 : 0),
             "Unexpected terrain/prop texture target count.");

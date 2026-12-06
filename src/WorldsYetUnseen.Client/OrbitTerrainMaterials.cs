@@ -43,9 +43,9 @@ internal sealed class OrbitTerrainMaterials
         _propPalette = props;
     }
 
-    internal static OrbitTerrainMaterials Load() => Load(PropUvMaterials.Enabled);
+    internal static OrbitTerrainMaterials Load() => LoadWithPropMaterials(PropUvMaterials.Enabled);
 
-    internal static OrbitTerrainMaterials Load(bool propMaterials)
+    internal static OrbitTerrainMaterials LoadWithPropMaterials(bool propMaterials)
     {
         using var manifest = ReadManifest();
         var root = manifest.RootElement;
