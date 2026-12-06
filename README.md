@@ -1,195 +1,159 @@
 # Worlds Yet Unseen
 
-Worlds Yet Unseen (WYU) is a first-person planetary survival and exploration game
-developed by **undefined behavior Studios**. The Windows single-player alpha
-runs on [Groundwork Engine](https://github.com/DaveBeusing/Groundwork), a C# game
-engine targeting .NET 10 with a Direct3D 12 backend.
+**Explore. Survive. Build your way from an unknown world to the stars.**
 
-[Architecture](#architecture) · [Windows alpha](#windows-alpha) · [Build and verification](#build-and-verification) · [Roadmap](#roadmap)
+A first-person planetary survival and exploration game by **undefined behavior Studios**.
 
-## Architecture
+![Status](https://img.shields.io/badge/Status-Alpha-orange)
+![Mode](https://img.shields.io/badge/Mode-Singleplayer-blue)
+![C# 14](https://img.shields.io/badge/C%23-14-512BD4)
+![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
+![Windows](https://img.shields.io/badge/Windows-11%20x64-0078D4)
+[![Groundwork Engine](https://img.shields.io/badge/Engine-Groundwork-0078D4)](https://github.com/DaveBeusing/Groundwork)
+[![Windows CI](https://github.com/DaveBeusing/wyu/actions/workflows/verified-groundwork-consumer.yml/badge.svg?branch=master)](https://github.com/DaveBeusing/wyu/actions/workflows/verified-groundwork-consumer.yml)
 
-The [solution](WorldsYetUnseen.slnx) contains the game client, gameplay project,
-and gameplay tests.
+[Vision](#vision) · [Current gameplay](#current-gameplay) · [Getting started](#getting-started) · [Controls](#controls) · [Architecture](#architecture) · [Documentation](#documentation) · [Development status](#development-status)
 
-| Area | Responsibility |
+> [!NOTE]
+> WYU is an actively developed Windows single-player alpha, not a finished survival game. Some features are isolated prototypes or unqualified previews. Implementation and acceptance evidence are tracked separately from the design vision.
+
+## Vision
+
+Humanity reaches beyond its home system to establish new worlds. A colonial expedition fails during its arrival, leaving the player stranded on an unfamiliar planet.
+
+Survival begins with exploration and limited resources. The long-term journey is to establish a foothold, develop technology, build increasingly capable structures and spacecraft, and venture beyond the surface.
+
+The design centers on:
+
+- Procedural planetary exploration and editable terrain.
+- Survival, resource gathering, research and technological progression.
+- Modular construction, energy networks and physically grounded spacecraft.
+- Environmental hazards, discoveries and a gradual unfolding of the world's history.
+- Travel between the surface, orbit and other celestial destinations.
+
+These are design goals, not a list of completed features. See the [world vision and gameplay canon](docs/World_Vision_Consolidated.md), [energy systems](docs/Energy_Systems.md) and [planetary physics](docs/Planetary_Physics.md).
+
+## Current gameplay
+
+| Area | Integrated alpha scope |
 | --- | --- |
-| Groundwork Engine | Win32 windowing and input, fixed-step simulation, Direct3D 12 rendering, voxel terrain generation and streaming, terrain collision, and checkpoint storage |
-| WYU client | Game input and menus, mission and world selection, save and continue flows, and integration of the engine modules |
-| WYU gameplay | Rules and progression for gathering resources, assembling and activating the rescue beacon, and completing the mission |
+| Exploration | First-person movement, seeded planet worlds, local gravity and streamed volumetric terrain |
+| Resources | Stone and ore gathering, inventory and equipment foundations |
+| Construction | Initial ore-funded block placement and dismantling on a 25 cm grid |
+| Mission | Assemble and activate a rescue beacon in the guided test mission |
+| Flight | Bounded automatic takeoff, orbit and return route, with launch-site safety checks |
+| Environment | Caves, connected relief, biomes, vegetation, day/night, fog and atmosphere in supported profiles |
+| Persistence | Save/Continue, terrain edits, inventory and construction checkpoints, interrupted-save recovery |
+| Diagnostics | In-game statistics, console, streaming inspection, presentation presets and profiling |
 
-WYU consumes exact versions of Groundwork NuGet packages from verified archives.
-The build stages the verified packages and restores against checked-in NuGet
-lockfiles. [Package handover and verification](eng/README.md)
+The opt-in [modular craft pilot](docs/issue-112-modular-craft.md) adds manual thrust and rotational control of a prescribed six-module craft. It is not a general vehicle editor or production flight system.
 
-## Windows alpha
+## Getting started
 
-Start the installed client from the Windows Start menu or run the client
-without arguments. The sidebar includes these session entry points.
+### Run the alpha
 
-| Mode | What it exercises |
+Install an available, verified WYU Alpha offline setup and launch **Worlds Yet Unseen** from the Windows Start menu, or run the built client without arguments. The repository provides build and installer tooling; this README does not promise a publicly distributed installer.
+
+| Entry point | Experience |
 | --- | --- |
-| **Start test mission** | Explore, mine stone, assemble and activate the rescue beacon, then fly from the planetary pad to orbit and return. **Continue** restores a supported checkpoint during construction or after landing. |
-| **New World** | Open the standard planet world selector. |
-| **Free Test World** | Open a seeded planet world or an isolated rescue mission. **New Test World** accepts seed 42 or a custom seed. **Continue** reopens a test slot. Test saves are separate from normal saves. |
+| **Start test mission** | Gather stone, assemble and activate the rescue beacon, then fly to orbit and return. Continue restores a supported checkpoint. |
+| **New World** | Open the standard seeded planet world selector. |
+| **Free Test World** | Explore a seeded test world or isolated rescue mission; test saves remain separate from normal saves. |
+
+Supported test profiles include Ember Ridges, Ember Caves and Far Horizon. Far Horizon includes biome-dependent vegetation, sky, fog and time controls; Ember profiles offer ore through the setup menu. See [planet exploration](docs/wp11-exploration.md) and [reference planet](docs/wp11-reference-planet.md).
+
+### Build from source
+
+Requirements:
+
+- Windows 11 x64 and a compatible Direct3D 12 hardware adapter
+- .NET 10 SDK, Git, PowerShell 7 and GitHub CLI
+- The exact verified Groundwork archive required by the current consumer
+- Inno Setup for offline installer builds
+
+```powershell
+git clone https://github.com/DaveBeusing/wyu.git
+cd wyu
+```
+
+Follow the [build and verification guide](docs/build-bootstrap.md) for the current archive, expected manifest SHA-256, source commit, package version and executable verification commands. Do not substitute arbitrary engine packages or source-overlay DLLs.
+
+After a successful verified Release build, launch the standard alpha from the repository root:
+
+```powershell
+dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll
+```
+
+The verified consumer workflow checks package provenance, stages an external feed, restores locked dependencies, builds Release and performs scoped smoke checks. The installer tooling creates a self-contained Windows x64 setup with the bundled runtime; the build guide also documents repair and uninstall verification.
+
+### Preview installations
+
+The **Twilight Preview (Unqualified)** and **Modular Craft Prototype (Unqualified)** have separate installation identities and isolated data roots. They do not replace the ordinary alpha or imply production activation.
+
+See [Twilight build and installer instructions](docs/build-bootstrap.md#twilight-preview-installer) and [modular craft controls](docs/issue-112-modular-craft.md).
+
+## Controls
 
 | Input | Action |
 | --- | --- |
-| **W/A/S/D**, **mouse**, **E** | Move, aim, and interact |
-| **Esc**, **arrow keys**, **Enter** | Toggle the sidebar and navigate its options in the rescue mission |
-| **F1** | Toggle diagnostics. In Free Test World, this includes build, profile, seed, generator version, and position. |
-| **F2** | Open setup actions in Free Test World |
-| **F3** | Open or close the console while exploring a planet on foot |
-| **F5**, **F10** | Save or save and exit in Free Test World |
-| **F6** | Request flight on supported worlds, subject to the launch-site check |
+| W / A / S / D, mouse | Move and look |
+| E | Interact |
+| Esc | Session-specific menu or exit |
+| Arrow keys / Enter | Navigate the rescue mission sidebar |
+| F1 | Toggle diagnostics |
+| F2 | Setup actions in Free Test World |
+| F3 | Developer console on foot |
+| F5 / F10 | Save / save and exit in Free Test World |
+| F6 | Request automatic flight in a supported world, subject to safety checks |
 
-For the opt-in manual modular craft pilot, run
-`WorldsYetUnseen.Client.exe --modular-test-craft [save-directory [warp|hardware]]`.
-It opens the **Modular craft worlds** selector for a Far Horizon test world or
-Continue, using a separate pilot save root and a prescribed six-module craft.
-See [modular craft controls and prototype scope](docs/issue-112-modular-craft.md)
-for controls, persistence and validation commands.
+The [developer console reference](docs/developer-console.md) documents commands for presentation settings, presets, locations, streaming, checkpoint checks and A/B profiling. The [modular craft pilot](docs/issue-112-modular-craft.md) has its own flight controls.
 
-In Free Test World, Ember Ridges and Ember Caves can grant ore through the
-setup menu. **New Far Horizon World** exposes time and fog controls and includes
-biomes, vegetation, sky, and terrain shadows.
+## Architecture
 
-In the world console, type a command and press **Enter**. **Tab** completes
-commands and supported values, **Up/Down** recalls earlier input, and **Esc**
-returns control to the game. **Ctrl+R** searches earlier commands. Press it
-again for an older match, **Enter** to edit the match, or **Esc** to return to
-your draft. Type **help** for the commands available in the
-current world. **help <command>** shows usage, an example and the current value
-where available. **help 2** opens the second command page. **status** shows the world, seed, generator, position and
-presentation settings. **reset** restores the default field of view, live time
-and automatic fog where available. Use **fov** to adjust the vertical field of view, **stats** to
-toggle F1 diagnostics, and **time** and **fog** where the world supports weather.
-Use **time live** to return to the world clock. Console overrides apply during
-the current exploration session and are left out of the save.
+WYU uses [Groundwork Engine](https://github.com/DaveBeusing/Groundwork) as an independently versioned engine dependency.
 
-Use **render** to see which rendering features are active. **render sky off**
-skips the sky pass, **render sky on** enables it, and **render sky auto**
-restores the startup setting. **render textures off** uses untextured terrain
-materials in Orbit sessions with PBR enabled. **render textures on** resumes
-texture streaming. **render clouds** reports availability. The render overrides
-apply to the current exploration session.
+| Component | Responsibility |
+| --- | --- |
+| [WorldsYetUnseen.Client](src/WorldsYetUnseen.Client) | Windows application, input, menus, world and mission selection, presentation, engine integration and save flows |
+| [WorldsYetUnseen.Gameplay](src/WorldsYetUnseen.Gameplay) | Game rules, resources, inventory, construction and mission progression |
+| [Gameplay tests](tests/WorldsYetUnseen.Gameplay.Tests) | Gameplay and integration-facing behavior checks |
+| Groundwork Engine | Runtime, simulation, terrain, collision, physics, rendering and checkpoint mechanisms |
 
-**preset save <name>** stores the three presentation settings for this session.
-Use **preset show <name>** to read them, **preset diff <a> <b>** to see their
-differences, and **preset load <name>** to apply them. **preset list** shows
-the names and **preset delete <name>** removes one. **inspect** shows the local
-biome, altitude, and regional fog where available. **pos copy** copies the world,
-seed, and coordinates to the Windows clipboard.
+The [solution](WorldsYetUnseen.slnx) contains two game projects and the gameplay test project. The client consumes eleven Groundwork modules through exact NuGet versions, verified immutable archives and SDK-generated lockfiles. Gameplay rules, content, controls and UI remain in WYU; shared engine mechanisms remain in Groundwork.
 
-**preset copy <name>** copies a portable preset. Run **preset import** to
-preview it from the clipboard, or enter **preset import <data>** with the copy
-text. Use **preset import confirm** to store it under its original name, or
-**preset import cancel** to discard the preview. Load it separately to apply
-the imported settings. Fog and time overrides require a world that supports them.
-**undo** restores the presentation before the last
-console edit, including a reset or preset load.
+See [build and package verification](docs/build-bootstrap.md) and the [engine integration tooling](eng/README.md).
 
-**preset pin <name>** saves a snapshot as a local preset for future sessions.
-`preset list` marks pinned names with an asterisk. Pin again to update the
-saved snapshot. **preset unpin <name>** removes it from future sessions while
-keeping the current session's preset.
+## Documentation
 
-**inspect aim** reports the terrain hit along the camera ray. **stream status**
-shows active terrain LODs and streaming resource use. **mark save <name>**
-stores the current location for this session. **mark list** lists saved names
-and coordinates, and **mark show <name>** shows the full location details.
-**mark locate <name>** shows the straight-line distance, radial height
-difference, and direction relative to the camera. **mark copy <name>** copies
-the saved location, including its world and seed. **report here** copies the
-build, location, view settings, terrain hit and streaming state. **stream why**
-shows the reason for a terrain hold when the client can identify it.
-**save status** shows checkpoint availability, pending work and the latest
-F5 or F10 result.
+| Topic | Resources |
+| --- | --- |
+| Game design | [World vision and lore](docs/World_Vision_Consolidated.md) · [Energy](docs/Energy_Systems.md) · [Physics](docs/Planetary_Physics.md) |
+| Exploration | [Procedural worlds](docs/wp11-exploration.md) · [Reference planet](docs/wp11-reference-planet.md) · [Caves](docs/wp12-caves.md) · [Connected relief](docs/wp17-connected-relief.md) |
+| Gameplay systems | [Inventory recovery](docs/issue-75-save-fault-evidence.md) · [Construction](docs/issue-76-construction-evidence.md) · [Modular craft](docs/issue-112-modular-craft.md) |
+| Flight and saves | [Procedural flight](docs/wp11-flight.md) · [Terrain editing and saves](docs/wp11-volume-save.md) · [Installed playtest](docs/wp11-installed-playtest.md) |
+| Visual systems | [Biomes](docs/wp13-biomes.md) · [Weather and fog](docs/package-e-weather.md) · [Sky](docs/package-g-sky.md) · [Sunlight](docs/wp15-sunlight.md) · [Props](docs/wp16-props.md) |
+| Development tools | [Console and diagnostics](docs/developer-console.md) · [Build guide](docs/build-bootstrap.md) · [Engineering tooling](eng/README.md) |
+| Qualification | [Reference measurement policy](docs/reference-measurement-policy.md) · [Installed R09 measurements](docs/wp11-r09-installed.md) · [Orbital renderer qualification](docs/gpu-driven-orbit-qualification.md) · [Qualification records](docs/qualification) |
 
-**stream watch [sec]** shows peak sampled CPU and GPU charges, queue slots and
-jobs. **profile trace [sec]** summarizes observed frame gaps and shows recent
-renderer and terrain events with times relative to when the client observed
-them. Both target 1–30 seconds and report the actual span. They default to five
-seconds. Close F3 to move during capture and reopen it for the result. Use
-**stream watch cancel** or **profile trace cancel** to stop the corresponding
-capture.
+## Development status
 
-**report trace** copies the last completed trace, including the starting build,
-world, seed and position, with up to 128 recent events. The console displays
-up to four events. Interrupted captures leave the previous report available.
-Use **trace mark <label>** while a trace is running to add a timestamped
-note. **report export** writes the current location and the last completed
-trace, when available, to a text file in the local profile's `Reports` folder.
-Each section identifies when it was captured.
+| Scope | Recorded status |
+| --- | --- |
+| Windows alpha | Accepted milestone; further installer and product qualification applies |
+| Volumetric exploration and flight | Workstation integration verified; reference performance qualification remains open |
+| Underground geology | Installed cave route verified |
+| Biomes, fog and atmosphere | Workstation integration verified |
+| Sunlight and shadows | Scoped opt-in integration; default activation remains gated |
+| Props and vegetation | Integrated; stress and reference qualification open; boulder UV materials remain opt-in |
+| Modular craft and Twilight | Isolated, unqualified previews |
+| Orbital renderer evolution | Fixed grouped CPU preview and current-world admission foundations; installed acceptance remains blocked |
 
-**inspect at <x> <y> <z>** looks for a surface within two meters along the
-local vertical, using the loaded terrain. **mark rename <old> <new>** and
-**mark delete <name>** manage session marks. **mark track <name>** shows
-a direction and distance in the HUD while walking. Use **mark track off**
-to clear the HUD hint. Use **mark track name off** to track a mark literally
-named `off`.
+Evidence applies to its recorded candidate, hardware and scope. The current engine pin does not automatically transfer prior installer or performance qualification. No production performance claim or complete GPU-driven rendering implementation is implied.
 
-In Free Test World, **spectate on** switches to a free camera in the loaded
-terrain. Use WASD, mouse look, E to rise, and Q to descend. **spectate off**
-or Esc returns to the avatar. **give ore <1–64>** adds construction ore
-through the existing inventory rules. Use **teleport mark <name>** or
-**teleport <x> <y> <z>** to relocate up to 512 m when the destination has
-walkable ground. Coordinates are planet-centered meters at foot level.
-**teleport back** returns to the last departure point in this session.
+Follow the [shared Groundwork and WYU roadmap](https://github.com/DaveBeusing/Groundwork/blob/master/docs/roadmap.md), [game roadmap](docs/Roadmap.html) and [open issues](https://github.com/DaveBeusing/wyu/issues).
 
-**save verify** checks the last committed checkpoint against the session's
-saved data without writing to the slot. If a save is pending, retry it with F5
-before verifying.
+## Contributing
 
-**preset diff live <name>** compares the current presentation to a saved preset.
-Use **preset diff saved <a> <b>** to compare two saved presets when the first is
-literally named `live`.
+Target `master` through focused pull requests. Preserve save safety, game/engine boundaries and exact package provenance; update relevant documentation and verify affected builds and tests. See [development governance](AGENTS.md).
 
-**profile 10** targets a ten-second sample of the on-foot view. The report gives
-the actual sampled span. If the final poll is more than 250 ms late, the run
-exits without a report. Close the console to
-move during the measurement, then reopen it for the report. Use **profile** to
-show the last completed result or **profile cancel** to stop a run. Observed
-FPS counts at most one acknowledged sequence advance per poll. The report also
-shows poll gaps and renderer replacement and skip counter deltas.
-
-Use **profile keep a** or **profile keep b** to copy the last completed
-measurement into that session's slot. A new measurement leaves the two slots
-available. **profile compare** shows both measured durations and rates side by
-side. The count-based metrics are shown per second, including poll gaps over
-33 ms, so you can compare samples of different lengths.
-
-**profile run <a> <b> [sec]** measures two saved presets from the same camera
-position and direction. Keep the console open. Each preset has a one-second
-warmup after its first presented frame, then a 1–30 second sample (5 seconds by
-default). Presets with live time use the same lighting and weather tick for
-comparison. A successful run fills both slots and restores your earlier settings.
-**profile cancel** or closing the console restores your settings and preserves
-the previous results.
-
-**profile repeat <a> <b> [n]** runs 2–6 pairs (default 3) of five-second
-samples, alternating which preset runs first. The comparison and copied report
-include each preset's median and range of observed FPS. The report also includes
-the settings and measurements from the last pair.
-
-**report copy** copies the A/B comparison to the Windows clipboard. It includes
-the client build and the world, seed, generator, position and presentation
-settings recorded at the start of each measurement. Keep a profile in both A
-and B before copying.
-
-## Build and verification
-
-Use Windows, the .NET 10 SDK, PowerShell 7, and GitHub CLI. The
-[build and verification guide](docs/build-bootstrap.md) covers verified archive
-setup, locked restore, Release builds, smoke modes, and the Windows installer.
-
-- [Installed planet playtest](docs/wp11-installed-playtest.md)
-- [Volumetric checkpoints and save recovery](docs/wp11-volume-save.md)
-- [Underground geology and caves](docs/wp12-caves.md)
-
-## Roadmap
-
-- [Shared Groundwork and WYU roadmap](https://github.com/DaveBeusing/Groundwork/blob/master/docs/roadmap.md) tracks work packages and acceptance evidence across both repositories.
-- [Reference measurement policy](docs/reference-measurement-policy.md) defines the evidence required for merges, previews and production activation.
-- [WYU roadmap](docs/Roadmap.html) is the game's roadmap in HTML.
-- [World vision](docs/World_Vision_Consolidated.md) describes the longer-term game design.
+Groundwork has its own [Apache-2.0 license](https://github.com/DaveBeusing/Groundwork/blob/master/LICENSE). That license does not establish a license for WYU game code or assets.
