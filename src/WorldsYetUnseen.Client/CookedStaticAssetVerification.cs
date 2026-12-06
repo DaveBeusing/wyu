@@ -30,6 +30,8 @@ internal static class CookedStaticAssetVerification
                 active.Colors.SequenceEqual(expected.Colors), "Cooked block dimensions, ordering or face palette changed.");
         }
         VerifyTypedResources();
+        PropUvMaterialVerification.Run();
+        PropMaterialPublicationVerification.Run();
         Console.WriteLine("PASS: embedded Boulder 01 LODs, 25 cm construction geometry, GWVA attributes, GWMAT bindings and GWTX validation.");
         return 0;
     }
@@ -37,14 +39,15 @@ internal static class CookedStaticAssetVerification
     private static void VerifyBoulder(int lod, int limit, int triangles, string digest)
     {
         var fixture = CookedStaticAsset.LoadProp($"BoulderLod{lod}", limit, 1.35f);
-        var active = OrbitDemoPreset.LoadBoulder(lod);
+        var active = PropUvMaterials.Enabled ? OrbitDemoPreset.LoadUnmappedBoulder(lod).Mesh : OrbitDemoPreset.LoadBoulder(lod);
         Require(fixture.Mesh.Indices.Length == triangles * 3 && fixture.GeometrySha256 == digest &&
-            OrbitDemoPreset.BoulderDigest(lod) == digest && active.Indices.SequenceEqual(fixture.Mesh.Indices) &&
+            OrbitDemoPreset.LoadUnmappedBoulder(lod).GeometrySha256 == digest && active.Indices.SequenceEqual(fixture.Mesh.Indices) &&
             active.Positions.SequenceEqual(fixture.Mesh.Positions) && active.Colors.SequenceEqual(fixture.Mesh.Colors),
             "Cooked resources changed the verified Boulder 01 geometry.");
         var evidenceDigest = R09TwilightPressure.BoulderEvidenceDigest(lod);
+        var evidenceExpected = OrbitDemoPreset.BoulderDigest(lod);
         Require(!evidenceDigest.Any(char.IsAsciiLetterLower) &&
-            evidenceDigest.Equals(digest, StringComparison.OrdinalIgnoreCase),
+            evidenceDigest.Equals(evidenceExpected, StringComparison.OrdinalIgnoreCase),
             "R09 Boulder evidence must preserve the uppercase SHA-256 of the active asset.");
     }
 
@@ -52,8 +55,10 @@ internal static class CookedStaticAssetVerification
     {
         var fixture = BuildFixture();
         var verified = CookedStaticAsset.Load(Open, 12, 0.217f);
-        Require(verified.Material.Textures.BaseColor is { Semantic: MaterialTextureSemantic.BaseColor },
-            "Cooked material did not load its declared GWTX map.");
+        Require(verified.Material.Textures.BaseColor is { Semantic: MaterialTextureSemantic.BaseColor } &&
+            verified.Maps.Length == 1 && verified.Maps[0].AssetId == verified.Material.Textures.BaseColor.AssetId &&
+            verified.Attributes is { TexCoord0.Length: 24 } && verified.Material.OcclusionTextureStrength == .25f,
+            "Cooked material did not preserve its checked GWTX/GWVA inputs and AO texture strength.");
         var manifest = JsonNode.Parse(fixture["manifest.json"])!.AsObject();
         var primitive = manifest["primitives"]![0]!.AsObject();
         var geometry = primitive["geometry"]!.AsObject();
@@ -136,6 +141,7 @@ internal static class CookedStaticAssetVerification
         if (error != TextureCookError.None || cooked is null)
             throw new InvalidOperationException("Cannot build the in-memory prop texture fixture.");
         var material = JsonNode.Parse(ReadResource(primitives["material"]!["file"]!.GetValue<string>()))!.AsObject();
+        material["occlusionTextureStrength"] = .25f;
         material["textures"]!["baseColor"] = new JsonObject
         {
             ["assetId"] = cooked.AssetId,

@@ -14,9 +14,9 @@ internal sealed class OrbitTerrainMaterials
     private const string ResourcePrefix = "WorldsYetUnseen.Client.Assets.OrbitDemo.";
     private const string ManifestName = "manifest.json";
     private const int MapsPerMaterial = 3;
-    internal const int MapCount = 2 * MapsPerMaterial;
+    internal static readonly int MapCount = 2 * MapsPerMaterial + (PropUvMaterials.Enabled ? MapsPerMaterial : 0);
     internal const int RetryFrameInterval = 16;
-    internal const int MaximumPreparationFrames = (MapCount * 2 + 1) * RetryFrameInterval;
+    internal static readonly int MaximumPreparationFrames = (MapCount * 2 + 1) * RetryFrameInterval;
     private const int MaximumCookedBytes = 2 * 1024 * 1024;
     private const int MaximumManifestBytes = 16 * 1024;
     private const int NativeBytesPerMap = 1536 * 1024;
@@ -29,32 +29,57 @@ internal sealed class OrbitTerrainMaterials
     private readonly MaterialPalette _palette;
     private readonly D3D12TextureTarget[] _targets;
     private readonly CookedTexture[] _maps;
+    private readonly PropMaterialPalette? _propPalette;
+    private PropMaterialPalette? _publishedPropPalette;
+    private bool _publishedPropTextures;
     private MaterialPalette? _pressurePalette;
     private D3D12TextureTarget[]? _pressureTargets;
 
-    private OrbitTerrainMaterials(MaterialPalette palette, D3D12TextureTarget[] targets, CookedTexture[] maps)
+    private OrbitTerrainMaterials(MaterialPalette palette, D3D12TextureTarget[] targets, CookedTexture[] maps, PropMaterialPalette? props = null)
     {
         _palette = palette;
         _targets = targets;
         _maps = maps;
+        _propPalette = props;
     }
 
-    internal static OrbitTerrainMaterials Load()
+    internal static OrbitTerrainMaterials Load() => Load(PropUvMaterials.Enabled);
+
+    internal static OrbitTerrainMaterials Load(bool propMaterials)
     {
         using var manifest = ReadManifest();
         var root = manifest.RootElement;
         if (!TryReadManifestProperty(root, "assets", out var entries) ||
             entries.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException($"Invalid Orbit texture manifest {ManifestName}: expected an assets list.");
-        var targets = new D3D12TextureTarget[MapCount];
-        var maps = new CookedTexture[MapCount];
+        var targets = new D3D12TextureTarget[2 * MapsPerMaterial + (propMaterials ? MapsPerMaterial : 0)];
+        var maps = new CookedTexture[targets.Length];
         var scratch = new byte[MaximumCookedBytes];
         var rock = LoadMaterial(ReferenceTerrainMaterial.Basalt, "rock_01", new(0.33f, 0.25f, 0.17f), 0);
         var scree = LoadMaterial(ReferenceTerrainMaterial.OchreStone, "rocks_ground_05", new(0.43f, 0.32f, 0.20f),
             MapsPerMaterial);
         var marker = new MaterialPaletteEntry(OrbitalMarkerMaterial,
             new(Vector3.Zero, 0, 1, 1, new(1f, 0.9f, 0.1f), 0));
-        return new(new MaterialPalette(1, [rock, scree, marker]), targets, maps);
+        PropMaterialPalette? props = null;
+        if (propMaterials)
+        {
+            // The geometry-only GLB wrapper has glTF's default metallic=1, not a rock surface.
+            // Bind the declared nonmetallic Rock 01 material; its albedo map carries the color.
+            var descriptor = new PbrMaterialDescriptor(Vector3.One, 0, .8f, 1, Vector3.Zero, 1,
+                rock.Descriptor.Textures);
+            props = new(1, [new(PropUvMaterials.MaterialKey, descriptor)]);
+            // Immutable cooked pixels are shared on the CPU; each domain reserves its own native binding.
+            for (var index = 0; index < MapsPerMaterial; index++)
+            {
+                maps[2 * MapsPerMaterial + index] = maps[index];
+                var original = targets[index];
+                targets[2 * MapsPerMaterial + index] = original with
+                {
+                    Slot = D3D12TextureSlot.ForProp(PropUvMaterials.MaterialKey, original.Slot.Semantic),
+                };
+            }
+        }
+        return new(new MaterialPalette(1, [rock, scree, marker]), targets, maps, props);
 
         MaterialPaletteEntry LoadMaterial(ReferenceTerrainMaterial id, string name, Vector3 fallback, int start)
         {
@@ -126,7 +151,7 @@ internal sealed class OrbitTerrainMaterials
             targets = [.._targets, extra];
         }
         var palette = new MaterialPalette(revision, entries);
-        if (!stream.PublishTerrainAppearance(view, palette, targets))
+        if (!PublishCombined(stream, view, palette, targets, texturesEnabled: true))
             return false;
         _pressurePalette = palette;
         _pressureTargets = targets;
@@ -170,8 +195,37 @@ internal sealed class OrbitTerrainMaterials
         bool texturesEnabled)
     {
         var targets = (palette is null ? _pressureTargets : null) ?? _targets;
-        return stream.PublishTerrainAppearance(view, palette ?? _pressurePalette ?? _palette,
-            texturesEnabled ? targets : []);
+        return PublishCombined(stream, view, palette ?? _pressurePalette ?? _palette,
+            texturesEnabled ? targets : [], texturesEnabled);
+    }
+
+    internal ReadOnlySpan<D3D12TextureTarget> Targets => _targets;
+    internal PropMaterialPalette? PropPalette => _propPalette;
+
+    private bool PublishCombined(D3D12TextureHandoff stream, D3D12TextureView view, MaterialPalette terrain,
+        ReadOnlySpan<D3D12TextureTarget> targets, bool texturesEnabled)
+    {
+        if (_propPalette is null)
+            return stream.PublishTerrainAppearance(view, terrain, targets);
+        if (_publishedPropPalette is null || _publishedPropPalette.VisualRevision != terrain.VisualRevision ||
+            _publishedPropTextures != texturesEnabled)
+        {
+            var entries = _propPalette.Entries.ToArray();
+            if (!texturesEnabled)
+                for (var index = 0; index < entries.Length; index++)
+                {
+                    var material = entries[index].Descriptor;
+                    entries[index] = entries[index] with
+                    {
+                        Descriptor = new(material.BaseColor, material.Metallic, material.Roughness,
+                            material.AmbientOcclusion, material.Emissive, material.NormalStrength,
+                            occlusionTextureStrength: material.OcclusionTextureStrength),
+                    };
+                }
+            _publishedPropPalette = new(terrain.VisualRevision, entries);
+            _publishedPropTextures = texturesEnabled;
+        }
+        return stream.PublishMaterials(view, terrain, _publishedPropPalette, targets);
     }
 
     internal Scheduling Publish(D3D12TextureHandoff stream, D3D12TextureView view, bool orbital,

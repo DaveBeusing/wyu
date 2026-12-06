@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Groundwork.Rendering;
+using Groundwork.Rendering.Assets;
 using Groundwork.Rendering.Materials;
 using Groundwork.Rendering.Textures;
 
@@ -126,19 +127,34 @@ internal static class CookedStaticAsset
             var geometry = LoadEntry(primitive.GetProperty("geometry"), ".worb", 16 + 12 * vertices + 12 * triangles);
             var mesh = DecodeMesh(geometry.Bytes, vertices, triangles, radius);
             var attributes = primitive.GetProperty("vertexAttributes");
+            CookedVertexAttributes? decodedAttributes = null;
             if (attributes.ValueKind != JsonValueKind.Null)
-                ValidateAttributes(LoadEntry(attributes, ".gwva", 16 + 36 * vertices).Bytes, vertices);
+            {
+                var sidecar = LoadEntry(attributes, ".gwva", 16 + 36 * vertices);
+                var attributeError = CookedVertexAttributesReader.Read(sidecar.Bytes, sidecar.Entry.Hash, vertices,
+                    new(16 + 36 * vertices, 36 * vertices, vertices), out decodedAttributes);
+                Require(attributeError == CookedAssetReadError.None && decodedAttributes is not null,
+                    $"Invalid GWVA vertex attributes ({attributeError}).");
+                // Preserve this consumer's narrower coordinate/component bound.
+                for (int offset = 16; offset < sidecar.Bytes.Length; offset += 4)
+                    Require(MathF.Abs(Float(sidecar.Bytes, offset)) <= 1_000_000, "GWVA component exceeds the prop bound.");
+            }
 
             var materials = root.GetProperty("materials");
             var materialRef = primitive.GetProperty("material");
             Require(materials.GetArrayLength() == 1 && Describe(materials[0]) == Describe(materialRef),
                 "Invalid cooked prop material binding.");
-            using var materialFile = Parse(LoadEntry(materialRef, ".gwmat", MaterialLimit).Bytes);
+            var materialData = LoadEntry(materialRef, ".gwmat", MaterialLimit);
+            var materialError = CookedMaterialReader.Read(materialData.Bytes, materialData.Entry.Hash,
+                new(MaterialLimit, TextureLimit), out var decodedMaterial);
+            Require(materialError == CookedAssetReadError.None && decodedMaterial is not null,
+                $"Invalid cooked prop material ({materialError}).");
+            using var materialFile = Parse(materialData.Bytes);
             var material = materialFile.RootElement;
             Require(material.GetProperty("version").GetInt32() == 1, "Unsupported cooked prop material.");
             var maps = material.GetProperty("textures");
             Require(maps.EnumerateObject().Count() == Bindings.Length, "Invalid cooked prop texture slots.");
-            var references = new MaterialTextureReference?[Bindings.Length];
+            var loadedMaps = new List<CookedTexture>(Bindings.Length);
             for (int index = 0; index < Bindings.Length; index++)
             {
                 var binding = Bindings[index];
@@ -153,15 +169,15 @@ internal static class CookedStaticAsset
                 Require(error == TextureCookError.None && cooked is not null &&
                     cooked.Semantic == binding.TextureSemantic && cooked.ColorSpace == binding.ColorSpace,
                     $"Invalid cooked prop texture envelope ({binding.Name}, {error}).");
-                references[index] = new MaterialTextureReference(binding.MaterialSemantic, assetId);
+                loadedMaps.Add(cooked!);
             }
             Require(consumed.Count == catalog.Count, "Cooked prop catalogue contains unreferenced assets.");
-            var descriptor = new PbrMaterialDescriptor(Vector(material, "baseColor", 1), Unit(material, "metallic"),
-                Unit(material, "roughness"), Unit(material, "ambientOcclusion"), Vector(material, "emissive", 1),
-                Bounded(material.GetProperty("normalStrength"), 16),
-                new MaterialTextureSet(references[0], references[1], references[2], references[3], references[4], references[5]));
-            _ = Unit(material, "occlusionTextureStrength");
-            return new(mesh, descriptor, geometry.Entry.Hash);
+            // Keep the existing consumer bounds in addition to the shared strict schema.
+            _ = Vector(material, "baseColor", 1);
+            _ = Vector(material, "emissive", 1);
+            _ = Bounded(material.GetProperty("normalStrength"), 16);
+            return new CookedStaticMesh(mesh, decodedMaterial!.Descriptor, geometry.Entry.Hash)
+                .WithInputs(decodedAttributes, loadedMaps.ToArray());
 
             (AssetEntry Entry, byte[] Bytes) LoadEntry(JsonElement reference, string suffix, int maxLength)
             {
@@ -204,21 +220,6 @@ internal static class CookedStaticAsset
             indices[index] = value;
         }
         return RenderMesh.Create(positions, indices);
-    }
-
-    private static void ValidateAttributes(ReadOnlySpan<byte> bytes, int vertices)
-    {
-        Require(bytes.Length >= 16 && bytes[..4].SequenceEqual("GWVA"u8) && Int(bytes, 4) == 1 &&
-            Int(bytes, 8) == vertices, "Invalid GWVA vertex attributes header.");
-        int flags = Int(bytes, 12);
-        int floats = ((flags & 1) != 0 ? 3 : 0) + ((flags & 2) != 0 ? 2 : 0) + ((flags & 4) != 0 ? 4 : 0);
-        Require(flags is >= 1 and <= 7 and not (4 or 6) && bytes.Length == 16 + 4 * vertices * floats,
-            "Invalid GWVA vertex attributes layout.");
-        for (int offset = 16; offset < bytes.Length; offset += 4)
-        {
-            float value = Float(bytes, offset);
-            Require(float.IsFinite(value) && MathF.Abs(value) <= 1_000_000, "Invalid GWVA component.");
-        }
     }
 
     private static byte[] Read(Func<string, Stream> open, string name, int limit)
@@ -290,4 +291,11 @@ internal static class CookedStaticAsset
         TextureSemantic TextureSemantic, TextureColorSpace ColorSpace);
 }
 
-internal sealed record CookedStaticMesh(RenderMesh Mesh, PbrMaterialDescriptor Material, string GeometrySha256);
+internal sealed record CookedStaticMesh(RenderMesh Mesh, PbrMaterialDescriptor Material, string GeometrySha256)
+{
+    private CookedTexture[] _maps = [];
+    internal CookedVertexAttributes? Attributes { get; init; }
+    internal ReadOnlySpan<CookedTexture> Maps => _maps;
+    internal CookedStaticMesh WithInputs(CookedVertexAttributes? attributes, ReadOnlySpan<CookedTexture> maps) =>
+        this with { Attributes = attributes, _maps = maps.ToArray() };
+}

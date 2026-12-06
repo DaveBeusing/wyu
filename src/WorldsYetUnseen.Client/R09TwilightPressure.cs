@@ -102,7 +102,7 @@ internal sealed class R09TwilightPressure
         // Shadow draws prove the corresponding maps were bound. Cached maps may also be bound.
         var observedShadowMaps = Convert.ToInt32(gpu.TryGetPass(ReadPass("NearShadow"), out _)) +
             Convert.ToInt32(gpu.TryGetPass(ReadPass("FarShadow"), out _));
-        const int terrainUsesWithoutShadows = 4 + OrbitTerrainMaterials.MapCount;
+        var terrainUsesWithoutShadows = 4 + OrbitTerrainMaterials.MapCount;
         if (terrain.ResourceUses < terrainUsesWithoutShadows + observedShadowMaps ||
             terrain.ResourceUses > terrainUsesWithoutShadows + 2)
             return false;
