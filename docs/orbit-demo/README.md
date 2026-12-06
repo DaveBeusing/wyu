@@ -67,6 +67,13 @@ $env:WYU_WP16_SMOKE = $env:WYU_DAWN_SMOKE = '1'
 dotnet <client.dll> --twilight-preview --volume-smoke 42 hardware
 ```
 
+The scoped NVIDIA twilight comparison retained the same silhouettes and placements,
+with all nine maps resident in the later captures and clean native shutdown. Rocks
+remain dark and low contrast in twilight; material readability and final art direction
+remain unqualified. The host replay uses framework-dependent .NET 10.0.15, separately
+from the unchanged installer runtime pin. These captures do not establish temporal
+LOD continuity or performance.
+
 This produces presentation/correctness evidence only. Capture sidecars identify the
 mapping version, actual map readiness, native render extent and physical capture
 extent separately. It does not qualify 1080p rendering or installed reference gates.
