@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace WorldsYetUnseen.Client;
 
@@ -11,18 +12,27 @@ internal sealed class R09UploadLatencyTrace
 {
     private readonly object _probe;
     private readonly MethodInfo _read;
+    private readonly MethodInfo? _readPreparation;
 
-    private R09UploadLatencyTrace(object probe, MethodInfo read)
+    private R09UploadLatencyTrace(object probe, MethodInfo read, MethodInfo? readPreparation)
     {
         _probe = probe;
         _read = read;
+        _readPreparation = readPreparation;
     }
 
     internal static R09UploadLatencyTrace? Attach(object hooks)
     {
+        var detailSetting = Environment.GetEnvironmentVariable("WYU_R09_PREPARATION_TRACE");
+        if (!string.IsNullOrEmpty(detailSetting) && detailSetting is not ("0" or "1"))
+            throw new InvalidOperationException("WYU_R09_PREPARATION_TRACE must be 0 or 1.");
         var setting = Environment.GetEnvironmentVariable("WYU_R09_UPLOAD_LATENCY_TRACE");
         if (string.IsNullOrEmpty(setting) || setting == "0")
+        {
+            if (detailSetting == "1")
+                throw new InvalidOperationException("Detailed R09 preparation requires WYU_R09_UPLOAD_LATENCY_TRACE=1.");
             return null;
+        }
         if (setting != "1")
             throw new InvalidOperationException("WYU_R09_UPLOAD_LATENCY_TRACE must be 0 or 1.");
         var property = hooks.GetType().GetProperty("VolumeUploadTrace", BindingFlags.Public | BindingFlags.Instance);
@@ -41,12 +51,29 @@ internal sealed class R09UploadLatencyTrace
             RequireProperty(snapshotType, name, typeof(ulong));
         foreach (var name in new[] { "Complete", "Ready", "Valid" })
             RequireProperty(snapshotType, name, typeof(bool));
+        MethodInfo? readPreparation = null;
+        if (detailSetting == "1")
+        {
+            readPreparation = probeType.GetMethod("TryReadPreparation", BindingFlags.Public | BindingFlags.Instance);
+            var detailParameters = readPreparation?.GetParameters();
+            if (readPreparation?.ReturnType != typeof(bool) || detailParameters is not { Length: 1 } ||
+                !detailParameters[0].IsOut || !detailParameters[0].ParameterType.IsByRef)
+                throw new InvalidOperationException("The pinned engine does not provide detailed R09 preparation diagnostics.");
+            var detailType = detailParameters[0].ParameterType.GetElementType()!;
+            foreach (var name in PreparationStamps)
+                RequireProperty(detailType, name, typeof(long));
+            RequireProperty(detailType, "Frequency", typeof(long));
+            foreach (var name in new[] { "RendererEpoch", "Generation" })
+                RequireProperty(detailType, name, typeof(ulong));
+            foreach (var name in new[] { "Empty", "Complete", "Valid" })
+                RequireProperty(detailType, name, typeof(bool));
+        }
         var probe = Activator.CreateInstance(probeType)
             ?? throw new InvalidOperationException("Could not create the optional R09 upload trace.");
         property.SetValue(hooks, probe);
         if (!ReferenceEquals(property.GetValue(hooks), probe))
             throw new InvalidOperationException("Could not bind the optional R09 upload trace.");
-        return new(probe, read);
+        return new(probe, read, readPreparation);
     }
 
     internal static Counters ReadCounters() => new(Stopwatch.GetTimestamp(), GC.GetTotalPauseDuration().Ticks,
@@ -59,7 +86,15 @@ internal sealed class R09UploadLatencyTrace
         long Prepared, long ConfirmationRequested, long ConfirmationEntered, long NativeReadyWritten,
         long Completed, bool ServiceComplete, long ObservedReady, Counters Before, Counters After)
     {
-        internal void Write() => Console.WriteLine("WYU R09 UPLOADTRACE v1 " + JsonSerializer.Serialize(this));
+        [JsonIgnore]
+        public Preparation? Detail { get; init; }
+
+        internal void Write()
+        {
+            Console.WriteLine("WYU R09 UPLOADTRACE v1 " + JsonSerializer.Serialize(this));
+            if (Detail is not null)
+                Console.WriteLine("WYU R09 PREPARATION v2 " + JsonSerializer.Serialize(Detail));
+        }
     }
 
     // These are process-wide cumulative values at finite checkpoints, not
@@ -94,7 +129,45 @@ internal sealed class R09UploadLatencyTrace
               ready <= observedReady && observedReady <= after.Qpc))
             throw new InvalidOperationException("The optional R09 upload trace has inconsistent event ordering.");
         return new(path, epoch, generation, Stopwatch.Frequency, releaseRequested, signalReturned, ownerResumed,
-            started, prepared, requested, entered, ready, completed, complete, observedReady, before, after);
+            started, prepared, requested, entered, ready, completed, complete, observedReady, before, after)
+        {
+            Detail = CapturePreparation(path, epoch, generation, started, prepared)
+        };
+    }
+
+    private static readonly string[] PreparationStamps =
+    [
+        "PreparationStarted", "LayoutCompleted", "AllocationQueryStarted", "AllocationQueryCompleted",
+        "ResourceCreationStarted", "ResourceCreationCompleted", "MappingStarted", "MappingCompleted",
+        "PackingCompleted", "UnmappingCompleted"
+    ];
+
+    internal sealed record Preparation(string Path, ulong RendererEpoch, ulong Generation, long Frequency,
+        long PreparationStarted, long LayoutCompleted, long AllocationQueryStarted, long AllocationQueryCompleted,
+        long ResourceCreationStarted, long ResourceCreationCompleted, long MappingStarted, long MappingCompleted,
+        long PackingCompleted, long UnmappingCompleted, bool Empty, bool Complete, bool Valid);
+
+    private Preparation? CapturePreparation(string path, ulong epoch, ulong generation, long started, long prepared)
+    {
+        if (_readPreparation is null)
+            return null;
+        object?[] arguments = [null];
+        if (_readPreparation.Invoke(_probe, arguments) is not true || arguments[0] is not { } snapshot ||
+            !Read<bool>(snapshot, "Valid") || !Read<bool>(snapshot, "Complete") ||
+            Read<ulong>(snapshot, "RendererEpoch") != epoch || Read<ulong>(snapshot, "Generation") != generation ||
+            Read<long>(snapshot, "Frequency") != Stopwatch.Frequency || Read<long>(snapshot, "PreparationStarted") != started)
+            throw new InvalidOperationException("Detailed R09 preparation is incomplete, invalid or foreign.");
+        var empty = Read<bool>(snapshot, "Empty");
+        var stamps = PreparationStamps.Select(name => Read<long>(snapshot, name)).ToArray();
+        if (started <= 0 || stamps[1] < started || stamps[1] > prepared)
+            throw new InvalidOperationException("Detailed R09 layout is outside the original preparation interval.");
+        for (var index = 2; index < stamps.Length; index++)
+        {
+            if (empty ? stamps[index] != 0 : stamps[index] < stamps[index - 1] || stamps[index] > prepared)
+                throw new InvalidOperationException("Detailed R09 preparation has inconsistent native stage ordering.");
+        }
+        return new(path, epoch, generation, Stopwatch.Frequency, stamps[0], stamps[1], stamps[2], stamps[3],
+            stamps[4], stamps[5], stamps[6], stamps[7], stamps[8], stamps[9], empty, true, true);
     }
 
     private static void RequireProperty(Type type, string name, Type expected)
