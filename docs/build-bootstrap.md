@@ -52,7 +52,7 @@ manifest digest. The rehearsal requires a profile without an existing Twilight
 Preview installation.
 
 ```powershell
-./eng/Test-OfflineInstaller.ps1 -InstallerDirectory $installerDirectory `
+./scripts/Test-OfflineInstaller.ps1 -InstallerDirectory $installerDirectory `
   -ExpectedManifestSha256 $approvedInstallerManifestHash -TwilightPreview
 ```
 
@@ -75,7 +75,7 @@ unelevated account and a profile without an existing WYU Alpha install.
 Supply the approved manifest hash independently of the installer folder.
 
 ```powershell
-./eng/Test-OfflineInstaller.ps1 -InstallerDirectory $installerDirectory `
+./scripts/Test-OfflineInstaller.ps1 -InstallerDirectory $installerDirectory `
   -ExpectedManifestSha256 $approvedInstallerManifestHash
 ```
 
@@ -95,7 +95,7 @@ New-Item -ItemType Directory -Path $archive | Out-Null
 gh release download archive-groundwork-0.1.0-dev.47662974611.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
-./eng/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
+./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
   -ExpectedManifestSha256 BB726729036D3C1E61D1D6DFC630B0A5EED93A8FC87041E349D7B55EFE89E8ED `
   -ExpectedSourceCommit 4a67c89e886979e0ed44a0dcfbf32cfc3a812094 `
   -ExpectedVersion 0.1.0-dev.47662974611.1
@@ -133,7 +133,7 @@ trace, landed pose and edit overlay across processes.
 dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --d3d12
 ```
 
-For archive provenance and CI verification, see [the package handover](../eng/README.md).
+For archive provenance and CI verification, see [the package handover](../scripts/README.md).
 
 Launch with `--terrain` to view two adjacent voxel chunks. The camera shows the
 shared boundary up close so you can see the edit. Press **T** to remove the
@@ -207,7 +207,7 @@ or Esc discards the draft.
 Settings live in `%LOCALAPPDATA%\WorldsYetUnseen\Alpha\settings.json`.
 An invalid file is kept when the client starts with defaults. Applying
 settings saves the rejected file beside the new one for diagnosis.
-Run `eng/Test-AlphaFirstRun.ps1 -Client <path-to-client-exe>` from an
+Run `scripts/Test-AlphaFirstRun.ps1 -Client <path-to-client-exe>` from an
 interactive Windows desktop to exercise the menu with isolated data.
 
 After activating the rescue beacon, press Enter to save the rescue
@@ -217,7 +217,7 @@ complete** after touchdown. Continue returns to the saved construction
 before the signal, or to the flight after the signal. Once touchdown is
 saved, Continue restores the completed mission.
 
-Run `eng/Test-AlphaMission.ps1 -Client <path-to-client-exe>` on an
+Run `scripts/Test-AlphaMission.ps1 -Client <path-to-client-exe>` on an
 interactive D3D12-capable Windows desktop. It seeds a partially built
 beacon in an isolated slot, saves and resumes through the menu, completes
 the guided orbit, and compares the saved and restored landing.
@@ -230,7 +230,7 @@ loading phase. Closing the window during a save load cancels the load
 and waits for the owned work to settle.
 
 From an interactive Windows desktop, run
-`eng/Test-AlphaDiagnostics.ps1 -Client <path-to-client-exe> -ExpectedCommit <build-commit>`
+`scripts/Test-AlphaDiagnostics.ps1 -Client <path-to-client-exe> -ExpectedCommit <build-commit>`
 to check both dialogs, rotation and native close during a controlled load.
 
 ## Session menu

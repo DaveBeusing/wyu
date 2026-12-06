@@ -35,7 +35,7 @@ matches. Ordinary WP11 saves continue to load.
 
 Build in Release with the [verified package workflow](build-bootstrap.md).
 From an interactive Windows desktop with Graphics Tools and NVIDIA, run
-`./eng/Test-ProceduralFlight.ps1`. The script launches fresh WARP and NVIDIA
+`./scripts/Test-ProceduralFlight.ps1`. The script launches fresh WARP and NVIDIA
 processes, edits a pad, compares semantic flight traces, saves at touchdown
 and restarts with local coverage that omits the upper flight corridor.
 It also aborts a WARP mission after the first far frame and
@@ -59,12 +59,12 @@ projected globe geometry and colors, and check the edited pad against its
 published mesh palette and collision hit. Each renderer uses its own
 projection for depth verification.
 
-Use `eng/Build-Wp11WarpReadbackProvider.ps1` to build the diagnostic provider
+Use `scripts/Build-Wp11WarpReadbackProvider.ps1` to build the diagnostic provider
 from Groundwork `49497e4`. Supply the Groundwork Git directory, verified
 release package directory, pinned DXC and TerraFX archives, and a fresh
 output directory. The build verifies stock shader provenance. Use a WYU clone
 that contains the reviewed diagnostic commit `769a202` and its parent `24c6c14`.
-Run `eng/Test-Wp11WarpPresentReadback.ps1` on an interactive Windows desktop
+Run `scripts/Test-Wp11WarpPresentReadback.ps1` on an interactive Windows desktop
 with Graphics Tools. Pass the provider output as `-ProviderBuild` and a local
 NuGet cache containing the verified archives as `-PackageCache`.
 

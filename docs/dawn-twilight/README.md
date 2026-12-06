@@ -66,7 +66,7 @@ Full night remains darker, with distinct stars:
   by [Groundwork PR #193](https://github.com/DaveBeusing/Groundwork/pull/193).
   Renderer DLL SHA-256:
   `7F19635B83B7BC214E4BBA239669BD76A74ABDCD1D461D98C49DA4796E3444B5`.
-- `eng/Test-ReferenceTwilight.ps1 -Adapter hardware -OutputDirectory <directory>`
+- `scripts/Test-ReferenceTwilight.ps1 -Adapter hardware -OutputDirectory <directory>`
   completed all 290 acknowledged presentations. The accepted environment tick
   and terrain publication remained unchanged. Native shutdown reported one
   warning, zero errors/corruption/discarded diagnostics and zero live children.
@@ -85,7 +85,7 @@ checkpoints per sequence are not an independent frame-by-frame flicker audit.
 ## Additional handoff qualification
 
 **PASSED — local candidate hardware route, 20 November 2026.** The repaired
-capture fixture completed `eng/Test-ReferenceSky.ps1 -Adapter hardware` for
+capture fixture completed `scripts/Test-ReferenceSky.ps1 -Adapter hardware` for
 seeds 42 and 20261111, each with flight and fresh-process Continue. All twelve
 horizon/sun/star comparisons across both ownership transitions reported zero
 differing RGB channels. The full-image RGB tolerance and one-pixel solar

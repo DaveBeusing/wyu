@@ -85,7 +85,7 @@ try {
     Invoke-Native 'dotnet' @('restore', $buildTarget, '--configfile', 'NuGet.Config', '--locked-mode', '--force')
     Assert-True ((Get-FileHash -LiteralPath $lockPath -Algorithm SHA256).Hash -eq $lockHash) 'Locked restore changed the NuGet lockfile.'
     $packageCache = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget/packages' }
-    & (Join-Path $root 'eng/Confirm-BepuDependencies.ps1') -PackageCacheRoot $packageCache
+    & (Join-Path $root 'scripts/Confirm-BepuDependencies.ps1') -PackageCacheRoot $packageCache
     Invoke-Native 'dotnet' @('build', $buildTarget, '-c', 'Release', '--no-restore')
     Write-Host 'PASS: WYU structure, exact NuGet pins, locked restore and Release build.' -ForegroundColor Green
     if ($BuildOnly) { return }

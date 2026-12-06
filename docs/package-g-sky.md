@@ -21,7 +21,7 @@ the Package E weather rules.
 
 The [reference measurement policy](reference-measurement-policy.md) makes the full reference run optional for merge and unqualified preview. The paired hardware and WARP functional checks remain required. GPU, CPU, memory and handoff performance are production qualification gates.
 
-Run `eng/Test-ReferenceSky.ps1` with the pinned Release build. Repeat with
+Run `scripts/Test-ReferenceSky.ps1` with the pinned Release build. Repeat with
 `-Adapter warp`. The fixture starts seeds 42 and 20261111 at tick 35500, checks
 twilight, the first far presentation during ascent, orbit outside the
 atmosphere, the first near presentation on return, and the landed sky after
@@ -84,7 +84,7 @@ allocation-free. Existing Far Horizon saves adopt this visual profile on
 Continue without losing their phase; no save-payload migration is introduced.
 Ember Caves and the WP15 enable/disable policy are unchanged.
 
-`eng/Test-ReferenceTwilight.ps1` renders 145 acknowledged presentations for
+`scripts/Test-ReferenceTwilight.ps1` renders 145 acknowledged presentations for
 each of sunrise and sunset, with fixed canonical camera/view per sequence.
 The probe samples the existing clock without modifying the accepted environment
 tick or terrain publication. Empty engine barriers retain the normal bounded

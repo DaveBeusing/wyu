@@ -4,7 +4,7 @@ Select New V3 World in Planet worlds to open Ember Ridges, seed 42. Its WYUVOL03
 
 WYU pins all ten packages to 0.1.0-dev.44118138137.1 from Groundwork master 0d77be0c5da2b9f3ff075a916ead7fa73ac3593f. [Immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.44118138137.1-immutable-complete)
 
-Run eng/Test-ConnectedRelief.ps1 after a verified Windows Release build. The two-process route rejects takeoff under the cave roof and qualifies takeoff after the climb. It compares radial heights in the published near collision mesh and the actual orbital render mesh at three matching directions. The near fixture publishes unedited terrain away from the cave route. The tolerance is 0.12 m at each point.
+Run scripts/Test-ConnectedRelief.ps1 after a verified Windows Release build. The two-process route rejects takeoff under the cave roof and qualifies takeoff after the climb. It compares radial heights in the published near collision mesh and the actual orbital render mesh at three matching directions. The near fixture publishes unedited terrain away from the cave route. The tolerance is 0.12 m at each point.
 
 | Feature | Near mesh | Orbit mesh | Absolute difference |
 | --- | ---: | ---: | ---: |

@@ -86,7 +86,7 @@ Related open work remains Groundwork#114/#210/#161/#162 and WYU#44/#67. Groundwo
 
 ## Reproduction and retained history
 
-Build the isolated installer through `eng/Test-VerifiedGroundworkConsumer.ps1 -CookerQualificationInstaller` with the exact pins above. Run `python -B eng/Measure-Wp16Cooker.py --executable <installed-exe> --package-receipt <installer-manifest.json> --evidence <fresh-directory>`. The runner validates all installed payloads, fixed settings, arm traces and matrix completeness and returns failure for failed acceptance gates.
+Build the isolated installer through `scripts/Test-VerifiedGroundworkConsumer.ps1 -CookerQualificationInstaller` with the exact pins above. Run `python -B scripts/Measure-Wp16Cooker.py --executable <installed-exe> --package-receipt <installer-manifest.json> --evidence <fresh-directory>`. The runner validates all installed payloads, fixed settings, arm traces and matrix completeness and returns failure for failed acceptance gates.
 
 For lifecycle cases, set the same feature flags plus `WYU_WP16_QUALIFICATION_SEED`, `WYU_STATIC_PROP_ASSETS`, and `WYU_WP16_LIFECYCLE_DIR` to a new, empty, local directory named `v2`, owned exclusively by the fixture. Run `--wp16-cooked-qualification hardware` twice per seed/arm. Use the normal native desktop context: sandbox NTFS handle failures are not product save results. Ownership markers and process locks prevent reuse of ordinary worlds. Failed setup/recovery logs are retained; unsupported bare terrain-cut changes,512m distance overflow, unsettled baseline and recursive resource serialization were corrected in the harness, not in engine rules.
 

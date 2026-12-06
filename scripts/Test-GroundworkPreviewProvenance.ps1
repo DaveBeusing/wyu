@@ -40,7 +40,7 @@ function Assert-InstallerLicensePin([string]$text) {
         throw 'Installer must have exactly one strict Groundwork license guard matching the consumer pin.'
     }
 }
-$builder = [IO.File]::ReadAllText((Join-Path $repo 'eng/Build-OfflineInstaller.ps1'))
+$builder = [IO.File]::ReadAllText((Join-Path $repo 'scripts/Build-OfflineInstaller.ps1'))
 Assert-InstallerLicensePin $builder
 $mismatchRejected = $false
 try { Assert-InstallerLicensePin ($builder.Replace($pins.GROUNDWORK_LICENSE_SHA256, ('0' * 64))) }

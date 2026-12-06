@@ -26,7 +26,7 @@ then run the following from an interactive Windows desktop with Graphics
 Tools installed.
 
 ```powershell
-./eng/Test-VolumeExploration.ps1
+./scripts/Test-VolumeExploration.ps1
 ```
 
 The script runs seeds 42 and 20261111 in fresh WARP and NVIDIA processes.

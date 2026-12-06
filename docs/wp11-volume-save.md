@@ -43,7 +43,7 @@ construction 24 KiB, and other state 8 KiB including the 16-byte shared header.
 ## Windows verification
 
 After a Release build with the [verified feed](build-bootstrap.md), run
-`./eng/Test-VolumeSave.ps1` on an interactive Windows desktop with Graphics
+`./scripts/Test-VolumeSave.ps1` on an interactive Windows desktop with Graphics
 Tools installed. It uses a disposable fixture under the Windows temp
 directory and launches a fresh WARP process for each phase.
 

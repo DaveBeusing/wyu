@@ -32,11 +32,11 @@ Compact receipts: [initial pilot](initial-pilot.json), [final allocation recheck
 Prepare the frozen receipt/payload plus the two hash-bound source overlay directories alongside the corresponding configuration. Keep the rendering stability path's GPU measurement slot exclusive. These commands create fresh evidence; a failed campaign is never silently resumed:
 
 ```powershell
-python eng/Measure-Wp16RegressionPilot.py --configuration artifacts/wp16-prop-performance/diagnostic-roots.json --evidence artifacts/wp16-prop-performance/new-pilot
-python eng/Measure-Wp16RegressionPilot.py --configuration artifacts/wp16-prop-performance/final/diagnostic-roots.json --evidence artifacts/wp16-prop-performance/final/new-allocation-recheck --allocation-recheck
-python eng/Summarize-Wp16Regression.py artifacts/wp16-prop-performance/pilot-01/pilot.json initial-summary.json
-python eng/Summarize-Wp16Regression.py artifacts/wp16-prop-performance/final/allocation-recheck/pilot.json final-summary.json
-dotnet run --project eng/Wp16AllocationCounterProbe/Wp16AllocationCounterProbe.csproj -c Release
+python scripts/Measure-Wp16RegressionPilot.py --configuration artifacts/wp16-prop-performance/diagnostic-roots.json --evidence artifacts/wp16-prop-performance/new-pilot
+python scripts/Measure-Wp16RegressionPilot.py --configuration artifacts/wp16-prop-performance/final/diagnostic-roots.json --evidence artifacts/wp16-prop-performance/final/new-allocation-recheck --allocation-recheck
+python scripts/Summarize-Wp16Regression.py artifacts/wp16-prop-performance/pilot-01/pilot.json initial-summary.json
+python scripts/Summarize-Wp16Regression.py artifacts/wp16-prop-performance/final/allocation-recheck/pilot.json final-summary.json
+dotnet run --project scripts/Wp16AllocationCounterProbe/Wp16AllocationCounterProbe.csproj -c Release
 ```
 
 The summarizer rehashes logs/captures and recomputes combined CPU quantiles from **per-frame sums**, not sums of component quantiles. It extracts run statistics; top-level comparisons/status are copied from the original pilot receipt rather than independently rederived. Native warning failure is also visible in the explicit native diagnostic record. The original strict measurement oracle and original performance thresholds remain in use. Data validity PASSED and process exit zero do not imply performance acceptance. Counter-probe outputs are nondeterministic diagnostic controls, not golden expected values.

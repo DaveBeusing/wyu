@@ -28,7 +28,7 @@ Owner-approved Option B: Groundwork selects a path based on supported capabiliti
 
 The dated preview consumed all ten modules from immutable Groundwork
 `0.1.0-dev.47207145122.1`, source `251b6173084ce2155b9daa782904749657930fc2`.
-The [package handover](../eng/README.md) records the approved producer and hashes.
+The [package handover](../scripts/README.md) records the approved producer and hashes.
 Client, gameplay, tests, Windows-x64 installer locks and the OrbitGroupProbe lock
 are regenerated from the verified external feed; package hashes are not edited
 by hand. The consumer checks the exact successful workflow-dispatch producer,
@@ -151,7 +151,7 @@ gameplay change is introduced. Package integration requires independent review a
 
 ### Exact package integration and B usage
 
-Groundwork #287 and WYU #140 are merged. This integration consumes the new master archive described in [package handover](../eng/README.md); both portable and win-x64 installer locks are regenerated from original verified package bytes. Use WYU_ORBIT_MESHES=grouped-unculled before starting the existing client for reference B. Leave the variable unset for A; grouped remains legacy frustum-only, and horizon still fails open without authoritative opacity proof. No default changes.
+Groundwork #287 and WYU #140 are merged. This integration consumes the new master archive described in [package handover](../scripts/README.md); both portable and win-x64 installer locks are regenerated from original verified package bytes. Use WYU_ORBIT_MESHES=grouped-unculled before starting the existing client for reference B. Leave the variable unset for A; grouped remains legacy frustum-only, and horizon still fails open without authoritative opacity proof. No default changes.
 
 The production probe checks twelve reference/extreme-relief, textured/untextured and grouped/grouped-unculled/horizon combinations, actual flags, selection validation and exact geometry/PBR parity. B disables both visibility predicates even if a synthetic positive proof is supplied. This is portable correctness evidence, not native visual/performance qualification.
 

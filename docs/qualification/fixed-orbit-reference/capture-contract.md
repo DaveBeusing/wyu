@@ -1,10 +1,10 @@
 # Offline fixed Orbit capture contract
 
-`eng/Compare-FixedOrbitCaptures.ps1` is an offline preparation tool. It starts no application and does not authorize implementation of #226. Even valid statistics always emit `qualification: BLOCKED` and `runtimeImplementation226: NO-GO`: this repository has no approved capture/provenance verifier, authoritative proof producer or R09-clearance gate. File hashes establish integrity, not capture authenticity or disclosure of every attempted run. User-supplied approval fields cannot clear this restriction.
+`scripts/Compare-FixedOrbitCaptures.ps1` is an offline preparation tool. It starts no application and does not authorize implementation of #226. Even valid statistics always emit `qualification: BLOCKED` and `runtimeImplementation226: NO-GO`: this repository has no approved capture/provenance verifier, authoritative proof producer or R09-clearance gate. File hashes establish integrity, not capture authenticity or disclosure of every attempted run. User-supplied approval fields cannot clear this restriction.
 
 ```powershell
-pwsh -NoProfile -File eng/Compare-FixedOrbitCaptures.ps1 -ManifestPath C:/captures/scenario.json -PlanPath docs/qualification/fixed-orbit-reference/fixture-plan.json -OutputPath C:/captures/statistics.json
-pwsh -NoProfile -File eng/Test-FixedOrbitCaptures.ps1
+pwsh -NoProfile -File scripts/Compare-FixedOrbitCaptures.ps1 -ManifestPath C:/captures/scenario.json -PlanPath docs/qualification/fixed-orbit-reference/fixture-plan.json -OutputPath C:/captures/statistics.json
+pwsh -NoProfile -File scripts/Test-FixedOrbitCaptures.ps1
 ```
 
 The test uses synthetic CSV and fabricated identity/receipt bytes in a unique local temporary directory, removed after execution. It provides parser, partition and arithmetic regression evidence only; it collects no native or GPU evidence. Output uses `CreateNew` and never overwrites an existing report. Invalid input throws; valid incomplete evidence reports `BLOCKED`; measured regressions report `CHANGES REQUIRED`.

@@ -26,7 +26,7 @@ renderer tests cover the shadow pixels at the cascade split and the exact
 first presented terrain edit. The WYU route checks do not measure rebase
 edge displacement in pixels.
 
-With WYU_WP15=on, run eng/Test-ReferenceSky.ps1 for the flight handoff and Continue. The flight
+With WYU_WP15=on, run scripts/Test-ReferenceSky.ps1 for the flight handoff and Continue. The flight
 smoke output includes a WP15 LANDED row for comparing the restored lighting
 to the landing pose and tick.
 
@@ -37,10 +37,10 @@ The published limits apply to production qualification. The
 and unqualified preview while the feature stays opt-in and the functional
 checks above pass.
 
-Use eng/Measure-ReferenceSunlight.ps1 with a copy of the Release client that
+Use scripts/Measure-ReferenceSunlight.ps1 with a copy of the Release client that
 contains a Groundwork renderer instrumented from commit 695db49. In a
 separate Groundwork checkout at that commit, apply
-eng/groundwork-wp15-timestamps.patch from WYU with git apply --unidiff-zero.
+scripts/groundwork-wp15-timestamps.patch from WYU with git apply --unidiff-zero.
 Build Groundwork.Rendering.D3D12 in Release and copy only that DLL into
 the measurement copy of the WYU client directory. The package-pinned
 functional build uses the verified archive as published. The
@@ -98,7 +98,7 @@ to UPLOAD where GPU_UPLOAD is unsupported. It preserves geometry size,
 cascade dimensions, filtering and residency selection. Both A/B variants
 use the same heap policy so the relative comparison isolates WP15.
 
-Apply eng/groundwork-wp15-optimized-timestamps.patch in place of the
+Apply scripts/groundwork-wp15-optimized-timestamps.patch in place of the
 original timestamp patch to reproduce the candidate. The WYU shipping
 pin remains 0.1.0-dev.43505500368.1. The optimization is an experimental
 Groundwork patch pending package integration.
@@ -131,7 +131,7 @@ a changed transform redraws its cascade. A quick turn still redraws
 when it changes a snapped projection. The terrain shader also opts into
 early depth/stencil rejection.
 
-Apply eng/groundwork-wp15-cached-timestamps.patch instead of the earlier
+Apply scripts/groundwork-wp15-cached-timestamps.patch instead of the earlier
 timestamp patches to reproduce this candidate. Five 1080p NVIDIA A/B
 pairs again contributed 2,000 samples per variant and phase.
 
@@ -156,8 +156,8 @@ These results do not qualify continuously changing shadow transforms.
 
 The calibrated candidate logs six raw GPU markers with PID, logical
 submission fence, sequence and the direct-queue GPU/QPC clock anchor.
-Apply eng/groundwork-wp15-calibrated-timestamps.patch in place of the
-previous patch. Run eng/Trace-ReferenceSunlight.ps1 with the instrumented
+Apply scripts/groundwork-wp15-calibrated-timestamps.patch in place of the
+previous patch. Run scripts/Trace-ReferenceSunlight.ps1 with the instrumented
 client from an elevated PowerShell. It captures WPR GPU activity and
 writes markers-qpc.csv alongside the ETL and replay logs. The logical
 fence identifies a renderer submission within that run.
@@ -284,7 +284,7 @@ promotion or fallback. The layered panel itself is an additional compositor
 input in the composed run. Keep the desktop quiet and use the same NVIDIA
 output for both runs.
 
-Run eng/Trace-ReferenceSunlightFlipComparison.ps1 from elevated PowerShell
+Run scripts/Trace-ReferenceSunlightFlipComparison.ps1 from elevated PowerShell
 with the calibrated client and PresentMon paths and a fresh output directory.
 The client must include the flip probe and the calibrated renderer DLL.
 The two recording folders include raw ETL, PresentMon output, calibrated
@@ -381,7 +381,7 @@ headless startup and controlled shutdown passed.
 Five Windows Release A/B pairs used the existing seed 42 and three-phase
 replay at 1920 × 1080 on the NVIDIA RTX PRO 5000 Blackwell Laptop. The
 qualification copy used the exact producer source with the
-eng/groundwork-wp15-archive-timestamps.patch instrumentation applied via
+scripts/groundwork-wp15-archive-timestamps.patch instrumentation applied via
 git apply --unidiff-zero. Only the measured copy used that DLL. It retains
 the merged renderer and adds timing and counters, without the experimental
 early-depth shader attribute or optimized clear from the previous probe.

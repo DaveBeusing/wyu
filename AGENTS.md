@@ -41,4 +41,5 @@ This policy supersedes earlier procedural work-package gates. Retain functional 
   For references between Groundwork and WYU, use `owner/repo#number`.
 - Before committing or opening a PR, verify the Git root, remote, current
   branch, and diff. Resolve working paths relative to the current Git root.
+- Keep root directories limited to `docs/`, `scripts/`, `src/`, `tests/` and required GitHub metadata in `.github/`. Keep build, installer, asset and diagnostic tooling under `scripts/`.
 - Place game code in `src/WorldsYetUnseen.<Module>/` and tests in `tests/WorldsYetUnseen.<Module>.Tests/`. Use PascalCase for new C# filenames.
