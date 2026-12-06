@@ -44,19 +44,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot determine whether the engine pin changed.' }
           $affected = ($paths -match '^(src/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
             ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:') -or
-            ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|eng/(Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Build-OfflineInstaller)\.ps1$)')
+            ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Build-OfflineInstaller)\.ps1$)')
           "consumer=$($affected.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
       - name: Verify displayed handoff analysis
-        run: ./eng/Test-OrbitHandoffDisplay.ps1
+        run: ./scripts/Test-OrbitHandoffDisplay.ps1
 
       - name: Verify pinned preview provenance rejection cases
-        run: ./eng/Test-GroundworkPreviewProvenance.ps1
+        run: ./scripts/Test-GroundworkPreviewProvenance.ps1
 
       - name: Verify bounded fixed-Orbit qualification preparation
         run: |
-          ./eng/Test-FixedOrbitQualificationPlan.ps1
-          ./eng/Test-FixedOrbitCaptures.ps1
+          ./scripts/Test-FixedOrbitQualificationPlan.ps1
+          ./scripts/Test-FixedOrbitCaptures.ps1
 
       - name: Set up Windows .NET SDK
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
@@ -155,7 +155,7 @@ jobs:
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
             $validation = @{ SaveSmoke = $true; PrototypeSaveSmoke = $true }
           }
-          & ./eng/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $env:GROUNDWORK_ARTIFACT_DIR -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION @validation
+          & ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $env:GROUNDWORK_ARTIFACT_DIR -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION @validation
           if ($LASTEXITCODE -ne 0) { throw 'Verified consumer gate failed.' }
 
       - name: Verify deterministic modular craft without a GPU
@@ -169,7 +169,7 @@ jobs:
 
       - name: Verify Orbit material readiness without a GPU
         if: github.event_name == 'workflow_dispatch'
-        run: ./eng/Test-OrbitMaterialReadiness.ps1
+        run: ./scripts/Test-OrbitMaterialReadiness.ps1
 
       - name: Verify embedded cooked prop assets without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
@@ -184,38 +184,38 @@ jobs:
 
       - name: Verify buffered sky measurement events without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
-        run: ./eng/Test-SkyMeasurementBuffer.ps1
+        run: ./scripts/Test-SkyMeasurementBuffer.ps1
 
       - name: Verify the R09 density comparison protocol without a GPU
-        run: ./eng/Test-R09ComparisonProtocol.ps1
+        run: ./scripts/Test-R09ComparisonProtocol.ps1
 
       - name: Preserve the original R09 upload latency failures without a GPU
-        run: ./eng/Test-R09HistoricalLatency.ps1
+        run: ./scripts/Test-R09HistoricalLatency.ps1
 
       - name: Verify bounded detailed R09 preparation decoding without a GPU
-        run: ./eng/Test-R09PreparationLatency.ps1
+        run: ./scripts/Test-R09PreparationLatency.ps1
 
       - name: Verify strict optional R09 preparation protocol against actual raw evidence
-        run: ./eng/Test-R09PreparationProtocol.ps1
+        run: ./scripts/Test-R09PreparationProtocol.ps1
 
       - name: Verify exact presentation acknowledgement without polling
         if: github.event_name == 'workflow_dispatch'
-        run: ./eng/Test-SkyPresentationWait.ps1
+        run: ./scripts/Test-SkyPresentationWait.ps1
 
       - name: Verify sky runner mode identity and failure evidence without a GPU
         if: github.event_name == 'workflow_dispatch'
-        run: ./eng/Test-ReferenceSkyRunner.ps1
+        run: ./scripts/Test-ReferenceSkyRunner.ps1
 
       - name: Verify Handoff diagnostic endpoints without a GPU
         if: github.event_name == 'workflow_dispatch'
-        run: ./eng/Test-SkyHandoffDiagnostics.ps1
+        run: ./scripts/Test-SkyHandoffDiagnostics.ps1
 
       - name: Verify owned GPU collector failure handling with a stub
         if: github.event_name == 'workflow_dispatch'
-        run: ./eng/Test-ReferenceGpuDiagnostics.ps1
+        run: ./scripts/Test-ReferenceGpuDiagnostics.ps1
 
       - name: Verify bounded scheduling trace ownership and runner integration without ETW
         if: github.event_name == 'workflow_dispatch'
         run: |
-          ./eng/Test-ReferenceSchedulingTrace.ps1
-          ./eng/Test-ReferenceSchedulingRunner.ps1
+          ./scripts/Test-ReferenceSchedulingTrace.ps1
+          ./scripts/Test-ReferenceSchedulingRunner.ps1

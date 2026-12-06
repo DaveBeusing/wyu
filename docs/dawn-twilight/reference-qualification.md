@@ -132,7 +132,7 @@ Never delete a failed run to improve a percentile or reuse its directory.
 From the clean Groundwork checkout:
 
 ```powershell
-./eng/Measure-SkyQualification.ps1 -OutputDirectory D:\Evidence\sky-pass-reference-01
+./scripts/Measure-SkyQualification.ps1 -OutputDirectory D:\Evidence\sky-pass-reference-01
 ```
 
 Do not specify `-LocalProbe`, `-AllowDirty` or `-SkipBuild` for reference
@@ -153,7 +153,7 @@ hardware/source records and hashes, even when the command returns nonzero.
 ## 2. Real WYU profile and handoffs
 
 Build WYU from its unchanged, approved immutable package pin using
-`eng/Test-VerifiedGroundworkConsumer.ps1` and the exact archive/hash/version
+`scripts/Test-VerifiedGroundworkConsumer.ps1` and the exact archive/hash/version
 listed in [build-bootstrap](../build-bootstrap.md). That verification must
 pass before staging a diagnostic renderer. Do not change the NuGet pins,
 lockfiles or master-only producer checks to accept a PR artifact.
@@ -172,7 +172,7 @@ From the clean WYU checkout, with those recorded values:
 
 ```powershell
 foreach ($composition in 'far-horizon', 'orbit-combined') {
-  ./eng/Measure-ReferenceSky.ps1 `
+  ./scripts/Measure-ReferenceSky.ps1 `
     -Assembly $clientAssembly `
     -OutputDirectory "D:\Evidence\sky-$composition-reference-01" `
     -Adapter hardware `

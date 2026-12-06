@@ -9,10 +9,10 @@ fixed-resolution comparison qualifies. See [the integration plan](../../gpu-driv
 ## Reproduce the plan without hardware
 
 ```powershell
-pwsh -File eng/New-FixedOrbitQualificationPlan.ps1 -OutputPath C:/Temp/orbit-plan/fixture-plan.json
-pwsh -File eng/New-FixedOrbitQualificationPlan.ps1 -Action ValidateOnly -PlanPath C:/Temp/orbit-plan/fixture-plan.json
-pwsh -File eng/New-FixedOrbitQualificationPlan.ps1 -Action Preflight -PlanPath C:/Temp/orbit-plan/fixture-plan.json
-pwsh -File eng/Test-FixedOrbitQualificationPlan.ps1
+pwsh -File scripts/New-FixedOrbitQualificationPlan.ps1 -OutputPath C:/Temp/orbit-plan/fixture-plan.json
+pwsh -File scripts/New-FixedOrbitQualificationPlan.ps1 -Action ValidateOnly -PlanPath C:/Temp/orbit-plan/fixture-plan.json
+pwsh -File scripts/New-FixedOrbitQualificationPlan.ps1 -Action Preflight -PlanPath C:/Temp/orbit-plan/fixture-plan.json
+pwsh -File scripts/Test-FixedOrbitQualificationPlan.ps1
 ```
 
 Choose a new output file. Input is read through one opened FileStream with a
@@ -109,7 +109,7 @@ frame time) are separate, nonbinding goals.
    comparison on WYU `a721183` remains CHANGES REQUIRED: 134.6177 ms and
    72.4709 ms exceed the unchanged 50 ms limit. No full installed Orbit
    campaign is permitted before this dependency passes.
-2. PASSED in this integration: Groundwork #287 supplies the no-frustum API; the new immutable master package and exact portable/installer locks enable B. Package provenance is recorded in [handover](../../../eng/README.md). Installed evidence is still unavailable.
+2. PASSED in this integration: Groundwork #287 supplies the no-frustum API; the new immutable master package and exact portable/installer locks enable B. Package provenance is recorded in [handover](../../../scripts/README.md). Installed evidence is still unavailable.
 3. Qualify the live current-world opaque-volume producer described below against
    native and installed captures. Geometry closure or nominal radius alone cannot
    certify a destructible world; stale/edit/cave/tunnel/missing coverage must fail open.
@@ -128,7 +128,7 @@ meshlets, adaptive LOD, physics or gameplay is introduced by this preparation.
 
 ## Offline raw-capture comparison
 
-See [capture-contract.md](capture-contract.md). Run ./eng/Test-FixedOrbitCaptures.ps1 for synthetic regression checks and ./eng/Compare-FixedOrbitCaptures.ps1 -ManifestPath <capture.json> -PlanPath docs/qualification/fixed-orbit-reference/fixture-plan.json for a single scenario. It recomputes paired statistics from bounded hash-bound CSV data; overall qualification remains BLOCKED until authenticated installed evidence and prerequisite approval exist. This tool does not collect measurements or launch native workloads.
+See [capture-contract.md](capture-contract.md). Run ./scripts/Test-FixedOrbitCaptures.ps1 for synthetic regression checks and ./scripts/Compare-FixedOrbitCaptures.ps1 -ManifestPath <capture.json> -PlanPath docs/qualification/fixed-orbit-reference/fixture-plan.json for a single scenario. It recomputes paired statistics from bounded hash-bound CSV data; overall qualification remains BLOCKED until authenticated installed evidence and prerequisite approval exist. This tool does not collect measurements or launch native workloads.
 
 The existing R09 receipt labels every non-horizon selection grouped and cannot certify B. Its protected implementation is unchanged. Future capture adapters must record actual frustum/horizon admission rather than infer identity from that receipt.
 
@@ -137,7 +137,7 @@ The existing R09 receipt labels every non-horizon selection grouped and cannot c
 
 B package/installer availability remains accepted under #141; it is not repeated. At that checkpoint the pin was diagnostic successor `0.1.0-dev.47532206000.1`, engine `5e33e9f19b6ef69985da920093fe23ffd58941d7`, manifest `DA8B8FA7BC7A204418C31A119A193FD56A62405327DE19E56525A18705E1D77F`, consumed at master `a3000b061dacfb2730f7e9f727412a923880f3e6`. The existing installed report retains installer/payload provenance; no new installed candidate is claimed here.
 
-The optional detailed R09 consumer requires `WYU_R09_PREPARATION_TRACE=1` and existing `WYU_R09_UPLOAD_LATENCY_TRACE=1`. It emits a separate `PREPARATION v2` record while preserving `UPLOADTRACE v1`, original observed-ready timing and both 50-ms endpoints. A pinned engine without `TryReadPreparation` explicitly rejects the new opt-in. The ordinary route and package locks are unchanged. Decode a future detailed log with `eng/Read-R09PreparationLatency.ps1 -LogPath <log> -OutputPath <new.csv>`; offline cases run through `eng/Test-R09PreparationLatency.ps1`.
+The optional detailed R09 consumer requires `WYU_R09_PREPARATION_TRACE=1` and existing `WYU_R09_UPLOAD_LATENCY_TRACE=1`. It emits a separate `PREPARATION v2` record while preserving `UPLOADTRACE v1`, original observed-ready timing and both 50-ms endpoints. A pinned engine without `TryReadPreparation` explicitly rejects the new opt-in. The ordinary route and package locks are unchanged. Decode a future detailed log with `scripts/Read-R09PreparationLatency.ps1 -LogPath <log> -OutputPath <new.csv>`; offline cases run through `scripts/Test-R09PreparationLatency.ps1`.
 
 The paired engine candidate adds a conservative solid-density certificate obtainable only from an already retained committed lease and a renderer overload that clamps the geometric occluder to the smaller certified world radius. This is not yet a live WYU opacity producer: material opacity, complete draw coverage, fresh publication/epoch validation, an exact verified successor package and capture adapters remain necessary. No boolean fixture admission or nominal radius can substitute for those conditions. No production C activation, full installed qualification or #226 GO is established by this preparation.
 

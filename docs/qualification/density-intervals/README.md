@@ -48,7 +48,7 @@ The existing [production runbook](../../dawn-twilight/reference-qualification.md
 
 ## Predeclared R09 matrix
 
-The shared [r09-plan.json](r09-plan.json) describes this proposed matrix; its complete 18-cell protocol remains incomplete; actual partial coverage and failed attempts are recorded in the installed report. Use the unchanged [Measure-WyuR09.ps1](../../../eng/Measure-WyuR09.ps1), `-Adapter hardware`, `-OrbitMeshes baseline`, and both `Normal`/`Retry` cohorts. The fixed route uses seed `42`, the V1 `wyu.reference-planet.v1` field and radius `4096 m`; `r09-plan.json` records its canonical recipe digest. Keep route, assets, resolution, presentation and feature inputs identical within each paired cell.
+The shared [r09-plan.json](r09-plan.json) describes this proposed matrix; its complete 18-cell protocol remains incomplete; actual partial coverage and failed attempts are recorded in the installed report. Use the unchanged [Measure-WyuR09.ps1](../../../scripts/Measure-WyuR09.ps1), `-Adapter hardware`, `-OrbitMeshes baseline`, and both `Normal`/`Retry` cohorts. The fixed route uses seed `42`, the V1 `wyu.reference-planet.v1` field and radius `4096 m`; `r09-plan.json` records its canonical recipe digest. Keep route, assets, resolution, presentation and feature inputs identical within each paired cell.
 
 | Dimension | Cells |
 | --- | --- |
@@ -68,7 +68,7 @@ Example for one future candidate/AtHandoff/ForcedRecovery/Orbit Combined invocat
 
 ```powershell
 # Replace the three local path placeholders after installed preflight; not executed.
-& .\eng\Measure-WyuR09.ps1 `
+& .\scripts\Measure-WyuR09.ps1 `
   -InstalledDirectory '<VERIFIED_CANDIDATE_INSTALL_DIRECTORY>' `
   -OutputDirectory '<NEW_EXTERNAL_EVIDENCE_DIRECTORY_FOR_PAIR_AND_CELL>' `
   -ManifestPath '<VERIFIED_CANDIDATE_INSTALLER_MANIFEST_JSON>' `

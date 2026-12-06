@@ -13,7 +13,7 @@ The fixture generator writes glTF POSITION min/max from the actual normalized WO
 Reproduce from a new work directory, with the verified Groundwork cooker executable:
 
 ```powershell
-python eng/Test-StaticGlbBoulderCompatibility.py <StaticGlbCooker.exe> <new-work-directory> --embed <new-resource-staging-directory>
+python scripts/Test-StaticGlbBoulderCompatibility.py <StaticGlbCooker.exe> <new-work-directory> --embed <new-resource-staging-directory>
 ```
 
 The script cooks all three fixtures twice in separate clean roots, compares every output file and verifies exact legacy geometry bytes before staging. Copy the staged resources only after those checks pass. The runtime embeds cooked resources and does not load GLB source or the parser. The existing prop path uses positions, indices and vertex colors; these geometry fixtures do not establish PBR prop texturing, installed visual acceptance or WP16 performance qualification.

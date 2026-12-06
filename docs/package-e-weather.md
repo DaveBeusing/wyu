@@ -41,7 +41,7 @@ near/orbit daylight at the handoffs, zero orbital fog and its return at landing.
 On NVIDIA, the replay blocks the third save's NTFS rename after a landed
 checkpoint, terminates the writer and verifies the old checkpoint and fog
 after restart. For interruption after installation, pass
-`-AfterInstallAssembly` to `eng/Test-ProceduralFlight.ps1` with a diagnostic
+`-AfterInstallAssembly` to `scripts/Test-ProceduralFlight.ps1` with a diagnostic
 copy of the same client. Build its Groundwork persistence assembly from the
 pinned source commit and suspend generation 3 in `VolumeCheckpointSlot`
 immediately before the `AfterPublish` observer, after the installed file's
@@ -50,7 +50,7 @@ handle has closed. Gate the probe on `WYU_LANDED_AFTER_PUBLISH=1`, write
 The test kills only that writer and opens the installed generation twice
 with the normal pinned client.
 
-`eng/Measure-ReferenceWeather.ps1 -PresentMon <path-to-PresentMon.exe>`
+`scripts/Measure-ReferenceWeather.ps1 -PresentMon <path-to-PresentMon.exe>`
 runs paired NVIDIA replays with the same seed-42 spawn view, resolution and
 biomes in both variants. Each process presents 420 frames in each of three
 weather phases. The weather probe follows predefined canonical positions while

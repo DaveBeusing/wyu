@@ -10,7 +10,7 @@ compiler, Groundwork manifest and locked restore documented in the
 On a desktop without an existing WYU Alpha installation, run the installer
 test without elevation. Supply the manifest digest independently.
 
-    ./eng/Test-OfflineInstaller.ps1 -InstallerDirectory $installerDirectory -ExpectedManifestSha256 $approvedInstallerManifestHash -PlanetPlaytest
+    ./scripts/Test-OfflineInstaller.ps1 -InstallerDirectory $installerDirectory -ExpectedManifestSha256 $approvedInstallerManifestHash -PlanetPlaytest
 
 The test installs locally, checks the Start menu shortcut and bundled
 runtime, repairs a missing program file by reinstalling, then exercises the
