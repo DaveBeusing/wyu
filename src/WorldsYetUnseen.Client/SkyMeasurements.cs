@@ -633,7 +633,7 @@ internal sealed partial class VolumeExploration
                 SkyMeasurements.Prepared(renderer, sequence, preparationMicroseconds, preparationAllocatedBytes);
             OrbitMaterialHost?.RetryMaterials(renderer, sequence);
             if (far)
-                RequireFrame(renderer.TrySubmit(SkyMeasurements.Submit(ProceduralGlobe.Frame(sequence, prepared))));
+                RequireFrame(SubmitOrbitalFrame(renderer, SkyMeasurements.Submit(ProceduralGlobe.Frame(sequence, prepared))));
             else
             {
                 Props?.Pump();

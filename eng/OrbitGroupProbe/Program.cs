@@ -49,10 +49,6 @@ static void VerifyProduction(string clientAssembly)
     var globe = client.GetType("WorldsYetUnseen.Client.ProceduralGlobe", throwOnError: true)!;
     var modeType = globe.GetNestedType("MeshMode", BindingFlags.NonPublic)!;
     VerifyModeSelection();
-    var admissionType = client.GetType("WorldsYetUnseen.Client.OrbitalOccluderAdmission", throwOnError: true)!;
-    var unavailable = Activator.CreateInstance(admissionType)!;
-    var fixtureAdmission = Admission();
-    VerifyAdmission();
     var build = globe.GetMethods(Internal).Single(method => method.Name == "Build" &&
         method.GetParameters()[0].ParameterType == typeof(PlanetDescriptor));
     var geometryType = build.ReturnType;
@@ -86,8 +82,7 @@ static void VerifyProduction(string clientAssembly)
 
         foreach (var mode in new[] { "Grouped", "GroupedUnculled", "Horizon" })
         {
-            // Even an explicitly supplied fixture proof cannot enable horizon in reference B.
-            var candidate = Build(mode, elevation, textured, mode == "GroupedUnculled" ? fixtureAdmission : null);
+            var candidate = Build(mode, elevation, textured);
             if ((bool)texturedProperty.GetValue(candidate)! != textured ||
                 groupedProperty.GetValue(candidate) is not RenderMeshRegion region || region.Instances.Length != 97 ||
                 (bool)horizonProperty.GetValue(region)! || region.UsesFrustumCulling != (mode != "GroupedUnculled"))
@@ -111,23 +106,14 @@ static void VerifyProduction(string clientAssembly)
             {
                 var reason = geometryType.GetProperty("HorizonAdmission", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(candidate)!.ToString();
                 if (reason != "NoAuthoritativeProof") throw new InvalidOperationException("Live-world horizon denial reason was lost.");
-                // This certificate belongs only to the immutable synthetic proof fixture. It is not
-                // constructed from a real world's base field, mesh closure or nominal radius.
-                var admitted = Build("Horizon", elevation, textured, fixtureAdmission);
-                var certified = (RenderMeshRegion)groupedProperty.GetValue(admitted)!;
-                if (!certified.UsesOrbitalHorizon || !certified.UsesFrustumCulling)
-                    throw new InvalidOperationException("The explicit immutable C fixture must admit both frustum and horizon.");
-                VerifyUnchanged(pair.First, certified.Instances[..48]);
-                VerifyUnchanged(pair.Second, certified.Instances[48..]);
-                VerifyProductionVisibility(certified.Instances[..^1]);
-                var edited = Build("Horizon", elevation, textured, Admission(destructive: true));
-                if (((RenderMeshRegion)groupedProperty.GetValue(edited)!).UsesOrbitalHorizon)
-                    throw new InvalidOperationException("Destructive edits must disable production-builder horizon rejection.");
+                VerifyProductionVisibility(groups[..^1]);
             }
             Console.WriteLine($"PASS: production {fixture}, {mode}, textured={textured}, groups=97, triangles=49154, " +
                 $"frustum={region.UsesFrustumCulling}, horizon={region.UsesOrbitalHorizon}; no live-world proof inferred.");
         }
     }
+
+    LiveCoreAdmissionProbe.Verify(client);
 
     void VerifyModeSelection()
     {
@@ -158,41 +144,10 @@ static void VerifyProduction(string clientAssembly)
         finally { Environment.SetEnvironmentVariable("WYU_ORBIT_MESHES", previous); }
     }
 
-    object Build(string mode, Func<LatticeCoordinate, PlanetLandform> elevation, bool textured, object? admission = null) =>
+    object Build(string mode, Func<LatticeCoordinate, PlanetLandform> elevation, bool textured) =>
         build.Invoke(null, [descriptor, elevation, (Func<LatticeCoordinate, ushort>)field.SampleMaterial,
-            pad, null, CancellationToken.None, textured, Enum.Parse(modeType, mode), admission ?? unavailable])!;
+            pad, null, CancellationToken.None, textured, Enum.Parse(modeType, mode)])!;
 
-    object Admission(Guid? world = null, Guid? planetId = null, ulong revision = 41, ulong currentRevision = 41,
-        ulong epoch = 9, ulong currentEpoch = 9, bool proof = true, bool bounds = true,
-        bool coverage = true, bool opaque = true, bool destructive = false, bool openings = false) =>
-        Activator.CreateInstance(admissionType, world ?? descriptor.WorldId, planetId ?? descriptor.PlanetId,
-            revision, currentRevision, epoch, currentEpoch, proof, bounds, coverage, opaque, destructive, openings)!;
-
-    void VerifyAdmission()
-    {
-        var evaluate = admissionType.GetMethod("Evaluate", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        (string Name, object Admission, string Reason)[] cases =
-        [
-            ("immutable fixture", fixtureAdmission, "Eligible"),
-            ("missing world proof", unavailable, "NoAuthoritativeProof"),
-            ("unproven closure-only source", Admission(proof: false), "NoAuthoritativeProof"),
-            ("cross-world", Admission(world: new Guid("a0000000-0000-0000-0000-000000000001")), "IdentityMismatch"),
-            ("cross-planet", Admission(planetId: new Guid("a0000000-0000-0000-0000-000000000002")), "IdentityMismatch"),
-            ("empty identity", Admission(world: Guid.Empty), "IdentityMismatch"),
-            ("async terrain revision", Admission(currentRevision: 42), "StaleRevision"),
-            ("camera-cut/rebase epoch", Admission(currentEpoch: 10), "StaleEpoch"),
-            ("missing epoch", Admission(epoch: 0, currentEpoch: 0), "StaleEpoch"),
-            ("incomplete bounds", Admission(bounds: false), "IncompleteBounds"),
-            ("interrupted coverage", Admission(coverage: false), "IncompleteCoverage"),
-            ("terrain edit/large removal", Admission(destructive: true), "DestructiveChanges"),
-            ("cave/tunnel opening", Admission(openings: true), "Openings"),
-            ("unknown opacity", Admission(opaque: false), "UnprovenOpacity"),
-        ];
-        foreach (var item in cases)
-            if (evaluate.Invoke(item.Admission, [descriptor.WorldId, descriptor.PlanetId])!.ToString() != item.Reason)
-                throw new InvalidOperationException($"Occluder admission did not fail open for {item.Name}.");
-        Console.WriteLine($"PASS: {cases.Length} explicit occluder-admission cases, including destructive changes, revisions and epochs.");
-    }
 }
 
 static void VerifyProductionVisibility(ReadOnlySpan<RenderMeshInstance> shell)
