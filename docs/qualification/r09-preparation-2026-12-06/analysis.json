@@ -1,0 +1,359 @@
+{
+  "schema": "wyu.r09-native-preparation.v2",
+  "scope": "UNQUALIFIED_SOURCE_OVERLAY_DIAGNOSTIC",
+  "qualification": "CHANGES REQUIRED",
+  "runtimeImplementation226": "NO-GO",
+  "engineSource": "c888cb524b6d5a586e6b2ae4edd5d7b78d8e243d",
+  "engineBase": "0beac514c1705d344b9464252fe051eaba4c2a42",
+  "clientRuntimeSource": "68375fe344a1b5276a7465d189f2145bac76c523",
+  "collectorSha256": "E54EB3E0D1DEAA276C4AE2B2B8A3328DFB2EA798C69F1325B0C6CADE332FB57E",
+  "completeFlights": 12,
+  "warmups": 2,
+  "measuredFlights": 10,
+  "traceRows": 36,
+  "numericChecks": 144,
+  "numericFailures": 0,
+  "canonicalBrickPairsIncludingWarmups": 2304,
+  "canonicalMeshPairsIncludingWarmups": 288,
+  "processGcCheckpointDeltas": {
+    "TotalGcPauseTimeSpanTicks": 0,
+    "Gen0Collections": 0,
+    "Gen1Collections": 0,
+    "Gen2Collections": 0
+  },
+  "oldFailuresResolved": false,
+  "oldFailuresMs": [
+    134.6177,
+    72.4709
+  ],
+  "oldLimitMs": 50,
+  "newAbove50": 0,
+  "allObservationMaxMs": {
+    "OriginalTotalMs": 9.1193,
+    "OwnerWakeMs": 0.0835,
+    "NativePrepareMs": 3.5921,
+    "AllocationQueryMs": 0.0809,
+    "ResourceCreationMs": 2.6699,
+    "MappingMs": 0.7105,
+    "PackingMs": 0.6513,
+    "UnmappingMs": 0.0116,
+    "ObservationLagMs": 7.8324
+  },
+  "quantiles": [
+    {
+      "Arm": "FullSignScan",
+      "Path": "Movement",
+      "N": 5,
+      "OriginalTotalMs": {
+        "p50": 8.1896,
+        "p95": 8.4452,
+        "p99": 8.4452
+      },
+      "OwnerWakeMs": {
+        "p50": 0.0374,
+        "p95": 0.0835,
+        "p99": 0.0835
+      },
+      "NativePrepareMs": {
+        "p50": 1.2052,
+        "p95": 1.6764,
+        "p99": 1.6764
+      },
+      "AllocationQueryMs": {
+        "p50": 0.0344,
+        "p95": 0.0421,
+        "p99": 0.0421
+      },
+      "ResourceCreationMs": {
+        "p50": 0.4939,
+        "p95": 0.5882,
+        "p99": 0.5882
+      },
+      "MappingMs": {
+        "p50": 0.2712,
+        "p95": 0.7105,
+        "p99": 0.7105
+      },
+      "PackingMs": {
+        "p50": 0.3592,
+        "p95": 0.6169,
+        "p99": 0.6169
+      },
+      "UnmappingMs": {
+        "p50": 0.0036,
+        "p95": 0.0045,
+        "p99": 0.0045
+      },
+      "ObservationLagMs": {
+        "p50": 6.7094,
+        "p95": 7.2084,
+        "p99": 7.2084
+      }
+    },
+    {
+      "Arm": "FullSignScan",
+      "Path": "FirstEdit",
+      "N": 5,
+      "OriginalTotalMs": {
+        "p50": 8.3363,
+        "p95": 8.5323,
+        "p99": 8.5323
+      },
+      "OwnerWakeMs": {
+        "p50": 0.0359,
+        "p95": 0.0439,
+        "p99": 0.0439
+      },
+      "NativePrepareMs": {
+        "p50": 1.0648,
+        "p95": 1.3856,
+        "p99": 1.3856
+      },
+      "AllocationQueryMs": {
+        "p50": 0.037,
+        "p95": 0.0405,
+        "p99": 0.0405
+      },
+      "ResourceCreationMs": {
+        "p50": 0.5356,
+        "p95": 0.6305,
+        "p99": 0.6305
+      },
+      "MappingMs": {
+        "p50": 0.2066,
+        "p95": 0.2603,
+        "p99": 0.2603
+      },
+      "PackingMs": {
+        "p50": 0.3041,
+        "p95": 0.4937,
+        "p99": 0.4937
+      },
+      "UnmappingMs": {
+        "p50": 0.0035,
+        "p95": 0.0047,
+        "p99": 0.0047
+      },
+      "ObservationLagMs": {
+        "p50": 6.8471,
+        "p95": 7.0622,
+        "p99": 7.0622
+      }
+    },
+    {
+      "Arm": "FullSignScan",
+      "Path": "Recovery",
+      "N": 5,
+      "OriginalTotalMs": {
+        "p50": 8.6841,
+        "p95": 8.9683,
+        "p99": 8.9683
+      },
+      "OwnerWakeMs": {
+        "p50": 0.044,
+        "p95": 0.0481,
+        "p99": 0.0481
+      },
+      "NativePrepareMs": {
+        "p50": 1.9796,
+        "p95": 2.1899,
+        "p99": 2.1899
+      },
+      "AllocationQueryMs": {
+        "p50": 0.0402,
+        "p95": 0.05,
+        "p99": 0.05
+      },
+      "ResourceCreationMs": {
+        "p50": 1.0719,
+        "p95": 1.2378,
+        "p99": 1.2378
+      },
+      "MappingMs": {
+        "p50": 0.2244,
+        "p95": 0.2889,
+        "p99": 0.2889
+      },
+      "PackingMs": {
+        "p50": 0.6119,
+        "p95": 0.6158,
+        "p99": 0.6158
+      },
+      "UnmappingMs": {
+        "p50": 0.0035,
+        "p95": 0.0084,
+        "p99": 0.0084
+      },
+      "ObservationLagMs": {
+        "p50": 6.66,
+        "p95": 6.9815,
+        "p99": 6.9815
+      }
+    },
+    {
+      "Arm": "ConservativeProof",
+      "Path": "Movement",
+      "N": 5,
+      "OriginalTotalMs": {
+        "p50": 7.9805,
+        "p95": 9.1193,
+        "p99": 9.1193
+      },
+      "OwnerWakeMs": {
+        "p50": 0.0425,
+        "p95": 0.0473,
+        "p99": 0.0473
+      },
+      "NativePrepareMs": {
+        "p50": 1.2394,
+        "p95": 1.3239,
+        "p99": 1.3239
+      },
+      "AllocationQueryMs": {
+        "p50": 0.0381,
+        "p95": 0.0493,
+        "p99": 0.0493
+      },
+      "ResourceCreationMs": {
+        "p50": 0.5237,
+        "p95": 0.5674,
+        "p99": 0.5674
+      },
+      "MappingMs": {
+        "p50": 0.2737,
+        "p95": 0.2953,
+        "p99": 0.2953
+      },
+      "PackingMs": {
+        "p50": 0.3997,
+        "p95": 0.4735,
+        "p99": 0.4735
+      },
+      "UnmappingMs": {
+        "p50": 0.0042,
+        "p95": 0.0051,
+        "p99": 0.0051
+      },
+      "ObservationLagMs": {
+        "p50": 6.6717,
+        "p95": 7.8324,
+        "p99": 7.8324
+      }
+    },
+    {
+      "Arm": "ConservativeProof",
+      "Path": "FirstEdit",
+      "N": 5,
+      "OriginalTotalMs": {
+        "p50": 8.0826,
+        "p95": 8.8627,
+        "p99": 8.8627
+      },
+      "OwnerWakeMs": {
+        "p50": 0.0351,
+        "p95": 0.0389,
+        "p99": 0.0389
+      },
+      "NativePrepareMs": {
+        "p50": 1.09,
+        "p95": 1.1259,
+        "p99": 1.1259
+      },
+      "AllocationQueryMs": {
+        "p50": 0.0354,
+        "p95": 0.0406,
+        "p99": 0.0406
+      },
+      "ResourceCreationMs": {
+        "p50": 0.4797,
+        "p95": 0.6136,
+        "p99": 0.6136
+      },
+      "MappingMs": {
+        "p50": 0.1933,
+        "p95": 0.2354,
+        "p99": 0.2354
+      },
+      "PackingMs": {
+        "p50": 0.3271,
+        "p95": 0.3842,
+        "p99": 0.3842
+      },
+      "UnmappingMs": {
+        "p50": 0.0048,
+        "p95": 0.0076,
+        "p99": 0.0076
+      },
+      "ObservationLagMs": {
+        "p50": 6.9123,
+        "p95": 7.5443,
+        "p99": 7.5443
+      }
+    },
+    {
+      "Arm": "ConservativeProof",
+      "Path": "Recovery",
+      "N": 5,
+      "OriginalTotalMs": {
+        "p50": 8.4001,
+        "p95": 8.9954,
+        "p99": 8.9954
+      },
+      "OwnerWakeMs": {
+        "p50": 0.0307,
+        "p95": 0.0461,
+        "p99": 0.0461
+      },
+      "NativePrepareMs": {
+        "p50": 2.1252,
+        "p95": 2.2482,
+        "p99": 2.2482
+      },
+      "AllocationQueryMs": {
+        "p50": 0.0418,
+        "p95": 0.0444,
+        "p99": 0.0444
+      },
+      "ResourceCreationMs": {
+        "p50": 1.1663,
+        "p95": 1.3327,
+        "p99": 1.3327
+      },
+      "MappingMs": {
+        "p50": 0.2818,
+        "p95": 0.3819,
+        "p99": 0.3819
+      },
+      "PackingMs": {
+        "p50": 0.6183,
+        "p95": 0.6221,
+        "p99": 0.6221
+      },
+      "UnmappingMs": {
+        "p50": 0.0041,
+        "p95": 0.0116,
+        "p99": 0.0116
+      },
+      "ObservationLagMs": {
+        "p50": 6.704,
+        "p95": 6.9694,
+        "p99": 6.9694
+      }
+    }
+  ],
+  "failedAttempts": [
+    {
+      "namespace": "native-preparation-c888cb5-68375fe",
+      "reason": "Native flight clean, full parser rejected previously unsupported PREPARATION v2 family; failed/uncredited."
+    },
+    {
+      "namespace": "native-preparation-v2-c888cb5-68375fe",
+      "reason": "Missing new harness PreparationTrace variable; no application started; failed/uncredited."
+    }
+  ],
+  "limitation": "No historical long episode reproduced. Elapsed stage observations are not thread CPU, GPU time or retrospective causal attribution. No allocator/scheduler/polling correction, installed package, C campaign or default activation established.",
+  "physicalNativeFlights": 13,
+  "creditedCompleteFlights": 12,
+  "prelaunchFailedAttempts": 1,
+  "totalAttempts": 14
+}

@@ -192,6 +192,12 @@ jobs:
       - name: Preserve the original R09 upload latency failures without a GPU
         run: ./eng/Test-R09HistoricalLatency.ps1
 
+      - name: Verify bounded detailed R09 preparation decoding without a GPU
+        run: ./eng/Test-R09PreparationLatency.ps1
+
+      - name: Verify strict optional R09 preparation protocol against actual raw evidence
+        run: ./eng/Test-R09PreparationProtocol.ps1
+
       - name: Verify exact presentation acknowledgement without polling
         if: github.event_name == 'workflow_dispatch'
         run: ./eng/Test-SkyPresentationWait.ps1
