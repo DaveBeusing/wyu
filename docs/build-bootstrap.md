@@ -3,8 +3,31 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.47330351087.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.47648816107.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
+
+The current pin uses the original successful master producer
+[47648816107, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/47648816107),
+source `60d6d12cb62238e1f0206bb72f9cef14e1a3d22f`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47648816107.1-immutable-complete)
+was published on 6 December 2026 with fourteen assets. Manifest SHA-256:
+`F5332198B32D05B46DF23EF217F9B42D85B4576356770D8D7169884DBBC9D58B`;
+archive record: `E7C86452E1881A046DA653E91A9DDB0C7897D4B9B63079D81547549BCA2EC478`.
+The authenticated original artifact ZIP has SHA-256
+`CEF08935559A9115192C1179864DBD895187E00990FC0BFCF8D22971AFA476B1`.
+
+Rebuild every consumer from source against this exact package. The imported material
+contract changes the `PbrMaterialDescriptor` constructor ABI; previously compiled
+consumer/source-overlay DLLs cannot be relabelled as this candidate. All fourteen direct
+references and six portable/win-x64 locks are updated; their thirty-one Groundwork content
+hashes match the original package bytes. External dependency versions and hashes, source
+mapping, signature checks and the installer runtime `10.0.14` remain unchanged.
+Fresh locked restores, Release builds, the production CPU geometry/admission probe,
+headless/fault smokes and 24 gameplay plus five preview cases passed locally using SDK
+`10.0.404`. These are package-integration checks, not a new installed reference campaign.
+Reuse the accepted B availability from WYU #141 and prior installer evidence at their
+original identities. R09 and installed C qualification remain open; this pin neither
+repeats those campaigns nor activates a new default.
 
 ## Twilight Preview installer
 
@@ -69,13 +92,13 @@ gate from the WYU repository root.
 ```powershell
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('wyu-archive-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $archive | Out-Null
-gh release download archive-groundwork-0.1.0-dev.47330351087.1-immutable-complete `
+gh release download archive-groundwork-0.1.0-dev.47648816107.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
 ./eng/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
-  -ExpectedManifestSha256 6A23814DBC5150C7395AC17EADFCA01603FE45D4F0AE184B5966C601A68A5326 `
-  -ExpectedSourceCommit dabddbbe35cb520e17c6e99902ad2dabd5c99331 `
-  -ExpectedVersion 0.1.0-dev.47330351087.1
+  -ExpectedManifestSha256 F5332198B32D05B46DF23EF217F9B42D85B4576356770D8D7169884DBBC9D58B `
+  -ExpectedSourceCommit 60d6d12cb62238e1f0206bb72f9cef14e1a3d22f `
+  -ExpectedVersion 0.1.0-dev.47648816107.1
 ```
 
 The gate checks package provenance, stages a temporary external NuGet feed,
