@@ -32,9 +32,13 @@ internal static class OrbitDemoPreset
 
     internal static RenderMesh LoadBoulder(int lod) => Boulder(lod).Mesh;
 
+    internal static CookedStaticMesh LoadUnmappedBoulder(int lod) => OriginalBoulder(lod);
+
     internal static string BoulderDigest(int lod) => Boulder(lod).GeometrySha256;
 
-    private static CookedStaticMesh Boulder(int lod) => lod switch
+    internal static CookedStaticMesh Boulder(int lod) => PropUvMaterials.Enabled ? PropUvMaterials.Boulder(lod) : OriginalBoulder(lod);
+
+    private static CookedStaticMesh OriginalBoulder(int lod) => lod switch
     {
         0 => (CookedStaticAsset.UseLegacy ? LegacyNearBoulder : NearBoulder).Value,
         1 => (CookedStaticAsset.UseLegacy ? LegacyFarBoulder : FarBoulder).Value,

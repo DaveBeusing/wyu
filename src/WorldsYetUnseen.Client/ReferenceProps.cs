@@ -18,8 +18,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     internal const int RenderCellCapacity = CellCount;
     internal const int RenderInstancesPerCell = Candidates;
     private static readonly D3D12PropAsset[] Assets = CreateAssets();
-    private static readonly Lazy<D3D12PropAsset[]> OrbitAssets = new(CreateOrbitAssets);
-    private readonly D3D12PropAsset[] _assets = orbitBoulder ? OrbitAssets.Value : Assets;
+    private static readonly Lazy<D3D12PropAsset[]> OrbitAssets = new(() => CreateOrbitAssets(false));
+    private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
+    private readonly D3D12PropAsset[] _assets = orbitBoulder
+        ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets;
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
     private readonly Dictionary<PropCellKey, PlanetVector>? _observedBoulders = orbitBoulder && observeBoulder ? [] : null;
@@ -384,11 +386,13 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         new(new(4, 4, 0.9f, 128, 17, 22), Cone(0.72f, 0, 0.46f, 6), Cone(0.72f, 0, 0.46f, 3)),
     ];
 
-    private static D3D12PropAsset[] CreateOrbitAssets()
+    private static D3D12PropAsset[] CreateOrbitAssets(bool uvMaterials)
     {
         var assets = (D3D12PropAsset[])Assets.Clone();
+        var near = uvMaterials ? PropUvMaterials.Boulder(0) : OrbitDemoPreset.LoadUnmappedBoulder(0);
+        var far = uvMaterials ? PropUvMaterials.Boulder(1) : OrbitDemoPreset.LoadUnmappedBoulder(1);
         assets[1] = new(new(OrbitDemoPreset.BoulderModel, OrbitDemoPreset.BoulderMaterial, 1.35f, 128, 18, 23),
-            OrbitDemoPreset.LoadBoulder(0), OrbitDemoPreset.LoadBoulder(1));
+            near.Mesh, far.Mesh) { NearAttributes = uvMaterials ? near.Attributes : null, FarAttributes = uvMaterials ? far.Attributes : null };
         return assets;
     }
 

@@ -12,11 +12,71 @@ The boulder substitutes the existing rock archetype while preserving placement, 
 
 ## Cooked static props
 
-The normal prop paths load the two Boulder 01 LODs and the 25 cm construction template from embedded, hashed cooked manifests. Both Boulder meshes retain their previous geometry digest and their 2,500/500-triangle limits. The construction mesh retains its dimensions, face palette and regular and transparent prop submissions. Neither path reads GLB source files or uses an external decoder at runtime. The current native prop input accepts positions, indices and vertex colors. Cooked GWVA and PBR texture bindings can be validated offline. The native prop pass still uses the existing untextured material route.
+The normal prop paths load the two Boulder 01 LODs and the 25 cm construction template from embedded, hashed cooked manifests. Both Boulder meshes retain their previous geometry digest and their 2,500/500-triangle limits. The construction mesh retains its dimensions, face palette and regular and transparent prop submissions. Neither path reads GLB source files or uses an external decoder at runtime. The default prop path retains positions, indices and vertex colors. The explicit UV-material preview below additionally binds checked normals, UVs and tangents through the shared native material owner.
 
 Run [the fixture builder](../../eng/Test-StaticGlbBoulderCompatibility.py) with the built Groundwork `StaticGlbCooker.exe`, a new work directory, and `--embed <new-resource-directory>` to stage reproducible replacements for `Assets/CookedStatic`. The comparison wraps the existing authoring-verified Boulder LODs as self-contained GLB and checks the cooker produces exactly the existing WORB payloads. Blender decimation remains the authoring step.
 
 Run the client with `--cooked-static-asset-proof` for a headless check of the embedded cooked fixtures regardless of the active selector. It compares both Boulder meshes and the construction template ordering and tints. For same-binary comparisons set `WYU_STATIC_PROP_ASSETS=cooked` or `legacy` and set `WYU_STATIC_PROP_ASSETS_TRACE=1` to see which assets the route opened. The default is cooked. Invalid cooked data in an ordinary session produces a diagnostic and uses the bundled Boulder WORB bytes or procedural construction template. The legacy setting selects those same paths explicitly. Selection affects presentation only and does not change the save format or gameplay state.
+
+## Opaque Boulder UV-material preview
+
+Set `WYU_PROP_UV_MATERIALS=1` before launching **New Orbit Demo** to enable the
+native opaque Boulder material path. Keep `WYU_ORBIT_PBR=on`,
+`WYU_ORBIT_BOULDER=on` and `WYU_STATIC_PROP_ASSETS=cooked`. The exact `1` selector is
+required; legacy assets, PBR-off or Boulder-off retain the existing untextured path.
+Selection is captured once at startup. No default, save format, placement, stable
+model/material ID, collision, culling radius, LOD distance or terrain factory changes.
+
+The original cooked Boulder geometry contains no authored UVs. Mapping recipe v1
+creates one cached dominant-plane chart per triangle, one tile per metre in object
+coordinates, with flat geometric normals and UV-derived tangent handedness. It
+duplicates corners once per LOD, preserving every triangle position and winding;
+this is not recovered artist UV data. Complete GWVA normals/UVs/tangents are checked
+by the engine reader before native admission. Both LODs share scale and pivot.
+Near/far whole-mesh upload upper bounds are 419,328 / 83,328 bytes, inside the existing
+2 MiB slice. Degenerate triangles, invalid bases and oversized inputs are rejected.
+
+The preview uses the existing licensed Rock 01 albedo (sRGB), normal and roughness
+(linear) maps with an explicit nonmetallic recipe. The geometry wrapper's glTF
+metallic default is not a rock material. Terrain and prop IDs remain separate;
+Boulder material `uint 2` uses `D3D12TextureSlot.ForProp`, never a terrain-ID cast.
+One handoff publishes both immutable palettes at the same visual revision, services
+all nine targets and keeps the existing retirement overlap and aligned backing
+accounting. The texture toggle changes both domains atomically; pending maps retain
+numeric material inputs. Independent pressure targets preserve all production maps.
+The default remains six targets and its existing reference evidence is unchanged.
+
+Currently the far renderer also preloads the three prop maps at its coarse mip even
+though it draws no props. This is bounded by the same configured reservations (up
+to three additional 256 KiB coarse reservations); it is not an optimized far path or
+a measured performance result. Alpha/cutout foliage, two-sided vegetation, extra
+submeshes, IBL/HDR and installed/performance qualification remain separate work.
+
+Run `dotnet <client.dll> --cooked-static-asset-proof` for CPU-only checks of both
+mapping LODs, malformed input, full-width keys, six/nine target publication,
+pressure preservation and numeric toggling. The existing required consumer CI runs
+these checks. A scoped native visual replay is:
+
+```powershell
+$env:WYU_PROP_UV_MATERIALS = '1'
+$env:WYU_ORBIT_DEMO_SMOKE = '1'
+$env:WYU_ORBIT_PBR = $env:WYU_ORBIT_BOULDER = 'on'
+$env:WYU_WP15 = $env:WYU_PACKAGE_E = $env:WYU_PACKAGE_G = 'on'
+$env:WYU_WP16_SMOKE = $env:WYU_DAWN_SMOKE = '1'
+# Optional: create a fresh local directory and set WYU_DAWN_CAPTURE_DIR to it.
+dotnet <client.dll> --twilight-preview --volume-smoke 42 hardware
+```
+
+The scoped NVIDIA twilight comparison retained the same silhouettes and placements,
+with all nine maps resident in the later captures and clean native shutdown. Rocks
+remain dark and low contrast in twilight; material readability and final art direction
+remain unqualified. The host replay uses framework-dependent .NET 10.0.15, separately
+from the unchanged installer runtime pin. These captures do not establish temporal
+LOD continuity or performance.
+
+This produces presentation/correctness evidence only. Capture sidecars identify the
+mapping version, actual map readiness, native render extent and physical capture
+extent separately. It does not qualify 1080p rendering or installed reference gates.
 
 ## Remaining work for #67
 
