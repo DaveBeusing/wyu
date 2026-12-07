@@ -11,3 +11,5 @@ Celestial radiance controls do not change terrain ambient light or global exposu
 Run `--night-sky-contract-proof` for deterministic pause/save phase, large-tick precision, day-boundary continuity and invalid time rejection. Native images, measured costs and exact package provenance are recorded with the delivered preview.
 
 Data attribution: HYG v4.1 by David Nash / Astronexus and contributors, adapted under CC BY-SA 4.0. Run `--night-sky-credits` to read the renderer's embedded attribution, immutable source revision and reproduction recipe. The complete licence and selected rows accompany the exact renderer package; the galactic model is separately authored, not an observational panorama.
+
+The consumer pins Groundwork `0.1.0-dev.47927513680.1`, original successful master producer [47927513680](https://github.com/DaveBeusing/Groundwork/actions/runs/47927513680), source `75ea198d061fc08451624a16276edacf8ffdf020` ([Groundwork PR #299](https://github.com/DaveBeusing/Groundwork/pull/299)). The existing installer runtime remains 10.0.14; development-host runtime evidence is separate.

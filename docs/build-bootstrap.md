@@ -3,16 +3,16 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.47662974611.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.47927513680.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses the original successful master producer
-[47662974611, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/47662974611),
-source `4a67c89e886979e0ed44a0dcfbf32cfc3a812094`. Its complete
-[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47662974611.1-immutable-complete)
+[47927513680, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/47927513680),
+source `75ea198d061fc08451624a16276edacf8ffdf020`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47927513680.1-immutable-complete)
 was published on 6 December 2026 with fourteen assets. Manifest SHA-256:
-`BB726729036D3C1E61D1D6DFC630B0A5EED93A8FC87041E349D7B55EFE89E8ED`;
-archive record: `47E8B434C6948A9277AD3F3969FC41B9C09EA7F0B7DB8B07F455C097493764DF`.
+`2D4D3B40D6B62EA7C54DFB23694DA3A2706E9A57CAE286CE530538CE9E1529D1`;
+archive record: `0A76955F9E4D6955C5F416AD6185D72C3098CC5588199FCFB916C175D2B2739F`.
 The authenticated original artifact ZIP has SHA-256
 `298A0783B1BD6D1009CE1C1695FA72AD324E26ABEE0568C9C4C9E2AD3B9163CF`.
 
@@ -92,13 +92,13 @@ gate from the WYU repository root.
 ```powershell
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('wyu-archive-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $archive | Out-Null
-gh release download archive-groundwork-0.1.0-dev.47662974611.1-immutable-complete `
+gh release download archive-groundwork-0.1.0-dev.47927513680.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
 ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
-  -ExpectedManifestSha256 BB726729036D3C1E61D1D6DFC630B0A5EED93A8FC87041E349D7B55EFE89E8ED `
-  -ExpectedSourceCommit 4a67c89e886979e0ed44a0dcfbf32cfc3a812094 `
-  -ExpectedVersion 0.1.0-dev.47662974611.1
+  -ExpectedManifestSha256 2D4D3B40D6B62EA7C54DFB23694DA3A2706E9A57CAE286CE530538CE9E1529D1 `
+  -ExpectedSourceCommit 75ea198d061fc08451624a16276edacf8ffdf020 `
+  -ExpectedVersion 0.1.0-dev.47927513680.1
 ```
 
 The gate checks package provenance, stages a temporary external NuGet feed,
