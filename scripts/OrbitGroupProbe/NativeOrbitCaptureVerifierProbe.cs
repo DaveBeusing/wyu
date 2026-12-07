@@ -68,8 +68,9 @@ internal static class NativeOrbitCaptureVerifierProbe
                 "Replay uses smaller actual native radius rather than larger context radius");
             Rejected("qualification-go", value => value.Manifest["qualification"] = "PASSED");
             Rejected("runtime-go", value => value.Manifest["runtimeImplementation226"] = "GO");
-            foreach (var name in new[] { "hostStorageLoss", "nativeDropped", "attachmentFailures", "missingAcceptedRecords" })
+            foreach (var name in new[] { "hostStorageLoss", "nativeDropped", "nativePresentDropped", "attachmentFailures", "missingAcceptedRecords" })
                 Rejected("loss-" + name, value => value.Manifest[name] = 1UL);
+            Rejected("missing-present-loss", value => value.Manifest.Remove("nativePresentDropped"));
             Rejected("context-tamper", value => value.Sidecar["mode"] = "Baseline");
             Rejected("frame-tamper", value => value.Native["Frame"]!["Sequence"] = 2UL);
             Rejected("expected-hash-tamper", value => value.Rows[0]["expectedPublicFrameSha256"] = new string('F', 64));
@@ -249,7 +250,7 @@ internal static class NativeOrbitCaptureVerifierProbe
                 contexts = new[] { new { sha256 = contextHash, sidecar } }, geometries = new[] { new {
                     trianglePositionsSha256 = digest, name = geometryName, bytes = geometryBytes.Length, sha256 = Hash(geometryBytes) } } }, Json)!.AsObject();
             var manifest = JsonSerializer.SerializeToNode(new { schema = "wyu.native-orbit-inventory.v1", qualification = "BLOCKED",
-                runtimeImplementation226 = "NO-GO", nativeRecords = 1UL, hostStorageLoss = 0UL, nativeDropped = 0UL,
+                runtimeImplementation226 = "NO-GO", nativeRecords = 1UL, hostStorageLoss = 0UL, nativeDropped = 0UL, nativePresentDropped = 0UL,
                 attachmentFailures = 0UL, missingAcceptedRecords = 0UL, qpcFrequency = 10_000_000UL, pages = Array.Empty<object>() }, Json)!.AsObject();
             var result = new Fixture { Root = directory, GeometryPath = geometryPath, Contexts = contexts, Manifest = manifest, Rows = rows };
             result.Flush(); return result;

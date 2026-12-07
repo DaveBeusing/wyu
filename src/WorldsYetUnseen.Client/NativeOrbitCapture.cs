@@ -200,6 +200,8 @@ internal sealed class NativeOrbitCapture : IDisposable
         WriteNew("manifest.json", new { schema = "wyu.native-orbit-inventory.v1", ScriptedHost,
             client = typeof(NativeOrbitCapture).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
             renderer = typeof(D3D12Renderer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
+            runtime = RuntimeInformation.FrameworkDescription, runtimeVersion = Environment.Version.ToString(),
+            processArchitecture = RuntimeInformation.ProcessArchitecture.ToString(),
             qpcFrequency = GpuOrbitalCaptureTrace.QpcFrequency, nativeRecords = _count, verifiedOracleRecords = complete,
             unknownOracleRecords = unknown, oracleMismatches = incomplete ? (int?)null : mismatches,
             observedOracleMismatches = mismatches, hostStorageLoss = _lost,

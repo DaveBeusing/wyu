@@ -59,6 +59,8 @@ and conservative core-ray reasoning are independent of native culling predicates
 Boundary/unsupported cases stay unknown. Both collector and replay cap oracle
 work at 500 million source triangles, retaining positive mismatches on exhaustion.
 
+The native masks cover at most 128 groups, including the current 97-group reference.
+The 1,536/24,576-group stress captures remain unsupported, not qualified.
 Storage is bounded to 32,768 records, 64 contexts and 64 pages of at most 4 MiB;
 geometry artifacts have a 4 MiB limit. Capture files are created after owner
 settlement. Empty capture, ring/storage loss, missing accepted records and unknown

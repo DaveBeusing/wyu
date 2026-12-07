@@ -33,7 +33,7 @@ internal static partial class NativeOrbitCaptureVerifier
         Require(Text(manifest, "schema") == "wyu.native-orbit-inventory.v1", "Unknown inventory schema.");
         Require(Text(manifest, "qualification") == "BLOCKED" && Text(manifest, "runtimeImplementation226") == "NO-GO",
             "A capture inventory cannot grant qualification or runtime approval.");
-        foreach (var name in new[] { "hostStorageLoss", "nativeDropped", "attachmentFailures", "missingAcceptedRecords" })
+        foreach (var name in new[] { "hostStorageLoss", "nativeDropped", "nativePresentDropped", "attachmentFailures", "missingAcceptedRecords" })
             Require(Unsigned(manifest, name) == 0, "Incomplete capture inventory: " + name);
         var frequency = Unsigned(manifest, "qpcFrequency");
         Require(frequency > 0 && frequency <= 1_000_000_000_000, "Invalid QPC frequency.");
