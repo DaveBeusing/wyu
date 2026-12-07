@@ -43,7 +43,7 @@ internal sealed partial class VolumeExploration
         while (!await CommitStepAsync().ConfigureAwait(false))
         {
             token.ThrowIfCancellationRequested();
-            if (overlay is not null) overlay.Menu = "Loose rocks · preparing committed state; controls and saving will be available when ready.";
+            if (overlay is not null) overlay.Menu = "Loose rocks - preparing committed state; controls and saving will be available when ready.";
             Props?.Pump(); Drain(terrain);
             await Task.Delay(TimeSpan.FromMilliseconds(16), token).ConfigureAwait(false);
         }
