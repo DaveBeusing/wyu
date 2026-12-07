@@ -75,7 +75,7 @@ texture color spaces and global exposure/display conversion are unchanged.
 The [7 December correctness record](evidence/uv-rock-tint-lod-20261207.json) covers a
 fresh baseline/candidate comparison with the same package and scene and NVIDIA/WARP LOD proofs. Controlled ambient-only
 captured subject RGB luma increases about 1.75 times; fully resident twilight changed
-pixel RGB luma increases about 1.49–1.72 times, with the same placements and camera inputs.
+pixel RGB luma increases about 1.49 to 1.72 times, with the same placements and camera inputs.
 Both native backends repeat the production 18/23 metre hysteresis sequence twice,
 check resident maps and zero mesh/instance uploads, rotate the instance and rebase
 the origin. Matching repeated poses are pixel-identical. Rebase comparison allows
