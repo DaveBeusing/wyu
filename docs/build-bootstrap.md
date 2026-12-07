@@ -10,21 +10,26 @@ The current pin uses the original successful master producer
 [47927513680, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/47927513680),
 source `75ea198d061fc08451624a16276edacf8ffdf020`. Its complete
 [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47927513680.1-immutable-complete)
-was published on 6 December 2026 with fourteen assets. Manifest SHA-256:
+was published on 7 December 2026 with fourteen assets. Manifest SHA-256:
 `2D4D3B40D6B62EA7C54DFB23694DA3A2706E9A57CAE286CE530538CE9E1529D1`;
 archive record: `0A76955F9E4D6955C5F416AD6185D72C3098CC5588199FCFB916C175D2B2739F`.
 The authenticated original artifact ZIP has SHA-256
-`298A0783B1BD6D1009CE1C1695FA72AD324E26ABEE0568C9C4C9E2AD3B9163CF`.
+`833A4C7AB608057360043B8E92538D1417B504F3663E14450DF336E56287921E`.
 
-Rebuild every consumer from source against this exact package. The new package includes per-frame orbital proof suppression and the native prop
-material contracts; previously compiled consumers or source-overlay DLLs cannot be
-relabelled as this candidate. All fourteen direct
-references and six portable/win-x64 locks are updated; their thirty-one Groundwork content
-hashes match the original package bytes. External dependency versions and hashes, source
-mapping, signature checks and the installer runtime `10.0.14` remain unchanged.
-Fresh locked restores, Release builds, the production CPU geometry/admission probe,
-headless/fault smokes and 24 gameplay plus five preview checks passed with SDK
-`10.0.404`. The production probe includes 584 charged-lease/current-world admission checks. These are package-integration checks, not a new installed reference campaign.
+Rebuild every consumer from source against this exact package. It adds the opt-in
+catalogue sky to the existing per-frame orbital proof suppression and native prop
+material contracts. Previously compiled consumers or source-overlay DLLs cannot be
+relabelled as this candidate. All fourteen direct references and six SDK-generated
+portable/win-x64 locks are updated; their thirty-one Groundwork entries match the
+original package bytes. External versions/hashes, source mapping, signature checks
+and installer runtime `10.0.14` remain unchanged.
+
+The current pin has a successful original master producer, independently checked
+immutable archive, fresh locked Release build and active night-sky/credits checks.
+Current consumer verification is recorded in [the night-sky preview](night-sky-preview.md).
+Earlier geometry/admission (584 cases), headless/fault and installed-route evidence
+belongs to its original `47662974611.1` candidate; it is retained without claiming
+those campaigns were repeated for this archive.
 Reuse the accepted B availability from WYU #141 and prior installer evidence at their
 original identities. R09 and installed C qualification remain open; this pin neither
 repeats those campaigns nor activates a new default.
