@@ -158,6 +158,13 @@ jobs:
           & ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $env:GROUNDWORK_ARTIFACT_DIR -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION @validation
           if ($LASTEXITCODE -ne 0) { throw 'Verified consumer gate failed.' }
 
+      - name: Verify deterministic night-sky observer without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        run: |
+          $env:WYU_NIGHT_SKY = '1'
+          dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --night-sky-contract-proof
+          if ($LASTEXITCODE -ne 0) { throw 'Night sky profile verification failed.' }
+
       - name: Verify deterministic modular craft without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: |
