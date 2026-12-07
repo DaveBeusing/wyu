@@ -29,11 +29,15 @@ internal sealed class ConstructionVisuals
     private bool _ready;
     private ModularCraftState? _craft;
     internal bool CraftEnabled { get; init; }
+    internal bool LooseBodiesEnabled { get; init; }
+    private ulong _looseSequence;
+    private int _looseModel;
+    private const int LooseLayer = 10;
 
     internal void Attach(D3D12Renderer renderer, ReferenceProps? props = null)
     {
         var decorativeAssets = props is null ? ReadOnlySpan<D3D12PropAsset>.Empty : props.RenderAssets;
-        var assets = new D3D12PropAsset[decorativeAssets.Length + 2 * SolidModelCount];
+        var assets = new D3D12PropAsset[decorativeAssets.Length + 2 * SolidModelCount + (LooseBodiesEnabled ? 1 : 0)];
         decorativeAssets.CopyTo(assets);
         _firstModel = decorativeAssets.Length;
         for (var shape = 0; shape < SolidModelCount; shape++)
@@ -48,9 +52,17 @@ internal sealed class ConstructionVisuals
                 { Transparent = true };
         }
 
+        if (LooseBodiesEnabled)
+        {
+            _looseModel = assets.Length - 1;
+            var mesh = RenderMesh.Create([new(0.18f,0,0),new(-0.18f,0,0),new(0,0.18f,0),new(0,-0.18f,0),new(0,0,0.18f),new(0,0,-0.18f)],
+                [0,2,4,2,1,4,1,3,4,3,0,4,2,0,5,1,2,5,3,1,5,0,3,5],
+                [0xff99958c,0xff8a8882,0xffaaa69c,0xff7c7b76,0xffb3afa5,0xff77756e]);
+            assets[_looseModel] = new(new(13, 5, 0.181f, 1000, 32, 40), mesh, mesh);
+        }
         var decorativeCells = props is null ? 0 : ReferenceProps.RenderCellCapacity;
-        var maxCells = decorativeCells + ConstructionState.MaximumBlocks + 1 + (CraftEnabled ? 6 : 0);
-        var maxInstances = decorativeCells * ReferenceProps.RenderInstancesPerCell + ConstructionState.MaximumBlocks + 1 + (CraftEnabled ? 6 : 0);
+        var maxCells = decorativeCells + ConstructionState.MaximumBlocks + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCheckpoint.MaximumBodies : 0);
+        var maxInstances = decorativeCells * ReferenceProps.RenderInstancesPerCell + ConstructionState.MaximumBlocks + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCheckpoint.MaximumBodies : 0);
         var perCell = props is null ? 1 : ReferenceProps.RenderInstancesPerCell;
         _stream = new(new(maxCells, maxCells, maxInstances, maxInstances, assets.Length * 2),
             perCell, props?.RenderSeed ?? 0, 1, assets);
@@ -65,7 +77,7 @@ internal sealed class ConstructionVisuals
     }
 
     internal bool Update(Guid world, VolumePublicationInfo terrain, ConstructionState construction,
-        ConstructionBox? preview = null, uint previewColor = ReadyPreviewTint, ModularCraftState? craft = null)
+        ConstructionBox? preview = null, uint previewColor = ReadyPreviewTint, ModularCraftState? craft = null, ReadOnlySpan<LooseBodySnapshot> looseBodies = default, ulong looseSequence = 0)
     {
         if (_stream is not { } stream || world == Guid.Empty || terrain.Generation == 0 || craft is not null && !CraftEnabled)
             return false;
@@ -73,8 +85,10 @@ internal sealed class ConstructionVisuals
         var newCut = publication != _publication;
         var sameBlocks = ReferenceEquals(_built, construction);
         var samePreview = _preview == preview && (preview is null || _previewColor == previewColor);
+        if (!looseBodies.IsEmpty && !LooseBodiesEnabled || looseBodies.Length > LooseBodyCheckpoint.MaximumBodies) return false;
+        var sameLoose = _looseSequence == looseSequence;
         var sameCraft = _craft == craft;
-        if (!newCut && _ready && sameBlocks && samePreview && sameCraft)
+        if (!newCut && _ready && sameBlocks && samePreview && sameCraft && sameLoose)
             return true;
 
         if (newCut)
@@ -94,7 +108,8 @@ internal sealed class ConstructionVisuals
         var restagePreview = newCut || !_ready || !samePreview;
         var craftCount = craft.HasValue ? ModularCraftFixture.Definition.Elements.Length : 0;
         var craftStart = construction.Blocks.Length + (preview is null ? 0 : 1);
-        var required = new PropCellKey[craftStart + craftCount];
+        var looseStart = craftStart + craftCount;
+        var required = new PropCellKey[looseStart + looseBodies.Length];
         var invalidated = new List<PropCellKey>();
         var toStage = new List<int>();
         for (var i = 0; i < construction.Blocks.Length; i++)
@@ -123,6 +138,13 @@ internal sealed class ConstructionVisuals
             if (newCut || !_ready || !sameCraft) invalidated.Add(key);
         }
 
+        for (int i = 0; i < looseBodies.Length; i++)
+        {
+            var body = looseBodies[i];
+            var key = new PropCellKey(body.Id.Slot, unchecked((long)body.Id.Generation), LooseLayer);
+            required[looseStart + i] = key;
+            if (newCut || !_ready || !sameLoose) invalidated.Add(key);
+        }
         var decorative = _props is null ? ReadOnlySpan<PropCellKey>.Empty : _props.RenderCoverage;
         var coverage = new PropCellKey[decorative.Length + required.Length];
         decorative.CopyTo(coverage);
@@ -132,6 +154,7 @@ internal sealed class ConstructionVisuals
         _built = construction;
         _preview = preview;
         _craft = craft;
+        _looseSequence = looseSequence;
         _previewColor = previewColor;
         _ready = false;
         // Every distinct ghost, including a tint change or removal, needs its own real Present.
@@ -159,6 +182,19 @@ internal sealed class ConstructionVisuals
                     CraftPose.Rotate(q, new(0,0,1)), new(0.125,0.125,0.125));
                 uint tint = element.Id == 5 ? 0xfff0a448u : element.Id == 6 ? 0xff5fe6e9u : 0xffffffffu;
                 if (!TryStage(stream, new((long)element.Id, 0, ConstructionCellLayer + 2), craftBox, preview: false, tint)) return false;
+            }
+        }
+        if (newCut || !sameLoose || !_ready)
+        {
+            for (int i = 0; i < looseBodies.Length; i++)
+            {
+                var body = looseBodies[i]; var key = required[looseStart + i];
+                if (stream.TryRequest(key, 1, out var request) != PropCellResult.Accepted) return false;
+                Span<PropPlacement> placement = [new(0, _looseModel, Vector3.Zero, body.State.Orientation,
+                    (float)(body.Settings.Radius / 0.18), uint.MaxValue)];
+                var p = body.State.Position;
+                if (stream.TryStage(request, new(p.X,p.Y,p.Z), placement) != PropCellResult.Accepted)
+                { stream.CompleteWorker(request); return false; }
             }
         }
         _ready = true;

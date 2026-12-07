@@ -16,7 +16,7 @@ internal static partial class GameHost
         CancellationToken cancellationToken, string? settingsDirectory = null,
         string? saveRoot = null, string? saveSmoke = null, bool flightSmoke = false, string? caveSmoke = null, bool freeTestWorld = false,
         bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
-        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool treeMaterialPreview = false)
+        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool looseBodies = false, bool treeMaterialPreview = false)
     {
         if (treeMaterialPreview && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
             !freeTestWorld || !twilightPreview || saveRoot is null || !TreeUvMaterials.Enabled))
@@ -58,7 +58,7 @@ internal static partial class GameHost
         var orbitPressure = measureR09 && R09IndependentTexturePressure.OrbitRequested;
         using var renderHost = new ProceduralRenderHost(window, useWarp, timing, RuntimeQuota, measure, measureR09)
         {
-            ConstructionVisuals = scripted && !modularCraft ? null : new ConstructionVisuals { CraftEnabled = modularCraft },
+            ConstructionVisuals = scripted && !modularCraft && !looseBodies ? null : new ConstructionVisuals { CraftEnabled = modularCraft, LooseBodiesEnabled = looseBodies },
             WarpReadback = readbackSmoke
                 ? new Wp11WarpReadback(saveRoot!, markerOnly: saveSmoke == "marker-readback") : null,
         };
@@ -235,9 +235,9 @@ internal static partial class GameHost
                 await exploration.RunCaveSmokeAsync(terrain, renderHost, caveSmoke, token).ConfigureAwait(false);
             else if (flightSmoke)
                 await exploration.RunFlightSmokeAsync(terrain, renderHost, saveSmoke!, token).ConfigureAwait(false);
-            else if (saveSmoke is null || modularCraft)
+            else if (saveSmoke is null || modularCraft || looseBodies)
                 await exploration.ExploreAsync(terrain, renderHost, scripted, token, constructionContinue, constructionMotion, constructionMeasure,
-                    terrainEditProof, modularCraft)
+                    terrainEditProof, modularCraft, looseBodies)
                     .ConfigureAwait(false);
             else
                 await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token).ConfigureAwait(false);
