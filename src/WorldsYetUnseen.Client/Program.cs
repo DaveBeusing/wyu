@@ -12,6 +12,8 @@ internal static class Program
         if (args is ["--modular-test-craft"] or ["--modular-test-craft", _] or
             ["--modular-test-craft", _, "warp" or "hardware"] or ["--modular-test-craft-smoke", _, "warp" or "hardware"])
             return await RunModularCraftAsync(args).ConfigureAwait(false);
+        if (args is ["--night-sky-credits"])
+            return ReferenceNightSky.WriteCredits();
         if (args is ["--night-sky-contract-proof"])
             return NightSkyVerification.Run();
         if (args is ["--cooked-static-asset-proof"])

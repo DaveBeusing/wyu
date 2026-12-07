@@ -28,6 +28,26 @@ internal static class NightSkyVerification
                 "Time changes exposure instead of celestial direction.");
             Require(sample == ReferenceNightSky.Create(tick, .5), "Paused time is not deterministic.");
         }
+        foreach (var orbit in new[] { false, true })
+        {
+            var direction = Vector3.Normalize(new Vector3(.2f, .3f, .8f));
+            var axis = orbit ? OrbitDemoPreset.SolarAxis : Vector3.UnitX;
+            var reference = Vector3.Transform(direction, ReferenceNightSky.Create(0, 0, orbit).CelestialToPlanet);
+            var referenceSun = orbit ? OrbitDemoPreset.SunDirection(0, 0) : WorldsYetUnseen.Gameplay.ReferenceWeather.SunDirection(0);
+            for (ulong tick = 0; tick < 36_000; tick += 2250)
+            {
+                var star = Vector3.Transform(direction, ReferenceNightSky.Create(tick, 0, orbit).CelestialToPlanet);
+                var sun = orbit ? OrbitDemoPreset.SunDirection(tick, 0) : WorldsYetUnseen.Gameplay.ReferenceWeather.SunDirection(tick);
+                Require(MathF.Abs(Vector3.Dot(star, axis) - Vector3.Dot(reference, axis)) < .00001f,
+                    "The catalogue drifted off the preset's daily spin axis.");
+                Require(MathF.Abs(Vector3.Dot(star, sun) - Vector3.Dot(reference, referenceSun)) < .00001f,
+                    "The catalogue and preset sun do not share one daily rotation.");
+                var quarter = Quaternion.CreateFromAxisAngle(axis, orbit ? MathF.PI / 2 : -MathF.PI / 2);
+                var next = Vector3.Transform(direction, ReferenceNightSky.Create(tick + 9000, 0, orbit).CelestialToPlanet);
+                Require(Vector3.Distance(next, Vector3.Transform(star, quarter)) < .00001f,
+                    "A quarter day rotates the catalogue about the wrong preset axis.");
+            }
+        }
         foreach (var fraction in new[] { double.NaN, double.PositiveInfinity, -.1, 1.01 })
         {
             try { ReferenceNightSky.Create(0, fraction); }

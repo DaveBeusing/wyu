@@ -12,7 +12,7 @@ internal static class ReferenceSky
     internal static readonly bool Enabled = Environment.GetEnvironmentVariable("WYU_PACKAGE_G") != "off";
 
     internal static RenderSky Create(PlanetVector eye, Vector3 forward, Vector3 up, float fov,
-        ulong seed, ulong tick, double fraction, float haze, Vector3? sunDirection = null)
+        ulong seed, ulong tick, double fraction, float haze, Vector3? sunDirection = null, bool orbitDemo = false)
     {
         var right = Vector3.Normalize(Vector3.Cross(forward, up));
         var aerosol = ReferenceDaylight.PreviewEnabled ? 1 + 0.35f * Math.Clamp(haze, 0, 1) : 1;
@@ -23,6 +23,6 @@ internal static class ReferenceSky
             new(0.0014f, 0.003f, 0.006f), new(0.0024f * aerosol),
             sunDirection ?? ReferenceWeather.SunDirection(tick, fraction), 16, 0.009f,
             unchecked((uint)seed ^ (uint)(seed >> 32)))
-        { Celestial = ReferenceNightSky.Enabled ? ReferenceNightSky.Create(tick, fraction) : null };
+        { Celestial = ReferenceNightSky.Enabled ? ReferenceNightSky.Create(tick, fraction, orbitDemo) : null };
     }
 }
