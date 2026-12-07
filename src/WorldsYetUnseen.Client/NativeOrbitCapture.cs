@@ -197,6 +197,7 @@ internal sealed class NativeOrbitCapture : IDisposable
             contexts = _contexts.Select(pair => new { sha256 = pair.Key, sidecar = pair.Value.Sidecar }) });
         var missingAccepted = _expected.Values.Count(value => value.Accepted && !value.Observed);
         var incomplete = _count == 0 || unknown != 0 || _lost != 0 || Trace.DroppedCount != 0 || Trace.AttachmentFailures != 0 || missingAccepted != 0;
+        string[] missing = ["accepted R09 recovery", "full-phase CPU/GPU capture", "physical display", "installed paired qualification", "equal-quality material/residency verifier"];
         WriteNew("manifest.json", new { schema = "wyu.native-orbit-inventory.v1", ScriptedHost,
             client = typeof(NativeOrbitCapture).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
             renderer = typeof(D3D12Renderer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
@@ -210,7 +211,7 @@ internal sealed class NativeOrbitCapture : IDisposable
             replacedSubmissions = _replaced, missingAcceptedRecords = missingAccepted,
             publicFrameIdentityScope = "public submitted frame fields, native actual matrix and ordered source positions; private owner additions remain native",
             pages = _pages, qualification = "BLOCKED", runtimeImplementation226 = "NO-GO",
-            missing = new[] { "accepted R09 recovery", "full-phase CPU/GPU capture", "physical display", "installed paired qualification", "equal-quality material/residency verifier" } });
+            missing });
         Console.WriteLine($"ORBIT NATIVE CAPTURE records={_count} oracleKnown={complete} unknown={unknown} mismatches={mismatches} lost={_lost + Trace.DroppedCount}");
 
         void AppendRow(byte[] row)
