@@ -12,6 +12,7 @@ internal static class LooseBodyProof
         if (args.Length != 1) { Console.Error.WriteLine("Usage: --loose-body-proof"); return 2; }
         try
         {
+            LooseBodyStartupTests.Run();
             CheckpointValidation();
             SharedCheckpointEnvelope();
             CraftCheckpointTests.Run();
