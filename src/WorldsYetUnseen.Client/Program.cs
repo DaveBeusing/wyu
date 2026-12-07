@@ -12,6 +12,10 @@ internal static class Program
         if (args is ["--modular-test-craft"] or ["--modular-test-craft", _] or
             ["--modular-test-craft", _, "warp" or "hardware"] or ["--modular-test-craft-smoke", _, "warp" or "hardware"])
             return await RunModularCraftAsync(args).ConfigureAwait(false);
+        if (args is ["--night-sky-credits"])
+            return ReferenceNightSky.WriteCredits();
+        if (args is ["--night-sky-contract-proof"])
+            return NightSkyVerification.Run();
         if (args is ["--cooked-static-asset-proof"])
             return CookedStaticAssetVerification.Run();
         if (args is ["--prop-uv-lod-proof", "hardware" or "warp", var propUvOutput])
@@ -19,6 +23,12 @@ internal static class Program
         if (args is ["--wp16-cooked-qualification", "hardware" or "warp"])
             return await GameHost.RunWp16CookedQualificationAsync(args[1] == "warp").ConfigureAwait(false);
 
+        var nightSkyPreview = args is ["--night-sky-preview", ..];
+        if (nightSkyPreview)
+        {
+            Environment.SetEnvironmentVariable("WYU_NIGHT_SKY", "1");
+            args[0] = "--twilight-preview";
+        }
         if (args is ["--twilight-atlas-preview", ..])
         {
             // Process-local opt-in: the ordinary game and Direct reference stay independent.
@@ -37,7 +47,7 @@ internal static class Program
             if (args is ["--twilight-preview"])
             {
                 previewData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "WorldsYetUnseen", "TwilightPreview");
+                    "WorldsYetUnseen", nightSkyPreview ? "NightSkyPreview" : "TwilightPreview");
                 args = ["--new-world"];
             }
             else if (args is ["--twilight-preview", "--volume-smoke", _, "warp" or "hardware"])

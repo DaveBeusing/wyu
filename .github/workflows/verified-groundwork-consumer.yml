@@ -17,13 +17,13 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '47662974611'
+      GROUNDWORK_RUN_ID: '47927513680'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: '4a67c89e886979e0ed44a0dcfbf32cfc3a812094'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: 'BB726729036D3C1E61D1D6DFC630B0A5EED93A8FC87041E349D7B55EFE89E8ED'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47662974611.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47662974611.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: '47E8B434C6948A9277AD3F3969FC41B9C09EA7F0B7DB8B07F455C097493764DF'
+      GROUNDWORK_EXPECTED_HEAD_SHA: '75ea198d061fc08451624a16276edacf8ffdf020'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '2D4D3B40D6B62EA7C54DFB23694DA3A2706E9A57CAE286CE530538CE9E1529D1'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47927513680.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47927513680.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: '0A76955F9E4D6955C5F416AD6185D72C3098CC5588199FCFB916C175D2B2739F'
       GROUNDWORK_LICENSE_SHA256: 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -157,6 +157,15 @@ jobs:
           }
           & ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $env:GROUNDWORK_ARTIFACT_DIR -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION @validation
           if ($LASTEXITCODE -ne 0) { throw 'Verified consumer gate failed.' }
+
+      - name: Verify deterministic night-sky observer without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        run: |
+          $env:WYU_NIGHT_SKY = '1'
+          dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --night-sky-contract-proof
+          if ($LASTEXITCODE -ne 0) { throw 'Night sky profile verification failed.' }
+          dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --night-sky-credits
+          if ($LASTEXITCODE -ne 0) { throw 'Night sky attribution is missing.' }
 
       - name: Verify deterministic modular craft without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'

@@ -16,7 +16,7 @@ internal sealed partial class VolumeExploration
     private const string ProfileRepeatTiming = "2–6 pairs, default 3";
     private const string PresetNameUsage = "Name: 1–24 a-z, 0-9, hyphen";
     private float _fieldOfView = DefaultFieldOfView;
-    private ulong? _previewTime;
+    private ulong? _previewTime = ReferenceNightSky.Enabled ? ReferenceWeather.InitialTick + 18_000 : null;
     private string? _comparisonPresetName;
     private WorldConsoleMarks? _consoleMarks;
 
