@@ -344,6 +344,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                     2 => 0xff286933u,
                     _ => 0xff71788du,
                 };
+                tint = PropUvMaterials.InstanceTint(_assets[kind], tint);
                 placements.Add(new(ordinal, kind, new((float)delta.X, (float)delta.Y, (float)delta.Z),
                     tilt * spin, 0.7f + (hash >> 24 & 255) / 512f, tint));
             }

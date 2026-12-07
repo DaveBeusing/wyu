@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "scope": "source-build material/LOD correctness only",
+  "baselineSource": "b648f51bc5a9c982be3e099083549d5db225d493",
+  "enginePackage": "0.1.0-dev.47662974611.1",
+  "engineSource": "4a67c89e886979e0ed44a0dcfbf32cfc3a812094",
+  "feature": "WYU_PROP_UV_MATERIALS=1",
+  "fix": "Neutral instance color only for the fully attributed Boulder model/material; remove the legacy untextured base-color multiplier.",
+  "nativeRender": [
+    944,
+    501
+  ],
+  "physicalCapture": [
+    1416,
+    750
+  ],
+  "nativeRuns": [
+    {
+      "name": "lod-hardware-3",
+      "adapter": {
+        "Description": "NVIDIA RTX PRO 5000 Blackwell Generation Laptop GPU",
+        "VendorId": 4318,
+        "DeviceId": 11320,
+        "IsSoftware": false,
+        "DriverVersion": "32.0.15.9653"
+      },
+      "luminanceRatio": 1.7510553989997044,
+      "capturedFrames": 26,
+      "rebase": {
+        "ChangedPixels": 72,
+        "MaximumChannelDelta": 14,
+        "Pixels": 1062000
+      },
+      "exactRepeatCycleDigests": [
+        "EE384F5129A7509F1E2BBAEC5687CD7FC28B3305E98925DF9DF30F9AAF36B8CA",
+        "F5A64F0E3EDDF600A9FADCFCF8D2E7B219D64B1784769A3DAC7DC5A97D0E203D",
+        "B259CCAFBEB62DB53CBC06385CB9E16C250E6CABF76DAB16A674837801FFE611",
+        "F5872A4F8E18998381878BC9913AA60F96C2F508E678976FF73EF6EC248EAA1E",
+        "385CB1A29D0229FB8ADA7CEF1CD6EE0CC36BB24B98DC6AF2CFDCC99905EE3EAC",
+        "7759592F9DFCFDBEF10673663F2BBD3EE1764631E398A512D7D5223E1BDA39B8",
+        "8E04E0CFE0081D8DEF28FE9737B1D550B9F5CF03389DB2CB4BBF64E2FD557D30",
+        "13C01B3DD16B0355FD1E6B651BD835B18CA9C6AC26B3B15C4504CEED688E181B",
+        "EE384F5129A7509F1E2BBAEC5687CD7FC28B3305E98925DF9DF30F9AAF36B8CA"
+      ],
+      "distances": [
+        17,
+        20,
+        22.9,
+        23.1,
+        25,
+        20,
+        18.1,
+        17.9,
+        17
+      ],
+      "lods": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "allMapsResident": true,
+      "meshInstancePayloadBytes": 0,
+      "debugMessages": {
+        "Warnings": 0,
+        "Errors": 0,
+        "Corruption": 0,
+        "Discarded": 0,
+        "LiveObjectReportResult": 0,
+        "LiveChildObjects": 0,
+        "Details": [],
+        "DetailsOmitted": 0,
+        "RetainedSessionQueue": false,
+        "RetainedSessionPreviewObjects": 0,
+        "DirectRetention": {
+          "SessionIdentity": "00000000-0000-0000-0000-000000000000",
+          "SessionActive": false,
+          "PreparedVariants": 0,
+          "DirectOnly": true,
+          "Complete": true,
+          "ExpectedObjects": [],
+          "ObservedObjects": []
+        }
+      },
+      "artifacts": {
+        "proof.json": "0fb0a5a29694682986c0727225929cda91a78d5c154e87c85d5b265c029a20a8",
+        "cleanup.json": "56d84e4c0c2ee656f937ad947d195caa3653634b4c0d9ef8bb113ab4a3bcd42e",
+        "shutdown.json": "6511be4161798ae8be7d0caa34cddcf631a78e1635d3106817456e936b612826",
+        "run.json": "78a6c1692d81ddc3ae16d85baac5fe82bc2fed58e0f2acb465fcdb24abed2cf2"
+      }
+    },
+    {
+      "name": "lod-warp-1",
+      "adapter": {
+        "Description": "Microsoft Basic Render Driver",
+        "VendorId": 5140,
+        "DeviceId": 140,
+        "IsSoftware": true,
+        "DriverVersion": "10.0.26100.9711"
+      },
+      "luminanceRatio": 1.7500318272576423,
+      "capturedFrames": 26,
+      "rebase": {
+        "ChangedPixels": 73,
+        "MaximumChannelDelta": 14,
+        "Pixels": 1062000
+      },
+      "exactRepeatCycleDigests": [
+        "163C111EB3CE0A59ECCE21466C8E8549F17A4580D55408103D66F49DBEBADFF6",
+        "5DA83CC5711746AE0D7F6ED5D49A24DD626490A6A3AEBAA13C4BD1376E3AEB6B",
+        "5E57DF1D90F37088651FB7E022E18FA0F42EA14CA7879F950A73D2D93B813D65",
+        "DBCB2FD5B26D8AD4AF77F4E9BAB98E3BDB7E6964D72BA1C4F202138F0A7A9D3B",
+        "B34F234CDF516925F2AF0F834E6ABD41094514082616B826C6045DCF41B2C5BC",
+        "71C76FA4D09C37D4284678ACF80E15A6A0F5CBA8F8C52021D616A44609AB5C8C",
+        "4B58F57F17BD9372D478444C182DB117148ACDE7F031D6C052EC5A74F6D35409",
+        "E538741182C539A389EFF3BBADC3C92A7444257144E664E55BA8D1976D3A2693",
+        "163C111EB3CE0A59ECCE21466C8E8549F17A4580D55408103D66F49DBEBADFF6"
+      ],
+      "distances": [
+        17,
+        20,
+        22.9,
+        23.1,
+        25,
+        20,
+        18.1,
+        17.9,
+        17
+      ],
+      "lods": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0
+      ],
+      "allMapsResident": true,
+      "meshInstancePayloadBytes": 0,
+      "debugMessages": {
+        "Warnings": 0,
+        "Errors": 0,
+        "Corruption": 0,
+        "Discarded": 0,
+        "LiveObjectReportResult": 0,
+        "LiveChildObjects": 0,
+        "Details": [],
+        "DetailsOmitted": 0,
+        "RetainedSessionQueue": false,
+        "RetainedSessionPreviewObjects": 0,
+        "DirectRetention": {
+          "SessionIdentity": "00000000-0000-0000-0000-000000000000",
+          "SessionActive": false,
+          "PreparedVariants": 0,
+          "DirectOnly": true,
+          "Complete": true,
+          "ExpectedObjects": [],
+          "ObservedObjects": []
+        }
+      },
+      "artifacts": {
+        "proof.json": "95f584e62402aae5bb2f8fee43904d78b952765f3e998ace97b2511cc249b969",
+        "cleanup.json": "b4f4b3a2bc006807103935d3145fa81cce0c58442f49da05c56aa508d1d7acd1",
+        "shutdown.json": "335ce483c30db44df205931525123ab089962072268210144be892128bc879a0",
+        "run.json": "23a8efc5689c406dac64823c6f6d79b5081d53dc12f9ddc88be268fa234063df"
+      }
+    }
+  ],
+  "twilightFullyResidentPairs": [
+    {
+      "name": "sunrise-144.bmp",
+      "changed": 34201,
+      "changedLuminanceRatio": 1.5710419721521545,
+      "bothResident": true,
+      "instances": [
+        157,
+        157
+      ],
+      "native": [
+        944,
+        501
+      ],
+      "capture": [
+        1416,
+        750
+      ]
+    },
+    {
+      "name": "sunset-000.bmp",
+      "changed": 11496,
+      "changedLuminanceRatio": 1.5028156904846497,
+      "bothResident": true,
+      "instances": [
+        166,
+        166
+      ],
+      "native": [
+        944,
+        501
+      ],
+      "capture": [
+        1416,
+        750
+      ]
+    },
+    {
+      "name": "sunset-024.bmp",
+      "changed": 11369,
+      "changedLuminanceRatio": 1.4894525014234858,
+      "bothResident": true,
+      "instances": [
+        166,
+        166
+      ],
+      "native": [
+        944,
+        501
+      ],
+      "capture": [
+        1416,
+        750
+      ]
+    },
+    {
+      "name": "sunset-048.bmp",
+      "changed": 11583,
+      "changedLuminanceRatio": 1.5279789628594644,
+      "bothResident": true,
+      "instances": [
+        166,
+        166
+      ],
+      "native": [
+        944,
+        501
+      ],
+      "capture": [
+        1416,
+        750
+      ]
+    },
+    {
+      "name": "sunset-072.bmp",
+      "changed": 11586,
+      "changedLuminanceRatio": 1.5652966836112863,
+      "bothResident": true,
+      "instances": [
+        166,
+        166
+      ],
+      "native": [
+        944,
+        501
+      ],
+      "capture": [
+        1416,
+        750
+      ]
+    },
+    {
+      "name": "sunset-096.bmp",
+      "changed": 11266,
+      "changedLuminanceRatio": 1.6319025388841413,
+      "bothResident": true,
+      "instances": [
+        166,
+        166
+      ],
+      "native": [
+        944,
+        501
+      ],
+      "capture": [
+        1416,
+        750
+      ]
+    },
+    {
+      "name": "sunset-120.bmp",
+      "changed": 10650,
+      "changedLuminanceRatio": 1.7157560637867992,
+      "bothResident": true,
+      "instances": [
+        166,
+        166
+      ],
+      "native": [
+        944,
+        501
+      ],
+      "capture": [
+        1416,
+        750
+      ]
+    },
+    {
+      "name": "sunset-144.bmp",
+      "changed": 10512,
+      "changedLuminanceRatio": 1.7242687056409134,
+      "bothResident": true,
+      "instances": [
+        166,
+        166
+      ],
+      "native": [
+        944,
+        501
+      ],
+      "capture": [
+        1416,
+        750
+      ]
+    }
+  ],
+  "failedAttempts": [
+    {
+      "name": "lod-hardware-1",
+      "reason": "Proof nullable texture-usage zero comparison was incorrect; not a passed native gate."
+    },
+    {
+      "name": "lod-hardware-2",
+      "reason": "Diagnostic JSON serialized recursive computed resource properties; not a passed native gate."
+    }
+  ],
+  "rawEvidence": "Original local runs retained outside the repository; artifact digests above bind the native reports.",
+  "limitations": [
+    "Not a performance/installed/reference acceptance campaign.",
+    "Discrete captured crossings are not a physical display/flicker qualification.",
+    "Ordinary LOD silhouette/facet changes remain; existing shared final display transform is unchanged."
+  ],
+  "testedSourceSha256": {
+    "src/WorldsYetUnseen.Client/Program.cs": "6a0ec2885503f2c25d9a68c4fb933f1b9270fbb59c54390ab1174e083fa03334",
+    "src/WorldsYetUnseen.Client/PropUvMaterials.cs": "7423da86a69f15a84b35bae1aabbeab14598e83b06a9d22631001f2a2594df9d",
+    "src/WorldsYetUnseen.Client/ReferenceProps.cs": "5b9bfe594dec5b6cb0ae0926eb34c0291f6107bedf4ad0a75228899000bcfd0f",
+    "src/WorldsYetUnseen.Client/PropUvMaterialVerification.cs": "784480e2dbef50f3450d60aa689493ebdaade2a3a0254df13fa7589f7b0a81ee",
+    "src/WorldsYetUnseen.Client/PropUvLodProof.cs": "01f920cbe3657cb51a68d50ce284b5d32addef37c8adbd1d7ba534456de7cf6c"
+  },
+  "hostRuntimeEvidence": "10.0.15\\coreclr.dll",
+  "pixelMetric": "Weighted captured 8-bit RGB luma on changed pixels, not photometric radiance or a timing endpoint."
+}

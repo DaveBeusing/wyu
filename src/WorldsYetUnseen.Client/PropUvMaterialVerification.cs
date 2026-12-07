@@ -58,6 +58,19 @@ internal static class PropUvMaterialVerification
         Require(CookedVertexAttributesReader.Read(malformed, Convert.ToHexStringLower(SHA256.HashData(malformed)),
             3, new(malformed.Length, malformed.Length, 3), out _) == CookedAssetReadError.InvalidData,
             "Complete attribute flags must not admit zero normals or tangents.");
+        var near = PropUvMaterials.Boulder(0);
+        var far = PropUvMaterials.Boulder(1);
+        var asset = new D3D12PropAsset(new(OrbitDemoPreset.BoulderModel, PropUvMaterials.MaterialKey, 1.35f, 128, 18, 23),
+            near.Mesh, far.Mesh) { NearAttributes = near.Attributes, FarAttributes = far.Attributes };
+        const uint stoneBaseColor = 0xff8d8e99;
+        Require(PropUvMaterials.InstanceTint(asset, stoneBaseColor) == uint.MaxValue,
+            "An attributed Boulder must sample Rock 01 albedo without multiplying the old stone base color.");
+        Require(PropUvMaterials.InstanceTint(asset with { NearAttributes = null, FarAttributes = null }, stoneBaseColor) == stoneBaseColor &&
+            PropUvMaterials.InstanceTint(asset with { FarAttributes = null }, stoneBaseColor) == stoneBaseColor &&
+            PropUvMaterials.InstanceTint(asset with { NearAttributes = null }, stoneBaseColor) == stoneBaseColor &&
+            PropUvMaterials.InstanceTint(asset with { Model = new(3, PropUvMaterials.MaterialKey, 1.35f, 128, 18, 23) }, stoneBaseColor) == stoneBaseColor &&
+            PropUvMaterials.InstanceTint(asset with { Model = new(OrbitDemoPreset.BoulderModel, 65538, 1.35f, 128, 18, 23) }, stoneBaseColor) == stoneBaseColor,
+            "Legacy, incomplete and other prop models must retain their original instance tint.");
         var descriptor = new PbrMaterialDescriptor(Vector3.One, 0, .8f, 1, Vector3.Zero, 1);
         var palette = new PropMaterialPalette(1, [new(0, descriptor), new(65537, descriptor), new(uint.MaxValue, descriptor)]);
         Require(ReferenceEquals(descriptor, palette.Resolve(0)) && ReferenceEquals(descriptor, palette.Resolve(65537)) &&
