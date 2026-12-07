@@ -1,4 +1,4 @@
-﻿param(
+param(
     [Parameter(Mandatory)][string]$Assembly,
     [Parameter(Mandatory)][string]$VerifierAssembly,
     [Parameter(Mandatory)][string]$OutputDirectory,
@@ -79,7 +79,7 @@ function Invoke-BoundedChild([string[]]$Arguments,[hashtable]$Flags,[string]$Pre
         if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($copyOut,$copyErr),5000)) {
             throw 'Owned child output pipes did not close within the cleanup deadline.'
         }
-        $copyOut.GetAwaiter().GetResult(); $copyErr.GetAwaiter().GetResult()
+        [void]$copyOut.GetAwaiter().GetResult(); [void]$copyErr.GetAwaiter().GetResult()
         $result.ExitCode=$process.ExitCode
         $result.OutputLimitExceeded=$result.OutputLimitExceeded -or $output.Length -gt 8MB -or $errors.Length -gt 1MB
     } finally {
