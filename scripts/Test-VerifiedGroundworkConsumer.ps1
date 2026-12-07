@@ -249,6 +249,25 @@ function Invoke-PrototypeSaveSmoke([string]$Assembly, [string]$WorkDirectory) {
 }
 
 $entries = @(Read-VerifiedArchive $artifactRoot $ExpectedVersion)
+
+# Build-only CI must also reject a stale installer notice-package pin.
+function Assert-InstallerSolverPin([string]$Builder, [string]$ExpectedHash) {
+    $pattern = '(?m)^if \(\(Get-FileHash -LiteralPath \$solverArchive -Algorithm SHA256\)\.Hash -cne ''([A-F0-9]{64})''\) \{\r?\n    throw ''Unexpected Groundwork solver package for installer notices\.''\r?\n\}\r?$'
+    $guards = [regex]::Matches($Builder, $pattern)
+    if ($guards.Count -ne 1 -or $guards[0].Groups[1].Value -cne $ExpectedHash) {
+        throw 'Installer solver package guard does not match the verified archive.'
+    }
+}
+$solverHash = [string]($entries | Where-Object packageId -CEQ 'Groundwork.Physics.Bepu').sha256
+$installerBuilder = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Build-OfflineInstaller.ps1'))
+Assert-InstallerSolverPin $installerBuilder $solverHash
+foreach ($invalidBuilder in @($installerBuilder.Replace($solverHash, ('0' * 64)), $installerBuilder.Replace('-cne', '-ceq'))) {
+    $rejected = $false
+    try { Assert-InstallerSolverPin $invalidBuilder $solverHash } catch { $rejected = $true }
+    if (-not $rejected) { throw 'Invalid installer solver guard control was accepted.' }
+}
+Write-Host 'PASS: installer solver guard matches verified archive; stale and inverted controls rejected.'
+
 [xml]$project = Get-Content -LiteralPath (Join-Path $root 'src/WorldsYetUnseen.Client/WorldsYetUnseen.Client.csproj') -Raw
 $references = @($project.SelectNodes('//PackageReference'))
 if ($references.Count -ne $expectedIds.Count) { throw 'WYU must explicitly pin every approved Groundwork package.' }
