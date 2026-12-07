@@ -1,0 +1,117 @@
+using System.Numerics;
+using Groundwork.Rendering;
+using WorldsYetUnseen.Client;
+
+// Standalone portable arithmetic cases. These do not assert native capture authenticity,
+// current-world authority, displayed pixels, GPU visibility or installed qualification.
+internal static class NativeOrbitOracleProbe
+{
+    internal static void Verify()
+    {
+        var cases = 0;
+        var identity = Matrix4x4.Identity;
+        Check(Frustum(Triangle(new(-.5f, -.5f, .5f), new(.5f, -.5f, .5f), new(0, .5f, .5f))) ==
+            NativeOrbitOracleVerdict.NotConservativelyRejected, "visible triangle cannot be rejected");
+        Check(Frustum(Triangle(new(2, -.5f, .5f), new(3, -.5f, .5f), new(2, .5f, .5f))) ==
+            NativeOrbitOracleVerdict.Safe, "entire triangle outside right plane");
+        Check(Frustum(Triangle(new(-2, 0, .5f), new(2, -2, .5f), new(2, 2, .5f))) ==
+            NativeOrbitOracleVerdict.NotConservativelyRejected, "crossing triangle with every vertex outside");
+        Check(Frustum(Triangle(new(-.5f, -.5f, -1), new(.5f, -.5f, -1), new(0, .5f, -1))) ==
+            NativeOrbitOracleVerdict.Safe, "whole triangle behind near clip");
+        Check(Frustum(Triangle(new(-.5f, -.5f, 2), new(.5f, -.5f, 2), new(0, .5f, 2))) ==
+            NativeOrbitOracleVerdict.Safe, "whole triangle beyond far clip");
+        Check(Frustum(Triangle(new(0, .5f, -1), new(-.5f, -.5f, .5f), new(.5f, -.5f, .5f))) ==
+            NativeOrbitOracleVerdict.NotConservativelyRejected, "triangle crossing near clip remains visible");
+        foreach (var depth in new[] { 0f, 1f })
+            Check(Frustum(Triangle(new(-.5f, -.5f, depth), new(.5f, -.5f, depth), new(0, .5f, depth))) ==
+                NativeOrbitOracleVerdict.Unknown, "clip-plane boundary is not zero-error evidence");
+        Check(Frustum(Triangle(new(0, 0, .5f), new(.1f, 0, .5f), new(.2f, 0, .5f))) ==
+            NativeOrbitOracleVerdict.Unknown, "degenerate triangle not silently qualified");
+        var invalid = identity;
+        invalid.M11 = float.NaN;
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustum(Back(), invalid).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "nonfinite actual matrix");
+        var invalidTranslationRejected = false;
+        try { _ = new RenderMeshInstance(Back().Mesh, new(float.PositiveInfinity, 0, 0)); }
+        catch (ArgumentException) { invalidTranslationRejected = true; }
+        Check(invalidTranslationRejected, "public geometry boundary rejects nonfinite translation");
+        var overflowing = Matrix4x4.Identity;
+        overflowing.M11 = 1e20f;
+        overflowing.M21 = -1e20f;
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustum(Triangle(new(1e20f, 1e20f, 2),
+            new(1e20f, 1e20f, 3), new(1e20f, 1e20f, 4)), overflowing).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "cancelled double result cannot certify overflowing GPU arithmetic");
+
+        var perspective = Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 100);
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustum(Triangle(new(-.1f, -.1f, -1),
+            new(.1f, -.1f, -1), new(0, .1f, -1)), perspective).Verdict ==
+            NativeOrbitOracleVerdict.NotConservativelyRejected, "actual perspective visible triangle");
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustum(Triangle(new(-.1f, -.1f, 1),
+            new(.1f, -.1f, 1), new(0, .1f, 1)), perspective).Verdict ==
+            NativeOrbitOracleVerdict.Safe, "actual perspective triangle behind camera");
+
+        var eye = new Vector3(0, 0, 10);
+        Check(Horizon(Back(), eye, 3) == NativeOrbitOracleVerdict.Safe, "far triangle behind full certified core");
+        Check(Horizon(Triangle(new(-.2f, -.2f, 5), new(.2f, -.2f, 5), new(0, .2f, 5)), eye, 3) ==
+            NativeOrbitOracleVerdict.NotConservativelyRejected, "near-side visible triangle");
+        Check(Horizon(Triangle(new(5, -.2f, 0), new(5, .2f, 0), new(5.2f, 0, 0)), eye, 3) ==
+            NativeOrbitOracleVerdict.NotConservativelyRejected, "triangle rays miss core");
+        Check(Horizon(Back(), eye, 0) == NativeOrbitOracleVerdict.Unknown, "destroyed core has no authority");
+        Check(Horizon(Back(), eye, -1) == NativeOrbitOracleVerdict.Unknown, "negative radius has no authority");
+        Check(Horizon(Back(), eye, double.NaN) == NativeOrbitOracleVerdict.Unknown, "NaN radius has no authority");
+        Check(Horizon(Back(), eye, .01) == NativeOrbitOracleVerdict.NotConservativelyRejected,
+            "cave or removal shrink invalidates former occlusion");
+        Check(Horizon(Back(), eye, 1) == NativeOrbitOracleVerdict.Safe, "smaller but sufficient core remains useful");
+        Check(Horizon(Back(), new(0, 0, 2), 3) == NativeOrbitOracleVerdict.Unknown, "eye inside core");
+        Check(Horizon(Back(), new(0, 0, 3), 3) == NativeOrbitOracleVerdict.Unknown, "eye on core boundary");
+        Check(NativeOrbitFalseRejectionOracle.CheckHorizon(Back(), eye, 3, 8).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "near clip enters guaranteed occluder");
+        Check(NativeOrbitFalseRejectionOracle.CheckHorizon(Back(), eye, 3, -1).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "invalid near clip input");
+        Check(Horizon(Triangle(new(3, 0, 1), new(2.9f, .05f, .9f), new(2.9f, -.05f, .9f)),
+            new(0, 0, 5), 3) == NativeOrbitOracleVerdict.Unknown, "tangent ray stays unknown");
+        Check(Horizon(Triangle(new(2, 0, -2.5f), new(-1, 1.732f, -2.5f), new(-1, -1.732f, -2.5f)), eye, 3) ==
+            NativeOrbitOracleVerdict.Unknown, "vertex-only far rays cannot qualify a triangle crossing the core");
+        Check(Horizon(Triangle(new(0, 0, -5), new(.1f, 0, -5), new(.2f, 0, -5)), eye, 3) ==
+            NativeOrbitOracleVerdict.Unknown, "horizon degenerate triangle");
+        Check(Horizon(Back(), new(0, 0, -10), 3) == NativeOrbitOracleVerdict.NotConservativelyRejected,
+            "camera cut exposes formerly hidden triangle");
+
+        var shift = new Vector3(8192, -4096, 128);
+        var visible = Triangle(new(-.5f, -.5f, .5f), new(.5f, -.5f, .5f), new(0, .5f, .5f));
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustum(new(visible.Mesh, shift), Matrix4x4.CreateTranslation(-shift)).Verdict ==
+            NativeOrbitOracleVerdict.NotConservativelyRejected, "translated position and actual rebased WVP");
+        Check(NativeOrbitFalseRejectionOracle.CheckHorizon(new(Back().Mesh, shift), eye + shift, shift, 3).Verdict ==
+            NativeOrbitOracleVerdict.Safe, "explicit translated planet center preserves core geometry");
+        Check(Horizon(new(Back().Mesh, shift), eye + shift, 3) != NativeOrbitOracleVerdict.Safe,
+            "fixed origin must not silently follow translated geometry");
+
+        foreach (var axis in new[] { Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ })
+        {
+            var right = Vector3.Cross(axis, Math.Abs(axis.Y) < .5f ? Vector3.UnitY : Vector3.UnitX);
+            var up = Vector3.Cross(axis, right);
+            var center = -axis * 5;
+            var patch = Triangle(center - right * .2f - up * .2f, center + right * .2f - up * .2f, center + up * .2f);
+            Check(Horizon(patch, axis * 10, 3) == NativeOrbitOracleVerdict.Safe, "rotation-independent ray and triangle proof");
+        }
+        var empty = new RenderMeshInstance(RenderMesh.Create([], []), Vector3.Zero);
+        Check(Frustum(empty) == NativeOrbitOracleVerdict.Safe && Horizon(empty, eye, 3) == NativeOrbitOracleVerdict.Safe,
+            "empty geometry has no rejected triangle");
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustum(default, identity).Verdict == NativeOrbitOracleVerdict.Unknown,
+            "missing geometry does not become an empty valid capture");
+        Console.WriteLine($"PASS: {cases} independent native Orbit rejection-oracle cases; portable arithmetic only.");
+
+        NativeOrbitOracleVerdict Frustum(RenderMeshInstance mesh) => NativeOrbitFalseRejectionOracle.CheckFrustum(mesh, identity).Verdict;
+        static NativeOrbitOracleVerdict Horizon(RenderMeshInstance mesh, Vector3 position, double radius) =>
+            NativeOrbitFalseRejectionOracle.CheckHorizon(mesh, position, radius).Verdict;
+        void Check(bool success, string reason)
+        {
+            cases++;
+            if (!success) throw new InvalidOperationException("Native Orbit oracle: " + reason);
+        }
+    }
+
+    private static RenderMeshInstance Back() => Triangle(new(-.2f, -.2f, -5), new(.2f, -.2f, -5), new(0, .2f, -5));
+    private static RenderMeshInstance Triangle(Vector3 a, Vector3 b, Vector3 c) =>
+        new(RenderMesh.Create([a, b, c], [0, 1, 2]), Vector3.Zero);
+}

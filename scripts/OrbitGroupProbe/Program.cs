@@ -1,8 +1,32 @@
 using System.Numerics;
 using System.Reflection;
+using System.Text.Json;
 using Groundwork.Rendering;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Client;
+
+if (args is ["--native-capture", var captureDirectory])
+{
+    try
+    {
+        var report = NativeOrbitCaptureVerifier.Verify(captureDirectory);
+        Console.WriteLine(JsonSerializer.Serialize(report));
+        // A zero exit means the diagnostic was parsed, never qualified. Missing evidence
+        // remains explicit in the report; any observed oracle mismatch still fails.
+        Environment.ExitCode = report.ObservedOracleMismatches > 0 ? 1 : 0;
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+        JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or
+        FormatException or OverflowException or NotSupportedException)
+    {
+        Console.Error.WriteLine("Invalid native Orbit capture: " + exception.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
+NativeOrbitOracleProbe.Verify();
+NativeOrbitCaptureVerifierProbe.Verify();
 
 if (args is ["--client", var clientAssembly])
 {
@@ -10,7 +34,7 @@ if (args is ["--client", var clientAssembly])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments or --client <built WYU client assembly>.");
+    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, or --native-capture <capture directory>.");
 
 var charts = Enum.GetValues<PlanetFace>();
 var pair = new RenderMeshPair(BuildHalf(charts.AsSpan(0, 3), marker: false),

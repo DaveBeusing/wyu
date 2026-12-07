@@ -1,0 +1,271 @@
+using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Groundwork.Rendering;
+
+internal static class NativeOrbitCaptureVerifierProbe
+{
+    private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
+    internal static void Verify()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wyu-native-orbit-verifier-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var cases = 0;
+        try
+        {
+            var valid = Fixture.Create(root, "valid");
+            var result = NativeOrbitCaptureVerifier.Verify(valid.Root);
+            Check(result.Integrity == "VERIFIED" && result.OracleKnownFrames == 1 && result.OracleMismatchCount == 0 &&
+                result.UniquePresentCandidates == 1 && result.VerifiedPresentCalls == 1 && result.SuccessfulPresentCalls == 1 && result.MissingCpuFrames == 1 && result.MissingGpuFrames == 1 &&
+                result.Qualification == "BLOCKED" && result.RuntimeImplementation226 == "NO-GO" && result.PhysicalDisplay == "UNAVAILABLE",
+                "Bound synthetic arithmetic never grants qualification");
+            var budget = NativeOrbitCaptureVerifier.Verify(valid.Root, maximumReplayTriangles: 0);
+            Check(budget.OracleUnknownFrames == 1 && budget.OracleMismatchCount is null && budget.Qualification == "BLOCKED",
+                "Bounded oracle work exhaustion never becomes zero mismatches");
+            var visible = Fixture.Create(root, "visible", visible: true);
+            var mismatch = NativeOrbitCaptureVerifier.Verify(visible.Root);
+            Check(mismatch.Integrity == "CHANGES REQUIRED" && mismatch.OracleMismatchCount == 1 && mismatch.Qualification == "BLOCKED",
+                "Independent replay detects deliberately rejected visible triangle");
+            Accepted("missing-present", value => value.Rows.RemoveAt(1), value => value.MissingPresentFrames == 1 && value.UniquePresentCandidates == 0);
+            Accepted("ambiguous-present", value => { var copy = value.Rows[1].DeepClone().AsObject(); copy["present"]!["CallOrdinal"] = 2UL; value.Rows.Add(copy); }, value => value.AmbiguousPresentFrames == 1 && value.UniquePresentCandidates == 0);
+            Accepted("no-lifetime-binding", value => value.Native.Remove("SwapChainLifetime"), value => value.UniquePresentCandidates == 1 && value.VerifiedPresentCalls == 0 && value.PresentEndpoint == "UNAVAILABLE");
+            Accepted("different-lifetime", value => value.Native["SwapChainLifetime"] = 2L, value => value.MissingPresentFrames == 1 && value.VerifiedPresentCalls == 0);
+            Accepted("unavailable-render-link", value => { value.Rows[1]["present"]!["RenderOwnerLifetime"] = 0L; value.Rows[1]["present"]!["RenderFrameSequence"] = 0UL; value.Rows[1]["present"]!["RenderQueueFence"] = 0UL; }, value => value.VerifiedPresentCalls == 0 && value.PresentEndpoint == "UNAVAILABLE");
+            Accepted("wrong-render-fence", value => { value.Rows[1]["present"]!["QueueFence"] = 1UL; value.Rows[1]["present"]!["RenderQueueFence"] = 2UL; }, value => value.VerifiedPresentCalls == 0);
+            Accepted("interleaved-queue-work", value => value.Rows[1]["present"]!["QueueFence"] = 1000UL, value => value.VerifiedPresentCalls == 1);
+            Accepted("wrong-render-sequence", value => value.Rows[1]["present"]!["RenderFrameSequence"] = 2UL, value => value.VerifiedPresentCalls == 0);
+            Accepted("wrong-render-owner", value => value.Rows[1]["present"]!["RenderOwnerLifetime"] = 2L, value => value.VerifiedPresentCalls == 0);
+            Accepted("failed-present", value => value.Rows[1]["present"]!["HResult"] = -1, value => value.VerifiedPresentCalls == 1 && value.SuccessfulPresentCalls == 0);
+            Accepted("missing-timings", value => { value.Rows[0].Remove("cpuHostFrameNs"); value.Rows[0].Remove("gpuFrameNs"); }, value => value.MissingCpuFrames == 1 && value.MissingGpuFrames == 1);
+            Accepted("unknown-not-zero", value => { value.Native["Complete"] = false; value.Native["FrustumRejected"]!["Low"] = 0UL; value.Native["Unknown"]!["Low"] = 1UL; }, value => value.OracleUnknownFrames == 1 && value.OracleMismatchCount is null);
+            Accepted("contradictory-masks", value => value.Native["TerrainSubmitted"]!["Low"] = 1UL, value => value.OracleUnknownFrames == 1 && value.OracleMismatchCount is null);
+            Accepted("no-native", value => { value.Rows.RemoveAt(0); value.Manifest["nativeRecords"] = 0UL; }, value => value.Integrity == "INCOMPLETE" && value.NativeFrames == 0 && value.OracleMismatchCount is null);
+            Accepted("partial-damage", value => value.Native["PartialDamage"] = true, value => value.OracleUnknownFrames == 1 && value.OracleMismatchCount is null);
+            Accepted("disabled-frustum", value => value.Native["FrustumEnabled"] = false, value => value.OracleUnknownFrames == 1 && value.OracleMismatchCount is null);
+            var retained = Fixture.Create(root, "retained"); AddRetained(retained); retained.Flush();
+            var retainedReport = NativeOrbitCaptureVerifier.Verify(retained.Root);
+            Check(retainedReport.OracleKnownFrames == 2 && retainedReport.OracleMismatchCount == 0 && retainedReport.VerifiedPresentCalls == 2, "Retained-color lineage replay");
+            var missingLineage = Fixture.Create(root, "missing-lineage"); AddRetained(missingLineage);
+            missingLineage.Rows[1]["native"]!["ColorSourceFence"] = 999UL; missingLineage.Flush();
+            var missingLineageReport = NativeOrbitCaptureVerifier.Verify(missingLineage.Root);
+            Check(missingLineageReport.OracleKnownFrames == 1 && missingLineageReport.OracleUnknownFrames == 1 && missingLineageReport.OracleMismatchCount is null, "Missing lineage never becomes aggregate zero");
+            var retainedMismatch = Fixture.Create(root, "retained-mismatch", visible: true); AddRetained(retainedMismatch); retainedMismatch.Flush();
+            var retainedMismatchReport = NativeOrbitCaptureVerifier.Verify(retainedMismatch.Root);
+            Check(retainedMismatchReport.ObservedOracleMismatches == 2 && retainedMismatchReport.Integrity == "CHANGES REQUIRED", "Retained observed mismatch remains failing");
+            var partialMismatch = Fixture.Create(root, "partial-mismatch", visible: true, twoGroups: true);
+            partialMismatch.Native["FrustumRejected"]!["Low"] = 1UL; partialMismatch.Native["Unknown"]!["Low"] = 2UL; partialMismatch.Flush();
+            var partialMismatchReport = NativeOrbitCaptureVerifier.Verify(partialMismatch.Root);
+            Check(partialMismatchReport.OracleUnknownFrames == 1 && partialMismatchReport.ObservedOracleMismatches == 1 &&
+                partialMismatchReport.OracleMismatchCount is null && partialMismatchReport.Integrity == "CHANGES REQUIRED", "Known bad rejection fails even when another group is unknown");
+            var smallerNative = Fixture.Create(root, "smaller-native-radius", sourcePositions:
+                [new(2, 0, -1), new(2.1f, .1f, -1), new(2, .1f, -1.1f)]);
+            SetHorizonProof(smallerNative, declaredRadius: 2, nativeRadius: 1);
+            smallerNative.Flush();
+            var smallerNativeReport = NativeOrbitCaptureVerifier.Verify(smallerNative.Root);
+            Check(smallerNativeReport.ObservedOracleMismatches == 1 && smallerNativeReport.Integrity == "CHANGES REQUIRED",
+                "Replay uses smaller actual native radius rather than larger context radius");
+            Rejected("qualification-go", value => value.Manifest["qualification"] = "PASSED");
+            Rejected("runtime-go", value => value.Manifest["runtimeImplementation226"] = "GO");
+            foreach (var name in new[] { "hostStorageLoss", "nativeDropped", "attachmentFailures", "missingAcceptedRecords" })
+                Rejected("loss-" + name, value => value.Manifest[name] = 1UL);
+            Rejected("context-tamper", value => value.Sidecar["mode"] = "Baseline");
+            Rejected("frame-tamper", value => value.Native["Frame"]!["Sequence"] = 2UL);
+            Rejected("expected-hash-tamper", value => value.Rows[0]["expectedPublicFrameSha256"] = new string('F', 64));
+            Rejected("binding-tamper", value => value.Native["Frame"]!["OrbitalCaptureBinding"] = new string('E', 64));
+            Rejected("triangle-binding-tamper", value => value.Native["TrianglePositionsSha256"] = new string('D', 64));
+            Rejected("absent-mask-group", value => value.Native["HorizonRejected"]!["High"] = 1UL);
+            Rejected("duplicate-native-fence", value => { value.Rows.Insert(1, value.Rows[0].DeepClone().AsObject()); value.Manifest["nativeRecords"] = 2UL; });
+            Rejected("duplicate-present", value => value.Rows.Add(value.Rows[1].DeepClone().AsObject()));
+            Rejected("missing-native-sequence", value => value.Native.Remove("Sequence"));
+            Rejected("unknown-schema", value => value.Rows[0]["schema"] = "wyu.native-orbit-frame.v99");
+            Rejected("invalid-dimension", value => value.Native["Width"] = 0);
+            Rejected("invalid-clock", value => value.Native["SubmittedQpc"] = 1L);
+            Rejected("invented-display", value => value.Rows[0]["physicalDisplayNs"] = 1L);
+            Rejected("negative-duration", value => value.Rows[0]["cpuHostFrameNs"] = -1L);
+            Rejected("page-traversal", value => value.Manifest["pages"]![0]!["name"] = "../outside.jsonl");
+            Rejected("duplicate-page", value => value.Manifest["pages"]!.AsArray().Add(value.Manifest["pages"]![0]!.DeepClone()));
+            Rejected("page-digest", value => value.Manifest["pages"]![0]!["sha256"] = new string('C', 64));
+            RawRejected("invalid-utf8", bytes => { bytes[0] = 255; return bytes; });
+            RawRejected("missing-newline", bytes => bytes[..^1]);
+            RawRejected("duplicate-json-property", bytes => Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("\"OwnerLifetime\":1", "\"OwnerLifetime\":1,\"OwnerLifetime\":2", StringComparison.Ordinal)));
+            GeometryRejected("truncated-geometry", bytes => bytes[..^1]);
+            GeometryRejected("trailing-geometry", bytes => [.. bytes, 0]);
+            GeometryRejected("invalid-magic", bytes => { bytes[0] = (byte)'X'; return bytes; });
+            GeometryRejected("too-many-groups", bytes => { BitConverter.GetBytes(98).CopyTo(bytes, 12); return bytes; });
+            GeometryRejected("nonfinite-position", bytes => { BitConverter.GetBytes(float.NaN).CopyTo(bytes, 36); return bytes; });
+            GeometryRejected("invalid-index", bytes => { BitConverter.GetBytes(3U).CopyTo(bytes, bytes.Length - 4); return bytes; });
+            Console.WriteLine($"PASS: {cases} synthetic native-capture integrity/oracle replay cases; no capture authenticity or qualification inferred.");
+        }
+        finally
+        {
+            var parent = Path.GetDirectoryName(Path.GetFullPath(root));
+            if (string.Equals(parent, Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                Directory.Delete(root, recursive: true);
+        }
+
+        void Check(bool success, string message) { cases++; if (!success) throw new InvalidOperationException(message); }
+        void Accepted(string name, Action<Fixture> mutate, Func<NativeOrbitCaptureVerifier.Report, bool> predicate)
+        {
+            var fixture = Fixture.Create(root, name); mutate(fixture); fixture.Flush();
+            var report = NativeOrbitCaptureVerifier.Verify(fixture.Root);
+            Check(predicate(report) && report.Qualification == "BLOCKED" && report.RuntimeImplementation226 == "NO-GO", name);
+        }
+        void Rejected(string name, Action<Fixture> mutate)
+        {
+            var fixture = Fixture.Create(root, name); mutate(fixture); fixture.Flush(); MustReject(fixture.Root, name);
+        }
+        void RawRejected(string name, Func<byte[], byte[]> mutate)
+        {
+            var fixture = Fixture.Create(root, name); fixture.Flush();
+            var path = Path.Combine(fixture.Root, "native-orbit-0000.jsonl");
+            var bytes = mutate(File.ReadAllBytes(path)); File.WriteAllBytes(path, bytes); fixture.RefreshPage(bytes);
+            fixture.WriteManifest(); MustReject(fixture.Root, name);
+        }
+        void GeometryRejected(string name, Func<byte[], byte[]> mutate)
+        {
+            var fixture = Fixture.Create(root, name); var bytes = mutate(File.ReadAllBytes(fixture.GeometryPath));
+            File.WriteAllBytes(fixture.GeometryPath, bytes); fixture.Geometry["bytes"] = bytes.Length; fixture.Geometry["sha256"] = Hash(bytes);
+            fixture.Flush(); MustReject(fixture.Root, name);
+        }
+        void MustReject(string path, string name)
+        {
+            try { NativeOrbitCaptureVerifier.Verify(path); }
+            catch (Exception exception) when (exception is InvalidDataException or JsonException or KeyNotFoundException or DecoderFallbackException or ArgumentException or EndOfStreamException)
+            { cases++; return; }
+            throw new InvalidOperationException("Unsafe synthetic capture accepted: " + name);
+        }
+    }
+
+    private static void SetHorizonProof(Fixture fixture, double declaredRadius, double nativeRadius)
+    {
+        var sidecar = fixture.Sidecar;
+        var source = JsonSerializer.SerializeToNode(new { View = new { RendererEpoch = 1UL }, TerrainRevision = 1UL, Generation = 1UL }, Json)!;
+        sidecar["mode"] = "Horizon";
+        sidecar["authoritativeAtSubmit"] = true;
+        sidecar["source"] = source.DeepClone(); sidecar["currentAtSubmit"] = source.DeepClone();
+        sidecar["destinationEpoch"] = 2UL; sidecar["renderedInnerRadius"] = declaredRadius; sidecar["renderedOuterRadius"] = 4d;
+        sidecar["core"] = new JsonObject { ["Descriptor"] = sidecar["descriptor"]!.DeepClone(),
+            ["Terrain"] = source.DeepClone(), ["RadiusMeters"] = declaredRadius };
+        var native = fixture.Native;
+        native["HorizonInnerRadius"] = nativeRadius; native["HorizonAdmitted"] = true; native["HorizonEvaluated"] = true;
+        native["HorizonAvailable"] = true; native["FrustumRejected"]!["Low"] = 0UL; native["HorizonRejected"]!["Low"] = 1UL;
+        var view = Matrix4x4.CreateLookAt(new(0, 0, 3), Vector3.Zero, Vector3.UnitY);
+        native["Frame"]!["Scene"]!["View"] = JsonSerializer.SerializeToNode(view, Json);
+        native["WorldViewProjection"] = JsonSerializer.SerializeToNode(view * Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 100), Json);
+        var contextSha = Hash(JsonSerializer.SerializeToUtf8Bytes(sidecar, Json));
+        fixture.Contexts["contexts"]![0]!["sha256"] = contextSha;
+        var frame = native["Frame"]!.AsObject(); frame["OrbitalCaptureBinding"] = null;
+        var inputSha = Hash(JsonSerializer.SerializeToUtf8Bytes(frame, Json));
+        frame["OrbitalCaptureBinding"] = Hash(JsonSerializer.SerializeToUtf8Bytes(new { contextSha256 = contextSha,
+            Sequence = native["Sequence"]!.GetValue<ulong>(), publicFrameSha256 = inputSha }, Json));
+        fixture.Rows[0]["contextSha256"] = contextSha; fixture.Rows[0]["expectedPublicFrameSha256"] = inputSha;
+    }
+
+    private static void AddRetained(Fixture fixture)
+    {
+        var row = fixture.Rows[0].DeepClone().AsObject(); var native = row["native"]!.AsObject(); var frame = native["Frame"]!.AsObject();
+        frame["Sequence"] = 2UL; frame["OrbitalCaptureBinding"] = null;
+        var inputSha = Hash(JsonSerializer.SerializeToUtf8Bytes(frame, Json));
+        var contextSha = row["contextSha256"]!.GetValue<string>();
+        frame["OrbitalCaptureBinding"] = Hash(JsonSerializer.SerializeToUtf8Bytes(new { contextSha256 = contextSha, Sequence = 2UL, publicFrameSha256 = inputSha }, Json));
+        row["expectedPublicFrameSha256"] = inputSha;
+        native["Sequence"] = 2UL; native["QueueFence"] = 2UL; native["RecordingStartedQpc"] = 200L; native["SubmittedQpc"] = 210L;
+        native["Complete"] = false; native["MatrixAvailable"] = false; native["PreservedColor"] = true;
+        native["ColorLineageAvailable"] = true; native["ColorSourceSequence"] = 1UL; native["ColorSourceFence"] = 1UL;
+        native["FrustumRejected"]!["Low"] = 0UL; native["Unknown"]!["Low"] = 1UL;
+        var present = fixture.Rows[1].DeepClone().AsObject();
+        present["present"]!["CallOrdinal"] = 2UL; present["present"]!["QueueFence"] = 100UL;
+        present["present"]!["RenderOwnerLifetime"] = 1L; present["present"]!["RenderFrameSequence"] = 2UL; present["present"]!["RenderQueueFence"] = 2UL;
+        present["present"]!["BeforeQpc"] = 220L; present["present"]!["AfterQpc"] = 230L;
+        fixture.Rows.Insert(1, row); fixture.Rows.Add(present); fixture.Manifest["nativeRecords"] = 2UL;
+    }
+
+    private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private sealed class Fixture
+    {
+        internal required string Root { get; init; }
+        internal required string GeometryPath { get; init; }
+        internal required JsonObject Manifest { get; init; }
+        internal required JsonObject Contexts { get; init; }
+        internal required List<JsonObject> Rows { get; init; }
+        internal JsonObject Native => Rows[0]["native"]!.AsObject();
+        internal JsonObject Sidecar => Contexts["contexts"]![0]!["sidecar"]!.AsObject();
+        internal JsonObject Geometry => Contexts["geometries"]![0]!.AsObject();
+        internal static Fixture Create(string root, string name, bool visible = false, bool twoGroups = false, Vector3[]? sourcePositions = null)
+        {
+            var directory = Path.Combine(root, name); Directory.CreateDirectory(directory);
+            Vector3[] positions = sourcePositions ?? (visible ? [new(0,0,-.5f),new(.1f,0,-.5f),new(0,.1f,-.5f)] :
+                [new(3,0,-.5f),new(4,0,-.5f),new(3,1,-.5f)]);
+            uint[] indices = [0,1,2];
+            var mesh = new RenderMeshInstance(RenderMesh.Create(positions, indices), Vector3.Zero);
+            var meshes = twoGroups ? new[] { mesh, mesh } : new[] { mesh };
+            var digest = OrbitalCaptureIdentity.ComputeTrianglePositionsSha256(meshes);
+            var geometryName = "geometry-" + digest + ".bin"; var geometryPath = Path.Combine(directory, geometryName);
+            using (var stream = File.Create(geometryPath))
+            using (var writer = new BinaryWriter(stream))
+            {
+                writer.Write("WYUORBITGEO1"u8); writer.Write(meshes.Length);
+                foreach (var item in meshes)
+                {
+                    writer.Write(item.Translation.X); writer.Write(item.Translation.Y); writer.Write(item.Translation.Z);
+                    writer.Write(positions.Length); writer.Write(indices.Length);
+                    foreach (var position in positions) { writer.Write(position.X); writer.Write(position.Y); writer.Write(position.Z); }
+                    foreach (var index in indices) writer.Write(index);
+                }
+            }
+            var geometryBytes = File.ReadAllBytes(geometryPath);
+            var sidecar = JsonSerializer.SerializeToNode(new { schema = "wyu.orbit-proof-context.v1", mode = "Grouped",
+                profile = "OpaqueVertexTerrain", trianglePositionsSha256 = digest, authoritativeAtSubmit = false,
+                descriptor = new { WorldId = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff") }, source = (object?)null,
+                currentAtSubmit = (object?)null, destinationEpoch = 1UL, core = (object?)null, renderedInnerRadius = 0d, renderedOuterRadius = 4d }, Json)!.AsObject();
+            var contextHash = Hash(JsonSerializer.SerializeToUtf8Bytes(sidecar, Json));
+            var frame = JsonSerializer.SerializeToNode(new RenderFrame(1, Vector4.One,
+                new RenderScene(Matrix4x4.Identity, Vector4.One, Matrix4x4.Identity, 1, .1f, 100)), Json)!.AsObject();
+            frame["OrbitalCaptureBinding"] = null;
+            var inputHash = Hash(JsonSerializer.SerializeToUtf8Bytes(frame, Json));
+            frame["OrbitalCaptureBinding"] = Hash(JsonSerializer.SerializeToUtf8Bytes(new { contextSha256 = contextHash, Sequence = 1UL, publicFrameSha256 = inputHash }, Json));
+            var native = JsonSerializer.SerializeToNode(new { OwnerLifetime = 1L, Sequence = 1UL, QueueFence = 1UL,
+                SwapChainLifetime = 1L, ProcessId = 10, NativeThreadId = 20U, RecordingStartedQpc = 100L, SubmittedQpc = 110L, Width = 64, Height = 64,
+                Frame = frame, TrianglePositionsSha256 = digest, GroupCount = meshes.Length, MarkerIndex = -1,
+                Complete = true, BindingValid = true, FrustumEnabled = true, MatrixAvailable = true, PartialDamage = false, PreservedColor = false,
+                ColorLineageAvailable = false, ColorSourceSequence = 0UL, ColorSourceFence = 0UL,
+                HorizonAdmitted = false, HorizonEvaluated = false, HorizonInnerRadius = (double?)null,
+                WorldViewProjection = Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 100),
+                FrustumRejected = new { Low = twoGroups ? 3UL : 1UL, High = 0UL }, HorizonRejected = new { Low = 0UL, High = 0UL },
+                DamageRejected = new { Low = 0UL, High = 0UL }, TerrainSubmitted = new { Low = 0UL, High = 0UL }, Unknown = new { Low = 0UL, High = 0UL },
+                SubmittedTerrainTriangles = 0UL, TerrainColorDrawCalls = 0UL }, Json)!.AsObject();
+            var rows = new List<JsonObject>
+            {
+                JsonSerializer.SerializeToNode(new { schema = "wyu.native-orbit-frame.v1", native,
+                    contextSha256 = contextHash, expectedPublicFrameSha256 = inputHash, cpuHostFrameNs = (long?)null, gpuFrameNs = (long?)null }, Json)!.AsObject(),
+                JsonSerializer.SerializeToNode(new { schema = "groundwork.native-present.v1", present = new {
+                    SwapChainLifetime = 1L, CallOrdinal = 1UL, ProcessId = 10, NativeThreadId = 20U, QueueFence = 99UL,
+                    RenderOwnerLifetime = 1L, RenderFrameSequence = 1UL, RenderQueueFence = 1UL,
+                    WindowHandle = 100UL, SwapChainAddress = 200UL, SyncInterval = 1U, Flags = 0U, BeforeQpc = 120L, AfterQpc = 130L, HResult = 0 } }, Json)!.AsObject(),
+            };
+            var contexts = JsonSerializer.SerializeToNode(new { schema = "wyu.orbit-proof-contexts.v1",
+                contexts = new[] { new { sha256 = contextHash, sidecar } }, geometries = new[] { new {
+                    trianglePositionsSha256 = digest, name = geometryName, bytes = geometryBytes.Length, sha256 = Hash(geometryBytes) } } }, Json)!.AsObject();
+            var manifest = JsonSerializer.SerializeToNode(new { schema = "wyu.native-orbit-inventory.v1", qualification = "BLOCKED",
+                runtimeImplementation226 = "NO-GO", nativeRecords = 1UL, hostStorageLoss = 0UL, nativeDropped = 0UL,
+                attachmentFailures = 0UL, missingAcceptedRecords = 0UL, qpcFrequency = 10_000_000UL, pages = Array.Empty<object>() }, Json)!.AsObject();
+            var result = new Fixture { Root = directory, GeometryPath = geometryPath, Contexts = contexts, Manifest = manifest, Rows = rows };
+            result.Flush(); return result;
+        }
+        internal void Flush()
+        {
+            var bytes = Encoding.UTF8.GetBytes(string.Join('\n', Rows.Select(row => JsonSerializer.Serialize(row, Json))) + "\n");
+            File.WriteAllBytes(Path.Combine(Root, "native-orbit-0000.jsonl"), bytes);
+            if (Manifest["pages"]!.AsArray().Count == 0) RefreshPage(bytes);
+            else if (Manifest["pages"]!.AsArray().Count == 1 && Manifest["pages"]![0]!["name"]!.GetValue<string>() == "native-orbit-0000.jsonl" &&
+                Manifest["pages"]![0]!["sha256"]!.GetValue<string>() != new string('C', 64)) RefreshPage(bytes);
+            File.WriteAllBytes(Path.Combine(Root, "contexts.json"), JsonSerializer.SerializeToUtf8Bytes(Contexts, Json));
+            WriteManifest();
+        }
+        internal void RefreshPage(byte[] bytes) => Manifest["pages"] = JsonSerializer.SerializeToNode(new[] { new {
+            name = "native-orbit-0000.jsonl", bytes = bytes.Length, rows = Rows.Count, sha256 = Hash(bytes) } }, Json);
+        internal void WriteManifest() => File.WriteAllBytes(Path.Combine(Root, "manifest.json"), JsonSerializer.SerializeToUtf8Bytes(Manifest, Json));
+    }
+}

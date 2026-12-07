@@ -14,6 +14,8 @@ internal readonly struct OrbitalOccluderAdmission
     private readonly OrbitalTerrainProfile _profile;
     internal ulong DestinationEpoch { get; }
     internal double RadiusMeters => _proof?.RadiusMeters ?? 0;
+    // Immutable diagnostic sidecar only; carries no charged lease or native resource.
+    internal PlanetSolidCoreCertificate? CaptureProof => _proof;
     internal VolumePublicationInfo Source => _proof?.Terrain ?? default;
 
     private OrbitalOccluderAdmission(PlanetSolidCoreCertificate proof, ulong destinationEpoch, OrbitalTerrainProfile profile)

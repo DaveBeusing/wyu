@@ -28,7 +28,8 @@ internal sealed partial class VolumeExploration
     // The guard binds this frame to the immutable committed cut; render owners never
     // read or mutate world authority. Unsupported/out-of-flight calls only disable horizon.
     private RenderSubmissionResult SubmitOrbitalFrame(D3D12Renderer renderer, RenderFrame frame) =>
-        renderer.TrySubmit(_flightRenderHost?.GuardOrbitalFrame(renderer, frame) ?? OrbitalOccluderAdmission.Suppress(frame));
+        _flightRenderHost is { } host ? host.SubmitOrbitalFrame(renderer, frame) :
+        renderer.TrySubmit(OrbitalOccluderAdmission.Suppress(frame));
 
     private double FlightBoundary => Descriptor.RadiusMeters + FlightOuterHeight;
 
@@ -76,6 +77,7 @@ internal sealed partial class VolumeExploration
             return (player, false);
         }
         var revision = _published.TerrainRevision;
+        renderHost.SetOrbitalCaptureScripted(scripted);
         var globeMode = ProceduralGlobe.ReadMode();
         var heldFrames = scripted ? OrbitRouteMeasurements.ReadHeldFrames() : 0;
         var route = scripted && heldFrames == 0 && OrbitRouteMeasurements.Enabled
