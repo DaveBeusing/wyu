@@ -81,3 +81,18 @@ capture, destructive-edit/camera-cut/relief/rebase matrix, independent material 
 resident-quality comparison, physical display and installed paired qualification.
 The valid earlier installer lifecycle is reused; this tool does not repeat it.
 Do not start a full installed Orbit acceptance campaign before R09 passes.
+
+## Functional milestone · 8 December 2026
+
+The [retained functional summary](qualification/native-orbit-capture-2026-12-08.json)
+records eight completed native arms at client `74cdbc1` and exact engine package
+47934618076.1. All 12,843 frames have successful unique native Present joins. C has
+2,476 known and 735 unknown oracle frames; zero observed contradictions does not turn
+its null total into zero. Native targets were 944x501, Debug Layer disabled and DRED
+enabled. CPU/GPU full-phase and physical-display fields remain unavailable.
+
+The initial controller failure and first valid 1,605-frame capture remain retained.
+Independent code/security review inspected actual raw artifacts and executable
+hashes. The later Bootstrap-only pin correction does not change runtime code.
+Current required CI, dependency and delivery status belong to PR #151; these reduced
+smokes establish a usable diagnostic adapter, not reference or production acceptance.

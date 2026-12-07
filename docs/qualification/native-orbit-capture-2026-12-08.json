@@ -1,0 +1,229 @@
+{
+  "schema": "wyu.native-orbit-functional-milestone.v1",
+  "date": "2026-12-08",
+  "scope": "REDUCED_FUNCTIONAL_SMOKE_ONLY",
+  "qualification": "BLOCKED",
+  "runtimeImplementation226": "NO-GO",
+  "runtimeImplementation214": "NO-GO",
+  "engineSource": "c037e10cc7813e9d309573dee4fb0dea8788df93",
+  "packageVersion": "0.1.0-dev.47934618076.1",
+  "producerRun": "47934618076.1",
+  "releaseId": 472984093,
+  "manifestSha256": "B2722405C3BAE338A0DE3A6797CFA0B8F6478B2D1ECAB201DACA27907F151387",
+  "archiveRecordSha256": "A4B80DEDCE98DBE87AD046AD03FA1ED1152645FA958C9CC04AF94D8866AAF370",
+  "actualClientSource": "74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+  "applicability": "a239602 changes only the Bootstrap expected-version assertion; runtime, probe and runner code are unchanged",
+  "nativeResolution": {
+    "height": 501,
+    "width": 944
+  },
+  "debugLayerEnabled": false,
+  "dredEnabled": true,
+  "runtime": "10.0.14",
+  "adapter": "NVIDIA RTX PRO 5000 Blackwell Generation Laptop GPU",
+  "pci": "10DE:2C38",
+  "driver": "32.0.15.9653",
+  "nativeFrames": 12843,
+  "successfulUniquePresentJoins": 12843,
+  "knownOracleFrames": 12108,
+  "unknownOracleFrames": 735,
+  "observedOracleMismatches": 0,
+  "totalOracleMismatches": null,
+  "currentWorldAdmittedCFrames": 3211,
+  "fullPhaseCpuGpu": null,
+  "physicalDisplay": null,
+  "installedAcceptance": false,
+  "captures": [
+    {
+      "attempt": "native-vertex-attempt2",
+      "smokePassed": true,
+      "arms": [
+        {
+          "name": "01-baseline",
+          "frames": 1605,
+          "currentWorldAdmitted": 0,
+          "oracleKnown": 1605,
+          "oracleUnknown": 0,
+          "oracleMismatches": 0,
+          "oracleReasons": {
+            "independent source-triangle oracle": 1605
+          },
+          "successfulUniquePresentJoins": 1605,
+          "client": "0.1.1+74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+          "renderer": "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93",
+          "runtime": ".NET 10.0.14",
+          "debugLayerEnabled": false,
+          "DREDEnabled": true,
+          "rawStderrBytes": 0,
+          "timingMeasurements": "CPU/GPU/display null",
+          "pagesAndGeometryHashesVerified": true
+        },
+        {
+          "name": "02-grouped-unculled",
+          "frames": 1605,
+          "currentWorldAdmitted": 0,
+          "oracleKnown": 1605,
+          "oracleUnknown": 0,
+          "oracleMismatches": 0,
+          "oracleReasons": {
+            "independent source-triangle oracle": 1605
+          },
+          "successfulUniquePresentJoins": 1605,
+          "client": "0.1.1+74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+          "renderer": "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93",
+          "runtime": ".NET 10.0.14",
+          "debugLayerEnabled": false,
+          "DREDEnabled": true,
+          "rawStderrBytes": 0,
+          "timingMeasurements": "CPU/GPU/display null",
+          "pagesAndGeometryHashesVerified": true
+        },
+        {
+          "name": "03-baseline",
+          "frames": 1605,
+          "currentWorldAdmitted": 0,
+          "oracleKnown": 1605,
+          "oracleUnknown": 0,
+          "oracleMismatches": 0,
+          "oracleReasons": {
+            "independent source-triangle oracle": 1605
+          },
+          "successfulUniquePresentJoins": 1605,
+          "client": "0.1.1+74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+          "renderer": "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93",
+          "runtime": ".NET 10.0.14",
+          "debugLayerEnabled": false,
+          "DREDEnabled": true,
+          "rawStderrBytes": 0,
+          "timingMeasurements": "CPU/GPU/display null",
+          "pagesAndGeometryHashesVerified": true
+        },
+        {
+          "name": "04-horizon",
+          "frames": 1605,
+          "currentWorldAdmitted": 1605,
+          "oracleKnown": 1238,
+          "oracleUnknown": 367,
+          "oracleMismatches": null,
+          "oracleReasons": {
+            "oracle uncertainty": 367,
+            "independent source-triangle oracle": 1238
+          },
+          "successfulUniquePresentJoins": 1605,
+          "client": "0.1.1+74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+          "renderer": "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93",
+          "runtime": ".NET 10.0.14",
+          "debugLayerEnabled": false,
+          "DREDEnabled": true,
+          "rawStderrBytes": 0,
+          "timingMeasurements": "CPU/GPU/display null",
+          "pagesAndGeometryHashesVerified": true
+        }
+      ]
+    },
+    {
+      "attempt": "native-pbr-attempt1",
+      "smokePassed": true,
+      "arms": [
+        {
+          "name": "01-baseline",
+          "frames": 1605,
+          "currentWorldAdmitted": 0,
+          "oracleKnown": 1605,
+          "oracleUnknown": 0,
+          "oracleMismatches": 0,
+          "oracleReasons": {
+            "independent source-triangle oracle": 1605
+          },
+          "successfulUniquePresentJoins": 1605,
+          "client": "0.1.1+74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+          "renderer": "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93",
+          "runtime": ".NET 10.0.14",
+          "debugLayerEnabled": false,
+          "DREDEnabled": true,
+          "rawStderrBytes": 0,
+          "timingMeasurements": "CPU/GPU/display null",
+          "pagesAndGeometryHashesVerified": true
+        },
+        {
+          "name": "02-grouped-unculled",
+          "frames": 1606,
+          "currentWorldAdmitted": 0,
+          "oracleKnown": 1606,
+          "oracleUnknown": 0,
+          "oracleMismatches": 0,
+          "oracleReasons": {
+            "independent source-triangle oracle": 1606
+          },
+          "successfulUniquePresentJoins": 1606,
+          "client": "0.1.1+74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+          "renderer": "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93",
+          "runtime": ".NET 10.0.14",
+          "debugLayerEnabled": false,
+          "DREDEnabled": true,
+          "rawStderrBytes": 0,
+          "timingMeasurements": "CPU/GPU/display null",
+          "pagesAndGeometryHashesVerified": true
+        },
+        {
+          "name": "03-baseline",
+          "frames": 1606,
+          "currentWorldAdmitted": 0,
+          "oracleKnown": 1606,
+          "oracleUnknown": 0,
+          "oracleMismatches": 0,
+          "oracleReasons": {
+            "independent source-triangle oracle": 1606
+          },
+          "successfulUniquePresentJoins": 1606,
+          "client": "0.1.1+74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+          "renderer": "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93",
+          "runtime": ".NET 10.0.14",
+          "debugLayerEnabled": false,
+          "DREDEnabled": true,
+          "rawStderrBytes": 0,
+          "timingMeasurements": "CPU/GPU/display null",
+          "pagesAndGeometryHashesVerified": true
+        },
+        {
+          "name": "04-horizon",
+          "frames": 1606,
+          "currentWorldAdmitted": 1606,
+          "oracleKnown": 1238,
+          "oracleUnknown": 368,
+          "oracleMismatches": null,
+          "oracleReasons": {
+            "oracle uncertainty": 368,
+            "independent source-triangle oracle": 1238
+          },
+          "successfulUniquePresentJoins": 1606,
+          "client": "0.1.1+74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+          "renderer": "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93",
+          "runtime": ".NET 10.0.14",
+          "debugLayerEnabled": false,
+          "DREDEnabled": true,
+          "rawStderrBytes": 0,
+          "timingMeasurements": "CPU/GPU/display null",
+          "pagesAndGeometryHashesVerified": true
+        }
+      ]
+    }
+  ],
+  "rawEvidenceAvailability": "Local retained evidence directory; no public raw-archive availability is claimed",
+  "rawEvidenceDirectory": "artifacts/native-orbit-capture-consumer-47934618076-1",
+  "independentReportSha256": "0C87CF9E18BE5DBD817F3816A6488F12A000F24D84DCE09F0A789BFB2EEDB6CF",
+  "retainedFailedAttempts": [
+    "Initial managed build: CA1861 constant array argument, corrected without disabling analyzers",
+    "native-vertex-attempt1: successful 1,605-frame capture but controller TaskAwaiter return-value failure; original capture and replay preserved",
+    "Required CI47941328682: stale Bootstrap exact-version assertion; corrected without weakening checks"
+  ],
+  "openGates": [
+    "Historical R09 134.6177/72.4709ms >50ms unresolved",
+    "735 unknown oracle frames: C aggregate remains null",
+    "Full-phase CPU/GPU and physical display",
+    "Equal-quality material/residency and full adverse route matrix",
+    "1080p and 1,536/24,576 group stress captures",
+    "Installed paired acceptance; no full campaign before R09 passes",
+    "PR #150 explicit merge approval and PR #151 final CI/integration"
+  ]
+}
