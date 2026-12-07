@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Groundwork.Rendering;
 using Groundwork.Rendering.Assets;
+using Groundwork.Rendering.D3D12;
 using Groundwork.Rendering.Materials;
 
 namespace WorldsYetUnseen.Client;
@@ -28,6 +29,11 @@ internal static class PropUvMaterials
         OrbitDemoPreset.PbrEnabled, OrbitDemoPreset.BoulderEnabled, CookedStaticAsset.UseLegacy);
     internal static bool Select(string? requested, bool pbr, bool boulder, bool legacy) =>
         requested == "1" && pbr && boulder && !legacy;
+
+    // Legacy stone RGB is its untextured base color, not a second factor for Rock 01 albedo.
+    internal static uint InstanceTint(in D3D12PropAsset asset, uint legacyTint) =>
+        asset.Model.Model == OrbitDemoPreset.BoulderModel && asset.Model.Material == MaterialKey &&
+        asset.NearAttributes is not null && asset.FarAttributes is not null ? uint.MaxValue : legacyTint;
 
     internal static CookedStaticMesh Boulder(int lod) => lod switch
     {

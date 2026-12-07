@@ -14,6 +14,8 @@ internal static class Program
             return await RunModularCraftAsync(args).ConfigureAwait(false);
         if (args is ["--cooked-static-asset-proof"])
             return CookedStaticAssetVerification.Run();
+        if (args is ["--prop-uv-lod-proof", "hardware" or "warp", var propUvOutput])
+            return await GameHost.RunPropUvLodProofAsync(args[1] == "warp", propUvOutput).ConfigureAwait(false);
         if (args is ["--wp16-cooked-qualification", "hardware" or "warp"])
             return await GameHost.RunWp16CookedQualificationAsync(args[1] == "warp").ConfigureAwait(false);
 

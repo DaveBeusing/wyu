@@ -67,12 +67,30 @@ $env:WYU_WP16_SMOKE = $env:WYU_DAWN_SMOKE = '1'
 dotnet <client.dll> --twilight-preview --volume-smoke 42 hardware
 ```
 
-The scoped NVIDIA twilight comparison retained the same silhouettes and placements,
-with all nine maps resident in the later captures and clean native shutdown. Rocks
-remain dark and low contrast in twilight; material readability and final art direction
-remain unqualified. The host replay uses framework-dependent .NET 10.0.15, separately
-from the unchanged installer runtime pin. These captures do not establish temporal
-LOD continuity or performance.
+The original UV preview also multiplied the old untextured stone base color into
+Rock 01 albedo. That extra darkening is now removed only for fully attributed
+Boulders; legacy meshes, other models and their tints are unchanged. Lighting,
+texture color spaces and global exposure/display conversion are unchanged.
+
+The [7 December correctness record](evidence/uv-rock-tint-lod-20261207.json) covers a
+fresh baseline/candidate comparison with the same package and scene and NVIDIA/WARP LOD proofs. Controlled ambient-only
+captured subject RGB luma increases about 1.75 times; fully resident twilight changed
+pixel RGB luma increases about 1.49–1.72 times, with the same placements and camera inputs.
+Both native backends repeat the production 18/23 metre hysteresis sequence twice,
+check resident maps and zero mesh/instance uploads, rotate the instance and rebase
+the origin. Matching repeated poses are pixel-identical. Rebase comparison allows
+at most 0.1% changed pixels and channel delta 32 for sparse edge rounding; actual
+results were 72/73 of 1,062,000 pixels, maximum delta 14. Strict resource credits,
+readers and native objects settle to zero. Earlier failed proof attempts remain
+recorded without credit.
+
+To replay the bounded proof, select the same cooked UV/PBR/Boulder flags above,
+then run `dotnet <client.dll> --prop-uv-lod-proof hardware <new-empty-directory>`
+(or `warp`). It emits 26 ordered captures and reports; it is not a timing campaign.
+The host uses framework-dependent .NET 10.0.15, separately from the unchanged
+installer runtime pin. Ordinary silhouette/facet differences at the mesh LOD switch
+remain visible. Final art direction, physical-display/flicker and installed
+performance qualification remain open.
 
 This produces presentation/correctness evidence only. Capture sidecars identify the
 mapping version, actual map readiness, native render extent and physical capture
