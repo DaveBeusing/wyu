@@ -16,6 +16,12 @@ namespace WorldsYetUnseen.Client;
 internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, RuntimeTimingLimits timing,
     ResourceQuota quota, bool measure, bool qualifyR09 = false) : IDisposable
 {
+    private readonly NativeOrbitCapture? _orbitalCapture = NativeOrbitCapture.CreateIfRequested(qualifyR09);
+    internal void SetOrbitalCaptureScripted(bool scripted)
+    {
+        if (_orbitalCapture is { } capture) capture.ScriptedHost = scripted;
+    }
+
     private readonly ProcessResourceBudget _budget = new(new ProcessResourceLimits(1, quota));
     private RuntimeSafetyAuthority? _runtime;
     private D3D12DeviceSession? _device;
@@ -33,6 +39,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         {
             if (_device is not null)
                 return _device;
+            if (_orbitalCapture is { } capture) _nativePresentTrace = capture.PresentTrace;
             _device = new(new D3D12DiagnosticsOptions(!measure || TexturePressure is not null, true)
             {
                 EnableResourceSnapshots = qualifyR09 || SkyMeasurements.Enabled,
@@ -40,6 +47,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
                 TextureCopyQualification = TexturePressure?.Qualification,
                 NativePresentTrace = _nativePresentTrace,
+                OrbitalCapture = _orbitalCapture?.Trace,
             }, warp, reuseDirectQueue: true);
             RetentionIdentity = _device.RetentionIdentity;
             return _device;
@@ -95,6 +103,16 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
             OrbitalHorizon.TryCreateForScene(scene, (float)extent.AppliedWidth / extent.AppliedHeight,
                 globe.HorizonInnerRadius, globe.HorizonOuterRadius, out _);
         return frame;
+    }
+
+    internal RenderSubmissionResult SubmitOrbitalFrame(D3D12Renderer renderer, RenderFrame frame)
+    {
+        var guarded = GuardOrbitalFrame(renderer, frame);
+        if (_orbitalCapture is not { } capture) return renderer.TrySubmit(guarded);
+        var bound = capture.Bind(guarded, _readOrbitalSource?.Invoke());
+        var result = renderer.TrySubmit(bound);
+        capture.ObserveSubmission(bound, result);
+        return result;
     }
 
     internal void ClearOrbitalAdmission()
@@ -215,6 +233,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
             // objects; canonical sampling, texture generation and mesh ordering are unchanged.
             globe = ProceduralGlobe.BindOccluder(globe, admission, descriptor, readCurrentSource(), _orbitalEpoch, OrbitalProfile(globe));
             OrbitalGeometry = globe;
+            _orbitalCapture?.BeginGeometry(globe, descriptor, near, _orbitalEpoch, OrbitalProfile(globe));
             if (SkyMeasurements.Enabled)
                 SkyMeasurements.Write(new { kind = "orbit-mesh-mode", mode = globe.Mode.ToString(),
                     groups = globe.Grouped?.Instances.Length ?? 2,
@@ -260,6 +279,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     public void Dispose()
     {
         _device?.Dispose();
+        _orbitalCapture?.Dispose();
         var trace = Interlocked.Exchange(ref _nativePresentTrace, null);
         if (trace is null)
             return;
@@ -346,6 +366,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 FirstCleanupFault: null, IncompleteCleanup: false })
             throw new InvalidOperationException("The planet renderer did not settle for handoff.");
         SkyHandoffDiagnostics.Mark("previous-runtime-settled");
+        _orbitalCapture?.Drain();
         if (renderer is not null)
         {
             SkyMeasurements.Flush(renderer);

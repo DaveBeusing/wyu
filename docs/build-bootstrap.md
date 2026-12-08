@@ -3,36 +3,34 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.47927513680.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.47934618076.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses the original successful master producer
-[47927513680, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/47927513680),
-source `75ea198d061fc08451624a16276edacf8ffdf020`. Its complete
-[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47927513680.1-immutable-complete)
+[47934618076, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/47934618076),
+source `c037e10cc7813e9d309573dee4fb0dea8788df93`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.47934618076.1-immutable-complete)
 was published on 7 December 2026 with fourteen assets. Manifest SHA-256:
-`2D4D3B40D6B62EA7C54DFB23694DA3A2706E9A57CAE286CE530538CE9E1529D1`;
-archive record: `0A76955F9E4D6955C5F416AD6185D72C3098CC5588199FCFB916C175D2B2739F`.
+`B2722405C3BAE338A0DE3A6797CFA0B8F6478B2D1ECAB201DACA27907F151387`;
+archive record: `A4B80DEDCE98DBE87AD046AD03FA1ED1152645FA958C9CC04AF94D8866AAF370`.
 The authenticated original artifact ZIP has SHA-256
-`833A4C7AB608057360043B8E92538D1417B504F3663E14450DF336E56287921E`.
+`2AF649045C10EEDD7B89A688C866B135CEF42F02CFCBAE9AF9901FC972D77A7E`.
 
-Rebuild every consumer from source against this exact package. It adds the opt-in
-catalogue sky to the existing per-frame orbital proof suppression and native prop
-material contracts. Previously compiled consumers or source-overlay DLLs cannot be
-relabelled as this candidate. All fourteen direct references and six SDK-generated
-portable/win-x64 locks are updated; their thirty-one Groundwork entries match the
-original package bytes. External versions/hashes, source mapping, signature checks
-and installer runtime `10.0.14` remain unchanged.
+Rebuild every consumer from source against this exact package. It includes the
+integrated Night Sky preview and passive native orbital group/frame/Present capture
+from Groundwork #301. See [capture and offline replay](native-orbit-capture.md).
+Previously compiled consumers or source-overlay DLLs cannot be relabelled as this
+candidate. SDK-generated portable and Windows-x64 locks must match original package
+content hashes. External dependencies, source mapping and signature checks retain
+their existing contracts. The installer requires SDK10.0.403 and runtime10.0.14;
+a framework-dependent source smoke must record its actual runtime separately.
 
-The current pin has a successful original master producer, independently checked
-immutable archive, fresh locked Release build and active night-sky/credits checks.
-Current consumer verification is recorded in [the night-sky preview](night-sky-preview.md).
-Earlier geometry/admission (584 cases), headless/fault and installed-route evidence
-belongs to its original `47662974611.1` candidate; it is retained without claiming
-those campaigns were repeated for this archive.
-Reuse the accepted B availability from WYU #141 and prior installer evidence at their
-original identities. R09 and installed C qualification remain open; this pin neither
-repeats those campaigns nor activates a new default.
+This is an unqualified diagnostic successor. Current consumer build, capture replay,
+native smoke and installer results are recorded with the delivered PR and exact
+commit; none is inferred from the producer alone. Reuse accepted B availability
+from WYU #141 and prior installer lifecycle evidence at their original identities.
+Historical R09 failures, complete installed C/CPU/GPU/display qualification and
+Groundwork #226/#214 activation remain open. No default changes.
 
 ## Twilight Preview installer
 
@@ -97,13 +95,13 @@ gate from the WYU repository root.
 ```powershell
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('wyu-archive-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $archive | Out-Null
-gh release download archive-groundwork-0.1.0-dev.47927513680.1-immutable-complete `
+gh release download archive-groundwork-0.1.0-dev.47934618076.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
 ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
-  -ExpectedManifestSha256 2D4D3B40D6B62EA7C54DFB23694DA3A2706E9A57CAE286CE530538CE9E1529D1 `
-  -ExpectedSourceCommit 75ea198d061fc08451624a16276edacf8ffdf020 `
-  -ExpectedVersion 0.1.0-dev.47927513680.1
+  -ExpectedManifestSha256 B2722405C3BAE338A0DE3A6797CFA0B8F6478B2D1ECAB201DACA27907F151387 `
+  -ExpectedSourceCommit c037e10cc7813e9d309573dee4fb0dea8788df93 `
+  -ExpectedVersion 0.1.0-dev.47934618076.1
 ```
 
 The gate checks package provenance, stages a temporary external NuGet feed,

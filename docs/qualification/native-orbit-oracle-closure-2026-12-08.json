@@ -1,0 +1,202 @@
+{
+  "schema": "wyu.native-orbit-oracle-closure.v1",
+  "date": "2026-12-08",
+  "scope": "EXISTING_C_FRAMES_OFFLINE_PROOF_CLOSURE",
+  "qualification": "BLOCKED",
+  "runtimeImplementation226": "NO-GO",
+  "runtimeImplementation214": "NO-GO",
+  "historicalNativeSummary": {
+    "path": "docs/qualification/native-orbit-capture-2026-12-08.json",
+    "sha256": "7186A6F6F92A6F53211C5B30A8515D1186620573DB765D6AFF03825003AD857E",
+    "preservedUnmodified": true,
+    "nativeFrames": 12843,
+    "originalCOracleKnown": 2476,
+    "originalCOracleUnknown": 735
+  },
+  "provenance": {
+    "engineSource": "c037e10cc7813e9d309573dee4fb0dea8788df93",
+    "rendererContract": "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93",
+    "packageVersion": "0.1.0-dev.47934618076.1",
+    "originalNativeClientSource": "74cdbc1fd82459cd7f5bc293b32abfe15dd5c1ba",
+    "rendererSupport": "Exact ordinal identity required for the additional FP32 common-plane proof; unknown or future identities remain unsupported",
+    "captureAuthenticityEstablishedByVersion": false,
+    "sourceSnapshotSha256": {
+      "src/WorldsYetUnseen.Client/NativeOrbitFalseRejectionOracle.cs": "D19200B640967EBDD5EF2A85068B05B1FF2A353937E422298715BD6FEFD1B6D7",
+      "src/WorldsYetUnseen.Client/NativeOrbitCapture.cs": "FACC51202E79BC0CB0F438AF274B82DE96E821BE1FD18CE7080A6D06351BDC39",
+      "scripts/OrbitGroupProbe/NativeOrbitCaptureVerifier.cs": "7BB26E05B0417CC1597A14DDAF8006CF9E8A7631BEEA0F2EA44E20BCBBB5F4DF",
+      "scripts/OrbitGroupProbe/NativeOrbitOracleProbe.cs": "1948A26B067E222449A569EF43A9E5A61DDA02F9F11748C9A9A88ADAD3D4EBEB",
+      "scripts/OrbitGroupProbe/NativeOrbitCaptureVerifierProbe.cs": "B5241A955BA2A64E782B2E9B2E9F97E8199279C42111E2955084457CF7C3EA5F"
+    }
+  },
+  "classification": {
+    "unknownFrames": 735,
+    "unknownGroups": 851,
+    "unknownTriangleChecks": 1636,
+    "cause": "Independent frustum clipper output==0: negative largest signed distance inside existing broad tolerance",
+    "leftClipPlaneTriangleChecks": 1014,
+    "rightClipPlaneTriangleChecks": 622,
+    "retainedColorCause": 0,
+    "fusedRenderingCause": 0,
+    "missingProofAuthorityCause": 0,
+    "missingMatrixCause": 0,
+    "incompleteMasksCause": 0,
+    "partialDamageCause": 0,
+    "degeneratePolygonCause": 0,
+    "horizonBoundaryCause": 0,
+    "workBudgetCause": 0
+  },
+  "alternativeProofs": {
+    "nativeDecisionsChanged": false,
+    "originalPositiveMismatchOverridden": false,
+    "relativeToleranceUnchanged": 8e-06,
+    "maximumSourceTriangleWork": 500000000,
+    "extraPassesFullyCharged": true,
+    "currentAuthorityCore": {
+      "groups": 817,
+      "framesClosed": 703,
+      "strictActualRadiusEyeNearAndCurrentWorldBinding": true,
+      "nativeInnerRadius": 3820.741647674556,
+      "declaredCoreRadius": 4056.2640429383746
+    },
+    "float32CommonPlane": {
+      "groups": 34,
+      "framesClosed": 32,
+      "knownNonfusedShaderContractOnly": true,
+      "zeroGroupTranslationOnly": true,
+      "subnormalInputsUnsupported": true,
+      "outwardDoubleEnclosure": true,
+      "worstSerialFusedOrUnfusedOneUlpPrimitives": true,
+      "coordinateErrorBound": "2^-19 * sum(abs(exact products)) + 8 * 2^-126",
+      "overflowAndUnprovedBoundariesRemainUnknown": true
+    }
+  },
+  "replay": {
+    "nativeFramesGenerated": 0,
+    "cFramesReused": 3211,
+    "knownOracleFrames": 3211,
+    "unknownOracleFrames": 0,
+    "observedOracleMismatches": 0,
+    "totalOracleMismatches": 0,
+    "successfulUniqueNativePresentJoinsUnchanged": 3211,
+    "otherHistoricalArmsReplayed": false,
+    "arms": [
+      {
+        "attempt": "native-vertex-attempt2",
+        "nativeFrames": 1605,
+        "knownOracleFrames": 1605,
+        "unknownOracleFrames": 0,
+        "observedOracleMismatches": 0,
+        "alternativeCoreGroups": 408,
+        "alternativeFloat32Groups": 17
+      },
+      {
+        "attempt": "native-pbr-attempt1",
+        "nativeFrames": 1606,
+        "knownOracleFrames": 1606,
+        "unknownOracleFrames": 0,
+        "observedOracleMismatches": 0,
+        "alternativeCoreGroups": 409,
+        "alternativeFloat32Groups": 17
+      }
+    ]
+  },
+  "actualCapturedPathCoverage": {
+    "completeFrames": 3211,
+    "matrixAvailableFrames": 3211,
+    "bindingValidFrames": 3211,
+    "currentWorldHorizonAdmittedFrames": 3211,
+    "retainedColorFrames": 0,
+    "partialDamageFrames": 0,
+    "fusedTerrainFrames": 0,
+    "shadowedDrawPathFrames": 0,
+    "texturedDrawPathFalseFrames": 3211,
+    "pbrMaterialPipelineBoundFrames": 1605,
+    "pbrMaterialPipelineUnboundFrames": 1,
+    "interpretation": "TexturedDrawPath is the separate legacy pipeline-family argument; false does not imply absence of a custom PBR material PSO. MaterialPipelineBound does not alone establish map residency, non-flat shading, VRS, fused or retained coverage."
+  },
+  "validation": {
+    "standalone": {
+      "status": "PASSED",
+      "actualConsumerBuild": false,
+      "sdk": "10.0.403",
+      "runtime": "10.0.14",
+      "oracleCases": 62,
+      "verifierCases": 66,
+      "warningsAsErrors": true,
+      "analyzers": "latest-Recommended",
+      "receipt": {
+        "path": "artifacts/orbit-oracle-closure-20261208/implementation-validation/hardened-c037-receipt.json",
+        "sha256": "CDE76F20519B91BF4490299FEA82E57EA008EC5B784B1C6239C95BDEF785ECE2"
+      },
+      "log": {
+        "path": "artifacts/orbit-oracle-closure-20261208/implementation-validation/hardened-c037-validation.log",
+        "sha256": "7AE2ED1B43507EF8E1F05482AE5413C30056B1EDE0CE442BB492BB839E20F5CE"
+      }
+    },
+    "actualPinnedConsumer": {
+      "status": "PASSED",
+      "clientBuildWarnings": 0,
+      "clientBuildErrors": 0,
+      "probeBuildWarnings": 0,
+      "probeBuildErrors": 0,
+      "oracleCases": 62,
+      "verifierCases": 66,
+      "actualLeaseProofAdmissionFrameMeshChecks": 584,
+      "nativeExecutionPerformedByProductionProbe": false,
+      "usesCommittedExactPackageAndSdkLocks": true,
+      "usesSourceProjectOverride": false,
+      "evidence": [
+        {
+          "path": "artifacts/orbit-oracle-closure-20261208/actual-consumer-restore.stdout",
+          "sha256": "6366862F871123E331ECDC50F806EA4E4F0CF4C801CFE8EADD56E5D7D02965FB"
+        },
+        {
+          "path": "artifacts/orbit-oracle-closure-20261208/actual-consumer-build.stdout",
+          "sha256": "738F3656C8497B15FB38B32A845EBDD4897888352A1768C2FD73831B3F3EA860"
+        },
+        {
+          "path": "artifacts/orbit-oracle-closure-20261208/actual-probe-restore.stdout",
+          "sha256": "05C959F9BB279C278D870728D088C6788E7783EF1B49022E5AC34CC3C638709A"
+        },
+        {
+          "path": "artifacts/orbit-oracle-closure-20261208/actual-probe-build.stdout",
+          "sha256": "0A1A21AE0C0BB4AEC75EA805EE1B682DC886AC18989158E7945257E8E66CFE5C"
+        },
+        {
+          "path": "artifacts/orbit-oracle-closure-20261208/actual-production-probe.log",
+          "sha256": "CEA3216B77EE1EB058003A53D3323E613034FB9164BD87C575A1AAED60CBEECC"
+        }
+      ]
+    }
+  },
+  "localDiagnosticEvidence": [
+    {
+      "path": "artifacts/orbit-oracle-closure-20261208/classification-report.json",
+      "sha256": "2FB63073C2A7C983DFCCA263FA5FDB493C87938AB3924317891757EE6AE2F063"
+    },
+    {
+      "path": "artifacts/orbit-oracle-closure-20261208/fallback-summary.json",
+      "sha256": "9165E051D42DCB5A678FE22B4538A2681A3271819535A4FD7C7059BB55246801"
+    },
+    {
+      "path": "artifacts/orbit-oracle-closure-20261208/native-vertex-attempt2.unknown-frames.json",
+      "sha256": "6ACA9432EFC09999EE9DBD750CE530EC374AC2E9330D42C4311C8E3866617AE6"
+    },
+    {
+      "path": "artifacts/orbit-oracle-closure-20261208/native-pbr-attempt1.unknown-frames.json",
+      "sha256": "C3CD9D06B7A280872422BA2143A6B86E98CCBD4CE2A1576CFAEA48AC089EC9A9"
+    }
+  ],
+  "remainingGaps": [
+    "Historical R09 134.6177ms/72.4709ms recovery under unchanged 50ms limits",
+    "Full-phase CPU/GPU p95/p99 and missing-source evidence",
+    "Physical display/scanout separate from successful native Present calls",
+    "1920x1080 installed paired reference qualification",
+    "Complete destructive edit, camera cut, relief, rebase, landing and recovery acceptance matrix",
+    "Material/geometry equivalence, residency/staged/retiring memory and protected work acceptance",
+    "Stress capture above128groups;1536/24576groupfixtures unsupported",
+    "Non-flat PBR/VRS/fused/retained-color qualification not established by these C captures",
+    "Required reviews/CI and integration status remain tracked by the delivery PR"
+  ],
+  "installerLifecycleRepeated": false
+}
