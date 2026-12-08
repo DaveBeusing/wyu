@@ -17,7 +17,7 @@ internal static partial class NativeOrbitCaptureVerifier
         int NativeFrames, int OracleKnownFrames, int OracleUnknownFrames, int? OracleMismatchCount, int ObservedOracleMismatches,
         int UniquePresentCandidates, int VerifiedPresentCalls, int SuccessfulPresentCalls, int AmbiguousPresentFrames, int MissingPresentFrames,
         int MissingCpuFrames, int MissingGpuFrames, string PresentEndpoint, string PhysicalDisplay, string Authority,
-        IReadOnlyList<string> Limitations);
+        IReadOnlyList<string> Limitations, int AlternativeCoreGroups, int AlternativeFloat32Groups);
 
     internal static Report Verify(string directory) => Verify(directory, MaximumReplayTriangles);
 
@@ -35,6 +35,8 @@ internal static partial class NativeOrbitCaptureVerifier
             "A capture inventory cannot grant qualification or runtime approval.");
         foreach (var name in new[] { "hostStorageLoss", "nativeDropped", "nativePresentDropped", "attachmentFailures", "missingAcceptedRecords" })
             Require(Unsigned(manifest, name) == 0, "Incomplete capture inventory: " + name);
+        var supportsVertexTransform = manifest.TryGetProperty("renderer", out var renderer) && renderer.ValueKind == JsonValueKind.String &&
+            NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(renderer.GetString());
         var frequency = Unsigned(manifest, "qpcFrequency");
         Require(frequency > 0 && frequency <= 1_000_000_000_000, "Invalid QPC frequency.");
         Require(Unsigned(manifest, "nativeRecords") <= FrameLimit, "Too many native records.");
@@ -102,7 +104,7 @@ internal static partial class NativeOrbitCaptureVerifier
         for (var frameIndex = 0; frameIndex < frames.Count; frameIndex++)
         {
             var frame = frames[frameIndex];
-            var replay = ReplayOracle(frame, verified, ref remainingTriangles);
+            var replay = ReplayOracle(frame, verified, supportsVertexTransform, ref remainingTriangles);
             verified.Add((frame.Owner, frame.Fence), replay);
             if (replay.Known) known++; else unknown++;
             mismatches += replay.Mismatches;
@@ -148,7 +150,9 @@ internal static partial class NativeOrbitCaptureVerifier
             missingCpu, missingGpu, verifiedPresent == frames.Count && frames.Count > 0 ? "NATIVE_CALL_BRACKETS_JOINED" : "UNAVAILABLE", "UNAVAILABLE", "Hash-bound declarations; Core certificate authority and collector authenticity are not established by JSON",
             ["Historical R09 recovery is not established", "Oracle work is capped at 500 million source triangles; exhaustion is unavailable, never zero", "Installed provenance and complete paired matrix require separate acceptance",
              "Actual target render-owner/sequence/fence and swap-chain lifetime bind Present calls; its reserved QueueFence is distinct",
-             "Present call brackets are not physical display timing", "Native material/residency and full-phase timing require their own measured evidence"]);
+             "Present call brackets are not physical display timing", "Native material/residency and full-phase timing require their own measured evidence",
+             "Alternative proofs establish union-of-independent invisibility certificates; actual native rejection masks are unchanged"],
+            verified.Values.Sum(value => value.CoreAlternatives), verified.Values.Sum(value => value.Float32Alternatives));
     }
 
     private static Dictionary<string, RenderMeshInstance[]> ReadGeometries(string root, JsonElement document)
@@ -233,7 +237,7 @@ internal static partial class NativeOrbitCaptureVerifier
             submitted, width, height, masks, AvailableDuration(row, "cpuHostFrameNs"), AvailableDuration(row, "gpuFrameNs"), swapChainLifetime);
     }
 
-    private static Replay ReplayOracle(Frame frame, Dictionary<(long, ulong), Replay> previous, ref long remainingTriangles)
+    private static Replay ReplayOracle(Frame frame, Dictionary<(long, ulong), Replay> previous, bool supportsVertexTransform, ref long remainingTriangles)
     {
         var n = frame.Native;
         if (Boolean(n, "PreservedColor"))
@@ -252,6 +256,7 @@ internal static partial class NativeOrbitCaptureVerifier
             return new(frame, false, 0, "Inconsistent native binding or frustum policy");
         var matrix = Matrix(Property(n, "WorldViewProjection"));
         var mismatch = 0; var uncertain = false;
+        var coreAlternatives = 0; var float32Alternatives = 0;
         var authority = TryAuthority(frame, out var eye, out var radius, out var nearRay);
         ulong triangles = 0; var submittedGroups = 0;
         for (var group = 0; group < frame.Context.Meshes.Length; group++)
@@ -266,7 +271,15 @@ internal static partial class NativeOrbitCaptureVerifier
                 remainingTriangles -= work;
             }
             NativeOrbitOracleResult result;
-            if (frame.Masks[0].Contains(group)) result = NativeOrbitFalseRejectionOracle.CheckFrustum(frame.Context.Meshes[group], matrix);
+            if (frame.Masks[0].Contains(group))
+            {
+                result = NativeOrbitFalseRejectionOracle.CheckFrustum(frame.Context.Meshes[group], matrix);
+                result = NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(frame.Context.Meshes[group], matrix, result,
+                    authority && group != Integer(n, "MarkerIndex") && Boolean(n, "HorizonAdmitted") && Boolean(n, "HorizonEvaluated"),
+                    eye, radius, nearRay,
+                    supportsVertexTransform && n.TryGetProperty("FusedTerrainStyle", out var fusedStyle) && fusedStyle.ValueKind == JsonValueKind.Null,
+                    ref remainingTriangles);
+            }
             else if (frame.Masks[1].Contains(group))
                 result = authority && group != Integer(n, "MarkerIndex") && Boolean(n, "HorizonAdmitted") && Boolean(n, "HorizonEvaluated")
                     ? NativeOrbitFalseRejectionOracle.CheckHorizon(frame.Context.Meshes[group], eye, radius, nearRay)
@@ -276,12 +289,14 @@ internal static partial class NativeOrbitCaptureVerifier
                 if (frame.Masks[3].Contains(group)) { triangles += (ulong)frame.Context.Meshes[group].Mesh.Indices.Length / 3; submittedGroups++; }
                 continue;
             }
+            if (result.Reason == "FrustumUnknownCertifiedCoreAlternative") coreAlternatives++;
+            if (result.Reason == "AllTrianglesOutsideFloat32CommonPlanes") float32Alternatives++;
             if (result.Verdict == NativeOrbitOracleVerdict.NotConservativelyRejected) mismatch++;
             uncertain |= result.Verdict == NativeOrbitOracleVerdict.Unknown;
         }
         if (triangles != Unsigned(n, "SubmittedTerrainTriangles") || Unsigned(n, "TerrainColorDrawCalls") < (ulong)submittedGroups)
             return new(frame, false, mismatch, "Actual terrain counters disagree with submitted groups");
-        return new(frame, !uncertain, mismatch, uncertain ? "Independent oracle uncertainty" : "Independent source-triangle replay");
+        return new(frame, !uncertain, mismatch, uncertain ? "Independent oracle uncertainty" : "Independent source-triangle replay", coreAlternatives, float32Alternatives);
     }
 
     private static bool TryAuthority(Frame frame, out Vector3 eye, out double radius, out double nearRay)
@@ -430,6 +445,6 @@ internal static partial class NativeOrbitCaptureVerifier
     private sealed record Context(JsonElement Sidecar, RenderMeshInstance[] Meshes, string TrianglesSha);
     private sealed record Frame(JsonElement Native, JsonElement PublicFrame, Context Context, string ContextSha, long Owner, ulong Fence,
         ulong Sequence, int Process, uint Thread, long Submitted, int Width, int Height, GroupMask[] Masks, bool CpuAvailable, bool GpuAvailable, long? SwapChainLifetime);
-    private sealed record Replay(Frame Frame, bool Known, int Mismatches, string Reason);
+    private sealed record Replay(Frame Frame, bool Known, int Mismatches, string Reason, int CoreAlternatives = 0, int Float32Alternatives = 0);
     private readonly record struct Present(long Lifetime, ulong Ordinal, int Process, uint Thread, ulong Fence, long Before, long After, int Result, long RenderOwner, ulong RenderSequence, ulong RenderFence);
 }

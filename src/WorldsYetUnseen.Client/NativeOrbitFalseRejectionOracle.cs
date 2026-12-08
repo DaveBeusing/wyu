@@ -13,6 +13,13 @@ internal readonly record struct NativeOrbitOracleResult(NativeOrbitOracleVerdict
 // was displayed: another opaque surface could still hide the triangle.
 internal static class NativeOrbitFalseRejectionOracle
 {
+    // This exact renderer revision was checked against Cube.hlsl VSMain, raw root
+    // constants and zero-translation packing. A new renderer needs renewed proof
+    // review; a version declaration alone never authenticates capture evidence.
+    internal const string CapturedVertexTransformRenderer = "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93";
+    internal static bool SupportsCapturedVertexTransform(string? rendererInformationalVersion) =>
+        string.Equals(rendererInformationalVersion, CapturedVertexTransformRenderer, StringComparison.Ordinal);
+
     private const double RelativeTolerance = 0.000008;
     private const int MaximumClippedVertices = 12;
 
@@ -94,6 +101,118 @@ internal static class NativeOrbitFalseRejectionOracle
         return Result(uncertain ? NativeOrbitOracleVerdict.Unknown : NativeOrbitOracleVerdict.Safe,
             uncertain ? "CoreBoundaryOrUnsupportedTriangle" : "AllTrianglesBehindCertifiedCore", checkedTriangles);
     }
+
+    // Alternative proofs never relabel the actual native rejection. In particular a
+    // failed core alternative is not evidence that the original frustum rejection failed.
+    internal static NativeOrbitOracleResult ResolveFrustumUnknown(RenderMeshInstance mesh,
+        in Matrix4x4 capturedMatrix, NativeOrbitOracleResult original, bool currentCoreAuthority,
+        Vector3 actualEye, double actualCoreRadius, double actualNearRay,
+        bool supportsCapturedFloat32Transform, ref long remainingTriangles)
+    {
+        if (original.Verdict != NativeOrbitOracleVerdict.Unknown || !Valid(mesh)) return original;
+        var work = mesh.Mesh.Indices.Length / 3;
+        var examined = original.TrianglesExamined;
+        if (currentCoreAuthority)
+        {
+            if (work > remainingTriangles) return Result(NativeOrbitOracleVerdict.Unknown, "AlternativeProofWorkBudgetExhausted", examined);
+            remainingTriangles -= work;
+            var core = CheckHorizon(mesh, actualEye, actualCoreRadius, actualNearRay);
+            examined += core.TrianglesExamined;
+            if (core.Verdict == NativeOrbitOracleVerdict.Safe)
+                return Result(NativeOrbitOracleVerdict.Safe, "FrustumUnknownCertifiedCoreAlternative", examined);
+        }
+        if (supportsCapturedFloat32Transform)
+        {
+            if (work > remainingTriangles) return Result(NativeOrbitOracleVerdict.Unknown, "AlternativeProofWorkBudgetExhausted", examined);
+            remainingTriangles -= work;
+            var enclosed = CheckFrustumFloat32CommonPlanes(mesh, capturedMatrix);
+            examined += enclosed.TrianglesExamined;
+            if (enclosed.Verdict == NativeOrbitOracleVerdict.Safe)
+                return Result(NativeOrbitOracleVerdict.Safe, enclosed.Reason, examined);
+        }
+        return Result(NativeOrbitOracleVerdict.Unknown, original.Reason, examined);
+    }
+
+    // Cube.hlsl VSMain is a row-vector dot4 with the exact captured/uploaded matrix.
+    // The caller must establish that shader path. Translated packing, other vertex
+    // programs and fused geometry are deliberately unsupported by this additional proof.
+    internal static NativeOrbitOracleResult CheckFrustumFloat32CommonPlanes(RenderMeshInstance mesh,
+        in Matrix4x4 matrix)
+    {
+        if (!Valid(mesh) || mesh.Translation != Vector3.Zero || !NormalMatrix(matrix))
+            return Result(NativeOrbitOracleVerdict.Unknown, "UnsupportedFloat32Transform", 0);
+        var examined = 0;
+        var positions = mesh.Mesh.Positions;
+        var indices = mesh.Mesh.Indices;
+        for (var index = 0; index < indices.Length; index += 3)
+        {
+            examined++;
+            if (!TryEnclose(positions[(int)indices[index]], matrix, out var a) ||
+                !TryEnclose(positions[(int)indices[index + 1]], matrix, out var b) ||
+                !TryEnclose(positions[(int)indices[index + 2]], matrix, out var c))
+                return Result(NativeOrbitOracleVerdict.Unknown, "UnsupportedFloat32Arithmetic", examined);
+            var outside = false;
+            for (var plane = 0; plane < 6; plane++)
+                if (PlaneUpper(a, plane) < 0 && PlaneUpper(b, plane) < 0 && PlaneUpper(c, plane) < 0)
+                { outside = true; break; }
+            if (!outside) return Result(NativeOrbitOracleVerdict.Unknown, "Float32CommonPlaneNotProven", examined);
+        }
+        return Result(NativeOrbitOracleVerdict.Safe, "AllTrianglesOutsideFloat32CommonPlanes", examined);
+    }
+
+    private const float MinimumNormal = 1.1754943508222875E-38f;
+    private static bool NormalInput(float value) => float.IsFinite(value) && (value == 0 || MathF.Abs(value) >= MinimumNormal);
+    private static bool NormalMatrix(in Matrix4x4 m) =>
+        NormalInput(m.M11) && NormalInput(m.M12) && NormalInput(m.M13) && NormalInput(m.M14) &&
+        NormalInput(m.M21) && NormalInput(m.M22) && NormalInput(m.M23) && NormalInput(m.M24) &&
+        NormalInput(m.M31) && NormalInput(m.M32) && NormalInput(m.M33) && NormalInput(m.M34) &&
+        NormalInput(m.M41) && NormalInput(m.M42) && NormalInput(m.M43) && NormalInput(m.M44);
+
+    private readonly record struct Enclosure(double Lower, double Upper);
+    private readonly record struct ClipEnclosure(Enclosure X, Enclosure Y, Enclosure Z, Enclosure W);
+    private static bool TryEnclose(Vector3 p, in Matrix4x4 m, out ClipEnclosure result)
+    {
+        result = default;
+        if (!NormalInput(p.X) || !NormalInput(p.Y) || !NormalInput(p.Z)) return false;
+        if (!DotEnclosure(p, m.M11, m.M21, m.M31, m.M41, out var x) ||
+            !DotEnclosure(p, m.M12, m.M22, m.M32, m.M42, out var y) ||
+            !DotEnclosure(p, m.M13, m.M23, m.M33, m.M43, out var z) ||
+            !DotEnclosure(p, m.M14, m.M24, m.M34, m.M44, out var w)) return false;
+        result = new(x, y, z, w);
+        return true;
+    }
+
+    private static bool DotEnclosure(Vector3 p, float a, float b, float c, float d, out Enclosure result)
+    {
+        Span<double> products = stackalloc double[] { (double)p.X * a, (double)p.Y * b, (double)p.Z * c, d };
+        double lower = 0, upper = 0, magnitude = 0;
+        foreach (var product in products)
+        {
+            lower = Math.BitDecrement(lower + Math.BitDecrement(product));
+            upper = Math.BitIncrement(upper + Math.BitIncrement(product));
+            magnitude = Math.BitIncrement(magnitude + Math.Abs(product));
+        }
+        // D3D fused operations permit the worst serial expansion, with 1 ULP per
+        // primitive. epsilon=2^-22 bounds that error even across a binade boundary.
+        // For four products/three sums, (1+epsilon)^7-1 < 8*epsilon = 2^-19.
+        // Each FTZ contributes at most minNormal; 7 propagated terms < 8*minNormal.
+        // The absolute-product bound covers every serial order and rules out any
+        // intermediate overflow. Double operations are rounded outwards explicitly.
+        // https://learn.microsoft.com/windows/win32/direct3d11/floating-point-rules
+        var error = Math.BitIncrement(Math.BitIncrement(magnitude * (1.0 / 524288)) + 8.0 * MinimumNormal);
+        result = new(Math.BitDecrement(lower - error), Math.BitIncrement(upper + error));
+        return double.IsFinite(error) && Math.BitIncrement(magnitude + error) < float.MaxValue / 16d;
+    }
+
+    private static double PlaneUpper(ClipEnclosure p, int plane) => plane switch
+    {
+        0 => Math.BitIncrement(p.X.Upper + p.W.Upper),
+        1 => Math.BitIncrement(p.W.Upper - p.X.Lower),
+        2 => Math.BitIncrement(p.Y.Upper + p.W.Upper),
+        3 => Math.BitIncrement(p.W.Upper - p.Y.Lower),
+        4 => p.Z.Upper,
+        _ => Math.BitIncrement(p.W.Upper - p.Z.Lower),
+    };
 
     private static NativeOrbitOracleVerdict Clip(Span<ClipPoint> first, Span<ClipPoint> second)
     {

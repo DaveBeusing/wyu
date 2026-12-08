@@ -94,6 +94,71 @@ internal static class NativeOrbitOracleProbe
             var patch = Triangle(center - right * .2f - up * .2f, center + right * .2f - up * .2f, center + up * .2f);
             Check(Horizon(patch, axis * 10, 3) == NativeOrbitOracleVerdict.Safe, "rotation-independent ray and triangle proof");
         }
+        Check(NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(NativeOrbitFalseRejectionOracle.CapturedVertexTransformRenderer),
+            "exact independently checked renderer contract is supported");
+        Check(!NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(null),
+            "missing renderer does not inherit shader proof support");
+        Check(!NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(NativeOrbitFalseRejectionOracle.CapturedVertexTransformRenderer + " "),
+            "renderer contract identity is exact without normalization");
+        Check(!NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform("0.1.0+unsupported-renderer"),
+            "a new renderer requires a new shader proof review");
+        var closeOutside = Triangle(new(-1.00001f, -.2f, .4f), new(-1.00001f, .2f, .4f), new(-1.00001f, 0, .6f));
+        Check(Frustum(closeOutside) == NativeOrbitOracleVerdict.Unknown &&
+            NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(closeOutside, identity).Verdict == NativeOrbitOracleVerdict.Safe,
+            "common-plane enclosure proves a strict margin without reducing heuristic tolerance");
+        var boundary = Triangle(new(-1, -.2f, .4f), new(-1, .2f, .4f), new(-1, 0, .6f));
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(boundary, identity).Verdict == NativeOrbitOracleVerdict.Unknown,
+            "actual FP32 clip boundary stays unknown");
+        var withinRounding = Triangle(new(MathF.BitDecrement(-1), -.2f, .4f), new(MathF.BitDecrement(-1), .2f, .4f), new(MathF.BitDecrement(-1), 0, .6f));
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(withinRounding, identity).Verdict == NativeOrbitOracleVerdict.Unknown,
+            "one-ULP boundary margin is not a robust exclusion");
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(
+            Triangle(new(-2, 0, .5f), new(2, -2, .5f), new(2, 2, .5f)), identity).Verdict == NativeOrbitOracleVerdict.Unknown,
+            "no common-plane certificate for a crossing triangle");
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(new(closeOutside.Mesh, Vector3.UnitX), identity).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "translated packing is unsupported by the new enclosure");
+        var subnormal = identity; subnormal.M12 = float.Epsilon;
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(closeOutside, subnormal).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "subnormal matrix input is unsupported");
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(
+            Triangle(new(-2, float.Epsilon, .5f), new(-2, .1f, .5f), new(-2, .2f, .6f)), identity).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "subnormal position input is unsupported");
+        var flush = Matrix4x4.Identity; flush.M11 = 1.1754943508222875E-38f; flush.M44 = 0;
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(
+            Triangle(new(-.01f, 0, 0), new(-.02f, .1f, 0), new(-.03f, 0, .1f)), flush).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "underflow products include FTZ output uncertainty");
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(
+            Triangle(new(1e20f, 1e20f, 2), new(1e20f, 1e20f, 3), new(1e20f, 1e20f, 4)), overflowing).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "interval cannot certify cancelling overflowing arithmetic");
+        var cancellation = identity; cancellation.M11 = 1e10f; cancellation.M21 = -1e10f;
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(
+            Triangle(new(1,1,.4f), new(1,1,.5f), new(1,1,.6f)), cancellation).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "cancellation error depends on absolute products, not final sum");
+        var unknown = new NativeOrbitOracleResult(NativeOrbitOracleVerdict.Unknown, "SyntheticUnknown", 1);
+        long alternativeBudget = 1;
+        var alternative = NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(Back(), identity, unknown, true, eye, 3, 0, false, ref alternativeBudget);
+        Check(alternative.Verdict == NativeOrbitOracleVerdict.Safe && alternative.Reason == "FrustumUnknownCertifiedCoreAlternative" && alternativeBudget == 0,
+            "independent core Safe is a separately labelled alternative and fully charged");
+        alternativeBudget = 0;
+        Check(NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(Back(), identity, unknown, true, eye, 3, 0, false, ref alternativeBudget).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "no core alternative beyond its work budget");
+        alternativeBudget = 1;
+        Check(NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(Back(), identity, unknown, false, eye, 3, 0, false, ref alternativeBudget).Verdict ==
+            NativeOrbitOracleVerdict.Unknown && alternativeBudget == 1, "absent authority cannot create a core certificate");
+        alternativeBudget = 1;
+        Check(NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(Back(), identity, unknown, true, eye, .01, 0, false, ref alternativeBudget).Verdict ==
+            NativeOrbitOracleVerdict.Unknown && alternativeBudget == 0, "alternative core miss never turns frustum unknown into mismatch");
+        alternativeBudget = 1;
+        var positive = new NativeOrbitOracleResult(NativeOrbitOracleVerdict.NotConservativelyRejected, "PositiveWitness", 1);
+        Check(NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(Back(), identity, positive, true, eye, 3, 0, true, ref alternativeBudget) == positive && alternativeBudget == 1,
+            "positive original mismatch is never overwritten by an alternative");
+        alternativeBudget = 1;
+        Check(NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(closeOutside, identity, unknown, false, default, 0, 0, true, ref alternativeBudget).Verdict ==
+            NativeOrbitOracleVerdict.Safe && alternativeBudget == 0, "common-plane work is also fully charged");
+        alternativeBudget = 1;
+        Check(NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(closeOutside, identity, unknown, true, eye, .01, 0, true, ref alternativeBudget).Verdict ==
+            NativeOrbitOracleVerdict.Unknown && alternativeBudget == 0, "separate core and enclosure passes each need their complete work charge");
+
         var empty = new RenderMeshInstance(RenderMesh.Create([], []), Vector3.Zero);
         Check(Frustum(empty) == NativeOrbitOracleVerdict.Safe && Horizon(empty, eye, 3) == NativeOrbitOracleVerdict.Safe,
             "empty geometry has no rejected triangle");

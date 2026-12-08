@@ -66,6 +66,49 @@ internal static class NativeOrbitCaptureVerifierProbe
             var smallerNativeReport = NativeOrbitCaptureVerifier.Verify(smallerNative.Root);
             Check(smallerNativeReport.ObservedOracleMismatches == 1 && smallerNativeReport.Integrity == "CHANGES REQUIRED",
                 "Replay uses smaller actual native radius rather than larger context radius");
+            var coreAlternative = Fixture.Create(root, "core-alternative", sourcePositions:
+                [new(-.2f,-.2f,-5),new(.2f,-.2f,-5),new(0,.2f,-5)]);
+            SetHorizonProof(coreAlternative, declaredRadius: 1, nativeRadius: 1);
+            coreAlternative.Native["FrustumRejected"]!["Low"] = 1UL;
+            coreAlternative.Native["HorizonRejected"]!["Low"] = 0UL;
+            var narrow = Matrix4x4.Identity;
+            narrow.M11 = 0; narrow.M22 = 0; narrow.M33 = 0; narrow.M41 = -1.000001f; narrow.M43 = .5f;
+            coreAlternative.Native["WorldViewProjection"] = JsonSerializer.SerializeToNode(narrow, Json);
+            coreAlternative.Flush();
+            var coreAlternativeReport = NativeOrbitCaptureVerifier.Verify(coreAlternative.Root);
+            Check(coreAlternativeReport.OracleKnownFrames == 1 && coreAlternativeReport.AlternativeCoreGroups == 1 &&
+                coreAlternativeReport.AlternativeFloat32Groups == 0 && coreAlternativeReport.ObservedOracleMismatches == 0,
+                "Strict captured context can provide a labelled independent core alternative");
+            var coreBudget = NativeOrbitCaptureVerifier.Verify(coreAlternative.Root, maximumReplayTriangles: 1);
+            Check(coreBudget.OracleUnknownFrames == 1 && coreBudget.OracleMismatchCount is null,
+                "Extra full core triangle pass needs its own remaining budget");
+            coreAlternative.Sidecar["authoritativeAtSubmit"] = false;
+            RebindContext(coreAlternative); coreAlternative.Flush();
+            Check(NativeOrbitCaptureVerifier.Verify(coreAlternative.Root).OracleUnknownFrames == 1,
+                "Absent current-world authority cannot establish the core alternative");
+            coreAlternative.Sidecar["authoritativeAtSubmit"] = true;
+            coreAlternative.Sidecar["currentAtSubmit"]!["TerrainRevision"] = 2UL;
+            RebindContext(coreAlternative); coreAlternative.Flush();
+            MustReject(coreAlternative.Root, "stale-core-alternative-publication");
+            var enclosure = Fixture.Create(root, "enclosure", sourcePositions:
+                [new(-1.00001f,-.2f,.4f),new(-1.00001f,.2f,.4f),new(-1.00001f,0,.6f)]);
+            enclosure.Manifest["renderer"] = WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedVertexTransformRenderer;
+            enclosure.Native["WorldViewProjection"] = JsonSerializer.SerializeToNode(Matrix4x4.Identity, Json);
+            enclosure.Native["FusedTerrainStyle"] = null; enclosure.Flush();
+            var enclosureReport = NativeOrbitCaptureVerifier.Verify(enclosure.Root);
+            Check(enclosureReport.OracleKnownFrames == 1 && enclosureReport.AlternativeCoreGroups == 0 && enclosureReport.AlternativeFloat32Groups == 1,
+                "Known nonfused shader path can establish the separately reported FP32 common-plane proof");
+            enclosure.Manifest["renderer"] = "0.1.0+unsupported-renderer"; enclosure.Flush();
+            Check(NativeOrbitCaptureVerifier.Verify(enclosure.Root).OracleUnknownFrames == 1,
+                "A different renderer cannot inherit the checked vertex-transform proof");
+            enclosure.Manifest.Remove("renderer"); enclosure.Flush();
+            Check(NativeOrbitCaptureVerifier.Verify(enclosure.Root).OracleUnknownFrames == 1,
+                "A missing renderer declaration cannot establish the checked vertex-transform proof");
+            enclosure.Manifest["renderer"] = WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedVertexTransformRenderer;
+            enclosure.Native["FusedTerrainStyle"] = 0; enclosure.Flush();
+            Check(NativeOrbitCaptureVerifier.Verify(enclosure.Root).OracleUnknownFrames == 1,
+                "Unsupported fused path cannot use the nonfused shader enclosure");
+
             Rejected("qualification-go", value => value.Manifest["qualification"] = "PASSED");
             Rejected("runtime-go", value => value.Manifest["runtimeImplementation226"] = "GO");
             foreach (var name in new[] { "hostStorageLoss", "nativeDropped", "nativePresentDropped", "attachmentFailures", "missingAcceptedRecords" })
@@ -155,12 +198,17 @@ internal static class NativeOrbitCaptureVerifierProbe
         var view = Matrix4x4.CreateLookAt(new(0, 0, 3), Vector3.Zero, Vector3.UnitY);
         native["Frame"]!["Scene"]!["View"] = JsonSerializer.SerializeToNode(view, Json);
         native["WorldViewProjection"] = JsonSerializer.SerializeToNode(view * Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 100), Json);
-        var contextSha = Hash(JsonSerializer.SerializeToUtf8Bytes(sidecar, Json));
+        RebindContext(fixture);
+    }
+
+    private static void RebindContext(Fixture fixture)
+    {
+        var contextSha = Hash(JsonSerializer.SerializeToUtf8Bytes(fixture.Sidecar, Json));
         fixture.Contexts["contexts"]![0]!["sha256"] = contextSha;
-        var frame = native["Frame"]!.AsObject(); frame["OrbitalCaptureBinding"] = null;
+        var frame = fixture.Native["Frame"]!.AsObject(); frame["OrbitalCaptureBinding"] = null;
         var inputSha = Hash(JsonSerializer.SerializeToUtf8Bytes(frame, Json));
         frame["OrbitalCaptureBinding"] = Hash(JsonSerializer.SerializeToUtf8Bytes(new { contextSha256 = contextSha,
-            Sequence = native["Sequence"]!.GetValue<ulong>(), publicFrameSha256 = inputSha }, Json));
+            Sequence = fixture.Native["Sequence"]!.GetValue<ulong>(), publicFrameSha256 = inputSha }, Json));
         fixture.Rows[0]["contextSha256"] = contextSha; fixture.Rows[0]["expectedPublicFrameSha256"] = inputSha;
     }
 

@@ -13,6 +13,8 @@ namespace WorldsYetUnseen.Client;
 // Serialization, independent oracles and file IO run after owner settlement, never on the GPU owner.
 internal sealed class NativeOrbitCapture : IDisposable
 {
+    private static readonly string? RendererInformationalVersion =
+        typeof(D3D12Renderer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
     private const int MaximumFrames = 32768;
     private const int MaximumContexts = 64;
     private const int MaximumPages = 64;
@@ -200,7 +202,7 @@ internal sealed class NativeOrbitCapture : IDisposable
         string[] missing = ["accepted R09 recovery", "full-phase CPU/GPU capture", "physical display", "installed paired qualification", "equal-quality material/residency verifier"];
         WriteNew("manifest.json", new { schema = "wyu.native-orbit-inventory.v1", ScriptedHost,
             client = typeof(NativeOrbitCapture).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
-            renderer = typeof(D3D12Renderer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
+            renderer = RendererInformationalVersion,
             runtime = RuntimeInformation.FrameworkDescription, runtimeVersion = Environment.Version.ToString(),
             processArchitecture = RuntimeInformation.ProcessArchitecture.ToString(),
             qpcFrequency = GpuOrbitalCaptureTrace.QpcFrequency, nativeRecords = _count, verifiedOracleRecords = complete,
@@ -259,10 +261,11 @@ internal sealed class NativeOrbitCapture : IDisposable
             return new(false, 0, "incomplete native decisions, matrix or partial-color lineage");
         var mismatches = 0;
         var uncertain = false;
+        var coreAlternatives = 0; var float32Alternatives = 0;
         Vector3 eye = default;
         var nearRay = double.NaN;
         var horizonAuthority = context.Authoritative && context.InnerRadius > 0 &&
-            native.HorizonInnerRadius is > 0 && native.HorizonInnerRadius.Value <= context.InnerRadius && native.Frame.Scene is { World.IsIdentity: true } scene &&
+            native.HorizonInnerRadius is > 0 && native.HorizonInnerRadius.Value <= context.InnerRadius && native.Frame.Scene is { World.IsIdentity: true, SuppressOrbitalHorizon: false } scene &&
             Matrix4x4.Invert(scene.View, out var inverse) && ValidEye(inverse, out eye) &&
             TryNearRay(scene, inverse, native.Width, native.Height, out nearRay);
         for (var group = 0; group < native.GroupCount; group++)
@@ -281,16 +284,26 @@ internal sealed class NativeOrbitCapture : IDisposable
             }
             NativeOrbitOracleResult result;
             if (native.FrustumRejected.Contains(group))
+            {
                 result = NativeOrbitFalseRejectionOracle.CheckFrustum(context.Meshes[group], native.WorldViewProjection);
+                result = NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(context.Meshes[group], native.WorldViewProjection,
+                    result, horizonAuthority && native.HorizonAdmitted && native.HorizonEvaluated && group != native.MarkerIndex,
+                    eye, native.HorizonInnerRadius ?? double.NaN, nearRay, native.FusedTerrainStyle is null &&
+                    NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(RendererInformationalVersion),
+                    ref _remainingOracleTriangles);
+            }
             else if (native.HorizonRejected.Contains(group))
                 result = horizonAuthority && native.HorizonAdmitted && native.HorizonEvaluated && group != native.MarkerIndex
                     ? NativeOrbitFalseRejectionOracle.CheckHorizon(context.Meshes[group], eye, native.HorizonInnerRadius!.Value, nearRay)
                     : new(NativeOrbitOracleVerdict.Unknown, "missing current core authority or rejected marker", 0);
             else continue;
+            if (result.Reason == "FrustumUnknownCertifiedCoreAlternative") coreAlternatives++;
+            if (result.Reason == "AllTrianglesOutsideFloat32CommonPlanes") float32Alternatives++;
             if (result.Verdict == NativeOrbitOracleVerdict.NotConservativelyRejected) mismatches++;
             uncertain |= result.Verdict == NativeOrbitOracleVerdict.Unknown;
         }
-        return new(!uncertain, mismatches, uncertain ? "oracle uncertainty" : "independent source-triangle oracle");
+        return new(!uncertain, mismatches, (uncertain ? "oracle uncertainty" : "independent source-triangle oracle") +
+            $"; alternative core proofs={coreAlternatives}, FP32 common-plane proofs={float32Alternatives}; native decisions unchanged");
     }
 
     private List<object> WriteGeometryArtifacts()
