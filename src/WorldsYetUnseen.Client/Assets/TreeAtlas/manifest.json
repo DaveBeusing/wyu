@@ -1,0 +1,24 @@
+{
+  "recipe": "wyu-authored-opaque-bark-needles-v1",
+  "provenance": "Original deterministic WYU integer pixel recipe; no external source images.",
+  "width": 128,
+  "height": 128,
+  "mipCount": 8,
+  "assets": [
+    {
+      "file": "base.gwtx",
+      "sourceSha256": "c9ccfa62427c626939202c5b6dc68862297ab40613241a7a409493e0cc1b9fa3",
+      "cookedSha256": "84a7332e1dcd2bf2adee34a0a11a6a1c723d57445e9b8a8835c822ea9b5d1320"
+    },
+    {
+      "file": "normal.gwtx",
+      "sourceSha256": "7272c5b1134f512c4c3bf385f05066dc840803a52c84f9f564104047493e6735",
+      "cookedSha256": "80515db612aba409c601fdb31b28e902b42f253d9b737124a025b59f74c59ee1"
+    },
+    {
+      "file": "roughness.gwtx",
+      "sourceSha256": "30a797e3814e9fe4fc8e327f731bd42cead0426e331ec396c423be54304dfc4b",
+      "cookedSha256": "c3cbde56b9f21fed20adb7bd087b93f640929c4f0314a95cd3febf1c75188339"
+    }
+  ]
+}

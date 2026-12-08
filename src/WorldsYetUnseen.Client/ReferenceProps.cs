@@ -10,6 +10,7 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Versioned Far Horizon placement in a planet-centred lattice.</summary>
 internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false)
 {
+    static ReferenceProps() { }
     private const uint Recipe = 1;
     private const int CellSize = 8;
     private const int Radius = 12;
@@ -17,11 +18,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private const int Candidates = 8;
     internal const int RenderCellCapacity = CellCount;
     internal const int RenderInstancesPerCell = Candidates;
-    private static readonly D3D12PropAsset[] Assets = CreateAssets();
+    private static readonly Lazy<D3D12PropAsset[]> Assets = new(CreateAssets);
     private static readonly Lazy<D3D12PropAsset[]> OrbitAssets = new(() => CreateOrbitAssets(false));
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
     private readonly D3D12PropAsset[] _assets = orbitBoulder
-        ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets;
+        ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
     private readonly Dictionary<PropCellKey, PlanetVector>? _observedBoulders = orbitBoulder && observeBoulder ? [] : null;
@@ -345,6 +346,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                     _ => 0xff71788du,
                 };
                 tint = PropUvMaterials.InstanceTint(_assets[kind], tint);
+                tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
                 placements.Add(new(ordinal, kind, new((float)delta.X, (float)delta.Y, (float)delta.Z),
                     tilt * spin, 0.7f + (hash >> 24 & 255) / 512f, tint));
             }
@@ -383,13 +385,13 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     [
         new(new(1, 1, 0.65f, 32, 10, 14), Tuft(0.5f, 0.16f, 3), Tuft(0.5f, 0.2f, 2)),
         new(new(2, 2, 1.35f, 128, 18, 23), Cone(0.95f, 0, 0.8f, 7), Cone(0.95f, 0, 0.8f, 4)),
-        new(new(3, 3, 4.5f, 128, 22, 28), Tree(7), Tree(4)),
+        TreeUvMaterials.Enabled ? TreeUvMaterials.Asset() : new(new(3, 3, 4.5f, 128, 22, 28), Tree(7), Tree(4)),
         new(new(4, 4, 0.9f, 128, 17, 22), Cone(0.72f, 0, 0.46f, 6), Cone(0.72f, 0, 0.46f, 3)),
     ];
 
     private static D3D12PropAsset[] CreateOrbitAssets(bool uvMaterials)
     {
-        var assets = (D3D12PropAsset[])Assets.Clone();
+        var assets = (D3D12PropAsset[])Assets.Value.Clone();
         var near = uvMaterials ? PropUvMaterials.Boulder(0) : OrbitDemoPreset.LoadUnmappedBoulder(0);
         var far = uvMaterials ? PropUvMaterials.Boulder(1) : OrbitDemoPreset.LoadUnmappedBoulder(1);
         assets[1] = new(new(OrbitDemoPreset.BoulderModel, OrbitDemoPreset.BoulderMaterial, 1.35f, 128, 18, 23),
@@ -415,6 +417,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         }
         return RenderMesh.Create(vertices, indices);
     }
+
+    internal static RenderMesh UnmappedTree(int sides) => Tree(sides);
 
     private static RenderMesh Tree(int sides)
     {

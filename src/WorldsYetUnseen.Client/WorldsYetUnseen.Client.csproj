@@ -13,6 +13,7 @@
     <EmbeddedResource Include="Assets/OrbitDemo/boulder_01_lod*.bin" />
     <EmbeddedResource Include="Assets/OrbitDemo/*.gwtx;Assets/OrbitDemo/manifest.json" />
     <EmbeddedResource Include="Assets/CookedStatic/**/manifest.json;Assets/CookedStatic/**/*.worb;Assets/CookedStatic/**/*.gwva;Assets/CookedStatic/**/*.gwmat;Assets/CookedStatic/**/*.gwtx" />
+    <EmbeddedResource Include="Assets/TreeAtlas/*.gwtx;Assets/TreeAtlas/*.tga;Assets/TreeAtlas/manifest.json" Condition="'$(TreeAtlasBootstrap)' != 'true'" />
     <AssemblyMetadata Include="WorkPackage" Value="WP03" />
     <ProjectReference Include="../WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
   </ItemGroup>
@@ -29,4 +30,9 @@
     <PackageReference Include="Groundwork.Simulation" Version="[0.1.0-dev.47934618076.1]" />
     <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.47934618076.1]" />
   </ItemGroup>
+  <Target Name="RequireCookedTreeAtlas" BeforeTargets="PrepareForBuild" Condition="'$(TreeAtlasBootstrap)' != 'true'">
+    <ItemGroup><RequiredTreeAtlas Include="base.gwtx;normal.gwtx;roughness.gwtx;base.tga;normal.tga;roughness.tga;manifest.json" /></ItemGroup>
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/Assets/TreeAtlas/%(RequiredTreeAtlas.Identity)')"
+           Text="Missing cooked tree atlas %(RequiredTreeAtlas.Identity). Run scripts/TreeAtlasCooker with TreeAtlasBootstrap=true once, then build normally." />
+  </Target>
 </Project>
