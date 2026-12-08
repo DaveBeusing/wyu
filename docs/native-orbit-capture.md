@@ -99,7 +99,7 @@ these reduced smokes establish a usable diagnostic adapter, not reference or
 production acceptance.
 
 
-## Oracle closure · 8 December 2026
+## Oracle closure - 8 December 2026
 
 The [separate closure report](qualification/native-orbit-oracle-closure-2026-12-08.json)
 reuses only the existing 3,211 C records. The historical summary above remains
