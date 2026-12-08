@@ -18,7 +18,7 @@ public enum AuroraStormStrength : byte { None, Weak, Medium, Extreme }
 public readonly record struct AuroraVisualState(uint Seed, double SimulationTimeSeconds, ulong ElapsedDay,
     AuroraVisualPhase Phase, AuroraStormStrength Strength, float Activity, float NightVisibility)
 {
-    public string RecipeId => AuroraSchedule.RecipeId;
+    public static string RecipeId => AuroraSchedule.RecipeId;
     public bool IsVisibleWarning => Activity > 0 && (Phase is AuroraVisualPhase.FirstWarningNight or AuroraVisualPhase.SecondWarningNight);
 
 
