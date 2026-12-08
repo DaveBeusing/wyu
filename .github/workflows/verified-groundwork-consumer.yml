@@ -158,6 +158,13 @@ jobs:
           & ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $env:GROUNDWORK_ARTIFACT_DIR -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION @validation
           if ($LASTEXITCODE -ne 0) { throw 'Verified consumer gate failed.' }
 
+      - name: Verify pure aurora visual schedule
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        run: |
+          $env:GROUNDWORK_NUGET_FEED = $env:GROUNDWORK_ARTIFACT_DIR
+          dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -p:RestoreLockedMode=true -- --aurora-only
+          if ($LASTEXITCODE -ne 0) { throw 'Aurora visual schedule verification failed.' }
+
       - name: Verify deterministic night-sky observer without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: |
