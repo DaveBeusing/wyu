@@ -23,7 +23,7 @@ internal sealed partial class VolumeExploration
     {
         if (reference is null)
             return "Sky: unavailable in this world.";
-        var state = RenderSkyEnabled ? "on" : "off";
+        var state = RenderSkyEnabled ? (ReferenceNightSky.Enabled ? "on (catalogue preview)" : "on") : "off";
         return _renderSkyOverride is null ? $"Sky: {state} (auto)." : $"Sky: {state}.";
     }
 

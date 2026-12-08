@@ -1015,7 +1015,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             Sky = ReferenceSky.Create(camera.Position, camera.Forward, camera.Up, camera.FieldOfView,
                 Descriptor.Seed, tick, fraction, weather?.FogOpacity ?? 0,
-                orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null),
+                orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo),
         } : camera;
 
     private static VolumeCamera ApplyAtmosphere(VolumeCamera camera, ReferenceAtmosphere? weather)

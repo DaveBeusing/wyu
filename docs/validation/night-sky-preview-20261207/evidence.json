@@ -1,0 +1,41 @@
+{
+  "runtime_source_head": "2c20742ef3679f092d9052a0296997b33f692887",
+  "package": "0.1.0-dev.47927513680.1",
+  "engine_source": "75ea198d061fc08451624a16276edacf8ffdf020",
+  "host_runtime": "10.0.15",
+  "installer_runtime_pin": "10.0.14",
+  "far_horizon_capture_pairs": 14,
+  "orbit_demo_capture_pairs": 14,
+  "interactive_seed": 42,
+  "interactive_exit_code": 0,
+  "physical_client_pixels": [
+    1416,
+    750
+  ],
+  "native_scene_pixels": [
+    944,
+    501
+  ],
+  "files": [
+    {
+      "file": "wyu-interactive-1-upward-night.png",
+      "sha256": "e36c1b78031022979869480bcd7a4a444b6e916bbbf5dbac0e27dcc5104e8771"
+    },
+    {
+      "file": "wyu-interactive-1-upward-day.png",
+      "sha256": "5bca4eb53412bec17b1e49bdb4fd775728fe7ba56c8004327d8b4b5a0ee36cfb"
+    },
+    {
+      "file": "wyu-interactive-1-catalogue-status.png",
+      "sha256": "cc81c22b6c41576ecea856f611333667847d03b9d078c0728bbbdb4b7864bc2a"
+    },
+    {
+      "file": "wyu-far-horizon-1-sunrise-000.png",
+      "sha256": "9cfa7d1ffdbab282e3521fdd538de78b9bbba3e9bca1fa1d0df28eb8b83d1274"
+    },
+    {
+      "file": "wyu-far-horizon-1-sunrise-144.png",
+      "sha256": "4ce49d2f1f6eb9a39cf384f6d8189807c11974bdeb169ffd4fa80abad7ab629d"
+    }
+  ]
+}

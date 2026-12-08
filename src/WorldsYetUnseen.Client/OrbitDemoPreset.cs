@@ -16,6 +16,9 @@ internal static class OrbitDemoPreset
 
     private static readonly Vector3 Sunset = Vector3.Normalize(new(0.68f, 0.18f, 0.70f));
     private static readonly Vector3 SolarTangent = Vector3.Normalize(Vector3.Cross(Sunset, Vector3.UnitY));
+    internal static Vector3 SolarAxis { get; } = Vector3.Normalize(Vector3.Cross(Sunset, SolarTangent));
+    internal static Quaternion SolarAxisAlignment { get; } = Quaternion.Normalize(
+        new Quaternion(Vector3.Cross(Vector3.UnitX, SolarAxis), 1 + SolarAxis.X));
     private static readonly Lazy<CookedStaticMesh> LegacyNearBoulder = new(() => LegacyBoulder(0, 2_500));
     private static readonly Lazy<CookedStaticMesh> LegacyFarBoulder = new(() => LegacyBoulder(1, 500));
     private static readonly Lazy<CookedStaticMesh> NearBoulder = new(() => CookedStaticAsset.WithLegacyFallback("BoulderLod0",
