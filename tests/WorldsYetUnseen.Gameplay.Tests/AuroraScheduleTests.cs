@@ -1,0 +1,150 @@
+using WorldsYetUnseen.Gameplay;
+
+namespace WorldsYetUnseen.Gameplay.Tests;
+
+internal static class AuroraScheduleTests
+{
+    internal static void Run()
+    {
+        CadenceAndStrength();
+        SkippedFramesAndClockBoundaries();
+        NightVisibilityDoesNotScheduleEvents();
+        AmbientAndWarningsHaveDistinctActivity();
+        PreviewPauseAndLargeTime();
+        InvalidInputsAreRejected();
+    }
+
+    internal static void CadenceAndStrength()
+    {
+        foreach (var (stormDay, strength) in new (ulong, AuroraStormStrength)[]
+        {
+            (30, AuroraStormStrength.Weak), (60, AuroraStormStrength.Medium),
+            (90, AuroraStormStrength.Extreme), (120, AuroraStormStrength.Weak),
+            (150, AuroraStormStrength.Medium), (180, AuroraStormStrength.Extreme),
+        })
+        {
+            Require(AtDay(stormDay - 2).Phase == AuroraVisualPhase.FirstWarningNight &&
+                AtDay(stormDay - 1).Phase == AuroraVisualPhase.SecondWarningNight,
+                "The two preceding warning nights moved.");
+            Require(AtDay(stormDay).Phase == AuroraVisualPhase.Storm &&
+                AtDay(stormDay + 1).Phase == AuroraVisualPhase.Decay &&
+                AtDay(stormDay + 2).Phase == AuroraVisualPhase.Ambient,
+                "Storm/decay exceeded their declared one-day phases.");
+            foreach (var day in new[] { stormDay - 2, stormDay - 1, stormDay, stormDay + 1 })
+                Require(AtDay(day).Strength == strength, "The visual strength disagrees with the incoming/current occurrence.");
+        }
+        Require(AtDay(0).Phase == AuroraVisualPhase.Ambient && AtDay(1).Phase == AuroraVisualPhase.Ambient,
+            "The opening acquired a fictitious prior superstorm or decay.");
+    }
+
+    internal static void SkippedFramesAndClockBoundaries()
+    {
+        var tick = 30 * AuroraSchedule.TicksPerDay;
+        var atBoundary = AuroraSchedule.Evaluate(42, tick, 0, -1);
+        Require(AuroraSchedule.Evaluate(42, tick - 1, 1, -1) == atBoundary,
+            "Inclusive interpolation shifted the schedule or animation at a day boundary.");
+        _ = AuroraSchedule.Evaluate(42, 7, .125, -1);
+        _ = AuroraSchedule.Evaluate(42, tick - 15_000, .25, -1);
+        Require(AuroraSchedule.Evaluate(42, tick, 0, -1) == atBoundary,
+            "Skipped display frames changed a clock-derived visual state.");
+        var repeatTick = AuroraSchedule.TicksPerDay * 90;
+        for (ulong day = 28; day <= 31; day++)
+        {
+            var first = AuroraSchedule.Evaluate(42, day * AuroraSchedule.TicksPerDay + 27_000, .5, -1);
+            var later = AuroraSchedule.Evaluate(42, day * AuroraSchedule.TicksPerDay + 27_000 + repeatTick, .5, -1);
+            Require(first.Phase == later.Phase && first.Strength == later.Strength && first.Activity == later.Activity,
+                "The 90-day visual cadence did not repeat independently of animation time.");
+        }
+        var huge = AuroraSchedule.Evaluate(42, ulong.MaxValue, 1, -1);
+        Require(huge.ElapsedDay == ulong.MaxValue / AuroraSchedule.TicksPerDay +
+                (ulong.MaxValue % AuroraSchedule.TicksPerDay == AuroraSchedule.TicksPerDay - 1 ? 1UL : 0UL) &&
+            double.IsFinite(huge.SimulationTimeSeconds) && huge.SimulationTimeSeconds is >= 0 and < 4096,
+            "Large tick interpolation overflowed or lost the bounded animation phase.");
+    }
+
+    internal static void NightVisibilityDoesNotScheduleEvents()
+    {
+        var tick = 29 * AuroraSchedule.TicksPerDay + 27_000;
+        var night = AuroraSchedule.Evaluate(42, tick, .25, -1);
+        var day = AuroraSchedule.Evaluate(42, tick, .25, 1);
+        Require(night.IsVisibleWarning && day.Activity == 0 && !day.IsVisibleWarning,
+            "The warning is not restricted to dark presentation.");
+        Require(night.Phase == day.Phase && night.Strength == day.Strength &&
+            night.ElapsedDay == day.ElapsedDay && night.SimulationTimeSeconds == day.SimulationTimeSeconds,
+            "A lighting override changed clock-derived phase, strength or animation time.");
+        var previous = 1f;
+        for (var i = 0; i <= 100; i++)
+        {
+            var sample = AuroraSchedule.Evaluate(42, tick, 0, -.2f + i * .0017f);
+            Require(sample.NightVisibility <= previous && sample.NightVisibility is >= 0 and <= 1,
+                "Twilight visibility was discontinuous or unbounded.");
+            previous = sample.NightVisibility;
+        }
+    }
+
+    internal static void AmbientAndWarningsHaveDistinctActivity()
+    {
+        var ambient = AtDay(20);
+        var first = AtDay(28);
+        var second = AtDay(29);
+        Require(ambient.Activity <= .05f && first.Activity > ambient.Activity * 4 && second.Activity > first.Activity,
+            "Ambient activity can falsely resemble a scheduled warning.");
+        // Activity is the sole generic engine control for source strength, curtain width and fold motion.
+        // Renderer geometry/motion consumption is verified by engine tests, not duplicated here.
+        foreach (var day in new ulong[] { 0, 20, 28, 29, 30, 31, 58, 59, 60, 61, 88, 89, 90, 91 })
+        {
+            var state = AtDay(day);
+            Require(state.Activity is >= 0 and <= 1,
+                "The visual recipe exceeded its activity bounds.");
+        }
+    }
+
+    internal static void PreviewPauseAndLargeTime()
+    {
+        var liveBefore = AtDay(29);
+        var preview = AuroraSchedule.CreatePreview(42, 123.25, .75f);
+        Require(preview == AuroraSchedule.CreatePreview(42, 123.25, .75f), "A paused preview changed.");
+        Require(preview.Phase == AuroraVisualPhase.Preview && preview.Strength == AuroraStormStrength.None &&
+            preview.ElapsedDay == 0 && !preview.IsVisibleWarning && preview.Activity == .75f,
+            "An explicit preview pretended to be a scheduled world warning/event.");
+        Require(AtDay(29) == liveBefore, "Preview mutated the live schedule.");
+        var resumed = AuroraSchedule.CreatePreview(42, 123.5, .75f);
+        Require(resumed.Seed == preview.Seed && resumed.SimulationTimeSeconds > preview.SimulationTimeSeconds,
+            "Resume changed seed or failed to follow caller simulation time.");
+        var period = 4096 * AuroraSchedule.TicksPerSecond;
+        var huge = AuroraSchedule.Evaluate(0xfedcba9876543210, ulong.MaxValue, .25, -1);
+        Require(huge.SimulationTimeSeconds == AuroraSchedule.Evaluate(0xfedcba9876543210,
+            ulong.MaxValue % period, .25, -1).SimulationTimeSeconds,
+            "Large saved ticks were converted to floating point before modular reduction.");
+        Require(AuroraSchedule.CreatePreview(42, 4096, .75f).SimulationTimeSeconds == 0 &&
+            AuroraSchedule.CreatePreview(42, 0, .75f).Seed != AuroraSchedule.CreatePreview(43, 0, .75f).Seed,
+            "Preview wrap or stable seed mapping failed.");
+    }
+
+    internal static void InvalidInputsAreRejected()
+    {
+        foreach (var fraction in new[] { double.NaN, double.PositiveInfinity, -.01, 1.01 })
+            Reject(() => AuroraSchedule.Evaluate(42, 0, fraction, -1));
+        foreach (var sun in new[] { float.NaN, float.PositiveInfinity, -1.01f, 1.01f })
+            Reject(() => AuroraSchedule.Evaluate(42, 0, 0, sun));
+        foreach (var time in new[] { double.NaN, double.PositiveInfinity, -1d })
+            Reject(() => AuroraSchedule.CreatePreview(42, time, .5f));
+        foreach (var activity in new[] { float.NaN, float.PositiveInfinity, -.01f, 1.01f })
+            Reject(() => AuroraSchedule.CreatePreview(42, 0, activity));
+    }
+
+    private static AuroraVisualState AtDay(ulong day) =>
+        AuroraSchedule.Evaluate(42, day * AuroraSchedule.TicksPerDay + 27_000, 0, -1);
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static void Reject(Action action)
+    {
+        try { action(); }
+        catch (ArgumentOutOfRangeException) { return; }
+        throw new InvalidOperationException("Invalid aurora inputs were accepted.");
+    }
+}
