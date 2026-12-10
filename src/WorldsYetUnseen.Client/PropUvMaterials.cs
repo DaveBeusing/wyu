@@ -14,6 +14,7 @@ namespace WorldsYetUnseen.Client;
 /// with duplicated corners so each dominant-plane chart has a complete flat normal/tangent basis.</remarks>
 internal static class PropUvMaterials
 {
+    static PropUvMaterials() { }
     internal const int MappingVersion = 1;
     internal const uint MaterialKey = OrbitDemoPreset.BoulderMaterial;
     private const int NearTriangleLimit = 2500;

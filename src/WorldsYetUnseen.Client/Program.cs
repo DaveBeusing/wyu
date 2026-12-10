@@ -7,6 +7,42 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        var treeMode = args is ["--tree-uv-preview"] or ["--tree-material-contract-proof"] or
+            ["--tree-uv-lod-proof", "hardware" or "warp", _];
+        if (Environment.GetEnvironmentVariable("WYU_TREE_UV_MATERIALS") == "1" && !treeMode)
+        {
+            Console.Error.WriteLine("Tree materials require an isolated --tree-uv-preview, --tree-material-contract-proof or --tree-uv-lod-proof mode; existing diagnostics and R09 receipts do not admit twelve maps.");
+            return 2;
+        }
+        if (treeMode)
+        {
+            // Select once before any static prop/material factory is used.
+            Environment.SetEnvironmentVariable("WYU_TREE_UV_MATERIALS", "1");
+            Environment.SetEnvironmentVariable("WYU_PROP_UV_MATERIALS", "1");
+            Environment.SetEnvironmentVariable("WYU_ORBIT_PBR", "1");
+            Environment.SetEnvironmentVariable("WYU_ORBIT_BOULDER", "1");
+            Environment.SetEnvironmentVariable("WYU_STATIC_PROP_ASSETS", "cooked");
+            Environment.SetEnvironmentVariable("GROUNDWORK_TWILIGHT_PREVIEW", "1");
+            try
+            {
+                if (args is ["--tree-material-contract-proof"])
+                {
+                    TreeMaterialProof.Run();
+                    return 0;
+                }
+                if (args is ["--tree-uv-lod-proof", var adapter, var output])
+                    return await GameHost.RunPropUvLodProofAsync(adapter == "warp", output, tree: true).ConfigureAwait(false);
+                var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "WorldsYetUnseen", "TreeMaterialPreview");
+                Console.WriteLine("Tree Material Preview: opaque authored bark/needles; isolated worlds/settings. Cutout and prop shadows remain unavailable.");
+                return await RunExplorationAsync(["--new-world"], root, treeMaterialPreview: true).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure);
+                return 1;
+            }
+        }
         if (args is ["--modular-craft-proof", ..])
             return await ModularCraftProof.RunAsync(args).ConfigureAwait(false);
         if (args is ["--modular-test-craft"] or ["--modular-test-craft", _] or
@@ -223,7 +259,7 @@ internal static class Program
         }
     }
 
-    private static async Task<int> RunExplorationAsync(string[] args, string? previewData)
+    private static async Task<int> RunExplorationAsync(string[] args, string? previewData, bool treeMaterialPreview = false)
     {
         var saveSmoke = args[0] == "--volume-save-smoke";
         var flightSmoke = args[0] == "--volume-flight-smoke";
@@ -300,9 +336,9 @@ internal static class Program
             await GameHost.RunExplorationAsync(seed, warp, diagnostics, stop.Token,
                 settingsDirectory: previewData is not null ? Path.Combine(previewData, "Settings") : null,
                 saveRoot: saveRoot,
-                saveSmoke: saveSmoke || flightSmoke ? args[1] : null, flightSmoke: flightSmoke, freeTestWorld: freeTestWorld,
+                saveSmoke: saveSmoke || flightSmoke ? args[1] : null, flightSmoke: flightSmoke, freeTestWorld: freeTestWorld || treeMaterialPreview,
                 constructionContinue: constructionContinue, constructionMotion: constructionMotion, constructionMeasure: constructionMeasure,
-                terrainEditProof: terrainEditProof, twilightPreview: previewData is not null)
+                terrainEditProof: terrainEditProof, twilightPreview: previewData is not null, treeMaterialPreview: treeMaterialPreview)
                 .ConfigureAwait(false);
             diagnostics?.Write("exit");
             return 0;

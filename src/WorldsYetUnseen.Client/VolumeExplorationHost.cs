@@ -16,8 +16,11 @@ internal static partial class GameHost
         CancellationToken cancellationToken, string? settingsDirectory = null,
         string? saveRoot = null, string? saveSmoke = null, bool flightSmoke = false, string? caveSmoke = null, bool freeTestWorld = false,
         bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
-        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false)
+        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool treeMaterialPreview = false)
     {
+        if (treeMaterialPreview && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
+            !freeTestWorld || !twilightPreview || saveRoot is null || !TreeUvMaterials.Enabled))
+            throw new InvalidOperationException("Tree preview requires its isolated interactive Orbit profile and complete material selection.");
         var terrainEditFeedback = terrainEditProof != TerrainEditFeedbackMode.None;
         var clock = TimeProvider.System;
         var timeout = TimeSpan.FromSeconds(10);
@@ -37,6 +40,7 @@ internal static partial class GameHost
             TerrainEditFeedbackMode.Keyboard => "Worlds Yet Unseen — Terrain feedback proof",
             TerrainEditFeedbackMode.OutcomesKeyboardE => "Worlds Yet Unseen — Terrain outcomes E",
             TerrainEditFeedbackMode.OutcomesKeyboardQ => "Worlds Yet Unseen — Terrain outcomes Q",
+            _ when treeMaterialPreview => "Worlds Yet Unseen Tree Material Preview (Unqualified)",
             _ when twilightPreview => "Worlds Yet Unseen Twilight Preview (Unqualified)",
             _ => scripted ? DesktopSmoke.WindowTitle : "Worlds Yet Unseen — New World",
         };
@@ -93,6 +97,9 @@ internal static partial class GameHost
                 if (slot is null || loaded != VolumeSlotStatus.Loaded || slot.NeedsInventoryImport)
                     throw new InvalidDataException($"The exploration proof could not continue the fixture ({loaded}).");
             }
+            else if (treeMaterialPreview)
+                slot = await Task.Run(() => VolumeWorldSlot.Create(saveRoot!, OrbitDemoPreset.Seed,
+                    VolumeWorldSlot.WorldProfile.OrbitDemo), token).ConfigureAwait(false);
             else if (!scripted)
                 slot = await ChooseVolumeSlotAsync(window, overlay!, saveRoot ?? (freeTestWorld ? Path.Combine(FreeTestWorldRoot(), "v2") : DefaultVolumeRoot()),
                     token, freeTestWorld, modularCraft).ConfigureAwait(false);
@@ -131,11 +138,16 @@ internal static partial class GameHost
             var retrySmoke = scripted ? Environment.GetEnvironmentVariable("WYU_HOST_RETRY_SMOKE") : null;
             var orbitDemo = slot?.OrbitDemo ?? orbitSmoke;
             string? orbitMaterialFallbackNotice = null;
+            var treeMaterialsAdmitted = false;
             if (orbitDemo && OrbitDemoPreset.PbrEnabled)
             {
                 try
                 {
-                    renderHost.OrbitMaterials = await Task.Run(OrbitTerrainMaterials.Load, token).ConfigureAwait(false);
+                    var preparedMaterials = await Task.Run(OrbitTerrainMaterials.Load, token).ConfigureAwait(false);
+                    if (treeMaterialPreview && preparedMaterials.Targets.Length != 12)
+                        throw new InvalidDataException("Tree preview requires twelve atomic material targets.");
+                    renderHost.OrbitMaterials = preparedMaterials;
+                    treeMaterialsAdmitted = treeMaterialPreview && preparedMaterials.Targets.Length == 12;
                 }
                 catch (InvalidDataException error)
                 {
@@ -147,6 +159,12 @@ internal static partial class GameHost
                     if (scripted)
                         Console.Error.WriteLine(orbitMaterialFallbackNotice);
                 }
+            }
+            if (treeMaterialPreview)
+            {
+                if (!orbitDemo || !treeMaterialsAdmitted)
+                    throw new InvalidDataException("Tree preview cannot start without the Orbit profile and all twelve atomic material targets.");
+                Console.WriteLine("Tree preview admitted: Orbit Demo seed42; twelve atomic material targets.");
             }
             exploration = new VolumeExploration(world, planet, window, overlay, mouse, slot, diagnostics, freeTestWorld, orbitDemo)
             {

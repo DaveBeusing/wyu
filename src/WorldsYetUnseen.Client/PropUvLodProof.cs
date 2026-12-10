@@ -15,7 +15,7 @@ namespace WorldsYetUnseen.Client;
 internal static partial class GameHost
 {
     // Bounded correctness fixture, not a timing or installed-reference campaign.
-    internal static async Task<int> RunPropUvLodProofAsync(bool warp, string outputDirectory)
+    internal static async Task<int> RunPropUvLodProofAsync(bool warp, string outputDirectory, bool tree = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         var output = Path.GetFullPath(outputDirectory);
@@ -26,6 +26,8 @@ internal static partial class GameHost
             throw new InvalidOperationException("The prop UV proof requires an empty regular output directory.");
         if (!PropUvMaterials.Enabled)
             throw new InvalidOperationException("Enable the cooked Orbit PBR/Boulder UV-material selectors before running the proof.");
+        if (tree && !TreeUvMaterials.Enabled)
+            throw new InvalidOperationException("Enable the explicit tree UV-material selector before running the tree proof.");
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var token = deadline.Token;
         var clock = TimeProvider.System;
@@ -54,22 +56,29 @@ internal static partial class GameHost
             var planet = new ReferencePlanet(new Guid("42e6b35a-f10b-4354-bbbc-e732f66be9ae"), 42);
             var exploration = new VolumeExploration(world, planet, window, null, null, null, null);
             terrain = exploration.CreateTerrain();
-            var near = PropUvMaterials.Boulder(0);
-            var far = PropUvMaterials.Boulder(1);
-            var asset = new D3D12PropAsset(new(OrbitDemoPreset.BoulderModel, PropUvMaterials.MaterialKey, 1.35f, 128, 18, 23),
-                near.Mesh, far.Mesh) { NearAttributes = near.Attributes, FarAttributes = far.Attributes };
+            D3D12PropAsset asset;
+            if (tree) asset = TreeUvMaterials.Asset();
+            else
+            {
+                var near = PropUvMaterials.Boulder(0);
+                var far = PropUvMaterials.Boulder(1);
+                asset = new D3D12PropAsset(new(OrbitDemoPreset.BoulderModel, PropUvMaterials.MaterialKey, 1.35f, 128, 18, 23),
+                    near.Mesh, far.Mesh) { NearAttributes = near.Attributes, FarAttributes = far.Attributes };
+            }
             props = new(new(1, 1, 1, 1, 2), 1, 42, 1, [asset]);
-            var materials = OrbitTerrainMaterials.LoadWithPropMaterials(true);
+            var materials = OrbitTerrainMaterials.LoadWithPropMaterials(true, tree);
+            if (tree && materials.Targets.Length != 12)
+                throw new InvalidOperationException("The tree UV proof requires exactly twelve material targets.");
             textures = materials.CreateStream();
             renderer = D3D12Renderer.CreateWithColoredVolumeTerrain(window, runtime.RuntimeOwnership, terrain,
                 terrain.View.RendererEpoch, static (_, _) => 0xff808080,
-                new(true, true) { EnableResourceSnapshots = true, ObservedPropModel = OrbitDemoPreset.BoulderModel,
-                    ObservedPropMaterial = PropUvMaterials.MaterialKey }, warp, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+                new(true, true) { EnableResourceSnapshots = true, ObservedPropModel = tree ? TreeUvMaterials.ModelKey : OrbitDemoPreset.BoulderModel,
+                    ObservedPropMaterial = tree ? TreeUvMaterials.MaterialKey : PropUvMaterials.MaterialKey }, warp, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
             renderer.AttachPropCells(props);
             renderer.AttachTextureHandoff(textures);
             await renderer.InitializeAsync(context, token).ConfigureAwait(false);
             await renderer.StartAsync(token).ConfigureAwait(false);
-            await exploration.RunPropUvLodSceneAsync(terrain, renderer, props, textures, materials, asset, output, token)
+            await exploration.RunPropUvLodSceneAsync(terrain, renderer, props, textures, materials, asset, output, token, tree)
                 .ConfigureAwait(false);
         }
         catch (Exception error) { failure = error; }
@@ -106,7 +115,8 @@ internal static partial class GameHost
                 DesktopSmoke.VerifyShutdown(renderer, requireDebugLayer: true, requireNvidia: !warp, useWarp: warp);
                 await File.WriteAllTextAsync(Path.Combine(output, "shutdown.json"),
                     JsonSerializer.Serialize(renderer.ReadDiagnostics()), CancellationToken.None).ConfigureAwait(false);
-                Console.WriteLine("PASS: native prop UV lighting, repeated 18/23 m LOD hysteresis, rotation, rebase and clean shutdown.");
+                Console.WriteLine(tree ? "PASS: native tree UV lighting, repeated 22/28 m LOD hysteresis, rotation, rebase and clean shutdown." :
+                    "PASS: native prop UV lighting, repeated 18/23 m LOD hysteresis, rotation, rebase and clean shutdown.");
                 return 0;
             }
             catch (Exception error) { failure = error; }
@@ -120,35 +130,41 @@ internal sealed partial class VolumeExploration
 {
     internal async Task RunPropUvLodSceneAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         D3D12PropCells props, D3D12TextureHandoff textures, OrbitTerrainMaterials materials, D3D12PropAsset asset,
-        string output, CancellationToken token)
+        string output, CancellationToken token, bool tree = false)
     {
         var player = await OpenTerrainAsync(terrain, renderer, token).ConfigureAwait(false);
         var center = player.Position with { Y = player.Position.Y + 100 };
         ulong sceneRevision = 0;
         var orientation = Quaternion.Identity;
-        var tint = PropUvMaterials.InstanceTint(asset, 0xff8d8e99);
+        uint NeutralTint() => tree ? TreeUvMaterials.InstanceTint(asset, 0xff286933) : PropUvMaterials.InstanceTint(asset, 0xff8d8e99);
+        var tint = NeutralTint();
+        double nearSample = tree ? 21 : 17;
+        double promoteSample = tree ? 21.9 : 17.9;
+        double demoteSample = tree ? 28.1 : 23.1;
         Stage();
         using var capture = new SkyPixels.CaptureWindow();
         var rows = new List<object>(48);
         D3D12ResourceBalance? stableGeometry = null;
         for (int warmup = 0; warmup < OrbitTerrainMaterials.MaximumPreparationFrames; warmup++)
         {
-            await Present(17, captureFrame: false, "warmup", null).ConfigureAwait(false);
+            await Present(nearSample, captureFrame: false, "warmup", null).ConfigureAwait(false);
             if (materials.IsResident(textures, View(), false) && props.ReadStatistics() is { Instances: 1, Draws: 1, PayloadBytes: 0 })
                 break;
         }
         if (!materials.IsResident(textures, View(), false))
             throw new InvalidOperationException("The prop UV proof did not finish bounded texture preparation.");
-        var neutral = await Present(17, true, "neutral-albedo", 0, ambientOnly: true).ConfigureAwait(false);
+        var neutral = await Present(nearSample, true, "neutral-albedo", 0, ambientOnly: true).ConfigureAwait(false);
+        // Controlled common attenuation factor: tree uses this solely as a diagnostic,
+        // never as a substitute for its actual legacy tree tint (0xff286933).
         tint = 0xff8d8e99;
         Stage(replace: true);
-        _ = await Present(17, false, "legacy-tint-install", null, ambientOnly: true).ConfigureAwait(false);
-        var multiplied = await Present(17, true, "legacy-double-tint", 0, ambientOnly: true).ConfigureAwait(false);
+        _ = await Present(nearSample, false, tree ? "controlled-tint-install" : "legacy-tint-install", null, ambientOnly: true).ConfigureAwait(false);
+        var multiplied = await Present(nearSample, true, tree ? "controlled-common-double-tint" : "legacy-double-tint", 0, ambientOnly: true).ConfigureAwait(false);
         var ratio = SkyPixels.VerifyPropTintImprovement(multiplied!, neutral!);
-        tint = PropUvMaterials.InstanceTint(asset, 0xff8d8e99);
+        tint = NeutralTint();
         Stage(replace: true);
-        _ = await Present(17, false, "corrected-tint-install", null).ConfigureAwait(false);
-        double[] distances = [17, 20, 22.9, 23.1, 25, 20, 18.1, 17.9, 17];
+        _ = await Present(nearSample, false, "corrected-tint-install", null).ConfigureAwait(false);
+        double[] distances = tree ? [21, 25, 27.9, 28.1, 30, 25, 22.1, 21.9, 21] : [17, 20, 22.9, 23.1, 25, 20, 18.1, 17.9, 17];
         int[] lods = [0, 0, 0, 1, 1, 1, 1, 0, 0];
         var cyclePixels = new string[distances.Length];
         for (int cycle = 0; cycle < 2; cycle++)
@@ -162,10 +178,10 @@ internal sealed partial class VolumeExploration
             }
         orientation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, .7f);
         Stage(replace: true);
-        _ = await Present(17, false, "rotated-install", null).ConfigureAwait(false);
-        _ = await Present(17, true, "rotated-near", 0).ConfigureAwait(false);
-        _ = await Present(23.1, true, "rotated-far", 1).ConfigureAwait(false);
-        var beforeRebase = await Present(17.9, true, "before-rebase", 0).ConfigureAwait(false);
+        _ = await Present(nearSample, false, "rotated-install", null).ConfigureAwait(false);
+        _ = await Present(nearSample, true, "rotated-near", 0).ConfigureAwait(false);
+        _ = await Present(demoteSample, true, "rotated-far", 1).ConfigureAwait(false);
+        var beforeRebase = await Present(promoteSample, true, "before-rebase", 0).ConfigureAwait(false);
         if (!terrain.View.Frame.TryRebase(player.Position with { X = player.Position.X + 24 }, out var shifted) ||
             await LoadAsync(terrain, renderer, player.Position, player.Heading, shifted, token).ConfigureAwait(false) !=
                 TerrainPublicationOutcome.Presented || terrain.View.Frame != shifted)
@@ -173,14 +189,25 @@ internal sealed partial class VolumeExploration
         Stage();
         for (int warmup = 0; warmup < OrbitTerrainMaterials.MaximumPreparationFrames; warmup++)
         {
-            _ = await Present(17.9, false, "rebase-prepare", null).ConfigureAwait(false);
+            _ = await Present(promoteSample, false, "rebase-prepare", null).ConfigureAwait(false);
             if (materials.IsResident(textures, View(), false) && props.ReadStatistics().PayloadBytes == 0) break;
         }
-        var afterRebase = await Present(17.9, true, "after-rebase", 0).ConfigureAwait(false);
+        var afterRebase = await Present(promoteSample, true, "after-rebase", 0).ConfigureAwait(false);
         var rebasePixels = SkyPixels.VerifyPropRebase(beforeRebase!, afterRebase!);
-        _ = await Present(23.1, true, "rebased-far", 1).ConfigureAwait(false);
-        _ = await Present(17.9, true, "rebased-near", 0).ConfigureAwait(false);
-        await File.WriteAllTextAsync(Path.Combine(output, "proof.json"), JsonSerializer.Serialize(new
+        _ = await Present(demoteSample, true, "rebased-far", 1).ConfigureAwait(false);
+        _ = await Present(promoteSample, true, "rebased-near", 0).ConfigureAwait(false);
+        object proof = tree ? new
+        {
+            scope = "bounded-native-correctness-only", seed = 42, mapping = TreeUvMaterials.MappingVersion,
+            nearEnter = 22, nearExit = 28, instance = new PropInstanceId(42, 1, default, 0),
+            material = TreeUvMaterials.MaterialKey, sourceNear = asset.NearAttributes?.SourceSha256,
+            sourceFar = asset.FarAttributes?.SourceSha256,
+            tintComparison = "controlled-common-stone-attenuation-factor-not-legacy-tree",
+            controlledDiagnosticTint = 0xff8d8e99u, actualLegacyTreeTint = 0xff286933u,
+            neutralTreeTint = NeutralTint(), correctedToControlledSubjectLuminance = ratio,
+            mapTargets = materials.Targets.Length, cyclePixelSha256 = cyclePixels,
+            rebase = new { rebasePixels.ChangedPixels, rebasePixels.MaximumChannelDelta, rebasePixels.Pixels }, rows,
+        } : new
         {
             scope = "bounded-native-correctness-only", seed = 42, mapping = PropUvMaterials.MappingVersion,
             nearEnter = 18, nearExit = 23, instance = new PropInstanceId(42, 1, default, 0),
@@ -188,7 +215,8 @@ internal sealed partial class VolumeExploration
             sourceFar = asset.FarAttributes?.SourceSha256, correctedToLegacySubjectLuminance = ratio,
             cyclePixelSha256 = cyclePixels,
             rebase = new { rebasePixels.ChangedPixels, rebasePixels.MaximumChannelDelta, rebasePixels.Pixels }, rows,
-        }), token).ConfigureAwait(false);
+        };
+        await File.WriteAllTextAsync(Path.Combine(output, "proof.json"), JsonSerializer.Serialize(proof), token).ConfigureAwait(false);
 
         D3D12TextureView View() => new(terrain.WorldIdentity, _published.View, _published.TerrainRevision, _published.Generation);
         void Stage(bool replace = false)
@@ -214,9 +242,13 @@ internal sealed partial class VolumeExploration
             var cut = View();
             if (materials.Publish(textures, cut, false, null, true) == OrbitTerrainMaterials.Scheduling.Stopped)
                 throw new InvalidOperationException("The proof appearance cut was rejected.");
-            var eye = center with { Z = center.Z + distance };
+            // LOD measures distance from the unchanged instance origin. Raise the tree eye
+            // to half height, compensating Z so requested 22/28 m probes stay exact.
+            const double treeEyeHeight = 2.1;
+            var eye = tree ? center with { Y = center.Y + treeEyeHeight, Z = center.Z + Math.Sqrt(distance * distance - treeEyeHeight * treeEyeHeight) }
+                : center with { Z = center.Z + distance };
             var camera = new VolumeCamera(_published.View, eye, -Vector3.UnitZ, Vector3.UnitY,
-                .18f, .1f, 64, Vector4.One, new(.12f, .12f, .12f, 1))
+                tree ? .28f : .18f, .1f, 64, Vector4.One, new(.12f, .12f, .12f, 1))
             {
                 Sunlight = ambientOnly ? new(Vector3.UnitZ, Vector3.Zero, Vector3.One) :
                     new(Vector3.Normalize(new(.5f, .8f, 1)), new(.8f), new(.35f)),

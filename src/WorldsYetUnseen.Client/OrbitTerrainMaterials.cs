@@ -9,12 +9,13 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed class OrbitTerrainMaterials
 {
+    static OrbitTerrainMaterials() { }
     internal const ushort OrbitalMarkerMaterial = 3;
 
     private const string ResourcePrefix = "WorldsYetUnseen.Client.Assets.OrbitDemo.";
     private const string ManifestName = "manifest.json";
     private const int MapsPerMaterial = 3;
-    internal static readonly int MapCount = 2 * MapsPerMaterial + (PropUvMaterials.Enabled ? MapsPerMaterial : 0);
+    internal static readonly int MapCount = 2 * MapsPerMaterial + (PropUvMaterials.Enabled ? MapsPerMaterial : 0) + (TreeUvMaterials.Enabled ? MapsPerMaterial : 0);
     internal const int RetryFrameInterval = 16;
     internal static readonly int MaximumPreparationFrames = (MapCount * 2 + 1) * RetryFrameInterval;
     private const int MaximumCookedBytes = 2 * 1024 * 1024;
@@ -43,16 +44,18 @@ internal sealed class OrbitTerrainMaterials
         _propPalette = props;
     }
 
-    internal static OrbitTerrainMaterials Load() => LoadWithPropMaterials(PropUvMaterials.Enabled);
+    internal static OrbitTerrainMaterials Load() => LoadWithPropMaterials(PropUvMaterials.Enabled, TreeUvMaterials.Enabled);
 
-    internal static OrbitTerrainMaterials LoadWithPropMaterials(bool propMaterials)
+    internal static OrbitTerrainMaterials LoadWithPropMaterials(bool propMaterials, bool treeMaterials = false)
     {
+        if (treeMaterials && !propMaterials)
+            throw new InvalidOperationException("Tree atlas materials require the existing prop UV route.");
         using var manifest = ReadManifest();
         var root = manifest.RootElement;
         if (!TryReadManifestProperty(root, "assets", out var entries) ||
             entries.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException($"Invalid Orbit texture manifest {ManifestName}: expected an assets list.");
-        var targets = new D3D12TextureTarget[2 * MapsPerMaterial + (propMaterials ? MapsPerMaterial : 0)];
+        var targets = new D3D12TextureTarget[2 * MapsPerMaterial + (propMaterials ? MapsPerMaterial : 0) + (treeMaterials ? MapsPerMaterial : 0)];
         var maps = new CookedTexture[targets.Length];
         var scratch = new byte[MaximumCookedBytes];
         var rock = LoadMaterial(ReferenceTerrainMaterial.Basalt, "rock_01", new(0.33f, 0.25f, 0.17f), 0);
@@ -67,7 +70,9 @@ internal sealed class OrbitTerrainMaterials
             // Bind the declared nonmetallic Rock 01 material; its albedo map carries the color.
             var descriptor = new PbrMaterialDescriptor(Vector3.One, 0, .8f, 1, Vector3.Zero, 1,
                 rock.Descriptor.Textures);
-            props = new(1, [new(PropUvMaterials.MaterialKey, descriptor)]);
+            props = treeMaterials
+                ? new(1, [new(PropUvMaterials.MaterialKey, descriptor), new(TreeUvMaterials.MaterialKey, TreeAtlas.Descriptor())])
+                : new(1, [new(PropUvMaterials.MaterialKey, descriptor)]);
             // Immutable cooked pixels are shared on the CPU; each domain reserves its own native binding.
             for (var index = 0; index < MapsPerMaterial; index++)
             {
@@ -77,6 +82,18 @@ internal sealed class OrbitTerrainMaterials
                 {
                     Slot = D3D12TextureSlot.ForProp(PropUvMaterials.MaterialKey, original.Slot.Semantic),
                 };
+            }
+        }
+        if (treeMaterials)
+        {
+            var treeMaps = TreeAtlas.Maps;
+            MaterialTextureSemantic[] semantics = [MaterialTextureSemantic.BaseColor, MaterialTextureSemantic.Normal, MaterialTextureSemantic.Roughness];
+            for (int index = 0; index < MapsPerMaterial; index++)
+            {
+                int output = 3 * MapsPerMaterial + index;
+                maps[output] = treeMaps[index];
+                targets[output] = new(D3D12TextureSlot.ForProp(TreeUvMaterials.MaterialKey, semantics[index]), 1,
+                    new(semantics[index], treeMaps[index].AssetId));
             }
         }
         return new(new MaterialPalette(1, [rock, scree, marker]), targets, maps, props);
