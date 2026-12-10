@@ -36,7 +36,17 @@ internal static class Program
             (nameof(ReferenceDaylightTests.ClockAndRestoreParity), ReferenceDaylightTests.ClockAndRestoreParity),
             (nameof(ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather), ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather),
         ];
-        (string Name, Action Run)[] tests = args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
+        (string Name, Action Run)[] aurora =
+        [
+            (nameof(AuroraScheduleTests.CadenceAndStrength), AuroraScheduleTests.CadenceAndStrength),
+            (nameof(AuroraScheduleTests.SkippedFramesAndClockBoundaries), AuroraScheduleTests.SkippedFramesAndClockBoundaries),
+            (nameof(AuroraScheduleTests.NightVisibilityDoesNotScheduleEvents), AuroraScheduleTests.NightVisibilityDoesNotScheduleEvents),
+            (nameof(AuroraScheduleTests.AmbientAndWarningsHaveDistinctActivity), AuroraScheduleTests.AmbientAndWarningsHaveDistinctActivity),
+            (nameof(AuroraScheduleTests.PreviewPauseAndLargeTime), AuroraScheduleTests.PreviewPauseAndLargeTime),
+            (nameof(AuroraScheduleTests.InvalidInputsAreRejected), AuroraScheduleTests.InvalidInputsAreRejected),
+        ];
+        (string Name, Action Run)[] tests = args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
+            args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
@@ -48,6 +58,7 @@ internal static class Program
             (nameof(ReferenceBiomeTests.TwoSeedParity), ReferenceBiomeTests.TwoSeedParity),
             (nameof(ReferenceWeatherTests.TransitionsAndBudget), ReferenceWeatherTests.TransitionsAndBudget),
             .. twilight,
+            .. aurora,
             (nameof(ReferencePlanetTests.SeedAudit), ReferencePlanetTests.SeedAudit),
             (nameof(ReferencePlanetTests.ChartContinuity), ReferencePlanetTests.ChartContinuity),
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),
