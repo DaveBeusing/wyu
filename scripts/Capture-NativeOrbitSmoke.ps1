@@ -6,6 +6,7 @@ param(
     [ValidateSet('vertex','pbr')][string]$Material = 'vertex',
     [switch]$RootSelectC,
     [switch]$ReferenceExtent,
+    [switch]$RouteTrace,
     [string]$DeadlineUtc
 )
 $ErrorActionPreference = 'Stop'
@@ -254,6 +255,7 @@ try {
             WYU_ORBIT_MESHES=$arm.Mode;WYU_ORBIT_PBR='off'
         }
         if ($ReferenceExtent) { $flags.WYU_ORBIT_NATIVE_CAPTURE_REFERENCE_EXTENT='1' }
+        if ($RouteTrace) { $flags.WYU_ORBIT_ROUTE_MEASURE='1' }
         if ($Material -ceq 'pbr') {
             $flags.WYU_SKY_MEASURE_COMPOSITION='orbit-combined'
             $flags.WYU_ORBIT_DEMO_SMOKE='1';$flags.WYU_ORBIT_PBR='on';$flags.WYU_ORBIT_BOULDER='on'
@@ -272,7 +274,7 @@ try {
 finally {
     [pscustomobject]@{Schema='wyu.native-orbit-smoke.v1';Qualification='BLOCKED';RuntimeImplementation226='NO-GO';
         FunctionalSmokePassed=($null -eq $failure -and $attempts.Count -eq $arms.Count);Failure=$failure;
-        RootSelectC=$RootSelectC.IsPresent;ReferenceExtent=$ReferenceExtent.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
+        RootSelectC=$RootSelectC.IsPresent;ReferenceExtent=$ReferenceExtent.IsPresent;RouteTrace=$RouteTrace.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
         Adapter=$Adapter;Material=$Material;Assembly=$client;VerifierAssembly=$verifier;Hashes=$hashes;Attempts=@($attempts.ToArray());
         PresentEndpoint='See per-arm verified native Present call counts; physical display remains unavailable';
         PhysicalDisplay=$null;FullPhaseCpuGpu=$null;Installed=$false;
