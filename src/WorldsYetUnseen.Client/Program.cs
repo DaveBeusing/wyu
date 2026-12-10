@@ -52,6 +52,8 @@ internal static class Program
             return ReferenceNightSky.WriteCredits();
         if (args is ["--night-sky-contract-proof"])
             return NightSkyVerification.Run();
+        if (args is ["--native-reference-extent-proof"])
+            return AlphaWindowSize.RunReferenceSelectionProof();
         if (args is ["--r09-observer-contract-proof"])
             return R09ReadinessObserverProof.Run();
         if (args is ["--cooked-static-asset-proof"])

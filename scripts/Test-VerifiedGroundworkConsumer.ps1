@@ -327,6 +327,7 @@ try {
         if ($LASTEXITCODE) { throw 'Fixed Orbit probe locked restore failed.' }
         dotnet run --project scripts/OrbitGroupProbe -c Release --no-restore -- --client $assembly
         if ($LASTEXITCODE) { throw 'Fixed Orbit production geometry/admission probe failed.' }
+        Invoke-HostSmoke $assembly '--native-reference-extent-proof' 'Reference monitor selection contract PASSED (synthetic; no actual sizing claim).'
         Invoke-HostSmoke $assembly '--r09-observer-contract-proof' 'R09 readiness observer contract PASSED (synthetic; no runtime attribution).'
         Invoke-HostSmoke $assembly '--tree-material-contract-proof' 'PASS: original opaque tree atlas, complete deterministic GWVA/TBN, preserved near/far geometry and 12 atomic material targets.'
         Invoke-HostSmoke $assembly '--headless-smoke' 'PASS: WYU headless startup and shutdown.'

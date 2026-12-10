@@ -78,7 +78,8 @@ internal static partial class GameHost
             if (referenceExtent == "1" && (!scripted || !flightSmoke || saveSmoke != "flight" ||
                 Environment.GetEnvironmentVariable("WYU_ORBIT_NATIVE_CAPTURE") != "1"))
                 throw new InvalidOperationException("Reference extent requires the scripted native orbit capture flight.");
-            if ((referenceExtent == "1" || orbitPressure || measureSunlight || orbitSmoke && OrbitPbrMeasurements.Enabled || SkyMeasurements.Enabled && !SkyMeasurements.Smoke) &&
+            if (referenceExtent == "1" ? !AlphaWindowSize.TryApplyReference((1920, 1080)) :
+                (orbitPressure || measureSunlight || orbitSmoke && OrbitPbrMeasurements.Enabled || SkyMeasurements.Enabled && !SkyMeasurements.Smoke) &&
                 !AlphaWindowSize.TryApply((1920, 1080)))
                 throw new InvalidOperationException("The renderer probe requires a 1920x1080 client area.");
             watchClose = WatchWindowCloseAsync(window, stage);
