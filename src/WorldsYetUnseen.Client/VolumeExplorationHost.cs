@@ -72,7 +72,14 @@ internal static partial class GameHost
             diagnostics?.Enter("WorldSelection");
             await window.InitializeAsync(context, token).ConfigureAwait(false);
             await window.StartAsync(token).ConfigureAwait(false);
-            if ((orbitPressure || measureSunlight || orbitSmoke && OrbitPbrMeasurements.Enabled || SkyMeasurements.Enabled && !SkyMeasurements.Smoke) &&
+            var referenceExtent = Environment.GetEnvironmentVariable("WYU_ORBIT_NATIVE_CAPTURE_REFERENCE_EXTENT");
+            if (referenceExtent is not (null or "" or "0" or "1"))
+                throw new InvalidOperationException("WYU_ORBIT_NATIVE_CAPTURE_REFERENCE_EXTENT must be 0 or 1.");
+            if (referenceExtent == "1" && (!scripted || !flightSmoke || saveSmoke != "flight" ||
+                Environment.GetEnvironmentVariable("WYU_ORBIT_NATIVE_CAPTURE") != "1"))
+                throw new InvalidOperationException("Reference extent requires the scripted native orbit capture flight.");
+            if (referenceExtent == "1" ? !AlphaWindowSize.TryApplyReference((1920, 1080)) :
+                (orbitPressure || measureSunlight || orbitSmoke && OrbitPbrMeasurements.Enabled || SkyMeasurements.Enabled && !SkyMeasurements.Smoke) &&
                 !AlphaWindowSize.TryApply((1920, 1080)))
                 throw new InvalidOperationException("The renderer probe requires a 1920x1080 client area.");
             watchClose = WatchWindowCloseAsync(window, stage);

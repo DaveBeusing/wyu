@@ -13,12 +13,15 @@ internal readonly record struct NativeOrbitOracleResult(NativeOrbitOracleVerdict
 // was displayed: another opaque surface could still hide the triangle.
 internal static class NativeOrbitFalseRejectionOracle
 {
-    // This exact renderer revision was checked against Cube.hlsl VSMain, raw root
-    // constants and zero-translation packing. A new renderer needs renewed proof
-    // review; a version declaration alone never authenticates capture evidence.
+    // These exact renderer revisions were checked against Cube.hlsl VSMain, raw
+    // root constants and zero-translation packing. The successor source contract
+    // is recorded in docs/qualification/native-orbit-renderer-4580-2026-12-10.md.
+    // Any other revision needs renewed review; a version label is not authenticity.
     internal const string CapturedVertexTransformRenderer = "0.1.0+c037e10cc7813e9d309573dee4fb0dea8788df93";
+    internal const string CapturedVertexTransformSuccessorRenderer = "0.1.0+4580b3dc700a95f2574326a352e9c7f3cd17a8b3";
     internal static bool SupportsCapturedVertexTransform(string? rendererInformationalVersion) =>
-        string.Equals(rendererInformationalVersion, CapturedVertexTransformRenderer, StringComparison.Ordinal);
+        string.Equals(rendererInformationalVersion, CapturedVertexTransformRenderer, StringComparison.Ordinal) ||
+        string.Equals(rendererInformationalVersion, CapturedVertexTransformSuccessorRenderer, StringComparison.Ordinal);
 
     private const double RelativeTolerance = 0.000008;
     private const int MaximumClippedVertices = 12;

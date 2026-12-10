@@ -6,7 +6,7 @@
   <ItemGroup>
     <Compile Include="../../src/WorldsYetUnseen.Client/OrbitGroupPartition.cs" Link="OrbitGroupPartition.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/NativeOrbitFalseRejectionOracle.cs" Link="NativeOrbitFalseRejectionOracle.cs" />
-    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.47934618076.1]" />
-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.47934618076.1]" />
+    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.48168695620.1]" />
+    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.48168695620.1]" />
   </ItemGroup>
 </Project>

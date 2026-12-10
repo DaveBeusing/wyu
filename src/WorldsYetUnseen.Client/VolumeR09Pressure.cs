@@ -67,9 +67,10 @@ internal sealed partial class VolumeExploration
         var epoch = terrain.View.RendererEpoch;
         var held = R09ResourceMeasurement.Capture(renderer, epoch, heldTerrain, heldJobs);
 
+        var observer = R09ReadinessObserver.Create(timing.Path.ToString(), epoch, generation);
         var traceBefore = gate.LatencyTrace is null ? default : R09UploadLatencyTrace.ReadCounters();
         var uploadReleased = hold.Release();
-        await WaitAsync(renderer, () => renderer.IsVolumeTerrainReady(generation), token).ConfigureAwait(false);
+        await WaitAsync(renderer, () => renderer.IsVolumeTerrainReady(generation), token, observer: observer).ConfigureAwait(false);
         var ready = Stopwatch.GetTimestamp();
         var uploadTrace = gate.LatencyTrace?.CaptureReady(timing.Path.ToString(), epoch, generation,
             uploadReleased, hold.SignalReturned, hold.OwnerResumed, ready, traceBefore);
@@ -94,6 +95,7 @@ internal sealed partial class VolumeExploration
             held.Write(path, "held");
             nativeReady.Write(path, "native-ready");
             uploadTrace?.Write();
+            observer?.TryWrite(uploadReleased, ready);
             gate.Twilight?.WriteHeldSky(timing.Path, epoch, mask, held.Gpu);
             timing.RecoveryCopy?.Write(timing.FarRendererStopStarted, epoch, mask, held.Gpu);
         };

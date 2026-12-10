@@ -3,6 +3,6 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.47934618076.1]" />
+    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.48168695620.1]" />
   </ItemGroup>
 </Project>

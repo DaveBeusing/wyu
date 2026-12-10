@@ -1186,12 +1186,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     }
 
     private async Task WaitAsync(D3D12Renderer renderer, Func<bool> ready, CancellationToken token,
-        bool pauseWhileMinimized = false, R09PresentationWait? r09Presentation = null)
+        bool pauseWhileMinimized = false, R09PresentationWait? r09Presentation = null,
+        R09ReadinessObserver? observer = null)
     {
         try
         {
             var remaining = TimeSpan.FromSeconds(30);
-            while (!ready())
+            while (!(observer is null ? ready() : observer.Check(ready)))
             {
                 var state = renderer.Read();
                 if (state.Lifecycle == RendererLifecycle.Stopping &&
@@ -1200,17 +1201,20 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 RequireHealthyRenderer(state);
                 var started = Stopwatch.GetTimestamp();
                 var paused = pauseWhileMinimized && window.Read().Phase == HostWindowPhase.Minimized;
+                observer?.RecordLive(R09ObserverPhase.DelayRequested);
                 await Task.Delay(8, token).ConfigureAwait(false);
+                observer?.RecordLive(R09ObserverPhase.DelayResumed);
                 if (!paused)
                     remaining -= Stopwatch.GetElapsedTime(started);
-                if (remaining <= TimeSpan.Zero && !ready())
+                if (remaining <= TimeSpan.Zero && !(observer is null ? ready() : observer.Check(ready, timeoutCheck: true)))
                     throw new TimeoutException("Timed out waiting for terrain presentation or GPU preparation.");
             }
         }
-        catch (Exception error) when (r09Presentation is { } presentation &&
-            error is (OperationCanceledException or TimeoutException))
+        catch (Exception error)
         {
-            WriteR09PresentationWaitFailure(presentation, renderer);
+            observer?.RecordLive(error is OperationCanceledException ? R09ObserverPhase.Cancelled : R09ObserverPhase.Faulted);
+            if (r09Presentation is { } presentation && error is (OperationCanceledException or TimeoutException))
+                WriteR09PresentationWaitFailure(presentation, renderer);
             throw;
         }
     }
