@@ -25,6 +25,8 @@ content hashes. External dependencies, source mapping and signature checks retai
 their existing contracts. The installer requires SDK10.0.403 and runtime10.0.14;
 a framework-dependent source smoke must record its actual runtime separately.
 
+The package also includes the private reference-equality cold-start correction from Groundwork #304. See the [successor recovery checkpoint](qualification/successor-recovery-481686-2026-12-10.md) for exact live-C and diagnostic evidence.
+
 This is an unqualified diagnostic successor. Current consumer build, capture replay,
 native smoke and installer results are recorded with the delivered PR and exact
 commit; none is inferred from the producer alone. Reuse accepted B availability

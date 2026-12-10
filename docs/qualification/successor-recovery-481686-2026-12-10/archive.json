@@ -1,0 +1,19 @@
+{
+  "Schema": "wyu.successor-reference-archive.v1",
+  "Archive": "evidence.zip",
+  "Bytes": 10222013,
+  "Sha256": "0F6632097AEF78C46A3D6053C9846932570860135013749A60A57F84D005E919",
+  "InventorySha256": "BA8790FB6F7C2590794E035DD388D00DBB2DF210DA511E7150806CBF193196B4",
+  "Entries": 192,
+  "ClientSource": "daca12dd375b32b28ce32a1e68e257b22e95a7bb",
+  "Package": "0.1.0-dev.48168695620.1",
+  "EngineSource": "4580b3dc700a95f2574326a352e9c7f3cd17a8b3",
+  "SourceIntegrationBase": "eeeb31ea2eb361b06a2243208e7551bb6afa0694",
+  "Qualification": "BLOCKED",
+  "Runtime214": "NO-GO",
+  "Runtime226": "NO-GO",
+  "Installed": false,
+  "HistoricalR09FailuresResolved": false,
+  "FailedAttemptsRetained": true,
+  "DiagnosticCompositesAreVerifiedConsumers": false
+}

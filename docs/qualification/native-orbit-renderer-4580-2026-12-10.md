@@ -67,3 +67,7 @@ non-flat PBR/VRS/fused/retained paths, stress capture above 128 groups, full-pha
 CPU/GPU and physical display, installed paired-reference acceptance, historical
 R09 recovery and WP16 performance gates remain separate. Qualification is
 **BLOCKED**; #226/#214 remain **NO-GO**.
+
+## Executed successor checkpoint
+
+The [10 December successor checkpoint](successor-recovery-481686-2026-12-10.md) records the package-backed 69 Oracle/75 verifier/584 admission checks and new actual 1920x1080 C-only vertex/PBR captures. Historical provenance and all remaining qualification gates above remain separate.
