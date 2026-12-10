@@ -28,6 +28,8 @@ internal static partial class GameHost
             throw new InvalidOperationException("Enable the cooked Orbit PBR/Boulder UV-material selectors before running the proof.");
         if (tree && !TreeUvMaterials.Enabled)
             throw new InvalidOperationException("Enable the explicit tree UV-material selector before running the tree proof.");
+        if (tree && TreeCutoutMaterials.Enabled)
+            TreeCutoutMaterialProof.Run();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var token = deadline.Token;
         var clock = TimeProvider.System;
@@ -115,7 +117,9 @@ internal static partial class GameHost
                 DesktopSmoke.VerifyShutdown(renderer, requireDebugLayer: true, requireNvidia: !warp, useWarp: warp);
                 await File.WriteAllTextAsync(Path.Combine(output, "shutdown.json"),
                     JsonSerializer.Serialize(renderer.ReadDiagnostics()), CancellationToken.None).ConfigureAwait(false);
-                Console.WriteLine(tree ? "PASS: native tree UV lighting, repeated 22/28 m LOD hysteresis, rotation, rebase and clean shutdown." :
+                Console.WriteLine(tree && TreeCutoutMaterials.Enabled ?
+                    "PASS: native cutout tree material draws, repeated 22/28 m LOD hysteresis, rotation, rebase and clean shutdown; captures require visual review." :
+                    tree ? "PASS: native tree UV lighting, repeated 22/28 m LOD hysteresis, rotation, rebase and clean shutdown." :
                     "PASS: native prop UV lighting, repeated 18/23 m LOD hysteresis, rotation, rebase and clean shutdown.");
                 return 0;
             }
@@ -202,6 +206,7 @@ internal sealed partial class VolumeExploration
             nearEnter = 22, nearExit = 28, instance = new PropInstanceId(42, 1, default, 0),
             material = TreeUvMaterials.MaterialKey, sourceNear = asset.NearAttributes?.SourceSha256,
             sourceFar = asset.FarAttributes?.SourceSha256,
+            alphaMaskRequired = asset.AlphaMaskRequired, alphaMaskCutoff = TreeCutoutMaterials.Enabled ? TreeCutoutMaterials.Cutoff : (float?)null,
             tintComparison = "controlled-common-stone-attenuation-factor-not-legacy-tree",
             controlledDiagnosticTint = 0xff8d8e99u, actualLegacyTreeTint = 0xff286933u,
             neutralTreeTint = NeutralTint(), correctedToControlledSubjectLuminance = ratio,

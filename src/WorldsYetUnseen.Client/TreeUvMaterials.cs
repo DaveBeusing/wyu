@@ -30,7 +30,7 @@ internal static class TreeUvMaterials
     {
         var near = Tree(0); var far = Tree(1);
         return new(new(ModelKey, MaterialKey, 4.5f, 128, 22, 28), near.Mesh, far.Mesh)
-        { NearAttributes = near.Attributes, FarAttributes = far.Attributes };
+        { NearAttributes = near.Attributes, FarAttributes = far.Attributes, AlphaMaskRequired = TreeCutoutMaterials.Enabled };
     }
 
     internal static CookedStaticMesh Generate(RenderMesh source, int sides)
