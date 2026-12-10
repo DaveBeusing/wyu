@@ -17,13 +17,13 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '47934618076'
+      GROUNDWORK_RUN_ID: '48168695620'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: 'c037e10cc7813e9d309573dee4fb0dea8788df93'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: 'B2722405C3BAE338A0DE3A6797CFA0B8F6478B2D1ECAB201DACA27907F151387'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.47934618076.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.47934618076.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'A4B80DEDCE98DBE87AD046AD03FA1ED1152645FA958C9CC04AF94D8866AAF370'
+      GROUNDWORK_EXPECTED_HEAD_SHA: '4580b3dc700a95f2574326a352e9c7f3cd17a8b3'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: 'BA924F836A17289BFD4C582035D75562070825459259C3B225A17052DF310348'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.48168695620.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.48168695620.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'AB8A176747380CA5E7E21431E8F9F26A37E83CBB6B8C77F614292E15027769DA'
       GROUNDWORK_LICENSE_SHA256: 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -194,6 +194,9 @@ jobs:
       - name: Verify buffered sky measurement events without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: ./scripts/Test-SkyMeasurementBuffer.ps1
+
+      - name: Verify bounded native orbit capture adapter without a GPU
+        run: ./scripts/Test-NativeOrbitSmokeAdapter.ps1
 
       - name: Verify the R09 density comparison protocol without a GPU
         run: ./scripts/Test-R09ComparisonProtocol.ps1

@@ -3,10 +3,34 @@ param(
     [Parameter(Mandatory)][string]$VerifierAssembly,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [ValidateSet('hardware','warp')][string]$Adapter = 'hardware',
-    [ValidateSet('vertex','pbr')][string]$Material = 'vertex'
+    [ValidateSet('vertex','pbr')][string]$Material = 'vertex',
+    [switch]$RootSelectC,
+    [switch]$ReferenceExtent,
+    [string]$DeadlineUtc
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+function Get-SmokeArms([bool]$SelectC) {
+    if ($SelectC) { return @{Mode='horizon';Context='Horizon';Groups=97} }
+    return @(@{Mode='baseline';Context='Baseline';Groups=2},@{Mode='grouped-unculled';Context='GroupedUnculled';Groups=97},
+        @{Mode='baseline';Context='Baseline';Groups=2},@{Mode='horizon';Context='Horizon';Groups=97})
+}
+function Read-SmokeDeadline([string]$Value,[DateTimeOffset]$Now) {
+    if ([string]::IsNullOrEmpty($Value)) { return $Now.AddMinutes(31) }
+    if ($Value -cnotmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?Z$') {
+        throw 'DeadlineUtc must be an absolute ISO UTC timestamp ending in Z.'
+    }
+    return [DateTimeOffset]::Parse($Value,[Globalization.CultureInfo]::InvariantCulture)
+}
+function Assert-SmokeBudget([DateTimeOffset]$Deadline,[DateTimeOffset]$Now,[int]$Children=1) {
+    # Each child retains the original full 210s allowance, plus 15s owned teardown reserve.
+    if ($Children -lt 1 -or ($Deadline-$Now).TotalMilliseconds -lt (225000L*$Children)) {
+        throw 'Insufficient UTC deadline budget for full child allowance and owned cleanup reserve.'
+    }
+}
+$arms=@(Get-SmokeArms $RootSelectC.IsPresent)
+$absoluteDeadline=Read-SmokeDeadline $DeadlineUtc ([DateTimeOffset]::UtcNow)
+Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count*2)
 $client = (Resolve-Path -LiteralPath $Assembly).Path
 $verifier = (Resolve-Path -LiteralPath $VerifierAssembly).Path
 $dotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
@@ -47,6 +71,8 @@ function Assert-Payload {
 # apply only to the owned child; inherited profilers/event collectors cannot contaminate it.
 function Invoke-BoundedChild([string[]]$Arguments,[hashtable]$Flags,[string]$Prefix) {
     Assert-Payload
+    Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow)
+    $runDeadline=[DateTimeOffset]::UtcNow.AddSeconds(210)
     $start = [Diagnostics.ProcessStartInfo]::new($dotnet)
     $start.UseShellExecute=$false; $start.CreateNoWindow=$true
     $start.RedirectStandardOutput=$true; $start.RedirectStandardError=$true
@@ -58,7 +84,8 @@ function Invoke-BoundedChild([string[]]$Arguments,[hashtable]$Flags,[string]$Pre
     foreach ($key in $Flags.Keys) { $start.Environment[$key]=$Flags[$key] }
     foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
     $result=[pscustomobject]@{StartedUtc=[DateTime]::UtcNow.ToString('O');ProcessId=0;ExitCode=$null;
-        TimedOut=$false;OutputLimitExceeded=$false;Stdout=$Prefix+'.stdout';Stderr=$Prefix+'.stderr'}
+        TimedOut=$false;OutputLimitExceeded=$false;CleanupFailed=$false;DeadlineUtc=$absoluteDeadline.ToString('O');
+        RunDeadlineUtc=$runDeadline.ToString('O');EndedUtc=$null;Stdout=$Prefix+'.stdout';Stderr=$Prefix+'.stderr'}
     $process=[Diagnostics.Process]::new(); $process.StartInfo=$start
     $output=$null; $errors=$null
     try {
@@ -70,31 +97,37 @@ function Invoke-BoundedChild([string[]]$Arguments,[hashtable]$Flags,[string]$Pre
         $copyErr=$process.StandardError.BaseStream.CopyToAsync($errors)
         $clock=[Diagnostics.Stopwatch]::StartNew()
         while (-not $process.WaitForExit(100)) {
-            $result.TimedOut=$clock.ElapsedMilliseconds -ge 210000
+            $result.TimedOut=$clock.ElapsedMilliseconds -ge 210000 -or [DateTimeOffset]::UtcNow -ge $runDeadline -or
+                [DateTimeOffset]::UtcNow -ge $absoluteDeadline.AddSeconds(-15)
             $result.OutputLimitExceeded=$output.Length -gt 8MB -or $errors.Length -gt 1MB
             if ($result.TimedOut -or $result.OutputLimitExceeded) { $process.Kill($true); break }
         }
-        if (-not $process.WaitForExit(5000)) { throw 'Owned child process tree failed to stop.' }
+        if (-not $process.WaitForExit(5000)) { $result.CleanupFailed=$true; throw 'Owned child process tree failed to stop.' }
         # Descendants may retain inherited pipe handles. Bound stream-drain time as well.
         if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($copyOut,$copyErr),5000)) {
-            throw 'Owned child output pipes did not close within the cleanup deadline.'
+            $result.CleanupFailed=$true; throw 'Owned child output pipes did not close within the cleanup deadline.'
         }
         [void]$copyOut.GetAwaiter().GetResult(); [void]$copyErr.GetAwaiter().GetResult()
         $result.ExitCode=$process.ExitCode
         $result.OutputLimitExceeded=$result.OutputLimitExceeded -or $output.Length -gt 8MB -or $errors.Length -gt 1MB
     } finally {
-        if ($result.ProcessId -ne 0 -and -not $process.HasExited) { $process.Kill($true); $process.WaitForExit(5000) | Out-Null }
+        if ($result.ProcessId -ne 0 -and -not $process.HasExited) {
+            $process.Kill($true)
+            if (-not $process.WaitForExit(5000)) { $result.CleanupFailed=$true }
+        }
+        $result.EndedUtc=[DateTimeOffset]::UtcNow.ToString('O')
         $process.Dispose()
         if ($null -ne $output) { $output.Dispose() }
         if ($null -ne $errors) { $errors.Dispose() }
         # Retain timeout/start/cleanup failures even when the caller never receives a result.
         $result | ConvertTo-Json | Set-Content -LiteralPath ($Prefix+'.process.json') -Encoding utf8
     }
-    if ($result.TimedOut -or $result.OutputLimitExceeded -or $result.ExitCode -ne 0 -or
+    if ($result.TimedOut -or $result.CleanupFailed -or $result.OutputLimitExceeded -or $result.ExitCode -ne 0 -or
         (Get-Item -LiteralPath $result.Stderr).Length -ne 0) { throw "Owned child failed: $Prefix; all evidence retained." }
     return $result
 }
-function Assert-FunctionalCoverage($Report,[string]$Capture,[string]$ExpectedMode,[int]$ExpectedGroups) {
+function Assert-FunctionalCoverage($Report,[string]$Capture,[string]$ExpectedMode,[int]$ExpectedGroups,
+    [bool]$RequireReferenceExtent=$false) {
     foreach ($field in @('NativeFrames','OracleKnownFrames','SuccessfulPresentCalls','ObservedOracleMismatches')) {
         if ($null -eq $Report.PSObject.Properties[$field] -or $Report.$field -isnot [long] -and $Report.$field -isnot [int]) {
             throw "Missing or invalid verifier coverage: $field"
@@ -115,6 +148,11 @@ function Assert-FunctionalCoverage($Report,[string]$Capture,[string]$ExpectedMod
         foreach ($line in [IO.File]::ReadLines((Join-Path $Capture $page.name))) {
             $row=$line | ConvertFrom-Json
             if ($row.schema -cne 'wyu.native-orbit-frame.v1') { continue }
+            if ($RequireReferenceExtent -and ($row.native.Width -isnot [int] -and $row.native.Width -isnot [long] -or
+                $row.native.Height -isnot [int] -and $row.native.Height -isnot [long] -or
+                $row.native.Width -ne 1920 -or $row.native.Height -ne 1080)) {
+                throw 'Actual native capture extent disagrees with requested 1920x1080 reference extent.'
+            }
             $context=$byHash[$row.contextSha256]
             if ($null -eq $context -or $context.mode -cne $ExpectedMode -or $row.native.GroupCount -ne $ExpectedGroups) {
                 throw 'Actual native group count or hash-bound context mode disagrees with the requested arm.'
@@ -130,14 +168,13 @@ function Assert-FunctionalCoverage($Report,[string]$Capture,[string]$ExpectedMod
     if ($observed -ne $Report.NativeFrames -or ($ExpectedMode -ceq 'Horizon' -and $freshC -le 0)) {
         throw 'Actual native rows or current-world C admission coverage are missing.'
     }
-    return [pscustomobject]@{ContextMode=$ExpectedMode;ActualGroups=$ExpectedGroups;NativeFrames=$observed;AdmittedCurrentWorldCFrames=$freshC}
+    return [pscustomobject]@{ContextMode=$ExpectedMode;ActualGroups=$ExpectedGroups;NativeFrames=$observed;
+        AdmittedCurrentWorldCFrames=$freshC;EveryNativeRowReferenceExtentVerified=$RequireReferenceExtent}
 }
 $attempts=[Collections.Generic.List[object]]::new()
 $failure=$null
 try {
     # A is the original TWO-mesh baseline. Frustum-only grouped is a separate diagnostic.
-    $arms=@(@{Mode='baseline';Context='Baseline';Groups=2},@{Mode='grouped-unculled';Context='GroupedUnculled';Groups=97},
-        @{Mode='baseline';Context='Baseline';Groups=2},@{Mode='horizon';Context='Horizon';Groups=97})
     foreach ($arm in $arms) {
         $name='{0:D2}-{1}' -f ($attempts.Count+1),$arm.Mode
         $world=Join-Path $root ($name+'-world')
@@ -155,6 +192,7 @@ try {
             WYU_ORBIT_NATIVE_CAPTURE='1';WYU_ORBIT_NATIVE_CAPTURE_DIRECTORY=$capture
             WYU_ORBIT_MESHES=$arm.Mode;WYU_ORBIT_PBR='off'
         }
+        if ($ReferenceExtent) { $flags.WYU_ORBIT_NATIVE_CAPTURE_REFERENCE_EXTENT='1' }
         if ($Material -ceq 'pbr') {
             $flags.WYU_SKY_MEASURE_COMPOSITION='orbit-combined'
             $flags.WYU_ORBIT_DEMO_SMOKE='1';$flags.WYU_ORBIT_PBR='on';$flags.WYU_ORBIT_BOULDER='on'
@@ -166,13 +204,14 @@ try {
         }
         $attempt.Verifier=Invoke-BoundedChild @($verifier,'--native-capture',$capture) @{} (Join-Path $root ($name+'.verification'))
         $attempt.Report=Get-Content -LiteralPath $attempt.Verifier.Stdout -Raw | ConvertFrom-Json
-        $attempt.Coverage=Assert-FunctionalCoverage $attempt.Report $capture $arm.Context $arm.Groups
+        $attempt.Coverage=Assert-FunctionalCoverage $attempt.Report $capture $arm.Context $arm.Groups $ReferenceExtent.IsPresent
         $attempt.Passed=$true
     }
 } catch { $failure=$_.Exception.Message }
 finally {
     [pscustomobject]@{Schema='wyu.native-orbit-smoke.v1';Qualification='BLOCKED';RuntimeImplementation226='NO-GO';
-        FunctionalSmokePassed=($null -eq $failure -and $attempts.Count -eq 4);Failure=$failure;
+        FunctionalSmokePassed=($null -eq $failure -and $attempts.Count -eq $arms.Count);Failure=$failure;
+        RootSelectC=$RootSelectC.IsPresent;ReferenceExtent=$ReferenceExtent.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
         Adapter=$Adapter;Material=$Material;Assembly=$client;VerifierAssembly=$verifier;Hashes=$hashes;Attempts=@($attempts.ToArray());
         PresentEndpoint='See per-arm verified native Present call counts; physical display remains unavailable';
         PhysicalDisplay=$null;FullPhaseCpuGpu=$null;Installed=$false;
@@ -182,4 +221,4 @@ finally {
         ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $root 'smoke.json') -Encoding utf8
 }
 if ($failure) { throw $failure }
-Write-Host 'PASS: bounded A/B/A/C native capture smoke; qualification remains BLOCKED.'
+Write-Host 'PASS: bounded selected native capture smoke; qualification remains BLOCKED.'

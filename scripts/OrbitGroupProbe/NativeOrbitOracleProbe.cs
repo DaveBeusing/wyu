@@ -102,6 +102,16 @@ internal static class NativeOrbitOracleProbe
             "renderer contract identity is exact without normalization");
         Check(!NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform("0.1.0+unsupported-renderer"),
             "a new renderer requires a new shader proof review");
+        var successor = NativeOrbitFalseRejectionOracle.CapturedVertexTransformSuccessorRenderer;
+        Check(NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(successor),
+            "exact source-equivalent successor renderer contract is supported");
+        foreach (var unsupported in new[]
+        {
+            "0.1.0+4580", successor.ToUpperInvariant(), successor + " ", successor + "-dirty",
+            successor[..^1] + "4", "0.1.0-dev.48168695620.1",
+        })
+            Check(!NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(unsupported),
+                "malformed, case-changed, suffixed, future or package-only identity cannot inherit successor proof support");
         var closeOutside = Triangle(new(-1.00001f, -.2f, .4f), new(-1.00001f, .2f, .4f), new(-1.00001f, 0, .6f));
         Check(Frustum(closeOutside) == NativeOrbitOracleVerdict.Unknown &&
             NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(closeOutside, identity).Verdict == NativeOrbitOracleVerdict.Safe,

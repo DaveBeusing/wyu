@@ -98,16 +98,46 @@ internal static class NativeOrbitCaptureVerifierProbe
             var enclosureReport = NativeOrbitCaptureVerifier.Verify(enclosure.Root);
             Check(enclosureReport.OracleKnownFrames == 1 && enclosureReport.AlternativeCoreGroups == 0 && enclosureReport.AlternativeFloat32Groups == 1,
                 "Known nonfused shader path can establish the separately reported FP32 common-plane proof");
+            var successor = WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedVertexTransformSuccessorRenderer;
+            enclosure.Manifest["renderer"] = successor; enclosure.Flush();
+            var successorReport = NativeOrbitCaptureVerifier.Verify(enclosure.Root);
+            Check(successorReport.OracleKnownFrames == 1 && successorReport.AlternativeCoreGroups == 0 &&
+                successorReport.AlternativeFloat32Groups == 1 && successorReport.Qualification == "BLOCKED",
+                "Exact source-equivalent successor permits only the known nonfused FP32 certificate");
+            foreach (var unsupported in new[]
+            {
+                "0.1.0+4580", successor.ToUpperInvariant(), successor + " ", successor + "-dirty",
+                successor[..^1] + "4", "0.1.0-dev.48168695620.1",
+            })
+            {
+                enclosure.Manifest["renderer"] = unsupported; enclosure.Flush();
+                var unsupportedReport = NativeOrbitCaptureVerifier.Verify(enclosure.Root);
+                Check(unsupportedReport.OracleUnknownFrames == 1 && unsupportedReport.AlternativeFloat32Groups == 0 &&
+                    unsupportedReport.OracleMismatchCount is null && unsupportedReport.ObservedOracleMismatches == 0,
+                    "Unsupported successor identity stays unknown rather than becoming zero-error evidence");
+            }
             enclosure.Manifest["renderer"] = "0.1.0+unsupported-renderer"; enclosure.Flush();
             Check(NativeOrbitCaptureVerifier.Verify(enclosure.Root).OracleUnknownFrames == 1,
                 "A different renderer cannot inherit the checked vertex-transform proof");
             enclosure.Manifest.Remove("renderer"); enclosure.Flush();
             Check(NativeOrbitCaptureVerifier.Verify(enclosure.Root).OracleUnknownFrames == 1,
                 "A missing renderer declaration cannot establish the checked vertex-transform proof");
-            enclosure.Manifest["renderer"] = WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedVertexTransformRenderer;
-            enclosure.Native["FusedTerrainStyle"] = 0; enclosure.Flush();
-            Check(NativeOrbitCaptureVerifier.Verify(enclosure.Root).OracleUnknownFrames == 1,
-                "Unsupported fused path cannot use the nonfused shader enclosure");
+            foreach (var supported in new[] { WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedVertexTransformRenderer, successor })
+            {
+                enclosure.Manifest["renderer"] = supported;
+                enclosure.Native["FusedTerrainStyle"] = 0; enclosure.Flush();
+                Check(NativeOrbitCaptureVerifier.Verify(enclosure.Root).OracleUnknownFrames == 1,
+                    "Neither supported renderer can use the nonfused enclosure for a fused path");
+            }
+            var translated = Fixture.Create(root, "successor-translated-enclosure", sourcePositions:
+                [new(-1.00001f,-.2f,.4f),new(-1.00001f,.2f,.4f),new(-1.00001f,0,.6f)], sourceTranslation: Vector3.UnitY);
+            translated.Manifest["renderer"] = successor;
+            translated.Native["WorldViewProjection"] = JsonSerializer.SerializeToNode(Matrix4x4.Identity, Json);
+            translated.Native["FusedTerrainStyle"] = null; translated.Flush();
+            var translatedReport = NativeOrbitCaptureVerifier.Verify(translated.Root);
+            Check(translatedReport.OracleUnknownFrames == 1 && translatedReport.AlternativeFloat32Groups == 0 &&
+                translatedReport.OracleMismatchCount is null,
+                "Supported successor cannot bypass the zero-group-translation enclosure restriction");
 
             Rejected("qualification-go", value => value.Manifest["qualification"] = "PASSED");
             Rejected("runtime-go", value => value.Manifest["runtimeImplementation226"] = "GO");
@@ -242,13 +272,13 @@ internal static class NativeOrbitCaptureVerifierProbe
         internal JsonObject Native => Rows[0]["native"]!.AsObject();
         internal JsonObject Sidecar => Contexts["contexts"]![0]!["sidecar"]!.AsObject();
         internal JsonObject Geometry => Contexts["geometries"]![0]!.AsObject();
-        internal static Fixture Create(string root, string name, bool visible = false, bool twoGroups = false, Vector3[]? sourcePositions = null)
+        internal static Fixture Create(string root, string name, bool visible = false, bool twoGroups = false, Vector3[]? sourcePositions = null, Vector3? sourceTranslation = null)
         {
             var directory = Path.Combine(root, name); Directory.CreateDirectory(directory);
             Vector3[] positions = sourcePositions ?? (visible ? [new(0,0,-.5f),new(.1f,0,-.5f),new(0,.1f,-.5f)] :
                 [new(3,0,-.5f),new(4,0,-.5f),new(3,1,-.5f)]);
             uint[] indices = [0,1,2];
-            var mesh = new RenderMeshInstance(RenderMesh.Create(positions, indices), Vector3.Zero);
+            var mesh = new RenderMeshInstance(RenderMesh.Create(positions, indices), sourceTranslation ?? Vector3.Zero);
             var meshes = twoGroups ? new[] { mesh, mesh } : new[] { mesh };
             var digest = OrbitalCaptureIdentity.ComputeTrianglePositionsSha256(meshes);
             var geometryName = "geometry-" + digest + ".bin"; var geometryPath = Path.Combine(directory, geometryName);

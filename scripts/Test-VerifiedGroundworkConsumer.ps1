@@ -327,6 +327,7 @@ try {
         if ($LASTEXITCODE) { throw 'Fixed Orbit probe locked restore failed.' }
         dotnet run --project scripts/OrbitGroupProbe -c Release --no-restore -- --client $assembly
         if ($LASTEXITCODE) { throw 'Fixed Orbit production geometry/admission probe failed.' }
+        Invoke-HostSmoke $assembly '--r09-observer-contract-proof' 'R09 readiness observer contract PASSED (synthetic; no runtime attribution).'
         Invoke-HostSmoke $assembly '--headless-smoke' 'PASS: WYU headless startup and shutdown.'
         Invoke-HostSmoke $assembly '--fault-smoke' 'PASS: WYU controlled fault shutdown.'
         if ($WindowSmoke) { Invoke-HostSmoke $assembly '--window-smoke' 'PASS: WYU Windows startup and shutdown.' }

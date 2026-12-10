@@ -16,6 +16,8 @@ internal static class Program
             return ReferenceNightSky.WriteCredits();
         if (args is ["--night-sky-contract-proof"])
             return NightSkyVerification.Run();
+        if (args is ["--r09-observer-contract-proof"])
+            return R09ReadinessObserverProof.Run();
         if (args is ["--cooked-static-asset-proof"])
             return CookedStaticAssetVerification.Run();
         if (args is ["--prop-uv-lod-proof", "hardware" or "warp", var propUvOutput])
