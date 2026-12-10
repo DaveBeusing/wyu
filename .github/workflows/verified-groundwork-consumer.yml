@@ -203,7 +203,7 @@ jobs:
         run: ./scripts/Test-SkyMeasurementBuffer.ps1
 
       - name: Verify bounded native orbit capture adapter without a GPU
-        run: ./scripts/Test-NativeOrbitSmokeAdapter.ps1
+        run: ./scripts/Test-NativeOrbitSmokeAdapter.ps1 -ChildCustody
 
       - name: Verify the R09 density comparison protocol without a GPU
         run: ./scripts/Test-R09ComparisonProtocol.ps1

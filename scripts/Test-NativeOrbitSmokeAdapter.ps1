@@ -1,3 +1,4 @@
+param([switch]$ChildCustody)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 # Load only actual pure guards from the runner; never launch a process or call a graphics API.
@@ -5,7 +6,8 @@ $tokens=$null; $parseErrors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile(
     (Join-Path $PSScriptRoot 'Capture-NativeOrbitSmoke.ps1'),[ref]$tokens,[ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors -join "`n") }
-foreach ($name in 'Get-SmokeArms','Read-SmokeDeadline','Assert-SmokeBudget','Assert-FunctionalCoverage') {
+foreach ($name in 'Get-SmokeArms','Read-SmokeDeadline','Assert-SmokeBudget','Assert-FunctionalCoverage',
+    'Get-SmokeWorkerScript','Invoke-BoundedChild') {
     $definition=$ast.Find({param($node)
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name
     },$false)
@@ -63,3 +65,44 @@ Write-ProofRows
 $report.NativeFrames=3
 Reject { Assert-FunctionalCoverage $report $root 'Horizon' 97 $true } 'missing native row'
 Write-Host "PASS: native adapter arm/deadline/reserve/every-row extent guards; synthetic evidence $root"
+if ($ChildCustody) {
+    # Explicit bounded process regression; no client/native/GPU work. Uses the real wrapper,
+    # with a PowerShell parent that exits while a descendant retains its inherited stdout pipe.
+    $dotnet=$workerHost=Join-Path $PSHOME 'pwsh.exe'
+    $jobSource=Join-Path $PSScriptRoot 'ReferenceSkyTraceJob.cs'
+    $absoluteDeadline=[DateTimeOffset]::UtcNow.AddMinutes(4)
+    function Assert-Payload { } # Synthetic launcher fixture, not evidence of a frozen live client.
+    $descendantReceipt=Join-Path $root 'descendant.pid'
+    $descendant="[IO.File]::WriteAllText('$($descendantReceipt.Replace("'","''"))',[string]`$PID); Start-Sleep -Seconds 30"
+    $descendantEncoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($descendant))
+    $parent=@'
+$start=[Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'))
+$start.UseShellExecute=$false; $start.CreateNoWindow=$true
+foreach ($argument in @('-NoProfile','-NonInteractive','-EncodedCommand','__DESCENDANT__')) { $start.ArgumentList.Add($argument) }
+$child=[Diagnostics.Process]::Start($start)
+$until=[DateTime]::UtcNow.AddSeconds(3)
+while (-not (Test-Path -LiteralPath '__RECEIPT__') -and [DateTime]::UtcNow -lt $until) { Start-Sleep -Milliseconds 20 }
+if (-not (Test-Path -LiteralPath '__RECEIPT__')) { exit 2 }
+$child.Dispose()
+exit 0
+'@
+    $parent=$parent.Replace('__DESCENDANT__',$descendantEncoded).Replace('__RECEIPT__',$descendantReceipt.Replace("'","''"))
+    $parentEncoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($parent))
+    $prefix=Join-Path $root 'parent-exits-pipe-holder'
+    $clock=[Diagnostics.Stopwatch]::StartNew(); $failure=$null
+    try { Invoke-BoundedChild @('-NoProfile','-NonInteractive','-EncodedCommand',$parentEncoded) @{} $prefix | Out-Null }
+    catch { $failure=$_.Exception.Message }
+    $receipt=Get-Content -LiteralPath ($prefix+'.process.json') -Raw | ConvertFrom-Json
+    if ($null -eq $failure -or -not $receipt.CleanupVerified -or $receipt.CleanupFailed -or
+        $receipt.ProcessId -le 0 -or $clock.Elapsed.TotalSeconds -gt 20 -or
+        -not (Test-Path -LiteralPath $descendantReceipt)) { throw "Owned job pipe-holder regression failed: $failure" }
+    $descendantId=[int](Get-Content -LiteralPath $descendantReceipt -Raw)
+    $survivor=$null
+    try { $survivor=[Diagnostics.Process]::GetProcessById($descendantId) }
+    catch [ArgumentException] { }
+    if ($null -ne $survivor) {
+        try { if (-not $survivor.WaitForExit(1000)) { throw 'Owned pipe-holder descendant survived verified job cleanup.' } }
+        finally { $survivor.Dispose() }
+    }
+    Write-Host 'PASS: parent exit with inherited-pipe descendant fails closed and terminates the owned job.'
+}

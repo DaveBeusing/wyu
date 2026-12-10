@@ -34,6 +34,10 @@ Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count*2)
 $client = (Resolve-Path -LiteralPath $Assembly).Path
 $verifier = (Resolve-Path -LiteralPath $VerifierAssembly).Path
 $dotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
+$workerHost=Join-Path $PSHOME 'pwsh.exe'
+$jobSource=Join-Path $PSScriptRoot 'ReferenceSkyTraceJob.cs'
+if (-not (Test-Path -LiteralPath $workerHost -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $jobSource -PathType Leaf)) { throw 'Windows PowerShell worker or owned-job helper is missing.' }
 if ([IO.Path]::GetExtension($client) -cne '.dll' -or [IO.Path]::GetExtension($verifier) -cne '.dll') {
     throw 'Client and verifier must be exact built DLL entry points.'
 }
@@ -53,6 +57,10 @@ $hashes = @(foreach ($role in @(@{Name='client';Path=$client},@{Name='verifier';
     }
 })
 $hashes += [pscustomobject]@{Role='host';Path=$dotnet;Bytes=(Get-Item -LiteralPath $dotnet).Length;SHA256=(Get-FileHash -LiteralPath $dotnet).Hash}
+foreach ($tool in @($workerHost,$jobSource)) {
+    if ((Get-Item -LiteralPath $tool).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Reparse worker tool is unsupported.' }
+    $hashes += [pscustomobject]@{Role='custody';Path=$tool;Bytes=(Get-Item -LiteralPath $tool).Length;SHA256=(Get-FileHash -LiteralPath $tool).Hash}
+}
 function Assert-Payload {
     foreach ($role in @(@{Name='client';Path=$client},@{Name='verifier';Path=$verifier})) {
         $current=@(Get-ChildItem -LiteralPath (Split-Path -Parent $role.Path) -File -Recurse |
@@ -69,56 +77,106 @@ function Assert-Payload {
 }
 # A bounded wrapper is shared by the client and the offline verifier. Environment changes
 # apply only to the owned child; inherited profilers/event collectors cannot contaminate it.
+function Get-SmokeWorkerScript {
+    # Reuses the existing ReferenceSkyTraceJob suspended-worker pattern. This worker and
+    # every child are inside the kill-on-close job BEFORE any managed worker code runs.
+    return @'
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+$config=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__SMOKE_INPUT__')) | ConvertFrom-Json
+$start=[Diagnostics.ProcessStartInfo]::new($config.executable)
+$start.UseShellExecute=$false; $start.CreateNoWindow=$true
+$start.RedirectStandardOutput=$true; $start.RedirectStandardError=$true
+foreach ($argument in $config.arguments) { $start.ArgumentList.Add($argument) }
+$process=$null; $stdout=$null; $stderr=$null
+try {
+    $stdout=[IO.FileStream]::new($config.stdout,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read,1)
+    $stderr=[IO.FileStream]::new($config.stderr,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read,1)
+    $process=[Diagnostics.Process]::Start($start)
+    if ($null -eq $process) { throw 'Owned capture child did not start.' }
+    [IO.File]::WriteAllText($config.child,([pscustomobject]@{ProcessId=$process.Id} | ConvertTo-Json -Compress))
+    $copies=[Threading.Tasks.Task[]]@($process.StandardOutput.BaseStream.CopyToAsync($stdout),
+        $process.StandardError.BaseStream.CopyToAsync($stderr))
+    # The outer assigned job owns this wait, including a parent that exits with pipe holders.
+    $process.WaitForExit()
+    if (-not [Threading.Tasks.Task]::WaitAll($copies,5000)) { throw 'Owned child output pipes did not close within the cleanup deadline.' }
+    foreach ($copy in $copies) { [void]$copy.GetAwaiter().GetResult() }
+    exit $process.ExitCode
+} catch {
+    [IO.File]::WriteAllText($config.failure,$_.Exception.Message)
+    exit 1
+} finally {
+    if ($null -ne $process) { $process.Dispose() }
+    if ($null -ne $stdout) { $stdout.Dispose() }
+    if ($null -ne $stderr) { $stderr.Dispose() }
+}
+'@
+}
 function Invoke-BoundedChild([string[]]$Arguments,[hashtable]$Flags,[string]$Prefix) {
     Assert-Payload
     Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow)
     $runDeadline=[DateTimeOffset]::UtcNow.AddSeconds(210)
     $start = [Diagnostics.ProcessStartInfo]::new($dotnet)
     $start.UseShellExecute=$false; $start.CreateNoWindow=$true
-    $start.RedirectStandardOutput=$true; $start.RedirectStandardError=$true
     foreach ($key in @($start.Environment.Keys)) {
         if ($key -match '^(WYU_|GROUNDWORK_|DOTNET_|COMPlus_|CORECLR_|COR_)') {
             $start.Environment.Remove($key) | Out-Null
         }
     }
     foreach ($key in $Flags.Keys) { $start.Environment[$key]=$Flags[$key] }
-    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    $childEnvironment=[Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($entry in $start.Environment.GetEnumerator()) { $childEnvironment[$entry.Key]=$entry.Value }
+    $environmentBlock=(($childEnvironment.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "`0")+"`0`0"
     $result=[pscustomobject]@{StartedUtc=[DateTime]::UtcNow.ToString('O');ProcessId=0;ExitCode=$null;
-        TimedOut=$false;OutputLimitExceeded=$false;CleanupFailed=$false;DeadlineUtc=$absoluteDeadline.ToString('O');
+        TimedOut=$false;OutputLimitExceeded=$false;CleanupFailed=$false;CleanupVerified=$false;CleanupError=$null;
+        Custody='ReferenceSkyTraceJob suspended worker; kill-on-close/no-breakaway';DeadlineUtc=$absoluteDeadline.ToString('O');
         RunDeadlineUtc=$runDeadline.ToString('O');EndedUtc=$null;Stdout=$Prefix+'.stdout';Stderr=$Prefix+'.stderr'}
-    $process=[Diagnostics.Process]::new(); $process.StartInfo=$start
-    $output=$null; $errors=$null
+    $inputJson=@{executable=$dotnet;arguments=$Arguments;stdout=$result.Stdout;stderr=$result.Stderr;
+        child=$Prefix+'.child.json';failure=$Prefix+'.worker-error'} | ConvertTo-Json -Compress
+    $inputBase64=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($inputJson))
+    $worker=(Get-SmokeWorkerScript).Replace('__SMOKE_INPUT__',$inputBase64)
+    $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($worker))
+    $job=$null
     try {
-        $output=[IO.File]::Open($result.Stdout,'CreateNew','Write','Read')
-        $errors=[IO.File]::Open($result.Stderr,'CreateNew','Write','Read')
-        if (-not $process.Start()) { throw 'Owned child did not start.' }
-        $result.ProcessId=$process.Id
-        $copyOut=$process.StandardOutput.BaseStream.CopyToAsync($output)
-        $copyErr=$process.StandardError.BaseStream.CopyToAsync($errors)
+        if (-not ('ReferenceSkyTraceJob' -as [type])) { Add-Type -Path $jobSource }
+        # Recheck after compilation/configuration: they cannot consume the full child allowance.
+        Assert-Payload
+        Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow)
+        $runDeadline=[DateTimeOffset]::UtcNow.AddSeconds(210)
+        $result.RunDeadlineUtc=$runDeadline.ToString('O')
+        $job=[ReferenceSkyTraceJob]::new()
+        $job.Start($workerHost,$encoded,[Environment]::CurrentDirectory,$environmentBlock)
         $clock=[Diagnostics.Stopwatch]::StartNew()
-        while (-not $process.WaitForExit(100)) {
+        while (-not $job.WaitForRoot(100)) {
             $result.TimedOut=$clock.ElapsedMilliseconds -ge 210000 -or [DateTimeOffset]::UtcNow -ge $runDeadline -or
                 [DateTimeOffset]::UtcNow -ge $absoluteDeadline.AddSeconds(-15)
-            $result.OutputLimitExceeded=$output.Length -gt 8MB -or $errors.Length -gt 1MB
-            if ($result.TimedOut -or $result.OutputLimitExceeded) { $process.Kill($true); break }
+            $result.OutputLimitExceeded=((Test-Path -LiteralPath $result.Stdout) -and (Get-Item -LiteralPath $result.Stdout).Length -gt 8MB) -or
+                ((Test-Path -LiteralPath $result.Stderr) -and (Get-Item -LiteralPath $result.Stderr).Length -gt 1MB)
+            if ($result.TimedOut -or $result.OutputLimitExceeded) { break }
         }
-        if (-not $process.WaitForExit(5000)) { $result.CleanupFailed=$true; throw 'Owned child process tree failed to stop.' }
-        # Descendants may retain inherited pipe handles. Bound stream-drain time as well.
-        if (-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($copyOut,$copyErr),5000)) {
-            $result.CleanupFailed=$true; throw 'Owned child output pipes did not close within the cleanup deadline.'
+        if ($result.TimedOut -or $result.OutputLimitExceeded) { throw 'Owned child runtime/output bound exceeded.' }
+        $result.ExitCode=$job.ExitCode
+        # Root exit never proves descendant termination. Query the job, not a stale parent PID.
+        if (-not $job.IsEmpty()) { throw 'Owned worker exited with live descendants.' }
+        $result.CleanupVerified=$true
+        if (Test-Path -LiteralPath ($Prefix+'.worker-error')) {
+            throw (Get-Content -LiteralPath ($Prefix+'.worker-error') -Raw)
         }
-        [void]$copyOut.GetAwaiter().GetResult(); [void]$copyErr.GetAwaiter().GetResult()
-        $result.ExitCode=$process.ExitCode
-        $result.OutputLimitExceeded=$result.OutputLimitExceeded -or $output.Length -gt 8MB -or $errors.Length -gt 1MB
+        $result.OutputLimitExceeded=(Get-Item -LiteralPath $result.Stdout).Length -gt 8MB -or (Get-Item -LiteralPath $result.Stderr).Length -gt 1MB
     } finally {
-        if ($result.ProcessId -ne 0 -and -not $process.HasExited) {
-            $process.Kill($true)
-            if (-not $process.WaitForExit(5000)) { $result.CleanupFailed=$true }
+        if ($null -ne $job) {
+            try {
+                # This also runs when the root already exited while descendants retained pipes.
+                if (-not $result.CleanupVerified) { $result.CleanupVerified=$job.TerminateAndWait(5000) }
+                $result.CleanupFailed=-not $result.CleanupVerified
+            } catch { $result.CleanupFailed=$true; $result.CleanupError=$_.Exception.Message }
+            finally { $job.Dispose() }
+        }
+        if (Test-Path -LiteralPath ($Prefix+'.child.json')) {
+            try { $result.ProcessId=(Get-Content -LiteralPath ($Prefix+'.child.json') -Raw | ConvertFrom-Json).ProcessId }
+            catch { $result.CleanupFailed=$true; $result.CleanupError='Child PID receipt malformed.' }
         }
         $result.EndedUtc=[DateTimeOffset]::UtcNow.ToString('O')
-        $process.Dispose()
-        if ($null -ne $output) { $output.Dispose() }
-        if ($null -ne $errors) { $errors.Dispose() }
         # Retain timeout/start/cleanup failures even when the caller never receives a result.
         $result | ConvertTo-Json | Set-Content -LiteralPath ($Prefix+'.process.json') -Encoding utf8
     }
@@ -145,7 +203,9 @@ function Assert-FunctionalCoverage($Report,[string]$Capture,[string]$ExpectedMod
     $observed=0; $freshC=0
     foreach ($page in $inventory.pages) {
         if ($page.name -cnotmatch '^native-orbit-[0-9]{4}\.jsonl$') { throw 'Unexpected verified page name.' }
-        foreach ($line in [IO.File]::ReadLines((Join-Path $Capture $page.name))) {
+        $reader=[IO.StreamReader]::new((Join-Path $Capture $page.name))
+        try {
+          while ($null -ne ($line=$reader.ReadLine())) {
             $row=$line | ConvertFrom-Json
             if ($row.schema -cne 'wyu.native-orbit-frame.v1') { continue }
             if ($RequireReferenceExtent -and ($row.native.Width -isnot [int] -and $row.native.Width -isnot [long] -or
@@ -163,7 +223,8 @@ function Assert-FunctionalCoverage($Report,[string]$Capture,[string]$ExpectedMod
             if ($ExpectedMode -ceq 'Baseline' -and $row.native.HorizonAdmitted) { throw 'A unexpectedly admitted horizon culling.' }
             if ($ExpectedMode -ceq 'Horizon' -and $row.native.HorizonAdmitted -and $context.authoritativeAtSubmit) { $freshC++ }
             $observed++
-        }
+          }
+        } finally { $reader.Dispose() }
     }
     if ($observed -ne $Report.NativeFrames -or ($ExpectedMode -ceq 'Horizon' -and $freshC -le 0)) {
         throw 'Actual native rows or current-world C admission coverage are missing.'
