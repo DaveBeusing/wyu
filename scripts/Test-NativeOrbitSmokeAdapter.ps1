@@ -7,7 +7,9 @@ $ast=[Management.Automation.Language.Parser]::ParseFile(
     (Join-Path $PSScriptRoot 'Capture-NativeOrbitSmoke.ps1'),[ref]$tokens,[ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors -join "`n") }
 foreach ($name in 'Get-SmokeArms','Read-SmokeDeadline','Assert-SmokeBudget','Assert-FunctionalCoverage',
-    'Get-SmokeWorkerScript','Invoke-BoundedChild','Get-SmokeClientInvocation','Read-SmokeChildReceipt') {
+    'Get-SmokeWorkerScript','Invoke-BoundedChild','Get-SmokeClientInvocation','Read-SmokeChildReceipt',
+    'Get-SmokePackageGSmoke','Assert-SmokeEditedPadMode','Read-SmokeEditedFile','Convert-SmokeEditedJson',
+    'Read-SmokeEditedPadEvidence','Assert-SmokeEditedCapture') {
     $definition=$ast.Find({param($node)
         $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name
     },$false)
@@ -109,6 +111,156 @@ Write-ProofRows
 $report.NativeFrames=3
 Reject { Assert-FunctionalCoverage $report $root 'Horizon' 97 $true } 'missing native row'
 Write-Host "PASS: native adapter arm/deadline/reserve/every-row extent guards; synthetic evidence $root"
+# Edited mode remains opt-in and uses the existing installed helper's actual
+# path/strict-duplicate guards. Synthetic files below are not verifier-valid
+# captures and never establish real certificate or installer authority.
+$installedAst=[Management.Automation.Language.Parser]::ParseFile(
+    (Join-Path $PSScriptRoot 'Read-NativeOrbitInstalledProvenance.ps1'),[ref]$tokens,[ref]$parseErrors)
+if ($parseErrors.Count) { throw 'Installed helper parse failed.' }
+foreach ($name in 'Assert-SmokeLocalPath','Assert-SmokeUniqueJson') {
+    $definition=$installedAst.Find({param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq $name
+    },$false)
+    if ($null -eq $definition) { throw 'Missing actual installed helper guard.' }
+    . ([scriptblock]::Create($definition.Extent.Text))
+}
+if ((Get-SmokePackageGSmoke $false) -cne '1' -or (Get-SmokePackageGSmoke $true) -cne '0' -or
+    $command.Parameters['EditedPadRoute'].ParameterType -ne [Management.Automation.SwitchParameter]) {
+    throw 'Edited route changed the default sky route or is not an explicit switch.'
+}
+$editedConsumer=[pscustomobject]@{
+    Kind='REGISTERED_INSTALLED_APPHOST';WyuCommit='c6dbd132d7c2badf91ca7ea9a53da4e12e0005a6'
+    GroundworkCommit='4580b3dc700a95f2574326a352e9c7f3cd17a8b3'
+    GroundworkVersion='0.1.0-dev.48168695620.1';ExpectedBundledRuntime='10.0.14'
+    GroundworkManifestSha256='BA924F836A17289BFD4C582035D75562070825459259C3B225A17052DF310348'
+    ManifestSha256='63CDFD9E57368831677F027A54C8441974DB7276A8C490AE969C82554BD3C6D9'
+}
+Assert-SmokeEditedPadMode $true $true $true 'vertex' $editedConsumer
+Reject { Assert-SmokeEditedPadMode $false $true $true 'vertex' $editedConsumer } 'edited source DLL mode'
+Reject { Assert-SmokeEditedPadMode $true $false $true 'vertex' $editedConsumer } 'edited full A/B/A/C mode'
+Reject { Assert-SmokeEditedPadMode $true $true $false 'vertex' $editedConsumer } 'edited non-reference extent'
+Reject { Assert-SmokeEditedPadMode $true $true $true 'pbr' $editedConsumer } 'edited PBR mode'
+foreach ($field in @($editedConsumer.PSObject.Properties.Name)) {
+    $saved=$editedConsumer.$field
+    $editedConsumer.$field='unrelated'
+    Reject { Assert-SmokeEditedPadMode $true $true $true 'vertex' $editedConsumer } "wrong edited consumer $field"
+    $editedConsumer.$field=$saved
+}
+$editedRoot=Join-Path $root 'edited-synthetic'
+New-Item -ItemType Directory -Path $editedRoot | Out-Null
+$editedLog=Join-Path $editedRoot 'client.stdout'
+function Write-EditedProofLog([string]$Fault='') {
+    $overlay='b'*64
+    $lines=@('WP11 FLIGHT PAD before=4100 edited=4100.5 revision=2',
+        "WP11 FLIGHT launch tick=0 revision=2 overlay=$overlay p=16,4100,16 v=0,0,0 drift=0",
+        "WP11 LANDED generation=2 tick=80 revision=2 overlay=$overlay craft=16,4100,16 player=16,4101,16",
+        'PASS: WYU WP11 exploration, rebase and native shutdown.')
+    switch ($Fault) {
+        'small' { $lines[0]=$lines[0].Replace('4100.5','4100.499') }
+        'nonfinite' { $lines[0]=$lines[0].Replace('4100.5','1e999') }
+        'revision' { $lines[1]=$lines[1].Replace('revision=2','revision=3') }
+        'overlay' { $lines[2]=$lines[2].Replace($overlay,('c'*64)) }
+        'digest' { $lines[1]=$lines[1].Replace($overlay,('g'*64)) }
+        'duplicate' { $lines=@($lines[0])+$lines }
+        'reordered' { $lines=@($lines[1],$lines[0],$lines[2],$lines[3]) }
+        'missing' { $lines=$lines[0..2] }
+        'generation' { $lines[2]=$lines[2].Replace('generation=2','generation=3') }
+        'revision-overflow' { $lines[0]=$lines[0].Replace('revision=2','revision=18446744073709551616') }
+        'bad-prefix' { $lines[0]+=' extra=1' }
+    }
+    [IO.File]::WriteAllText($editedLog,($lines -join "`n")+"`n")
+}
+Write-EditedProofLog
+$editedEvidence=Read-SmokeEditedPadEvidence $editedLog
+if ($editedEvidence.DisplacementMeters -ne 0.5 -or $editedEvidence.TerrainRevision -ne 2 -or
+    $editedEvidence.Qualification -cne 'BLOCKED') { throw 'Edited boundary observation rejected.' }
+foreach ($fault in 'small','nonfinite','revision','overlay','digest','duplicate','reordered','missing','generation','revision-overflow','bad-prefix') {
+    Write-EditedProofLog $fault
+    Reject { Read-SmokeEditedPadEvidence $editedLog } "edited log $fault"
+}
+Write-EditedProofLog
+$editedReport=[pscustomobject]@{Integrity='VERIFIED';Qualification='BLOCKED';RuntimeImplementation226='NO-GO';
+    NativeFrames=2;OracleKnownFrames=2;OracleUnknownFrames=0;OracleMismatchCount=0;ObservedOracleMismatches=0;
+    UniquePresentCandidates=2;VerifiedPresentCalls=2;SuccessfulPresentCalls=2;AmbiguousPresentFrames=0;MissingPresentFrames=0}
+function Write-EditedCaptureProof([string]$Fault='') {
+    $descriptor=[ordered]@{WorldId='ce907392-c397-479a-aae5-0cb19c1bcaa6';Seed=42}
+    $terrain=[ordered]@{Generation=2;TerrainRevision=2;View=[ordered]@{RendererEpoch=1;View=3}}
+    $coreTerrain=$terrain
+    if ($Fault -ceq 'source-epoch') {
+        $coreTerrain=($terrain | ConvertTo-Json -Depth 10 | ConvertFrom-Json -DateKind String)
+        $coreTerrain.View.RendererEpoch=9
+    }
+    $sidecar=[ordered]@{schema='wyu.orbit-proof-context.v1';descriptor=$descriptor;source=$terrain;currentAtSubmit=$terrain;
+        destinationEpoch=2;profile='OpaqueVertexTerrain';mode='Horizon';
+        core=[ordered]@{Descriptor=$descriptor;Terrain=$coreTerrain;OverlaySha256=('b'*64)};
+        authoritativeAtSubmit=$true;renderedOuterRadius=4200}
+    switch ($Fault) {
+        'context-revision' { $terrain.TerrainRevision=3 }
+        'context-overlay' { $sidecar.core.OverlaySha256='c'*64 }
+        'authority' { $sidecar.authoritativeAtSubmit=$false }
+    }
+    $sidecarText=$sidecar | ConvertTo-Json -Depth 20 -Compress
+    $contextHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($sidecarText)))
+    $entries=@([ordered]@{sha256=$contextHash;sidecar=$sidecar})
+    if ($Fault -ceq 'context-digest') { $entries[0].sha256='E'*64 }
+    if ($Fault -ceq 'duplicate-context') { $entries+=$entries[0] }
+    if ($Fault -ceq 'unused-context') {
+        $other=($sidecarText | ConvertFrom-Json -DateKind String)
+        $other.renderedOuterRadius=4201
+        $otherText=$other | ConvertTo-Json -Depth 20 -Compress
+        $otherHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($otherText)))
+        $entries+=[ordered]@{sha256=$otherHash;sidecar=$other}
+    }
+    $contextsText=[ordered]@{schema='wyu.orbit-proof-contexts.v1';contexts=$entries} | ConvertTo-Json -Depth 24 -Compress
+    if ($Fault -ceq 'duplicate-json-field') { $contextsText=$contextsText.Replace('"mode":"Horizon"','"mode":"Horizon","mode":"Horizon"') }
+    [IO.File]::WriteAllText((Join-Path $editedRoot 'contexts.json'),$contextsText)
+    $rows=@(foreach ($sequence in 1,2) {
+        [ordered]@{schema='wyu.native-orbit-frame.v1';contextSha256=$contextHash;publicFrameMatches=$true;positionsMatch=$true;
+            oracle=[ordered]@{Known=$true;Mismatches=0};native=[ordered]@{ProcessId=123;GroupCount=97;Width=1920;Height=1080;
+                OwnerLifetime=2;SwapChainLifetime=2;Sequence=$sequence;QueueFence=$sequence;HorizonAdmitted=$true}}
+    })
+    switch ($Fault) {
+        'row-pid' { $rows[1].native.ProcessId=321 }
+        'row-extent' { $rows[1].native.Width=944 }
+        'row-string-extent' { $rows[1].native.Width='1920' }
+        'row-group' { $rows[1].native.GroupCount=2 }
+        'row-context' { $rows[1].contextSha256='F'*64 }
+        'row-unknown' { $rows[1].oracle.Known=$false }
+        'row-mismatch' { $rows[1].oracle.Mismatches=1 }
+        'row-unadmitted' { $rows[1].native.HorizonAdmitted=$false }
+        'row-duplicate' { $rows[1]=$rows[0] }
+    }
+    $pageText=(($rows | ForEach-Object { $_ | ConvertTo-Json -Depth 15 -Compress }) -join "`n")+"`n"
+    $bytes=[Text.Encoding]::UTF8.GetBytes($pageText)
+    [IO.File]::WriteAllBytes((Join-Path $editedRoot 'native-orbit-0000.jsonl'),$bytes)
+    $pageHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
+    if ($Fault -ceq 'page-hash') { $pageHash='A'*64 }
+    [ordered]@{schema='wyu.native-orbit-inventory.v1';pages=@([ordered]@{
+        name='native-orbit-0000.jsonl';bytes=$bytes.Length;rows=2;sha256=$pageHash})} |
+        ConvertTo-Json -Depth 10 -Compress | Set-Content -LiteralPath (Join-Path $editedRoot 'manifest.json') -Encoding utf8
+}
+Write-EditedCaptureProof
+$editedCoverage=Assert-SmokeEditedCapture $editedReport $editedRoot $editedEvidence 123
+if ($editedCoverage.NativeFrames -ne 2 -or $editedCoverage.SourceRendererEpoch -ne 1 -or
+    $editedCoverage.DestinationRendererEpoch -ne 2 -or !$editedCoverage.AllNativeFramesCurrentEditedRevision) {
+    throw 'Edited hash-bound current C observation missing.'
+}
+foreach ($fault in 'context-revision','context-overlay','source-epoch','authority','context-digest','duplicate-context',
+    'unused-context','duplicate-json-field','row-pid','row-extent','row-string-extent','row-group','row-context',
+    'row-unknown','row-mismatch','row-unadmitted','row-duplicate','page-hash') {
+    Write-EditedCaptureProof $fault
+    Reject { Assert-SmokeEditedCapture $editedReport $editedRoot $editedEvidence 123 } "edited capture $fault"
+}
+Write-EditedCaptureProof
+foreach ($field in 'OracleKnownFrames','OracleUnknownFrames','OracleMismatchCount','ObservedOracleMismatches',
+    'UniquePresentCandidates','VerifiedPresentCalls','SuccessfulPresentCalls','AmbiguousPresentFrames','MissingPresentFrames') {
+    $saved=$editedReport.$field
+    $editedReport.$field=$saved+1
+    Reject { Assert-SmokeEditedCapture $editedReport $editedRoot $editedEvidence 123 } "edited verifier $field"
+    $editedReport.$field=$saved
+}
+Reject { Assert-SmokeEditedCapture $editedReport $editedRoot $editedEvidence 0 } 'edited missing owned PID'
+Write-Host 'PASS: default-off edited route mode/cohort/log-chain/current-context/full-Known/unique-Present controls; synthetic only.'
 if ($ChildCustody) {
     $isInstalled=$false
     # Explicit bounded process regression; no client/native/GPU work. Uses the real wrapper,
