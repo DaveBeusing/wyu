@@ -18,6 +18,9 @@ Use the existing game controls: WASD to move, E to remove terrain, Q to fill,
 F1 for diagnostics, F5 to save, F6 for flight, Escape for the session menu and
 F10 to save and leave. Space retains its ordinary gameplay action. The separate
 fixed-reference preview's pause and camera shortcuts do not apply here.
+For a dark visual inspection, open the existing F3 console and use `time night`;
+`time live` restores live lighting. This presentation override does not replace
+the saved clock used by Aurora or trigger scheduled world events.
 
 The HUD distinguishes inactive emission, pending renderer observations,
 certified sky tiles and Legacy sky fallback. Certification applies only to
