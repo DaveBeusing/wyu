@@ -114,7 +114,7 @@ $existing=Join-Path $proofRoot 'existing.csv'
 [IO.File]::WriteAllText($existing,'preserve me',[Text.UTF8Encoding]::new($false))
 Reject-Readiness {& (Join-Path $PSScriptRoot 'Read-R09ReadinessObserver.ps1') -LogPath $fixture -OutputPath $existing} 'existing CLI output'
 if([IO.File]::ReadAllText($existing) -cne 'preserve me'){throw 'Existing output was replaced.'}
-Write-Host "R09 readiness observer additional controls: total $script:passed; source-only until tool clearance."
+Write-Host "R09 readiness observer additional controls: total $script:passed; offline controls; no app or qualification."
 $link=Join-Path $proofRoot 'linked-scripts'
 # Directory junctions require no developer-mode symlink permission on Windows.
 New-Item -ItemType Junction -Path $link -Target $PSScriptRoot | Out-Null

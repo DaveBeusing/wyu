@@ -17,6 +17,8 @@ $RecoveryMode='AtHandoff'; $DensityIntervalMode='FullSignScan'; $OrbitMeshes='ba
 $RequireEarlyColdFallback=$false; $RequireRecoveryColdFallback=$false; $RequireRecoveryMeshRebuild=$false
 $r09UploadTraceDecoderPath=Join-Path $PSScriptRoot 'Read-R09UploadLatency.ps1'
 $r09UploadTraceDecoderSha256=(Get-FileHash -LiteralPath $r09UploadTraceDecoderPath).Hash
+$r09PreparationTraceDecoderPath=Join-Path $PSScriptRoot 'Read-R09PreparationLatency.ps1'
+$r09PreparationTraceDecoderSha256=(Get-FileHash -LiteralPath $r09PreparationTraceDecoderPath).Hash
 $r09ReadinessObserverDecoderPath=Join-Path $PSScriptRoot 'Read-R09ReadinessObserver.ps1'
 $r09ReadinessObserverDecoderSha256=(Get-FileHash -LiteralPath $r09ReadinessObserverDecoderPath).Hash
 Import-R09ReadinessObserverDecoder $r09ReadinessObserverDecoderPath $r09ReadinessObserverDecoderSha256
@@ -25,13 +27,16 @@ $log=Read-R09ObserverLog $fixture
 if($log.RawSha256 -cne 'E8A8F09F0CBB20CBBB9F3A392C614D470E801813C69CD971A71FE4FDB0D5EB81'){throw 'Observer fixture changed.'}
 $lines=$log.Lines
 $script:passed=0
-function Reject-ObserverProtocol([scriptblock]$Action,[string]$Case){
-    $rejected=$false;try{& $Action | Out-Null}catch{$rejected=$true}
+function Reject-ObserverProtocol([scriptblock]$Action,[string]$Case,[string]$ExpectedPattern=''){
+    $rejected=$false;try{& $Action | Out-Null}catch{
+        if($ExpectedPattern -and $_.Exception.Message -cnotmatch $ExpectedPattern){throw "Wrong rejection for ${Case}: $($_.Exception.Message)"}
+        $rejected=$true
+    }
     if(!$rejected){throw "Protocol accepted $Case"};$script:passed++
 }
-$parsed=Read-Measurements $lines 'Retry' 0 $true $false $true
+$parsed=Read-Measurements $lines 'Retry' 0 $true $true $true
 $clean=@($lines | Where-Object {!$_.StartsWith('WYU R09 OBSERVER',[StringComparison]::Ordinal)})
-$legacy=Read-Measurements $clean 'Retry' 0 $true
+$legacy=Read-Measurements $clean 'Retry' 0 $true $true
 if($lines.Count-$clean.Count -ne 3 -or $parsed.ReadinessObserverTrace.Count -ne 3 -or
     $parsed.Intervals.Count -ne $legacy.Intervals.Count){throw 'Observer changed original interval inventory.'}
 # Every original field and endpoint must be identical, not only the new diagnostics.
@@ -59,17 +64,28 @@ foreach($record in $parsed.ReadinessObserverTrace){
         $record.Qualification -cne 'BLOCKED' -or $record.HistoricalFailuresResolved){throw 'Observer scope/provenance changed.'}
 }
 $script:passed++
-Reject-ObserverProtocol {Read-Measurements $lines 'Retry' 0} 'default observer family'
-Reject-ObserverProtocol {Read-Measurements $lines 'Retry' 0 $true} 'upload-only observer family'
-Reject-ObserverProtocol {Read-Measurements $lines 'Retry' 0 $false $false $true} 'observer without upload'
-Reject-ObserverProtocol {Read-Measurements $clean 'Retry' 0 $true $false $true} 'missing observers'
+# The full parse above has validated all three preparation/upload records. Strip
+# only preparation records to prove observer requires upload, not preparation.
+$withoutPreparation=@($lines | Where-Object {$_ -cnotmatch '^WYU R09 PREPARATION v2 \{.*\}$'})
+if($parsed.PreparationTrace.Count -ne 3 -or $lines.Count-$withoutPreparation.Count -ne 3){throw 'Expected three validated preparation records.'}
+$uploadObserver=Read-Measurements $withoutPreparation 'Retry' 0 $true $false $true
+if($uploadObserver.ReadinessObserverTrace.Count -ne 3 -or $uploadObserver.PSObject.Properties.Name -contains 'PreparationTrace'){
+    throw 'Upload plus observer unexpectedly requires preparation.'
+}
+$script:passed++
+$observerOnly=@($withoutPreparation | Where-Object {$_ -cnotmatch '^WYU R09 UPLOADTRACE v1 \{.*\}$'})
+if($parsed.UploadLatencyTrace.Count -ne 3 -or $withoutPreparation.Count-$observerOnly.Count -ne 3){throw 'Expected three validated upload records.'}
+Reject-ObserverProtocol {Read-Measurements $observerOnly 'Retry' 0} 'default observer family' '^Malformed R09 record: WYU R09 OBSERVER'
+Reject-ObserverProtocol {Read-Measurements $withoutPreparation 'Retry' 0 $true} 'upload-only observer family' '^Malformed R09 record: WYU R09 OBSERVER'
+Reject-ObserverProtocol {Read-Measurements $withoutPreparation 'Retry' 0 $false $false $true} 'observer without upload' '^Readiness observation requires original upload traces\.$'
+Reject-ObserverProtocol {Read-Measurements $clean 'Retry' 0 $true $true $true} 'missing observers' '^Expected exactly three readiness observer paths\.$'
 $first=@($lines | Where-Object {$_.StartsWith('WYU R09 OBSERVER',[StringComparison]::Ordinal)})[0]
-Reject-ObserverProtocol {Read-Measurements ($lines+$first) 'Retry' 0 $true $false $true} 'duplicate observer'
-Reject-ObserverProtocol {Read-Measurements ($lines -creplace 'OBSERVER v1','OBSERVER v2') 'Retry' 0 $true $false $true} 'future observer'
-Reject-ObserverProtocol {Read-Measurements ($lines+'WYU R09 FUTURE v1 {}') 'Retry' 0 $true $false $true} 'foreign family'
+Reject-ObserverProtocol {Read-Measurements ($lines+$first) 'Retry' 0 $true $true $true} 'duplicate observer' '^Invalid or duplicate observer path\.$'
+Reject-ObserverProtocol {Read-Measurements ($lines -creplace 'OBSERVER v1','OBSERVER v2') 'Retry' 0 $true $true $true} 'future observer' '^Unsupported readiness observer record\.$'
+Reject-ObserverProtocol {Read-Measurements ($lines+'WYU R09 FUTURE v1 {}') 'Retry' 0 $true $true $true} 'foreign family' '^Malformed R09 record: WYU R09 FUTURE'
 $goodHash=$r09ReadinessObserverDecoderSha256
 $r09ReadinessObserverDecoderSha256='0'*64
-Reject-ObserverProtocol {Read-Measurements $lines 'Retry' 0 $true $false $true} 'source hash mismatch'
+Reject-ObserverProtocol {Read-Measurements $lines 'Retry' 0 $true $true $true} 'source hash mismatch' '^Readiness observer decoder digest mismatch\.$'
 $r09ReadinessObserverDecoderSha256=$goodHash
 Reject-ObserverProtocol {Import-R09ReadinessObserverDecoder 'relative.ps1' $goodHash} 'relative helper'
 Reject-ObserverProtocol {Import-R09ReadinessObserverDecoder '\\server\share\helper.ps1' $goodHash} 'UNC helper'
