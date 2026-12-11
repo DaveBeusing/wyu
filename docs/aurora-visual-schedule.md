@@ -1,6 +1,6 @@
 # Aurora visual schedule
 
-Refs #80. This pure gameplay mapping prepares presentation inputs for the shared engine aurora. It is not a visible WYU integration: native current-world optical admission still requires a genuine owner-derived coverage witness and an exact published engine package.
+Refs #80. This pure gameplay mapping prepares presentation inputs for the shared engine Aurora. The distinct [playable Volume preview](volume-aurora-preview.md) applies it using engine-issued bounded no-hit coverage and an exact verified package. The mapping itself grants no optical or terrain authority.
 
 Day zero starts at tick zero. Each reference day has36,000 ticks at60Hz. Warning phases occur on days28/29,58/59 and88/89; storms occur on30/60/90, with weak/medium/extreme visual strength repeating every90days. Each storm has one subsequent decay day. Display-frame skipping, local solar lighting and an explicit preview cannot advance hazard events, batteries, radio, progression or the saved clock.
 
