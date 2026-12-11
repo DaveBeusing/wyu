@@ -1,0 +1,37 @@
+# Registered installed EXE Orbit capture
+
+Capture-NativeOrbitSmoke.ps1 retains its existing source-DLL mode and four-arm default.
+The Installed parameter set instead requires the actual WorldsYetUnseen.Client.exe,
+InstallerManifest and ExpectedInstallerManifestSha256. It launches that EXE directly inside
+the existing suspended Windows Job, with the install directory as its working directory;
+it does not run an installed DLL through an external dotnet runtime.
+
+The approved manifest is read, hashed and parsed from the same bounded byte buffer. Known
+installer identity, complete payload hashes, actual client/renderer informational revisions,
+bundled-runtime metadata and observed matching HKCU/Inno registration are checked.
+Registration is an observed declaration, not proof that installer lifecycle tests ran.
+ConsumerMode=RegisteredInstalledExe and Installed=true identify the selected cohort;
+InstalledLifecycleQualified=false and Qualification=BLOCKED retain that distinction.
+
+Before launch a bounded lease holds existing authenticated payload files against write/delete
+and directory identities against rename/delete. It remains through owned child cleanup and
+complete post-cleanup inventory checks. Directory sharing allows unrelated writes. Transient
+directory additions and actual loaded module paths are not authenticated by this mechanism.
+Acquisition and launch failures release retained handles through bounded cleanup.
+
+Every successful wrapper requires a same-buffer strict receipt with exactly one positive
+Int32 ProcessId, then binds every native frame to that launched process. Missing, duplicate,
+zero, negative, string or malformed PID declarations fail closed. Native capture runtime and
+source identities must match the installed cohort. All prior world, opacity, Oracle, grouping,
+reference-extent, environment, deadline, output and fence/resource guards remain.
+
+The focused checks are Test-NativeOrbitInstalledProvenance.ps1 and the existing
+Test-NativeOrbitSmokeAdapter.ps1 -ChildCustody. They cover synthetic manifest/payload/
+registration declarations and real bounded non-GPU process fixtures. Their source is not an
+installation or execution result. Actual installed native capture needs a separately verified
+cohort and coordinated run; accepted package/installer availability is not repeated here.
+
+This change supplies an adapter for the remaining installed A/B/A/C reference work. It does
+not itself qualify an installed campaign, lifecycle, CPU/GPU/display endpoint or new renderer
+revision. In particular, d4cf29e is not admitted to the c037/4580-only supplemental Oracle
+proof. Historical R09 overruns, full reference acceptance and #214/#226 remain NO-GO.
