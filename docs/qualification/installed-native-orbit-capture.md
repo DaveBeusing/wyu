@@ -1,5 +1,9 @@
 # Registered installed EXE Orbit capture
 
+The [11 December installed reference checkpoint](installed-orbit-reference-2026-12-11.md)
+records the separate-identity cohort and its actual four-arm 1080 Vertex result.
+It establishes 6420 full-known native frames, not full reference/performance acceptance.
+
 Capture-NativeOrbitSmoke.ps1 retains its existing source-DLL mode and four-arm default.
 The Installed parameter set instead requires the actual WorldsYetUnseen.Client.exe,
 InstallerManifest and ExpectedInstallerManifestSha256. It launches that EXE directly inside
