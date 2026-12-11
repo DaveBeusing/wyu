@@ -16,7 +16,7 @@ internal static partial class GameHost
         CancellationToken cancellationToken, string? settingsDirectory = null,
         string? saveRoot = null, string? saveSmoke = null, bool flightSmoke = false, string? caveSmoke = null, bool freeTestWorld = false,
         bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
-        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool treeMaterialPreview = false,
+        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool looseBodies = false, bool treeMaterialPreview = false,
         VolumeAuroraOptions? volumeAurora = null)
     {
         if (treeMaterialPreview && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
@@ -29,8 +29,9 @@ internal static partial class GameHost
         var clock = TimeProvider.System;
         var timeout = TimeSpan.FromSeconds(10);
         var timing = new RuntimeTimingLimits(timeout, timeout, timeout);
-        var budget = new ProcessResourceBudget(new ProcessResourceLimits(1, RuntimeQuota));
-        using var reservation = budget.TryReserveRuntime(RuntimeQuota)
+        var runtimeQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(RuntimeQuota) : RuntimeQuota;
+        var budget = new ProcessResourceBudget(new ProcessResourceLimits(1, runtimeQuota));
+        using var reservation = budget.TryReserveRuntime(runtimeQuota)
             ?? throw new InvalidOperationException("Could not reserve the exploration runtime.");
         var runtime = RuntimeSafetyAuthority.Create(clock, timing, reservation);
         var context = new EngineModuleContext(clock, timing, runtime.Reporter, runtime.StopControl);
@@ -61,9 +62,9 @@ internal static partial class GameHost
         var measureR09 = scripted && flightSmoke && saveSmoke == "flight" &&
             Environment.GetEnvironmentVariable("WYU_R09_LATENCY") == "1";
         var orbitPressure = measureR09 && R09IndependentTexturePressure.OrbitRequested;
-        using var renderHost = new ProceduralRenderHost(window, useWarp, timing, RuntimeQuota, measure, measureR09, volumeAurora: volumeAurora is not null)
+        using var renderHost = new ProceduralRenderHost(window, useWarp, timing, runtimeQuota, measure, measureR09, volumeAurora: volumeAurora is not null)
         {
-            ConstructionVisuals = scripted && !modularCraft ? null : new ConstructionVisuals { CraftEnabled = modularCraft },
+            ConstructionVisuals = scripted && !modularCraft && !looseBodies ? null : new ConstructionVisuals { CraftEnabled = modularCraft, LooseBodiesEnabled = looseBodies },
             WarpReadback = readbackSmoke
                 ? new Wp11WarpReadback(saveRoot!, markerOnly: saveSmoke == "marker-readback") : null,
         };
@@ -149,8 +150,9 @@ internal static partial class GameHost
                 InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
             var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft };
-            var world = runtime.OpenWorld(id, WorldQuota,
-                new BarrierSupervisorPolicy(WorldQuota.Diagnostics.RequiredEvidenceRecords), initial,
+            var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;
+            var world = runtime.OpenWorld(id, worldQuota,
+                new BarrierSupervisorPolicy(worldQuota.Diagnostics.RequiredEvidenceRecords), initial,
                 measureR09 ? new R09JobScope() : new ExplorationJobScope(), slot?.Checkpoint?.Tick ?? 0);
             var planet = slot?.Planet ?? (slot?.Cave is null
                 ? new ReferencePlanet(new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), smokeSeed!.Value) : null);
@@ -229,6 +231,7 @@ internal static partial class GameHost
                 BiomeMeasurements.Write("globe-plan", planStarted);
             }
             terrain ??= exploration.CreateTerrain();
+            if (looseBodies) exploration.LooseBodiesOwner = new LooseBodyFleetOwner(terrain);
             diagnostics?.Enter("GraphicsStartup");
             diagnostics?.CheckGraphics();
             await renderHost.NearAsync(terrain, token).ConfigureAwait(false);
@@ -254,9 +257,9 @@ internal static partial class GameHost
                 await exploration.RunCaveSmokeAsync(terrain, renderHost, caveSmoke, token).ConfigureAwait(false);
             else if (flightSmoke)
                 await exploration.RunFlightSmokeAsync(terrain, renderHost, saveSmoke!, token).ConfigureAwait(false);
-            else if (saveSmoke is null || modularCraft)
+            else if (saveSmoke is null || modularCraft || looseBodies)
                 await exploration.ExploreAsync(terrain, renderHost, scripted, token, constructionContinue, constructionMotion, constructionMeasure,
-                    terrainEditProof, modularCraft)
+                    terrainEditProof, modularCraft, looseBodies)
                     .ConfigureAwait(false);
             else
                 await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token).ConfigureAwait(false);
@@ -284,6 +287,7 @@ internal static partial class GameHost
             slot?.Dispose();
             if (renderHost.Props is { } props)
                 await props.StopAsync().ConfigureAwait(false);
+            exploration?.LooseBodiesOwner?.Dispose();
             terrain?.Stop();
             renderer = renderHost.Current;
             if (renderer?.Read() is { } graphics &&
