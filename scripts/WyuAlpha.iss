@@ -1,5 +1,12 @@
 [Setup]
-#if defined(ModularCraftInstaller)
+#if defined(OrbitReferenceInstaller)
+AppId={{9D0C49F7-4DB9-4FA0-9DBE-3D53B621EB43}
+AppName=Worlds Yet Unseen Orbit Reference (Unqualified)
+DefaultDirName={localappdata}\Programs\Worlds Yet Unseen Orbit Reference
+DisableDirPage=yes
+UsePreviousAppDir=no
+OutputBaseFilename=WYU-Orbit-Reference-Unqualified-{#AppVersion}-win-x64
+#elif defined(ModularCraftInstaller)
 AppId={{BFB6C278-3FA5-493D-97C4-802DBBF3E24A}
 AppName=WYU Modular Craft Prototype (Unqualified)
 DefaultDirName={localappdata}\Programs\WYU Modular Craft Prototype
@@ -54,7 +61,10 @@ RestartApplications=no
 [Files]
 Source: "{#PayloadDirectory}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-#if defined(TwilightPreviewInstaller)
+#if defined(OrbitReferenceInstaller)
+[Icons]
+Name: "{userprograms}\Worlds Yet Unseen Orbit Reference (Unqualified)"; Filename: "{app}\WorldsYetUnseen.Client.exe"; WorkingDir: "{app}"
+#elif defined(TwilightPreviewInstaller)
 [Icons]
 Name: "{userprograms}\Worlds Yet Unseen Twilight Preview (Unqualified)"; Filename: "{app}\WorldsYetUnseen.Client.exe"; Parameters: "--twilight-atlas-preview"; WorkingDir: "{app}"
 #elif !defined(R09Installer) && !defined(CookerQualificationInstaller) && !defined(ModularCraftInstaller)
