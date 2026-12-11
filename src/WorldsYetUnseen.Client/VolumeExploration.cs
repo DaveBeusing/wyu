@@ -18,11 +18,11 @@ internal sealed class PlanetLoadException(string message) : InvalidOperationExce
 
 internal sealed partial class VolumeExploration(WorldSafetyPorts world, ReferencePlanet? reference, WindowsHostModule window,
     AlphaOverlay? overlay, PrototypeMouseLook? mouse, VolumeWorldSlot? slot, AlphaDiagnostics? diagnostics,
-    bool freeTestWorld = false, bool orbitDemo = false)
+    bool freeTestWorld = false, bool orbitDemo = false, VolumeAuroraOptions? volumeAurora = null)
 {
-    private long MeshBytes => cave is null ? 10 * 1024 * 1024 : 32 * 1024 * 1024;
-    private long NativeBytes => cave is null ? 8 * 1024 * 1024 : 32 * 1024 * 1024;
-    private long PackingBytes => cave is null ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
+    private long MeshBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 10 * 1024 * 1024 : 32 * 1024 * 1024;
+    private long NativeBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 8 * 1024 * 1024 : 32 * 1024 * 1024;
+    private long PackingBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
     private const int RouteSteps = 480;
     private const int OverlayLimit = 8192;
     private static readonly PlanetVector East = new(1, 0, 0);
@@ -576,8 +576,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 var tracked = _consoleMarks?.ReadTrackedHint();
                 overlay.Menu = tracked is null ? sidebar : sidebar is null ? tracked : $"{sidebar}\n\n{tracked}";
                 var statistics = terrain.Statistics;
-                overlay.Performance = _debug ? FormattableString.Invariant(
+                var performance = _debug ? FormattableString.Invariant(
                     $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\nF2 test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}") : null;
+                overlay.Performance = AppendAuroraStatus(renderer, performance);
             }
             if (scripted && steps % 240 == 0)
                 WriteCheckpoint("route", state);
@@ -965,10 +966,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     {
         var (direction, up) = WalkingView(foot, heading);
         var eye = WalkingEye(foot);
-        var (tick, fraction) = _previewTime is { } preview
-            ? (preview, 0d)
-            : interpolation ?? (_environmentTick, 0);
-        return ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, 150, Vector4.One, Sky), tick, fraction);
+        var actualClock = interpolation ?? (_environmentTick, 0d);
+        var (tick, fraction) = _previewTime is { } preview ? (preview, 0d) : actualClock;
+        return ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, 150, Vector4.One, Sky),
+            tick, fraction, actualClock);
     }
 
     private (Vector3 Direction, Vector3 Up) WalkingView(PlanetVector foot, PlanetVector heading)
@@ -1000,23 +1001,33 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             : null;
 
-    private VolumeCamera ApplyNearEnvironment(VolumeCamera camera, ulong tick, double fraction)
+    private VolumeCamera ApplyNearEnvironment(VolumeCamera camera, ulong tick, double fraction,
+        (ulong Tick, double Fraction)? auroraClock = null)
     {
         var weather = Atmosphere(camera.Position, tick, fraction);
-        return ApplySunlight(ApplySky(ApplyAtmosphere(camera, weather), tick, fraction, weather), tick, fraction);
+        // Presentation-only sun/night overrides never replace the saved Aurora clock.
+        var actualClock = auroraClock ?? (_previewTime.HasValue ? (_environmentTick, 0d) : (tick, fraction));
+        return ApplySunlight(ApplySky(ApplyAtmosphere(camera, weather), tick, fraction, weather, actualClock), tick, fraction);
     }
 
     private VolumeCamera ApplySunlight(VolumeCamera camera, ulong tick, double fraction) =>
         _weather is not null && (orbitDemo ? ReferenceSunlight.OrbitEnabled : ReferenceSunlight.Enabled)
             ? ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo) : camera;
 
-    private VolumeCamera ApplySky(VolumeCamera camera, ulong tick, double fraction, ReferenceAtmosphere? weather) =>
-        RenderSkyEnabled ? camera with
+    private VolumeCamera ApplySky(VolumeCamera camera, ulong tick, double fraction, ReferenceAtmosphere? weather,
+        (ulong Tick, double Fraction)? auroraClock = null)
+    {
+        if (!RenderSkyEnabled) return camera;
+        var sky = ReferenceSky.Create(camera.Position, camera.Forward, camera.Up, camera.FieldOfView,
+            Descriptor.Seed, tick, fraction, weather?.FogOpacity ?? 0,
+            orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo);
+        if (volumeAurora is not null)
         {
-            Sky = ReferenceSky.Create(camera.Position, camera.Forward, camera.Up, camera.FieldOfView,
-                Descriptor.Seed, tick, fraction, weather?.FogOpacity ?? 0,
-                orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo),
-        } : camera;
+            var actualClock = auroraClock ?? (tick, fraction);
+            sky = VolumeAuroraProfile.Apply(sky, Descriptor.Seed, actualClock.Item1, actualClock.Item2, volumeAurora);
+        }
+        return camera with { Sky = sky };
+    }
 
     private static VolumeCamera ApplyAtmosphere(VolumeCamera camera, ReferenceAtmosphere? weather)
     {
