@@ -3,18 +3,18 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.48510642260.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.48794423835.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses the original successful master producer
-[48510642260, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/48510642260),
-source `d4cf29e51c9831074ad380bbe856213338d85a07`. Its complete
-[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48510642260.1-immutable-complete)
-was published on 10 December 2026 with fourteen assets. Manifest SHA-256:
-`F1BC8178C0CD2A6ECC1352FA420A0278D72792F57D1D6CFA94577145F7DE09C5`;
-archive record: `FC24461BF71004DA12231F4B90C8BFE5AC5C8141408BC3CACB96BE7C9FAEE5A5`.
+[48794423835, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/48794423835),
+source `b4f46881b537249048755b29f90f7ec4b82b16a4`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48794423835.1-immutable-complete)
+was published on 11 December 2026 with fourteen assets. Manifest SHA-256:
+`73EDD8492BB0B1E83BAC3B45FC0DD662E000B7215E5C6C89DC76FFA2424BE30A`;
+archive record: `7BD39333A8A534CFE8859CB0ACA22DE2927D6DB96F81DDF554C4BFC77F87D504`.
 The authenticated original artifact ZIP has SHA-256
-`47BAD21A69142963604E29CF47B4FB31444D8174D295F366EAB55F317799CADB`.
+`D2A8688F7FAB3BD6FD3825FCEA60FD9FED527C75760BB406D5A6C42ED8E2336B`.
 
 Rebuild every consumer from source against this exact package. It includes the
 integrated Night Sky preview and passive native orbital group/frame/Present capture
@@ -27,7 +27,7 @@ a framework-dependent source smoke must record its actual runtime separately.
 
 The package also includes the private reference-equality cold-start correction from Groundwork #304. See the [successor recovery checkpoint](qualification/successor-recovery-481686-2026-12-10.md) for exact live-C and diagnostic evidence.
 
-It also includes the fixed-reference Aurora/optical capability from #305 and prop alpha-mask contracts from #306. WYU exposes them only through the explicit [Aurora reference preview](aurora-reference-preview.md) and Tree Cutout Preview. General Volume-world optical coverage remains unsupported. The additional revision-bound FP32 Oracle certificate still admits only c037e10/4580b3d; the new d4cf29e package is not implicitly admitted. Earlier capture/installer evidence retains its original source identity.
+It also includes fixed-reference Aurora from #305, prop alpha masks from #306 and authenticated bounded Volume-NoHit raster composition from #307. WYU exposes the new capability through the explicit [playable Volume Aurora preview](volume-aurora-preview.md); the separate [fixed-reference preview](aurora-reference-preview.md) and Tree Cutout Preview remain available. General foreground/unbounded optical composition is not qualified. Actual optical orbital captures remain unsupported/incomplete. The revision-bound FP32 Oracle certificate still admits only c037e10/4580b3d; the new b4f4688 package is not implicitly admitted. Earlier capture/installer evidence retains its original source identity.
 
 This is an unqualified diagnostic successor. Current consumer build, capture replay,
 native smoke and installer results are recorded with the delivered PR and exact
@@ -99,13 +99,13 @@ gate from the WYU repository root.
 ```powershell
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('wyu-archive-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $archive | Out-Null
-gh release download archive-groundwork-0.1.0-dev.48510642260.1-immutable-complete `
+gh release download archive-groundwork-0.1.0-dev.48794423835.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
 ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
-  -ExpectedManifestSha256 F1BC8178C0CD2A6ECC1352FA420A0278D72792F57D1D6CFA94577145F7DE09C5 `
-  -ExpectedSourceCommit d4cf29e51c9831074ad380bbe856213338d85a07 `
-  -ExpectedVersion 0.1.0-dev.48510642260.1
+  -ExpectedManifestSha256 73EDD8492BB0B1E83BAC3B45FC0DD662E000B7215E5C6C89DC76FFA2424BE30A `
+  -ExpectedSourceCommit b4f46881b537249048755b29f90f7ec4b82b16a4 `
+  -ExpectedVersion 0.1.0-dev.48794423835.1
 ```
 
 The gate checks package provenance, stages a temporary external NuGet feed,

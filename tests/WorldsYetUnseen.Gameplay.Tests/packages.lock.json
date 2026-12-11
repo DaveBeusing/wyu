@@ -4,21 +4,21 @@
     "net10.0": {
       "Groundwork.Core": {
         "type": "Transitive",
-        "resolved": "0.1.0-dev.48510642260.1",
-        "contentHash": "iY3iAs6ujZ/JeCxViUwWeTpJ7RciWVEvyo/EcjsR4NLDxt91FV5gPLGQ+I+pYnr0O7/zTTs3uqlZRVm+74cUmQ=="
+        "resolved": "0.1.0-dev.48794423835.1",
+        "contentHash": "qzZgqpI4CV5UNE/TcFpWdyeB271ryMP/+BmEEANkOt883mibuDeAmPWNFvOqf9qFx3BYHBGZ2z/CcSSSSVoIbA=="
       },
       "Groundwork.Voxels": {
         "type": "Transitive",
-        "resolved": "0.1.0-dev.48510642260.1",
-        "contentHash": "0FNkh4ixFowZpcffLQYdcT+XoeBf5yVpshV7KMXc0gn7CRMxQQxAElQGFsLMxuMRPEEkU6SqilDPPMEmk9D8gA==",
+        "resolved": "0.1.0-dev.48794423835.1",
+        "contentHash": "fVeh5NkDVQX04KolG188Jn2SXUG4mAfxf2D40qWvpER9URj5pZasA9ZAjwRsGLhK7kaOxUQf56H1dK5AuJunYQ==",
         "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.48510642260.1"
+          "Groundwork.Core": "0.1.0-dev.48794423835.1"
         }
       },
       "worldsyetunseen.gameplay": {
         "type": "Project",
         "dependencies": {
-          "Groundwork.Voxels": "[0.1.0-dev.48510642260.1, 0.1.0-dev.48510642260.1]"
+          "Groundwork.Voxels": "[0.1.0-dev.48794423835.1, 0.1.0-dev.48794423835.1]"
         }
       }
     }
