@@ -335,6 +335,7 @@ try {
         Invoke-HostSmoke $assembly '--tree-material-contract-proof' 'PASS: original opaque tree atlas, complete deterministic GWVA/TBN, preserved near/far geometry and 12 atomic material targets.'
         Invoke-HostSmoke $assembly '--aurora-reference-contract-proof' 'PASS: packaged WYU Aurora fixed-reference inputs, exact schedule/seed/time/pause, finite bounds, stars and CLI rejection; no native world or GPU created.'
         Invoke-HostSmoke $assembly '--tree-cutout-material-contract-proof' 'PASS: explicit cutout tree contract, exact alpha binding, both GWVA LODs, bark retention, authored holes and twelve atomic targets.'
+        Invoke-HostSmoke $assembly '--loose-body-proof' 'PASS: serial loose-body publication, held-state, checkpoint and replay contracts.' -TimeoutSeconds 120
         Invoke-HostSmoke $assembly '--headless-smoke' 'PASS: WYU headless startup and shutdown.'
         Invoke-HostSmoke $assembly '--fault-smoke' 'PASS: WYU controlled fault shutdown.'
         if ($WindowSmoke) { Invoke-HostSmoke $assembly '--window-smoke' 'PASS: WYU Windows startup and shutdown.' }

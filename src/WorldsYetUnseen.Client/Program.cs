@@ -62,6 +62,10 @@ internal static class Program
                 return 1;
             }
         }
+        if (args is ["--loose-body-proof", ..])
+            return LooseBodyProof.Run(args);
+        if (args is ["--loose-body-demo"] or ["--loose-body-demo", _] or ["--loose-body-demo", _, "warp" or "hardware"] or ["--loose-body-smoke", _, "warp" or "hardware"])
+            return await RunLooseBodiesAsync(args).ConfigureAwait(false);
         if (args is ["--modular-craft-proof", ..])
             return await ModularCraftProof.RunAsync(args).ConfigureAwait(false);
         if (args is ["--modular-test-craft"] or ["--modular-test-craft", _] or
@@ -235,6 +239,25 @@ internal static class Program
             eventArgs.Cancel = true;
             cancellation.Cancel();
         }
+    }
+
+    private static async Task<int> RunLooseBodiesAsync(string[] args)
+    {
+        bool smoke = args[0] == "--loose-body-smoke";
+        string root = args.Length > 1 ? Path.GetFullPath(args[1]) : Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WorldsYetUnseen", "LooseBodyDemo");
+        if (smoke && !File.Exists(Path.Combine(root, "wyu-volume-smoke.fixture")))
+        { Console.Error.WriteLine("Loose body smoke requires an isolated wyu-volume-smoke.fixture directory."); return 2; }
+        using var stop = new CancellationTokenSource();
+        if (smoke) stop.CancelAfter(TimeSpan.FromMinutes(3));
+        try
+        {
+            await GameHost.RunExplorationAsync(smoke ? 42UL : null, args.Length > 2 && args[2] == "warp", null, stop.Token,
+                settingsDirectory: Path.Combine(root, "settings"), saveRoot: smoke ? root : Path.Combine(root, "v2"),
+                saveSmoke: smoke ? "init" : null, freeTestWorld: true, looseBodies: true).ConfigureAwait(false);
+            return 0;
+        }
+        catch (Exception failure) { Console.Error.WriteLine(failure); return 1; }
     }
 
     private static async Task<int> RunModularCraftAsync(string[] args)

@@ -155,13 +155,19 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     internal async Task ExploreAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost, bool scripted,
         CancellationToken token, bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
-        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool modularCraft = false)
+        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool modularCraft = false, bool looseBodies = false)
     {
         var placementGate = scripted && Props is not null
             ? new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) : null;
         if (placementGate is not null)
             Props!.PlacementGateForSmoke = placementGate.Task;
         var state = await OpenTerrainAsync(terrain, renderHost.Active, token).ConfigureAwait(false);
+        if (looseBodies)
+        {
+            if (placementGate is not null) { Props!.PlacementGateForSmoke = null; placementGate.SetResult(); }
+            await RunLooseBodiesAsync(terrain, renderHost, state, scripted, token).ConfigureAwait(false);
+            return;
+        }
         if (modularCraft)
         {
             await RunCraftAsync(terrain, renderHost, state, scripted, token).ConfigureAwait(false);

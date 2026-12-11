@@ -3,18 +3,18 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.48510642260.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.48846061942.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses the original successful master producer
-[48510642260, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/48510642260),
-source `d4cf29e51c9831074ad380bbe856213338d85a07`. Its complete
-[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48510642260.1-immutable-complete)
-was published on 10 December 2026 with fourteen assets. Manifest SHA-256:
-`F1BC8178C0CD2A6ECC1352FA420A0278D72792F57D1D6CFA94577145F7DE09C5`;
-archive record: `FC24461BF71004DA12231F4B90C8BFE5AC5C8141408BC3CACB96BE7C9FAEE5A5`.
+[48846061942, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/48846061942),
+source `825b02d55015165f9e35a7806dbe7ac94b3599fe`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48846061942.1-immutable-complete)
+was published on 11 December 2026 with fourteen assets. Manifest SHA-256:
+`285D8D8E476E4D8965D31E0D42B64250F07541D2341A573F9C394337D3741E35`;
+archive record: `8E8615062861081175AB7DDD4806048CE642868D3F7445FC639DBB664438563F`.
 The authenticated original artifact ZIP has SHA-256
-`47BAD21A69142963604E29CF47B4FB31444D8174D295F366EAB55F317799CADB`.
+`BDD3DB4BEC03DCD0EE86FD111E0C9EAE5679953F8CF42FE35AD70435D58C7281`.
 
 Rebuild every consumer from source against this exact package. It includes the
 integrated Night Sky preview and passive native orbital group/frame/Present capture
@@ -27,7 +27,7 @@ a framework-dependent source smoke must record its actual runtime separately.
 
 The package also includes the private reference-equality cold-start correction from Groundwork #304. See the [successor recovery checkpoint](qualification/successor-recovery-481686-2026-12-10.md) for exact live-C and diagnostic evidence.
 
-It also includes the fixed-reference Aurora/optical capability from #305 and prop alpha-mask contracts from #306. WYU exposes them only through the explicit [Aurora reference preview](aurora-reference-preview.md) and Tree Cutout Preview. General Volume-world optical coverage remains unsupported. The additional revision-bound FP32 Oracle certificate still admits only c037e10/4580b3d; the new d4cf29e package is not implicitly admitted. Earlier capture/installer evidence retains its original source identity.
+It also includes the fixed-reference Aurora/optical capability from #305 and prop alpha-mask contracts from #306. WYU exposes them only through the explicit [Aurora reference preview](aurora-reference-preview.md) and Tree Cutout Preview. General Volume-world optical coverage remains unsupported. The additional revision-bound FP32 Oracle certificate still admits only c037e10/4580b3d; the new 825b02d package is not implicitly admitted. Earlier capture/installer evidence retains its original source identity.
 
 This is an unqualified diagnostic successor. Current consumer build, capture replay,
 native smoke and installer results are recorded with the delivered PR and exact
@@ -35,6 +35,16 @@ commit; none is inferred from the producer alone. Reuse accepted B availability
 from WYU #141 and prior installer lifecycle evidence at their original identities.
 Historical R09 failures, complete installed C/CPU/GPU/display qualification and
 Groundwork #226/#214 activation remain open. No default changes.
+
+## Serial loose-rock preview
+
+The exact archive also includes Groundwork #302 and #307–#309. See the
+[loose-rock preview](loose-rock-preview.md) for the explicit serial game route,
+bounded checkpoint/replay proof and unchanged qualification limits. This pin does
+not expand the c037e10/4580b3d orbital Oracle whitelist. Bounded optical NoHit
+admission exists in the engine, but no general world-coverage or foreground
+composition approval is inferred. No additional optical diagnostic successor is
+included in this exact archive.
 
 ## Twilight Preview installer
 
@@ -99,13 +109,13 @@ gate from the WYU repository root.
 ```powershell
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('wyu-archive-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $archive | Out-Null
-gh release download archive-groundwork-0.1.0-dev.48510642260.1-immutable-complete `
+gh release download archive-groundwork-0.1.0-dev.48846061942.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
 ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
-  -ExpectedManifestSha256 F1BC8178C0CD2A6ECC1352FA420A0278D72792F57D1D6CFA94577145F7DE09C5 `
-  -ExpectedSourceCommit d4cf29e51c9831074ad380bbe856213338d85a07 `
-  -ExpectedVersion 0.1.0-dev.48510642260.1
+  -ExpectedManifestSha256 285D8D8E476E4D8965D31E0D42B64250F07541D2341A573F9C394337D3741E35 `
+  -ExpectedSourceCommit 825b02d55015165f9e35a7806dbe7ac94b3599fe `
+  -ExpectedVersion 0.1.0-dev.48846061942.1
 ```
 
 The gate checks package provenance, stages a temporary external NuGet feed,
