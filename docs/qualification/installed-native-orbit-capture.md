@@ -35,3 +35,13 @@ This change supplies an adapter for the remaining installed A/B/A/C reference wo
 not itself qualify an installed campaign, lifecycle, CPU/GPU/display endpoint or new renderer
 revision. In particular, d4cf29e is not admitted to the c037/4580-only supplemental Oracle
 proof. Historical R09 overruns, full reference acceptance and #214/#226 remain NO-GO.
+## Targeted execution checkpoint · 11 December 2026
+
+Against WYU master b79cb5c, the focused synthetic provenance/lease test passed 45
+negative controls. The adapter test also passed strict PID controls, actual direct-EXE
+argument/working-directory forwarding, inherited-pipe descendant cleanup and rejection
+of an exit-zero worker missing its child receipt. No WYU renderer or installed payload
+was executed. Earlier fixture failures are retained locally; the corrected synthetic
+nested payload uses the same object-record type as parsed manifest entries. Required
+consumer CI already invokes the adapter with -ChildCustody, including these lease controls.
+These results establish adapter behavior, not installed reference acceptance.
