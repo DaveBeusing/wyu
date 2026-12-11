@@ -19,6 +19,7 @@ param(
     [switch]$TwilightPreviewInstaller,
     [switch]$CookerQualificationInstaller,
     [switch]$ModularCraftInstaller,
+    [switch]$OrbitReferenceInstaller,
     [switch]$BuildOnly
 )
 Set-StrictMode -Version Latest
@@ -26,6 +27,8 @@ $ErrorActionPreference = 'Stop'
 if ([bool]$InstallerCompiler -ne [bool]$InstallerOutputDirectory) {
     throw 'Specify InstallerCompiler and InstallerOutputDirectory together.'
 }
+if ($OrbitReferenceInstaller -and !$InstallerCompiler) { throw 'The Orbit reference installer requires the installer compiler and output directory.' }
+if ($OrbitReferenceInstaller -and ($R09MeasurementInstaller -or $IsolatedR09Installer -or $TwilightPreviewInstaller -or $CookerQualificationInstaller -or $ModularCraftInstaller)) { throw 'Specify one installer mode.' }
 if ($ModularCraftInstaller -and !$InstallerCompiler) { throw 'The modular craft installer requires the installer compiler and output directory.' }
 if ($ModularCraftInstaller -and ($R09MeasurementInstaller -or $IsolatedR09Installer -or $TwilightPreviewInstaller -or $CookerQualificationInstaller)) { throw 'Specify one installer mode.' }
 if ($R09MeasurementInstaller -and !$InstallerCompiler) { throw 'The R09 installer requires the installer compiler and output directory.' }
@@ -346,7 +349,7 @@ try {
                 -OutputDirectory $InstallerOutputDirectory -WorkDirectory $work -GroundworkVersion $ExpectedVersion `
                 -GroundworkCommit $ExpectedSourceCommit -GroundworkManifestHash $ExpectedManifestSha256 `
                 -GroundworkLicense (Join-Path $artifactRoot 'LICENSE') -R09Measurement:$R09MeasurementInstaller -IsolatedR09:$IsolatedR09Installer `
-                -TwilightPreview:$TwilightPreviewInstaller -CookerQualification:$CookerQualificationInstaller -ModularCraftPrototype:$ModularCraftInstaller
+                -TwilightPreview:$TwilightPreviewInstaller -CookerQualification:$CookerQualificationInstaller -ModularCraftPrototype:$ModularCraftInstaller -OrbitReference:$OrbitReferenceInstaller
         }
         Write-Host "PASS: WYU consumed $($expectedIds.Count) verified Groundwork $ExpectedVersion packages with a fresh locked restore."
         $global:LASTEXITCODE = 0
