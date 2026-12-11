@@ -23,7 +23,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null)
 
 internal static class VolumeAuroraProfile
 {
-    internal const int SelectionWidth = 8;
+    internal const int SelectionWidth = 4;
     internal const long MeshBudgetBytes = 32 * 1024 * 1024;
     internal const float BaseAltitudeMeters = 128;
     internal const float ThicknessMeters = 96;

@@ -58,16 +58,21 @@ internal sealed partial class VolumeExploration
         using var terrain = exploration.CreateTerrain();
         var selection = exploration.SelectTerrain(new(16, ReferencePlanet.RadiusMeters, 16), East);
         var credits = exploration.Charge(selection);
-        if (selection.Requests.Length != 512 || credits.LeaseSlots != 512)
+        if (selection.Requests.Length != 64 || credits.LeaseSlots != selection.Requests.Length)
             throw new InvalidOperationException("Aurora startup did not reserve all actual brick leases.");
         var ordinary = VolumeStreamingSelection.Select(planet.Descriptor,
             new PlanetVector(16, ReferencePlanet.RadiusMeters, 16), East);
         if (exploration.Charge(ordinary).LeaseSlots != 64)
             throw new InvalidOperationException("Ordinary 64-brick lease accounting changed.");
+        // Accounting regression only: do not admit this wider selection against compact-profile quotas.
+        var wide = VolumeStreamingSelection.Select(planet.Descriptor,
+            new PlanetVector(16, ReferencePlanet.RadiusMeters, 16), East, width: 8).WithFineMeshes();
+        if (wide.Requests.Length != 512 || exploration.Charge(wide).LeaseSlots != wide.Requests.Length)
+            throw new InvalidOperationException("Wider 512-brick selection no longer charges every actual lease.");
+
         if (!terrain.ConfirmMask(terrain.View))
             throw new InvalidOperationException("Aurora CPU startup proof mask was rejected.");
         var before = terrain.Statistics;
-        Reject(credits with { LeaseSlots = 64 }, planet.Field, "historical fixed-64 lease charge");
         Reject(credits with { LeaseSlots = selection.Requests.Length - 1 }, planet.Field, "one missing brick lease");
         Reject(credits with { CpuBytes = terrain.RequiredEditableCpuBytes(selection, exploration.MeshBytes) - 1 },
             planet.Field, "one missing editable CPU byte");

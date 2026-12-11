@@ -50,9 +50,9 @@ internal static class VolumeAuroraProof
             }
             var ordinary = VolumeStreamingSelection.Select(planet.Descriptor, eye, new(1, 0, 0));
             var selected = VolumeAuroraProfile.Select(planet.Descriptor, eye, new(1, 0, 0), 8);
-            Require(ordinary.Width == 4 && selected.Width == 8 && selected.Requests.Length == 512 &&
+            Require(ordinary.Width == 4 && selected.Width == 4 && selected.Requests.Length == 64 &&
                 selected.Requests.ToArray().All(request => request.Stride == 1) && selected.SupportCells == ordinary.SupportCells,
-                "Fine coverage must be an explicit actual 512-brick selection, not fictitious support interest.");
+                "Fine coverage must be an explicit actual 64-brick selection, not fictitious support interest.");
             Require(VolumeStreamingCoordinator.RequiredCpuBytes(selected, VolumeAuroraProfile.MeshBudgetBytes) >
                 VolumeStreamingCoordinator.RequiredCpuBytes(ordinary, 10 * 1024 * 1024),
                 "Actual fine mesh and brick storage were not precharged.");
@@ -69,7 +69,7 @@ internal static class VolumeAuroraProof
                 "Missing observations or explicit preview were not identified.");
             VerifySavedClock(planet.Descriptor, tick, sky, options, applied);
             GameHost.VerifyAuroraStartupAdmission();
-            Console.WriteLine("PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile and production 512-brick startup admission/negative controls; no native window or GPU created.");
+            Console.WriteLine("PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile, production 64-brick startup admission/negative controls and 512-brick lease-accounting regression; no native window or GPU created.");
             return 0;
         }
         catch (Exception error)

@@ -21,6 +21,15 @@ internal static class Program
             Console.Error.WriteLine("Tree materials require an isolated --tree-uv-preview, --tree-material-contract-proof or --tree-uv-lod-proof mode; existing diagnostics and R09 receipts do not admit twelve maps.");
             return 2;
         }
+        if ((args is ["--volume-aurora-movement-diagnostic", _] or
+            ["--volume-aurora-movement-diagnostic", _, "--settle-sequence"]) &&
+            ulong.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out var movementSeed))
+            return GameHost.RunVolumeAuroraMovementDiagnostic(movementSeed, settleSequence: args.Length == 3);
+        if (args is ["--volume-aurora-movement-diagnostic", ..])
+        {
+            Console.Error.WriteLine("Usage: WorldsYetUnseen.Client --volume-aurora-movement-diagnostic unsigned-seed [--settle-sequence]");
+            return 2;
+        }
         if (args is ["--volume-aurora-contract-proof"])
             return VolumeAuroraProof.Run();
         if (args is ["--volume-aurora", ..])
