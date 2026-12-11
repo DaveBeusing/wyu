@@ -95,12 +95,21 @@ internal sealed partial class VolumeExploration
     private int _auroraReasonLogCount;
     private int _auroraAdvancingDrawsSinceLog;
     private ulong _auroraLastObservedFrame;
+    private D3D12Renderer? _auroraObservedRenderer;
     private D3D12OpticalStatus? _auroraLastLoggedStatus;
     private D3D12VolumeOpticalAdmissionReason? _auroraLastLoggedReason;
 
     private string? AppendAuroraStatus(D3D12Renderer renderer, string? baseText)
     {
         if (volumeAurora is null) return baseText;
+        if (!ReferenceEquals(_auroraObservedRenderer, renderer))
+        {
+            _auroraObservedRenderer = renderer;
+            _auroraLastObservedFrame = 0;
+            _auroraAdvancingDrawsSinceLog = 0;
+            _auroraLastLoggedStatus = null;
+            _auroraLastLoggedReason = null;
+        }
         var status = VolumeAuroraProfile.ReadStatus(renderer, volumeAurora, out var observed);
         if (observed is { } snapshot)
         {
@@ -116,7 +125,7 @@ internal sealed partial class VolumeExploration
                     _auroraLastLoggedReason != snapshot.VolumeOpticalReason || _auroraAdvancingDrawsSinceLog >= 120)
                 {
                     Console.Error.WriteLine(FormattableString.Invariant(
-                        $"WYU_VOLUME_AURORA_ACTUAL frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} submittedFence={snapshot.SubmittedFence} completedFence={snapshot.CompletedFence} status={snapshot.OpticalStatus} reason={snapshot.VolumeOpticalReason} drawEpoch=UNAVAILABLE_PUBLIC_API hostEpoch={_published.View.RendererEpoch} hostGeneration={_published.Generation} hostTerrainRevision={_published.TerrainRevision}"));
+                        $"WYU_VOLUME_AURORA_ACTUAL frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} presentedSequence={snapshot.PresentedSequence} presentFence={snapshot.PresentFence} submittedFence={snapshot.SubmittedFence} completedFence={snapshot.CompletedFence} status={snapshot.OpticalStatus} reason={snapshot.VolumeOpticalReason} drawEpoch=UNAVAILABLE_PUBLIC_API hostEpoch={_published.View.RendererEpoch} hostGeneration={_published.Generation} hostTerrainRevision={_published.TerrainRevision}"));
                     _auroraReasonLogCount++;
                     _auroraAdvancingDrawsSinceLog = 0;
                     _auroraLastLoggedStatus = snapshot.OpticalStatus;
