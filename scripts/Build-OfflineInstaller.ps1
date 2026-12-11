@@ -10,11 +10,13 @@ param(
     [switch]$IsolatedR09,
     [switch]$TwilightPreview,
     [switch]$CookerQualification,
-    [switch]$ModularCraftPrototype
+    [switch]$ModularCraftPrototype,
+    [switch]$OrbitReference
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+if ($OrbitReference -and ($R09Measurement -or $IsolatedR09 -or $TwilightPreview -or $CookerQualification -or $ModularCraftPrototype)) { throw 'Specify one installer mode.' }
 if ($ModularCraftPrototype -and ($R09Measurement -or $IsolatedR09 -or $TwilightPreview -or $CookerQualification)) { throw 'Specify one installer mode.' }
 if ($CookerQualification -and ($R09Measurement -or $TwilightPreview)) { throw 'Specify one installer mode.' }
 if ($R09Measurement -and $TwilightPreview) { throw 'Specify one installer mode.' }
@@ -88,6 +90,7 @@ Copy-Item -LiteralPath (Join-Path $runtimePackage 'THIRD-PARTY-NOTICES.TXT') -De
 
 New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
 $compilerArguments = @("/DAppVersion=$version", "/DPayloadDirectory=$payload", "/DInstallerOutput=$OutputDirectory")
+if ($OrbitReference) { $compilerArguments += '/DOrbitReferenceInstaller=1' }
 if ($R09Measurement) { $compilerArguments += '/DR09Installer=1' }
 if ($IsolatedR09) { $compilerArguments += '/DIsolatedR09Installer=1' }
 if ($TwilightPreview) { $compilerArguments += '/DTwilightPreviewInstaller=1' }
@@ -96,7 +99,7 @@ if ($ModularCraftPrototype) { $compilerArguments += '/DModularCraftInstaller=1' 
 $compilerArguments += (Join-Path $PSScriptRoot 'WyuAlpha.iss')
 & $compilerFile.FullName @compilerArguments
 if ($LASTEXITCODE) { throw 'Inno Setup compilation failed.' }
-$name = if ($ModularCraftPrototype) { "WYU-Modular-Craft-Unqualified-$version-win-x64.exe" }
+$name = if ($OrbitReference) { "WYU-Orbit-Reference-Unqualified-$version-win-x64.exe" } elseif ($ModularCraftPrototype) { "WYU-Modular-Craft-Unqualified-$version-win-x64.exe" }
     elseif ($CookerQualification) { "WYU-Cooker-Qualification-$version-win-x64.exe" }
     elseif ($TwilightPreview) { "WYU-Twilight-Preview-Unqualified-$version-win-x64.exe" }
     elseif ($R09Measurement) { "WYU-R09-$version-win-x64.exe" }
@@ -125,6 +128,7 @@ $manifest = [ordered]@{
     installerSha256 = (Get-FileHash -LiteralPath $installer).Hash
     payload = $files
 }
+if ($OrbitReference) { $manifest.diagnosticOrbitReference = $true }
 if ($IsolatedR09) { $manifest.diagnosticR09Instance = $true }
 if ($CookerQualification) { $manifest.diagnosticCookerQualification = $true }
 if ($ModularCraftPrototype) { $manifest.diagnosticModularCraftPrototype = $true }

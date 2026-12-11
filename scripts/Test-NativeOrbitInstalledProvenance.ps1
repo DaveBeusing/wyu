@@ -46,6 +46,77 @@ if ($result.Executable -cne $exe -or !$result.Registration.RegistrationObserved 
     !$result.Registration.RegistrationMatchesManifest -or $result.InstalledLifecycleQualified -or $result.Qualification -cne 'BLOCKED') {
     throw 'Synthetic installed provenance positive control failed.'
 }
+# Separate reference mode is a new observed identity, never an admission/qualification waiver.
+$referenceIdentity='{9D0C49F7-4DB9-4FA0-9DBE-3D53B621EB43}'
+$reference=$template | ConvertFrom-Json -DateKind String
+$reference.installer='WYU-Orbit-Reference-Unqualified-0.1.1-win-x64.exe'
+$reference | Add-Member diagnosticOrbitReference $true
+$referenceHash=Save-FixtureManifest $reference
+$referenceResult=Read-SmokeInstalledConsumer $exe $manifestPath $referenceHash
+if ((Get-SmokeInstallIdentity $reference) -cne $referenceIdentity -or
+    $referenceResult.InstalledLifecycleQualified -or $referenceResult.Qualification -cne 'BLOCKED') {
+    throw 'Separate reference identity positive control failed.'
+}
+foreach ($change in @({param($x)$x.diagnosticOrbitReference=$false},{param($x)$x.diagnosticOrbitReference='true'},
+    {param($x)$x.diagnosticOrbitReference=@($true)},{param($x)$x.diagnosticOrbitReference=$null})) {
+    $candidate=$reference | ConvertTo-Json -Depth 8 | ConvertFrom-Json -DateKind String
+    & $change $candidate
+    $hash=Save-FixtureManifest $candidate
+    Reject-InstalledProof { Read-SmokeInstalledConsumer $exe $manifestPath $hash } 'Invalid.*mode marker'
+}
+$candidate=$reference | ConvertTo-Json -Depth 8 | ConvertFrom-Json -DateKind String
+$candidate.PSObject.Properties.Remove('diagnosticOrbitReference')
+$hash=Save-FixtureManifest $candidate
+Reject-InstalledProof { Read-SmokeInstalledConsumer $exe $manifestPath $hash } 'Invalid Orbit reference'
+foreach ($name in 'diagnosticR09Instance','diagnosticCookerQualification','diagnosticModularCraftPrototype') {
+    $candidate=$reference | ConvertTo-Json -Depth 8 | ConvertFrom-Json -DateKind String
+    $candidate | Add-Member $name $false
+    $hash=Save-FixtureManifest $candidate
+    Reject-InstalledProof { Read-SmokeInstalledConsumer $exe $manifestPath $hash } 'Conflicting Orbit reference'
+}
+foreach ($name in 'WYU-Alpha-0.1.1-win-x64.exe','WYU-R09-0.1.1-win-x64.exe',
+    'WYU-Twilight-Preview-Unqualified-0.1.1-win-x64.exe','WYU-Orbit-Reference-Unqualified-0.1.2-win-x64.exe') {
+    $candidate=$reference | ConvertTo-Json -Depth 8 | ConvertFrom-Json -DateKind String
+    $candidate.installer=$name
+    $hash=Save-FixtureManifest $candidate
+    Reject-InstalledProof { Read-SmokeInstalledConsumer $exe $manifestPath $hash } 'requires its own installer identity'
+}
+# Check the actual compiler input, not a second hand-written installer definition.
+$iss=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'WyuAlpha.iss')).Replace([string][char]13,'')
+$referenceSetup=[regex]::Match($iss,'(?s)\A\[Setup\]\n#if defined\(OrbitReferenceInstaller\)\n(.*?)#elif defined\(ModularCraftInstaller\)')
+if (!$referenceSetup.Success) { throw 'Reference setup branch missing.' }
+foreach ($line in @('AppId={{9D0C49F7-4DB9-4FA0-9DBE-3D53B621EB43}',
+    'AppName=Worlds Yet Unseen Orbit Reference (Unqualified)',
+    'DefaultDirName={localappdata}\Programs\Worlds Yet Unseen Orbit Reference','UsePreviousAppDir=no',
+    'OutputBaseFilename=WYU-Orbit-Reference-Unqualified-{#AppVersion}-win-x64')) {
+    if (@($referenceSetup.Groups[1].Value.Split([char]10) | Where-Object {$_ -ceq $line}).Count -ne 1) {
+        throw 'Reference compiler identity contract mismatch.'
+    }
+}
+if ($iss -cnotmatch '(?s)#if defined\(OrbitReferenceInstaller\)\n\[Icons\]\nName: "\{userprograms\}\\Worlds Yet Unseen Orbit Reference \(Unqualified\)"; Filename: "\{app\}\\WorldsYetUnseen.Client.exe"; WorkingDir: "\{app\}"') {
+    throw 'Separate reference shortcut contract mismatch.'
+}
+$builder=Join-Path $PSScriptRoot 'Build-OfflineInstaller.ps1'
+$consumer=Join-Path $PSScriptRoot 'Test-VerifiedGroundworkConsumer.ps1'
+$builderArgs=@{Compiler='not-used';OutputDirectory='not-used';WorkDirectory='not-used';GroundworkVersion='not-used';
+    GroundworkCommit='not-used';GroundworkManifestHash='not-used';GroundworkLicense='not-used';OrbitReference=$true}
+foreach ($mode in 'R09Measurement','IsolatedR09','TwilightPreview','CookerQualification','ModularCraftPrototype') {
+    $case=@{}+$builderArgs;$case[$mode]=$true
+    Reject-InstalledProof { & $builder @case } '^Specify one installer mode\.$'
+}
+$consumerArgs=@{ArtifactDirectory='not-used';ExpectedManifestSha256=('A'*64);ExpectedSourceCommit=('b'*40);
+    ExpectedVersion='0.1.0-dev.synthetic';InstallerCompiler='not-used';InstallerOutputDirectory='not-used';OrbitReferenceInstaller=$true}
+foreach ($mode in 'R09MeasurementInstaller','IsolatedR09Installer','TwilightPreviewInstaller','CookerQualificationInstaller','ModularCraftInstaller') {
+    $case=@{}+$consumerArgs;$case[$mode]=$true
+    Reject-InstalledProof { & $consumer @case } '^Specify one installer mode\.$'
+}
+Reject-InstalledProof { & $consumer -ArtifactDirectory 'not-used' -ExpectedManifestSha256 ('A'*64) -ExpectedSourceCommit ('b'*40) -ExpectedVersion '0.1.0-dev.synthetic' -OrbitReferenceInstaller } '^The Orbit reference installer requires'
+if (![IO.File]::ReadAllText($consumer).Contains('-OrbitReference:$OrbitReferenceInstaller') -or
+    ![IO.File]::ReadAllText($builder).Contains("'/DOrbitReferenceInstaller=1'") -or
+    ![IO.File]::ReadAllText($builder).Contains('$manifest.diagnosticOrbitReference = $true')) {
+    throw 'Reference mode compiler/manifest forwarding contract mismatch.'
+}
+$approved=Save-FixtureManifest $manifest
 Reject-InstalledProof { Read-SmokeInstallerManifest $manifestPath ('0'*64) } 'SHA256 mismatch'
 foreach ($change in @(
     {param($x)$x.schemaVersion='1'}, {param($x)$x.target='linux-x64'}, {param($x)$x.wyuCommit='abbrev'},

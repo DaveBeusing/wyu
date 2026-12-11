@@ -1,5 +1,9 @@
 # Registered installed EXE Orbit capture
 
+The [11 December installed reference checkpoint](installed-orbit-reference-2026-12-11.md)
+records the separate-identity cohort and its actual four-arm 1080 Vertex result.
+It establishes 6420 full-known native frames, not full reference/performance acceptance.
+
 Capture-NativeOrbitSmoke.ps1 retains its existing source-DLL mode and four-arm default.
 The Installed parameter set instead requires the actual WorldsYetUnseen.Client.exe,
 InstallerManifest and ExpectedInstallerManifestSha256. It launches that EXE directly inside
@@ -45,3 +49,24 @@ was executed. Earlier fixture failures are retained locally; the corrected synth
 nested payload uses the same object-record type as parsed manifest entries. Required
 consumer CI already invokes the adapter with -ChildCustody, including these lease controls.
 These results establish adapter behavior, not installed reference acceptance.
+
+## Separate unqualified Orbit reference identity
+
+The explicit consumer switch -OrbitReferenceInstaller selects a separate installer,
+application directory and Start-menu shortcut named Worlds Yet Unseen Orbit Reference
+(Unqualified). Its fixed AppId is {9D0C49F7-4DB9-4FA0-9DBE-3D53B621EB43}; existing
+Alpha, R09, isolated R09, Twilight and cooker registrations are not reused. All other
+installer modes are mutually exclusive with this switch; default selection is unchanged.
+
+The filename is WYU-Orbit-Reference-Unqualified-<version>-win-x64.exe and its authenticated
+manifest must contain diagnosticOrbitReference=true. The installed reader rejects a
+missing, false or non-boolean marker, a marker on another installer identity, and
+conflicting diagnostic-mode markers. Complete payload, actual source/runtime identity,
+observed registration, custody, extent and Oracle checks remain mandatory.
+
+This identity supplies a destination for a separately verified reference cohort. It
+does not admit a renderer revision, qualify an installer lifecycle or complete the
+installed A/B/A/C reference campaign. Current master package pins and d4cf29e Oracle
+restrictions remain unchanged. The focused existing synthetic test also checks the
+actual Inno identity/shortcut, mode forwarding and early mutual-exclusion guards;
+execution results and an actual installer build must be recorded separately.

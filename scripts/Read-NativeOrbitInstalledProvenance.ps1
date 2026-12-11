@@ -19,6 +19,19 @@ function Assert-SmokeUniqueJson([System.Text.Json.JsonElement]$Element,[int]$Dep
         foreach ($item in $Element.EnumerateArray()) { Assert-SmokeUniqueJson $item ($Depth+1) }
     }
 }
+function Assert-SmokeOrbitReferenceMode($Manifest) {
+    $marker=$Manifest.PSObject.Properties['diagnosticOrbitReference']
+    $version=[regex]::Escape($Manifest.wyuVersion)
+    $reference=$Manifest.installer -cmatch "^WYU-Orbit-Reference-Unqualified-$version-win-x64\.exe$"
+    if ($reference) {
+        if ($null -eq $marker -or $marker.Value -isnot [bool] -or !$marker.Value) {
+            throw 'Invalid Orbit reference installer mode marker.'
+        }
+        foreach ($name in 'diagnosticR09Instance','diagnosticCookerQualification','diagnosticModularCraftPrototype') {
+            if ($Manifest.PSObject.Properties.Name -ccontains $name) { throw 'Conflicting Orbit reference installer mode marker.' }
+        }
+    } elseif ($null -ne $marker) { throw 'Orbit reference marker requires its own installer identity.' }
+}
 function Read-SmokeInstallerManifest([string]$Path,[string]$ExpectedSha256) {
     Assert-SmokeLocalPath $Path
     if ($ExpectedSha256 -cnotmatch '^[A-Fa-f0-9]{64}$') { throw 'An approved installer manifest SHA256 is required.' }
@@ -35,7 +48,7 @@ function Read-SmokeInstallerManifest([string]$Path,[string]$ExpectedSha256) {
     $manifest=$text | ConvertFrom-Json -DateKind String
     $requiredStrings=@('wyuCommit','wyuVersion','groundworkCommit','groundworkVersion','groundworkManifestSha256',
         'sdk','runtime','runtimePackageSha256','target','compilerVersion','compilerSha256','installer','installerSha256')
-    $allowed=@('schemaVersion','payload')+$requiredStrings+@('diagnosticR09Instance','diagnosticCookerQualification','diagnosticModularCraftPrototype')
+    $allowed=@('schemaVersion','payload')+$requiredStrings+@('diagnosticR09Instance','diagnosticCookerQualification','diagnosticModularCraftPrototype','diagnosticOrbitReference')
     foreach ($property in $manifest.PSObject.Properties) {
         if ($allowed -cnotcontains $property.Name) { throw 'Unexpected installer manifest field.' }
         if ($property.Name.StartsWith('diagnostic',[StringComparison]::Ordinal) -and $property.Value -isnot [bool]) { throw 'Invalid installer mode marker.' }
@@ -56,11 +69,14 @@ function Read-SmokeInstallerManifest([string]$Path,[string]$ExpectedSha256) {
         $manifest.payload -isnot [array] -or $manifest.payload.Count -lt 1 -or $manifest.payload.Count -gt 4096) {
         throw 'Invalid win-x64 installer manifest.'
     }
+    Assert-SmokeOrbitReferenceMode $manifest
     [pscustomobject]@{Manifest=$manifest;Sha256=$sha;Path=[IO.Path]::GetFullPath($Path);Bytes=$bytes.Length}
 }
 function Get-SmokeInstallIdentity($Manifest) {
+    Assert-SmokeOrbitReferenceMode $Manifest
     $version=[regex]::Escape($Manifest.wyuVersion)
     switch -Regex -CaseSensitive ($Manifest.installer) {
+        "^WYU-Orbit-Reference-Unqualified-$version-win-x64\.exe$" { return '{9D0C49F7-4DB9-4FA0-9DBE-3D53B621EB43}' }
         "^WYU-Alpha-$version-win-x64\.exe$" { return '{E7123057-A9B2-46C8-A611-40C1D5504964}' }
         "^WYU-Twilight-Preview-Unqualified-$version-win-x64\.exe$" { return '{0B385596-53E4-42F5-ACAD-279BFA78D5A1}' }
         "^WYU-R09-$version-win-x64\.exe$" {
