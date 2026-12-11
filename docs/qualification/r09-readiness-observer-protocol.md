@@ -40,3 +40,13 @@ Required focused checks:
 Authored controls are not execution evidence. Final results belong to the exact tested commit
 and required consumer CI. Full R09/reference qualification stays BLOCKED; historical
 134.6177/72.4709 ms failures and #214/#226 runtime NO-GO remain unchanged.
+## Targeted execution checkpoint · 11 December 2026
+
+Against WYU master b79cb5c, the actual parser/protocol test passed 14 controls,
+including exact original-field and twelve-decision parity. Existing historical-latency
+controls still reject 134.6177/72.4709 ms against 50 ms; preparation protocol passed
+14 controls with 85 original intervals, and comparison/upload controls passed 72/42.
+The first complete-fixture test invocation failed because its preparation flag was
+missing. The corrected test enables every declared family, separately proves that
+observer does not require preparation, and checks intended rejection messages.
+The failed attempt remains retained. No app or historical qualification was repeated.
