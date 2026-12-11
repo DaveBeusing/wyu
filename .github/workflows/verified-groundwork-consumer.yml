@@ -217,6 +217,12 @@ jobs:
       - name: Verify strict optional R09 preparation protocol against actual raw evidence
         run: ./scripts/Test-R09PreparationProtocol.ps1
 
+      - name: Verify bounded readiness observer decoding without a GPU
+        run: ./scripts/Test-R09ReadinessObserver.ps1
+
+      - name: Verify explicit readiness observer protocol and unchanged original limits
+        run: ./scripts/Test-R09ReadinessObserverProtocol.ps1
+
       - name: Verify exact presentation acknowledgement without polling
         if: github.event_name == 'workflow_dispatch'
         run: ./scripts/Test-SkyPresentationWait.ps1
