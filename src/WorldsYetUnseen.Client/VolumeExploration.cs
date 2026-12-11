@@ -923,7 +923,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private VolumeResources Charge(VolumeStreamingSelection selection) =>
         new(VolumeStreamingCoordinator.RequiredCpuBytes(selection, MeshBytes) + PackingBytes + 64L * OverlayLimit + 4096,
-            NativeBytes, NativeBytes, NativeBytes, 1, 1, 1, 64, 1);
+            NativeBytes, NativeBytes, NativeBytes, 1, 1, 1, selection.Requests.Length, 1);
 
     private async Task<BarrierStamp> BeginAsync(CancellationToken token)
     {

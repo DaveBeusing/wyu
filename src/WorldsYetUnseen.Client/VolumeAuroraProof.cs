@@ -68,7 +68,8 @@ internal static class VolumeAuroraProof
                 VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.Disabled, false, preview).Contains("Aurora activity preview", StringComparison.Ordinal),
                 "Missing observations or explicit preview were not identified.");
             VerifySavedClock(planet.Descriptor, tick, sky, options, applied);
-            Console.WriteLine("PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile and 512 fine-brick storage contract; no native world or GPU created.");
+            GameHost.VerifyAuroraStartupAdmission();
+            Console.WriteLine("PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile and production 512-brick startup admission/negative controls; no native window or GPU created.");
             return 0;
         }
         catch (Exception error)
