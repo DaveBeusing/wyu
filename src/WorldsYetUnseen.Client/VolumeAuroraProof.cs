@@ -67,6 +67,11 @@ internal static class VolumeAuroraProof
             Require(VolumeAuroraProfile.FormatStatus(null, false, options).Contains("waiting for renderer status", StringComparison.Ordinal) &&
                 VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.Disabled, false, preview).Contains("Aurora activity preview", StringComparison.Ordinal),
                 "Missing observations or explicit preview were not identified.");
+            Require(VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.UnsupportedCoverage, true, options, "NearClipCoverageUnavailable").Contains(
+                "legacy sky fallback | UnsupportedCoverage | reason=NearClipCoverageUnavailable", StringComparison.Ordinal),
+                "Actual readonly fallback reason was hidden by generic availability formatting.");
+            Require(!VolumeAuroraProfile.FormatStatus(null, false, options, "NearClipCoverageUnavailable").Contains("reason=", StringComparison.Ordinal),
+                "Missing observations invented a concrete fallback reason.");
             VerifySavedClock(planet.Descriptor, tick, sky, options, applied);
             GameHost.VerifyAuroraStartupAdmission();
             Console.WriteLine("PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile, production 64-brick startup admission/negative controls and 512-brick lease-accounting regression; no native window or GPU created.");

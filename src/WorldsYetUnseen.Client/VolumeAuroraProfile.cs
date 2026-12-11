@@ -57,11 +57,23 @@ internal static class VolumeAuroraProfile
     }
 
     internal static string ReadStatus(D3D12Renderer renderer, VolumeAuroraOptions options) =>
-        renderer.TryReadResourceDiagnostics(out var snapshot)
-            ? FormatStatus(snapshot.OpticalStatus, snapshot.FrameSequence != 0 && snapshot.DrawFence != 0, options)
-            : FormatStatus(null, false, options);
+        ReadStatus(renderer, options, out _);
 
-    internal static string FormatStatus(D3D12OpticalStatus? status, bool submitted, VolumeAuroraOptions options)
+    internal static string ReadStatus(D3D12Renderer renderer, VolumeAuroraOptions options,
+        out D3D12ResourceSnapshot? observed)
+    {
+        if (renderer.TryReadResourceDiagnostics(out var snapshot) && snapshot.FrameSequence != 0 && snapshot.DrawFence != 0)
+        {
+            observed = snapshot;
+            return FormatStatus(snapshot.OpticalStatus, snapshot.FrameSequence != 0 && snapshot.DrawFence != 0,
+                options, snapshot.VolumeOpticalReason.ToString());
+        }
+        observed = null;
+        return FormatStatus(null, false, options);
+    }
+
+    internal static string FormatStatus(D3D12OpticalStatus? status, bool submitted, VolumeAuroraOptions options,
+        string? reason = null)
     {
         var mode = options.PreviewActivity.HasValue ? "Aurora activity preview" : "Aurora world schedule";
         var availability = status switch
@@ -72,16 +84,46 @@ internal static class VolumeAuroraProfile
             D3D12OpticalStatus.ReadyRasterSky => "waiting for certified submission",
             _ => "legacy sky fallback",
         };
-        return $"{mode} | {availability}" + (status.HasValue ? $" | {status}" : "");
+        return $"{mode} | {availability}" + (status.HasValue ? $" | {status}" : "") +
+            (status.HasValue && !string.IsNullOrEmpty(reason) ? $" | reason={reason}" : "");
     }
 }
 
 internal sealed partial class VolumeExploration
 {
+    // Temporary bounded evidence at the game-side HUD, never a renderer-owner callback.
+    private int _auroraReasonLogCount;
+    private int _auroraAdvancingDrawsSinceLog;
+    private ulong _auroraLastObservedFrame;
+    private D3D12OpticalStatus? _auroraLastLoggedStatus;
+    private D3D12VolumeOpticalAdmissionReason? _auroraLastLoggedReason;
+
     private string? AppendAuroraStatus(D3D12Renderer renderer, string? baseText)
     {
         if (volumeAurora is null) return baseText;
-        var status = VolumeAuroraProfile.ReadStatus(renderer, volumeAurora);
+        var status = VolumeAuroraProfile.ReadStatus(renderer, volumeAurora, out var observed);
+        if (observed is { } snapshot)
+        {
+            var advancing = snapshot.FrameSequence > _auroraLastObservedFrame;
+            if (advancing) _auroraLastObservedFrame = snapshot.FrameSequence;
+            // These are last observed draw fields, not current-world or presentation authority.
+            status += FormattableString.Invariant(
+                $" | last observed frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} ({(advancing ? "advancing" : "not advancing")})");
+            if (_auroraReasonLogCount < 32 && advancing)
+            {
+                _auroraAdvancingDrawsSinceLog++;
+                if (_auroraLastLoggedStatus != snapshot.OpticalStatus ||
+                    _auroraLastLoggedReason != snapshot.VolumeOpticalReason || _auroraAdvancingDrawsSinceLog >= 120)
+                {
+                    Console.Error.WriteLine(FormattableString.Invariant(
+                        $"WYU_VOLUME_AURORA_ACTUAL frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} submittedFence={snapshot.SubmittedFence} completedFence={snapshot.CompletedFence} status={snapshot.OpticalStatus} reason={snapshot.VolumeOpticalReason} drawEpoch=UNAVAILABLE_PUBLIC_API hostEpoch={_published.View.RendererEpoch} hostGeneration={_published.Generation} hostTerrainRevision={_published.TerrainRevision}"));
+                    _auroraReasonLogCount++;
+                    _auroraAdvancingDrawsSinceLog = 0;
+                    _auroraLastLoggedStatus = snapshot.OpticalStatus;
+                    _auroraLastLoggedReason = snapshot.VolumeOpticalReason;
+                }
+            }
+        }
         return baseText is null ? status : $"{baseText}\n{status}";
     }
 }
