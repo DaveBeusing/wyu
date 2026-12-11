@@ -1,0 +1,13 @@
+{
+  "recipe": "wyu-authored-cutout-bark-needles-v1",
+  "provenance": "Original deterministic WYU integer alpha recipe over original authored WYU RGB; no external source images.",
+  "width": 128,
+  "height": 128,
+  "mipCount": 8,
+  "cutoff": 0.5,
+  "file": "base.gwtx",
+  "sourceSha256": "587fc0a21a60461b82edd175f96e0097079e840777c64cb3a4f94b8ec8e1a89a",
+  "cookedSha256": "0e3a4c8aec48d1347ef326125e5875587b919d1be36547e66c980e982446d742",
+  "opaqueRgbSourceSha256": "c9ccfa62427c626939202c5b6dc68862297ab40613241a7a409493e0cc1b9fa3",
+  "mipPolicy": "Existing bounded semantic filter, no coverage-preserving mip claim."
+}

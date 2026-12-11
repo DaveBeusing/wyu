@@ -7,15 +7,27 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
-        var treeMode = args is ["--tree-uv-preview"] or ["--tree-material-contract-proof"] or
+        var cutoutMode = args is ["--tree-cutout-preview"] or ["--tree-cutout-material-contract-proof"] or
+            ["--tree-cutout-lod-proof", "hardware" or "warp", _];
+        var treeMode = cutoutMode || args is ["--tree-uv-preview"] or ["--tree-material-contract-proof"] or
             ["--tree-uv-lod-proof", "hardware" or "warp", _];
+        if (Environment.GetEnvironmentVariable("WYU_TREE_CUTOUT_MATERIALS") == "1" && !cutoutMode)
+        {
+            Console.Error.WriteLine("Tree cutout materials require an isolated --tree-cutout-preview, --tree-cutout-material-contract-proof or --tree-cutout-lod-proof mode.");
+            return 2;
+        }
         if (Environment.GetEnvironmentVariable("WYU_TREE_UV_MATERIALS") == "1" && !treeMode)
         {
             Console.Error.WriteLine("Tree materials require an isolated --tree-uv-preview, --tree-material-contract-proof or --tree-uv-lod-proof mode; existing diagnostics and R09 receipts do not admit twelve maps.");
             return 2;
         }
+        if (args is ["--aurora-reference-contract-proof"])
+            return AuroraReferencePreview.VerifyContract();
+        if (args is ["--aurora-reference-preview", ..])
+            return await AuroraReferencePreview.RunAsync(args[1..]).ConfigureAwait(false);
         if (treeMode)
         {
+            if (cutoutMode) Environment.SetEnvironmentVariable("WYU_TREE_CUTOUT_MATERIALS", "1");
             // Select once before any static prop/material factory is used.
             Environment.SetEnvironmentVariable("WYU_TREE_UV_MATERIALS", "1");
             Environment.SetEnvironmentVariable("WYU_PROP_UV_MATERIALS", "1");
@@ -25,16 +37,23 @@ internal static class Program
             Environment.SetEnvironmentVariable("GROUNDWORK_TWILIGHT_PREVIEW", "1");
             try
             {
+                if (args is ["--tree-cutout-material-contract-proof"])
+                {
+                    TreeCutoutMaterialProof.Run();
+                    return 0;
+                }
                 if (args is ["--tree-material-contract-proof"])
                 {
                     TreeMaterialProof.Run();
                     return 0;
                 }
-                if (args is ["--tree-uv-lod-proof", var adapter, var output])
+                if (args is ["--tree-uv-lod-proof" or "--tree-cutout-lod-proof", var adapter, var output])
                     return await GameHost.RunPropUvLodProofAsync(adapter == "warp", output, tree: true).ConfigureAwait(false);
                 var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "WorldsYetUnseen", "TreeMaterialPreview");
-                Console.WriteLine("Tree Material Preview: opaque authored bark/needles; isolated worlds/settings. Cutout and prop shadows remain unavailable.");
+                    "WorldsYetUnseen", cutoutMode ? "TreeCutoutPreview" : "TreeMaterialPreview");
+                Console.WriteLine(cutoutMode
+                    ? "Tree Cutout Preview: authored alpha-tested bark/needles; isolated worlds/settings. Prop shadows remain unavailable."
+                    : "Tree Material Preview: opaque authored bark/needles; isolated worlds/settings. Cutout is disabled in this mode; prop shadows remain unavailable.");
                 return await RunExplorationAsync(["--new-world"], root, treeMaterialPreview: true).ConfigureAwait(false);
             }
             catch (Exception failure)
