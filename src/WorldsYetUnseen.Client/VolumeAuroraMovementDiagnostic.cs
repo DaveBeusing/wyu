@@ -21,10 +21,13 @@ internal static partial class GameHost
             ["seed"] = seed, ["actualSaveReplay"] = false, ["nativeProvider"] = false,
             ["mode"] = settleSequence ? "bounded-committed-settle-sequence" : "single-step",
             ["timingQualification"] = false, ["maximumSeconds"] = 90,
-            ["expectedPackage"] = "0.1.0-dev.48794423835.1",
-            ["verifiedConsumerSource"] = "b4f46881b537249048755b29f90f7ec4b82b16a4",
+            ["expectedPackage"] = "0.1.0-dev.48814834145.1",
+            ["verifiedConsumerSource"] = "59e6b5d4822f1b959e4aa5a4bbaf4b2a9029177b",
         };
         var assembly = typeof(VolumeStreamingCoordinator).Assembly;
+        report["actualHostRuntime"] = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription;
+        report["actualEnvironmentVersion"] = Environment.Version.ToString();
+        report["processArchitecture"] = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString();
         report["actualEngineInformationalVersion"] = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
         report["actualEngineSha256"] = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(assembly.Location)));
         var clock = new AuroraAdmissionClock();
@@ -109,6 +112,18 @@ internal sealed partial class VolumeExploration
                 long triangleCount = 0;
                 foreach (var mesh in lease.Meshes) triangleCount = checked(triangleCount + mesh.Triangles.Length);
                 report["actualTriangleCount"] = triangleCount;
+                if (lease.TryGetOpticalCoverage(out var opticalCoverage) && opticalCoverage is not null)
+                {
+                    report["fineMinimum"] = new long[] { opticalCoverage.FineMinimum.X, opticalCoverage.FineMinimum.Y, opticalCoverage.FineMinimum.Z };
+                    report["fineMaximum"] = new long[] { opticalCoverage.FineMaximum.X, opticalCoverage.FineMaximum.Y, opticalCoverage.FineMaximum.Z };
+                    report["meshOuterRadiusMeters"] = opticalCoverage.MeshOuterRadiusMeters;
+                }
+                else
+                {
+                    report["fineMinimum"] = "UNAVAILABLE_OPTICAL_COVERAGE";
+                    report["fineMaximum"] = "UNAVAILABLE_OPTICAL_COVERAGE";
+                    report["meshOuterRadiusMeters"] = "UNAVAILABLE_OPTICAL_COVERAGE";
+                }
                 frame = terrain.TryRegisterFrame(work.Generation, terrain.View, 1);
                 Check(frame is not null && terrain.AcknowledgeFrame(frame), "CPU fixture frame registration");
             }
