@@ -13,6 +13,7 @@ param(
     [switch]$IndependentTextureCopy,
     [switch]$UploadLatencyTrace,
     [switch]$PreparationTrace,
+    [switch]$ReadinessObserverTrace,
     [switch]$DiagnosticR09Installer,
     [switch]$RequireEarlyColdFallback,
     [switch]$RequireRecoveryColdFallback,
@@ -25,7 +26,10 @@ $r09UploadTraceDecoderPath = Join-Path $PSScriptRoot 'Read-R09UploadLatency.ps1'
 $r09UploadTraceDecoderSha256 = $null
 $r09PreparationTraceDecoderPath = Join-Path $PSScriptRoot 'Read-R09PreparationLatency.ps1'
 $r09PreparationTraceDecoderSha256 = $null
+$r09ReadinessObserverDecoderPath = Join-Path $PSScriptRoot 'Read-R09ReadinessObserver.ps1'
+$r09ReadinessObserverDecoderSha256 = $null
 if ($PreparationTrace -and !$UploadLatencyTrace) { throw 'Detailed preparation requires upload latency tracing.' }
+if ($ReadinessObserverTrace -and !$UploadLatencyTrace) { throw 'Readiness observation requires upload latency tracing.' }
 if ($IndependentTextureCopy -and !$TwilightPressure) { throw 'Independent texture copy pressure requires Twilight pressure.' }
 if ($PressureComposition -ceq 'orbit-combined' -and (!$TwilightPressure -or !$IndependentTextureCopy)) {
     throw 'Orbit Combined requires both Twilight pressure and an independent native copy.'
@@ -97,6 +101,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
     $start.Environment['WYU_R09_LATENCY'] = '1'
     if ($UploadLatencyTrace) { $start.Environment['WYU_R09_UPLOAD_LATENCY_TRACE'] = '1' }
     if ($PreparationTrace) { $start.Environment['WYU_R09_PREPARATION_TRACE'] = '1' }
+    if ($ReadinessObserverTrace) { $start.Environment['WYU_R09_OBSERVER_TRACE'] = '1' }
     $start.Environment['WYU_R09_DENSITY_INTERVAL_MODE'] = $DensityIntervalMode
     $start.Environment['WYU_ORBIT_MESHES'] = $OrbitMeshes.ToLowerInvariant()
     if ($TwilightPressure) {
@@ -452,9 +457,35 @@ function Read-R09ComparisonEvidence([string[]]$Lines, [string]$ExpectedDensityMo
     [pscustomobject]@{ Classification=$classification.Values; Retention=$retention.ToArray() }
 }
 
+function Import-R09ReadinessObserverDecoder([string]$Path,[string]$ExpectedSha256) {
+    if ($ExpectedSha256 -cnotmatch '^[A-Fa-f0-9]{64}$') { throw 'Readiness observer decoder digest is required.' }
+    if (![IO.Path]::IsPathFullyQualified($Path) -or $Path.StartsWith('\\')) { throw 'Use an absolute local readiness decoder.' }
+    for ($item=Get-Item -LiteralPath $Path; $null -ne $item;
+        $item=if($item -is [IO.FileInfo]){$item.Directory}else{$item.Parent}) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Readiness decoder rejects reparse paths.' }
+    }
+    $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    try {
+        if ($stream.Length -gt 1048576) { throw 'Readiness decoder source exceeds limit.' }
+        $bytes=[byte[]]::new([int]$stream.Length); $stream.ReadExactly($bytes,0,$bytes.Length)
+    } finally { $stream.Dispose() }
+    if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)) -ine $ExpectedSha256) { throw 'Readiness observer decoder digest mismatch.' }
+    $tokens=$null; $errors=$null
+    $ast=[Management.Automation.Language.Parser]::ParseInput([Text.UTF8Encoding]::new($false,$true).GetString($bytes),[ref]$tokens,[ref]$errors)
+    if ($errors.Count) { throw 'Invalid readiness observer decoder syntax.' }
+    $definitions=@($ast.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] })
+    $expected='Assert-R09ObserverFields,Assert-R09ObserverInteger,Assert-R09ObserverLocalPath,Convert-R09ObserverValue,Import-R09ObserverUploadReader,Read-R09ObserverLog,Read-R09ReadinessObserver'
+    if (($definitions.Name | Sort-Object) -join ',' -cne $expected) { throw 'Unexpected readiness observer definitions.' }
+    foreach ($definition in $definitions) {
+        . ([scriptblock]::Create($definition.Extent.Text.Replace('function '+$definition.Name,'function script:'+$definition.Name)))
+    }
+}
+
 function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]$RequireUploadTrace=$false,
-    [bool]$RequirePreparationTrace=$false) {
+    [bool]$RequirePreparationTrace=$false, [bool]$RequireReadinessObserverTrace=$false) {
     if ($RequirePreparationTrace -and !$RequireUploadTrace) { throw 'Detailed preparation requires original upload traces.' }
+    if ($RequireReadinessObserverTrace -and !$RequireUploadTrace) { throw 'Readiness observation requires original upload traces.' }
+    $readinessObserverRows = @()
     $preparationTraceRows = @()
     $uploadTraceRows = @()
     if ($RequireUploadTrace) {
@@ -536,6 +567,16 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]
     $privatePhases = @('prebuild-worker','prebuild-worker-queue','prebuild-worker-completion-observation')
     $privatePhases += @($workerStages | ForEach-Object { "prebuild-worker-$_" })
     $expectedClassificationGroups = [Collections.Generic.List[string]]::new()
+    if ($RequireReadinessObserverTrace) {
+        Import-R09ReadinessObserverDecoder $r09ReadinessObserverDecoderPath $r09ReadinessObserverDecoderSha256
+        # All three strict observer records must correlate before the original parser can skip them.
+        $readinessObserverRows = @(Read-R09ReadinessObserver $Lines)
+        foreach ($record in $readinessObserverRows) {
+            $record | Add-Member -NotePropertyName Cohort -NotePropertyValue $Mode
+            $record | Add-Member -NotePropertyName Run -NotePropertyValue $Sample
+            $record | Add-Member -NotePropertyName Warmup -NotePropertyValue ($Sample -eq 0)
+        }
+    }
     $intervals = @{}
     $identities = @{}
     $twilightDraws = @{}
@@ -563,6 +604,7 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]
     foreach ($line in $Lines) {
         if ($RequireUploadTrace -and $line -cmatch '^WYU R09 UPLOADTRACE v1 \{.*\}$') { continue }
         if ($RequirePreparationTrace -and $line -cmatch '^WYU R09 PREPARATION v2 \{.*\}$') { continue }
+        if ($RequireReadinessObserverTrace -and $line -cmatch '^WYU R09 OBSERVER v1 \{.*\}$') { continue }
         if ($line -cmatch '^WYU R09 IDENTITY (Movement|FirstEdit|Recovery) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)$') {
             $path = $Matches[1]
             $generation, $frame, $view, $epoch, $accepted, $opened = 2..7 | ForEach-Object { [uint64]$Matches[$_] }
@@ -1117,10 +1159,19 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]
     }
     if ($RequireUploadTrace) { $result | Add-Member -NotePropertyName UploadLatencyTrace -NotePropertyValue $uploadTraceRows }
     if ($RequirePreparationTrace) { $result | Add-Member -NotePropertyName PreparationTrace -NotePropertyValue $preparationTraceRows }
+    if ($RequireReadinessObserverTrace) { $result | Add-Member -NotePropertyName ReadinessObserverTrace -NotePropertyValue $readinessObserverRows }
     $result
 }
 
 $out = [IO.Path]::GetFullPath($OutputDirectory)
+if ($ReadinessObserverTrace) {
+    # Validate the new diagnostic output path before any directory/file creation.
+    $sourceObserverPath=Join-Path $PSScriptRoot 'Read-R09ReadinessObserver.ps1'
+    $sourceObserverInfo=Get-Item -LiteralPath $sourceObserverPath
+    if ($sourceObserverInfo.PSIsContainer -or $sourceObserverInfo.Length -gt 1048576) { throw 'Invalid readiness decoder source.' }
+    Import-R09ReadinessObserverDecoder $sourceObserverPath (Get-FileHash -LiteralPath $sourceObserverPath).Hash
+    Assert-R09ObserverLocalPath $OutputDirectory
+}
 if ((Test-Path -LiteralPath $out) -or (Test-Path -LiteralPath "$out.zip")) { throw 'Choose a new evidence output directory.' }
 $installed = Get-Item -LiteralPath $InstalledDirectory
 if (!$installed.PSIsContainer -or ($installed.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -1152,6 +1203,7 @@ $classificationRows = [Collections.Generic.List[object]]::new()
 $retentionRows = [Collections.Generic.List[object]]::new()
 $uploadLatencyRows = [Collections.Generic.List[object]]::new()
 $preparationTraceRows = [Collections.Generic.List[object]]::new()
+$readinessObserverRows = [Collections.Generic.List[object]]::new()
 $work = $null
 try {
     $manifestFile = (Get-Item -LiteralPath $ManifestPath).FullName
@@ -1172,6 +1224,23 @@ try {
         Copy-Item -LiteralPath $helperSource -Destination $r09PreparationTraceDecoderPath
         $r09PreparationTraceDecoderSha256 = (Get-FileHash -LiteralPath $r09PreparationTraceDecoderPath).Hash
         $inputPaths += $r09PreparationTraceDecoderPath
+    }
+    if ($ReadinessObserverTrace) {
+        $helperSource = Join-Path $PSScriptRoot 'Read-R09ReadinessObserver.ps1'
+        $r09ReadinessObserverDecoderPath = Join-Path $out 'Read-R09ReadinessObserver.ps1'
+        Assert-R09ObserverLocalPath $helperSource
+        Assert-R09ObserverLocalPath $r09ReadinessObserverDecoderPath
+        $observerSourceStream=[IO.File]::Open($helperSource,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+        try {
+            if ($observerSourceStream.Length -gt 1048576) { throw 'Readiness decoder source exceeds limit.' }
+            $observerSourceBytes=[byte[]]::new([int]$observerSourceStream.Length)
+            $observerSourceStream.ReadExactly($observerSourceBytes,0,$observerSourceBytes.Length)
+        } finally { $observerSourceStream.Dispose() }
+        $observerCopyStream=[IO.File]::Open($r09ReadinessObserverDecoderPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+        try { $observerCopyStream.Write($observerSourceBytes,0,$observerSourceBytes.Length) } finally { $observerCopyStream.Dispose() }
+        $r09ReadinessObserverDecoderSha256 = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($observerSourceBytes))
+        $inputPaths += $r09ReadinessObserverDecoderPath
+        Import-R09ReadinessObserverDecoder $r09ReadinessObserverDecoderPath $r09ReadinessObserverDecoderSha256
     }
     Get-FileHash -LiteralPath $inputPaths |
         Select-Object @{n='File';e={Split-Path $_.Path -Leaf}},Hash |
@@ -1205,6 +1274,10 @@ try {
         UploadLatencyDecoderSha256 = $r09UploadTraceDecoderSha256
         PreparationTrace = [bool]$PreparationTrace
         PreparationDecoderSha256 = $r09PreparationTraceDecoderSha256
+        ReadinessObserverTrace = [bool]$ReadinessObserverTrace
+        ReadinessObserverDecoderSha256 = $r09ReadinessObserverDecoderSha256
+        ReadinessObserverScope = if ($ReadinessObserverTrace) { 'INSTRUMENTED_POLL_DIAGNOSTIC_ONLY; no historical, GPU, display or production qualification' }
+        ReadinessObserverInstrumented = [bool]$ReadinessObserverTrace
         ComparisonArm = if ($DensityIntervalMode -ceq 'FullSignScan') { 'control' } else { 'candidate' }
         OrbitMeshes = $OrbitMeshes.ToLowerInvariant()
         OrbitMeshEvidence = if ($OrbitMeshes -ne 'baseline') { 'Exact first orbital renderer Present receipt in each child log' }
@@ -1250,7 +1323,9 @@ try {
             $log = Join-Path $out "$label.stdout"
             $errors = Join-Path $out "$label.stderr"
             Invoke-Measurement $exe $slot $mode $log $errors
-            $lines = @(Get-Content -LiteralPath $log)
+            # Observer transport validates strict UTF-8 and physical lines before boundaries are lost.
+            # The ordinary path retains its existing read and acceptance behavior.
+            $lines = if ($ReadinessObserverTrace) { (Read-R09ObserverLog $log).Lines } else { @(Get-Content -LiteralPath $log) }
             if ($OrbitMeshes -ne 'baseline') {
                 $expectedHorizon = if ($OrbitMeshes -eq 'horizon') { '1' } else { '0' }
                 $expectedTextured = if ($TwilightPressure -and $PressureComposition -eq 'orbit-combined') { '1' } else { '0' }
@@ -1270,9 +1345,10 @@ try {
                 ($mode -eq 'Retry' -and $lines -cnotcontains 'WP11 HOST RETRY SETTLED terrain=0 readers=0 generations=0')) {
                 throw "$label did not demonstrate landing and clean settlement. See $log and $errors."
             }
-            $run = Read-Measurements $lines $mode $sample ([bool]$UploadLatencyTrace) ([bool]$PreparationTrace)
+            $run = Read-Measurements $lines $mode $sample ([bool]$UploadLatencyTrace) ([bool]$PreparationTrace) ([bool]$ReadinessObserverTrace)
             if ($UploadLatencyTrace) { foreach ($record in $run.UploadLatencyTrace) { $uploadLatencyRows.Add($record) } }
             if ($PreparationTrace) { foreach ($record in $run.PreparationTrace) { $preparationTraceRows.Add($record) } }
+            if ($ReadinessObserverTrace) { foreach ($record in $run.ReadinessObserverTrace) { $readinessObserverRows.Add($record) } }
             if ($RequireEarlyColdFallback) {
                 foreach ($decision in $run.Reuse | Where-Object Path -In @('Movement','FirstEdit')) {
                     if ($decision.EarlyStatus -cne 'Pending' -or !$decision.ColdFallback) {
@@ -1337,6 +1413,9 @@ try {
         if ($PreparationTrace -and ((Get-FileHash -LiteralPath $r09PreparationTraceDecoderPath).Hash -ine $r09PreparationTraceDecoderSha256)) {
             throw 'Archived preparation trace decoder changed during measurement.'
         }
+        if ($ReadinessObserverTrace -and ((Get-FileHash -LiteralPath $r09ReadinessObserverDecoderPath).Hash -ine $r09ReadinessObserverDecoderSha256)) {
+            throw 'Archived readiness observer decoder changed during measurement.'
+        }
         $rows | Sort-Object Cohort,Run,Path,Phase | Export-Csv -LiteralPath (Join-Path $out 'observations.csv') -NoTypeInformation
         $identities | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'identities.csv') -NoTypeInformation
         $pressure | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'pressure.csv') -NoTypeInformation
@@ -1363,6 +1442,19 @@ try {
         }
         if ($PreparationTrace) {
             $preparationTraceRows | Sort-Object Cohort,Run,Path | Export-Csv -LiteralPath (Join-Path $out 'preparation-trace.csv') -NoTypeInformation
+        }
+        if ($ReadinessObserverTrace) {
+            $observerOutput=Join-Path $out 'readiness-observer.csv'
+            Assert-R09ObserverLocalPath $observerOutput
+            $observerStream=[IO.File]::Open($observerOutput,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+            try {
+                $observerWriter=[IO.StreamWriter]::new($observerStream,[Text.UTF8Encoding]::new($false))
+                try {
+                    foreach ($csvLine in @($readinessObserverRows | Sort-Object Cohort,Run,Path | ConvertTo-Csv -NoTypeInformation)) {
+                        $observerWriter.WriteLine($csvLine)
+                    }
+                } finally { $observerWriter.Dispose() }
+            } finally { $observerStream.Dispose() }
         }
         $evidence = Get-ChildItem -LiteralPath $out -File
         Compress-Archive -LiteralPath $evidence.FullName -DestinationPath "$out.zip"
