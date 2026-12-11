@@ -37,6 +37,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         source = new(16, 8);
         var quota = new ResourceQuota(1, 16, new JobQuota(8, 4, 16, 16, 4, 8, 16, 65536, 65536, 65536),
             new DiagnosticQuota(1, 16384, 12, 32768, 4, 4, 64, 1024));
+        quota = LooseBodyFleetOwner.WithPublicationQuota(quota);
         var budget = new ProcessResourceBudget(new ProcessResourceLimits(1, quota));
         var reservation = budget.TryReserveRuntime(quota) ?? throw new InvalidOperationException("Runtime reservation failed.");
         runtime = RuntimeSafetyAuthority.Create(clock, new RuntimeTimingLimits(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2)), reservation);
@@ -48,9 +49,9 @@ internal sealed class LooseBodyProofHost : IDisposable
         var baseline = unit.Retained + unit.Retained;
         baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16 };
         Terrain = new(World, Descriptor, new(baseline + unit + unit + unit + unit, baseline, unit, unit, unit, unit, 16, 16, 1024));
+        solver = new LooseBodyFleetOwner(Terrain);
         Check(Terrain.ConfirmMask(Terrain.View), "Mask");
         ReplaceTerrain(16);
-        solver = new();
     }
 
     public bool Advance(bool paused = false, bool reject = false)
@@ -59,7 +60,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         if (!paused)
         {
             var stamp = World.Publication.Committed.Read().Stamp;
-            Last = solver.PrepareAsync(Terrain, stamp).GetAwaiter().GetResult();
+            Last = solver.Prepare(stamp);
         }
         var proposal = Last.Proposal;
         if (!paused && Last.ReadStatus == VolumePhysicsReadStatus.Completed && proposal.IsValid &&
@@ -73,11 +74,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         else { Fleet.Cancel(proposal); Commit(null); }
         Begin(); return LastAccepted;
     }
-    public void Recreate(ReadOnlySpan<LooseBodySnapshot> restored)
-    {
-        solver.Dispose(); solver = new();
-        Check(Fleet.TryQueueRestore(restored), "Fleet restore");
-    }
+    public LooseBodyFleetProposal PreparePending() => solver.Prepare(World.Publication.Committed.Read().Stamp).Proposal;
     public void Rebase(PlanetLocalFrame next)
     {
         Commit(null); frame?.Dispose(); frame = null;
@@ -127,26 +124,35 @@ internal sealed class LooseBodyProofHost : IDisposable
 
     private bool Commit(LooseBodyFleetProposal? next, bool reject = false)
     {
-        var cut = Seal(tick, BarrierKind.CommitResults);
-        var old = World.Publication.Committed.Read().Root;
-        IWorldStateRoot root = next is null ? old : ((VolumeWorldRoot)old).WithState(((CaveInventory)((VolumeWorldRoot)old).State) with { FleetProposal = next.Value });
-        var permit = next is null ? null : World.Publication.RootChanges.TryReserve(cut, root);
-        Check(next is null || permit is not null, "Actor root permit");
-        if (reject) permit!.Revoke();
-        var prep = World.Publication.Preparation.TryPrepare(new BarrierPublicationDraft(cut, root,
-            World.State.Read().PendingFaultGeneration, [], permit));
-        if (reject)
+        var candidates = SealValues(tick, BarrierKind.CommitResults);
+        if (next is { } proposal)
         {
-            Check(prep.Publication is null, "Revoked candidate publication was accepted");
-            prep = World.Publication.Preparation.TryPrepare(new BarrierPublicationDraft(cut, old,
-                World.State.Read().PendingFaultGeneration, []));
+            if (reject)
+            {
+                // A canceled pending proposal cannot enter the Core participant transaction.
+                Check(Fleet.Cancel(proposal), "Proposal cancellation");
+                Check(!Fleet.TryStagePublication(candidates, proposal), "Canceled value stage was accepted");
+            }
+            else Check(Fleet.TryStagePublication(candidates, proposal), "Fleet value stage");
         }
-        Check(prep.Publication is not null, "Actor preparation");
-        var result = World.Publication.Finalization.TryFinalize(prep.Publication!);
-        Check(result.Status == (next is null || reject ? BarrierStatus.Unchanged : BarrierStatus.Committed), "Actor publication");
+        Check(World.Publication.ValuePreparation!.TryPrepare(candidates, World.Publication.Committed.Read().Root,
+            World.State.Read().PendingFaultGeneration, [], default, out var prepared) == ValuePreparationStatus.Prepared,
+            "Fleet value preparation");
+        var result = World.Publication.ValueFinalization!.TryFinalize(prepared);
+        Check(result.Status == (next is null || reject ? BarrierStatus.Unchanged : BarrierStatus.Committed), "Fleet value finalization");
         LastOutcome = result;
         Observer(result.Stamp!.Value); Drain();
         return next.HasValue && !reject;
+    }
+
+    private ValueCandidateSet SealValues(ulong at, BarrierKind kind)
+    {
+        var request = new BarrierRequest(World.Publication.Committed.Read().Stamp, at, kind);
+        var drain = World.Publication.Borrow.CloseAndDrainAsync(request, World.CreateBorrowedDrainDeadline());
+        Check(drain.IsCompletedSuccessfully && drain.Result == BorrowDrainStatus.Drained, "Synchronous value borrow drain");
+        Check(World.Publication.ValueCandidates!.SealCandidates(request, out var candidates) == ValueCandidateSealStatus.Sealed,
+            "Value candidates");
+        return candidates;
     }
 
     private CandidateSet Seal(ulong at, BarrierKind kind)
@@ -175,7 +181,9 @@ internal sealed class LooseBodyProofHost : IDisposable
     {
         frame?.Dispose(); solver.Dispose(); Terrain.Stop();
         var deadline = runtime.StopControl.RequestStop(HostStopReason.ExternalCancellation);
-        clock.Advance(TimeSpan.FromSeconds(2)); _ = deadline.IsExpired(clock); runtime.SettleStop();
+        clock.Advance(TimeSpan.FromSeconds(2)); _ = deadline.IsExpired(clock);
+        Check(runtime.SettleStop() == ShutdownSettlement.Released, "Proof runtime settlement");
+        Check(Terrain.Statistics is { Readers: 0, Generations: 0 } settled && settled.Used == default, "Proof terrain settlement");
     }
 
     private readonly record struct Source(long Top, int HalfWidth = 8) : IPlanetBrickSource

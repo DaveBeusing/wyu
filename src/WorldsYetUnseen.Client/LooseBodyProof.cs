@@ -13,13 +13,14 @@ internal static class LooseBodyProof
         try
         {
             LooseBodyStartupTests.Run();
+            ContinueInNewSession();
             CheckpointValidation();
             SharedCheckpointEnvelope();
             CraftCheckpointTests.Run();
             InventoryCheckpointVerification.Run();
             var a = Replay(false); var b = Replay(true);
             Check(a == b, "Rebase/recreation changed deterministic committed replay");
-            Console.WriteLine($"PASS: loose body Core/terrain holds, stale proposal, capacity, checkpoint and deterministic replay {a}");
+            Console.WriteLine($"PASS: loose body Core/terrain holds, canceled-stage rejection, stale/session proposal, capacity, checkpoint and deterministic replay {a}");
             return 0;
         }
         catch (Exception failure) { Console.Error.WriteLine(failure); return 1; }
@@ -29,6 +30,7 @@ internal static class LooseBodyProof
         using var host = new LooseBodyProofHost();
         var snapshot = new LooseBodySnapshot[LooseBodyCheckpoint.MaximumBodies];
         Check(host.Fleet.TryQueueAdd(new(new(0,0,18), Quaternion.Identity, default, default), new(0.18,0.85,0.1), out var id), "Add rock");
+        double beforeRemoval = 0;
         for (int tick = 0; tick < 240; tick++)
         {
             if (tick == 30)
@@ -36,8 +38,8 @@ internal static class LooseBodyProof
                 var before = Snapshot(host, snapshot);
                 Check(!host.Advance(paused:true), "Pause accepted");
                 Check(before == Snapshot(host,snapshot), "Pause mutated fleet");
-                Check(!host.Advance(reject:true), "Revoked root accepted");
-                Check(before == Snapshot(host,snapshot), "Rejected root mutated fleet");
+                Check(!host.Advance(reject:true), "Canceled value stage accepted");
+                Check(before == Snapshot(host,snapshot), "Canceled value stage mutated fleet");
             }
             if (tick == 60)
             {
@@ -45,21 +47,23 @@ internal static class LooseBodyProof
                 host.RevokeCoverage(); Check(!host.Advance(), "Missing coverage accepted");
                 Check(before == Snapshot(host,snapshot), "Coverage hold mutated fleet"); host.RestoreCoverage();
             }
-            if (tick == 100 && recreate)
-            {
-                var count = host.Copy(snapshot);
-                var encoded = new byte[LooseBodyCheckpoint.Limit]; var length = LooseBodyCheckpoint.Write(snapshot.AsSpan(0,count), encoded);
-                Check(length > 0 && LooseBodyCheckpoint.Read(encoded.AsSpan(0,length), out var restored) == SaveGameValidation.Valid, "Restore checkpoint decode");
-                LooseBodyCheckpoint.Read(encoded.AsSpan(0,length), out var decoded);
-                host.Recreate(decoded!);
-            }
             if (tick == 110 && recreate)
             {
                 Check(host.Terrain.View.Frame.TryRebase(new(32,0,16), out var rebased), "Proof rebase");
                 host.Rebase(rebased);
             }
-            if (tick == 150) { host.ReplaceTerrain(15); host.ReplaceTerrain(16); }
+            if (tick == 150)
+            {
+                Check(host.Copy(snapshot) == 1, "Removal baseline"); beforeRemoval = snapshot[0].State.Position.Z;
+                host.ReplaceTerrain(15);
+            }
+            if (tick == 180) host.ReplaceTerrain(16);
             Check(host.Advance(), "Expected committed step");
+            if (tick == 170)
+            {
+                Check(host.Copy(snapshot) == 1 && snapshot[0].State.Position.Z < beforeRemoval - 0.01,
+                    "Actual post-removal ticks did not move the rock downward");
+            }
             if (tick == 10)
                 Check(!host.Fleet.TryAdopt(host.Last.Proposal, host.Terrain, host.LastOutcome), "Adopted proposal replay accepted");
         }
@@ -70,6 +74,36 @@ internal static class LooseBodyProof
         var data = new byte[LooseBodyCheckpoint.Limit]; int used = LooseBodyCheckpoint.Write(snapshot.AsSpan(0,countFinal), data);
         return Convert.ToHexString(SHA256.HashData(data.AsSpan(0,used)));
     }
+    private static void ContinueInNewSession()
+    {
+        using var original = new LooseBodyProofHost();
+        Check(original.Fleet.TryQueueAdd(new(new(0, 0, 18), Quaternion.Identity, default, default), new(0.18, 0.85, 0.1), out _), "Continue seed rock");
+        for (int tick = 0; tick < 5; tick++) Check(original.Advance(), "Continue original tick");
+        var before = new LooseBodySnapshot[LooseBodyCheckpoint.MaximumBodies];
+        int count = original.Copy(before);
+        var bytes = new byte[LooseBodyCheckpoint.Limit];
+        int length = LooseBodyCheckpoint.Write(before.AsSpan(0, count), bytes);
+        Check(length > 0 && LooseBodyCheckpoint.Read(bytes.AsSpan(0, length), out var restored) == SaveGameValidation.Valid,
+            "Continue canonical checkpoint");
+        LooseBodyCheckpoint.Read(bytes.AsSpan(0, length), out var decoded);
+        var oldPending = original.PreparePending();
+        Check(oldPending.IsValid, "Old-session pending proposal");
+        // A new runtime/world/terrain owns a newly precharged, prebound participant registry.
+        using var continued = new LooseBodyProofHost();
+        Check(continued.Fleet.TryQueueRestore(decoded!), "New-session bounded restore");
+        Check(continued.Advance(), "New-session value commit/adoption");
+        Check(!original.Fleet.TryAdopt(oldPending, continued.Terrain, continued.LastOutcome), "Old-session proposal adopted through new terrain");
+        Check(!continued.Fleet.TryAdopt(oldPending, continued.Terrain, continued.LastOutcome), "Foreign fleet proposal adopted");
+        Check(original.Fleet.Cancel(oldPending), "Old-session pending cleanup");
+        Check(original.Advance(), "Original comparison tick");
+        var expected = new LooseBodySnapshot[LooseBodyCheckpoint.MaximumBodies];
+        var actual = new LooseBodySnapshot[LooseBodyCheckpoint.MaximumBodies];
+        Check(original.Copy(expected) == count && continued.Copy(actual) == count, "Continue membership");
+        for (int i = 0; i < count; i++)
+            Check(expected[i].Id == actual[i].Id && expected[i].State == actual[i].State && expected[i].Settings == actual[i].Settings,
+                "Continue changed canonical physical state instead of resuming the same step");
+    }
+
     private static string Snapshot(LooseBodyProofHost host, LooseBodySnapshot[] scratch)
     {
         int count = host.Copy(scratch); var bytes = new byte[LooseBodyCheckpoint.Limit];

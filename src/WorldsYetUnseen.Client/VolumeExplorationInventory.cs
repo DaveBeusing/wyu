@@ -274,9 +274,6 @@ internal sealed partial class VolumeExploration
     }
 
     private bool CommitInventoryRoot(CandidateSet cut, CaveInventory expected, CaveInventory next, CancellationToken token)
-        => CommitInventoryRoot(cut, expected, next, token, out _);
-
-    private bool CommitInventoryRoot(CandidateSet cut, CaveInventory expected, CaveInventory next, CancellationToken token, out BarrierOutcome outcome)
     {
         PreparedBarrierPublication? prepared = null;
         if (!token.IsCancellationRequested && _ports.Committed.Read().Root is VolumeWorldRoot { State: CaveInventory current } root &&
@@ -293,7 +290,7 @@ internal sealed partial class VolumeExploration
                     permit.Revoke();
             }
         }
-        outcome = Finish(cut, prepared);
+        var outcome = Finish(cut, prepared);
         return prepared is not null && outcome.Status == BarrierStatus.Committed;
     }
 

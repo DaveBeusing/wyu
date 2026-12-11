@@ -7,7 +7,7 @@ using WorldsYetUnseen.Gameplay;
 namespace WorldsYetUnseen.Client;
 
 /// <summary>The immutable game state is composed into the same root as terrain depletion.</summary>
-internal sealed record CaveInventory(WorldId World, InventoryState Items, ProceduralLanding? Landing = null) : IVolumeOreInventoryState, ILooseBodyFleetWorldState
+internal sealed record CaveInventory(WorldId World, InventoryState Items, ProceduralLanding? Landing = null) : IVolumeOreInventoryState
 {
     private const int Bytes = 20;
     internal CaveInventory(WorldId world, int ore = 0, ulong revision = 1)
@@ -17,7 +17,6 @@ internal sealed record CaveInventory(WorldId World, InventoryState Items, Proced
     internal int Ore => Items.OreCount;
     internal ConstructionState Construction { get; init; } = ConstructionState.Empty;
     internal ModularCraftState? Craft { get; init; }
-    public LooseBodyFleetProposal FleetProposal { get; init; }
     public ulong OreInventoryRevision => Items.Revision;
     internal InventoryOreApproval? OreApproval { get; init; }
 

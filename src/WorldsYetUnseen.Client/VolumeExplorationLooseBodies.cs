@@ -10,11 +10,14 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
+    internal LooseBodyFleetOwner? LooseBodiesOwner { get; set; }
+    private ExplorationObserver? _looseBodyObserver;
+
     private async Task RunLooseBodiesAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         PlanetWalkState player, bool scripted, CancellationToken token)
     {
         _pitch = -0.75f;
-        using var owner = new LooseBodyFleetOwner();
+        var owner = LooseBodiesOwner ?? throw new InvalidOperationException("Loose body participant was not initialized before terrain startup.");
         var fleet = owner.Fleet;
         var demo = new LooseBodyDemoState(fleet);
         var snapshots = demo.Snapshots;
@@ -124,28 +127,31 @@ internal sealed partial class VolumeExploration
         }
         finally { if (slot is not null) slot.CaptureLooseBodies = null; }
 
-        async Task<bool> CommitStepAsync()
+        async ValueTask<bool> CommitStepAsync()
         {
-            var expected = ReadInventory() ?? throw new InvalidOperationException("Missing loose-body game root.");
             var begin = await BeginAsync(token).ConfigureAwait(false); terrain.BeginTick(begin);
-            var step = await owner.PrepareAsync(terrain, begin).ConfigureAwait(false);
+            var step = owner.Prepare(begin);
             try
             {
-                var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
-                if (step.ReadStatus == VolumePhysicsReadStatus.Completed && step.Proposal.IsValid &&
-                    terrain.IsCurrentPhysicsTerrain(begin, step.Proposal.Terrain))
-                {
-                    if (CommitInventoryRoot(cut, expected, expected with { FleetProposal = step.Proposal }, token, out var outcome))
-                    {
-                        if (!fleet.TryAdopt(step.Proposal, terrain, outcome))
-                            throw new InvalidOperationException("Core accepted a fleet root but atomic adoption failed.");
-                        demo.Adopted();
-                        if (cave is null) _environmentTick = checked(_environmentTick + 1);
-                        return true;
-                    }
-                }
-                else Finish(cut);
-                return false;
+                var candidates = await SealFleetValuesAsync(token).ConfigureAwait(false);
+                bool staged = step.ReadStatus == VolumePhysicsReadStatus.Completed && step.Proposal.IsValid &&
+                    terrain.IsCurrentPhysicsTerrain(begin, step.Proposal.Terrain) && fleet.TryStagePublication(candidates, step.Proposal);
+                var pending = world.State.Read().PendingFaultGeneration;
+                if (_ports.ValuePreparation!.TryPrepare(candidates, _ports.Committed.Read().Root, pending, [], default,
+                    out var prepared) != ValuePreparationStatus.Prepared)
+                    throw new InvalidOperationException("Could not prepare the fleet value barrier.");
+                var outcome = _ports.ValueFinalization!.TryFinalize(prepared);
+                if (outcome.Stamp is not { } stamp)
+                    throw new InvalidOperationException($"Fleet value barrier failed ({outcome.Status}); committed rocks retained.");
+                _looseBodyObserver ??= new ExplorationObserver(stamp.World);
+                if (_ports.Observer.TryPublish(new(stamp, pending, _looseBodyObserver)) != ObserverPublication.Published)
+                    throw new InvalidOperationException("Could not publish the fleet observer.");
+                if (!staged || outcome.Status != BarrierStatus.Committed) return false;
+                if (!fleet.TryAdopt(step.Proposal, terrain, outcome))
+                    throw new InvalidOperationException("Core accepted fleet values but exact atomic adoption failed.");
+                demo.Adopted();
+                if (cave is null) _environmentTick = checked(_environmentTick + 1);
+                return true;
             }
             finally { fleet.Cancel(step.Proposal); }
         }
@@ -162,5 +168,15 @@ internal sealed partial class VolumeExploration
             }
             return true;
         }
+    }
+    private async ValueTask<ValueCandidateSet> SealFleetValuesAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var request = new BarrierRequest(_ports.Committed.Read().Stamp, _tick, BarrierKind.CommitResults);
+        var drain = await _ports.Borrow.CloseAndDrainAsync(request, world.CreateBorrowedDrainDeadline()).ConfigureAwait(false);
+        if (drain != BorrowDrainStatus.Drained ||
+            _ports.ValueCandidates!.SealCandidates(request, out var candidates) != ValueCandidateSealStatus.Sealed)
+            throw new InvalidOperationException("Unable to seal the fleet value barrier.");
+        return candidates;
     }
 }
