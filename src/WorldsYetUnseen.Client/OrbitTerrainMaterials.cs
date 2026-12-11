@@ -71,7 +71,7 @@ internal sealed class OrbitTerrainMaterials
             var descriptor = new PbrMaterialDescriptor(Vector3.One, 0, .8f, 1, Vector3.Zero, 1,
                 rock.Descriptor.Textures);
             props = treeMaterials
-                ? new(1, [new(PropUvMaterials.MaterialKey, descriptor), new(TreeUvMaterials.MaterialKey, TreeAtlas.Descriptor())])
+                ? new(1, [new(PropUvMaterials.MaterialKey, descriptor), TreeCutoutMaterials.PaletteEntry()])
                 : new(1, [new(PropUvMaterials.MaterialKey, descriptor)]);
             // Immutable cooked pixels are shared on the CPU; each domain reserves its own native binding.
             for (var index = 0; index < MapsPerMaterial; index++)

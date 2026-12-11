@@ -13,7 +13,8 @@ internal static class TreeAtlas
     private const int MaximumBytes = 131072;
     private const string Prefix = "WorldsYetUnseen.Client.Assets.TreeAtlas.";
     private static readonly Lazy<CookedTexture[]> Cached = new(Load);
-    internal static ReadOnlySpan<CookedTexture> Maps => Cached.Value;
+    internal static ReadOnlySpan<CookedTexture> Maps => TreeCutoutMaterials.Enabled ? TreeCutoutAtlas.Maps : Cached.Value;
+    internal static ReadOnlySpan<CookedTexture> OpaqueMaps => Cached.Value;
     internal static PbrMaterialDescriptor Descriptor()
     {
         var maps = Maps;
