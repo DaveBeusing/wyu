@@ -108,6 +108,17 @@ internal static partial class GameHost
             else if (treeMaterialPreview)
                 slot = await Task.Run(() => VolumeWorldSlot.Create(saveRoot!, OrbitDemoPreset.Seed,
                     VolumeWorldSlot.WorldProfile.OrbitDemo), token).ConfigureAwait(false);
+            else if (!scripted && volumeAurora?.ContinueSlot is { } continueSlot)
+            {
+                var opened = await Task.Run(() =>
+                {
+                    var existing = VolumeWorldSlot.Open(DefaultVolumeRoot(), continueSlot, out var status);
+                    return (Slot: existing, Status: status);
+                }, token).ConfigureAwait(false);
+                slot = opened.Slot;
+                if (slot is null || opened.Status != VolumeSlotStatus.Loaded)
+                    throw new InvalidDataException($"The requested Aurora world could not continue ({opened.Status}). Its files were kept.");
+            }
             else if (!scripted)
                 slot = await ChooseVolumeSlotAsync(window, overlay!, saveRoot ?? (freeTestWorld ? Path.Combine(FreeTestWorldRoot(), "v2") : DefaultVolumeRoot()),
                     token, freeTestWorld, modularCraft, referenceAurora: volumeAurora is not null).ConfigureAwait(false);
@@ -197,6 +208,7 @@ internal static partial class GameHost
                     _ => null,
                 },
             };
+            exploration.ApplyAuroraStartupPresentation();
             var propsSmoke = scripted && (orbitDemo || Environment.GetEnvironmentVariable("WYU_WP16_SMOKE") == "1");
             if (planet is not null && (propsSmoke || !scripted && Environment.GetEnvironmentVariable("WYU_WP16") != "off"))
                 exploration.Props = renderHost.Props = new ReferenceProps(planet,

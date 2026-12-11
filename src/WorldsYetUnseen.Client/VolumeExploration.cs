@@ -1023,6 +1023,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo);
         if (volumeAurora is not null)
         {
+            sky = VolumeAuroraProfile.SelectBackground(sky, tick, fraction, orbitDemo);
             var actualClock = auroraClock ?? (tick, fraction);
             sky = VolumeAuroraProfile.Apply(sky, Descriptor.Seed, actualClock.Item1, actualClock.Item2, volumeAurora);
         }

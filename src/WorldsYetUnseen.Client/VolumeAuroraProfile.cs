@@ -8,17 +8,44 @@ using WorldsYetUnseen.Gameplay;
 namespace WorldsYetUnseen.Client;
 
 /// <summary>Startup-only visual opt-in. It never advances or replaces the saved world clock.</summary>
-internal sealed record VolumeAuroraOptions(float? PreviewActivity = null)
+internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? ContinueSlot = null,
+    bool PreviewNight = false, bool SkyView = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
-        if (args.Length == 0) return new();
-        if (args is ["--preview-activity", var value] &&
-            float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var activity) &&
-            float.IsFinite(activity) && activity is >= 0 and <= 1)
-            return new(activity);
-        throw new ArgumentException("Usage: WorldsYetUnseen.Client --volume-aurora [--preview-activity 0..1]");
+        float? activity = null;
+        Guid? slot = null;
+        bool night = false, skyView = false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < args.Length; index++)
+        {
+            var option = args[index];
+            if (!seen.Add(option)) throw Usage();
+            switch (option)
+            {
+                case "--preview-night": night = true; break;
+                case "--sky-view": skyView = true; break;
+                case "--preview-activity":
+                    if (++index >= args.Length ||
+                        !float.TryParse(args[index], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ||
+                        !float.IsFinite(value) || value is < 0 or > 1)
+                        throw Usage();
+                    activity = value;
+                    break;
+                case "--continue":
+                    if (++index >= args.Length || args[index].Length != 32 ||
+                        !Guid.TryParseExact(args[index], "N", out var id) || id == Guid.Empty)
+                        throw Usage();
+                    slot = id;
+                    break;
+                default: throw Usage();
+            }
+        }
+        return new(activity, slot, night, skyView);
     }
+
+    private static ArgumentException Usage() => new(
+        "Usage: WorldsYetUnseen.Client --volume-aurora [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1]");
 }
 
 internal static class VolumeAuroraProfile
@@ -44,6 +71,11 @@ internal static class VolumeAuroraProfile
         return options.PreviewActivity is { } activity
             ? AuroraSchedule.CreatePreview(seed, scheduled.SimulationTimeSeconds, activity) : scheduled;
     }
+
+    // Select the real existing catalogue/background for this explicit preview only.
+    // Presentation orientation remains independent of the saved Aurora simulation clock.
+    internal static RenderSky SelectBackground(RenderSky sky, ulong visualTick, double visualFraction, bool orbitDemo = false) =>
+        sky.Celestial.HasValue ? sky : sky with { Celestial = ReferenceNightSky.Create(visualTick, visualFraction, orbitDemo) };
 
     internal static RenderSky Apply(RenderSky sky, ulong seed, ulong tick, double fraction, VolumeAuroraOptions options)
     {
@@ -98,6 +130,15 @@ internal sealed partial class VolumeExploration
     private D3D12Renderer? _auroraObservedRenderer;
     private D3D12OpticalStatus? _auroraLastLoggedStatus;
     private D3D12VolumeOpticalAdmissionReason? _auroraLastLoggedReason;
+
+    // Called once by the ordinary host, before terrain/camera startup. F3 time live
+    // and ordinary camera controls can replace these presentation choices afterwards.
+    internal void ApplyAuroraStartupPresentation()
+    {
+        if (volumeAurora is null) return;
+        if (volumeAurora.PreviewNight) _ = SetTimePreview("night");
+        if (volumeAurora.SkyView) _pitch = .8f;
+    }
 
     private string? AppendAuroraStatus(D3D12Renderer renderer, string? baseText)
     {

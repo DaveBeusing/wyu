@@ -16,10 +16,20 @@ internal static class VolumeAuroraProof
             var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), 42);
             var eye = new PlanetVector(16, 4100, 16);
             var options = VolumeAuroraOptions.Parse([]);
-            Require(options.PreviewActivity is null, "Ordinary mode must retain the saved schedule.");
+            Require(options.PreviewActivity is null && options.ContinueSlot is null && !options.PreviewNight && !options.SkyView,
+                "Default Aurora launch must retain the ordinary selector and presentation.");
             ulong tick = 28 * AuroraSchedule.TicksPerDay + 27_000;
             const double fraction = .5;
-            var sky = ReferenceSky.Create(eye, Vector3.UnitZ, Vector3.UnitY, 1, 42, tick, fraction, 0);
+            var inputSky = ReferenceSky.Create(eye, Vector3.UnitZ, Vector3.UnitY, 1, 42, tick, fraction, 0) with { Celestial = null };
+            var sky = VolumeAuroraProfile.SelectBackground(inputSky, tick, fraction);
+            Require(sky.Celestial == ReferenceNightSky.Create(tick, fraction) &&
+                sky.Celestial is { StarRadiance: > 0, BackgroundRadiance: > 0, Catalogue: RenderCelestialCatalogue.BrightStarsJ2000V1 },
+                "Aurora preview did not select the real existing nonzero catalogue/background recipe.");
+            Require((sky with { Celestial = null }) == inputSky,
+                "Catalogue selection changed the actual eye, sun or other sky inputs.");
+            var existingBackground = sky with { Celestial = new(Quaternion.Identity, .7f, .4f) };
+            Require(VolumeAuroraProfile.SelectBackground(existingBackground, tick + 9_000, .25) == existingBackground,
+                "Explicit existing celestial inputs were replaced.");
             var applied = VolumeAuroraProfile.Apply(sky, 42, tick, fraction, options);
             var state = VolumeAuroraProfile.Evaluate(42, tick, fraction, sky.EyeMeters, options);
             var altitude = Vector3.Dot(Vector3.Normalize(sky.EyeMeters), ReferenceWeather.SunDirection(tick, fraction));
@@ -36,13 +46,38 @@ internal static class VolumeAuroraProof
                 "Repeating a paused world clock changed the field.");
             Require(VolumeAuroraProfile.Apply(sky with { SunDirection = Vector3.UnitY }, 42, tick, fraction, options).Aurora == applied.Aurora,
                 "Presentation lighting substituted a hazard or animation clock.");
+            const ulong visualTick = 9_000;
+            const double visualFraction = .25;
+            var presentationBackground = VolumeAuroraProfile.SelectBackground(inputSky, visualTick, visualFraction);
+            var separatedClocks = VolumeAuroraProfile.Apply(presentationBackground, 42, tick, fraction, options);
+            Require(separatedClocks.Celestial == ReferenceNightSky.Create(visualTick, visualFraction) &&
+                separatedClocks.Aurora == applied.Aurora && separatedClocks.EyeMeters == inputSky.EyeMeters &&
+                separatedClocks.SunDirection == inputSky.SunDirection,
+                "Presentation catalogue time replaced saved Aurora time or changed eye/sun inputs.");
+            const string slotId = "13790000000000000000000000000001";
+            var shortcuts = VolumeAuroraOptions.Parse(["--sky-view", "--continue", slotId, "--preview-activity", "0.8", "--preview-night"]);
+            var reordered = VolumeAuroraOptions.Parse(["--preview-night", "--preview-activity", "0.8", "--continue", slotId, "--sky-view"]);
+            Require(shortcuts == reordered && shortcuts.ContinueSlot == Guid.ParseExact(slotId, "N") &&
+                shortcuts.PreviewNight && shortcuts.SkyView && shortcuts.PreviewActivity == .8f,
+                "Unique startup options were not order-independent.");
+            var nightBackground = VolumeAuroraProfile.SelectBackground(inputSky, ReferenceWeather.InitialTick + 18_000, 0);
+            var nightShortcutSky = VolumeAuroraProfile.Apply(nightBackground, 42, tick, fraction, options);
+            Require(nightShortcutSky.Celestial == ReferenceNightSky.Create(ReferenceWeather.InitialTick + 18_000, 0) &&
+                nightShortcutSky.Aurora == applied.Aurora,
+                "Night startup presentation replaced the saved actual Aurora clock.");
             var preview = VolumeAuroraOptions.Parse(["--preview-activity", "0.8"]);
             var previewSky = VolumeAuroraProfile.Apply(sky, 42, tick, fraction, preview);
             Require(previewSky.Aurora is { Activity: .8f } &&
                 previewSky.Aurora.Value.SimulationTimeSeconds == applied.Aurora!.Value.SimulationTimeSeconds,
                 "Explicit activity preview changed simulation time.");
             foreach (var invalid in new[] { new[] { "--preview-activity", "NaN" }, new[] { "--preview-activity", "1.1" },
-                new[] { "--tick", "999" }, new[] { "--preview-activity" } })
+                new[] { "--tick", "999" }, new[] { "--preview-activity" }, new[] { "--continue" },
+                new[] { "--continue", "00000000000000000000000000000000" }, new[] { "--continue", "../world" },
+                new[] { "--continue", "C:/world" }, new[] { "--continue", " " + slotId },
+                new[] { "--continue", "13790000-0000-0000-0000-000000000001" },
+                new[] { "--continue", slotId, "--continue", slotId }, new[] { "--preview-night", "--preview-night" },
+                new[] { "--sky-view", "--sky-view" }, new[] { "--preview-activity", "0.5", "--preview-activity", "0.8" },
+                new[] { "--preview-night", "1" }, new[] { "--unknown" } })
             {
                 bool rejected = false;
                 try { VolumeAuroraOptions.Parse(invalid); } catch (ArgumentException) { rejected = true; }

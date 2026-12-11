@@ -8,6 +8,22 @@ WorldsYetUnseen.Client.exe --volume-aurora
 WorldsYetUnseen.Client.exe --volume-aurora --preview-activity 1
 ```
 
+To open your existing compatible world directly, replace the example GUID below
+with its 32-hex-digit slot name under `%LOCALAPPDATA%/WorldsYetUnseen/WP11/v2`:
+
+```powershell
+WorldsYetUnseen.Client.exe --volume-aurora --continue 13790000000000000000000000000001 --preview-night --sky-view --preview-activity 1
+```
+
+These unique options may appear in any order. `--continue` accepts only a nonempty
+GUID in N format, never a path; it opens the ordinary save without conversion or
+creation. Busy, incompatible, recovery-only and non-Far-Horizon/import saves are
+rejected unchanged. Without this option, the ordinary interactive selector stays.
+`--preview-night` starts with the existing F3 `time night` presentation preset;
+`time live` can restore live lighting. `--sky-view` starts at the ordinary camera's
+0.8-radian upward pitch without moving geometry. Neither option advances the saved
+world clock, moves the player, saves, exits or bypasses normal controls.
+
 The selector offers a new Far Horizon world or an existing current Far Horizon
 save. Cave, connected, Orbit and import saves are rejected without conversion.
 Ordinary launch behavior is unchanged. The activity override makes the visual
@@ -21,6 +37,13 @@ fixed-reference preview's pause and camera shortcuts do not apply here.
 For a dark visual inspection, open the existing F3 console and use `time night`;
 `time live` restores live lighting. This presentation override does not replace
 the saved clock used by Aurora or trigger scheduled world events.
+
+The Aurora opt-in explicitly uses the existing catalogue night-sky recipe and
+its full-rate background, with real nonzero star and galactic-background radiance.
+A separate `WYU_NIGHT_SKY` switch is not needed for this preview. Existing explicit
+celestial inputs remain unchanged. Background orientation follows presentation
+time; Aurora animation and activity still follow the saved actual world clock.
+This selects a supported background, not additional coverage or qualification.
 
 The HUD distinguishes inactive emission, pending renderer observations,
 certified sky tiles and Legacy sky fallback. Certification applies only to
