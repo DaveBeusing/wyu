@@ -40,7 +40,9 @@ internal static partial class GameHost
             TerrainEditFeedbackMode.Keyboard => "Worlds Yet Unseen — Terrain feedback proof",
             TerrainEditFeedbackMode.OutcomesKeyboardE => "Worlds Yet Unseen — Terrain outcomes E",
             TerrainEditFeedbackMode.OutcomesKeyboardQ => "Worlds Yet Unseen — Terrain outcomes Q",
-            _ when treeMaterialPreview => "Worlds Yet Unseen Tree Material Preview (Unqualified)",
+            _ when treeMaterialPreview => TreeCutoutMaterials.Enabled
+                ? "Worlds Yet Unseen Tree Cutout Preview (Unqualified)"
+                : "Worlds Yet Unseen Tree Material Preview (Unqualified)",
             _ when twilightPreview => "Worlds Yet Unseen Twilight Preview (Unqualified)",
             _ => scripted ? DesktopSmoke.WindowTitle : "Worlds Yet Unseen — New World",
         };
