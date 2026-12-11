@@ -130,7 +130,7 @@ if ($PayloadLease) {
     [void][IO.Directory]::CreateDirectory($nested)
     $nestedFile=Join-Path $nested 'runtime.dll';[IO.File]::WriteAllText($nestedFile,'synthetic nested payload')
     $leaseManifest=$template | ConvertFrom-Json -DateKind String
-    $leaseManifest.payload+=@{path='nested/runtime.dll';sha256=(Get-FileHash -LiteralPath $nestedFile).Hash}
+    $leaseManifest.payload+=[pscustomobject]@{path='nested/runtime.dll';sha256=(Get-FileHash -LiteralPath $nestedFile).Hash}
     $paths=[string[]]@($leaseManifest.payload | ForEach-Object {Join-Path $installed $_.path})
     $expected=[string[]]@($leaseManifest.payload | ForEach-Object sha256)
     $lease=[NativeOrbitPayloadLease]::Acquire($installed,$paths,$expected)
