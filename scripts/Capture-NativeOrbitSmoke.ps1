@@ -11,6 +11,7 @@ param(
     [switch]$RootSelectC,
     [switch]$ReferenceExtent,
     [switch]$RouteTrace,
+    [switch]$EditedPadRoute,
     [string]$DeadlineUtc
 )
 $ErrorActionPreference = 'Stop'
@@ -76,6 +77,197 @@ function Get-SmokeClientInvocation([string]$ClientAssembly,[string]$DotnetHost,[
     }
     [pscustomobject]@{Executable=$DotnetHost;Arguments=@($ClientAssembly)+$arguments;WorkingDirectory=[Environment]::CurrentDirectory}
 }
+function Get-SmokePackageGSmoke([bool]$Edited) {
+    if ($Edited) { return '0' }
+    return '1'
+}
+function Assert-SmokeEditedPadMode([bool]$Installed,[bool]$SelectC,[bool]$Extent,[string]$MaterialName,$Consumer) {
+    if (!$Installed -or !$SelectC -or !$Extent -or $MaterialName -cne 'vertex' -or $null -eq $Consumer) {
+        throw 'EditedPadRoute requires installed C-only vertex capture at the reference extent.'
+    }
+    # This route is qualified only for the already authenticated frozen diagnostic
+    # consumer, not for current master or a newly self-declared manifest.
+    $required=@{
+        Kind='REGISTERED_INSTALLED_APPHOST';WyuCommit='c6dbd132d7c2badf91ca7ea9a53da4e12e0005a6'
+        GroundworkCommit='4580b3dc700a95f2574326a352e9c7f3cd17a8b3'
+        GroundworkVersion='0.1.0-dev.48168695620.1';ExpectedBundledRuntime='10.0.14'
+        GroundworkManifestSha256='BA924F836A17289BFD4C582035D75562070825459259C3B225A17052DF310348'
+        ManifestSha256='63CDFD9E57368831677F027A54C8441974DB7276A8C490AE969C82554BD3C6D9'
+    }
+    foreach ($name in $required.Keys) {
+        if ($null -eq $Consumer.PSObject.Properties[$name] -or $Consumer.$name -isnot [string] -or
+            $Consumer.$name -cne $required[$name]) { throw "EditedPadRoute frozen consumer mismatch: $name" }
+    }
+}
+function Read-SmokeEditedFile([string]$Path,[long]$Maximum=4MB) {
+    Assert-SmokeLocalPath $Path
+    $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    try {
+        if ($stream.Length -le 0 -or $stream.Length -gt $Maximum) { throw 'Edited evidence file bound exceeded.' }
+        $bytes=[byte[]]::new([int]$stream.Length);$stream.ReadExactly($bytes,0,$bytes.Length)
+    } finally { $stream.Dispose() }
+    [pscustomobject]@{Bytes=$bytes.Length;SHA256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes));
+        Text=[Text.UTF8Encoding]::new($false,$true).GetString($bytes)}
+}
+function Convert-SmokeEditedJson([string]$Text) {
+    $document=[System.Text.Json.JsonDocument]::Parse($Text)
+    try {
+        Assert-SmokeUniqueJson $document.RootElement
+        [pscustomobject]@{Element=$document.RootElement.Clone();Value=($Text | ConvertFrom-Json -DateKind String)}
+    } finally { $document.Dispose() }
+}
+function Read-SmokeEditedPadEvidence([string]$Path) {
+    $file=Read-SmokeEditedFile $Path 8MB
+    $lines=[regex]::Split($file.Text,'\r?\n')
+    if ($lines.Count -gt 65536) { throw 'Edited route line count exceeds bound.' }
+    $number='[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[Ee][-+]?[0-9]+)?'
+    $patterns=@{
+        Pad="^WP11 FLIGHT PAD before=(?<before>$number) edited=(?<edited>$number) revision=(?<revision>[0-9]+)$"
+        Launch="^WP11 FLIGHT launch tick=0 revision=(?<revision>[0-9]+) overlay=(?<overlay>[a-f0-9]{64}) p=(?<x>$number),(?<y>$number),(?<z>$number) v=(?<vx>$number),(?<vy>$number),(?<vz>$number) drift=(?<drift>$number)$"
+        Landed="^WP11 LANDED generation=2 tick=(?<tick>[0-9]+) revision=(?<revision>[0-9]+) overlay=(?<overlay>[a-f0-9]{64}) craft=(?<x>$number),(?<y>$number),(?<z>$number) player=(?<px>$number),(?<py>$number),(?<pz>$number)$"
+        Shutdown='^PASS: WYU WP11 exploration, rebase and native shutdown\.$'
+    }
+    $prefixes=@{Pad='WP11 FLIGHT PAD';Launch='WP11 FLIGHT launch';Landed='WP11 LANDED';Shutdown='PASS: WYU WP11 exploration, rebase and native shutdown'}
+    $found=@{}
+    for ($index=0;$index -lt $lines.Count;$index++) {
+        foreach ($kind in $patterns.Keys) {
+            if (!$lines[$index].StartsWith($prefixes[$kind],[StringComparison]::Ordinal)) { continue }
+            $match=[regex]::Match($lines[$index],$patterns[$kind],[Text.RegularExpressions.RegexOptions]::CultureInvariant)
+            if (!$match.Success -or $found.ContainsKey($kind)) { throw "Missing, malformed or duplicate edited route marker: $kind" }
+            foreach ($name in @('before','edited','x','y','z','vx','vy','vz','drift','px','py','pz')) {
+                if (!$match.Groups[$name].Success) { continue }
+                $value=[double]::Parse($match.Groups[$name].Value,[Globalization.CultureInfo]::InvariantCulture)
+                if (![double]::IsFinite($value)) { throw 'Non-finite edited route numeric value.' }
+            }
+            $found[$kind]=[pscustomobject]@{Index=$index;Match=$match}
+        }
+    }
+    if ($found.Count -ne 4 -or !($found.Pad.Index -lt $found.Launch.Index -and
+        $found.Launch.Index -lt $found.Landed.Index -and $found.Landed.Index -lt $found.Shutdown.Index)) {
+        throw 'Edited route requires one ordered PAD/launch/landed/shutdown chain.'
+    }
+    $before=[double]::Parse($found.Pad.Match.Groups['before'].Value,[Globalization.CultureInfo]::InvariantCulture)
+    $edited=[double]::Parse($found.Pad.Match.Groups['edited'].Value,[Globalization.CultureInfo]::InvariantCulture)
+    $revision=[ulong]::Parse($found.Pad.Match.Groups['revision'].Value,[Globalization.CultureInfo]::InvariantCulture)
+    $launchRevision=[ulong]::Parse($found.Launch.Match.Groups['revision'].Value,[Globalization.CultureInfo]::InvariantCulture)
+    $landedRevision=[ulong]::Parse($found.Landed.Match.Groups['revision'].Value,[Globalization.CultureInfo]::InvariantCulture)
+    $landedTick=[ulong]::Parse($found.Landed.Match.Groups['tick'].Value,[Globalization.CultureInfo]::InvariantCulture)
+    $overlay=$found.Launch.Match.Groups['overlay'].Value
+    if ($before -lt 0 -or ![double]::IsFinite($edited-$before) -or $edited-$before -lt 0.5 -or
+        $revision -lt 2 -or $launchRevision -ne $revision -or $landedRevision -ne $revision -or $landedTick -eq 0 -or
+        $found.Landed.Match.Groups['overlay'].Value -cne $overlay -or
+        $overlay -ceq 'af5570f5a1810b7af78caf4bc70a660f0df51e42baf91d4de5b2328de0e83dfc') {
+        throw 'Edited displacement/revision/overlay chain is not a real retained Add-pad observation.'
+    }
+    [pscustomobject]@{Schema='wyu.edited-pad-observation.v1';Qualification='BLOCKED';StdoutSha256=$file.SHA256;
+        BeforeRadiusMeters=$before;EditedRadiusMeters=$edited;DisplacementMeters=($edited-$before);
+        TerrainRevision=$revision;CanonicalOverlaySha256=$overlay;LandedGeneration=2;LandedTick=$landedTick;
+        PadLine=$found.Pad.Index;LaunchLine=$found.Launch.Index;LandedLine=$found.Landed.Index;ShutdownLine=$found.Shutdown.Index}
+}
+function Assert-SmokeEditedCapture($Report,[string]$Capture,$Evidence,[int]$ExpectedProcessId) {
+    if ($ExpectedProcessId -le 0) { throw 'Edited capture requires its actual positive owned child PID.' }
+    foreach ($field in @('NativeFrames','OracleKnownFrames','OracleUnknownFrames','OracleMismatchCount','ObservedOracleMismatches',
+        'UniquePresentCandidates','VerifiedPresentCalls','SuccessfulPresentCalls','AmbiguousPresentFrames','MissingPresentFrames')) {
+        if ($null -eq $Report.PSObject.Properties[$field] -or ($Report.$field -isnot [long] -and $Report.$field -isnot [int])) {
+            throw "Edited capture is missing strict verifier field: $field"
+        }
+    }
+    if ($Report.Integrity -isnot [string] -or $Report.Qualification -isnot [string] -or $Report.RuntimeImplementation226 -isnot [string] -or
+        $Report.Integrity -cne 'VERIFIED' -or $Report.Qualification -cne 'BLOCKED' -or $Report.RuntimeImplementation226 -cne 'NO-GO' -or
+        $Report.NativeFrames -le 0 -or $Report.OracleKnownFrames -ne $Report.NativeFrames -or $Report.OracleUnknownFrames -ne 0 -or
+        $Report.OracleMismatchCount -ne 0 -or $Report.ObservedOracleMismatches -ne 0 -or $Report.AmbiguousPresentFrames -ne 0 -or
+        $Report.MissingPresentFrames -ne 0 -or $Report.UniquePresentCandidates -ne $Report.NativeFrames -or
+        $Report.VerifiedPresentCalls -ne $Report.NativeFrames -or $Report.SuccessfulPresentCalls -ne $Report.NativeFrames) {
+        throw 'Edited route requires all native frames Known and uniquely joined to successful Present, with zero mismatches.'
+    }
+    $inventory=(Convert-SmokeEditedJson (Read-SmokeEditedFile (Join-Path $Capture 'manifest.json')).Text).Value
+    $contextFile=Read-SmokeEditedFile (Join-Path $Capture 'contexts.json')
+    $contextJson=Convert-SmokeEditedJson $contextFile.Text
+    if ($inventory.schema -isnot [string] -or $inventory.schema -cne 'wyu.native-orbit-inventory.v1' -or $inventory.pages -isnot [array] -or
+        $inventory.pages.Count -lt 1 -or $inventory.pages.Count -gt 64 -or
+        $contextJson.Value.schema -isnot [string] -or $contextJson.Value.schema -cne 'wyu.orbit-proof-contexts.v1') { throw 'Edited capture inventory/context schema or count is invalid.' }
+    $contexts=$contextJson.Element.GetProperty('contexts')
+    if ($contexts.ValueKind -ne [System.Text.Json.JsonValueKind]::Array -or $contexts.GetArrayLength() -lt 1 -or $contexts.GetArrayLength() -gt 64) {
+        throw 'Edited context count is invalid.'
+    }
+    $byHash=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    $world=$null;$sourceEpoch=$null;$destinationEpoch=$null
+    foreach ($entry in $contexts.EnumerateArray()) {
+        $hash=$entry.GetProperty('sha256').GetString();$sidecar=$entry.GetProperty('sidecar')
+        $actual=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($sidecar.GetRawText())))
+        if ($hash -cnotmatch '^[A-F0-9]{64}$' -or $hash -cne $actual -or $byHash.ContainsKey($hash)) { throw 'Edited context hash is missing, duplicate or invalid.' }
+        $value=($sidecar.GetRawText() | ConvertFrom-Json -DateKind String)
+        $source=$sidecar.GetProperty('source').GetRawText()
+        if ($value.schema -isnot [string] -or $value.mode -isnot [string] -or $value.profile -isnot [string] -or
+            $value.schema -cne 'wyu.orbit-proof-context.v1' -or $value.mode -cne 'Horizon' -or $value.profile -cne 'OpaqueVertexTerrain' -or
+            $value.authoritativeAtSubmit -isnot [bool] -or !$value.authoritativeAtSubmit -or
+            $source -cne $sidecar.GetProperty('currentAtSubmit').GetRawText() -or
+            $source -cne $sidecar.GetProperty('core').GetProperty('Terrain').GetRawText() -or
+            $sidecar.GetProperty('descriptor').GetRawText() -cne $sidecar.GetProperty('core').GetProperty('Descriptor').GetRawText() -or
+            ($value.source.TerrainRevision -isnot [long] -and $value.source.TerrainRevision -isnot [int]) -or
+            $value.source.TerrainRevision -ne $Evidence.TerrainRevision -or $value.core.OverlaySha256 -isnot [string] -or
+            $value.core.OverlaySha256 -cne $Evidence.CanonicalOverlaySha256 -or
+            ($value.descriptor.Seed -isnot [long] -and $value.descriptor.Seed -isnot [int]) -or $value.descriptor.Seed -ne 42 -or
+            $value.descriptor.WorldId -isnot [string] -or
+            ($value.source.View.RendererEpoch -isnot [long] -and $value.source.View.RendererEpoch -isnot [int]) -or $value.source.View.RendererEpoch -le 0 -or
+            ($value.destinationEpoch -isnot [long] -and $value.destinationEpoch -isnot [int]) -or $value.destinationEpoch -le 0) {
+            throw 'Edited context is not the same current revision/overlay/source/core authority.'
+        }
+        $worldId=[guid]::Parse($value.descriptor.WorldId)
+        if ($worldId -eq [guid]::Empty -or ($null -ne $world -and ($world -cne $value.descriptor.WorldId -or
+            $sourceEpoch -ne $value.source.View.RendererEpoch -or $destinationEpoch -ne $value.destinationEpoch))) {
+            throw 'Edited contexts contain unrelated worlds or renderer epochs.'
+        }
+        $world=$value.descriptor.WorldId;$sourceEpoch=$value.source.View.RendererEpoch;$destinationEpoch=$value.destinationEpoch
+        $byHash.Add($hash,$value)
+    }
+    $used=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $nativeKeys=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $observed=0;$pageIndex=0
+    foreach ($page in $inventory.pages) {
+        if ($page.name -isnot [string] -or $page.name -cne ('native-orbit-{0:D4}.jsonl' -f $pageIndex) -or
+            ($page.bytes -isnot [int] -and $page.bytes -isnot [long]) -or $page.bytes -le 0 -or $page.bytes -gt 4MB -or
+            $page.sha256 -isnot [string] -or $page.sha256 -cnotmatch '^[A-F0-9]{64}$' -or
+            ($page.rows -isnot [int] -and $page.rows -isnot [long]) -or $page.rows -le 0) { throw 'Edited page identity/bound is invalid.' }
+        $file=Read-SmokeEditedFile (Join-Path $Capture $page.name)
+        if ($file.Bytes -ne $page.bytes -or $file.SHA256 -cne $page.sha256) { throw 'Edited page hash/length changed.' }
+        $lineCount=0
+        foreach ($line in [regex]::Split($file.Text,'\r?\n')) {
+            if ($line.Length -eq 0) { continue }
+            if ($line.Length -gt 64KB) { throw 'Edited capture row exceeds bound.' }
+            $lineCount++
+            $row=(Convert-SmokeEditedJson $line).Value
+            if ($row.schema -ceq 'groundwork.native-present.v1') { continue }
+            if ($row.schema -cne 'wyu.native-orbit-frame.v1') { throw 'Unexpected edited capture row schema.' }
+            foreach ($field in 'ProcessId','GroupCount','Width','Height','OwnerLifetime','SwapChainLifetime','Sequence','QueueFence') {
+                if (($row.native.$field -isnot [int] -and $row.native.$field -isnot [long]) -or $row.native.$field -le 0) {
+                    throw 'Edited native identity/extent/group fields require positive integers.'
+                }
+            }
+            if ($row.contextSha256 -isnot [string] -or !$byHash.ContainsKey($row.contextSha256) -or
+                $row.native.ProcessId -ne $ExpectedProcessId -or ($row.native.ProcessId -isnot [int] -and $row.native.ProcessId -isnot [long]) -or
+                $row.native.GroupCount -ne 97 -or $row.native.Width -ne 1920 -or $row.native.Height -ne 1080 -or
+                $row.native.HorizonAdmitted -isnot [bool] -or !$row.native.HorizonAdmitted -or
+                $row.publicFrameMatches -isnot [bool] -or !$row.publicFrameMatches -or
+                $row.positionsMatch -isnot [bool] -or !$row.positionsMatch -or
+                $row.oracle.Known -isnot [bool] -or !$row.oracle.Known -or
+                ($row.oracle.Mismatches -isnot [int] -and $row.oracle.Mismatches -isnot [long]) -or $row.oracle.Mismatches -ne 0) {
+                throw 'Edited native row is not an actual Known admitted C frame from this installed child/context.'
+            }
+            $key='{0}/{1}/{2}' -f $row.native.OwnerLifetime,$row.native.Sequence,$row.native.QueueFence
+            if (!$nativeKeys.Add($key)) { throw 'Duplicate edited native frame identity.' }
+            [void]$used.Add($row.contextSha256);$observed++
+        }
+        if ($lineCount -ne $page.rows) { throw 'Edited page row count changed.' }
+        $pageIndex++
+    }
+    if ($observed -ne $Report.NativeFrames -or $used.Count -ne $byHash.Count) { throw 'Edited capture has missing frames or unrelated/unused contexts.' }
+    [pscustomobject]@{Qualification='BLOCKED';Observation=$Evidence;NativeFrames=$observed;WorldId=$world;
+        SourceRendererEpoch=$sourceEpoch;DestinationRendererEpoch=$destinationEpoch;ContextCount=$used.Count;
+        ContextsSha256=$contextFile.SHA256;AllNativeFramesCurrentEditedRevision=$true;
+        DestinationEpochScope='Hash-bound sidecar destination epoch; not inferred from source epoch or native OwnerLifetime';
+        GeometryScope='Base far proxy plus marker, not exact edited-world meshing'}
+}
 $arms=@(Get-SmokeArms $RootSelectC.IsPresent)
 $absoluteDeadline=Read-SmokeDeadline $DeadlineUtc ([DateTimeOffset]::UtcNow)
 Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count*2)
@@ -93,6 +285,7 @@ if ($isInstalled) {
     $installedConsumer=Read-SmokeInstalledConsumer $InstalledExecutable $InstallerManifest $ExpectedInstallerManifestSha256
     $client=$installedConsumer.ClientAssembly
 } else { $client=(Resolve-Path -LiteralPath $Assembly).Path }
+if ($EditedPadRoute) { Assert-SmokeEditedPadMode $isInstalled $RootSelectC.IsPresent $ReferenceExtent.IsPresent $Material $installedConsumer }
 $verifier = (Resolve-Path -LiteralPath $VerifierAssembly).Path
 $dotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
 $workerHost=Join-Path $PSHOME 'pwsh.exe'
@@ -348,11 +541,12 @@ try {
         New-Item -ItemType File -Path (Join-Path $world 'wyu-volume-smoke.fixture') | Out-Null
         $capture=Join-Path $root ($name+'-capture')
         $attempt=[pscustomobject]@{Name=$name;Mode=$arm.Mode;ExpectedContext=$arm.Context;ExpectedGroups=$arm.Groups;
-            Seed=42;Capture=$capture;Client=$null;Verifier=$null;Coverage=$null;Report=$null;RuntimeObservation=$null;Passed=$false}
+            Seed=42;Capture=$capture;Client=$null;Verifier=$null;Coverage=$null;Report=$null;RuntimeObservation=$null;
+            EditedPadRoute=$EditedPadRoute.IsPresent;ObservedEditEvidence=$null;Passed=$false}
         $attempts.Add($attempt)
         $flags=@{
             WYU_PACKAGE_G_MEASURE='on';WYU_SKY_MEASURE_SMOKE='1';WYU_SKY_MEASURE_PHASES='1'
-            WYU_PACKAGE_G='on';WYU_PACKAGE_G_SMOKE='1';WYU_PACKAGE_E='on';WYU_WP13_MEASURE='on'
+            WYU_PACKAGE_G='on';WYU_PACKAGE_G_SMOKE=(Get-SmokePackageGSmoke $EditedPadRoute.IsPresent);WYU_PACKAGE_E='on';WYU_WP13_MEASURE='on'
             WYU_WP15='off';WYU_WP16='off';WYU_SKY_MEASURE_COMPOSITION='far-horizon'
             WYU_SKY_DIAGNOSTICS='1';GROUNDWORK_TWILIGHT_PREVIEW='1'
             WYU_ORBIT_NATIVE_CAPTURE='1';WYU_ORBIT_NATIVE_CAPTURE_DIRECTORY=$capture
@@ -370,19 +564,21 @@ try {
         if (-not (Select-String -LiteralPath $attempt.Client.Stdout -SimpleMatch 'PASS: WYU WP11 exploration, rebase and native shutdown.' -Quiet)) {
             throw "Capture flight $name missed its successful shutdown marker."
         }
+        $editedEvidence=if($EditedPadRoute){Read-SmokeEditedPadEvidence $attempt.Client.Stdout}else{$null}
         $attempt.Verifier=Invoke-BoundedChild @($verifier,'--native-capture',$capture) @{} (Join-Path $root ($name+'.verification'))
         $attempt.Report=Get-Content -LiteralPath $attempt.Verifier.Stdout -Raw | ConvertFrom-Json
         if ($isInstalled) {
             $attempt.RuntimeObservation=Read-SmokeInstalledCaptureMetadata (Join-Path $capture 'manifest.json') $installedConsumer
         }
         $attempt.Coverage=Assert-FunctionalCoverage $attempt.Report $capture $arm.Context $arm.Groups $ReferenceExtent.IsPresent $attempt.Client.ProcessId
+        if ($EditedPadRoute) { $attempt.ObservedEditEvidence=Assert-SmokeEditedCapture $attempt.Report $capture $editedEvidence $attempt.Client.ProcessId }
         $attempt.Passed=$true
     }
 } catch { $failure=$_.Exception.Message }
 finally {
     [pscustomobject]@{Schema='wyu.native-orbit-smoke.v1';Qualification='BLOCKED';RuntimeImplementation226='NO-GO';
         FunctionalSmokePassed=($null -eq $failure -and $attempts.Count -eq $arms.Count);Failure=$failure;
-        RootSelectC=$RootSelectC.IsPresent;ReferenceExtent=$ReferenceExtent.IsPresent;RouteTrace=$RouteTrace.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
+        RootSelectC=$RootSelectC.IsPresent;ReferenceExtent=$ReferenceExtent.IsPresent;RouteTrace=$RouteTrace.IsPresent;EditedPadRoute=$EditedPadRoute.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
         Adapter=$Adapter;Material=$Material;Assembly=$client;VerifierAssembly=$verifier;InstalledConsumer=$installedConsumer;Hashes=$hashes;Attempts=@($attempts.ToArray());
         PresentEndpoint='See per-arm verified native Present call counts; physical display remains unavailable';
         PhysicalDisplay=$null;FullPhaseCpuGpu=$null;Installed=$isInstalled;InstalledQualification='BLOCKED';InstalledLifecycleQualified=$false;
