@@ -42,7 +42,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot determine affected paths.' }
           $pin = @(git diff --unified=0 $env:BASE_SHA HEAD -- .github/workflows/verified-groundwork-consumer.yml)
           if ($LASTEXITCODE -ne 0) { throw 'Cannot determine whether the engine pin changed.' }
-          $affected = ($paths -match '^(src/|tests/WorldsYetUnseen\.Gameplay\.Tests/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
+          $affected = ($paths -match '^(src/|tests/WorldsYetUnseen\.(Gameplay|Client)\.Tests/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
             ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:') -or
             ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Build-OfflineInstaller)\.ps1$)')
           "consumer=$($affected.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
@@ -64,6 +64,11 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Verify bounded local settings and atomic recovery
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        run: |
+          dotnet run --project tests/WorldsYetUnseen.Client.Tests -c Release -p:RestoreLockedMode=true
+          if ($LASTEXITCODE -ne 0) { throw 'Settings robustness verification failed.' }
       - name: Validate Groundwork CI run identity
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: |

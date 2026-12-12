@@ -62,6 +62,22 @@ Install an available, verified WYU Alpha offline setup and launch **Worlds Yet U
 
 Supported test profiles include Ember Ridges, Ember Caves and Far Horizon. Far Horizon includes biome-dependent vegetation, sky, fog and time controls; Ember profiles offer ore through the setup menu. See [planet exploration](docs/wp11-exploration.md) and [reference planet](docs/wp11-reference-planet.md).
 
+### Local settings recovery
+
+Local `settings.json` accepts at most **64 KiB of UTF-8 bytes**, including whitespace,
+and JSON depth **16**. Reads stop after one overflow-detection byte before parsing;
+short reads and a growing file cannot bypass the bound. Invalid, oversized,
+incompatible or unreadable settings use safe defaults with a recovery notice.
+Loading never changes the original file.
+
+Saving flushes a same-directory temporary file and atomically replaces an existing
+settings file. A rejected displaced original remains as
+`settings-rejected-<unique-id>.json` in the same directory; compatible backups are
+removed after a bounded validation read. Keep these originals for manual recovery.
+No rejected file is copied or parsed beyond the byte limit. A failed replacement
+preserves the prior file. If another process creates a previously missing settings
+file, saving fails safely instead of overwriting it.
+
 ### Build from source
 
 Requirements:
