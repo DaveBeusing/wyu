@@ -111,8 +111,9 @@ internal sealed partial class VolumeExploration
             return;
         var heading = heldAtBoundary ? "Spectate · travel limit" : "Spectate";
         overlay.Menu = $"{heading}\n{SpectateControls}";
-        overlay.Performance = _debug ? FormattableString.Invariant(
+        var performance = _debug ? FormattableString.Invariant(
             $"Spectate | {PlanetName}\nSeed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{selection.MeshCount} regions / LOD 1/2 {_fineBricks}/{selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms\nCamera X {spectate.Eye.X:F1} Y {spectate.Eye.Y:F1} Z {spectate.Eye.Z:F1}\nPlayer X {player.Position.X:F1} Y {player.Position.Y:F1} Z {player.Position.Z:F1} / origin {_published.View.Frame.Revision}") : null;
+        overlay.Performance = AppendAuroraStatus(renderer, performance);
     }
 
     private bool SpectateCovers(VolumeStreamingSelection selection, PlanetVector eye) =>

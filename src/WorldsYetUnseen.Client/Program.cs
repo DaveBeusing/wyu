@@ -21,6 +21,24 @@ internal static class Program
             Console.Error.WriteLine("Tree materials require an isolated --tree-uv-preview, --tree-material-contract-proof or --tree-uv-lod-proof mode; existing diagnostics and R09 receipts do not admit twelve maps.");
             return 2;
         }
+        if (args is ["--volume-aurora-contract-proof"])
+            return VolumeAuroraProof.Run();
+        if (args is ["--volume-aurora", ..])
+        {
+            try
+            {
+                var options = VolumeAuroraOptions.Parse(args[1..]);
+                Console.WriteLine(options.PreviewActivity.HasValue
+                    ? "Playable Aurora: explicit visual activity preview; saved clock and hazard schedule remain unchanged."
+                    : "Playable Aurora: saved-world schedule; visibility follows the actual local sun and certified sky coverage.");
+                return await RunExplorationAsync(["--new-world"], null, volumeAurora: options).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure.Message);
+                return failure is ArgumentException ? 2 : 1;
+            }
+        }
         if (args is ["--aurora-reference-contract-proof"])
             return AuroraReferencePreview.VerifyContract();
         if (args is ["--aurora-reference-preview", ..])
@@ -303,7 +321,8 @@ internal static class Program
         }
     }
 
-    private static async Task<int> RunExplorationAsync(string[] args, string? previewData, bool treeMaterialPreview = false)
+    private static async Task<int> RunExplorationAsync(string[] args, string? previewData, bool treeMaterialPreview = false,
+        VolumeAuroraOptions? volumeAurora = null)
     {
         var saveSmoke = args[0] == "--volume-save-smoke";
         var flightSmoke = args[0] == "--volume-flight-smoke";
@@ -382,7 +401,8 @@ internal static class Program
                 saveRoot: saveRoot,
                 saveSmoke: saveSmoke || flightSmoke ? args[1] : null, flightSmoke: flightSmoke, freeTestWorld: freeTestWorld || treeMaterialPreview,
                 constructionContinue: constructionContinue, constructionMotion: constructionMotion, constructionMeasure: constructionMeasure,
-                terrainEditProof: terrainEditProof, twilightPreview: previewData is not null, treeMaterialPreview: treeMaterialPreview)
+                terrainEditProof: terrainEditProof, twilightPreview: previewData is not null, treeMaterialPreview: treeMaterialPreview,
+                volumeAurora: volumeAurora)
                 .ConfigureAwait(false);
             diagnostics?.Write("exit");
             return 0;

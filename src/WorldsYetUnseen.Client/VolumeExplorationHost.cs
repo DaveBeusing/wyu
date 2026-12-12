@@ -16,11 +16,15 @@ internal static partial class GameHost
         CancellationToken cancellationToken, string? settingsDirectory = null,
         string? saveRoot = null, string? saveSmoke = null, bool flightSmoke = false, string? caveSmoke = null, bool freeTestWorld = false,
         bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
-        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool looseBodies = false, bool treeMaterialPreview = false)
+        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool looseBodies = false, bool treeMaterialPreview = false,
+        VolumeAuroraOptions? volumeAurora = null)
     {
         if (treeMaterialPreview && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
             !freeTestWorld || !twilightPreview || saveRoot is null || !TreeUvMaterials.Enabled))
             throw new InvalidOperationException("Tree preview requires its isolated interactive Orbit profile and complete material selection.");
+        if (volumeAurora is not null && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
+            treeMaterialPreview || modularCraft || twilightPreview || freeTestWorld))
+            throw new InvalidOperationException("Playable Aurora requires the ordinary interactive Far Horizon world selector.");
         var terrainEditFeedback = terrainEditProof != TerrainEditFeedbackMode.None;
         var clock = TimeProvider.System;
         var timeout = TimeSpan.FromSeconds(10);
@@ -44,6 +48,7 @@ internal static partial class GameHost
             _ when treeMaterialPreview => TreeCutoutMaterials.Enabled
                 ? "Worlds Yet Unseen Tree Cutout Preview (Unqualified)"
                 : "Worlds Yet Unseen Tree Material Preview (Unqualified)",
+            _ when volumeAurora is not null => "Worlds Yet Unseen - Playable Aurora Preview (Unqualified)",
             _ when twilightPreview => "Worlds Yet Unseen Twilight Preview (Unqualified)",
             _ => scripted ? DesktopSmoke.WindowTitle : "Worlds Yet Unseen — New World",
         };
@@ -57,7 +62,7 @@ internal static partial class GameHost
         var measureR09 = scripted && flightSmoke && saveSmoke == "flight" &&
             Environment.GetEnvironmentVariable("WYU_R09_LATENCY") == "1";
         var orbitPressure = measureR09 && R09IndependentTexturePressure.OrbitRequested;
-        using var renderHost = new ProceduralRenderHost(window, useWarp, timing, runtimeQuota, measure, measureR09)
+        using var renderHost = new ProceduralRenderHost(window, useWarp, timing, runtimeQuota, measure, measureR09, volumeAurora: volumeAurora is not null)
         {
             ConstructionVisuals = scripted && !modularCraft && !looseBodies ? null : new ConstructionVisuals { CraftEnabled = modularCraft, LooseBodiesEnabled = looseBodies },
             WarpReadback = readbackSmoke
@@ -104,9 +109,20 @@ internal static partial class GameHost
             else if (treeMaterialPreview)
                 slot = await Task.Run(() => VolumeWorldSlot.Create(saveRoot!, OrbitDemoPreset.Seed,
                     VolumeWorldSlot.WorldProfile.OrbitDemo), token).ConfigureAwait(false);
+            else if (!scripted && volumeAurora?.ContinueSlot is { } continueSlot)
+            {
+                var opened = await Task.Run(() =>
+                {
+                    var existing = VolumeWorldSlot.Open(DefaultVolumeRoot(), continueSlot, out var status);
+                    return (Slot: existing, Status: status);
+                }, token).ConfigureAwait(false);
+                slot = opened.Slot;
+                if (slot is null || opened.Status != VolumeSlotStatus.Loaded)
+                    throw new InvalidDataException($"The requested Aurora world could not continue ({opened.Status}). Its files were kept.");
+            }
             else if (!scripted)
                 slot = await ChooseVolumeSlotAsync(window, overlay!, saveRoot ?? (freeTestWorld ? Path.Combine(FreeTestWorldRoot(), "v2") : DefaultVolumeRoot()),
-                    token, freeTestWorld, modularCraft).ConfigureAwait(false);
+                    token, freeTestWorld, modularCraft, referenceAurora: volumeAurora is not null).ConfigureAwait(false);
             else if (caveSmoke is not null)
                 slot = await OpenCaveSmokeSlotAsync(saveRoot!, caveSmoke, token).ConfigureAwait(false);
             else if (saveSmoke is not null)
@@ -119,6 +135,8 @@ internal static partial class GameHost
                 return;
             }
 
+            if (volumeAurora is not null && (slot?.Planet is null || slot.Cave is not null || slot.OrbitDemo || slot.NeedsInventoryImport))
+                throw new InvalidOperationException("Aurora requires a current Far Horizon save. Cave/connected/Orbit and import saves were kept unchanged.");
             if (overlay is not null)
                 overlay.Reticle = slot?.Cave is not null;
             diagnostics?.Enter("PlanetTerrain");
@@ -171,7 +189,7 @@ internal static partial class GameHost
                     throw new InvalidDataException("Tree preview cannot start without the Orbit profile and all twelve atomic material targets.");
                 Console.WriteLine("Tree preview admitted: Orbit Demo seed42; twelve atomic material targets.");
             }
-            exploration = new VolumeExploration(world, planet, window, overlay, mouse, slot, diagnostics, freeTestWorld, orbitDemo)
+            exploration = new VolumeExploration(world, planet, window, overlay, mouse, slot, diagnostics, freeTestWorld, orbitDemo, volumeAurora)
             {
                 ConsolePresetDirectory = settingsDirectory ?? (saveRoot is not null
                     ? Path.Combine(saveRoot, "console")
@@ -192,6 +210,7 @@ internal static partial class GameHost
                     _ => null,
                 },
             };
+            exploration.ApplyAuroraStartupPresentation();
             var propsSmoke = scripted && (orbitDemo || Environment.GetEnvironmentVariable("WYU_WP16_SMOKE") == "1");
             if (planet is not null && (propsSmoke || !scripted && Environment.GetEnvironmentVariable("WYU_WP16") != "off"))
                 exploration.Props = renderHost.Props = new ReferenceProps(planet,
@@ -356,28 +375,28 @@ internal static partial class GameHost
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WorldsYetUnseen", "TestWorlds");
 
     private static async Task<VolumeWorldSlot?> ChooseVolumeSlotAsync(WindowsHostModule window, AlphaOverlay overlay,
-        string root, CancellationToken token, bool freeTestWorld = false, bool craftPilot = false)
+        string root, CancellationToken token, bool freeTestWorld = false, bool craftPilot = false, bool referenceAurora = false)
     {
         var slots = VolumeWorldSlot.List(root);
-        var defaultProfile = craftPilot ? VolumeWorldSlot.WorldProfile.Reference : VolumeWorldSlot.DefaultProfile;
+        var defaultProfile = craftPilot || referenceAurora ? VolumeWorldSlot.WorldProfile.Reference : VolumeWorldSlot.DefaultProfile;
         var selected = 0;
         var caveOption = slots.Length + 1;
         var connectedOption = caveOption + 1;
         var orbitOption = freeTestWorld ? connectedOption + 1 : -1;
         var referenceOption = connectedOption + (freeTestWorld ? 2 : 1);
-        var optionCount = craftPilot ? slots.Length + 1 : referenceOption + 1;
+        var optionCount = craftPilot || referenceAurora ? slots.Length + 1 : referenceOption + 1;
         ulong? replacementSeed = null;
         string? notice = null;
         var noticeSelection = -1;
         while (true)
         {
-            var label = selected == 0 ? (freeTestWorld ? $"New Test World\n{VolumeWorldSlot.ProfileName(defaultProfile)}" : "New World") :
+            var label = selected == 0 ? (referenceAurora ? "New Far Horizon World" : freeTestWorld ? $"New Test World\n{VolumeWorldSlot.ProfileName(defaultProfile)}" : "New World") :
                 selected == orbitOption ? $"New {OrbitDemoPreset.DisplayName}\nSeed {OrbitDemoPreset.Seed} · sunset lighting" :
                 selected == referenceOption ? "New Far Horizon World\nBiomes, weather, sky, shadows and vegetation" : selected == connectedOption
                 ? $"New V3 World\n{CavePlanet.ConnectedName} · seed {CavePlanet.Seed}" : selected == caveOption
                 ? $"New Cave World\n{CavePlanet.Name} · seed {CavePlanet.Seed}" : $"Continue {selected}/{slots.Length}\n{slots[selected - 1]:N}";
-            var guidance = !craftPilot && selected == 0 ? (freeTestWorld ? "Up for Far Horizon features\n" : "Up for Far Horizon\n") : "";
-            var menuTitle = craftPilot ? "Modular craft worlds" : freeTestWorld ? "Free Test World" : "Planet worlds";
+            var guidance = !craftPilot && !referenceAurora && selected == 0 ? (freeTestWorld ? "Up for Far Horizon features\n" : "Up for Far Horizon\n") : "";
+            var menuTitle = referenceAurora ? "Aurora | Far Horizon worlds" : craftPilot ? "Modular craft worlds" : freeTestWorld ? "Free Test World" : "Planet worlds";
             var slotNotice = selected == noticeSelection ? notice : null;
             const string controls = "Up / Down to choose\nEnter to open\nEsc to exit";
             overlay.Menu = slotNotice is null
@@ -420,6 +439,11 @@ internal static partial class GameHost
             }).ConfigureAwait(false);
             if (opened.loaded is { } slot)
             {
+                if (referenceAurora && (slot.Cave is not null || slot.OrbitDemo || slot.NeedsInventoryImport))
+                {
+                    notice = "Aurora supports current Far Horizon saves only. Cave/connected/Orbit and import saves are unchanged.";
+                    noticeSelection = selected; slot.Dispose(); continue;
+                }
                 if (craftPilot && slot.Cave is not null)
                 {
                     notice = "The craft pilot supports Far Horizon worlds. Choose New Test World; this slot was kept.";
