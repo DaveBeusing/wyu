@@ -262,7 +262,7 @@ internal static partial class GameHost
                     terrainEditProof, modularCraft, looseBodies)
                     .ConfigureAwait(false);
             else
-                await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token).ConfigureAwait(false);
+                await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token, saveRoot).ConfigureAwait(false);
             if (scripted)
             {
                 renderHost.Dispose();

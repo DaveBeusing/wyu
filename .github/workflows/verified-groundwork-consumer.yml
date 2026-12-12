@@ -44,7 +44,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot determine whether the engine pin changed.' }
           $affected = ($paths -match '^(src/|tests/WorldsYetUnseen\.(Gameplay|Client)\.Tests/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
             ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:') -or
-            ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Build-OfflineInstaller)\.ps1$)')
+            ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Test-ActionFeedback|Build-OfflineInstaller)\.ps1$)')
           "consumer=$($affected.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
       - name: Verify displayed handoff analysis
@@ -162,6 +162,10 @@ jobs:
           }
           & ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $env:GROUNDWORK_ARTIFACT_DIR -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256 -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION @validation
           if ($LASTEXITCODE -ne 0) { throw 'Verified consumer gate failed.' }
+
+      - name: Verify typed player action feedback without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        run: ./scripts/Test-ActionFeedback.ps1
 
       - name: Verify pure aurora visual schedule
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'

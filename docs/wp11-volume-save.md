@@ -7,8 +7,9 @@ or select **Continue** to open a committed world. The planet slots live in
 
 - Aim at terrain 3.5–10 m away. Press **E** to remove or **Q** to add a small
   3D brush. Press **1** for basalt or **2** for ochre stone.
-- **F5** saves. **F10** saves and closes the window after confirmation.
-  **Esc** closes the window without saving new changes.
+- **F5** saves. **F10** saves and leaves only after confirming the current save.
+  **Esc** opens the session menu: Resume, Save, Save and Leave, or Leave.
+  Cancel a pending leave with Esc; an uncertain save keeps the session open.
 - An incompatible slot stays protected. **New World** allocates a distinct
   slot. A recovered checkpoint can be explored read-only. The alpha mission
   retains its own save location.
@@ -20,6 +21,22 @@ generation. A checkpoint takes the finalized cut, then the I/O worker
 writes it through the two-member NTFS protocol. The restore path rebuilds
 terrain from the saved seed and overlay before admitting movement at the
 saved position.
+
+## Action feedback
+
+A missing target asks you to aim at visible terrain. Coverage holds ask you to
+wait or aim closer; Busy work asks you to wait before making a fresh attempt.
+An outdated edit requires a new aim. Invalid targeting, invalid terrain data,
+a closed session and rejected publication have separate notices. A rejection
+never reports an edited revision or awards ore. Success requires the matching
+committed edit receipt and presented revision. Identical active notices share
+one fixed-duration slot; they create neither a notification queue nor retries.
+
+Save notices distinguish read-only recovery, incompatible data, Busy work,
+storage failure, cancellation and an unconfirmed pending write. Retry only when
+the notice offers it. Confirmation of an earlier pending write identifies that
+checkpoint and keeps the session open; save current progress explicitly before
+leaving. Rejected originals and committed checkpoint members remain protected.
 
 ## Modular craft state
 
@@ -55,3 +72,10 @@ for reading, lets the writer install the new intent and hit the blocked
 NTFS rename, then terminates that writer. Both committed files must remain
 byte-identical and Continue must rebuild generation 2 in a fresh process.
 An incompatible occupied slot must also retain its original bytes.
+
+For focused feedback checks, `./scripts/Test-ActionFeedback.ps1` verifies typed
+status/notice and session-input contracts without a GPU. With a coordinated
+native test window, add `-Native -OutputDirectory <fresh-directory>` to exercise
+real WARP edit receipts, Busy recovery, denied NTFS publication, pending-write
+settlement and a later explicit save. The runner retains all attempts and logs;
+these are functional proofs, not performance or installed qualification.

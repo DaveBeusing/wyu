@@ -23,9 +23,10 @@ internal sealed partial class VolumeExploration
                     return false;
                 case SessionMenuAction.Save:
                 case SessionMenuAction.SaveAndLeave:
-                    if (SessionSaveHoldReason() is { } hold)
+                    var hold = SessionSaveHoldReason();
+                    if (hold != SessionSaveHold.None)
                     {
-                        session.Status = hold;
+                        session.Status = SessionSaveHoldNotice(hold);
                         break;
                     }
                     session.LeaveAfterSave = action == SessionMenuAction.SaveAndLeave;
@@ -66,17 +67,26 @@ internal sealed partial class VolumeExploration
         return false;
     }
 
-    private string? SessionSaveHoldReason()
+    private SessionSaveHold SessionSaveHoldReason()
     {
         if (slot is null || slot.ReadOnly)
-            return null;
+            return SessionSaveHold.None;
         var inventory = ReadInventory();
         if (_caveExitWaypoint >= 0 && inventory?.Items.Load.MovementHeld != true)
-            return "Resume and finish the cave climb before saving.";
+            return SessionSaveHold.CaveClimb;
         if (inventory?.Construction is { } construction && NeedsConstructionPresentation(construction))
-            return "Resume and wait for the construction view to update before saving.";
-        return null;
+            return SessionSaveHold.ConstructionPresentation;
+        return SessionSaveHold.None;
     }
+
+    private static string? SessionSaveHoldNotice(SessionSaveHold hold) => hold switch
+    {
+        SessionSaveHold.CaveClimb => "Resume and finish the cave climb before saving.",
+        SessionSaveHold.ConstructionPresentation => "Resume and wait for the construction view to update before saving.",
+        _ => null,
+    };
+
+    private enum SessionSaveHold { None, CaveClimb, ConstructionPresentation }
 
     private sealed class ExplorationSessionMenu(CancellationToken token) : IAsyncDisposable
     {

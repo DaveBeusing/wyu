@@ -106,7 +106,7 @@ internal sealed partial class VolumeExploration
     {
         const string busy = "Terrain editing is busy. Wait for terrain work to finish, then try again.";
         const string stale = "The edit is out of date. Aim again before editing.";
-        const string rejected = "Terrain edit rejected. The terrain was kept.";
+        const string invalidRequest = "Terrain edit request is invalid. Aim at nearby terrain before editing.";
         var keyboardOverlay = mode != TerrainEditFeedbackMode.Outcomes
             ? overlay ?? throw new InvalidOperationException("The keyboard proof requires the native overlay.") : null;
         var key = mode == TerrainEditFeedbackMode.OutcomesKeyboardE ? InputControl.E : InputControl.Q;
@@ -164,7 +164,7 @@ internal sealed partial class VolumeExploration
         var retainedRoot = ReadRoot();
         await VerifyRejectedAsync(target, TerrainPublicationOutcome.Stale, stale).ConfigureAwait(false);
         var outside = target with { Center = target.Center with { X = target.Center.X + 1024 }, Revision = committed.TerrainRevision };
-        await VerifyRejectedAsync(outside, TerrainPublicationOutcome.Rejected, rejected).ConfigureAwait(false);
+        await VerifyRejectedAsync(outside, TerrainPublicationOutcome.InvalidRequest, invalidRequest).ConfigureAwait(false);
 
         async Task<InputSnapshot> ReadCaseInputAsync(string scenario)
         {
