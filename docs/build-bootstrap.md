@@ -3,18 +3,18 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.48886577579.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.48902952054.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses the original successful master producer
-[48886577579, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/48886577579),
-source `7c418173c9d12f7adeeae4114d6bd6aaee0316bf`. Its complete
-[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48886577579.1-immutable-complete)
-was published on 11 December 2026 as [release 478920280](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48886577579.1-immutable-complete), with fourteen original assets independently byte-checked before and after publication. The release is immutable and a prerelease, and is not Latest. Manifest SHA-256:
-`180D0C91898BA23221CA8088637DA6F60010BD8ACAA76869C3C0166CC589B25C`;
-archive record: `289F7B8404A74DA9D471F1D1C634F123391A81B8163EC44C942A60E8C0A94547`.
+[48902952054, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/48902952054),
+source `7d4b72bc10f380d04b539b48446f7b6e2b725a49`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48902952054.1-immutable-complete)
+was published on 12 December 2026 as [release 479015858](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48902952054.1-immutable-complete), with fourteen original assets independently byte-checked before and after publication. The release is immutable and a prerelease, and is not Latest. Manifest SHA-256:
+`AC65AE4AC69765191AC98EBCC6E327CE514D2200F90B5EEAF2D228551E5D6C5F`;
+archive record: `42FF95B4962043BF47A40C682EC5079DCFCE4653FB791CCCFDEE73439A9D9961`.
 The authenticated original artifact ZIP has SHA-256
-`F630F3AFA709D3C6348900D1348128C677152B2A1A9AD989C1D3A21859404CF4`.
+`A69D32E7578B17D02D8F013D6F8BA47AFEFDD8D2665B1E7E71BD27A9D2267141`.
 
 Rebuild every consumer from source against this exact package. It includes the
 integrated Night Sky preview and passive native orbital group/frame/Present capture
@@ -27,7 +27,7 @@ a framework-dependent source smoke must record its actual runtime separately.
 
 The package also includes the private reference-equality cold-start correction from Groundwork #304. See the [successor recovery checkpoint](qualification/successor-recovery-481686-2026-12-10.md) for exact live-C and diagnostic evidence.
 
-It also includes fixed-reference Aurora from #305, prop alpha masks from #306 and authenticated bounded Volume-NoHit raster composition from #307/#308. WYU exposes the new capability through the explicit [playable Volume Aurora preview](volume-aurora-preview.md); the separate [fixed-reference preview](aurora-reference-preview.md) and Tree Cutout Preview remain available. General foreground/unbounded optical composition is not qualified. Actual optical orbital captures remain unsupported/incomplete. The additional revision-bound FP32 Oracle certificate still admits only c037e10/4580b3d; the new 7c41817 package is not implicitly admitted. Earlier capture/installer evidence retains its original source identity.
+It also includes fixed-reference Aurora from #305, prop alpha masks from #306 and authenticated bounded Volume-NoHit raster composition from #307/#308. WYU exposes the new capability through the explicit [playable Volume Aurora preview](volume-aurora-preview.md); the separate [fixed-reference preview](aurora-reference-preview.md) and Tree Cutout Preview remain available. General foreground/unbounded optical composition is not qualified. Actual optical orbital captures remain unsupported/incomplete. The additional revision-bound FP32 Oracle certificate still admits only c037e10/4580b3d; the new 7d4b72b package is not implicitly admitted. Earlier capture/installer evidence retains its original source identity.
 
 This is an unqualified diagnostic successor. Current consumer build, capture replay,
 native smoke and installer results are recorded with the delivered PR and exact
@@ -35,6 +35,15 @@ commit; none is inferred from the producer alone. Reuse accepted B availability
 from WYU #141 and prior installer lifecycle evidence at their original identities.
 Historical R09 failures, complete installed C/CPU/GPU/display qualification and
 Groundwork #226/#214 activation remain open. No default changes.
+
+The preceding precise-actor-bound pin remains separate historical evidence:
+`0.1.0-dev.48886577579.1`, source `7c418173c9d12f7adeeae4114d6bd6aaee0316bf`,
+producer [48886577579, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/48886577579),
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48886577579.1-immutable-complete).
+Its manifest SHA-256 is `180D0C91898BA23221CA8088637DA6F60010BD8ACAA76869C3C0166CC589B25C`,
+archive-record SHA-256 `289F7B8404A74DA9D471F1D1C634F123391A81B8163EC44C942A60E8C0A94547`,
+and original ZIP SHA-256 `F630F3AFA709D3C6348900D1348128C677152B2A1A9AD989C1D3A21859404CF4`.
+Earlier consumer, installer and interrupted GUI results retain that original identity.
 
 The preceding Actor-refusal diagnostic pin remains separate historical evidence:
 `0.1.0-dev.48868181068.1`, source `0f8d1f010801b3dea7d1b3836545778a7f200b22`,
@@ -63,11 +72,15 @@ not expand the c037e10/4580b3d orbital Oracle whitelist. Bounded optical NoHit
 admission exists in the engine, but no general world-coverage or foreground
 composition approval is inferred. This successor includes Groundwork #313 finite
 actor bounds authenticated to the exact precise prop-position shader profiles and
-retains the read-only Actor-refusal diagnostic detail from #310. Six controlled
-native engine cases passed; actual saved-WYU visibility, movement, Save/Continue
-and installer acceptance remain unverified for this successor. Actual optical
-captures remain unsupported, the Oracle still admits only c037e10/4580b3d, and
-default activation and runtime qualification remain unchanged.
+#314 incident-cell near-clearance sampling. The latter uses outward rounding while
+retaining strict-positive density, the complete fine-mesh inset and the 125-sample
+cap; the validated native finite-raster profile adds a conservative outward 1/16 m
+terrain-position reserve. Read-only Actor-refusal diagnostic detail from #310 is
+retained. Six controlled native engine cases passed; actual saved-WYU visibility,
+movement, Save/Continue and installer acceptance are recorded separately at the
+delivered WYU snapshot and cannot be inferred from the producer alone. Actual
+optical captures remain unsupported, the Oracle still admits only
+c037e10/4580b3d, and default activation and runtime qualification remain unchanged.
 
 ## Twilight Preview installer
 
@@ -132,13 +145,13 @@ gate from the WYU repository root.
 ```powershell
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('wyu-archive-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $archive | Out-Null
-gh release download archive-groundwork-0.1.0-dev.48886577579.1-immutable-complete `
+gh release download archive-groundwork-0.1.0-dev.48902952054.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
 ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
-  -ExpectedManifestSha256 180D0C91898BA23221CA8088637DA6F60010BD8ACAA76869C3C0166CC589B25C `
-  -ExpectedSourceCommit 7c418173c9d12f7adeeae4114d6bd6aaee0316bf `
-  -ExpectedVersion 0.1.0-dev.48886577579.1
+  -ExpectedManifestSha256 AC65AE4AC69765191AC98EBCC6E327CE514D2200F90B5EEAF2D228551E5D6C5F `
+  -ExpectedSourceCommit 7d4b72bc10f380d04b539b48446f7b6e2b725a49 `
+  -ExpectedVersion 0.1.0-dev.48902952054.1
 ```
 
 The gate checks package provenance, stages a temporary external NuGet feed,
