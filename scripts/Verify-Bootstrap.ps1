@@ -21,7 +21,8 @@ try {
     $clientProject = 'src/WorldsYetUnseen.Client/WorldsYetUnseen.Client.csproj'
     $gameplayProject = 'src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj'
     $gameplayTests = 'tests/WorldsYetUnseen.Gameplay.Tests/WorldsYetUnseen.Gameplay.Tests.csproj'
-    Assert-True ($projects.Count -eq 3 -and $projects -ccontains $clientProject -and
+    $clientTests = 'tests/WorldsYetUnseen.Client.Tests/WorldsYetUnseen.Client.Tests.csproj'
+    Assert-True ($projects.Count -eq 4 -and $projects -ccontains $clientTests -and $projects -ccontains $clientProject -and
         $projects -ccontains $gameplayProject -and $projects -ccontains $gameplayTests) 'Unexpected WYU project graph.'
     [xml] $props = Get-Content 'Directory.Build.props' -Raw
     $version = $props.SelectSingleNode('//PropertyGroup/Version')
@@ -89,6 +90,7 @@ try {
     Invoke-Native 'dotnet' @('build', $buildTarget, '-c', 'Release', '--no-restore')
     Write-Host 'PASS: WYU structure, exact NuGet pins, locked restore and Release build.' -ForegroundColor Green
     if ($BuildOnly) { return }
+    Invoke-Native 'dotnet' @('run', '--project', $clientTests, '-c', 'Release', '--no-build', '--no-restore')
     $oldPreview = $env:GROUNDWORK_TWILIGHT_PREVIEW
     try {
         $env:GROUNDWORK_TWILIGHT_PREVIEW = $null

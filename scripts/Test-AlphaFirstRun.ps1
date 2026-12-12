@@ -132,6 +132,29 @@ try {
     Stop-Client
     Write-Host 'PASS: Relaunch kept the committed settings despite an incomplete staged write.'
 
+    # Oversized recovery uses the same keyboard Apply flow and preserves exact bytes.
+    [IO.File]::WriteAllText($settingsFile, (' ' * (64 * 1024 + 1)))
+    $oversizedDigest = (Get-FileHash -LiteralPath $settingsFile).Hash
+    $process = Start-Process -FilePath $clientPath -ArgumentList $arguments -PassThru
+    Wait-Title '*Settings exceed 64 KiB; using defaults*'
+    if ((Get-ClientWidth) -ne 960 -or (Get-FileHash -LiteralPath $settingsFile).Hash -ne $oversizedDigest) {
+        throw 'Oversized recovery changed the original or failed to apply defaults.'
+    }
+    Send-Key 40
+    Send-Key 40
+    Send-Key 13
+    Wait-Title '*Mouse 100%*Invert Off*'
+    Send-Key 40
+    Send-Key 40
+    Send-Key 40
+    Send-Key 13
+    Wait-Title '*Settings saved*'
+    $oversizedBackups = @(Get-ChildItem -LiteralPath $settings -Filter 'settings-rejected-*.json')
+    if ($oversizedBackups.Count -ne 1 -or (Get-FileHash -LiteralPath $oversizedBackups[0].FullName).Hash -ne $oversizedDigest) {
+        throw 'Oversized settings were not retained exactly on Apply.'
+    }
+    Stop-Client
+    Write-Host 'PASS: Oversized startup defaults, visible notice, keyboard Apply and original preservation.'
     Set-Content -LiteralPath $settingsFile -Value '{"version":'
     $badDigest = (Get-FileHash -LiteralPath $settingsFile).Hash
     $process = Start-Process -FilePath $clientPath -ArgumentList $arguments -PassThru
@@ -149,7 +172,7 @@ try {
     Send-Key 13
     Wait-Title '*Settings saved*'
     $backup = @(Get-ChildItem -LiteralPath $settings -Filter 'settings-rejected-*.json')
-    if ($backup.Count -ne 1 -or (Get-FileHash -LiteralPath $backup[0].FullName).Hash -ne $badDigest) {
+    if ($backup.Count -ne 2 -or @($backup | Where-Object { (Get-FileHash -LiteralPath $_.FullName).Hash -eq $badDigest }).Count -ne 1) {
         throw 'The rejected file was not retained on Apply.'
     }
     Write-Host "PASS: Damaged settings recovered and original bytes retained. Evidence: $($fixture.FullName)"

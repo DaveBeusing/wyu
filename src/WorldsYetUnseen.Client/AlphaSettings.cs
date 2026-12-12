@@ -13,6 +13,9 @@ internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bo
 
 internal sealed class AlphaSettingsStore(string directory)
 {
+    // Limits apply to UTF-8 bytes before JSON materialization, including whitespace.
+    internal const int MaximumFileBytes = 64 * 1024;
+    internal const int MaximumJsonDepth = 16;
     private string PathName => Path.Combine(directory, "settings.json");
 
     internal (AlphaSettings Value, string? Notice) Load()
@@ -20,22 +23,54 @@ internal sealed class AlphaSettingsStore(string directory)
         try
         {
             using var stream = File.OpenRead(PathName);
-            var settings = Read(stream);
-            return settings is { } valid ? (valid, null) : (AlphaSettings.Defaults, "Invalid settings; using defaults");
+            return LoadFrom(stream);
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
         {
             return (AlphaSettings.Defaults, null);
         }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return Unreadable();
+        }
+    }
+
+    // Also accepts non-seekable/short-reading streams: a Length snapshot cannot bound
+    // a file which grows while being read. One extra byte detects the overflow.
+    internal static (AlphaSettings Value, string? Notice) LoadFrom(Stream stream)
+    {
+        try
+        {
+            var bytes = new byte[MaximumFileBytes + 1];
+            int count = 0;
+            while (count < bytes.Length)
+            {
+                int read = stream.Read(bytes.AsSpan(count));
+                if (read == 0) break;
+                count += read;
+            }
+            if (count > MaximumFileBytes)
+                return (AlphaSettings.Defaults, "Settings exceed 64 KiB; using defaults. Original preserved.");
+            // Match stream parsing's UTF-8 BOM support; its bytes still count toward the cap.
+            int start = count >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf ? 3 : 0;
+            using var document = JsonDocument.Parse(bytes.AsMemory(start, count - start),
+                new JsonDocumentOptions { MaxDepth = MaximumJsonDepth });
+            var settings = Read(document.RootElement);
+            return settings is { } valid ? (valid, null) :
+                (AlphaSettings.Defaults, "Invalid or incompatible settings; using defaults. Original preserved.");
+        }
         catch (JsonException)
         {
-            return (AlphaSettings.Defaults, "Invalid settings; using defaults");
+            return (AlphaSettings.Defaults, "Invalid settings; using defaults. Original preserved.");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            return (AlphaSettings.Defaults, "Settings unreadable; using defaults");
+            return Unreadable();
         }
     }
+
+    private static (AlphaSettings Value, string? Notice) Unreadable() =>
+        (AlphaSettings.Defaults, "Settings unreadable; using defaults. Original preserved.");
 
     internal void Publish(AlphaSettings settings)
     {
@@ -58,20 +93,47 @@ internal sealed class AlphaSettingsStore(string directory)
                 stream.Flush(flushToDisk: true);
             }
 
-            if (File.Exists(PathName) && Load().Notice is not null)
-                File.Copy(PathName, Path.Combine(directory, $"settings-rejected-{Guid.NewGuid():N}.json"));
-            File.Move(temporary, PathName, overwrite: true);
+            if (File.Exists(PathName))
+            {
+                // Preserve the actual displaced file atomically, rather than copying a
+                // preflight snapshot which can be huge or change before publication.
+                var rejected = Path.Combine(directory, $"settings-rejected-{Guid.NewGuid():N}.json");
+                File.Replace(temporary, PathName, rejected);
+                DeleteCompatibleBackup(rejected);
+            }
+            else
+            {
+                // A concurrent creator must survive: an unsuccessful save can be retried.
+                File.Move(temporary, PathName);
+            }
         }
         finally
         {
-            File.Delete(temporary);
+            try { File.Delete(temporary); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // Cleanup is optional: preserve the publication result or its original error.
+            }
         }
     }
 
-    private static AlphaSettings? Read(Stream stream)
+    private static void DeleteCompatibleBackup(string path)
     {
-        using var document = JsonDocument.Parse(stream);
-        var root = document.RootElement;
+        try
+        {
+            bool compatible;
+            using (var stream = File.OpenRead(path))
+                compatible = LoadFrom(stream).Notice is null;
+            if (compatible) File.Delete(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Publication succeeded. Retain the displaced original on uncertain I/O.
+        }
+    }
+
+    private static AlphaSettings? Read(JsonElement root)
+    {
         if (root.ValueKind != JsonValueKind.Object || !ReadInt("version", out var version) || version != 1 ||
             !ReadInt("sizeIndex", out var size) || !ReadInt("sensitivity", out var sensitivity) ||
             !root.TryGetProperty("invertVertical", out var invert) ||
