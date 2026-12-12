@@ -93,3 +93,15 @@ lease-accounting regression and status labels. It is
 not a native gameplay, installed, visual-quality or performance qualification.
 Native gameplay validation must additionally exercise camera movement, terrain
 edits, save/reload and safe fallback with the exact packaged engine revision.
+
+The same bounded `WYU_VOLUME_AURORA_ACTUAL` line reports `overlapDetails=available`
+only for an available observation from its existing frame/fence snapshot. It then
+records the exact instance identity, registered model, packed transform, cell and
+camera coordinates, optional precise scene origin, publication/version and radius
+operands using invariant round-trip numbers and fixed-width packed-rotation hex.
+`overlapDetails=unavailable` omits those operands; `sceneOriginAvailable=0` omits
+scene coordinates. Detail refresh follows availability, instance/model index and
+publication/version changes, not every moving-camera operand. Existing reason/
+model changes, the 120-advancing-observation heartbeat and the 32-line lifetime cap
+remain. This is diagnostic evidence, not a collision or admission/publication receipt;
+no HUD or optical guard is changed.
