@@ -154,6 +154,9 @@ internal static class Program
                 return 1;
             }
         }
+        if (args is ["--world-catalogue-proof"])
+            return WorldCatalogueProof.Run();
+
         if (args is ["--action-feedback-contract-proof"])
             return VolumeExploration.VerifyActionFeedbackContract();
 

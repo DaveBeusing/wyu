@@ -1,0 +1,435 @@
+using System.Collections.Immutable;
+using System.Security.Cryptography;
+using Groundwork.Core;
+using Groundwork.Persistence;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static System.Buffers.Binary.BinaryPrimitives;
+
+namespace WorldsYetUnseen.Client;
+
+internal static class WorldCatalogueProof
+{
+    internal static int Run()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wyu-world-catalogue-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        (string Name, Action Run)[] cases =
+        [
+            ("bounded discovery and continuation", () => VerifyPages(root)),
+            ("stable selection and input rejection", VerifySelection),
+            ("caption rejects unconfirmed identity", VerifyCaptions),
+            ("verified actual checkpoint projection", () => VerifyHealthy(root)),
+            ("verified read-only recovery", () => VerifyRecovery(root)),
+            ("retained and unresolved intents", () => VerifyIntents(root)),
+            ("existing lock and observed contention", () => VerifyLocks(root)),
+            ("missing, damaged and incompatible metadata", () => VerifyFailures(root)),
+            ("bounded oversized inputs", () => VerifyOversized(root)),
+            ("namespace separation and failed-open preservation", () => VerifyNamespaces(root)),
+            ("ancestor junction and network root rejection", () => VerifyRootBoundary(root)),
+        ];
+        var failed = 0;
+        foreach (var (name, run) in cases)
+        {
+            try { run(); Console.WriteLine($"PASS: catalogue {name}."); }
+            catch (Exception error) { failed++; Console.Error.WriteLine($"FAIL: catalogue {name}: {error}"); }
+        }
+        Console.WriteLine($"World catalogue: {cases.Length - failed} groups passed, {failed} failed. Read-only fixture retained at {root}");
+        return failed == 0 ? 0 : 1;
+    }
+
+    private static void VerifyPages(string root)
+    {
+        var path = Path.Combine(root, "pages", "v2");
+        Directory.CreateDirectory(path);
+        var expected = new HashSet<Guid>();
+        for (var index = 0; index < 600; index++)
+            File.WriteAllText(Path.Combine(path, $"unrelated-{index:D4}.txt"), "not a world");
+        for (var index = 0; index < 85; index++)
+        {
+            var id = Guid.NewGuid();
+            expected.Add(id);
+            if (index % 3 != 0) File.WriteAllBytes(Path.Combine(path, $"{id:N}.wyu"), []);
+            if (index % 3 != 1) Directory.CreateDirectory(Path.Combine(path, id.ToString("N")));
+        }
+        using var reader = new WorldCatalogueReader(path);
+        var found = new HashSet<Guid>();
+        var pages = 0;
+        WorldCataloguePage page;
+        do
+        {
+            page = reader.ReadNext();
+            Check(page.Status == WorldCatalogueScanStatus.Ready, "valid directory became unavailable");
+            Check(page.ExaminedEntries <= WorldCatalogueReader.MaximumScannedEntriesPerPage &&
+                page.Slots.Length <= WorldCatalogueReader.MaximumWorldsPerPage, "page exceeded its declared work/storage bound");
+            foreach (var id in page.Slots) Check(found.Add(id), "world was duplicated across pages");
+            Check(++pages <= 100, "bounded reader made no progress");
+        } while (page.HasMore);
+        Check(found.SetEquals(expected), "orphan manifests or missing-manifest directories were hidden");
+
+        var retained = expected.First();
+        File.WriteAllBytes(Path.Combine(path, $"{Guid.NewGuid():N}.wyu"), []);
+        var refreshed = reader.Refresh(retained);
+        Check(refreshed.Slots.Contains(retained), "refresh lost an existing selected identity");
+        Check(refreshed.Slots.Length <= WorldCatalogueReader.MaximumWorldsPerPage, "retained identity bypassed page capacity");
+        var removed = Guid.NewGuid();
+        var removedPath = Path.Combine(path, $"{removed:N}.wyu");
+        File.WriteAllBytes(removedPath, []);
+        Check(reader.Refresh(removed).Slots.Contains(removed), "new selection could not be retained");
+        File.Delete(removedPath);
+        Check(!reader.Refresh(removed).Slots.Contains(removed), "removed world remained in a refreshed snapshot");
+        using var missing = new WorldCatalogueReader(Path.Combine(root, "missing-root", "v2"));
+        Check(missing.ReadNext().Status == WorldCatalogueScanStatus.MissingRoot, "missing root was not distinguished");
+        var notDirectory = Path.Combine(root, "not-a-directory");
+        File.WriteAllText(notDirectory, "occupied");
+        using var unavailable = new WorldCatalogueReader(notDirectory);
+        Check(unavailable.ReadNext().Status == WorldCatalogueScanStatus.Unavailable, "unavailable root was labelled empty/missing");
+    }
+
+    private static void VerifySelection()
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var choice = new WorldCatalogueChoice(WorldCatalogueChoiceKind.Existing, first);
+        var selection = new WorldCatalogueSelection(freeTestWorld: true, restricted: false);
+        selection.ApplyPage(new([first, second], false, WorldCatalogueScanStatus.Ready, 2), choice);
+        Check(selection.Selected == choice, "initial stable choice was not selected");
+        var notice = new WorldCatalogueNotice(choice, "This world has damaged metadata.");
+        selection.ApplyPage(new([second, Guid.NewGuid(), first], false, WorldCatalogueScanStatus.Ready, 3), choice);
+        Check(selection.Selected == choice && notice.ForChoice(selection.Selected) is not null,
+            "insertion/reordering changed selected world or notice ownership");
+        Check(notice.ForChoice(new(WorldCatalogueChoiceKind.Existing, second)) is null, "notice moved to a different world");
+        Check(selection.Handle(Keys(InputControl.F5, InputControl.Enter)) == WorldCatalogueAction.Refresh,
+            "refresh allowed a same-frame open");
+        Check(selection.Handle(Keys(InputControl.Down, InputControl.Enter)) == WorldCatalogueAction.None,
+            "navigation allowed a same-frame open");
+        var selected = selection.Selected;
+        var lost = Keys(InputControl.Enter) with { TransitionLoss = true };
+        Check(selection.Handle(lost) == WorldCatalogueAction.None && selection.Selected == selected,
+            "transition-loss input changed the catalogue");
+        var unfocused = Keys(InputControl.Enter) with
+        {
+            Events = [new(InputEventKind.FocusCleared, InputDevice.Keyboard, InputControl.Enter, 3, 0, default, 0),
+                .. Keys(InputControl.Enter).Events]
+        };
+        Check(selection.Handle(unfocused) == WorldCatalogueAction.None && selection.Selected == selected,
+            "focus loss allowed an open/create action");
+        selection.ApplyPage(new([second], false, WorldCatalogueScanStatus.Ready, 1), choice);
+        Check(selection.Selected != choice, "removed world remained selectable");
+        var restricted = new WorldCatalogueSelection(freeTestWorld: true, restricted: true);
+        restricted.ApplyPage(new([first], true, WorldCatalogueScanStatus.Ready, 1));
+        Check(restricted.Choices.All(c => c.Kind is WorldCatalogueChoiceKind.NewDefault or WorldCatalogueChoiceKind.Existing or WorldCatalogueChoiceKind.More),
+            "restricted Aurora/craft choices gained unsupported creation modes");
+        ExpectInvalidPage(new([first, first], false, WorldCatalogueScanStatus.Ready, 2));
+        ExpectInvalidPage(new([Guid.Empty], false, WorldCatalogueScanStatus.Ready, 1));
+        ExpectInvalidPage(new(Enumerable.Range(0, WorldCatalogueReader.MaximumWorldsPerPage + 1).Select(_ => Guid.NewGuid()).ToImmutableArray(),
+            false, WorldCatalogueScanStatus.Ready, 1));
+        ExpectInvalidPage(new([], false, WorldCatalogueScanStatus.Ready, WorldCatalogueReader.MaximumScannedEntriesPerPage + 1));
+
+        static void ExpectInvalidPage(WorldCataloguePage page)
+        {
+            try { new WorldCatalogueSelection(false, false).ApplyPage(page); }
+            catch (ArgumentException) { return; }
+            throw new InvalidOperationException("Malformed catalogue page reached the selection model.");
+        }
+    }
+
+    private static void VerifyCaptions()
+    {
+        var operation = Guid.NewGuid();
+        var incomplete = new WorldCatalogueMetadata(Guid.NewGuid(), null, (VolumeWorldSlot.WorldProfile)255,
+            VolumeSlotStatus.Mismatch, 5, 0, 3, operation, "Unavailable metadata.", DateTimeOffset.UtcNow);
+        var caption = GameHost.CatalogueMetadataCaption(incomplete);
+        Check(caption.Contains("Seed unavailable", StringComparison.Ordinal) && caption.Contains("Profile unavailable", StringComparison.Ordinal) &&
+            caption.Contains("Checkpoint identity: unavailable", StringComparison.Ordinal) && !caption.Contains(operation.ToString("N"), StringComparison.Ordinal),
+            "caption displayed unknown profile or unconfirmed checkpoint identity");
+        foreach (var status in new[] { VolumeSlotStatus.Empty, VolumeSlotStatus.Busy, VolumeSlotStatus.Corrupt, VolumeSlotStatus.Indeterminate })
+            Check(GameHost.CatalogueMetadataCaption(incomplete with { CheckpointStatus = status, Tick = 2 })
+                .Contains("Checkpoint identity: unavailable", StringComparison.Ordinal), "nonconfirming status exposed checkpoint identity");
+        var confirmed = incomplete with { Seed = 42, Profile = VolumeWorldSlot.WorldProfile.Reference, Tick = 2 };
+        Check(GameHost.CatalogueMetadataCaption(confirmed).Contains(operation.ToString("N"), StringComparison.Ordinal),
+            "confirmed checkpoint identity disappeared from its caption");
+    }
+    private static void VerifyHealthy(string root)
+    {
+        var fixture = Create(root, "healthy");
+        var saved = fixture.Write(2);
+        var before = Snapshot(fixture.Root);
+        var metadata = VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id);
+        Check(metadata.CheckpointStatus == VolumeSlotStatus.Mismatch, "comparison did not expose the engine's actual winning checkpoint");
+        Check(metadata.Seed == fixture.Planet.Seed && metadata.Profile == VolumeWorldSlot.WorldProfile.Reference &&
+            metadata.Generation == 2 && metadata.Tick == saved.Tick && metadata.TerrainRevision == saved.TerrainRevision &&
+            metadata.OperationNonce == saved.Operation.Nonce && metadata.Slot == fixture.Id,
+            "metadata projected the comparison value instead of the real committed checkpoint");
+        Check(metadata.Notice.Length <= 384, "fixed metadata notice became unbounded");
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, fixture.Id, out var status))
+            Check(opened?.Checkpoint?.Operation.Nonce == saved.Operation.Nonce && status == VolumeSlotStatus.Loaded,
+                "read-only catalogue open lost its actual checkpoint");
+        Preserved(before, fixture.Root);
+        Check(!File.Exists(Path.Combine(fixture.Directory, "volume.writer")), "inspection created writer ownership");
+        var legacy = Create(root, "legacy", legacy: true);
+        var old = legacy.Write(1);
+        var legacyMetadata = VolumeWorldSlot.ReadCatalogueMetadata(legacy.Root, legacy.Id);
+        Check(legacyMetadata.Generation == 1 && legacyMetadata.OperationNonce == old.Operation.Nonce && legacyMetadata.Seed == 42,
+            "supported legacy manifest lost its actual checkpoint metadata");
+    }
+
+    private static void VerifyRecovery(string root)
+    {
+        var fixture = Create(root, "recovery");
+        fixture.Write(2);
+        var first = VolumeCheckpointCodec.Decode(File.ReadAllBytes(fixture.Member(1)), fixture.Id, fixture.Lineage, fixture.Planet).Checkpoint
+            ?? throw new InvalidOperationException("Recovery fixture had no first committed member.");
+        var bytes = File.ReadAllBytes(fixture.Member(2));
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(fixture.Member(2), bytes);
+        var before = Snapshot(fixture.Root);
+        var metadata = VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id);
+        Check(metadata.CheckpointStatus == VolumeSlotStatus.ReadOnlyRecovery && metadata.Generation == 1 &&
+            metadata.OperationNonce == first.Operation.Nonce, "damaged peer did not expose the verified surviving recovery cut");
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, fixture.Id, out var status))
+            Check(opened?.Checkpoint?.Operation.Nonce == first.Operation.Nonce && status == VolumeSlotStatus.ReadOnlyRecovery,
+                "catalogue open lost the validated recovery checkpoint");
+        Preserved(before, fixture.Root);
+    }
+
+    private static void VerifyIntents(string root)
+    {
+        var fixture = Create(root, "intent");
+        fixture.Write(2);
+        var intent = new byte[129];
+        intent[0] = 2;
+        HashFile(fixture.Member(1)).CopyTo(intent, 1);
+        HashFile(fixture.Member(2)).CopyTo(intent, 65);
+        SHA256.HashData(intent.AsSpan(0, 97)).CopyTo(intent, 97);
+        var path = Path.Combine(fixture.Directory, "volume.intent");
+        File.WriteAllBytes(path, intent);
+        var before = Snapshot(fixture.Root);
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id).Generation == 2, "valid retained publication intent was not recognized");
+        Preserved(before, fixture.Root);
+        Check(File.Exists(path), "read-only inspection cleared the valid retained intent");
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, fixture.Id, out var status))
+            Check(opened?.Checkpoint?.Generation == 2 && status == VolumeSlotStatus.Loaded,
+                "catalogue open did not reuse the actual read-only validated checkpoint");
+        Preserved(before, fixture.Root);
+        intent[^1] ^= 1;
+        File.WriteAllBytes(path, intent);
+        before = Snapshot(fixture.Root);
+        var uncertain = VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id);
+        Check(uncertain.CheckpointStatus == VolumeSlotStatus.Indeterminate && uncertain.Generation is null && uncertain.OperationNonce is null,
+            "unresolved intent published unconfirmed metadata");
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, fixture.Id, out var status))
+            Check(opened is null && status == VolumeSlotStatus.Indeterminate, "unresolved intent was adopted by catalogue open");
+        Preserved(before, fixture.Root);
+    }
+
+    private static void VerifyLocks(string root)
+    {
+        var fixture = Create(root, "locks");
+        fixture.Write(1);
+        var before = Snapshot(fixture.Root);
+        using (File.Open(Path.Combine(fixture.Directory, "volume.lock"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Check(VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id).CheckpointStatus == VolumeSlotStatus.Busy,
+                "actual protocol-lease contention was not reported");
+        Preserved(before, fixture.Root);
+        File.Delete(Path.Combine(fixture.Directory, "volume.lock"));
+        before = Snapshot(fixture.Root);
+        var missing = VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id);
+        Check(missing.CheckpointStatus == VolumeSlotStatus.Indeterminate && missing.Generation is null,
+            "missing read-only lease was treated as confirmed metadata");
+        Preserved(before, fixture.Root);
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, fixture.Id, out var status))
+            Check(opened is null && status == VolumeSlotStatus.Indeterminate, "catalogue open created or bypassed its missing read-only lease");
+        Preserved(before, fixture.Root);
+        Check(!File.Exists(Path.Combine(fixture.Directory, "volume.lock")), "inspection recreated the missing lock");
+
+        var writerFixture = Create(root, "writer");
+        writerFixture.Write(1);
+        File.WriteAllBytes(Path.Combine(writerFixture.Directory, "volume.writer"), []);
+        before = Snapshot(writerFixture.Root);
+        using (var writer = writerFixture.Storage.OpenWriter(out var opened))
+        {
+            Check(writer is not null && opened.Status == VolumeSlotStatus.Loaded, "writer fixture could not claim its independent ownership lease");
+            Check(VolumeWorldSlot.ReadCatalogueMetadata(writerFixture.Root, writerFixture.Id).Generation == 1,
+                "metadata reading incorrectly inferred persistent writer contention from a distinct lease");
+        }
+        Preserved(before, writerFixture.Root);
+    }
+
+    private static void VerifyFailures(string root)
+    {
+        var empty = Create(root, "empty");
+        var before = Snapshot(empty.Root);
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(empty.Root, empty.Id).CheckpointStatus == VolumeSlotStatus.Empty,
+            "empty reserved world did not remain distinguishable");
+        Preserved(before, empty.Root);
+        var damaged = Create(root, "damaged");
+        damaged.Write(1);
+        var bytes = File.ReadAllBytes(damaged.Member(1)); bytes[^1] ^= 1; File.WriteAllBytes(damaged.Member(1), bytes);
+        before = Snapshot(damaged.Root);
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(damaged.Root, damaged.Id).CheckpointStatus == VolumeSlotStatus.Corrupt,
+            "damaged checkpoint was labelled known/empty");
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(damaged.Root, damaged.Id, out var status))
+            Check(opened is null && status == VolumeSlotStatus.Corrupt, "corrupt checkpoint opened through the catalogue");
+        Preserved(before, damaged.Root);
+        bytes[0] ^= 1; File.WriteAllBytes(damaged.Member(1), bytes);
+        before = Snapshot(damaged.Root);
+        var incompatible = VolumeWorldSlot.ReadCatalogueMetadata(damaged.Root, damaged.Id);
+        Check(incompatible.CheckpointStatus == VolumeSlotStatus.Incompatible && incompatible.Generation is null,
+            "incompatible checkpoint exposed a generation");
+        Preserved(before, damaged.Root);
+
+        var missing = Create(root, "missing-manifest");
+        File.Delete(missing.Manifest);
+        before = Snapshot(missing.Root);
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(missing.Root, missing.Id) is { Seed: null, Profile: null, Generation: null },
+            "missing manifest supplied invented metadata");
+        Preserved(before, missing.Root);
+        var orphanRoot = Path.Combine(root, "orphan", "v2"); Directory.CreateDirectory(orphanRoot);
+        var orphanId = Guid.NewGuid(); WriteManifest(orphanRoot, orphanId, Guid.NewGuid(), Guid.NewGuid(), 42, false);
+        before = Snapshot(orphanRoot);
+        using var reader = new WorldCatalogueReader(orphanRoot);
+        Check(reader.ReadNext().Slots.Contains(orphanId), "orphan manifest was hidden");
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(orphanRoot, orphanId).Generation is null, "missing world directory exposed a checkpoint");
+        Preserved(before, orphanRoot);
+    }
+
+    private static void VerifyOversized(string root)
+    {
+        var fixture = Create(root, "oversized-member");
+        using (var file = File.Create(fixture.Member(1))) file.SetLength(VolumeCheckpointCodec.MaximumBytes + 1L);
+        var before = Snapshot(fixture.Root);
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id) is { CheckpointStatus: VolumeSlotStatus.Incompatible, Generation: null },
+            "oversized member bypassed the existing codec bound");
+        Preserved(before, fixture.Root);
+        var manifest = Create(root, "oversized-manifest");
+        using (var file = File.Create(manifest.Manifest)) file.SetLength(4 * 1024 * 1024);
+        before = Snapshot(manifest.Root);
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(manifest.Root, manifest.Id) is { Seed: null, Profile: null, Generation: null },
+            "oversized manifest supplied partial unverified values");
+        Preserved(before, manifest.Root);
+    }
+
+    private static void VerifyNamespaces(string root)
+    {
+        var id = Guid.NewGuid();
+        var normal = Create(root, "normal", 42, id);
+        var test = Create(root, "test", 99, id);
+        var normalCut = normal.Write(1); var testCut = test.Write(1);
+        var normalBefore = Snapshot(normal.Root); var testBefore = Snapshot(test.Root);
+        var normalMetadata = VolumeWorldSlot.ReadCatalogueMetadata(normal.Root, id);
+        var testMetadata = VolumeWorldSlot.ReadCatalogueMetadata(test.Root, id);
+        Check(normalMetadata.Seed == 42 && testMetadata.Seed == 99 &&
+            normalMetadata.OperationNonce == normalCut.Operation.Nonce && testMetadata.OperationNonce == testCut.Operation.Nonce,
+            "same GUID crossed its normal/test-world root boundary");
+        Preserved(normalBefore, normal.Root); Preserved(testBefore, test.Root);
+        var invalid = Create(root, "failed-open");
+        var bytes = File.ReadAllBytes(invalid.Manifest); bytes[48] = byte.MaxValue; File.WriteAllBytes(invalid.Manifest, bytes);
+        var before = Snapshot(invalid.Root);
+        var result = VolumeWorldSlot.ReadCatalogueMetadata(invalid.Root, invalid.Id);
+        Check(result.Seed is null && result.Profile is null && result.Generation is null, "invalid profile was presented as known metadata");
+        using var opened = VolumeWorldSlot.OpenForCatalogue(invalid.Root, invalid.Id, out var status);
+        Check(opened is null && status == VolumeSlotStatus.Incompatible, "unsupported profile opened a world");
+        Preserved(before, invalid.Root);
+    }
+
+    private static void VerifyRootBoundary(string root)
+    {
+        var fixture = Create(root, "junction-target");
+        fixture.Write(1);
+        var before = Snapshot(fixture.Root);
+        var targetParent = Path.GetDirectoryName(fixture.Root)!;
+        var link = Path.Combine(root, "junction-alias");
+        var start = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"),
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        start.Arguments = $"/d /c mklink /J \"{link}\" \"{targetParent}\"";
+        using (var command = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("Could not start junction fixture setup."))
+        {
+            var output = command.StandardOutput.ReadToEnd();
+            var error = command.StandardError.ReadToEnd();
+            command.WaitForExit();
+            Check(command.ExitCode == 0 && (File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0,
+                $"Junction fixture prerequisite failed (exit {command.ExitCode}): {output} {error}");
+        }
+        AssertRejected(Path.Combine(link, "v2"), fixture.Id);
+        // These are rejected lexically. No UNC share lookup is an acceptable prerequisite.
+        AssertRejected(@"\\localhost\unavailable-wyu-catalogue-proof\v2", fixture.Id);
+        AssertRejected(@"\\?\UNC\localhost\unavailable-wyu-catalogue-proof\v2", fixture.Id);
+        Preserved(before, fixture.Root);
+
+        static void AssertRejected(string path, Guid selected)
+        {
+            using var reader = new WorldCatalogueReader(path);
+            var page = reader.ReadNext();
+            Check(page.Status == WorldCatalogueScanStatus.Unavailable && page.Slots.IsEmpty && !page.HasMore,
+                "unsupported root exposed world identities");
+            page = reader.Refresh(selected);
+            Check(page.Status == WorldCatalogueScanStatus.Unavailable && page.Slots.IsEmpty,
+                "refresh retained an identity through an unsupported root");
+            var metadata = VolumeWorldSlot.ReadCatalogueMetadata(path, selected);
+            Check(metadata is { Seed: null, Profile: null, Generation: null, OperationNonce: null },
+                "unsupported root exposed seed/profile/checkpoint identity");
+            using var opened = VolumeWorldSlot.OpenForCatalogue(path, selected, out _);
+            Check(opened is null, "unsupported root opened a world");
+        }
+    }
+    private static Fixture Create(string root, string name, ulong seed = 42, Guid? id = null, bool legacy = false)
+    {
+        var directory = Path.Combine(root, name, "v2"); Directory.CreateDirectory(directory);
+        var slot = id ?? Guid.NewGuid(); var lineage = Guid.NewGuid(); var world = legacy ? slot : Guid.NewGuid();
+        var planet = new ReferencePlanet(world, seed).Descriptor;
+        var storage = VolumeCheckpointSlot.Reserve(directory, slot, lineage, planet, InventoryCheckpoint.Validate);
+        WriteManifest(directory, slot, lineage, world, seed, legacy);
+        return new(directory, slot, lineage, planet, storage);
+    }
+
+    private static void WriteManifest(string root, Guid id, Guid lineage, Guid world, ulong seed, bool legacy)
+    {
+        var bytes = new byte[legacy ? 32 : 49];
+        (legacy ? "WYUVOL01"u8 : "WYUVOL05"u8).CopyTo(bytes);
+        WriteUInt64LittleEndian(bytes.AsSpan(8), seed); lineage.TryWriteBytes(bytes.AsSpan(16));
+        if (!legacy) { world.TryWriteBytes(bytes.AsSpan(32)); bytes[48] = (byte)VolumeWorldSlot.WorldProfile.Reference; }
+        File.WriteAllBytes(Path.Combine(root, $"{id:N}.wyu"), bytes);
+    }
+
+    private sealed record Fixture(string Root, Guid Id, Guid Lineage, PlanetDescriptor Planet, VolumeCheckpointSlot Storage)
+    {
+        internal string Directory => Path.Combine(Root, Id.ToString("N"));
+        internal string Manifest => Path.Combine(Root, $"{Id:N}.wyu");
+        internal string Member(ulong generation) => Path.Combine(Directory, generation % 2 == 1 ? "volume.a" : "volume.b");
+        internal VolumeCheckpoint Write(ulong generation)
+        {
+            VolumeCheckpoint? latest = null;
+            var player = new PlanetWalkState(new(0, Planet.RadiusMeters, 0), new(1, 0, 0), default);
+            Span<byte> game = stackalloc byte[512];
+            for (ulong current = 1; current <= generation; current++)
+            {
+                var length = InventoryCheckpoint.Write(InventoryState.Starter, null, player, 7, 123, game);
+                Check(length > 0, "fixture game payload could not be encoded");
+                latest = new(new(Id, current - 1, Guid.NewGuid()), Lineage, Planet, 100 + current, 7,
+                    new byte[8], game[..length], player: player);
+                Check(InventoryCheckpoint.Validate(latest) == SaveGameValidation.Valid, "fixture checkpoint was not valid game data");
+                File.WriteAllBytes(Member(current), VolumeCheckpointCodec.Encode(latest));
+            }
+            return latest ?? throw new InvalidOperationException("Positive generation required.");
+        }
+    }
+
+    private static string[] Snapshot(string root) => Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
+        .Select(path => (File.GetAttributes(path) & FileAttributes.Directory) != 0
+            ? "D " + Path.GetRelativePath(root, path)
+            : "F " + Path.GetRelativePath(root, path) + " " + new FileInfo(path).Length + " " + Convert.ToHexString(HashFile(path)))
+        .Order(StringComparer.Ordinal).ToArray();
+    private static byte[] HashFile(string path) { using var file = File.OpenRead(path); return SHA256.HashData(file); }
+    private static void Preserved(string[] before, string root) => Check(before.SequenceEqual(Snapshot(root)), "browsing or failed open changed existing files/bytes");
+    private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException("Catalogue proof: " + message); }
+    private static InputSnapshot Keys(params InputControl[] controls) => new(1,
+        controls.Select((control, index) => new InputEvent(InputEventKind.Pressed, InputDevice.Keyboard, control,
+            (ulong)index + 1, 0, default, 0)).ToImmutableArray(), controls.ToImmutableArray(), null, false);
+}

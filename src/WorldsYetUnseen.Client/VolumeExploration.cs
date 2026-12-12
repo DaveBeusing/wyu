@@ -99,7 +99,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             overlay.Menu = $"WYU\n\nNew World\n{profile}\n\nSeed\n{(seed.Length == 0 ? defaultSeed?.ToString(CultureInfo.InvariantCulture) ?? "Random" : seed)}\n\nType up to 20 digits\nEnter to explore\nBackspace to edit\nEsc to exit\n\n{error}";
             await Task.Delay(16, token).ConfigureAwait(false);
-            foreach (var item in window.Capture().Events)
+            var snapshot = window.Capture();
+            if (!WorldCatalogueSelection.AcceptsInput(snapshot))
+                continue;
+            foreach (var item in snapshot.Events)
             {
                 if (item.Kind != InputEventKind.Pressed)
                     continue;
