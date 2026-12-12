@@ -124,6 +124,29 @@ internal static class VolumeAuroraProfile
         return FormatStatus(null, false, options);
     }
 
+    // A detail refresh follows stable provenance/instance identity, not every moving-camera operand.
+    internal static (bool Available, PropInstanceId InstanceId, int ModelIndex, PropPublication Publication, ulong OpticalVersion)
+        OverlapIdentity(in PropOpticalOverlapObservation observation) => observation.Available
+            ? (true, observation.InstanceId, observation.ModelIndex, observation.Publication, observation.OpticalVersion)
+            : default;
+
+    internal static string FormatOverlapObservation(in PropOpticalOverlapObservation observation)
+    {
+        if (!observation.Available) return "overlapDetails=unavailable";
+        var id = observation.InstanceId;
+        var model = observation.Model;
+        var data = observation.InstanceData;
+        var cell = observation.CellOrigin;
+        var camera = observation.Camera;
+        var publication = observation.Publication;
+        var scene = observation.PreciseSceneOrigin is { } origin
+            ? FormattableString.Invariant($"sceneOriginAvailable=1 sceneOriginX={origin.X:R} sceneOriginY={origin.Y:R} sceneOriginZ={origin.Z:R}")
+            : "sceneOriginAvailable=0";
+        // Explicit invariant scalars preserve the observed operands. Generated record formatting loses that contract.
+        return FormattableString.Invariant(
+            $"overlapDetails=available instanceSeed={id.Seed} instanceRecipe={id.Recipe} instanceCellX={id.Cell.X} instanceCellY={id.Cell.Y} instanceCellZ={id.Cell.Z} instanceOrdinal={id.Ordinal} modelIndex={observation.ModelIndex} modelKey={model.Model} modelMaterial={model.Material} modelRadius={model.Radius:R} modelRange={model.Range:R} modelNearEnter={model.NearEnter:R} modelNearExit={model.NearExit:R} packedTranslationX={data.Translation.X:R} packedTranslationY={data.Translation.Y:R} packedTranslationZ={data.Translation.Z:R} packedRotation={data.Rotation:X16} packedScale={data.Scale:R} packedTint={data.Tint:X8} packedCellSlot={data.CellSlot} cellOriginX={cell.X:R} cellOriginY={cell.Y:R} cellOriginZ={cell.Z:R} cameraX={camera.X:R} cameraY={camera.Y:R} cameraZ={camera.Z:R} {scene} publicationWorld={publication.World:N} publicationRendererEpoch={publication.RendererEpoch} publicationTerrainRevision={publication.TerrainRevision} publicationCoverageGeneration={publication.CoverageGeneration} opticalVersion={observation.OpticalVersion} scaledModelRadius={observation.ScaledModelRadius:R} fourRRadius={observation.FourRRadius:R} geometricRadius={observation.GeometricRadius:R} guard={observation.Guard:R} inflatedRadius={observation.InflatedRadius:R} clearanceRadius={observation.ClearanceRadius:R} distance={observation.Distance:R}");
+    }
+
     internal static string FormatStatus(D3D12OpticalStatus? status, bool submitted, VolumeAuroraOptions options,
         string? reason = null)
     {
@@ -151,6 +174,8 @@ internal sealed partial class VolumeExploration
     private D3D12OpticalStatus? _auroraLastLoggedStatus;
     private D3D12VolumeOpticalAdmissionReason? _auroraLastLoggedReason;
     private uint? _auroraLastLoggedOverlapModel;
+    private (bool Available, PropInstanceId InstanceId, int ModelIndex, PropPublication Publication, ulong OpticalVersion)
+        _auroraLastLoggedOverlapIdentity;
 
     // Called once by the ordinary host, before terrain/camera startup. F3 time live
     // and ordinary camera controls can replace these presentation choices afterwards.
@@ -172,6 +197,7 @@ internal sealed partial class VolumeExploration
             _auroraLastLoggedStatus = null;
             _auroraLastLoggedReason = null;
             _auroraLastLoggedOverlapModel = null;
+            _auroraLastLoggedOverlapIdentity = default;
         }
         var status = VolumeAuroraProfile.ReadStatus(renderer, volumeAurora, out var observed);
         if (observed is { } snapshot)
@@ -183,18 +209,22 @@ internal sealed partial class VolumeExploration
                 $" | last observed frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} ({(advancing ? "advancing" : "not advancing")})");
             if (_auroraReasonLogCount < 32 && advancing)
             {
+                var overlap = snapshot.VolumeOpticalOverlapObservation;
+                var overlapIdentity = VolumeAuroraProfile.OverlapIdentity(overlap);
                 _auroraAdvancingDrawsSinceLog++;
                 if (_auroraLastLoggedStatus != snapshot.OpticalStatus ||
                     _auroraLastLoggedReason != snapshot.VolumeOpticalReason ||
-                    _auroraLastLoggedOverlapModel != snapshot.VolumeOpticalOverlapModel || _auroraAdvancingDrawsSinceLog >= 120)
+                    _auroraLastLoggedOverlapModel != snapshot.VolumeOpticalOverlapModel ||
+                    _auroraLastLoggedOverlapIdentity != overlapIdentity || _auroraAdvancingDrawsSinceLog >= 120)
                 {
                     Console.Error.WriteLine(FormattableString.Invariant(
-                        $"WYU_VOLUME_AURORA_ACTUAL frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} presentedSequence={snapshot.PresentedSequence} presentFence={snapshot.PresentFence} submittedFence={snapshot.SubmittedFence} completedFence={snapshot.CompletedFence} status={snapshot.OpticalStatus} reason={snapshot.VolumeOpticalReason} overlapModel={snapshot.VolumeOpticalOverlapModel} drawEpoch=UNAVAILABLE_PUBLIC_API hostEpoch={_published.View.RendererEpoch} hostGeneration={_published.Generation} hostTerrainRevision={_published.TerrainRevision}"));
+                        $"WYU_VOLUME_AURORA_ACTUAL frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} presentedSequence={snapshot.PresentedSequence} presentFence={snapshot.PresentFence} submittedFence={snapshot.SubmittedFence} completedFence={snapshot.CompletedFence} status={snapshot.OpticalStatus} reason={snapshot.VolumeOpticalReason} overlapModel={snapshot.VolumeOpticalOverlapModel} drawEpoch=UNAVAILABLE_PUBLIC_API hostEpoch={_published.View.RendererEpoch} hostGeneration={_published.Generation} hostTerrainRevision={_published.TerrainRevision}") + " " + VolumeAuroraProfile.FormatOverlapObservation(overlap));
                     _auroraReasonLogCount++;
                     _auroraAdvancingDrawsSinceLog = 0;
                     _auroraLastLoggedStatus = snapshot.OpticalStatus;
                     _auroraLastLoggedReason = snapshot.VolumeOpticalReason;
                     _auroraLastLoggedOverlapModel = snapshot.VolumeOpticalOverlapModel;
+                    _auroraLastLoggedOverlapIdentity = overlapIdentity;
                 }
             }
         }

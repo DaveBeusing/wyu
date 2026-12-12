@@ -131,6 +131,7 @@ internal static class VolumeAuroraProof
                 "Actual readonly fallback reason was hidden by generic availability formatting.");
             Require(!VolumeAuroraProfile.FormatStatus(null, false, options, "NearClipCoverageUnavailable").Contains("reason=", StringComparison.Ordinal),
                 "Missing observations invented a concrete fallback reason.");
+            VerifyOverlapFormatting();
             VerifySavedClock(planet.Descriptor, tick, sky, options, applied);
             GameHost.VerifyAuroraStartupAdmission();
             Console.WriteLine("PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile, production 64-brick startup admission/negative controls and 512-brick lease-accounting regression; no native window or GPU created.");
@@ -250,6 +251,91 @@ internal static class VolumeAuroraProof
             File.WriteAllBytes(Path.Combine(root, id.ToString("N"), "volume.a"), bytes);
             return (id, bytes);
         }
+    }
+
+    private static void VerifyOverlapFormatting()
+    {
+        // Fixture-only reflection exercises the real immutable engine record without adding a product factory.
+        var constructor = typeof(PropOpticalOverlapObservation).GetConstructors(
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .Single(candidate => candidate.GetParameters().Length == 16);
+        var id = new PropInstanceId(ulong.MaxValue, uint.MaxValue, new(long.MinValue, 13, long.MaxValue), uint.MaxValue);
+        var model = new PropModel(3, 17, MathF.BitIncrement(4.5f), 150, 12, 16);
+        var data = new PropInstanceData(new(MathF.BitIncrement(.125f), MathF.BitDecrement(-19.25f), float.Epsilon),
+            0xFEDCBA9876543210UL, MathF.BitIncrement(.7f), 0x01020304, 23);
+        var cell = new PropPoint(Math.BitIncrement(123456789.125), -32.25, .03125);
+        var camera = new PropPoint(Math.BitIncrement(17.5), 4126.500000000001, -.0625);
+        var origin = new PropPoint(-123.25, Math.BitIncrement(4096), .125);
+        var publication = new PropPublication(new Guid("38415445-8331-465a-922e-c4407d7a3124"), ulong.MaxValue - 7, 42, 19);
+        object?[] arguments = [id, 1, model, data, cell, camera, origin, publication, 11UL,
+            Math.BitIncrement(3.125), Math.BitIncrement(12.5), Math.BitIncrement(3.126), Math.BitIncrement(.0001),
+            Math.BitIncrement(3.1261), Math.BitIncrement(.25), Math.BitIncrement(2.875)];
+        var observation = Create(arguments);
+        var savedCulture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            var invariant = VolumeAuroraProfile.FormatOverlapObservation(observation);
+            foreach (var culture in new[] { "fr-FR", "de-DE" })
+            {
+                System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+                Require(VolumeAuroraProfile.FormatOverlapObservation(observation) == invariant,
+                    "Overlap diagnostics depend on the machine's numeric culture.");
+            }
+            var fields = invariant.Split(' ').Select(value => value.Split('=', 2))
+                .ToDictionary(value => value[0], value => value[1], StringComparer.Ordinal);
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            Require(fields["overlapDetails"] == "available" && fields["sceneOriginAvailable"] == "1" &&
+                fields["packedRotation"] == "FEDCBA9876543210" && fields["packedTint"] == "01020304" &&
+                ulong.Parse(fields["instanceSeed"], ci) == id.Seed &&
+                long.Parse(fields["instanceCellX"], ci) == id.Cell.X && long.Parse(fields["instanceCellZ"], ci) == id.Cell.Z &&
+                ulong.Parse(fields["publicationRendererEpoch"], ci) == publication.RendererEpoch &&
+                Guid.ParseExact(fields["publicationWorld"], "N") == publication.World,
+                "Overlap identity, packed transform or publication fields were not exact explicit scalars.");
+            foreach (var pair in new[] { ("modelRadius", model.Radius), ("modelRange", model.Range),
+                ("modelNearEnter", model.NearEnter), ("modelNearExit", model.NearExit),
+                ("packedTranslationX", data.Translation.X), ("packedTranslationY", data.Translation.Y),
+                ("packedTranslationZ", data.Translation.Z), ("packedScale", data.Scale) })
+                Require(BitConverter.SingleToUInt32Bits(float.Parse(fields[pair.Item1], ci)) == BitConverter.SingleToUInt32Bits(pair.Item2),
+                    "Overlap float operand lost round-trip precision: " + pair.Item1);
+            foreach (var pair in new[] { ("cellOriginX", cell.X), ("cellOriginY", cell.Y), ("cellOriginZ", cell.Z),
+                ("cameraX", camera.X), ("cameraY", camera.Y), ("cameraZ", camera.Z),
+                ("sceneOriginX", origin.X), ("sceneOriginY", origin.Y), ("sceneOriginZ", origin.Z),
+                ("scaledModelRadius", observation.ScaledModelRadius), ("fourRRadius", observation.FourRRadius),
+                ("geometricRadius", observation.GeometricRadius), ("guard", observation.Guard),
+                ("inflatedRadius", observation.InflatedRadius), ("clearanceRadius", observation.ClearanceRadius),
+                ("distance", observation.Distance) })
+                Require(BitConverter.DoubleToUInt64Bits(double.Parse(fields[pair.Item1], ci)) == BitConverter.DoubleToUInt64Bits(pair.Item2),
+                    "Overlap double operand lost round-trip precision: " + pair.Item1);
+            var moved = (object?[])arguments.Clone();
+            moved[5] = new PropPoint(camera.X + 1, camera.Y, camera.Z);
+            moved[15] = observation.Distance + 1;
+            Require(VolumeAuroraProfile.OverlapIdentity(Create(moved)) == VolumeAuroraProfile.OverlapIdentity(observation),
+                "Camera-only operand changes could consume the bounded diagnostic line count.");
+            foreach (var replacement in new (int Index, object Value)[]
+                { (0, id with { Ordinal = id.Ordinal - 1 }), (1, 2),
+                    (7, publication with { TerrainRevision = publication.TerrainRevision + 1 }), (8, 12UL) })
+            {
+                var changed = (object?[])arguments.Clone();
+                changed[replacement.Index] = replacement.Value;
+                Require(VolumeAuroraProfile.OverlapIdentity(Create(changed)) != VolumeAuroraProfile.OverlapIdentity(observation),
+                    "Changed overlap provenance/instance identity did not refresh the diagnostic.");
+            }
+            var noScene = (object?[])arguments.Clone();
+            noScene[6] = null;
+            noScene[3] = data with { Rotation = 0x12345678UL };
+            var withoutScene = VolumeAuroraProfile.FormatOverlapObservation(Create(noScene));
+            Require(withoutScene.Contains("sceneOriginAvailable=0", StringComparison.Ordinal) &&
+                !withoutScene.Contains("sceneOriginX=", StringComparison.Ordinal) &&
+                withoutScene.Contains("packedRotation=0000000012345678", StringComparison.Ordinal),
+                "Missing scene origin or leading packed-rotation zeroes were fabricated or lost.");
+            Require(VolumeAuroraProfile.FormatOverlapObservation(default) == "overlapDetails=unavailable" &&
+                VolumeAuroraProfile.OverlapIdentity(default) != VolumeAuroraProfile.OverlapIdentity(observation),
+                "Cleared overlap observation retained details or failed to refresh availability.");
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = savedCulture; }
+
+        PropOpticalOverlapObservation Create(object?[] values) =>
+            (PropOpticalOverlapObservation)(constructor.Invoke(values) ?? throw new InvalidOperationException("Missing overlap fixture."));
     }
 
     private static void VerifySavedClock(PlanetDescriptor descriptor, ulong tick, RenderSky sky,
