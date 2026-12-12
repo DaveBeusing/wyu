@@ -19,7 +19,9 @@ internal sealed partial class VolumeExploration
         VolumeBrushIntent? edit = null, int supportCells = 8)
     {
         if (cave is null)
-            return VolumeStreamingSelection.Select(Descriptor, position, East, supportCells: supportCells);
+            return volumeAurora is not null
+                ? VolumeAuroraProfile.Select(Descriptor, position, East, supportCells)
+                : VolumeStreamingSelection.Select(Descriptor, position, East, supportCells: supportCells);
         var up = Unit(position);
         var forward = Unit(Subtract(heading, Scale(up, Dot(heading, up))));
         VolumeEditDependencies? footprint = edit is { } brush &&

@@ -431,8 +431,11 @@ internal sealed partial class VolumeExploration
                 if (!scripted)
                 {
                     if (overlay is not null)
+                    {
                         overlay.Menu = FormattableString.Invariant(
                             $"Flight: {flight.Phase}\nPad altitude {flight.Height:F1} m\nSpeed {Length(flight.State.Velocity):F1} m/s\nEsc aborts flight");
+                        overlay.Performance = AppendAuroraStatus(renderer, null);
+                    }
                     await Task.Delay(16, token).ConfigureAwait(false);
                 }
             }

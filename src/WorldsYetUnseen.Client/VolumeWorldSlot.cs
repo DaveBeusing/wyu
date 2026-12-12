@@ -10,6 +10,8 @@ internal sealed record InventoryImportResult(VolumeWorldSlot? Slot, VolumeSlotSt
 internal sealed class VolumeWorldSlot(string root, Guid id, Guid lineage, Guid terrainWorld, ReferencePlanet? planet,
     CavePlanet? cave, bool orbitDemo = false) : IDisposable
 {
+    internal Func<byte[]>? CaptureLooseBodies { get; set; }
+
     private const int LegacyManifestBytes = 32;
     private const int ManifestBytes = 49;
     private VolumeCheckpointWriter? _writer;
@@ -142,9 +144,10 @@ internal sealed class VolumeWorldSlot(string root, Guid id, Guid lineage, Guid t
                 }
             }
 
+            var looseSection = CaptureLooseBodies?.Invoke() ?? SavedLooseBodySection();
             var admitted = _writer.TryAdmit(cut, 1, (root, buffer) => root.State is CaveInventory state
                 ? InventoryCheckpoint.Write(state.Items, state.Construction, state.Landing, root.Player, root.Terrain.TerrainRevision,
-                    environmentTick, state.Craft, buffer.Span)
+                    environmentTick, state.Craft, looseSection, buffer.Span)
                 : -1);
             if (admitted != VolumeCaptureAdmission.Accepted)
                 return new(admitted switch
@@ -162,6 +165,21 @@ internal sealed class VolumeWorldSlot(string root, Guid id, Guid lineage, Guid t
             if (!transferred)
                 cut.Dispose();
         }
+    }
+
+    private byte[] SavedLooseBodySection()
+    {
+        if (Checkpoint is not { } checkpoint) return [];
+        if (InventoryCheckpoint.Read(checkpoint, out _, out _, out _, out _, out _, out var bodies) != SaveGameValidation.Valid)
+            throw new InvalidDataException("Invalid loose-body checkpoint.");
+        return EncodeLooseBodies(bodies);
+    }
+    private static byte[] EncodeLooseBodies(LooseBodySnapshot[]? bodies)
+    {
+        if (bodies is null) return [];
+        var result = new byte[LooseBodyCheckpoint.HeaderBytes + bodies.Length * LooseBodyCheckpoint.RecordBytes];
+        if (LooseBodyCheckpoint.Write(bodies, result) != result.Length) throw new InvalidDataException("Invalid loose bodies.");
+        return result;
     }
 
     internal VolumeSlotResult Execute(CancellationToken token)
@@ -182,12 +200,12 @@ internal sealed class VolumeWorldSlot(string root, Guid id, Guid lineage, Guid t
                 return new(null, VolumeSlotStatus.Incompatible, "The selected slot has no supported legacy checkpoint to import.");
             if (token.IsCancellationRequested)
                 return new(null, VolumeSlotStatus.Canceled, "The import was canceled.");
-            if (InventoryCheckpoint.Read(source, out var inventory, out var construction, out var landing, out var environmentTick, out var craft) !=
+            if (InventoryCheckpoint.Read(source, out var inventory, out var construction, out var landing, out var environmentTick, out var craft, out var looseBodies) !=
                 SaveGameValidation.Valid || inventory is null || construction is null)
                 return new(null, VolumeSlotStatus.Incompatible, "The original inventory cannot be represented within the new save limits.");
 
             var expected = new byte[VolumeCheckpoint.MaximumGameBytes];
-            var length = InventoryCheckpoint.Write(inventory, construction, landing, source.Player, source.TerrainRevision, environmentTick, craft, expected);
+            var length = InventoryCheckpoint.Write(inventory, construction, landing, source.Player, source.TerrainRevision, environmentTick, craft, EncodeLooseBodies(looseBodies), expected);
             if (length < 0)
                 return new(null, VolumeSlotStatus.InvalidCheckpoint, "The imported game state exceeds its save budget.");
             var profile = OrbitDemo ? WorldProfile.OrbitDemo : Cave is null ? WorldProfile.Reference :
