@@ -15,10 +15,25 @@ with its 32-hex-digit slot name under `%LOCALAPPDATA%/WorldsYetUnseen/WP11/v2`:
 WorldsYetUnseen.Client.exe --volume-aurora --continue 13790000000000000000000000000001 --preview-night --sky-view --preview-activity 1
 ```
 
+For the existing Free Test World tools, opt in explicitly:
+
+```powershell
+WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-night --sky-view --preview-activity 1
+```
+
+This selects the existing test-mode controls, including F3 `spectate on`/`spectate off`,
+and stores worlds separately under `%LOCALAPPDATA%/WorldsYetUnseen/TestWorlds/v2`.
+The selector still admits only current Far Horizon worlds. Combine `--continue`
+with `--free-test-world` only for a slot from that test-world root; the client
+never searches the ordinary root, copies a save or converts it into test mode.
+Omitting `--free-test-world` keeps the ordinary controls and save namespace.
+All actual terrain, actor, opacity, publication and fence checks remain in force;
+test mode does not certify Aurora or make unsupported flight optical profiles available.
+
 These unique options may appear in any order. `--continue` accepts only a nonempty
-GUID in N format, never a path; it opens the ordinary save without conversion or
+GUID in N format, never a path; it opens a save in the selected namespace without conversion or
 creation. Busy, incompatible, recovery-only and non-Far-Horizon/import saves are
-rejected unchanged. Without this option, the ordinary interactive selector stays.
+rejected unchanged. Without this option, the selected interactive world catalogue stays.
 `--preview-night` starts with the existing F3 `time night` presentation preset;
 `time live` can restore live lighting. `--sky-view` starts at the ordinary camera's
 0.8-radian upward pitch without moving geometry. Neither option advances the saved

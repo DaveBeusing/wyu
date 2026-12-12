@@ -399,7 +399,7 @@ internal static class Program
             await GameHost.RunExplorationAsync(seed, warp, diagnostics, stop.Token,
                 settingsDirectory: previewData is not null ? Path.Combine(previewData, "Settings") : null,
                 saveRoot: saveRoot,
-                saveSmoke: saveSmoke || flightSmoke ? args[1] : null, flightSmoke: flightSmoke, freeTestWorld: freeTestWorld || treeMaterialPreview,
+                saveSmoke: saveSmoke || flightSmoke ? args[1] : null, flightSmoke: flightSmoke, freeTestWorld: freeTestWorld || treeMaterialPreview || volumeAurora?.FreeTestWorld == true,
                 constructionContinue: constructionContinue, constructionMotion: constructionMotion, constructionMeasure: constructionMeasure,
                 terrainEditProof: terrainEditProof, twilightPreview: previewData is not null, treeMaterialPreview: treeMaterialPreview,
                 volumeAurora: volumeAurora)

@@ -9,13 +9,13 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>Startup-only visual opt-in. It never advances or replaces the saved world clock.</summary>
 internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? ContinueSlot = null,
-    bool PreviewNight = false, bool SkyView = false)
+    bool PreviewNight = false, bool SkyView = false, bool FreeTestWorld = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
         float? activity = null;
         Guid? slot = null;
-        bool night = false, skyView = false;
+        bool night = false, skyView = false, freeTestWorld = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < args.Length; index++)
         {
@@ -25,6 +25,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
             {
                 case "--preview-night": night = true; break;
                 case "--sky-view": skyView = true; break;
+                case "--free-test-world": freeTestWorld = true; break;
                 case "--preview-activity":
                     if (++index >= args.Length ||
                         !float.TryParse(args[index], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ||
@@ -41,11 +42,19 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
                 default: throw Usage();
             }
         }
-        return new(activity, slot, night, skyView);
+        return new(activity, slot, night, skyView, freeTestWorld);
+    }
+
+    internal string SelectSaveRoot(string ordinaryRoot, string freeTestRoot) => FreeTestWorld ? freeTestRoot : ordinaryRoot;
+
+    internal void RequireHostMode(bool freeTestWorld)
+    {
+        if (freeTestWorld != FreeTestWorld)
+            throw new InvalidOperationException("Aurora world mode must match the explicit --free-test-world option.");
     }
 
     private static ArgumentException Usage() => new(
-        "Usage: WorldsYetUnseen.Client --volume-aurora [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1]");
+        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1]");
 }
 
 internal static class VolumeAuroraProfile
