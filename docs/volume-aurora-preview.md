@@ -77,7 +77,13 @@ The requested focus changes only which complete bricks are prepared: the actual
 player, rendered eye, saved pose and CurrentFrame authority are unchanged.
 The actual player keeps at least 47 lattice cells of window margin, including
 negative coordinates and half-cell ties; the eight-cell support halo is retained.
-Larger restored-landing/flight support halos keep their original midpoint window.
+Saved Aurora landings use a separate twelve-cell support selection: they prefer
+that same nearest-centred brick window only when the existing engine planner
+also covers the actual midpoint and both the saved player and landing-foot
+halos. The returned selection keeps the original midpoint camera. If either
+endpoint does not fit, the original midpoint window remains. This changes no
+saved pose, landing geometry or rendered camera. Generic twelve-cell selection,
+ordinary walking and flight retain their existing behavior.
 This corrects a planning alignment gap, not an optical certificate: current
 source/publication, near clearance, actor and raster-tile checks still decide
 whether any particular view can display Aurora.
@@ -89,7 +95,8 @@ orbital captures remain unsupported/incomplete for the existing oracle.
 The portable contract proof checks option validation, schedule/preview separation,
 saved-clock checkpoint roundtrip, actual compact fine selection, production
 64-brick startup admission with rejection controls, separate 512-brick dynamic
-lease-accounting regression and status labels. It is
+lease-accounting regression, saved-landing midpoint/endpoint halos and unchanged
+generic twelve-/thirty-two-cell selections, and status labels. It is
 not a native gameplay, installed, visual-quality or performance qualification.
 Native gameplay validation must additionally exercise camera movement, terrain
 edits, save/reload and safe fallback with the exact packaged engine revision.

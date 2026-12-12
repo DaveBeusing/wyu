@@ -115,6 +115,7 @@ internal static class VolumeAuroraProof
                 VolumeStreamingCoordinator.RequiredCpuBytes(ordinary, 10 * 1024 * 1024),
                 "Actual fine mesh and brick storage were not precharged.");
             VerifyCenteredFineWindow(planet);
+            VolumeAuroraLandingSelectionProof.Verify(planet);
             Require(VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.Disabled, true, options).Contains("inactive / no optical emission", StringComparison.Ordinal),
                 "Normal inactive Aurora was mislabeled as fallback failure.");
             Require(VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.ReadyRasterSky, true, options).Contains("certified sky tiles", StringComparison.Ordinal) &&
