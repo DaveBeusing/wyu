@@ -740,7 +740,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             token.ThrowIfCancellationRequested();
             if (edit is not null || relocation is not null)
-                return TerrainPublicationOutcome.Rejected;
+                return TerrainPublicationOutcome.WorkRejected;
             throw new InvalidOperationException("Terrain generation did not complete.");
         }
         await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= mask, token,
@@ -760,7 +760,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 if (upload == MeshReplacementSubmissionResult.StaleGeneration)
                     return TerrainPublicationOutcome.Stale;
                 if (upload == MeshReplacementSubmissionResult.InvalidRegion)
-                    return TerrainPublicationOutcome.Rejected;
+                    return TerrainPublicationOutcome.InvalidRegion;
             }
             RequireMesh(upload);
             await WaitAsync(renderer, () => renderer.IsVolumeTerrainReady(work.Generation), token).ConfigureAwait(false);
@@ -795,7 +795,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 Finish(commit);
                 // The renderer can report StaleGeneration for any rejected Core preparation.
                 return preparation == MeshReplacementSubmissionResult.Backpressure
-                    ? TerrainPublicationOutcome.Busy : TerrainPublicationOutcome.Rejected;
+                    ? TerrainPublicationOutcome.Busy : TerrainPublicationOutcome.PublicationRejected;
             }
             throw new InvalidOperationException($"Terrain publication was rejected ({preparation}).");
         }

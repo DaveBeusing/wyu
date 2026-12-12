@@ -20,8 +20,14 @@ internal sealed partial class VolumeExploration
 
     private void Notice(string message)
     {
-        _notice = message;
-        _noticeUntil = Environment.TickCount64 + 4500;
+        var now = Environment.TickCount64;
+        // One active notice slot: repeated holds neither enqueue notifications nor
+        // extend the current message's lifetime. Restore it after a loading overlay.
+        if (!string.Equals(_notice, message, StringComparison.Ordinal) || now >= _noticeUntil)
+        {
+            _notice = message;
+            _noticeUntil = now + 4500;
+        }
         if (overlay is not null)
             overlay.Menu = message;
     }
@@ -92,12 +98,7 @@ internal sealed partial class VolumeExploration
         var target = AimTerrainEdit(terrain, state, operation);
         if (target.Status != TerrainEditAimStatus.Target)
         {
-            Notice(target.Status switch
-            {
-                TerrainEditAimStatus.NoTarget => "Aim at visible terrain 3.5–10 m away.",
-                TerrainEditAimStatus.CoveragePending => "Terrain edit held. Wait for coverage or aim closer, then try again.",
-                _ => "Edit blocked. Terrain retained.",
-            });
+            Notice(TerrainAimNotice(target));
             return true;
         }
         var center = target.Center;
@@ -158,32 +159,52 @@ internal sealed partial class VolumeExploration
         diagnostics?.Write(result == TerrainPublicationOutcome.Presented ? "edit" : "edit-held",
             $"operation={operation} revision={_published.TerrainRevision} outcome={result}");
         var acquired = CaveOre - beforeOre;
-        Notice(result switch
-        {
-            TerrainPublicationOutcome.Presented when acquired > 0 => $"Ore +{acquired} | Inventory {CaveOre}",
-            TerrainPublicationOutcome.Presented => $"Terrain changed (revision {_published.TerrainRevision})",
-            TerrainPublicationOutcome.Busy => "Terrain editing is busy. Wait for terrain work to finish, then try again.",
-            TerrainPublicationOutcome.Stale => "The edit is out of date. Aim again before editing.",
-            _ => "Terrain edit rejected. The terrain was kept.",
-        });
+        Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre));
         return result;
     }
+
+    private static string TerrainAimNotice(TerrainEditAim target) => target.Status switch
+    {
+        TerrainEditAimStatus.NoTarget => "Aim at visible terrain 3.5–10 m away.",
+        TerrainEditAimStatus.CoveragePending => "Terrain edit held. Wait for coverage or aim closer, then try again.",
+        TerrainEditAimStatus.QueryBudgetExceeded => "Terrain target query reached its work limit. Aim at closer terrain.",
+        TerrainEditAimStatus.InvalidQuery => "Terrain target query is invalid. Reopen the world from its last checkpoint.",
+        _ => "Terrain target query was rejected. No edit was requested.",
+    };
+
+    private static string TerrainEditNotice(TerrainPublicationOutcome result, ulong revision, int acquired, int inventory) => result switch
+    {
+        TerrainPublicationOutcome.Presented when acquired > 0 => $"Ore +{acquired} | Inventory {inventory}",
+        TerrainPublicationOutcome.Presented => $"Terrain changed (revision {revision})",
+        TerrainPublicationOutcome.Busy => "Terrain editing is busy. Wait for terrain work to finish, then try again.",
+        TerrainPublicationOutcome.Stale => "The edit is out of date. Aim again before editing.",
+        TerrainPublicationOutcome.Closed => "The terrain session is closed. Return to the menu and reopen this world.",
+        TerrainPublicationOutcome.InvalidRequest => "Terrain edit request is invalid. Aim at nearby terrain before editing.",
+        TerrainPublicationOutcome.WorkRejected => "Terrain work did not complete. No edit was confirmed.\nOpen the session menu before continuing.",
+        TerrainPublicationOutcome.InvalidRegion => "Terrain data could not be staged. No edit was confirmed.\nReopen the world from its last checkpoint.",
+        TerrainPublicationOutcome.PublicationRejected => "Terrain publication was rejected. No edit was confirmed.\nReopen the world from its last checkpoint.",
+        _ => "Terrain edit rejected. The terrain was kept.",
+    };
 
     private TerrainEditAim AimTerrainEdit(VolumeStreamingCoordinator terrain, PlanetWalkState state, VolumeBrushOperation operation)
     {
         var hit = TraceTerrainAim(terrain, state, out var status, out var revision);
         if (status == VolumeQueryStatus.CoverageUnavailable)
-            return new(TerrainEditAimStatus.CoveragePending);
+            return new(TerrainEditAimStatus.CoveragePending, QueryStatus: status);
         if (status == VolumeQueryStatus.Clear)
-            return new(TerrainEditAimStatus.NoTarget);
+            return new(TerrainEditAimStatus.NoTarget, QueryStatus: status);
+        if (status == VolumeQueryStatus.BudgetExceeded)
+            return new(TerrainEditAimStatus.QueryBudgetExceeded, QueryStatus: status);
+        if (status == VolumeQueryStatus.Invalid)
+            return new(TerrainEditAimStatus.InvalidQuery, QueryStatus: status);
         if (hit is not { } first)
-            return new(TerrainEditAimStatus.QueryRejected);
+            return new(TerrainEditAimStatus.QueryRejected, QueryStatus: status);
         if (first.Distance < 3.5)
-            return new(TerrainEditAimStatus.NoTarget);
+            return new(TerrainEditAimStatus.NoTarget, QueryStatus: status);
         var offset = operation == VolumeBrushOperation.Add ? 0.75 : -0.75;
         var center = Descriptor.SampleAt(new PlanetVector(first.Position.X + offset * first.Normal.X,
             first.Position.Y + offset * first.Normal.Y, first.Position.Z + offset * first.Normal.Z)).Vertex;
-        return new(TerrainEditAimStatus.Target, center, first.Material, revision);
+        return new(TerrainEditAimStatus.Target, center, first.Material, revision, status);
     }
 
     private VolumeRayHit? TraceTerrainAim(VolumeStreamingCoordinator terrain, PlanetWalkState state,
@@ -255,10 +276,14 @@ internal sealed partial class VolumeExploration
                 throw new InvalidOperationException("Terrain presented without a committed edit receipt.");
             return outcome;
         }
-        if (terrain.TryReadEdit(edit.Tick, edit.Id, out var settled, out _) && settled == VolumeEditStatus.Stale)
+        if (outcome != TerrainPublicationOutcome.Closed &&
+            terrain.TryReadEdit(edit.Tick, edit.Id, out var settled, out _) && settled == VolumeEditStatus.Stale)
             outcome = TerrainPublicationOutcome.Stale;
         terrain.RejectEdit(edit.Tick, edit.Id);
-        await LoadAsync(terrain, renderer, state.Position, state.Heading, frame, token, recovery: true).ConfigureAwait(false);
+        // Closed authority cannot admit recovery work. Other failures retain the
+        // existing bounded recovery of the previous committed terrain.
+        if (outcome != TerrainPublicationOutcome.Closed)
+            await LoadAsync(terrain, renderer, state.Position, state.Heading, frame, token, recovery: true).ConfigureAwait(false);
         return outcome;
     }
 
@@ -266,6 +291,8 @@ internal sealed partial class VolumeExploration
     {
         VolumeAdmission.Backpressure => TerrainPublicationOutcome.Busy,
         VolumeAdmission.Stale => TerrainPublicationOutcome.Stale,
+        VolumeAdmission.Closed => TerrainPublicationOutcome.Closed,
+        VolumeAdmission.Invalid => TerrainPublicationOutcome.InvalidRequest,
         _ => TerrainPublicationOutcome.Rejected,
     };
 
@@ -344,12 +371,16 @@ internal sealed partial class VolumeExploration
         internal bool CanLeave => Confirmed is not null && !Settling;
     }
 
-    private enum TerrainEditAimStatus { NoTarget, CoveragePending, QueryRejected, Target }
+    private enum TerrainEditAimStatus { NoTarget, CoveragePending, QueryRejected, Target, QueryBudgetExceeded, InvalidQuery }
 
     private readonly record struct TerrainEditAim(TerrainEditAimStatus Status, LatticeCoordinate Center = default,
-        ushort Material = 0, ulong Revision = 0);
+        ushort Material = 0, ulong Revision = 0, VolumeQueryStatus QueryStatus = VolumeQueryStatus.Invalid);
 
-    private enum TerrainPublicationOutcome { Rejected, Presented, Busy, Stale }
+    // Keep existing diagnostic values stable; retain only reasons the owning API proves.
+    private enum TerrainPublicationOutcome
+    {
+        Rejected, Presented, Busy, Stale, Closed, InvalidRequest, WorkRejected, InvalidRegion, PublicationRejected
+    }
 
     private readonly record struct OrePreview(LatticeCoordinate Center, ulong TerrainRevision, ulong InventoryRevision, int Deposits);
 }

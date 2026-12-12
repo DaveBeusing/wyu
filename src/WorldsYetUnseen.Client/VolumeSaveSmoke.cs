@@ -54,9 +54,14 @@ internal static partial class GameHost
 internal sealed partial class VolumeExploration
 {
     internal async Task RunSaveSmokeAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
-        string phase, CancellationToken token)
+        string phase, CancellationToken token, string? fixtureDirectory = null)
     {
         var state = await OpenTerrainAsync(terrain, renderer, token).ConfigureAwait(false);
+        if (phase == "feedback")
+        {
+            await VerifyManualSaveRecoveryFeedbackAsync(terrain, fixtureDirectory, token).ConfigureAwait(false);
+            return;
+        }
         if (phase == "init")
         {
             state = await CommitInitialSmokePoseAsync(terrain, state, token).ConfigureAwait(false);
@@ -79,8 +84,8 @@ internal sealed partial class VolumeExploration
             }
             await LoadAsync(terrain, renderer, state.Position, state.Heading, terrain.View.Frame, token)
                 .ConfigureAwait(false);
-            RequireSmokeSave(await SaveAsync(terrain, token).ConfigureAwait(false), 1);
-            RequireSmokeSave(await SaveAsync(terrain, token).ConfigureAwait(false), 2);
+            RequireSmokeSave(await VerifyManualSaveFeedbackAsync(terrain, 1, token).ConfigureAwait(false), 1);
+            RequireSmokeSave(await VerifyManualSaveFeedbackAsync(terrain, 2, token).ConfigureAwait(false), 2);
             var queued = QueueSaveVerification(measuring: false);
             if (queued != "Save verification queued.")
                 throw new InvalidOperationException($"Could not queue save verification: {queued}");
