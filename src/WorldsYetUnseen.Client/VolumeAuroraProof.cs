@@ -91,6 +91,7 @@ internal static class VolumeAuroraProof
             Require(VolumeStreamingCoordinator.RequiredCpuBytes(selected, VolumeAuroraProfile.MeshBudgetBytes) >
                 VolumeStreamingCoordinator.RequiredCpuBytes(ordinary, 10 * 1024 * 1024),
                 "Actual fine mesh and brick storage were not precharged.");
+            VerifyCenteredFineWindow(planet);
             Require(VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.Disabled, true, options).Contains("inactive / no optical emission", StringComparison.Ordinal),
                 "Normal inactive Aurora was mislabeled as fallback failure.");
             Require(VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.ReadyRasterSky, true, options).Contains("certified sky tiles", StringComparison.Ordinal) &&
@@ -117,6 +118,64 @@ internal static class VolumeAuroraProof
             Console.Error.WriteLine($"Playable Volume Aurora contract failed: {error.Message}");
             return 1;
         }
+    }
+
+    private static void VerifyCenteredFineWindow(ReferencePlanet planet)
+    {
+        // Sanitized planning regression: the old floor-anchored upper face is
+        // below this source's conservative meshing envelope at this phase.
+        // Neither the interval nor the selected box grants optical authority.
+        var position = new PlanetVector(19, 4122, 45);
+        var heading = new PlanetVector(1, 0, 0);
+        var old = VolumeStreamingSelection.Select(planet.Descriptor, position, heading).WithFineMeshes();
+        var centered = VolumeAuroraProfile.Select(planet.Descriptor, position, heading, 8);
+        var maximumUnits = checked(-planet.Field.GetDensityInterval(default, default).Minimum);
+        var negativeCells = Math.BitIncrement(Math.ScaleB((double)checked(maximumUnits + 1), -8));
+        var meshEnvelope = Math.BitIncrement((negativeCells + 8) * planet.Descriptor.CellSizeMeters);
+        Require(Upper(old).Y - 1 < meshEnvelope && Upper(centered).Y - 1 > meshEnvelope,
+            "Nearest-centred window did not correct the source-envelope alignment gap.");
+        Require(VolumeStreamingCoordinator.RequiredCpuBytes(centered, VolumeAuroraProfile.MeshBudgetBytes) ==
+            VolumeStreamingCoordinator.RequiredCpuBytes(old, VolumeAuroraProfile.MeshBudgetBytes),
+            "Recentring changed the complete-window precharge or caller mesh budget.");
+
+        foreach (var phase in new[] { -64.500001, -64.5, -48.500001, -48.5, -16.500001, -16.5,
+                     15.499999, 15.5, 15.500001, 47.5, 79.5 })
+        {
+            var actual = new PlanetVector(phase, -phase, phase / 2);
+            var window = VolumeAuroraProfile.Select(planet.Descriptor, actual, heading, 8);
+            var vertex = planet.Descriptor.SampleAt(actual).Vertex;
+            var low = window.Minimum.Vertex(0, 0, 0);
+            var high = Upper(window);
+            Require(window.Width == 4 && window.MeshCount == 8 && window.Requests.Length == 64 &&
+                window.SupportCells == 8 && window.Requests.ToArray().All(request => request.Stride == 1),
+                "Recentring changed the compact fine geometry or protected support halo.");
+            Require(vertex.X - low.X >= 47 && high.X - vertex.X >= 47 &&
+                vertex.Y - low.Y >= 47 && high.Y - vertex.Y >= 47 &&
+                vertex.Z - low.Z >= 47 && high.Z - vertex.Z >= 47,
+                "Nearest-centred window lost actual-player support at a signed half-cell/brick boundary.");
+            // Restore/flight uses a midpoint of two protected positions with a
+            // larger halo. Its prior exact window must not move at all.
+            foreach (var halo in new[] { 12, 32 })
+            {
+                var previous = VolumeStreamingSelection.Select(planet.Descriptor, actual, heading, supportCells: halo);
+                var retained = VolumeAuroraProfile.Select(planet.Descriptor, actual, heading, halo);
+                Require(retained.Minimum == previous.Minimum && retained.Camera == previous.Camera &&
+                    retained.SupportCells == previous.SupportCells,
+                    "Larger restored-landing/flight support selection changed.");
+            }
+        }
+        foreach (var invalid in new[] { double.NaN, double.NegativeInfinity, double.PositiveInfinity, double.MaxValue })
+        {
+            var rejected = false;
+            try { VolumeAuroraProfile.Select(planet.Descriptor, new(invalid, 0, 0), heading, 8); }
+            catch (ArgumentException) { rejected = true; }
+            Require(rejected, "Invalid/out-of-domain planning coordinates were accepted.");
+        }
+
+        static LatticeCoordinate Upper(VolumeStreamingSelection window) => new LatticeBrick(
+            window.Minimum.X + window.Width - 1, window.Minimum.Y + window.Width - 1,
+            window.Minimum.Z + window.Width - 1).Vertex(PlanetDescriptor.BrickEdge,
+                PlanetDescriptor.BrickEdge, PlanetDescriptor.BrickEdge);
     }
 
     private static void VerifySavedClock(PlanetDescriptor descriptor, ulong tick, RenderSky sky,

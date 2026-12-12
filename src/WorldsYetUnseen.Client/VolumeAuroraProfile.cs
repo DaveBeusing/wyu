@@ -58,9 +58,20 @@ internal static class VolumeAuroraProfile
     internal static readonly Quaternion MagneticToPlanet = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI * 40 / 180);
 
     internal static VolumeStreamingSelection Select(PlanetDescriptor descriptor, PlanetVector position,
-        PlanetVector heading, int supportCells) =>
-        VolumeStreamingSelection.Select(descriptor, position, heading,
+        PlanetVector heading, int supportCells)
+    {
+        ArgumentNullException.ThrowIfNull(descriptor);
+        // The even-width planner anchors its centre at the containing brick's
+        // lower corner. Round the ordinary walking window to the nearest brick
+        // centre instead. This is planning focus only, never the rendered eye.
+        // Larger support halos include saved landing/flight interests; retain
+        // their existing midpoint selection unchanged.
+        var halfBrick = descriptor.CellSizeMeters * (PlanetDescriptor.BrickEdge / 2d);
+        var focus = supportCells == 8 ? new PlanetVector(position.X + halfBrick,
+            position.Y + halfBrick, position.Z + halfBrick) : position;
+        return VolumeStreamingSelection.Select(descriptor, focus, heading,
             width: SelectionWidth, supportCells: supportCells).WithFineMeshes();
+    }
 
     internal static AuroraVisualState Evaluate(ulong seed, ulong tick, double fraction,
         Vector3 eye, VolumeAuroraOptions options)

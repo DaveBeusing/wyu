@@ -56,6 +56,16 @@ The compact profile explicitly prepares 64 fine bricks in a 128-metre window,
 using the existing 32 MiB mesh, native and packing budgets. The canonical fine
 coverage is conservatively inset by one lattice cell. Pixels outside the proven
 finite domain retain Legacy sky; this does not promise whole-view Aurora coverage.
+For ordinary walking support, the game rounds this fixed-size window to the
+nearest brick-grid centre rather than the containing brick's lower corner.
+The requested focus changes only which complete bricks are prepared: the actual
+player, rendered eye, saved pose and CurrentFrame authority are unchanged.
+The actual player keeps at least 47 lattice cells of window margin, including
+negative coordinates and half-cell ties; the eight-cell support halo is retained.
+Larger restored-landing/flight support halos keep their original midpoint window.
+This corrects a planning alignment gap, not an optical certificate: current
+source/publication, near clearance, actor and raster-tile checks still decide
+whether any particular view can display Aurora.
 It does not invent terrain coverage from a depth clear value, nominal planet
 sphere or camera far plane. It has no temporal
 history and does not admit general foreground optical composition. Optical
