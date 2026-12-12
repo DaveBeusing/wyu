@@ -150,6 +150,7 @@ internal sealed partial class VolumeExploration
     private D3D12Renderer? _auroraObservedRenderer;
     private D3D12OpticalStatus? _auroraLastLoggedStatus;
     private D3D12VolumeOpticalAdmissionReason? _auroraLastLoggedReason;
+    private uint? _auroraLastLoggedOverlapModel;
 
     // Called once by the ordinary host, before terrain/camera startup. F3 time live
     // and ordinary camera controls can replace these presentation choices afterwards.
@@ -170,6 +171,7 @@ internal sealed partial class VolumeExploration
             _auroraAdvancingDrawsSinceLog = 0;
             _auroraLastLoggedStatus = null;
             _auroraLastLoggedReason = null;
+            _auroraLastLoggedOverlapModel = null;
         }
         var status = VolumeAuroraProfile.ReadStatus(renderer, volumeAurora, out var observed);
         if (observed is { } snapshot)
@@ -183,14 +185,16 @@ internal sealed partial class VolumeExploration
             {
                 _auroraAdvancingDrawsSinceLog++;
                 if (_auroraLastLoggedStatus != snapshot.OpticalStatus ||
-                    _auroraLastLoggedReason != snapshot.VolumeOpticalReason || _auroraAdvancingDrawsSinceLog >= 120)
+                    _auroraLastLoggedReason != snapshot.VolumeOpticalReason ||
+                    _auroraLastLoggedOverlapModel != snapshot.VolumeOpticalOverlapModel || _auroraAdvancingDrawsSinceLog >= 120)
                 {
                     Console.Error.WriteLine(FormattableString.Invariant(
-                        $"WYU_VOLUME_AURORA_ACTUAL frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} presentedSequence={snapshot.PresentedSequence} presentFence={snapshot.PresentFence} submittedFence={snapshot.SubmittedFence} completedFence={snapshot.CompletedFence} status={snapshot.OpticalStatus} reason={snapshot.VolumeOpticalReason} drawEpoch=UNAVAILABLE_PUBLIC_API hostEpoch={_published.View.RendererEpoch} hostGeneration={_published.Generation} hostTerrainRevision={_published.TerrainRevision}"));
+                        $"WYU_VOLUME_AURORA_ACTUAL frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} presentedSequence={snapshot.PresentedSequence} presentFence={snapshot.PresentFence} submittedFence={snapshot.SubmittedFence} completedFence={snapshot.CompletedFence} status={snapshot.OpticalStatus} reason={snapshot.VolumeOpticalReason} overlapModel={snapshot.VolumeOpticalOverlapModel} drawEpoch=UNAVAILABLE_PUBLIC_API hostEpoch={_published.View.RendererEpoch} hostGeneration={_published.Generation} hostTerrainRevision={_published.TerrainRevision}"));
                     _auroraReasonLogCount++;
                     _auroraAdvancingDrawsSinceLog = 0;
                     _auroraLastLoggedStatus = snapshot.OpticalStatus;
                     _auroraLastLoggedReason = snapshot.VolumeOpticalReason;
+                    _auroraLastLoggedOverlapModel = snapshot.VolumeOpticalOverlapModel;
                 }
             }
         }
