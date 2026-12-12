@@ -132,6 +132,7 @@ internal static class VolumeAuroraProof
             Require(!VolumeAuroraProfile.FormatStatus(null, false, options, "NearClipCoverageUnavailable").Contains("reason=", StringComparison.Ordinal),
                 "Missing observations invented a concrete fallback reason.");
             VerifyOverlapFormatting();
+            VolumeAuroraRasterObservationProof.Verify();
             VerifySavedClock(planet.Descriptor, tick, sky, options, applied);
             GameHost.VerifyAuroraStartupAdmission();
             Console.WriteLine("PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile, production 64-brick startup admission/negative controls and 512-brick lease-accounting regression; no native window or GPU created.");

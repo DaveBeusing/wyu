@@ -57,7 +57,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
         "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1]");
 }
 
-internal static class VolumeAuroraProfile
+internal static partial class VolumeAuroraProfile
 {
     internal const int SelectionWidth = 4;
     internal const long MeshBudgetBytes = 32 * 1024 * 1024;
@@ -174,6 +174,7 @@ internal sealed partial class VolumeExploration
     private D3D12OpticalStatus? _auroraLastLoggedStatus;
     private D3D12VolumeOpticalAdmissionReason? _auroraLastLoggedReason;
     private uint? _auroraLastLoggedOverlapModel;
+    private bool? _auroraLastLoggedRasterAvailable;
     private (bool Available, PropInstanceId InstanceId, int ModelIndex, PropPublication Publication, ulong OpticalVersion)
         _auroraLastLoggedOverlapIdentity;
 
@@ -197,6 +198,7 @@ internal sealed partial class VolumeExploration
             _auroraLastLoggedStatus = null;
             _auroraLastLoggedReason = null;
             _auroraLastLoggedOverlapModel = null;
+            _auroraLastLoggedRasterAvailable = null;
             _auroraLastLoggedOverlapIdentity = default;
         }
         var status = VolumeAuroraProfile.ReadStatus(renderer, volumeAurora, out var observed);
@@ -211,20 +213,24 @@ internal sealed partial class VolumeExploration
             {
                 var overlap = snapshot.VolumeOpticalOverlapObservation;
                 var overlapIdentity = VolumeAuroraProfile.OverlapIdentity(overlap);
+                var rasterAvailable = snapshot.VolumeOpticalRasterObservation.Available;
                 _auroraAdvancingDrawsSinceLog++;
                 if (_auroraLastLoggedStatus != snapshot.OpticalStatus ||
                     _auroraLastLoggedReason != snapshot.VolumeOpticalReason ||
                     _auroraLastLoggedOverlapModel != snapshot.VolumeOpticalOverlapModel ||
-                    _auroraLastLoggedOverlapIdentity != overlapIdentity || _auroraAdvancingDrawsSinceLog >= 120)
+                    _auroraLastLoggedOverlapIdentity != overlapIdentity ||
+                    _auroraLastLoggedRasterAvailable != rasterAvailable || _auroraAdvancingDrawsSinceLog >= 120)
                 {
                     Console.Error.WriteLine(FormattableString.Invariant(
-                        $"WYU_VOLUME_AURORA_ACTUAL frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} presentedSequence={snapshot.PresentedSequence} presentFence={snapshot.PresentFence} submittedFence={snapshot.SubmittedFence} completedFence={snapshot.CompletedFence} status={snapshot.OpticalStatus} reason={snapshot.VolumeOpticalReason} overlapModel={snapshot.VolumeOpticalOverlapModel} drawEpoch=UNAVAILABLE_PUBLIC_API hostEpoch={_published.View.RendererEpoch} hostGeneration={_published.Generation} hostTerrainRevision={_published.TerrainRevision}") + " " + VolumeAuroraProfile.FormatOverlapObservation(overlap));
+                        $"WYU_VOLUME_AURORA_ACTUAL frame={snapshot.FrameSequence} drawFence={snapshot.DrawFence} presentedSequence={snapshot.PresentedSequence} presentFence={snapshot.PresentFence} submittedFence={snapshot.SubmittedFence} completedFence={snapshot.CompletedFence} status={snapshot.OpticalStatus} reason={snapshot.VolumeOpticalReason} overlapModel={snapshot.VolumeOpticalOverlapModel} drawEpoch=UNAVAILABLE_PUBLIC_API hostEpoch={_published.View.RendererEpoch} hostGeneration={_published.Generation} hostTerrainRevision={_published.TerrainRevision}") + " " + VolumeAuroraProfile.FormatOverlapObservation(overlap) + " " +
+                        VolumeAuroraProfile.FormatRasterObservation(snapshot.VolumeOpticalRasterObservation));
                     _auroraReasonLogCount++;
                     _auroraAdvancingDrawsSinceLog = 0;
                     _auroraLastLoggedStatus = snapshot.OpticalStatus;
                     _auroraLastLoggedReason = snapshot.VolumeOpticalReason;
                     _auroraLastLoggedOverlapModel = snapshot.VolumeOpticalOverlapModel;
                     _auroraLastLoggedOverlapIdentity = overlapIdentity;
+                    _auroraLastLoggedRasterAvailable = rasterAvailable;
                 }
             }
         }
