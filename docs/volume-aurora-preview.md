@@ -105,3 +105,35 @@ publication/version changes, not every moving-camera operand. Existing reason/
 model changes, the 120-advancing-observation heartbeat and the 32-line lifetime cap
 remain. This is diagnostic evidence, not a collision or admission/publication receipt;
 no HUD or optical guard is changed.
+
+When the actual engine reports an available NoCertifiedRasterTiles observation,
+the same sampled line also contains rasterDetails=available and 136 explicit
+raster scalar fields. These preserve both eight-counter terminal partitions,
+accepted totals, terrain/prop/final envelopes, first and final vertex/clip operands,
+view/projection/clip-uniform matrices, scene origin, dimensions and normalization,
+rays and screen mapping, effective-eye enclosure, support plane and near/far
+intervals. Numeric values use invariant round-trip formatting; matrices name each
+M11 through M44 component in row-major order. Missing payload is only
+rasterDetails=unavailable, without fabricated zero matrices or counts. World and
+vertex/fine coordinates are canonical metres; ClipUniform maps origin-relative
+positions to clip. Near/far intervals are projection axial distances, while near
+clearance is a radial distance.
+
+Raster availability changes can refresh the existing log sample. Camera/matrix/
+counter-only changes do not force per-frame output; the existing 120-advancing-
+observation heartbeat and 32-event lifetime cap remain. Formatting occurs only
+inside that sampled branch. This extends diagnostics, not the HUD or an optical
+decision, and the fields carry no new publication or admission authority.
+
+For this new schema/revision, offline decoders should bound a complete line at
+256 tokens and 16 KiB UTF-8. At most 32 retained diagnostic lines therefore occupy
+512 KiB, excluding other client output or container metadata. A normal available
+raster line has 136 raster fields, the existing 13 base fields and one unavailable
+overlap marker (plus its log identifier). These limits are for the new decoder;
+historical decoder source, bounds, binaries and evidence remain unchanged.
+
+The existing no-GPU contract proof checks every raster scalar, distinct first/
+final counts and envelopes, all three matrix orders, invariant cultures, exact
+floating-point bits including signed zero and finite extremes, missing detail and
+the complete-line bounds. Its synthetic reflection fixture only constructs data
+for formatting and is not a classifier, valid world or optical-admission proof.
