@@ -16,7 +16,7 @@ internal static class VolumeAuroraProof
             var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), 42);
             var eye = new PlanetVector(16, 4100, 16);
             var options = VolumeAuroraOptions.Parse([]);
-            Require(options.PreviewActivity is null && options.ContinueSlot is null && !options.PreviewNight && !options.SkyView,
+            Require(options.PreviewActivity is null && options.ContinueSlot is null && !options.PreviewNight && !options.SkyView && !options.FreeTestWorld,
                 "Default Aurora launch must retain the ordinary selector and presentation.");
             ulong tick = 28 * AuroraSchedule.TicksPerDay + 27_000;
             const double fraction = .5;
@@ -60,6 +60,28 @@ internal static class VolumeAuroraProof
             Require(shortcuts == reordered && shortcuts.ContinueSlot == Guid.ParseExact(slotId, "N") &&
                 shortcuts.PreviewNight && shortcuts.SkyView && shortcuts.PreviewActivity == .8f,
                 "Unique startup options were not order-independent.");
+            var freeOptions = VolumeAuroraOptions.Parse(["--free-test-world", "--preview-night", "--continue", slotId]);
+            Require(freeOptions.FreeTestWorld && freeOptions.PreviewNight && freeOptions.ContinueSlot == Guid.ParseExact(slotId, "N") &&
+                freeOptions == VolumeAuroraOptions.Parse(["--continue", slotId, "--preview-night", "--free-test-world"]),
+                "Explicit Free Test World options were not retained independently of option order.");
+            options.RequireHostMode(false);
+            freeOptions.RequireHostMode(true);
+            foreach (var mismatch in new[] { (Options: options, Actual: true), (Options: freeOptions, Actual: false) })
+            {
+                var rejected = false;
+                try { mismatch.Options.RequireHostMode(mismatch.Actual); } catch (InvalidOperationException) { rejected = true; }
+                Require(rejected, "Aurora silently changed the requested ordinary/test world mode.");
+            }
+            var rootOverrideRejected = false;
+            try
+            {
+                GameHost.RunExplorationAsync(null, false, null, CancellationToken.None,
+                    saveRoot: Path.Combine(Path.GetTempPath(), "v2"), freeTestWorld: true, volumeAurora: freeOptions)
+                    .GetAwaiter().GetResult();
+            }
+            catch (InvalidOperationException) { rootOverrideRejected = true; }
+            Require(rootOverrideRejected, "Aurora accepted a root override that could reinterpret an ordinary save as test mode.");
+            VerifyWorldRootIsolation(options, freeOptions);
             var nightBackground = VolumeAuroraProfile.SelectBackground(inputSky, ReferenceWeather.InitialTick + 18_000, 0);
             var nightShortcutSky = VolumeAuroraProfile.Apply(nightBackground, 42, tick, fraction, options);
             Require(nightShortcutSky.Celestial == ReferenceNightSky.Create(ReferenceWeather.InitialTick + 18_000, 0) &&
@@ -76,7 +98,8 @@ internal static class VolumeAuroraProof
                 new[] { "--continue", "C:/world" }, new[] { "--continue", " " + slotId },
                 new[] { "--continue", "13790000-0000-0000-0000-000000000001" },
                 new[] { "--continue", slotId, "--continue", slotId }, new[] { "--preview-night", "--preview-night" },
-                new[] { "--sky-view", "--sky-view" }, new[] { "--preview-activity", "0.5", "--preview-activity", "0.8" },
+                new[] { "--sky-view", "--sky-view" }, new[] { "--free-test-world", "--free-test-world" },
+                new[] { "--free-test-world", "1" }, new[] { "--preview-activity", "0.5", "--preview-activity", "0.8" },
                 new[] { "--preview-night", "1" }, new[] { "--unknown" } })
             {
                 bool rejected = false;
@@ -176,6 +199,57 @@ internal static class VolumeAuroraProof
             window.Minimum.X + window.Width - 1, window.Minimum.Y + window.Width - 1,
             window.Minimum.Z + window.Width - 1).Vertex(PlanetDescriptor.BrickEdge,
                 PlanetDescriptor.BrickEdge, PlanetDescriptor.BrickEdge);
+    }
+
+    private static void VerifyWorldRootIsolation(VolumeAuroraOptions ordinary, VolumeAuroraOptions free)
+    {
+        var fixture = Path.Combine(Path.GetTempPath(), "wyu-aurora-roots-" + Guid.NewGuid().ToString("N"));
+        var ordinaryRoot = Path.Combine(fixture, "ordinary", "v2");
+        var freeRoot = Path.Combine(fixture, "test-worlds", "v2");
+        try
+        {
+            var ordinarySlot = CreateCheckpoint(ordinaryRoot);
+            var freeSlot = CreateCheckpoint(freeRoot);
+            Require(ordinary.SelectSaveRoot(ordinaryRoot, freeRoot) == ordinaryRoot &&
+                free.SelectSaveRoot(ordinaryRoot, freeRoot) == freeRoot, "Aurora root selection changed the mode namespace.");
+            foreach (var pair in new[] { (Options: ordinary, Id: ordinarySlot.Id, Bytes: ordinarySlot.Bytes),
+                (Options: free, Id: freeSlot.Id, Bytes: freeSlot.Bytes) })
+            {
+                var selectedRoot = pair.Options.SelectSaveRoot(ordinaryRoot, freeRoot);
+                using var restored = VolumeWorldSlot.Open(selectedRoot, pair.Id, out var status);
+                Require(status == VolumeSlotStatus.Loaded && restored is { Planet: not null, Cave: null, OrbitDemo: false } &&
+                    restored.Checkpoint is { } checkpoint && InventoryCheckpoint.Read(checkpoint, out _, out _, out _, out var tick) == SaveGameValidation.Valid &&
+                    tick == 12345, "Aurora Continue did not restore its compatible Far Horizon checkpoint from the selected root.");
+                var wrongRoot = pair.Options.FreeTestWorld ? ordinaryRoot : freeRoot;
+                using var rejected = VolumeWorldSlot.Open(wrongRoot, pair.Id, out status);
+                Require(rejected is null && status == VolumeSlotStatus.Incompatible &&
+                    !Directory.Exists(Path.Combine(wrongRoot, pair.Id.ToString("N"))) &&
+                    File.ReadAllBytes(Path.Combine(selectedRoot, pair.Id.ToString("N"), "volume.a")).AsSpan().SequenceEqual(pair.Bytes),
+                    "Aurora crossed roots, created a missing slot or modified an original during rejected Continue.");
+            }
+        }
+        finally
+        {
+            // This unique proof-owned fixture has no caller-supplied path or imported entries.
+            if (Directory.Exists(fixture)) Directory.Delete(fixture, recursive: true);
+        }
+
+        static (Guid Id, byte[] Bytes) CreateCheckpoint(string root)
+        {
+            using var slot = VolumeWorldSlot.Create(root, 42, VolumeWorldSlot.WorldProfile.Reference);
+            var id = VolumeWorldSlot.List(root).Single();
+            var manifest = File.ReadAllBytes(Path.Combine(root, $"{id:N}.wyu"));
+            var lineage = new Guid(manifest.AsSpan(16, 16));
+            var player = new PlanetWalkState(new(16, 4096, 16), new(1, 0, 0), default);
+            var game = new byte[VolumeCheckpoint.MaximumGameBytes];
+            var length = InventoryCheckpoint.Write(InventoryState.Starter, ConstructionState.Empty, null, player, 7, 12345, game);
+            Require(length > 0, "Root-isolation checkpoint fixture did not encode its game state.");
+            var checkpoint = new VolumeCheckpoint(new(id, 0, Guid.NewGuid()), lineage, slot.Planet!.Descriptor,
+                10, 7, new byte[8], game.AsSpan(0, length), player: player);
+            var bytes = VolumeCheckpointCodec.Encode(checkpoint);
+            File.WriteAllBytes(Path.Combine(root, id.ToString("N"), "volume.a"), bytes);
+            return (id, bytes);
+        }
     }
 
     private static void VerifySavedClock(PlanetDescriptor descriptor, ulong tick, RenderSky sky,

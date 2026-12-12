@@ -23,8 +23,12 @@ internal static partial class GameHost
             !freeTestWorld || !twilightPreview || saveRoot is null || !TreeUvMaterials.Enabled))
             throw new InvalidOperationException("Tree preview requires its isolated interactive Orbit profile and complete material selection.");
         if (volumeAurora is not null && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
-            treeMaterialPreview || modularCraft || twilightPreview || freeTestWorld))
-            throw new InvalidOperationException("Playable Aurora requires the ordinary interactive Far Horizon world selector.");
+            treeMaterialPreview || modularCraft || twilightPreview || saveRoot is not null || constructionContinue ||
+            constructionMotion || constructionMeasure || terrainEditProof != TerrainEditFeedbackMode.None))
+            throw new InvalidOperationException("Playable Aurora requires its interactive Far Horizon world selector.");
+        volumeAurora?.RequireHostMode(freeTestWorld);
+        var interactiveRoot = saveRoot ?? (volumeAurora?.SelectSaveRoot(DefaultVolumeRoot(), Path.Combine(FreeTestWorldRoot(), "v2"))
+            ?? (freeTestWorld ? Path.Combine(FreeTestWorldRoot(), "v2") : DefaultVolumeRoot()));
         var terrainEditFeedback = terrainEditProof != TerrainEditFeedbackMode.None;
         var clock = TimeProvider.System;
         var timeout = TimeSpan.FromSeconds(10);
@@ -113,7 +117,7 @@ internal static partial class GameHost
             {
                 var opened = await Task.Run(() =>
                 {
-                    var existing = VolumeWorldSlot.Open(DefaultVolumeRoot(), continueSlot, out var status);
+                    var existing = VolumeWorldSlot.Open(interactiveRoot, continueSlot, out var status);
                     return (Slot: existing, Status: status);
                 }, token).ConfigureAwait(false);
                 slot = opened.Slot;
@@ -121,7 +125,7 @@ internal static partial class GameHost
                     throw new InvalidDataException($"The requested Aurora world could not continue ({opened.Status}). Its files were kept.");
             }
             else if (!scripted)
-                slot = await ChooseVolumeSlotAsync(window, overlay!, saveRoot ?? (freeTestWorld ? Path.Combine(FreeTestWorldRoot(), "v2") : DefaultVolumeRoot()),
+                slot = await ChooseVolumeSlotAsync(window, overlay!, interactiveRoot,
                     token, freeTestWorld, modularCraft, referenceAurora: volumeAurora is not null).ConfigureAwait(false);
             else if (caveSmoke is not null)
                 slot = await OpenCaveSmokeSlotAsync(saveRoot!, caveSmoke, token).ConfigureAwait(false);
