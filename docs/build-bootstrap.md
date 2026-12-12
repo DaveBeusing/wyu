@@ -3,10 +3,23 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.48992527714.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.49001946238.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses the original successful master producer
+[49001946238, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49001946238),
+source `81839c7d30d032599d7d60f81906500501131d60`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49001946238.1-immutable-complete)
+was published on 12 December 2026 as release 479677541. All fourteen original
+assets were independently byte-checked through the draft and published round trips;
+the lightweight tag resolves to the exact source. The release is an immutable
+prerelease, not Latest. Manifest SHA-256:
+`8ED74FE9FC137BBF724B3858D960F6F9FED231CE29B6E391124380D89A6F4E17`;
+archive record: `FE358A73F46BB324120B6D34AF1F787DB43AA24771E2F960D77FDC879330500C`.
+The authenticated original artifact ZIP has SHA-256
+`E68A0A12EE774EFDE4B425643CDD6E3DCC1AD2A8C2CE92239660F0ED5D4C7622`.
+
+The preceding full-overlap diagnostic pin used the original successful master producer
 [48992527714, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/48992527714),
 source `d2a2768d928d733a51d249b7abfa3a446f1c39aa`. Its complete
 [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.48992527714.1-immutable-complete)
@@ -30,16 +43,25 @@ a framework-dependent source smoke must record its actual runtime separately.
 
 The package also includes the private reference-equality cold-start correction from Groundwork #304. See the [successor recovery checkpoint](qualification/successor-recovery-481686-2026-12-10.md) for exact live-C and diagnostic evidence.
 
-It also includes fixed-reference Aurora from #305, prop alpha masks from #306 and authenticated bounded Volume-NoHit raster composition from #307/#308. WYU exposes the new capability through the explicit [playable Volume Aurora preview](volume-aurora-preview.md); the separate [fixed-reference preview](aurora-reference-preview.md) and Tree Cutout Preview remain available. General foreground/unbounded optical composition is not qualified. Actual optical orbital captures remain unsupported/incomplete. The additional revision-bound FP32 Oracle certificate still admits only c037e10/4580b3d; the new d2a2768 package is not implicitly admitted. Earlier capture/installer evidence retains its original source identity.
+It also includes fixed-reference Aurora from #305, prop alpha masks from #306 and authenticated bounded Volume-NoHit raster composition from #307/#308. WYU exposes the new capability through the explicit [playable Volume Aurora preview](volume-aurora-preview.md); the separate [fixed-reference preview](aurora-reference-preview.md) and Tree Cutout Preview remain available. General foreground/unbounded optical composition is not qualified. Actual optical orbital captures remain unsupported/incomplete. The additional revision-bound FP32 Oracle certificate still admits only c037e10/4580b3d; the new 81839c7 package is not implicitly admitted. Earlier capture/installer evidence retains its original source identity.
 
-This is an unqualified diagnostic successor. Current consumer build, capture replay,
+This is an unqualified preview successor. Current consumer build, capture replay,
 native smoke and installer results are recorded with the delivered PR and exact
 commit; none is inferred from the producer alone. Reuse accepted B availability
 from WYU #141 and prior installer lifecycle evidence at their original identities.
 Historical R09 failures, complete installed C/CPU/GPU/display qualification and
 Groundwork #226/#214 activation remain open. No default changes.
 
-This successor adds the read-only exact finite actor-overlap observation from
+This successor includes certified registered prop-bounds separation from
+Groundwork #326. Both immutable registered LOD meshes supply the bounds; a strict
+separation proof can supplement the existing precise-sphere overlap while the
+opacity, compiled-profile, publication/version, fence and final-clearance guards
+remain mandatory. Optional work is capped at 64 certificates per prop query;
+missing, uncertain or exhausted proof retains refusal. This is neither a physical
+collision classification nor complete-frame admission. Engine CPU/WARP/NVIDIA
+evidence does not establish a playable WYU route or transfer earlier qualification.
+
+The package retains the read-only exact finite actor-overlap observation from
 Groundwork #324. The existing bounded `WYU_VOLUME_AURORA_ACTUAL` line supplements
 `overlapModel` with explicitly available instance, packed-transform, coordinate,
 publication/version and radius operands from the same observed frame/fence
@@ -181,13 +203,13 @@ gate from the WYU repository root.
 ```powershell
 $archive = Join-Path ([IO.Path]::GetTempPath()) ('wyu-archive-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $archive | Out-Null
-gh release download archive-groundwork-0.1.0-dev.48992527714.1-immutable-complete `
+gh release download archive-groundwork-0.1.0-dev.49001946238.1-immutable-complete `
   --repo DaveBeusing/Groundwork --dir $archive
 if ($LASTEXITCODE -ne 0) { throw 'Groundwork archive download failed.' }
 ./scripts/Test-VerifiedGroundworkConsumer.ps1 -ArtifactDirectory $archive `
-  -ExpectedManifestSha256 67A1C0C70296078DC27EAD49BAD40A6A45C005FE79DAC79CB0B9EBA98BE8B15F `
-  -ExpectedSourceCommit d2a2768d928d733a51d249b7abfa3a446f1c39aa `
-  -ExpectedVersion 0.1.0-dev.48992527714.1
+  -ExpectedManifestSha256 8ED74FE9FC137BBF724B3858D960F6F9FED231CE29B6E391124380D89A6F4E17 `
+  -ExpectedSourceCommit 81839c7d30d032599d7d60f81906500501131d60 `
+  -ExpectedVersion 0.1.0-dev.49001946238.1
 ```
 
 The gate checks package provenance, stages a temporary external NuGet feed,
