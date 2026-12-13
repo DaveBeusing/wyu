@@ -5,6 +5,31 @@ selector. Select **New World** again to reserve a separate world with a seed,
 or select **Continue** to open a committed world. The planet slots live in
 `%LOCALAPPDATA%/WorldsYetUnseen/WP11/v2`.
 
+## Choosing a world
+
+Existing entries show their seed, world profile, stable world identity and the
+last validated checkpoint identity. Recovery checkpoints are explicitly marked
+read-only. Missing, incompatible or unreadable information stays unavailable;
+browsing does not repair saves or create a writer. Opening performs a fresh
+check, so a successful metadata observation does not promise that saving is
+currently available.
+
+Use **Up/Down** to select, **Enter** to open and **Esc** to leave the selector.
+**F5** refreshes while retaining the selected world identity when it still
+exists. **More worlds** continues the bounded scan. Each page contains at most
+32 worlds and examines at most 256 filesystem entries. A sparse segment may
+therefore be empty while more entries remain. Missing-manifest directories and
+orphaned manifests stay visible so an unavailable world is not silently hidden.
+
+The list also refreshes after a failed open or returning from seed/import
+confirmation. Normal and Free Test World catalogues keep their separate roots;
+this does not add rename, delete or import actions or change session exits.
+Checkpoint information is inspected only for the selected entry, with at most
+one outstanding read and no queued work for every row. Stale completions never
+replace another world's metadata or notice.
+
+## Editing and saving
+
 - Aim at terrain 3.5–10 m away. Press **E** to remove or **Q** to add a small
   3D brush. Press **1** for basalt or **2** for ochre stone.
 - **F5** saves. **F10** saves and leaves only after confirming the current save.
@@ -79,3 +104,12 @@ native test window, add `-Native -OutputDirectory <fresh-directory>` to exercise
 real WARP edit receipts, Busy recovery, denied NTFS publication, pending-write
 settlement and a later explicit save. The runner retains all attempts and logs;
 these are functional proofs, not performance or installed qualification.
+The headless `--world-catalogue-proof` checks bounded discovery, stable
+selection/refresh, focus and same-frame input protection, actual read-only
+checkpoint observations and byte preservation. Metadata uses the owning
+persistence verifier rather than duplicating recovery classification. Its
+selected-entry reads remain capped by the engine's 2,163,027-byte member limit;
+two members plus reservation/intent consume at most 4,326,522 bytes, separately
+from the at-most-50-byte WYU manifest. Full bounded checkpoint validation can
+materialize overlay/game backing transiently; only projected metadata is kept.
+These are source-derived data bounds, not a measured whole-process peak.

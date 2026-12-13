@@ -7,7 +7,7 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed record InventoryImportResult(VolumeWorldSlot? Slot, VolumeSlotStatus Status, string? Reason = null);
 
-internal sealed class VolumeWorldSlot(string root, Guid id, Guid lineage, Guid terrainWorld, ReferencePlanet? planet,
+internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage, Guid terrainWorld, ReferencePlanet? planet,
     CavePlanet? cave, bool orbitDemo = false) : IDisposable
 {
     internal Func<byte[]>? CaptureLooseBodies { get; set; }

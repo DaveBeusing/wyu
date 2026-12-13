@@ -1,0 +1,282 @@
+using Groundwork.Core;
+using Groundwork.Persistence;
+using Groundwork.Platform.Windows;
+using WorldsYetUnseen.Gameplay;
+
+namespace WorldsYetUnseen.Client;
+
+internal static partial class GameHost
+{
+    private static async Task<VolumeWorldSlot?> ChooseVolumeSlotAsync(WindowsHostModule window, AlphaOverlay overlay,
+        string root, CancellationToken token, bool freeTestWorld = false, bool craftPilot = false, bool referenceAurora = false)
+    {
+        using var reader = new WorldCatalogueReader(root);
+        var page = await Task.Run(() => reader.Refresh()).ConfigureAwait(false);
+        var selection = new WorldCatalogueSelection(freeTestWorld, craftPilot || referenceAurora);
+        selection.ApplyPage(page);
+        var defaultProfile = craftPilot || referenceAurora ? VolumeWorldSlot.WorldProfile.Reference : VolumeWorldSlot.DefaultProfile;
+        var menuTitle = referenceAurora ? "Aurora | Far Horizon worlds" : craftPilot ? "Modular craft worlds" :
+            freeTestWorld ? "Free Test World" : "Planet worlds";
+        ulong? replacementSeed = null;
+        WorldCatalogueNotice? notice = null;
+        string? refreshNotice = null;
+        WorldCatalogueMetadata? metadata = null;
+        Task<WorldCatalogueMetadata>? inspection = null;
+        Guid inspectionWorld = default;
+        var epoch = 0;
+        var inspectionEpoch = 0;
+        try
+        {
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                if (inspection is { IsCompleted: true })
+                    await DrainInspectionAsync().ConfigureAwait(false);
+                var choice = selection.Selected;
+                if (choice.Kind == WorldCatalogueChoiceKind.Existing && metadata is null && inspection is null)
+                {
+                    inspectionWorld = choice.World;
+                    inspectionEpoch = epoch;
+                    var requestedWorld = choice.World;
+                    inspection = Task.Run(() => VolumeWorldSlot.ReadCatalogueMetadata(root, requestedWorld));
+                }
+                var label = CatalogueChoiceLabel(choice, page, defaultProfile, freeTestWorld, referenceAurora);
+                var details = choice.Kind == WorldCatalogueChoiceKind.Existing
+                    ? CatalogueMetadataCaption(metadata) : null;
+                var status = notice?.ForChoice(choice) ?? refreshNotice ?? CataloguePageNotice(page);
+                var guidance = !craftPilot && !referenceAurora && choice.Kind == WorldCatalogueChoiceKind.NewDefault
+                    ? "Up for Far Horizon\n" : "";
+                overlay.Menu = $"WYU · {menuTitle}\n> {label}" +
+                    (details is null ? "" : $"\n{details}") +
+                    (status is null ? "" : $"\n\n{status}") +
+                    $"\n\n{guidance}Up / Down to choose · Enter to open\nF5 refreshes this list · Esc exits";
+                await Task.Delay(16, token).ConfigureAwait(false);
+                var prior = selection.Selected;
+                var action = selection.Handle(window.Capture());
+                if (selection.Selected != prior)
+                {
+                    notice = null;
+                    SelectionChanged();
+                    refreshNotice = null;
+                }
+                if (action == WorldCatalogueAction.Exit)
+                    return null;
+                if (action == WorldCatalogueAction.Refresh)
+                {
+                    // A fresh user check supersedes the previous open attempt result.
+                    notice = null;
+                    await RefreshAsync(selection.Selected).ConfigureAwait(false);
+                    continue;
+                }
+                if (action == WorldCatalogueAction.NextPage)
+                {
+                    await DrainInspectionAsync().ConfigureAwait(false);
+                    page = await Task.Run(reader.ReadNext).ConfigureAwait(false);
+                    WorldCatalogueChoice next = page.Slots.IsEmpty
+                        ? new(page.HasMore ? WorldCatalogueChoiceKind.More : WorldCatalogueChoiceKind.NewDefault)
+                        : new(WorldCatalogueChoiceKind.Existing, page.Slots[0]);
+                    selection.ApplyPage(page, next);
+                    notice = null;
+                    SelectionChanged();
+                    refreshNotice = null;
+                    continue;
+                }
+                if (action != WorldCatalogueAction.Open)
+                    continue;
+
+                choice = selection.Selected;
+                // No metadata read retains a protocol lease while an explicit open/create is admitted.
+                await DrainInspectionAsync().ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                if (choice.Kind is WorldCatalogueChoiceKind.Orbit or WorldCatalogueChoiceKind.Connected or WorldCatalogueChoiceKind.Cave)
+                {
+                    var profile = choice.Kind switch
+                    {
+                        WorldCatalogueChoiceKind.Orbit => VolumeWorldSlot.WorldProfile.OrbitDemo,
+                        WorldCatalogueChoiceKind.Connected => VolumeWorldSlot.WorldProfile.Connected,
+                        _ => VolumeWorldSlot.WorldProfile.Cave,
+                    };
+                    var seed = profile == VolumeWorldSlot.WorldProfile.OrbitDemo ? OrbitDemoPreset.Seed : CavePlanet.Seed;
+                    return await Task.Run(() => VolumeWorldSlot.Create(root, seed, profile)).ConfigureAwait(false);
+                }
+                if (choice.Kind is WorldCatalogueChoiceKind.NewDefault or WorldCatalogueChoiceKind.Reference)
+                {
+                    var profile = choice.Kind == WorldCatalogueChoiceKind.NewDefault ? defaultProfile : VolumeWorldSlot.WorldProfile.Reference;
+                    ulong? seed = profile == VolumeWorldSlot.WorldProfile.Cave ? CavePlanet.Seed :
+                        await VolumeExploration.ChooseSeedAsync(window, overlay, token, VolumeWorldSlot.ProfileName(profile),
+                            freeTestWorld ? replacementSeed ?? CavePlanet.Seed : null).ConfigureAwait(false);
+                    if (seed is { } value)
+                        return await Task.Run(() => VolumeWorldSlot.Create(root, value, profile)).ConfigureAwait(false);
+                    await RefreshAsync(choice).ConfigureAwait(false);
+                    continue;
+                }
+                if (choice.Kind != WorldCatalogueChoiceKind.Existing)
+                    continue;
+
+                var opened = await Task.Run(() =>
+                {
+                    var loaded = VolumeWorldSlot.OpenForCatalogue(root, choice.World, out var result);
+                    return (Slot: loaded, Status: result);
+                }).ConfigureAwait(false);
+                if (opened.Slot is { } slot)
+                {
+                    if (referenceAurora && (slot.Cave is not null || slot.OrbitDemo || slot.NeedsInventoryImport))
+                    {
+                        SetNotice(choice, "Aurora supports current Far Horizon saves only. Cave/connected/Orbit and import saves are unchanged.");
+                        slot.Dispose();
+                        await RefreshAsync(choice).ConfigureAwait(false);
+                        continue;
+                    }
+                    if (craftPilot && slot.Cave is not null)
+                    {
+                        SetNotice(choice, "The craft pilot supports Far Horizon worlds. Choose New Test World; this slot was kept.");
+                        slot.Dispose();
+                        await RefreshAsync(choice).ConfigureAwait(false);
+                        continue;
+                    }
+                    if (!slot.NeedsInventoryImport)
+                        return slot;
+                    if (slot.InventoryImportError is { } importError)
+                    {
+                        SetNotice(choice, $"{importError}\nThe original slot was kept.");
+                        slot.Dispose();
+                        await RefreshAsync(choice).ConfigureAwait(false);
+                        continue;
+                    }
+                    overlay.Menu = "Import saved world\n\nImport the validated state into a new slot. The original slot will be kept.\n\nEnter to import\nEsc to go back";
+                    var accepted = false;
+                    try
+                    {
+                        while (true)
+                        {
+                            await Task.Delay(16, token).ConfigureAwait(false);
+                            var confirmation = window.Capture();
+                            if (!WorldCatalogueSelection.AcceptsInput(confirmation))
+                                continue;
+                            if (WorldCatalogueSelection.Pressed(confirmation, InputControl.Escape))
+                                break;
+                            if (WorldCatalogueSelection.Pressed(confirmation, InputControl.Enter))
+                            {
+                                accepted = true;
+                                return slot;
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        if (!accepted)
+                            slot.Dispose();
+                    }
+                    await RefreshAsync(choice).ConfigureAwait(false);
+                    continue;
+                }
+                replacementSeed = null;
+                if (freeTestWorld && opened.Status == VolumeSlotStatus.Incompatible)
+                {
+                    // A failed open must not bypass catalogue path/manifest validation
+                    // through the legacy permissive seed-recovery helper.
+                    var inspected = await Task.Run(() => VolumeWorldSlot.ReadCatalogueMetadata(root, choice.World)).ConfigureAwait(false);
+                    replacementSeed = inspected.Seed;
+                }
+                var failure = opened.Status switch
+                {
+                    VolumeSlotStatus.Incompatible => "This world has incompatible or missing metadata. Its files were kept.",
+                    VolumeSlotStatus.Corrupt => "This world has damaged checkpoint data. Its files were kept.",
+                    VolumeSlotStatus.Empty => "This world has no committed checkpoint yet.",
+                    VolumeSlotStatus.Busy or VolumeSlotStatus.Indeterminate => "This world could not be opened while busy or recovering. Try again.",
+                    _ => "This world could not be opened. Check storage access, then try again.",
+                };
+                SetNotice(choice, failure + (replacementSeed is { } originalSeed
+                    ? $"\nChoose New Test World for a separate slot with seed {originalSeed}."
+                    : "\nChoose a new world for a separate slot."));
+                await RefreshAsync(choice).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            // Inspections are bounded, capacity one, and own no world mutation authority.
+            // Drain the one actual read so its handles cannot outlive this selector.
+            if (inspection is { } pending)
+                await pending.ConfigureAwait(false);
+        }
+
+        void SelectionChanged()
+        {
+            epoch++;
+            metadata = null;
+        }
+
+        void SetNotice(WorldCatalogueChoice identity, string message)
+        {
+            notice = new(identity, message);
+        }
+
+        async Task DrainInspectionAsync()
+        {
+            if (inspection is not { } pending)
+                return;
+            var requestedWorld = inspectionWorld;
+            var requestedEpoch = inspectionEpoch;
+            inspection = null;
+            var observed = await pending.ConfigureAwait(false);
+            if (requestedEpoch == epoch && selection.Selected is { Kind: WorldCatalogueChoiceKind.Existing } current &&
+                current.World == requestedWorld && observed.Slot == requestedWorld)
+                metadata = observed;
+        }
+
+        async Task RefreshAsync(WorldCatalogueChoice retain)
+        {
+            await DrainInspectionAsync().ConfigureAwait(false);
+            page = await Task.Run(() => reader.Refresh(retain.Kind == WorldCatalogueChoiceKind.Existing ? retain.World : null))
+                .ConfigureAwait(false);
+            selection.ApplyPage(page, retain);
+            SelectionChanged();
+            refreshNotice = retain.Kind == WorldCatalogueChoiceKind.Existing && selection.Selected != retain
+                ? "The previously selected world is no longer listed. F5 checks again; its remaining files were kept." : null;
+        }
+    }
+
+    private static string CatalogueChoiceLabel(WorldCatalogueChoice choice, WorldCataloguePage page,
+        VolumeWorldSlot.WorldProfile defaultProfile, bool freeTestWorld, bool referenceAurora) => choice.Kind switch
+    {
+        WorldCatalogueChoiceKind.NewDefault => referenceAurora ? "New Far Horizon World" :
+            freeTestWorld ? $"New Test World\n{VolumeWorldSlot.ProfileName(defaultProfile)}" : "New World",
+        WorldCatalogueChoiceKind.Cave => $"New Cave World\n{CavePlanet.Name} · seed {CavePlanet.Seed}",
+        WorldCatalogueChoiceKind.Connected => $"New V3 World\n{CavePlanet.ConnectedName} · seed {CavePlanet.Seed}",
+        WorldCatalogueChoiceKind.Orbit => $"New {OrbitDemoPreset.DisplayName}\nSeed {OrbitDemoPreset.Seed} · sunset lighting",
+        WorldCatalogueChoiceKind.Reference => "New Far Horizon World\nBiomes, weather, sky, shadows and vegetation",
+        WorldCatalogueChoiceKind.More => "More worlds\nShow the next group of worlds",
+        _ => $"Continue world ({page.Slots.IndexOf(choice.World) + 1}/{page.Slots.Length} on this page)\n{CatalogueIdentity(choice.World)}",
+    };
+
+    // One break opportunity keeps every identity character visible in the narrow sidebar.
+    private static string CatalogueIdentity(Guid identity)
+    {
+        var canonical = identity.ToString("N");
+        return canonical.Insert(16, " ");
+    }
+
+    internal static string CatalogueMetadataCaption(WorldCatalogueMetadata? metadata)
+    {
+        if (metadata is null)
+            return "Reading selected world information…";
+        var seed = metadata.Seed is { } value ? value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unavailable";
+        var profile = metadata.Profile is { } known && Enum.IsDefined(known) ? VolumeWorldSlot.ProfileName(known) : "unavailable";
+        var checkpoint = (metadata.CheckpointStatus is VolumeSlotStatus.Verified or VolumeSlotStatus.Mismatch or VolumeSlotStatus.ReadOnlyRecovery) &&
+            metadata.Generation is { } generation && generation > 0 && metadata.Tick is > 0 && metadata.TerrainRevision is > 0 &&
+            metadata.OperationNonce is { } operation && operation != Guid.Empty
+            ? $"Checkpoint generation {generation}\nCheckpoint ID {CatalogueIdentity(operation)}"
+            : "Checkpoint identity: unavailable";
+        return $"Seed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
+    }
+
+    private static string? CataloguePageNotice(WorldCataloguePage page) => page.Status switch
+    {
+        WorldCatalogueScanStatus.MissingRoot => "No worlds yet. Choose a new world to create a separate slot.",
+        WorldCatalogueScanStatus.Unavailable => "The world list is unavailable. Check storage access, then press F5.",
+        _ when page.Slots.IsEmpty && page.HasMore => "No worlds in this segment. Choose More worlds to continue.",
+        _ when page.Slots.IsEmpty => "No worlds on this page. Press F5 or choose a new world.",
+        _ when page.HasMore => "More entries remain. Choose More worlds to continue.",
+        _ => null,
+    };
+}
