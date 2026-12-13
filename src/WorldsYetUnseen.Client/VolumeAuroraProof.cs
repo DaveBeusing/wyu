@@ -115,6 +115,7 @@ internal static class VolumeAuroraProof
                 VolumeStreamingCoordinator.RequiredCpuBytes(ordinary, 10 * 1024 * 1024),
                 "Actual fine mesh and brick storage were not precharged.");
             VerifyCenteredFineWindow(planet);
+            VolumeAuroraLandingSelectionProof.Verify(planet);
             Require(VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.Disabled, true, options).Contains("inactive / no optical emission", StringComparison.Ordinal),
                 "Normal inactive Aurora was mislabeled as fallback failure.");
             Require(VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.ReadyRasterSky, true, options).Contains("certified sky tiles", StringComparison.Ordinal) &&
@@ -132,6 +133,7 @@ internal static class VolumeAuroraProof
             Require(!VolumeAuroraProfile.FormatStatus(null, false, options, "NearClipCoverageUnavailable").Contains("reason=", StringComparison.Ordinal),
                 "Missing observations invented a concrete fallback reason.");
             VerifyOverlapFormatting();
+            VolumeAuroraRasterObservationProof.Verify();
             VerifySavedClock(planet.Descriptor, tick, sky, options, applied);
             GameHost.VerifyAuroraStartupAdmission();
             Console.WriteLine("PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile, production 64-brick startup admission/negative controls and 512-brick lease-accounting regression; no native window or GPU created.");

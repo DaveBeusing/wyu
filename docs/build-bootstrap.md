@@ -3,10 +3,25 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.49001946238.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.49011693117.1` and commits the SDK-generated lockfile.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses the original successful master producer
+[49011693117, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49011693117),
+source `53db4718c84b9238aa609f7f01f5ae257f49052e`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49011693117.1-immutable-complete)
+is release 479743650, an immutable prerelease rather than Latest. All fourteen
+original assets are byte-checked through draft and published download round trips;
+the lightweight tag identifies the exact source. Original manifest SHA-256:
+`67E400DBD0F639A7742F7DA8B8EB235438F45CBBCF5C79EA53BF2B4DC54F4116`;
+archive record `D039DC2602575FA3483D08001A9F68D866D314A225D720557D4330CC4B464248`;
+original artifact ZIP `3BF75E3F20AA35F186F85FB5898703F57A18AE7242E705A0C3FB0A2452D7BA51`.
+It adds value-only actual zero-tile branch counts and replay operands from #327,
+with unchanged admission predicates and guards. Observation storage is 744 bytes;
+managed ResourceSnapshot grows from 1032 to 1776 bytes and four retained payload
+copies add 2976 bytes, excluding object padding and caller copies. Earlier timing,
+installed, visual and oracle qualifications do not transfer to this new layout.
+The preceding certified-prop-bounds pin uses the original successful master producer
 [49001946238, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49001946238),
 source `81839c7d30d032599d7d60f81906500501131d60`. Its complete
 [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49001946238.1-immutable-complete)

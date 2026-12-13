@@ -137,7 +137,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 (saved.Position.X + landed.Foot.X) / 2, (saved.Position.Y + landed.Foot.Y) / 2,
                 (saved.Position.Z + landed.Foot.Z) / 2) : (PlanetVector?)null;
             await LoadAsync(terrain, renderer, saved.Position, saved.Heading, PlanetLocalFrame.Create(saved.Position), token,
-                coverageCenter: center, supportCells: landing.HasValue ? 12 : 8)
+                coverageCenter: center, supportCells: landing.HasValue ? 12 : 8,
+                restoredLandingFoot: volumeAurora is not null && reference is not null && cave is null ? landing?.Foot : null)
                 .ConfigureAwait(false);
             if (_ports.Committed.Read().Root is not VolumeWorldRoot root || root.Player != saved)
                 throw new InvalidDataException("The saved player pose could not be restored.");
@@ -641,7 +642,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         Task? rendererReady = null, FlightReturnTerrain? returnTerrain = null, ulong? flightTick = null,
         bool recovery = false, long? operationStarted = null, long handoffStarted = 0,
         R09EarlyPrebuild? earlyPrebuild = null, FlightReturnReadback? warpReturn = null,
-        ConsoleRelocationAttempt? relocation = null, bool reusePublishedRebase = false)
+        ConsoleRelocationAttempt? relocation = null, bool reusePublishedRebase = false,
+        PlanetVector? restoredLandingFoot = null)
     {
         var started = operationStarted ?? Stopwatch.GetTimestamp();
         var timing = returnTerrain?.Timing ?? StartR09(edit is not null ? VolumeWorkClass.FirstEdit :
@@ -694,7 +696,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             RequireFrame(renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky));
         }
         var selection = returnTerrain?.Selection ?? relocation?.Selection ??
-            SelectTerrain(coverageCenter ?? position, heading, edit, supportCells);
+            (restoredLandingFoot is { } restoredFoot && volumeAurora is not null && reference is not null && cave is null
+                ? VolumeAuroraProfile.SelectRestoredLanding(Descriptor, position, restoredFoot)
+                : SelectTerrain(coverageCenter ?? position, heading, edit, supportCells));
         if (_selection is null || selection.Minimum != _selection.Minimum)
             _windows++;
         var revision = _published.TerrainRevision;
