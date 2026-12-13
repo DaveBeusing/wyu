@@ -7,15 +7,16 @@ using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>Startup-only visual opt-in. It never advances or replaces the saved world clock.</summary>
+/// <summary>Startup-only Aurora options. They never advance or replace the saved world clock.</summary>
 internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? ContinueSlot = null,
-    bool PreviewNight = false, bool SkyView = false, bool FreeTestWorld = false)
+    bool PreviewNight = false, bool SkyView = false, bool FreeTestWorld = false,
+    bool PreviewCertifiedWalking = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
         float? activity = null;
         Guid? slot = null;
-        bool night = false, skyView = false, freeTestWorld = false;
+        bool night = false, skyView = false, freeTestWorld = false, certifiedWalking = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < args.Length; index++)
         {
@@ -26,6 +27,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
                 case "--preview-night": night = true; break;
                 case "--sky-view": skyView = true; break;
                 case "--free-test-world": freeTestWorld = true; break;
+                case "--preview-certified-walking": certifiedWalking = true; break;
                 case "--preview-activity":
                     if (++index >= args.Length ||
                         !float.TryParse(args[index], NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ||
@@ -42,8 +44,11 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
                 default: throw Usage();
             }
         }
-        return new(activity, slot, night, skyView, freeTestWorld);
+        return new(activity, slot, night, skyView, freeTestWorld, certifiedWalking);
     }
+
+    internal VolumeWalkingPolicy WalkingPolicy => PreviewCertifiedWalking
+        ? VolumeWalkingPolicy.CertifiedHorizontalBlock : VolumeWalkingPolicy.None;
 
     internal string SelectSaveRoot(string ordinaryRoot, string freeTestRoot) => FreeTestWorld ? freeTestRoot : ordinaryRoot;
 
@@ -54,7 +59,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     }
 
     private static ArgumentException Usage() => new(
-        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1]");
+        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1]");
 }
 
 internal static partial class VolumeAuroraProfile

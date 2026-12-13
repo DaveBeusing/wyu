@@ -30,6 +30,20 @@ Omitting `--free-test-world` keeps the ordinary controls and save namespace.
 All actual terrain, actor, opacity, publication and fence checks remain in force;
 test mode does not certify Aurora or make unsupported flight optical profiles available.
 
+For the explicit walking experiment, add `--preview-certified-walking` to a
+`--volume-aurora` launch. It selects the engine's bounded horizontal-block policy
+only for ordinary Aurora walking, including constructed static obstacles. Without
+this option, walking retains the existing policy. Other Aurora options never
+select it. Cave walking, climbing, landing and validation retain their existing
+paths. The option is startup-only and is not stored in a save.
+
+This preview consumes engine `66ef859c05c46a34493f7875d6b27bb15b204305` from immutable
+archive480797049/version `0.1.0-dev.49160646986.1`. It remains unqualified for
+current-world/actor/gameplay/default activation. The retained generation13 replay
+still has eight BudgetExceeded cases; this flag does not claim general walking
+or a fix for those directions. A later final-A engine experiment is not included
+in this pin.
+
 These unique options may appear in any order. `--continue` accepts only a nonempty
 GUID in N format, never a path; it opens a save in the selected namespace without conversion or
 creation. Busy, incompatible, recovery-only and non-Far-Horizon/import saves are
