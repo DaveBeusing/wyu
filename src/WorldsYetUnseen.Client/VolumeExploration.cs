@@ -274,8 +274,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var pinned = profile is not null && ConsolePresetDirectory is { } directory
             ? new ConsolePinnedPresets(directory, ReadPinnedPresetName) : null;
         var terminal = profile is null || overlay is null ? null : CreateConsole(() => state.Position, profile, overlay.TryCopyText,
-            overlay.ReadPresetText, () => InspectAim(terrain, state), () => ReadStreamStatus(terrain), () => ReadStreamWhy(terrain), telemetry!, pinned,
-            () => ReadLookDirection(state), point => InspectAt(terrain, point),
+            overlay.ReadPresetText, () => InspectWorldAim(terrain, state), () => ReadStreamStatus(terrain), () => ReadStreamWhy(terrain), telemetry!, pinned,
+            () => ReadLookDirection(state), point => InspectWorldAt(terrain, point), ExportInspectionFixture,
             (value, blocked) => SetSpectate(value, terrain, state, blocked || _caveExitWaypoint >= 0 ||
                 ReadInventory()?.Construction is { } construction && NeedsConstructionPresentation(construction)));
         void ReportConsole(string command, string? result)
