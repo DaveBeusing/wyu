@@ -3,10 +3,27 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.49160646986.1` and retains exact package-content lockfile hashes.
+`0.1.0-dev.49172614095.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
-The current pin uses the original successful regular master push producer
+The current pin uses original successful regular master push producer
+[49172614095, attempt1](https://github.com/DaveBeusing/Groundwork/actions/runs/49172614095),
+source `d6a9372b140aedd3b8ddf17b300d792146d95f0c`. Its prepared immutable-archive handoff tag is
+[`archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete`](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete).
+All fourteen original asset bytes are validated locally; immutable publication
+is a separate delivery gate. Original manifest SHA-256:
+`4B8496050C91383A37A5BAAB4C001C9651333934B7ED8176EF0380FB0191293B`;
+archive record `032F9B93209EEF4685914E8B7C4BDA238A8BFC87BE62C3232F1CF7FBE1378506`;
+original artifact ZIP `8E7114DFEE3D4ED8BC47C51B251925350F42C2C08A7EAF11EA9B8FD7FBBED0F0`.
+The default remains None; ordinary Aurora walking still requires the existing
+explicit `--preview-certified-walking` option. This successor includes charged
+whole-motion and candidate-prefix support-direction proposals with unchanged
+interval thresholds, Contact guards and caller limits. Source correctness and
+local consumer checks do not qualify new-package gameplay, current-world
+collision/edit/save-reload, installed play, performance or default activation.
+Earlier UI and runtime evidence remains bound to its original66ef package.
+
+The preceding explicit-walking pin used the original successful regular master push producer
 [49160646986, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49160646986),
 source `66ef859c05c46a34493f7875d6b27bb15b204305`. Its complete
 [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49160646986.1-immutable-complete)

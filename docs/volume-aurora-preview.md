@@ -37,12 +37,16 @@ this option, walking retains the existing policy. Other Aurora options never
 select it. Cave walking, climbing, landing and validation retain their existing
 paths. The option is startup-only and is not stored in a save.
 
-This preview consumes engine `66ef859c05c46a34493f7875d6b27bb15b204305` from immutable
-archive480797049/version `0.1.0-dev.49160646986.1`. It remains unqualified for
-current-world/actor/gameplay/default activation. The retained generation13 replay
-still has eight BudgetExceeded cases; this flag does not claim general walking
-or a fix for those directions. A later final-A engine experiment is not included
-in this pin.
+This preview pins engine `d6a9372b140aedd3b8ddf17b300d792146d95f0c` / package
+`0.1.0-dev.49172614095.1` from the validated original regular master producer
+49172614095. The immutable archive handoff uses tag
+`archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete`;
+publication and new-package playable acceptance are separate gates. The earlier
+66ef package's eight retained BudgetExceeded cases remain historical observations,
+not outcomes attributed to this successor. Existing preview selection and normal
+defaults are unchanged. Current-world/actor, collision/edit/save-reload, installed,
+visual, performance and production/default activation remain unqualified; earlier
+screenshots or saved movement endpoints do not transfer to this new pin.
 
 These unique options may appear in any order. `--continue` accepts only a nonempty
 GUID in N format, never a path; it opens a save in the selected namespace without conversion or
