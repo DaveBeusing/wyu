@@ -16,7 +16,8 @@ internal static class VolumeAuroraProof
             var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), 42);
             var eye = new PlanetVector(16, 4100, 16);
             var options = VolumeAuroraOptions.Parse([]);
-            Require(options.PreviewActivity is null && options.ContinueSlot is null && !options.PreviewNight && !options.SkyView && !options.FreeTestWorld,
+            Require(options.PreviewActivity is null && options.ContinueSlot is null && !options.PreviewNight && !options.SkyView && !options.FreeTestWorld && !options.PreviewCertifiedWalking &&
+                options.WalkingPolicy == VolumeWalkingPolicy.None,
                 "Default Aurora launch must retain the ordinary selector and presentation.");
             ulong tick = 28 * AuroraSchedule.TicksPerDay + 27_000;
             const double fraction = .5;
@@ -64,6 +65,21 @@ internal static class VolumeAuroraProof
             Require(freeOptions.FreeTestWorld && freeOptions.PreviewNight && freeOptions.ContinueSlot == Guid.ParseExact(slotId, "N") &&
                 freeOptions == VolumeAuroraOptions.Parse(["--continue", slotId, "--preview-night", "--free-test-world"]),
                 "Explicit Free Test World options were not retained independently of option order.");
+            var walking = VolumeAuroraOptions.Parse(["--preview-certified-walking"]);
+            Require(walking.PreviewCertifiedWalking && walking.WalkingPolicy == VolumeWalkingPolicy.CertifiedHorizontalBlock &&
+                (walking with { PreviewCertifiedWalking = false }) == options,
+                "Walking preview must require its own explicit option without changing other defaults.");
+            var walkingCombined = VolumeAuroraOptions.Parse(["--preview-certified-walking", "--free-test-world", "--continue", slotId,
+                "--preview-night", "--sky-view", "--preview-activity", "0.8"]);
+            Require(walkingCombined == VolumeAuroraOptions.Parse(["--preview-activity", "0.8", "--sky-view", "--continue", slotId,
+                "--free-test-world", "--preview-night", "--preview-certified-walking"]),
+                "Walking preview option must remain order-independent.");
+            Require(shortcuts.WalkingPolicy == VolumeWalkingPolicy.None && freeOptions.WalkingPolicy == VolumeWalkingPolicy.None &&
+                VolumeAuroraOptions.Parse(["--preview-activity", "1"]).WalkingPolicy == VolumeWalkingPolicy.None,
+                "Other Aurora options must not enable walking preview.");
+            Require(walking.SelectSaveRoot("ordinary", "test") == options.SelectSaveRoot("ordinary", "test") &&
+                VolumeAuroraProfile.Apply(sky, 42, tick, fraction, walking) == applied,
+                "Walking option changed save namespace or visual/saved-clock inputs.");
             options.RequireHostMode(false);
             freeOptions.RequireHostMode(true);
             foreach (var mismatch in new[] { (Options: options, Actual: true), (Options: freeOptions, Actual: false) })
@@ -100,6 +116,8 @@ internal static class VolumeAuroraProof
                 new[] { "--continue", slotId, "--continue", slotId }, new[] { "--preview-night", "--preview-night" },
                 new[] { "--sky-view", "--sky-view" }, new[] { "--free-test-world", "--free-test-world" },
                 new[] { "--free-test-world", "1" }, new[] { "--preview-activity", "0.5", "--preview-activity", "0.8" },
+                new[] { "--preview-certified-walking", "--preview-certified-walking" },
+                new[] { "--preview-certified-walking", "1" }, new[] { "--preview-certified-walking=1" },
                 new[] { "--preview-night", "1" }, new[] { "--unknown" } })
             {
                 bool rejected = false;

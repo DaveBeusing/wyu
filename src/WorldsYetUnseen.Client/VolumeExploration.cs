@@ -486,9 +486,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 draft = cave is not null
                     ? PlanCaveMovement(terrain, state, speed * x / divisor, speed * z / divisor, out status, obstacles)
                     : obstacles is null
-                        ? terrain.TryPlanMovement(state, speed * x / divisor, speed * z / divisor, out status)
+                        ? terrain.TryPlanMovement(state, speed * x / divisor, speed * z / divisor,
+                            volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, out status)
                         : terrain.TryPlanMovementWithStaticObstacles(state, speed * x / divisor, speed * z / divisor,
-                            obstacles.Query, out status);
+                            obstacles.Query, volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, out status);
             }
 
             var commit = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
