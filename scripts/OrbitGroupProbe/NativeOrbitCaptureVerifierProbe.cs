@@ -262,7 +262,7 @@ internal static class NativeOrbitCaptureVerifierProbe
     }
 
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
-    private sealed class Fixture
+    internal sealed class Fixture
     {
         internal required string Root { get; init; }
         internal required string GeometryPath { get; init; }

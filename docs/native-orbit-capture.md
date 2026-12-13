@@ -73,6 +73,41 @@ not equated with the render fence. A successful native Present call is separate
 from compositor completion or physical scanout. CPU/GPU full-phase and physical
 display fields remain null until corresponding measured sources are connected.
 
+## Optional raw GPU timing transport
+
+For a new diagnostic capture, set `WYU_ORBIT_NATIVE_TIMING=1` alongside
+`WYU_ORBIT_NATIVE_CAPTURE=1`, its fresh output directory, and the existing sky
+measurement settings (`WYU_PACKAGE_G_MEASURE=off` or `on` and
+`WYU_SKY_DIAGNOSTICS=1`). All existing preview, composition and package prerequisites
+still apply. This option adds `timing-inventory.json` and hash-bound timing pages
+after settlement. Without the option, no timing receipt buffers are allocated.
+For the bounded source runner above, pass `-RawGpuTiming`; its existing arm and
+child limits remain in force. Replay the timing sidecar separately with the command
+below; the runner's ordinary capture result does not verify timing. The option is
+unavailable for the frozen installed entry point.
+
+The sidecar retains every available raw GPU callback independently of the short
+sky sampling window. Numeric receipts contain observer owner, sequence, draw fence,
+raw frame/sky ticks, timestamp frequency and receipt QPC. Successful Present
+callbacks retain a separate numeric bridge. Replay requires exact native Present
+and draw identities; observer owner numbers and presentation fences are never
+substituted for native owner numbers or draw fences. Duplicate, unmatched, missing
+or overflowed observations remain explicit and cannot establish complete coverage.
+
+```powershell
+dotnet artifacts/bin/OrbitGroupProbe/release/OrbitGroupProbe.dll `
+  --native-timing D:/evidence/fresh-orbit-capture/04-horizon-capture
+```
+
+This command checks a separately versioned observation contract. Original v1
+CPU/GPU/display fields stay null and historical files are unchanged. GPU scope is
+the renderer command frame, excluding Present and optional readback. The existing
+timer waits for prior queue work to retire, so this diagnostic serializes work;
+its durations do not establish ordinary throughput. Source qualification remains
+UNQUALIFIED, whole-host CPU and physical display remain UNAVAILABLE, and full-phase
+qualification stays BLOCKED even if every native frame in a short capture joins.
+The qualification plan's phase partitions and expected denominators remain separate.
+
 ## Acceptance still open
 
 Qualification is always BLOCKED and Groundwork #226 / #214 remain NO-GO. Missing

@@ -199,7 +199,12 @@ internal sealed partial class SkyMeasurements
         internal bool Far, HasRecord, HasGpu, HasSky, RegisteredExported, RecordExported, GpuExported;
     }
 
-    private SkyMeasurements(D3D12Renderer renderer) => _renderer = renderer;
+    private SkyMeasurements(D3D12Renderer renderer)
+    {
+        _renderer = renderer;
+        _nativeTiming = SkyTimingReceipts.Current;
+        _nativeTiming?.Register(this, _owner);
+    }
 
     internal static bool Enabled => ReferenceDaylight.PreviewEnabled && (Mode is "off" or "on");
     internal static bool Smoke => Environment.GetEnvironmentVariable("WYU_SKY_MEASURE_SMOKE") == "1";
@@ -372,6 +377,7 @@ internal sealed partial class SkyMeasurements
 
     private void Presented(ulong fence, long timestamp)
     {
+        CaptureTimingPresent(fence, timestamp);
         if (_handoff is not { } handoff || Volatile.Read(ref _firstPresent) != 0)
             return;
         if (!_renderer.TryReadResourceDiagnostics(out var snapshot) || snapshot.PresentFence != fence ||
