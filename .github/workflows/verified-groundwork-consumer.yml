@@ -44,7 +44,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot determine whether the engine pin changed.' }
           $affected = ($paths -match '^(src/|tests/WorldsYetUnseen\.(Gameplay|Client)\.Tests/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
             ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:') -or
-            ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Test-ActionFeedback|Build-OfflineInstaller)\.ps1$)')
+            ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Confirm-CraftProofProvenance|Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Test-ActionFeedback|Build-OfflineInstaller)\.ps1$)')
           "consumer=$($affected.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
       - name: Verify displayed handoff analysis
@@ -196,6 +196,7 @@ jobs:
           dotnet $client --modular-craft-proof --verify-only --output $output
           if ($LASTEXITCODE -ne 0) { throw 'Modular craft verification failed.' }
           if (-not (Test-Path -LiteralPath $output -PathType Leaf)) { throw 'Missing modular craft proof report.' }
+          ./scripts/Confirm-CraftProofProvenance.ps1 -Report $output -ExpectedVersion $env:GROUNDWORK_EXPECTED_VERSION -ExpectedSourceCommit $env:GROUNDWORK_EXPECTED_HEAD_SHA -ExpectedManifestSha256 $env:GROUNDWORK_EXPECTED_MANIFEST_SHA256
 
       - name: Verify Orbit material readiness without a GPU
         if: github.event_name == 'workflow_dispatch'
