@@ -246,8 +246,15 @@ internal static partial class GameHost
         WorldCatalogueChoiceKind.Orbit => $"New {OrbitDemoPreset.DisplayName}\nSeed {OrbitDemoPreset.Seed} · sunset lighting",
         WorldCatalogueChoiceKind.Reference => "New Far Horizon World\nBiomes, weather, sky, shadows and vegetation",
         WorldCatalogueChoiceKind.More => "More worlds\nShow the next group of worlds",
-        _ => $"Continue world ({page.Slots.IndexOf(choice.World) + 1}/{page.Slots.Length} on this page)\n{choice.World:N}",
+        _ => $"Continue world ({page.Slots.IndexOf(choice.World) + 1}/{page.Slots.Length} on this page)\n{CatalogueIdentity(choice.World)}",
     };
+
+    // One break opportunity keeps every identity character visible in the narrow sidebar.
+    private static string CatalogueIdentity(Guid identity)
+    {
+        var canonical = identity.ToString("N");
+        return canonical.Insert(16, " ");
+    }
 
     internal static string CatalogueMetadataCaption(WorldCatalogueMetadata? metadata)
     {
@@ -258,7 +265,7 @@ internal static partial class GameHost
         var checkpoint = (metadata.CheckpointStatus is VolumeSlotStatus.Verified or VolumeSlotStatus.Mismatch or VolumeSlotStatus.ReadOnlyRecovery) &&
             metadata.Generation is { } generation && generation > 0 && metadata.Tick is > 0 && metadata.TerrainRevision is > 0 &&
             metadata.OperationNonce is { } operation && operation != Guid.Empty
-            ? $"Checkpoint generation {generation}\nCheckpoint ID {operation:N}"
+            ? $"Checkpoint generation {generation}\nCheckpoint ID {CatalogueIdentity(operation)}"
             : "Checkpoint identity: unavailable";
         return $"Seed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
     }

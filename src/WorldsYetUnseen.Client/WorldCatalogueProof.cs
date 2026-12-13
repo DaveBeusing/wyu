@@ -141,13 +141,13 @@ internal static class WorldCatalogueProof
             VolumeSlotStatus.Mismatch, 5, 0, 3, operation, "Unavailable metadata.", DateTimeOffset.UtcNow);
         var caption = GameHost.CatalogueMetadataCaption(incomplete);
         Check(caption.Contains("Seed unavailable", StringComparison.Ordinal) && caption.Contains("Profile unavailable", StringComparison.Ordinal) &&
-            caption.Contains("Checkpoint identity: unavailable", StringComparison.Ordinal) && !caption.Contains(operation.ToString("N"), StringComparison.Ordinal),
+            caption.Contains("Checkpoint identity: unavailable", StringComparison.Ordinal) && !caption.Replace(" ", "", StringComparison.Ordinal).Contains(operation.ToString("N"), StringComparison.Ordinal),
             "caption displayed unknown profile or unconfirmed checkpoint identity");
         foreach (var status in new[] { VolumeSlotStatus.Empty, VolumeSlotStatus.Busy, VolumeSlotStatus.Corrupt, VolumeSlotStatus.Indeterminate })
             Check(GameHost.CatalogueMetadataCaption(incomplete with { CheckpointStatus = status, Tick = 2 })
                 .Contains("Checkpoint identity: unavailable", StringComparison.Ordinal), "nonconfirming status exposed checkpoint identity");
         var confirmed = incomplete with { Seed = 42, Profile = VolumeWorldSlot.WorldProfile.Reference, Tick = 2 };
-        Check(GameHost.CatalogueMetadataCaption(confirmed).Contains(operation.ToString("N"), StringComparison.Ordinal),
+        Check(GameHost.CatalogueMetadataCaption(confirmed).Replace(" ", "", StringComparison.Ordinal).Contains(operation.ToString("N"), StringComparison.Ordinal),
             "confirmed checkpoint identity disappeared from its caption");
     }
     private static void VerifyHealthy(string root)
