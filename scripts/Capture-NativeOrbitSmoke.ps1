@@ -11,6 +11,7 @@ param(
     [switch]$RootSelectC,
     [switch]$ReferenceExtent,
     [switch]$RouteTrace,
+    [Parameter(ParameterSetName='Source')][switch]$RawGpuTiming,
     [switch]$EditedPadRoute,
     [string]$DeadlineUtc
 )
@@ -542,7 +543,7 @@ try {
         $capture=Join-Path $root ($name+'-capture')
         $attempt=[pscustomobject]@{Name=$name;Mode=$arm.Mode;ExpectedContext=$arm.Context;ExpectedGroups=$arm.Groups;
             Seed=42;Capture=$capture;Client=$null;Verifier=$null;Coverage=$null;Report=$null;RuntimeObservation=$null;
-            EditedPadRoute=$EditedPadRoute.IsPresent;ObservedEditEvidence=$null;Passed=$false}
+            EditedPadRoute=$EditedPadRoute.IsPresent;ObservedEditEvidence=$null;RawGpuTiming=$RawGpuTiming.IsPresent;Passed=$false}
         $attempts.Add($attempt)
         $flags=@{
             WYU_PACKAGE_G_MEASURE='on';WYU_SKY_MEASURE_SMOKE='1';WYU_SKY_MEASURE_PHASES='1'
@@ -554,6 +555,7 @@ try {
         }
         if ($ReferenceExtent) { $flags.WYU_ORBIT_NATIVE_CAPTURE_REFERENCE_EXTENT='1' }
         if ($RouteTrace) { $flags.WYU_ORBIT_ROUTE_MEASURE='1' }
+        if ($RawGpuTiming) { $flags.WYU_ORBIT_NATIVE_TIMING='1' }
         if ($Material -ceq 'pbr') {
             $flags.WYU_SKY_MEASURE_COMPOSITION='orbit-combined'
             $flags.WYU_ORBIT_DEMO_SMOKE='1';$flags.WYU_ORBIT_PBR='on';$flags.WYU_ORBIT_BOULDER='on'
@@ -582,6 +584,7 @@ finally {
         Adapter=$Adapter;Material=$Material;Assembly=$client;VerifierAssembly=$verifier;InstalledConsumer=$installedConsumer;Hashes=$hashes;Attempts=@($attempts.ToArray());
         PresentEndpoint='See per-arm verified native Present call counts; physical display remains unavailable';
         PhysicalDisplay=$null;FullPhaseCpuGpu=$null;Installed=$isInstalled;InstalledQualification='BLOCKED';InstalledLifecycleQualified=$false;
+        RawGpuTiming=$RawGpuTiming.IsPresent;RawGpuTimingVerification=$(if($RawGpuTiming){'SEPARATE_OFFLINE_REQUIRED'}else{'NOT_REQUESTED'});
         ConsumerMode=if($isInstalled){'RegisteredInstalledExe'}else{'SourceDll'};
         Limitations=@('Reduced-count diagnostic only','Historical R09 failures unresolved','No timing or equal-quality visual acceptance',
         'Unknown and missing oracle/timing samples remain explicit','No complete destructive-edit/camera-cut matrix',

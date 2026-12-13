@@ -22,13 +22,16 @@ internal static partial class NativeOrbitCaptureVerifier
     internal static Report Verify(string directory) => Verify(directory, MaximumReplayTriangles);
 
     // The testable work cap cannot be raised above the public offline-tool bound.
-    internal static Report Verify(string directory, long maximumReplayTriangles)
+    internal static Report Verify(string directory, long maximumReplayTriangles) => Verify(directory, maximumReplayTriangles, out _);
+
+    private static Report Verify(string directory, long maximumReplayTriangles, out TimingNativeCapture timingCapture)
     {
         Require(maximumReplayTriangles is >= 0 and <= MaximumReplayTriangles, "Invalid oracle work budget.");
         var remainingTriangles = maximumReplayTriangles;
         var root = Path.GetFullPath(directory);
         RejectReparse(root);
-        using var inventory = Parse(Read(root, "manifest.json", FileLimit));
+        var inventoryBytes = Read(root, "manifest.json", FileLimit);
+        using var inventory = Parse(inventoryBytes);
         var manifest = inventory.RootElement;
         Require(Text(manifest, "schema") == "wyu.native-orbit-inventory.v1", "Unknown inventory schema.");
         Require(Text(manifest, "qualification") == "BLOCKED" && Text(manifest, "runtimeImplementation226") == "NO-GO",
@@ -145,6 +148,12 @@ internal static partial class NativeOrbitCaptureVerifier
             else absentPresent++;
         }
         var integrity = mismatches > 0 ? "CHANGES REQUIRED" : unknown > 0 || frames.Count == 0 ? "INCOMPLETE" : "VERIFIED";
+        // The timing reader consumes these exact validated objects, never a second
+        // native journal read that could race replacement by a concurrent writer.
+        timingCapture = new(Hash(inventoryBytes),
+            manifest.TryGetProperty("client", out var client) && client.ValueKind == JsonValueKind.String ? client.GetString() : null,
+            renderer.ValueKind == JsonValueKind.String ? renderer.GetString() : null,
+            frequency, frames.ToArray(), presents.ToArray());
         return new(integrity, "BLOCKED", "NO-GO", frames.Count, known, unknown,
             unknown > 0 || frames.Count == 0 ? null : mismatches, mismatches, matchedPresent, verifiedPresent, successfulPresent, ambiguousPresent, absentPresent,
             missingCpu, missingGpu, verifiedPresent == frames.Count && frames.Count > 0 ? "NATIVE_CALL_BRACKETS_JOINED" : "UNAVAILABLE", "UNAVAILABLE", "Hash-bound declarations; Core certificate authority and collector authenticity are not established by JSON",

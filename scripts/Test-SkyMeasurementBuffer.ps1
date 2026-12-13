@@ -11,6 +11,7 @@ $root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $clientHash = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
 $retentionChecksPath = Join-Path $PSScriptRoot 'DirectRetentionConsumerChecks.cs'
 $retentionChecksSource = [Security.SecurityElement]::Escape($retentionChecksPath)
+$timingChecksSource = [Security.SecurityElement]::Escape((Join-Path $PSScriptRoot 'SkyTimingReceiptChecks.cs'))
 $references = foreach ($file in Get-ChildItem -LiteralPath (Split-Path -Parent $client) -Filter '*.dll') {
     $path = [Security.SecurityElement]::Escape($file.FullName)
     "<Reference Include=`"$($file.BaseName)`"><HintPath>$path</HintPath></Reference>"
@@ -20,7 +21,7 @@ $references = foreach ($file in Get-ChildItem -LiteralPath (Split-Path -Parent $
   <PropertyGroup><ImportDirectoryBuildProps>false</ImportDirectoryBuildProps><ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets></PropertyGroup>
   <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
   <PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NuGetAudit>false</NuGetAudit></PropertyGroup>
-  <ItemGroup><Compile Include="Program.cs" /><Compile Include="$retentionChecksSource" />$($references -join "`n")</ItemGroup>
+  <ItemGroup><Compile Include="Program.cs" /><Compile Include="$retentionChecksSource" /><Compile Include="$timingChecksSource" />$($references -join "`n")</ItemGroup>
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
 </Project>
 "@ | Set-Content -LiteralPath (Join-Path $root 'Buffer.csproj')
@@ -35,6 +36,7 @@ using Groundwork.Rendering.D3D12;
 // Managed retention and event storage only: no renderer constructor, initialization, disposal,
 // device, native window, query heap or GPU method is called by this regression.
 var client = Assembly.LoadFrom(args[0]);
+SkyTimingReceiptChecks.Verify(client);
 var type = client.GetType("WorldsYetUnseen.Client.SkyMeasurements", true)!;
 const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
 const BindingFlags statics = BindingFlags.Static | BindingFlags.NonPublic;

@@ -80,6 +80,7 @@ internal sealed partial class SkyMeasurements
 
     private void TimingDetails(ulong sequence, ulong fence, ulong first, ulong last, ulong skyFirst, ulong skyLast, ulong frequency)
     {
+        _nativeTiming?.Gpu(_owner, sequence, fence, first, last, skyFirst, skyLast, frequency, Stopwatch.GetTimestamp());
         var window = Volatile.Read(ref _window);
         if (window is not null && sequence >= window.First && sequence <= window.Last)
             Buffer(new(EventKind.GpuTicks, window.Phase, sequence, fence, Stopwatch.GetTimestamp(),
