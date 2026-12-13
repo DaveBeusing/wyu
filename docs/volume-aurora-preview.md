@@ -39,9 +39,10 @@ paths. The option is startup-only and is not stored in a save.
 
 This preview pins engine `d6a9372b140aedd3b8ddf17b300d792146d95f0c` / package
 `0.1.0-dev.49172614095.1` from the validated original regular master producer
-49172614095. The immutable archive handoff uses tag
-`archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete`;
-publication and new-package playable acceptance are separate gates. The earlier
+49172614095. Published immutable prerelease480880555 uses tag
+`archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete`.
+All fourteen original assets passed draft and published byte checks; new-package
+playable acceptance remains a separate gate. The earlier
 66ef package's eight retained BudgetExceeded cases remain historical observations,
 not outcomes attributed to this successor. Existing preview selection and normal
 defaults are unchanged. Current-world/actor, collision/edit/save-reload, installed,

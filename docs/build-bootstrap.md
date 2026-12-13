@@ -8,10 +8,10 @@ The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses original successful regular master push producer
 [49172614095, attempt1](https://github.com/DaveBeusing/Groundwork/actions/runs/49172614095),
-source `d6a9372b140aedd3b8ddf17b300d792146d95f0c`. Its prepared immutable-archive handoff tag is
-[`archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete`](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete).
-All fourteen original asset bytes are validated locally; immutable publication
-is a separate delivery gate. Original manifest SHA-256:
+source `d6a9372b140aedd3b8ddf17b300d792146d95f0c`. Its complete
+[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete)
+is published release480880555. All fourteen original assets passed draft and
+published byte round trips plus independent code/security checks. Original manifest SHA-256:
 `4B8496050C91383A37A5BAAB4C001C9651333934B7ED8176EF0380FB0191293B`;
 archive record `032F9B93209EEF4685914E8B7C4BDA238A8BFC87BE62C3232F1CF7FBE1378506`;
 original artifact ZIP `8E7114DFEE3D4ED8BC47C51B251925350F42C2C08A7EAF11EA9B8FD7FBBED0F0`.
