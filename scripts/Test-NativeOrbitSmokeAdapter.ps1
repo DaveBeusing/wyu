@@ -39,6 +39,10 @@ if ($sourceSet.Count -ne 1 -or $installedSet.Count -ne 1 -or
     !@($sourceSet[0].Parameters | Where-Object { $_.Name -ceq 'Assembly' -and $_.IsMandatory }).Count -or
     @($sourceSet[0].Parameters | Where-Object Name -CEQ 'InstalledExecutable').Count -or
     @($installedSet[0].Parameters | Where-Object Name -CEQ 'Assembly').Count) { throw 'Entry-point parameter sets are not disjoint.' }
+if (!@($sourceSet[0].Parameters | Where-Object Name -CEQ 'RawGpuTiming').Count -or
+    @($installedSet[0].Parameters | Where-Object Name -CEQ 'RawGpuTiming').Count) {
+    throw 'Raw GPU timing must remain a new source-cohort diagnostic.'
+}
 foreach ($name in 'InstalledExecutable','InstallerManifest','ExpectedInstallerManifestSha256') {
     if (!@($installedSet[0].Parameters | Where-Object { $_.Name -ceq $name -and $_.IsMandatory }).Count) {
         throw 'Installed entry point omitted a required provenance input.'

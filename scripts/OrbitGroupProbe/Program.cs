@@ -5,6 +5,23 @@ using Groundwork.Rendering;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Client;
 
+if (args is ["--native-timing", var timingDirectory])
+{
+    try
+    {
+        Console.WriteLine(JsonSerializer.Serialize(NativeOrbitCaptureVerifier.VerifyTiming(timingDirectory)));
+        // Parsing and internally bound observations never grant phase or source qualification.
+    }
+    catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
+        JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or
+        FormatException or OverflowException or NotSupportedException)
+    {
+        Console.Error.WriteLine("Invalid native Orbit timing: " + exception.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 if (args is ["--native-capture", var captureDirectory])
 {
     try
@@ -27,6 +44,7 @@ if (args is ["--native-capture", var captureDirectory])
 
 NativeOrbitOracleProbe.Verify();
 NativeOrbitCaptureVerifierProbe.Verify();
+NativeOrbitTimingVerifierProbe.Verify();
 
 if (args is ["--client", var clientAssembly])
 {
@@ -34,7 +52,7 @@ if (args is ["--client", var clientAssembly])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, or --native-capture <capture directory>.");
+    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, --native-capture <capture directory>, or --native-timing <capture directory>.");
 
 var charts = Enum.GetValues<PlanetFace>();
 var pair = new RenderMeshPair(BuildHalf(charts.AsSpan(0, 3), marker: false),
