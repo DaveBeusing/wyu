@@ -424,3 +424,10 @@ the pad has two posts, and the beacon grows upward one module at a time.
 Test new colors from the reference spawn and from a close oblique angle.
 The scripted route checks that the highlighted seam face disappears when
 its deposit is mined.
+
+Fresh modular-craft proof reports identify the current verified consumer package,
+source and manifest. CI checks the emitted JSON against the same approved tuple
+used for the locked build through `scripts/Confirm-CraftProofProvenance.ps1`;
+a stale or malformed report fails the consumer check. Updating a package pin
+must also update the report tuple. Frozen pilot reports retain their original
+identities; a fresh report does not transfer installed qualification.
