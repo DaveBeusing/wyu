@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Cancel stale PR iterations without cancelling explicit qualification runs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verified-groundwork-consumer:
     runs-on: windows-latest
@@ -45,15 +50,53 @@ jobs:
           $affected = ($paths -match '^(src/|tests/WorldsYetUnseen\.(Gameplay|Client)\.Tests/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
             ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:') -or
             ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Confirm-CraftProofProvenance|Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Test-ActionFeedback|Build-OfflineInstaller)\.ps1$)')
+          # Narrow only known editorial or isolated test-source changes. Preserve
+          # verified package/build checks for all consumer-affecting changes.
+          $editorialPattern = '^(AGENTS\.md|README\.md)$'
+          $testPattern = '^tests/WorldsYetUnseen\.(Gameplay|Client)\.Tests/[^/]+\.cs$'
+          $editorialOnly = $paths.Count -gt 0 -and @($paths | Where-Object { $_ -notmatch $editorialPattern }).Count -eq 0
+          $testOnly = $paths.Count -gt 0 -and [bool]($paths -match $testPattern) -and @($paths | Where-Object { $_ -notmatch $testPattern -and $_ -notmatch $editorialPattern }).Count -eq 0
+          $clientTests = $affected -and (-not $testOnly -or [bool]($paths -match '^tests/WorldsYetUnseen\.Client\.Tests/'))
+          $runtimeProofs = $affected -and -not $testOnly
+          $offlineProofs = -not ($editorialOnly -or $testOnly)
+          $gameplay = 'none'
+          if ($affected) {
+            $gameplay = '--aurora-only'
+            if ($testOnly -and -not ($paths -match '^tests/WorldsYetUnseen\.Gameplay\.Tests/')) {
+              $gameplay = 'none'
+            } elseif ($paths -match '^(src/WorldsYetUnseen\.Gameplay/|tests/WorldsYetUnseen\.Gameplay\.Tests/)') {
+              # The harness already provides deterministic feature-specific modes.
+              # Mixed, shared or unknown gameplay changes run the complete portable harness.
+              $gameplay = 'full'
+              $relevant = @($paths | Where-Object { $_ -notmatch $editorialPattern -and $_ -notmatch '^tests/WorldsYetUnseen\.Client\.Tests/[^/]+\.cs$' })
+              $groups = [ordered]@{
+                '--aurora-only' = '^(src/WorldsYetUnseen\.Gameplay/AuroraSchedule\.cs|tests/WorldsYetUnseen\.Gameplay\.Tests/AuroraScheduleTests\.cs)$'
+                '--inventory-only' = '^(src/WorldsYetUnseen\.Gameplay/Inventory(Operations|State)\.cs|tests/WorldsYetUnseen\.Gameplay\.Tests/InventoryTests\.cs)$'
+                '--construction-only' = '^(src/WorldsYetUnseen\.Gameplay/Construction(Geometry|Operations|State)\.cs|tests/WorldsYetUnseen\.Gameplay\.Tests/ConstructionTests\.cs)$'
+                '--craft-only' = '^(src/WorldsYetUnseen\.Gameplay/ModularCraft(Fixture|Operations|State)\.cs|tests/WorldsYetUnseen\.Gameplay\.Tests/ModularCraftTests\.cs)$'
+              }
+              foreach ($entry in $groups.GetEnumerator()) {
+                if ($relevant.Count -gt 0 -and @($relevant | Where-Object { $_ -notmatch $entry.Value }).Count -eq 0) { $gameplay = $entry.Key; break }
+              }
+            }
+          }
           "consumer=$($affected.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "client-tests=$($clientTests.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "runtime-proofs=$($runtimeProofs.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "offline-proofs=$($offlineProofs.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "gameplay-selection=$gameplay" >> $env:GITHUB_OUTPUT
+          "Validation scope: consumer=$affected; client-tests=$clientTests; runtime-proofs=$runtimeProofs; offline-proofs=$offlineProofs; gameplay=$gameplay" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Verify displayed handoff analysis
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: ./scripts/Test-OrbitHandoffDisplay.ps1
 
       - name: Verify pinned preview provenance rejection cases
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: ./scripts/Test-GroundworkPreviewProvenance.ps1
 
       - name: Verify bounded fixed-Orbit qualification preparation
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: |
           ./scripts/Test-FixedOrbitQualificationPlan.ps1
           ./scripts/Test-FixedOrbitCaptures.ps1
@@ -65,7 +108,8 @@ jobs:
           global-json-file: global.json
 
       - name: Verify bounded local settings and atomic recovery
-        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        # The complete verified bootstrap already executes these tests on dispatch.
+        if: github.event_name == 'pull_request' && steps.scope.outputs.client-tests == 'true'
         run: |
           dotnet run --project tests/WorldsYetUnseen.Client.Tests -c Release -p:RestoreLockedMode=true
           if ($LASTEXITCODE -ne 0) { throw 'Settings robustness verification failed.' }
@@ -164,23 +208,31 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Verified consumer gate failed.' }
 
       - name: Verify bounded read-only world catalogue without a GPU
-        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: |
           dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --world-catalogue-proof
           if ($LASTEXITCODE -ne 0) { throw 'World catalogue verification failed.' }
       - name: Verify typed player action feedback without a GPU
-        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: ./scripts/Test-ActionFeedback.ps1
 
-      - name: Verify pure aurora visual schedule
-        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+      - name: Verify affected portable gameplay contracts
+        # Manual dispatch executes the complete gameplay harness in verified bootstrap.
+        if: github.event_name == 'pull_request' && steps.scope.outputs.gameplay-selection != 'none'
+        env:
+          GAMEPLAY_SELECTION: ${{ steps.scope.outputs.gameplay-selection }}
         run: |
           $env:GROUNDWORK_NUGET_FEED = $env:GROUNDWORK_ARTIFACT_DIR
-          dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -p:RestoreLockedMode=true -- --aurora-only
-          if ($LASTEXITCODE -ne 0) { throw 'Aurora visual schedule verification failed.' }
+          $arguments = @('run', '--project', 'tests/WorldsYetUnseen.Gameplay.Tests', '-c', 'Release', '-p:RestoreLockedMode=true')
+          if ($env:GAMEPLAY_SELECTION -ne 'full') {
+            if ($env:GAMEPLAY_SELECTION -cnotin @('--aurora-only', '--inventory-only', '--construction-only', '--craft-only')) { throw 'Unknown gameplay validation scope.' }
+            $arguments += @('--', $env:GAMEPLAY_SELECTION)
+          }
+          & dotnet @arguments
+          if ($LASTEXITCODE -ne 0) { throw 'Affected gameplay contract verification failed.' }
 
       - name: Verify deterministic night-sky observer without a GPU
-        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: |
           $env:WYU_NIGHT_SKY = '1'
           dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --night-sky-contract-proof
@@ -189,7 +241,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Night sky attribution is missing.' }
 
       - name: Verify deterministic modular craft without a GPU
-        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: |
           $client = 'artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'
           $output = Join-Path $env:RUNNER_TEMP 'modular-craft-proof.json'
@@ -203,7 +255,7 @@ jobs:
         run: ./scripts/Test-OrbitMaterialReadiness.ps1
 
       - name: Verify embedded cooked prop assets without a GPU
-        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: |
           $client = 'artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'
           foreach ($mode in 'cooked', 'legacy') {
@@ -214,28 +266,35 @@ jobs:
           }
 
       - name: Verify buffered sky measurement events without a GPU
-        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: ./scripts/Test-SkyMeasurementBuffer.ps1
 
       - name: Verify bounded native orbit capture adapter without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: ./scripts/Test-NativeOrbitSmokeAdapter.ps1 -ChildCustody
 
       - name: Verify the R09 density comparison protocol without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: ./scripts/Test-R09ComparisonProtocol.ps1
 
       - name: Preserve the original R09 upload latency failures without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: ./scripts/Test-R09HistoricalLatency.ps1
 
       - name: Verify bounded detailed R09 preparation decoding without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: ./scripts/Test-R09PreparationLatency.ps1
 
       - name: Verify strict optional R09 preparation protocol against actual raw evidence
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: ./scripts/Test-R09PreparationProtocol.ps1
 
       - name: Verify bounded readiness observer decoding without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: ./scripts/Test-R09ReadinessObserver.ps1
 
       - name: Verify explicit readiness observer protocol and unchanged original limits
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
         run: ./scripts/Test-R09ReadinessObserverProtocol.ps1
 
       - name: Verify exact presentation acknowledgement without polling
