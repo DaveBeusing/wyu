@@ -464,3 +464,7 @@ used for the locked build through `scripts/Confirm-CraftProofProvenance.ps1`;
 a stale or malformed report fails the consumer check. Updating a package pin
 must also update the report tuple. Frozen pilot reports retain their original
 identities; a fresh report does not transfer installed qualification.
+
+## Development validation and qualification
+
+For ordinary work follow the [risk-based development policy](../AGENTS.md): reuse the approved immutable engine package when unchanged, build affected projects in the intended configuration, and run targeted tests or an applicable smoke. Use already-built outputs for further checks and accept equivalent successful CI evidence instead of repeating it locally. Batch coherent engine pins and keep required package identities, locks and provenance checks. Complete bootstrap, installed reference and lifecycle qualification are reserved for the applicable milestone, release or relevant contract change. Historical candidate records remain bound to their original inputs.

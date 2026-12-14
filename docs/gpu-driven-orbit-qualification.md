@@ -164,3 +164,7 @@ $env:WYU_ORBIT_MESHES = 'grouped-unculled'
 dotnet run --project src/WorldsYetUnseen.Client -c Release -- --flight C:/Temp/wyu-reference-b-slot
 Remove-Item Env:WYU_ORBIT_MESHES
 ```
+
+## Lean development and qualification
+
+Apply [RBLD](../AGENTS.md) and the [reference measurement policy](reference-measurement-policy.md). Use one coordinated producer/consumer validation scope, targeted portable or authorized experimental checks for ordinary integration and the complete installed/reference campaign at the applicable qualification decision. Reuse compatible scoped results and the standalone installer-lifecycle evidence for unchanged installer/lifecycle behavior; retain exact new payload integrity checks. Existing runtime admission, R09 failure, evidence binding, coverage, performance, memory, physical display and default activation requirements remain unchanged.
