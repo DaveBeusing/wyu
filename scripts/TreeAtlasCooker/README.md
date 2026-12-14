@@ -1,6 +1,6 @@
 # Original opaque tree atlas
 
-`TreeAtlasCooker` authors the bark/needle atlas entirely from the versioned integer pixel recipe in Program.cs. There are no external source images. The left 64 pixels are bark, the right 64 pixels opaque needles. UV charts retain an eight-pixel gutter at native mip zero and two pixels at the existing coarse mip two. Both polygonal LODs preserve all existing triangle positions and winding and use the same chart regions. The tree remains the existing joined opaque cone model; cutout, submeshes and prop shadows are not implemented.
+`TreeAtlasCooker` authors the bark/needle atlas entirely from the versioned integer pixel recipe in Program.cs. There are no external source images. The left 64 pixels are bark, the right 64 pixels opaque needles. UV charts retain an eight-pixel gutter at native mip zero and two pixels at the existing coarse mip two. Both polygonal LODs map the opt-in v2 layered tree recipe with the same bark/foliage regions: 28/16 triangles, three asymmetric overlapping crown whorls and the existing 4.5m bounds. Ordinary untextured tree geometry is unchanged. This opaque producer keeps all atlas alpha at 255; the separate existing TreeCutoutAtlas producer supplies optional cutout foliage. Submeshes and prop shadows remain unavailable.
 
 From the repository root, using the verified consumer SDK/package feed:
 

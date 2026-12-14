@@ -4,7 +4,7 @@ using Groundwork.Rendering.Materials;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>CPU-only proof entry for the opt-in opaque tree atlas and unchanged LOD geometry.</summary>
+/// <summary>CPU-only proof entry for the opt-in opaque tree atlas and bounded layered LOD geometry.</summary>
 public static class TreeMaterialProof
 {
     public static void Run()
@@ -15,6 +15,7 @@ public static class TreeMaterialProof
         {
             int sides = lod == 0 ? 7 : 4;
             var original = ReferenceProps.UnmappedTree(sides);
+            VerifyCrownGeometry(original, sides);
             var generated = TreeUvMaterials.Tree(lod);
             var repeated = TreeUvMaterials.Generate(original, sides);
             var attrs = generated.Attributes ?? throw new InvalidOperationException("Tree attributes are missing.");
@@ -85,8 +86,46 @@ public static class TreeMaterialProof
                     Require(pixels[offset] == 255, "Opaque tree atlas unexpectedly contains alpha coverage.");
             }
         }
-        Console.WriteLine("PASS: original opaque tree atlas, complete deterministic GWVA/TBN, preserved near/far geometry and 12 atomic material targets.");
+        Console.WriteLine("PASS: layered tree crowns (28/16 triangles), complete deterministic GWVA/TBN, unchanged bounds and 12 atomic material targets.");
     }
+    internal static void VerifyCrownGeometry(Groundwork.Rendering.RenderMesh mesh, int sides)
+    {
+        Require(mesh.Indices.Length == ReferenceProps.TreeIndexCount(sides) &&
+            mesh.Positions.Length == ReferenceProps.TreePositionCount(sides), "Layered tree work is not bounded.");
+        Require(mesh.Indices.Length / 3 == (sides == 7 ? 28 : 16), "Tree LOD triangle limits changed.");
+        float[] tops = [2.8f, 3.55f, 4.2f];
+        for (int layer = 0; layer < ReferenceProps.TreeCrownLayers; layer++)
+        {
+            int first = (layer + 1) * (sides + 1);
+            Require(mesh.Positions[first + sides].Y == tops[layer], "LOD crown landmarks disagree.");
+            float minimum = float.MaxValue, maximum = float.MinValue;
+            for (int side = 0; side < sides; side++)
+            {
+                var p = mesh.Positions[first + side];
+                float radius = MathF.Sqrt(p.X * p.X + p.Z * p.Z);
+                minimum = MathF.Min(minimum, radius); maximum = MathF.Max(maximum, radius);
+            }
+            Require(maximum - minimum > .025f, "Crown whorl lost its asymmetric silhouette.");
+        }
+        for (int vertex = 0; vertex < mesh.Positions.Length; vertex++)
+        {
+            var p = mesh.Positions[vertex];
+            Require(float.IsFinite(p.LengthSquared()) && p.Y >= 0 && p.LengthSquared() <= 4.5f * 4.5f,
+                "Tree geometry escaped its existing model sphere.");
+            Require(vertex <= sides ? p.Y <= 2.25f : p.Y >= .9f, "Bark and foliage vertex ranges overlap.");
+        }
+        for (int triangle = 0; triangle < mesh.Indices.Length; triangle += 3)
+        {
+            var a = mesh.Positions[(int)mesh.Indices[triangle]];
+            var b = mesh.Positions[(int)mesh.Indices[triangle + 1]];
+            var c = mesh.Positions[(int)mesh.Indices[triangle + 2]];
+            var normal = Vector3.Cross(b - a, c - a);
+            Require(normal.LengthSquared() > 1e-8f && float.IsFinite(normal.LengthSquared()), "Tree contains a degenerate triangle.");
+            var center = (a + b + c) / 3;
+            Require(normal.X * center.X + normal.Z * center.Z > 0, "Tree winding no longer faces outward.");
+        }
+    }
+
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
