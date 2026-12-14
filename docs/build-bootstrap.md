@@ -3,10 +3,43 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.49011693117.1` and commits the SDK-generated lockfile.
+`0.1.0-dev.49172614095.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
-The current pin uses the original successful master producer
+The current pin uses original successful regular master push producer
+[49172614095, attempt1](https://github.com/DaveBeusing/Groundwork/actions/runs/49172614095),
+source `d6a9372b140aedd3b8ddf17b300d792146d95f0c`. Its complete
+[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete)
+is published release480880555. All fourteen original assets passed draft and
+published byte round trips plus independent code/security checks. Original manifest SHA-256:
+`4B8496050C91383A37A5BAAB4C001C9651333934B7ED8176EF0380FB0191293B`;
+archive record `032F9B93209EEF4685914E8B7C4BDA238A8BFC87BE62C3232F1CF7FBE1378506`;
+original artifact ZIP `8E7114DFEE3D4ED8BC47C51B251925350F42C2C08A7EAF11EA9B8FD7FBBED0F0`.
+The default remains None; ordinary Aurora walking still requires the existing
+explicit `--preview-certified-walking` option. This successor includes charged
+whole-motion and candidate-prefix support-direction proposals with unchanged
+interval thresholds, Contact guards and caller limits. Source correctness and
+local consumer checks do not qualify new-package gameplay, current-world
+collision/edit/save-reload, installed play, performance or default activation.
+Earlier UI and runtime evidence remains bound to its original66ef package.
+
+The preceding explicit-walking pin used the original successful regular master push producer
+[49160646986, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49160646986),
+source `66ef859c05c46a34493f7875d6b27bb15b204305`. Its complete
+[immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49160646986.1-immutable-complete)
+is release 480797049, an immutable prerelease rather than Latest. All fourteen
+assets passed draft and published byte round trips. Original manifest SHA-256:
+`4F9C133A37D5DF8DB61DC546D2E693A74DDF8A365A0B82CA1B9414884286B79E`;
+archive record `66174B0717D4393D3AA2D282E84BBF57E9C45BADB75F4AB1C68CC8C0B7C0E727`;
+original artifact ZIP `3E2226E0387C54129596B2A3EA057B38AE7BB64CD31AF169529390BDFD5EBD6D`.
+This package pin selects no walking policy: the public default remains None.
+CertifiedHorizontalBlock is explicit opt-in; its blocked-only evidence grants no
+lateral motion to the evidence fraction. Eight retained direction/context cases
+remain BudgetExceeded. Runtime/gameplay/current-world, shipping stack-version
+and headroom, installed/visual/playable and production/default activation gates
+remain open. Earlier qualification is not transferred by this archive.
+
+The preceding raster-observation pin used the original successful master producer
 [49011693117, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49011693117),
 source `53db4718c84b9238aa609f7f01f5ae257f49052e`. Its complete
 [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49011693117.1-immutable-complete)
@@ -431,3 +464,7 @@ used for the locked build through `scripts/Confirm-CraftProofProvenance.ps1`;
 a stale or malformed report fails the consumer check. Updating a package pin
 must also update the report tuple. Frozen pilot reports retain their original
 identities; a fresh report does not transfer installed qualification.
+
+## Development validation and qualification
+
+For ordinary work follow the [risk-based development policy](../AGENTS.md): reuse the approved immutable engine package when unchanged, build affected projects in the intended configuration, and run targeted tests or an applicable smoke. Use already-built outputs for further checks and accept equivalent successful CI evidence instead of repeating it locally. Batch coherent engine pins and keep required package identities, locks and provenance checks. Complete bootstrap, installed reference and lifecycle qualification are reserved for the applicable milestone, release or relevant contract change. Historical candidate records remain bound to their original inputs.

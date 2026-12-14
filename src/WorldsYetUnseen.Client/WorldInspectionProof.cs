@@ -27,6 +27,7 @@ internal static class WorldInspectionProof
             VerifyAssets(canonical);
             VerifyExport(output, canonical);
             VerifyNamespace(output, WorldInspection.Serialize(canonical, "fixed-point"));
+            WorldInspectionNamespaceProof.Verify(output, WorldInspection.Serialize(canonical, "fixed-point"));
             WorldInspectionExport.WriteBytes(output, "canonical-fixture.json", WorldInspection.Serialize(canonical, "fixed-point"));
             Console.WriteLine("PASS: world inspector committed reads, rebase, missing/stale/held/terminal, canonical export and bounded metadata.");
             Console.WriteLine($"Canonical fixture SHA256 {WorldInspection.Hash(WorldInspection.Serialize(canonical, "fixed-point"))}");

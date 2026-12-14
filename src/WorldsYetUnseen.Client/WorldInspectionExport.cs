@@ -70,7 +70,8 @@ internal sealed partial class WorldInspectionExportDirectory : IDisposable
             {
                 // The already pinned parent cannot be replaced while its child is created/opened.
                 Directory.CreateDirectory(part.FullName);
-                var pin = Open(part.FullName, 0x80 | 0x20, 3, 3, 0);
+                // Deny write as well as delete: an existing directory can become a junction in place.
+                var pin = Open(part.FullName, 0x80 | 0x20, 1, 3, 0);
                 _pins.Add(pin); Verify(pin, directory: true);
             }
         }
@@ -113,7 +114,7 @@ internal sealed partial class WorldInspectionExportDirectory : IDisposable
         var lengthOffset = rootOffset + IntPtr.Size;
         var nameOffset = lengthOffset + sizeof(uint);
         var data = new byte[nameOffset + sizeof(char) * filename.Length];
-        MemoryMarshal.Write(data.AsSpan(rootOffset), _pins[^1].DangerousGetHandle());
+        // A basename with null RootDirectory renames within the source directory.
         MemoryMarshal.Write(data.AsSpan(lengthOffset), sizeof(char) * filename.Length);
         MemoryMarshal.AsBytes(filename.AsSpan()).CopyTo(data.AsSpan(nameOffset));
         fixed (byte* pointer = data)

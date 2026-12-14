@@ -30,6 +30,25 @@ Omitting `--free-test-world` keeps the ordinary controls and save namespace.
 All actual terrain, actor, opacity, publication and fence checks remain in force;
 test mode does not certify Aurora or make unsupported flight optical profiles available.
 
+For the explicit walking experiment, add `--preview-certified-walking` to a
+`--volume-aurora` launch. It selects the engine's bounded horizontal-block policy
+only for ordinary Aurora walking, including constructed static obstacles. Without
+this option, walking retains the existing policy. Other Aurora options never
+select it. Cave walking, climbing, landing and validation retain their existing
+paths. The option is startup-only and is not stored in a save.
+
+This preview pins engine `d6a9372b140aedd3b8ddf17b300d792146d95f0c` / package
+`0.1.0-dev.49172614095.1` from the validated original regular master producer
+49172614095. Published immutable prerelease480880555 uses tag
+`archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete`.
+All fourteen original assets passed draft and published byte checks; new-package
+playable acceptance remains a separate gate. The earlier
+66ef package's eight retained BudgetExceeded cases remain historical observations,
+not outcomes attributed to this successor. Existing preview selection and normal
+defaults are unchanged. Current-world/actor, collision/edit/save-reload, installed,
+visual, performance and production/default activation remain unqualified; earlier
+screenshots or saved movement endpoints do not transfer to this new pin.
+
 These unique options may appear in any order. `--continue` accepts only a nonempty
 GUID in N format, never a path; it opens a save in the selected namespace without conversion or
 creation. Busy, incompatible, recovery-only and non-Far-Horizon/import saves are
