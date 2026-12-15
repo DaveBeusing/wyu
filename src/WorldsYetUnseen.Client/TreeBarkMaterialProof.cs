@@ -20,7 +20,7 @@ internal static class TreeBarkMaterialProof
         for (int index = 0; index < names.Length; index++)
         {
             using var stream = typeof(TreeAtlas).Assembly.GetManifestResourceStream(
-                "WorldsYetUnseen.Client.Assets.TreeAtlas." + names[index] + ".tga")
+                TreeAtlas.Prefix + names[index] + ".tga")
                 ?? throw new InvalidOperationException("Missing embedded bark atlas source.");
             Require(stream.Length == 18 + 128 * 128 * 4, "Bark source escaped the existing atlas bound.");
             var bytes = new byte[(int)stream.Length]; stream.ReadExactly(bytes);

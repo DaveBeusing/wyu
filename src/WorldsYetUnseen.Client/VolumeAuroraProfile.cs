@@ -11,13 +11,13 @@ namespace WorldsYetUnseen.Client;
 internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? ContinueSlot = null,
     bool PreviewNight = false, bool SkyView = false, bool FreeTestWorld = false,
     bool PreviewCertifiedWalking = false, bool PreviewClouds = false, bool PreviewCloudShapeOnly = false, bool PreviewTreeCutouts = false,
-    bool PreviewPropMips = false)
+    bool PreviewPropMips = false, bool PreviewBarkBrown = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
         float? activity = null;
         Guid? slot = null;
-        bool night = false, skyView = false, freeTestWorld = false, certifiedWalking = false, clouds = false, shapeOnly = false, treeCutouts = false, propMips = false;
+        bool night = false, skyView = false, freeTestWorld = false, certifiedWalking = false, clouds = false, shapeOnly = false, treeCutouts = false, propMips = false, barkBrown = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < args.Length; index++)
         {
@@ -25,6 +25,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
             if (!seen.Add(option)) throw Usage();
             switch (option)
             {
+                case "--preview-bark-brown": barkBrown = true; break;
                 case "--preview-prop-mips": propMips = true; break;
                 case "--preview-tree-cutouts": treeCutouts = true; break;
                 case "--preview-clouds": clouds = true; break;
@@ -49,8 +50,8 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
                 default: throw Usage();
             }
         }
-        if (shapeOnly && !clouds || propMips && !treeCutouts) throw Usage();
-        return new(activity, slot, night, skyView, freeTestWorld, certifiedWalking, clouds, shapeOnly, treeCutouts, propMips);
+        if (shapeOnly && !clouds || (propMips || barkBrown) && !treeCutouts) throw Usage();
+        return new(activity, slot, night, skyView, freeTestWorld, certifiedWalking, clouds, shapeOnly, treeCutouts, propMips, barkBrown);
     }
 
     internal VolumeWalkingPolicy WalkingPolicy => PreviewCertifiedWalking
@@ -60,14 +61,14 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
 
     internal void RequireHostMode(bool freeTestWorld)
     {
-        if (PreviewPropMips && !PreviewTreeCutouts)
+        if ((PreviewPropMips || PreviewBarkBrown) && !PreviewTreeCutouts)
             throw new InvalidOperationException("Filtered tree materials require --preview-tree-cutouts.");
         if (freeTestWorld != FreeTestWorld)
             throw new InvalidOperationException("Aurora world mode must match the explicit --free-test-world option.");
     }
 
     private static ArgumentException Usage() => new(
-        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only]] [--preview-tree-cutouts [--preview-prop-mips]]");
+        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only]] [--preview-tree-cutouts [--preview-prop-mips] [--preview-bark-brown]]");
 }
 
 internal static partial class VolumeAuroraProfile

@@ -10,6 +10,7 @@
     <RootNamespace>WorldsYetUnseen.Client</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Assets/TreeBrownAtlas/*;Assets/TreeBrownCutoutAtlas/*" />
     <EmbeddedResource Include="Assets/OrbitDemo/boulder_01_lod*.bin" />
     <EmbeddedResource Include="Assets/OrbitDemo/*.gwtx;Assets/OrbitDemo/manifest.json" />
     <EmbeddedResource Include="Assets/CookedStatic/**/manifest.json;Assets/CookedStatic/**/*.worb;Assets/CookedStatic/**/*.gwva;Assets/CookedStatic/**/*.gwmat;Assets/CookedStatic/**/*.gwtx" />
