@@ -1,3 +1,5 @@
+using Groundwork.Rendering.D3D12;
+
 namespace WorldsYetUnseen.Client;
 
 /// <summary>Inactive startup preparation for the existing immutable tree appearance. Main/host routing
@@ -12,6 +14,12 @@ internal static class VolumeTreeMaterialPreview
         try { return VolumeAuroraOptions.Parse(options).PreviewTreeCutouts; }
         catch (ArgumentException) { return false; }
     }
+
+    // PBR terrain needs explicit ambient/direct inputs. Scope this existing lighting adapter
+    // to the typed tree-preview option; ordinary and cloud/Aurora-only cameras stay untouched.
+    internal static VolumeCamera ApplyLighting(VolumeCamera camera, ulong tick, double fraction,
+        VolumeAuroraOptions? options) => options?.PreviewTreeCutouts == true
+        ? ReferenceSunlight.Apply(camera, tick, fraction) : camera;
 
     internal static void Configure(string[] args)
     {

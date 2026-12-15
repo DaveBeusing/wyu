@@ -1,3 +1,5 @@
+using System.Numerics;
+using Groundwork.Voxels;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Rendering.Materials;
 using WorldsYetUnseen.Gameplay;
@@ -9,6 +11,7 @@ internal static class VolumeTreeMaterialProof
 {
     internal static void VerifyOptions()
     {
+        VerifyLighting();
         Require(!VolumeAuroraOptions.Parse([]).PreviewTreeCutouts, "Tree cutouts changed ordinary defaults.");
         var combined = VolumeAuroraOptions.Parse(["--preview-tree-cutouts", "--preview-clouds", "--preview-night"]);
         Require(combined.PreviewTreeCutouts && combined.PreviewClouds && combined.PreviewNight &&
@@ -58,6 +61,35 @@ internal static class VolumeTreeMaterialProof
         Require(!appearance.Targets[0].Slot.IsProp && appearance.Targets[0].Slot.Material == (ushort)ReferenceTerrainMaterial.Basalt &&
             !appearance.Targets[3].Slot.IsProp && appearance.Targets[3].Slot.Material == (ushort)ReferenceTerrainMaterial.OchreStone,
             "Far Horizon canonical terrain material IDs differ from the existing palette.");
+    }
+
+    private static void VerifyLighting()
+    {
+        var eye = new PlanetVector(0, 4100, 0);
+        var sky = ReferenceSky.Create(eye, Vector3.UnitZ, Vector3.UnitY, 1, 42, 9000, 0, 0);
+        var camera = new VolumeCamera(default, eye, Vector3.UnitZ, Vector3.UnitY, 1, .08f, 150,
+            new(.4f), new(.2f)) { Sky = sky };
+        VolumeAuroraOptions?[] inactive = [null, new(), new(PreviewClouds: true), new(PreviewActivity: 1)];
+        foreach (var options in inactive)
+            Require(VolumeTreeMaterialPreview.ApplyLighting(camera, 9000, 0, options) == camera,
+                "Tree lighting changed ordinary, cloud-only or Aurora-only cameras.");
+        var tree = new VolumeAuroraOptions(PreviewTreeCutouts: true);
+        var day = VolumeTreeMaterialPreview.ApplyLighting(camera, 9000, 0, tree);
+        // Use the canonical sky direction even when the supplied tick points the other way.
+        Require(VolumeTreeMaterialPreview.ApplyLighting(camera, 27000, 0, tree) == day,
+            "Tree lighting ignored the canonical sky sun direction.");
+        var nightCamera = camera with { Sky = sky with { SunDirection = -Vector3.UnitY } };
+        var night = VolumeTreeMaterialPreview.ApplyLighting(nightCamera, 9000, 0, tree);
+        Require(day.Sunlight is { } daylight && night.Sunlight is { } dark &&
+            daylight.Direction == sky.SunDirection && dark.Direction == -Vector3.UnitY &&
+            daylight.Direct.LengthSquared() > 0 && dark.Direct == Vector3.Zero &&
+            daylight.Ambient.LengthSquared() > 0 && dark.Ambient.LengthSquared() > 0 &&
+            daylight.Direct.LengthSquared() + daylight.Ambient.LengthSquared() > dark.Ambient.LengthSquared(),
+            "Tree preview PBR did not receive bounded day/night direct and ambient lighting.");
+        Require(day.Sky == camera.Sky && night.Sky == nightCamera.Sky && day.Position == camera.Position &&
+            day.View == camera.View && day.Fog == camera.Fog && day.Tint == Vector4.One,
+            "Tree lighting changed sky, canonical camera, publication or fog inputs.");
+        Require(day == ReferenceSunlight.Apply(camera, 9000, 0), "Tree preview forked the existing lighting implementation.");
     }
 
     private static void Require(bool condition, string message)

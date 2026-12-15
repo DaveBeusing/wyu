@@ -1038,8 +1038,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     }
 
     private VolumeCamera ApplySunlight(VolumeCamera camera, ulong tick, double fraction) =>
-        _weather is not null && (orbitDemo ? ReferenceSunlight.OrbitEnabled : ReferenceSunlight.Enabled)
-            ? ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo) : camera;
+        _weather is null ? camera : (orbitDemo ? ReferenceSunlight.OrbitEnabled : ReferenceSunlight.Enabled)
+            ? ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo)
+            : VolumeTreeMaterialPreview.ApplyLighting(camera, tick, fraction, volumeAurora);
 
     private VolumeCamera ApplySky(VolumeCamera camera, ulong tick, double fraction, ReferenceAtmosphere? weather,
         (ulong Tick, double Fraction)? auroraClock = null)
