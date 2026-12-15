@@ -13,8 +13,11 @@ internal sealed partial class VolumeExploration
         PlanetWalkState state, BarrierStamp begin, int forward, int right, float angle,
         double speed, double x, double z, double divisor, TextWriter? output = null)
     {
+        bool track = WalkingBudgetLifecycleEnabled;
+        if (track) walkingBudgetLifecycle.Observe(status);
         if (!WalkingBudgetReceipt.TryClaim(ref walkingBudgetReceiptAttempted,
             volumeAurora?.PreviewCertifiedWalking == true, status)) return new(0, 0);
+        WalkingBudgetCaptureResult result;
         try
         {
             var selection = _selection;
@@ -41,9 +44,11 @@ internal sealed partial class VolumeExploration
                 new(_published.Minimum.X, _published.Minimum.Y, _published.Minimum.Z), _published.Width, root is not null,
                 root?.Terrain == _published, root?.Player == state, committed.Stamp == begin,
                 root?.Terrain.Generation ?? 0, root?.Terrain.TerrainRevision ?? 0);
-            return new(WalkingBudgetReceipt.TryWrite(data, output ?? Console.Out) ? 1 : 2, 0);
+            result = new(WalkingBudgetReceipt.TryWrite(data, output ?? Console.Out) ? 1 : 2, 0);
         }
-        catch (Exception failure) { return new(3, failure.HResult); }
+        catch (Exception failure) { result = new(3, failure.HResult); }
+        if (track) walkingBudgetLifecycle.Record(result);
+        return result;
     }
 }
 

@@ -100,7 +100,73 @@ internal sealed partial class VolumeExploration
             Require(exploration.ReportWalkingBudget(VolumeQueryStatus.BudgetExceeded, terrain, state, begin,
                 1, 0, exploration._yaw, 1, Math.Cos(exploration._yaw), Math.Sin(exploration._yaw), 1, output).Code == 0 &&
                 output.ToString() == text, "Full adapter emitted twice.");
+            foreach (var status in Enum.GetValues<VolumeQueryStatus>())
+                if (status != VolumeQueryStatus.BudgetExceeded)
+                    _ = exploration.ReportWalkingBudget(status, terrain, state, begin,
+                        1, 0, exploration._yaw, 1, 0, 0, 1, output);
+            using var summary = new StringWriter(CultureInfo.InvariantCulture);
+            var previousError = Console.Error;
+            try
+            {
+                Console.SetError(summary);
+                exploration.Dispose(); exploration.Dispose(); // Actual host shutdown entry point.
+            }
+            finally { Console.SetError(previousError); }
+            string summaryLine = summary.ToString();
+            Require(summaryLine.StartsWith(WalkingBudgetLifecycle.Prefix, StringComparison.Ordinal) &&
+                summaryLine.Count(value => value == '\n') == 1 &&
+                System.Text.Encoding.UTF8.GetByteCount(summaryLine) <= WalkingBudgetLifecycle.MaximumLineBytes,
+                "Actual shutdown summary was missing, repeated or unbounded.");
+            using var lifecycle = JsonDocument.Parse(summaryLine[WalkingBudgetLifecycle.Prefix.Length..]);
+            var counters = lifecycle.RootElement;
+            Require(counters.GetProperty("Calls").GetInt64() == 7 &&
+                counters.GetProperty("BudgetExceeded").GetInt64() == 2 &&
+                counters.GetProperty("Clear").GetInt64() == 1 && counters.GetProperty("Contact").GetInt64() == 1 &&
+                counters.GetProperty("InitialOverlap").GetInt64() == 1 && counters.GetProperty("CoverageUnavailable").GetInt64() == 1 &&
+                counters.GetProperty("Invalid").GetInt64() == 1 && counters.GetProperty("Other").GetInt64() == 0 &&
+                counters.GetProperty("LastStatus").GetInt32() == (int)VolumeQueryStatus.Invalid &&
+                counters.GetProperty("FirstResultCode").GetInt32() == 1 && counters.GetProperty("Claimed").GetBoolean() &&
+                counters.GetProperty("AppliedCertifiedWalking").GetBoolean() &&
+                counters.GetProperty("Policy").GetInt32() == (int)VolumeWalkingPolicy.CertifiedHorizontalBlock,
+                "Actual hook/shutdown counters or retained capture result changed.");
+            using var defaultOutput = new StringWriter(CultureInfo.InvariantCulture);
+            using var ordinary = new VolumeExploration(world, planet, null!, null, null, null, null,
+                volumeAurora: new());
+            _ = ordinary.ReportWalkingBudget(VolumeQueryStatus.BudgetExceeded, terrain, state, begin, 1, 0, 0, 1, 1, 0, 1, output);
+            ordinary.DisposeWithWalkingBudgetSummary(ordinary.StopAudioPreview, defaultOutput);
+            Require(defaultOutput.ToString().Length == 0 && ordinary.walkingBudgetLifecycle.Calls == 0,
+                "Ordinary non-preview path acquired diagnostic output or counters.");
+            using var flagFalse = new VolumeExploration(world, planet, null!, null, null, null, null, true,
+                volumeAurora: new(FreeTestWorld: true));
+            _ = flagFalse.ReportWalkingBudget(VolumeQueryStatus.BudgetExceeded, terrain, state, begin, 1, 0, 0, 1, 1, 0, 1, output);
+            using var flagOutput = new StringWriter(CultureInfo.InvariantCulture);
+            flagFalse.DisposeWithWalkingBudgetSummary(flagFalse.StopAudioPreview, flagOutput);
+            using var flagJson = JsonDocument.Parse(flagOutput.ToString()[WalkingBudgetLifecycle.Prefix.Length..]);
+            Require(flagJson.RootElement.GetProperty("BudgetExceeded").GetInt64() == 1 &&
+                !flagJson.RootElement.GetProperty("AppliedCertifiedWalking").GetBoolean() &&
+                !flagJson.RootElement.GetProperty("Claimed").GetBoolean() &&
+                flagJson.RootElement.GetProperty("FirstResultCode").GetInt32() == 0,
+                "Requested free-test with unapplied policy was not distinguishable.");
+            using var stopFailure = new VolumeExploration(world, planet, null!, null, null, null, null, true,
+                volumeAurora: new(FreeTestWorld: true, PreviewCertifiedWalking: true));
+            using var broken = new BudgetSummaryBrokenWriter();
+            var audioError = new TimeoutException("Owned stop failure fixture.");
+            int stopCalls = 0;
+            void Stop() { stopCalls++; if (stopCalls == 1) throw audioError; }
+            try { stopFailure.DisposeWithWalkingBudgetSummary(Stop, broken); throw new InvalidOperationException("Stop failure was hidden."); }
+            catch (TimeoutException failure) { Require(ReferenceEquals(failure, audioError), "Diagnostic output replaced audio failure."); }
+            stopFailure.DisposeWithWalkingBudgetSummary(Stop, broken);
+            Require(stopCalls == 2 && broken.Calls == 1, "Stop retry or once-only failed summary ownership changed.");
+            Require(world.Publication.Committed.Read() == before && terrain.Statistics == beforeStatistics,
+                "Hook/shutdown diagnostics changed the real Core or terrain.");
         }
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
     }
+    private sealed class BudgetSummaryBrokenWriter : TextWriter
+    {
+        internal int Calls;
+        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+        public override void WriteLine(string? value) { Calls++; throw new IOException("Owned summary failure fixture."); }
+    }
+
 }

@@ -27,7 +27,7 @@ internal sealed partial class VolumeExploration : IDisposable
     }
     // A timed-out output stop retains its owner so Dispose can be retried safely.
     internal void StopAudioPreview() { _audio?.Dispose(); _audio = null; }
-    public void Dispose() => StopAudioPreview();
+    public void Dispose() => DisposeWithWalkingBudgetSummary(StopAudioPreview);
     private void SuspendAudio() => _audio?.Suspend();
     private void ObserveWalkingAudio(VolumeStreamingCoordinator terrain, PlanetWalkState before, PlanetWalkResult result)
     {
