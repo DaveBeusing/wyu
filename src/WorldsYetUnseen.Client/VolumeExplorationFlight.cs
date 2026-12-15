@@ -76,6 +76,9 @@ internal sealed partial class VolumeExploration
             Notice($"Takeoff blocked: {blocked}");
             return (player, false);
         }
+        var flightObserverEnabled = R09ReadinessObserver.FlightEnabled(
+            Environment.GetEnvironmentVariable("WYU_FLIGHT_OBSERVER_TRACE"));
+        var flightObserverEpisodes = 0;
         var revision = _published.TerrainRevision;
         renderHost.SetOrbitalCaptureScripted(scripted);
         var globeMode = ProceduralGlobe.ReadMode();
@@ -332,15 +335,40 @@ internal sealed partial class VolumeExploration
                 if (SkyMeasurements.RouteGpuEnabled)
                     SkyMeasurements.RegisterRoute(renderer, sequence, flight.Phase.ToString(), presentationTick,
                         far ? orbitCamera : nearCamera, far ? orbit.Scene : null, far, scripted);
+                var flightObserver = R09ReadinessObserver.SampleFlight(flightObserverEnabled,
+                    scripted && far && flight.Phase == ProceduralFlightPhase.Orbit,
+                    new(far ? orbitalEpoch : _published.View.RendererEpoch, _published.Generation, revision, sequence),
+                    ref flightObserverEpisodes);
+                var flightStarted = flightObserver is null ? 0 : Stopwatch.GetTimestamp();
+                RenderSubmissionResult? applicationSubmission = null;
+                var orbitalHorizonHostEligible = false;
                 var routeSubmit = route is null ? 0 : Stopwatch.GetTimestamp();
-                RequireFrame(far
-                    ? SubmitOrbitalFrame(renderer, SkyMeasurements.Submit(orbit))
-                    : renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(nearCamera)));
-                var orbitalHorizonHostEligible = far && renderHost.LastOrbitalHorizonHostEligible;
-                if (scripted || flight.Phase == ProceduralFlightPhase.Landed)
-                    await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token,
-                        pauseWhileMinimized: true).ConfigureAwait(false);
-                var routeObserved = route is null ? 0 : Stopwatch.GetTimestamp();
+                long routeObserved = 0;
+                try
+                {
+                    flightObserver?.RecordLive(R09ObserverPhase.SubmitEntered);
+                    var submitted = far
+                        ? SubmitOrbitalFrame(renderer, SkyMeasurements.Submit(orbit))
+                        : renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(nearCamera));
+                    applicationSubmission = submitted;
+                    flightObserver?.RecordLive(R09ObserverPhase.SubmitReturned);
+                    RequireFrame(submitted);
+                    orbitalHorizonHostEligible = far && renderHost.LastOrbitalHorizonHostEligible;
+                    if (scripted || flight.Phase == ProceduralFlightPhase.Landed)
+                        await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token,
+                            pauseWhileMinimized: true, observer: flightObserver).ConfigureAwait(false);
+                }
+                finally
+                {
+                    routeObserved = route is null ? 0 : Stopwatch.GetTimestamp();
+                    // Read/report only when explicitly enabled; never mask the original route failure.
+                    if (flightObserver is not null)
+                    {
+                        try { flightObserver.TryWriteFlight(flightStarted, Stopwatch.GetTimestamp(),
+                            renderer.Read().LastPresentedSequence, applicationSubmission?.ToString()); }
+                        catch (Exception) { }
+                    }
+                }
                 if (far && MeasureR09 && !orbitMeshReceipt && globeMode != ProceduralGlobe.MeshMode.Baseline)
                 {
                     var presented = renderer.Read().LastPresentedSequence;

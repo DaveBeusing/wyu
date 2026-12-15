@@ -74,6 +74,54 @@ internal static class R09ReadinessObserverProof
         Require(full.IsAttributable(100, 1000), "exact capacity");
         full.Record(new(R09ObserverPhase.PollEntered, 500, 2, 20, 66));
         Require(!full.IsAttributable(100, 1000), "overflow");
+        Require(!R09ReadinessObserver.FlightEnabled(null) && !R09ReadinessObserver.FlightEnabled("0") &&
+            R09ReadinessObserver.FlightEnabled("1"), "separate flight opt-in");
+        Require(R09ReadinessObserver.CreateFlight(false, default) is null, "disabled flight allocates no recorder");
+        var identity = new R09ReadinessObserver.FlightIdentity(3, 5, 0, 7);
+        R09ReadinessObserver.Row[] flightRows =
+        [
+            new(R09ObserverPhase.SubmitEntered, 99, 2, 20, 0),
+            new(R09ObserverPhase.SubmitReturned, 100, 2, 20, 0),
+            .. rows
+        ];
+        Require(R09ReadinessObserver.ValidateFlight(identity, 10_000_000, 98, 200,
+            flightRows, 2, false, false), "flight application submit then polling");
+        Require(!Valid(rows, path: "FlightDiagnostic"), "flight cannot qualify R09");
+        var flight = R09ReadinessObserver.CreateFlight(true, identity)!;
+        foreach (var row in flightRows) flight.Record(row);
+        Require(!flight.IsAttributable(98, 200), "flight recorder cannot certify R09");
+        var misbound = new R09ReadinessObserver("Movement", 3, 5, identity);
+        foreach (var row in rows) misbound.Record(row);
+        Require(!misbound.IsAttributable(100, 200), "flight identity cannot credit a qualified path");
+        var episodes = 0;
+        Require(R09ReadinessObserver.SampleFlight(false, true, identity, ref episodes) is null && episodes == 0,
+            "disabled sampling consumes no budget");
+        Require(R09ReadinessObserver.SampleFlight(true, false, identity, ref episodes) is null && episodes == 0,
+            "non Orbit or non waiting episode consumes no budget");
+        for (var index = 0; index < R09ReadinessObserver.FlightEpisodeLimit; index++)
+            Require(R09ReadinessObserver.SampleFlight(true, true, identity with { Sequence = (ulong)index + 1 },
+                ref episodes) is not null, "admitted bounded episode");
+        // Exhaustion must reject even a malformed identity without allocating/validating a new recorder.
+        Require(R09ReadinessObserver.SampleFlight(true, true, default, ref episodes) is null &&
+            episodes == R09ReadinessObserver.FlightEpisodeLimit, "exhausted flight sampling fails closed");
+        var changedIdentity = identity with { TerrainRevision = 1, Sequence = 8 };
+        Require(identity.TerrainRevision == 0 && identity.Sequence == 7 && changedIdentity.Sequence == 8,
+            "revision and sequence identity immutable, revision zero allowed");
+        foreach (var invalid in new[] { identity with { RendererEpoch = 0 }, identity with { Generation = 0 },
+            identity with { Sequence = 0 } })
+            Require(!R09ReadinessObserver.ValidateFlight(invalid, 10_000_000, 98, 200,
+                flightRows, 2, false, false), "flight invalid identity");
+        Require(!R09ReadinessObserver.ValidateFlight(identity, 10_000_000, 98, 200,
+            flightRows, 2, true, false), "flight overflow fails closed");
+        var reversed = flightRows.ToArray();
+        reversed[1] = reversed[1] with { Qpc = 97 };
+        Require(!R09ReadinessObserver.ValidateFlight(identity, 10_000_000, 98, 200,
+            reversed, 2, false, false), "flight submit monotonic QPC");
+        Require(!R09ReadinessObserver.ValidateFlight(identity, 10_000_000, 98, 200,
+            flightRows, 2, false, true), "flight capture failure");
+        for (var index = flightRows.Length; index <= R09ReadinessObserver.Capacity; index++)
+            flight.Record(new(R09ObserverPhase.PollEntered, 201 + index, 2, 20, index));
+        Require(!flight.IsAttributable(98, 1000), "overflow flight remains nonqualifying");
         Console.WriteLine("R09 readiness observer contract PASSED (synthetic; no runtime attribution).");
         return 0;
     }
