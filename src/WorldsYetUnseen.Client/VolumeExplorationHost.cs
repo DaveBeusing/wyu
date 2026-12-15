@@ -19,6 +19,9 @@ internal static partial class GameHost
         TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool looseBodies = false, bool treeMaterialPreview = false,
         VolumeAuroraOptions? volumeAurora = null)
     {
+        var worldTreeMaterials = volumeAurora?.PreviewTreeCutouts == true;
+        if (worldTreeMaterials && (!PropUvMaterials.Enabled || !TreeUvMaterials.Enabled || !TreeCutoutMaterials.Enabled))
+            throw new InvalidOperationException("Far Horizon tree cutouts require all existing material selectors before host startup.");
         if (treeMaterialPreview && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
             !freeTestWorld || !twilightPreview || saveRoot is null || !TreeUvMaterials.Enabled))
             throw new InvalidOperationException("Tree preview requires its isolated interactive Orbit profile and complete material selection.");
@@ -167,15 +170,23 @@ internal static partial class GameHost
             var orbitDemo = slot?.OrbitDemo ?? orbitSmoke;
             string? orbitMaterialFallbackNotice = null;
             var treeMaterialsAdmitted = false;
-            if (orbitDemo && OrbitDemoPreset.PbrEnabled)
+            if ((orbitDemo && OrbitDemoPreset.PbrEnabled) || worldTreeMaterials)
             {
                 try
                 {
-                    var preparedMaterials = await Task.Run(OrbitTerrainMaterials.Load, token).ConfigureAwait(false);
-                    if (treeMaterialPreview && preparedMaterials.Targets.Length != 12)
+                    var preparedMaterials = worldTreeMaterials
+                        ? await Task.Run(() => OrbitTerrainMaterials.LoadWithPropMaterials(true, true), token).ConfigureAwait(false)
+                        : await Task.Run(OrbitTerrainMaterials.Load, token).ConfigureAwait(false);
+                    if ((treeMaterialPreview || worldTreeMaterials) && preparedMaterials.Targets.Length != 12)
                         throw new InvalidDataException("Tree preview requires twelve atomic material targets.");
                     renderHost.OrbitMaterials = preparedMaterials;
                     treeMaterialsAdmitted = treeMaterialPreview && preparedMaterials.Targets.Length == 12;
+                }
+                catch (Exception error) when (worldTreeMaterials &&
+                    error is InvalidDataException or IOException or UnauthorizedAccessException)
+                {
+                    // A required alpha tree cannot silently acquire an ordinary opaque fallback.
+                    throw new InvalidDataException("Far Horizon tree cutout startup could not validate all twelve material maps; no material-ready claim was made.", error);
                 }
                 catch (InvalidDataException error)
                 {

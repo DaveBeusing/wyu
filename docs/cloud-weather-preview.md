@@ -1,0 +1,63 @@
+# World cloud and foliage preview
+
+Use the verified Release client with the existing Far Horizon preview and its additional cloud opt-in:
+
+```powershell
+WorldsYetUnseen.Client.exe --volume-aurora-contract-proof
+WorldsYetUnseen.Client.exe --volume-aurora --preview-clouds --sky-view
+WorldsYetUnseen.Client.exe --volume-aurora --preview-clouds --preview-tree-cutouts --sky-view
+WorldsYetUnseen.Client.exe --volume-aurora --preview-clouds --preview-cloud-shape-only --sky-view
+WorldsYetUnseen.Client.exe --volume-aurora --preview-clouds --preview-night --preview-activity 1 --sky-view
+```
+
+Cloud illumination uses four bounded light samples. Full light density is the default; `--preview-cloud-shape-only` selects the measured coarse light-density option and requires `--preview-clouds`. View density retains both noise octaves.
+
+Add `--preview-tree-cutouts` for the existing terrain PBR maps and textured three-whorl tree crowns in the same Far Horizon preview. This reuses the twelve-target immutable appearance, texture residency and atomic publication owner. Existing unattributed rocks keep their ordinary fallback. The tree alpha recipe uses the same0.5 mask cutoff and coverage-adjusted mips; very small mips and equal-alpha groups can prevent exact coverage. This does not add prop shadow casting or qualify the twelve-map route under old six/nine-map R09 receipts. The isolated Audio preview keeps its own visual selection.
+
+The console commands `render` and `render clouds` report the cloud startup selection read-only: unavailable outside this preview, off without the flag, requested with full/shape-only light, or sky off when the sky is disabled. They do not prove visible rendering or certification; use the optical HUD for actual admission/fallback. `render clouds on/off` is rejected with usage guidance; change cloud selection at startup.
+
+The explicit tree-cutout route also supplies the existing canonical day/night sunlight adapter to terrain PBR and props. Without that handoff, terrain PBR receives zero direct/ambient light while attributed props use a different unlit fallback; this caused black terrain in the retained native-3 observation. Ordinary, Aurora-only and cloud-only lighting opt-ins remain unchanged. The existing sunlight adapter requests terrain shadows only when direct light is positive; combined timing and visual acceptance remain unqualified.
+
+The existing world selector, save namespaces, ordinary controls and explicit `--preview-certified-walking` policy still apply. `--free-test-world` selects the existing separate test-world namespace. The cloud option is startup-only and is not saved. Omitting it preserves the Aurora-only preview. See [the world preview guide](volume-aurora-preview.md) for movement, flight, Save/Continue and presentation-time controls.
+
+The recipe uses the saved world seed and exact tick/fraction, existing regional cloudiness and biome blend. Cumulus, stratus, cirrus and cumulonimbus weights morph one bounded procedural field; this is a visual recipe rather than a climate simulation. Layer bases are authored at2%,2.8%,4% and2% of planet radius, with formation-dependent thickness and feature size. Coverage approaches exact zero smoothly for clear weather. An exact integer-tick phase reduction supplies bounded periodic advection independently of the weather weights and large floating-point clocks. Presentation lighting uses the same canonical sun direction as the existing sky; changing a lighting preview does not replace saved weather time.
+
+The existing renderer admits clouds only on actual clear-depth pixels in certified sky tiles, with the eye and all admitted opaque geometry below the requested layer. Terrain, objects and uncertified pixels retain their original color/depth. Streaming, edits, nearby actors, unsupported camera domains and resource failures can select the complete legacy frame. The observed status reports certification or fallback; requesting clouds does not certify their rendering. The fixed fine-brick window can certify only part of the view.
+
+Below-layer sky clouds share one bounded atmosphere/cloud/Aurora integration and tone map. Foreground terrain-relative fog, clouds around an inside-layer or above-layer camera, general surface-to-orbit continuity, terrain cloud shadows and multiple scattering remain outside this preview. Existing distance fog retains its original path. This opt-in does not establish art quality, installed lifecycle, combined performance budgets or default activation.
+
+The consumer requires the regular verified Groundwork package that includes world-cloud admission and formation/advection inputs. Builds must use the repository's exact package lock and verified feed; a source overlay is not a substitute. The old491726 common walking/Aurora reference retains its separate identity and evidence.
+
+## First world-start attempt and interpolation correction
+
+The owned 15 December 2026 attempt (`world-composition-preview-20261215/native-1`) ran
+12:10:20.912662-12:13:01.6578867 UTC, PID15572. Physical Return input advanced the
+catalogue and seed42 selection into world startup, which failed in
+`ReferenceWeather.EvaluateCloudiness`; no rendered world acceptance was obtained.
+Exit1, drained logs, unchanged binary closure and preserved pre-existing protected
+files were recorded, without forced termination. The failed artifact remains intact.
+
+The exception did not record its argument values. Source inspection and a CPU
+regression reproduce a concrete mismatch: camera interpolation clamps to inclusive
+`[0,1]`, while the cloud weather/recipe contract requires `[0,1)`. The cloud-only
+boundary now carries `(tick,1)` to `(tick+1,0)` before weather and profile evaluation.
+It does not advance the saved clock or alter Aurora, Walking, persistence, position
+validation or weather guards. An unrepresentable successor at `ulong.MaxValue`
+selects the existing no-cloud fallback instead of wrapping or querying invalid time.
+CPU cases cover weather-segment, day, advection-period and maximum-clock boundaries;
+new native validation is still required on the corrected candidate.
+
+## Bounded natural cloud fixture
+
+Select New Far Horizon World and enter seed 173 for a reproducible cloud candidate.
+A CPU screen of the actual first density candidate retains the unchanged 64-brick
+selection, eight-cell support halo and ordinary 47-cell margins. Its fine upper Y
+is 4191m, above the source envelope alignment prefilter; initial cloudiness is
+about 0.501. This is not a collision-confirmed spawn or raster certificate: normal
+startup must still confirm the published-terrain footprint, and the actual optical
+HUD must report certified sky tiles before rendered clouds can be claimed.
+
+Seed 42 can conservatively fall back because its selected fine box ends below the
+authenticated outer support plane. No planner, halo, numeric admission threshold,
+Walking policy or source envelope is relaxed to display the fixture. General
+weather, movement, flight and save-continuity qualification remains separate.

@@ -1,3 +1,5 @@
+using Groundwork.Rendering.Textures;
+
 namespace WorldsYetUnseen.Client;
 
 /// <summary>CPU-only consumer proof; no native pixels, depth or performance claim.</summary>
@@ -16,6 +18,7 @@ public static class TreeCutoutMaterialProof
         Require(entry.MaterialId == 3 && entry.AlphaMaskCutoff == .5f && entry.Descriptor.Textures.BaseColor is not null,
             "The cutout palette is missing its explicit exact alpha binding.");
         var appearance = OrbitTerrainMaterials.LoadWithPropMaterials(true, true);
+        VolumeTreeMaterialProof.VerifyAppearance(appearance, asset);
         var baseline = OrbitTerrainMaterials.LoadWithPropMaterials(true);
         var palette = appearance.PropPalette ?? throw new InvalidOperationException("Missing cutout prop palette.");
         Require(appearance.Targets.Length == 12 && palette.Entries.Length == 2,
@@ -35,6 +38,8 @@ public static class TreeCutoutMaterialProof
         TreeAtlas.VerifySourceHashes();
         TreeCutoutAtlas.VerifySourceHash();
         var albedo = maps[0];
+        Require(albedo.AlphaMaskCutoff == TreeCutoutMaterials.Cutoff, "Cooked coverage cutoff differs from the native mask cutoff.");
+        VerifyMipCoverage(albedo);
         for (int level = 0; level < 8; level++)
         {
             var mip = albedo.Mips[level]; int size = 128 >> level;
@@ -77,6 +82,54 @@ public static class TreeCutoutMaterialProof
         }
         Console.WriteLine("PASS: explicit cutout tree contract, exact alpha binding, both GWVA LODs, bark retention, authored holes and twelve atomic targets.");
     }
+    private static void VerifyMipCoverage(CookedTexture albedo)
+    {
+        var top = albedo.Mips[0];
+        var topPixels = albedo.Payload.Slice(top.Offset, top.ByteLength);
+        long topCount = top.ByteLength / 4;
+        long passingTop = CountPassing(topPixels);
+        Span<int> histogram = stackalloc int[256];
+        for (int level = 1; level < albedo.Mips.Length; level++)
+        {
+            var previous = albedo.Mips[level - 1];
+            var mip = albedo.Mips[level];
+            var source = albedo.Payload.Slice(previous.Offset, previous.ByteLength);
+            var pixels = albedo.Payload.Slice(mip.Offset, mip.ByteLength);
+            histogram.Clear();
+            // Independent power-of-two box reduction of the ACTUAL preceding adjusted alpha.
+            // Equal-valued texels cannot be split without invented spatial dithering.
+            for (int y = 0; y < mip.Height; y++)
+            for (int x = 0; x < mip.Width; x++)
+            {
+                int first = (2 * y * previous.Width + 2 * x) * 4 + 3;
+                int row = previous.RowBytes;
+                int alpha = (source[first] + source[first + 4] + source[first + row] + source[first + row + 4] + 2) / 4;
+                histogram[alpha]++;
+            }
+            long count = mip.ByteLength / 4;
+            long nonzero = count - histogram[0];
+            long largestTie = 0;
+            for (int alpha = 1; alpha < 256; alpha++) largestTie = Math.Max(largestTie, histogram[alpha]);
+            long baselinePassing = 0;
+            for (int alpha = 128; alpha < 256; alpha++) baselinePassing += histogram[alpha];
+            long passing = CountPassing(pixels);
+            long error = Math.Abs(passing * topCount - passingTop * count);
+            Require(error <= Math.Abs(baselinePassing * topCount - passingTop * count),
+                "Coverage adjustment made the existing box-filter coverage less accurate.");
+            long unreachable = Math.Max(0, passingTop * count - nonzero * topCount);
+            Require(2 * error <= largestTie * topCount + 2 * unreachable,
+                "Mip coverage exceeds its finite equal-alpha/texel quantization bound.");
+            Console.WriteLine($"Tree alpha mip{level}: passing={passing}/{count}; base={passingTop}/{topCount}; " +
+                $"maximum tied texels={largestTie}; coverage error={(double)error / (count * topCount):F6}.");
+        }
+        static long CountPassing(ReadOnlySpan<byte> pixels)
+        {
+            long count = 0;
+            for (int index = 3; index < pixels.Length; index += 4) if (pixels[index] >= 128) count++;
+            return count;
+        }
+    }
+
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);

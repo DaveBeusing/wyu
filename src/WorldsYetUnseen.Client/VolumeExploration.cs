@@ -1038,8 +1038,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     }
 
     private VolumeCamera ApplySunlight(VolumeCamera camera, ulong tick, double fraction) =>
-        _weather is not null && (orbitDemo ? ReferenceSunlight.OrbitEnabled : ReferenceSunlight.Enabled)
-            ? ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo) : camera;
+        _weather is null ? camera : (orbitDemo ? ReferenceSunlight.OrbitEnabled : ReferenceSunlight.Enabled)
+            ? ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo)
+            : orbitDemo ? camera : VolumeTreeMaterialPreview.ApplyLighting(camera, tick, fraction, volumeAurora);
 
     private VolumeCamera ApplySky(VolumeCamera camera, ulong tick, double fraction, ReferenceAtmosphere? weather,
         (ulong Tick, double Fraction)? auroraClock = null)
@@ -1053,6 +1054,21 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             sky = VolumeAuroraProfile.SelectBackground(sky, tick, fraction, orbitDemo);
             var actualClock = auroraClock ?? (tick, fraction);
             sky = VolumeAuroraProfile.Apply(sky, Descriptor.Seed, actualClock.Item1, actualClock.Item2, volumeAurora);
+            // Reuse the current canonical weather footprint and actual saved clock. The engine alone
+            // decides whether this below-layer sky request has current terrain/actor coverage.
+            if (volumeAurora.PreviewClouds && _weather is not null &&
+                VolumeCloudProfile.TryNormalizePresentationClock(actualClock.Item1, actualClock.Item2,
+                    out var cloudTick, out var cloudFraction) &&
+                Math.Abs(camera.Position.X) <= 2d * sky.PlanetRadiusMeters &&
+                Math.Abs(camera.Position.Y) <= 2d * sky.PlanetRadiusMeters &&
+                Math.Abs(camera.Position.Z) <= 2d * sky.PlanetRadiusMeters &&
+                (camera.Position.X != 0 || camera.Position.Y != 0 || camera.Position.Z != 0) &&
+                VolumeCloudProfile.TryApply(sky, Descriptor.Seed, cloudTick, cloudFraction,
+                    (float)_weather.EvaluateCloudiness(camera.Position, cloudTick, cloudFraction),
+                    _weather.EvaluateCloudBiome(camera.Position),
+                    volumeAurora.PreviewCloudShapeOnly ? Groundwork.Rendering.Optics.CloudLightDensityQuality.ShapeOnly :
+                        Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var cloudSky))
+                sky = cloudSky;
         }
         return camera with { Sky = sky };
     }
