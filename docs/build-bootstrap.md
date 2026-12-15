@@ -3,20 +3,21 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.49626391508.1` and retains exact package-content lockfile hashes.
+`0.1.0-dev.49646869891.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses original successful regular master push producer
-[49626391508, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49626391508),
-source `e03f61840209572a3d6eba088f9f8643ea23c1a0`. The complete
-[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49626391508.1-immutable-complete)
-is release 483817408. All fifteen assets passed draft and published byte round trips
+[49646869891, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49646869891),
+source `4b71784b8c52f233a890af21e8869dfd01f84873`. The complete
+[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49646869891.1-immutable-complete)
+is release 483905189. All fifteen assets passed draft and published byte round trips
 and independent code/security provenance review. Original manifest SHA-256:
-`9676EBF425BEAD097F1CBF1257EED3DB6FD896033F9C51CACB5996017E5371C6`;
-archive record `1F8095895391418D8F89122A29990EA495D36BD00D9661B451D83A115164F875`;
-original artifact ZIP `D9B130C9290675F3D05904B82B97B516DA96A9F11F88405C2264207CB4A1566C`.
-The twelve-module bundle adds queue-independent audio suspension and the renderer frame-slot wait fix, retaining the current Cloud/Alpha
-engine APIs. Audio and certified walking stay explicit opt-ins. Callback latency,
+`015D754824180E987413FBA3BF009B544D98D0195CF6F48A9194DFD84D009438`;
+archive record `4940351983605537E6C355F881D5D733CF6B7145F5EC783884A2505EB0A80D63`;
+original artifact ZIP `115A38D35D7A581BADFD08A8EBED02A430CAFA31176127AC42F5842B6F8EF831`.
+The twelve-module bundle adds bounded grazing-contact recovery, committed edit-base reuse,
+and compatible opt-in visual APIs. It retains queue-independent audio suspension and the
+renderer frame-slot wait fix. Audio and certified walking stay explicit opt-ins. Callback latency,
 physical disconnect/listening, installed gameplay and production qualification remain open.
 Prior Walking/Aurora/Inspector evidence stays bound to its original package.
 
