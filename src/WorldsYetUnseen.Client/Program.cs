@@ -23,16 +23,18 @@ internal static class Program
             args = args.Where(value => value != "--preview-spatial-audio").ToArray();
             if (args.Length == 0) { Console.Error.WriteLine("Audio preview requires an existing playable volume mode."); return 2; }
         }
+        // Pure classification follows audio flag normalization; malformed launches grant no exception.
+        var worldTreeRequest = VolumeTreeMaterialPreview.IsRequested(args);
         var cutoutMode = args is ["--tree-cutout-preview"] or ["--tree-cutout-material-contract-proof"] or
             ["--tree-cutout-lod-proof", "hardware" or "warp", _];
         var treeMode = cutoutMode || args is ["--tree-uv-preview"] or ["--tree-material-contract-proof"] or
             ["--tree-uv-lod-proof", "hardware" or "warp", _];
-        if (Environment.GetEnvironmentVariable("WYU_TREE_CUTOUT_MATERIALS") == "1" && !cutoutMode)
+        if (Environment.GetEnvironmentVariable("WYU_TREE_CUTOUT_MATERIALS") == "1" && !cutoutMode && !worldTreeRequest)
         {
             Console.Error.WriteLine("Tree cutout materials require an isolated --tree-cutout-preview, --tree-cutout-material-contract-proof or --tree-cutout-lod-proof mode.");
             return 2;
         }
-        if (Environment.GetEnvironmentVariable("WYU_TREE_UV_MATERIALS") == "1" && !treeMode)
+        if (Environment.GetEnvironmentVariable("WYU_TREE_UV_MATERIALS") == "1" && !treeMode && !worldTreeRequest)
         {
             Console.Error.WriteLine("Tree materials require an isolated --tree-uv-preview, --tree-material-contract-proof or --tree-uv-lod-proof mode; existing diagnostics and R09 receipts do not admit twelve maps.");
             return 2;
@@ -46,6 +48,7 @@ internal static class Program
             try
             {
                 var options = VolumeAuroraOptions.Parse(args[1..]);
+                if (options.PreviewTreeCutouts) VolumeTreeMaterialPreview.Configure(args);
                 Console.WriteLine(options.PreviewActivity.HasValue
                     ? "Playable Aurora: explicit visual activity preview; saved clock and hazard schedule remain unchanged."
                     : "Playable Aurora: saved-world schedule; visibility follows the actual local sun and certified sky coverage.");
