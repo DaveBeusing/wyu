@@ -3,19 +3,20 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.49646869891.1` and retains exact package-content lockfile hashes.
+`0.1.0-dev.49669384184.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses original successful regular master push producer
-[49646869891, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49646869891),
-source `4b71784b8c52f233a890af21e8869dfd01f84873`. The complete
-[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49646869891.1-immutable-complete)
-is release 483905189. All fifteen assets passed draft and published byte round trips
+[49669384184, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49669384184),
+source `eb56cec6b5bdb6f26e2aaffb9903d6916eb4937e`. The complete
+[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49669384184.1-immutable-complete)
+is release 484025063. All fifteen assets passed draft and published byte round trips
 and independent code/security provenance review. Original manifest SHA-256:
-`015D754824180E987413FBA3BF009B544D98D0195CF6F48A9194DFD84D009438`;
-archive record `4940351983605537E6C355F881D5D733CF6B7145F5EC783884A2505EB0A80D63`;
-original artifact ZIP `115A38D35D7A581BADFD08A8EBED02A430CAFA31176127AC42F5842B6F8EF831`.
-The twelve-module bundle adds bounded grazing-contact recovery, committed edit-base reuse,
+`12A5D0F110CC9698D204EFC5380B8B2874311C969124B56093C606DB48037EC4`;
+archive record `6616A074D1B822637A5791AD4FC3BC64EC156D3FA696374CBC881BD633BC9B28`;
+original artifact ZIP `CF22F0FC006807D9F21723D72B08AA9C1FAB473B16B7A2223833F629523544A7`.
+The twelve-module bundle adds query-end-clipped contact suggestions for the second captured refusal,
+retaining the first grazing-contact recovery, committed edit-base reuse,
 and compatible opt-in visual APIs. It retains queue-independent audio suspension and the
 renderer frame-slot wait fix. Audio and certified walking stay explicit opt-ins. Callback latency,
 physical disconnect/listening, installed gameplay and production qualification remain open.
