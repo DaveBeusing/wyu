@@ -15,7 +15,7 @@ internal static class TreeUvMaterials
     static TreeUvMaterials() { }
     internal const uint ModelKey = 3;
     internal const uint MaterialKey = 3;
-    internal const int MappingVersion = 1;
+    internal const int MappingVersion = 2;
     internal static readonly bool Requested = Environment.GetEnvironmentVariable("WYU_TREE_UV_MATERIALS") == "1";
     internal static readonly bool Enabled = Select(Environment.GetEnvironmentVariable("WYU_TREE_UV_MATERIALS"), PropUvMaterials.Enabled);
     internal static bool Select(string? requested, bool propUvEnabled) => requested == "1" && propUvEnabled;
@@ -35,8 +35,8 @@ internal static class TreeUvMaterials
 
     internal static CookedStaticMesh Generate(RenderMesh source, int sides)
     {
-        if (sides is not (4 or 7) || source.Indices.Length != sides * 6 || source.Positions.Length != (sides + 1) * 2)
-            throw new InvalidDataException("Tree recipe geometry is not the admitted pair of cones.");
+        if (sides is not (4 or 7) || source.Indices.Length != ReferenceProps.TreeIndexCount(sides) || source.Positions.Length != ReferenceProps.TreePositionCount(sides))
+            throw new InvalidDataException("Tree recipe geometry is not the admitted trunk and three crown whorls.");
         int count = source.Indices.Length;
         var positions = new Vector3[count]; var indices = new uint[count];
         // Atlas albedo replaces both the vertex and instance legacy color factors.
