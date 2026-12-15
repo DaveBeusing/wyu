@@ -7,6 +7,7 @@ internal static class WalkingPreviewProof
         try
         {
             WalkingBudgetReceiptProof.Verify();
+            GameHost.VerifyCapturedWalkingBudgetRegression();
             var root = Path.Combine(Path.GetTempPath(), "wyu-walking-preview-contract");
             var options = WalkingPreviewOptions.Parse(["--walking-preview", root]);
             Require(options.Root == Path.GetFullPath(root) &&
