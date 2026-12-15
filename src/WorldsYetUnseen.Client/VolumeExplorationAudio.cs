@@ -4,8 +4,9 @@ using Groundwork.Core;
 using Groundwork.Platform.Windows;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
 namespace WorldsYetUnseen.Client;
-internal sealed partial class VolumeExploration
+internal sealed partial class VolumeExploration : IDisposable
 {
     internal static bool SpatialAudioPreviewRequested { get; set; }
     private GameplayAudioRuntime? _audio;
@@ -24,7 +25,9 @@ internal sealed partial class VolumeExploration
         if (!SpatialAudioPreviewRequested) return;
         _audio = new GameplayAudioRuntime(); ApplyAudioSettings(value);
     }
+    // A timed-out output stop retains its owner so Dispose can be retried safely.
     internal void StopAudioPreview() { _audio?.Dispose(); _audio = null; }
+    public void Dispose() => StopAudioPreview();
     private void SuspendAudio() => _audio?.Suspend();
     private void ObserveWalkingAudio(VolumeStreamingCoordinator terrain, PlanetWalkState before, PlanetWalkResult result)
     {

@@ -289,7 +289,7 @@ internal static partial class GameHost
         {
             stage.Cancel();
             await watchClose.ConfigureAwait(false);
-            try { exploration?.StopAudioPreview(); } catch (Exception audioFailure) { failure ??= audioFailure; }
+            try { exploration?.Dispose(); } catch (Exception audioFailure) { failure ??= audioFailure; }
             mouse?.Dispose();
             overlay?.Dispose();
             slot?.Dispose();
