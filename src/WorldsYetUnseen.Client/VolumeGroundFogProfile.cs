@@ -26,12 +26,17 @@ internal static class VolumeGroundFogProfile
     }
 
     internal static bool TryApply(RenderSky sky, PlanetVector position, ulong tick, double fraction,
-        ReferenceWeather weather, out RenderSky result)
+        ReferenceWeather weather, out RenderSky result, bool? fogOverride = null)
     {
         result = sky;
         if (!VolumeCloudProfile.ValidSky(sky) || !ValidPosition(position, sky.PlanetRadiusMeters) ||
             !VolumeCloudProfile.TryNormalizePresentationClock(tick, fraction, out var weatherTick, out var weatherFraction) ||
             sky.Optical is not { VolumeSky: true, VolumeForeground: true }) return false;
+        if (fogOverride == false)
+        {
+            result = sky with { GroundFog = null };
+            return true;
+        }
         var biome = weather.EvaluateCloudBiome(position);
         float cloudiness = (float)weather.EvaluateCloudiness(position, weatherTick, weatherFraction);
         float highland = biome.Highland / 255f;
@@ -43,7 +48,7 @@ internal static class VolumeGroundFogProfile
         // Native heights are upper geometric proxies, not exact terrain heights
         // or a conservative bound on physical fog density.
         var fog = new GroundFogProfile(highland > .5f ? GroundFogShape.MountainHaze : GroundFogShape.ValleyMist,
-            -24, 96, 12 + 20 * highland, cloudiness * (.25f + .5f * biome.Meadow / 255f),
+            -24, 96, 12 + 20 * highland, fogOverride == true ? .9f : cloudiness * (.25f + .5f * biome.Meadow / 255f),
             new Vector3(.012f), new Vector3(.001f + .012f * daylight, .002f + .014f * daylight, .004f + .018f * daylight));
         if (!fog.IsValid(sky.PlanetRadiusMeters)) return false;
         result = sky with { GroundFog = fog };

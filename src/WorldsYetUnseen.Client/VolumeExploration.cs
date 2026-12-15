@@ -1074,7 +1074,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                         Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var cloudSky))
                 sky = cloudSky;
             if (volumeAurora.PreviewGroundFog && _weather is not null &&
-                VolumeGroundFogProfile.TryApply(sky, camera.Position, actualClock.Item1, actualClock.Item2, _weather, out var fogSky))
+                VolumeGroundFogProfile.TryApply(sky, camera.Position, actualClock.Item1, actualClock.Item2, _weather,
+                    out var fogSky, fogOverride: _testFog))
                 sky = fogSky;
         }
         return camera with { Sky = sky };

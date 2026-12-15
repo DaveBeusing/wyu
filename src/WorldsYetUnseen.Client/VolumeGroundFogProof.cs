@@ -42,6 +42,15 @@ internal static class VolumeGroundFogProof
             dayFog.Density == nightFog.Density && dayFog.ExtinctionPerMeter == nightFog.ExtinctionPerMeter &&
             dayFog.SourceRadiancePerMeter.X > nightFog.SourceRadiancePerMeter.X,
             "Presentation-only sunlight must change local lighting while retaining the same regional weather density.");
+        Require(VolumeGroundFogProfile.TryApply(sky, position, tick, 0, weather, out var regional) &&
+            regional.GroundFog is not null, "Automatic fog must use the existing regional recipe.");
+        Require(VolumeGroundFogProfile.TryApply(sky, position, tick, 0, weather, out var dense, fogOverride: true) &&
+            dense.GroundFog is { Density: .9f }, "Dense fog override did not reach the native medium.");
+        Require(VolumeGroundFogProfile.TryApply(dense, position, tick, 0, weather, out var cleared, fogOverride: false) &&
+            cleared.GroundFog is null && cleared == (dense with { GroundFog = null }),
+            "Fog off must clear only local fog, retaining the actual sky, clock and optical request.");
+        Require(VolumeGroundFogProfile.TryApply(cleared, position, tick, 0, weather, out var reset) &&
+            reset == regional, "Fog auto must restore regional weather after an explicit override.");
         Console.WriteLine("PASS: explicit fog option, shared combinations, finite binary north request and unchanged walking policy.");
     }
     private static void Require(bool value, string message)
