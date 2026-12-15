@@ -232,8 +232,7 @@ internal sealed partial class R09ReadinessObserver
             if (observedReady <= 0)
                 return;
             var rows = _rows.AsSpan(0, _count);
-            var attributable = Validate(_path, _epoch, _generation, _frequency, releaseRequested,
-                observedReady, rows, _pollCount, _overflow, _captureFailed);
+            var attributable = IsAttributable(releaseRequested, observedReady);
             Console.WriteLine("WYU R09 OBSERVER v1 " + JsonSerializer.Serialize(new
             {
                 Path = _path, RendererEpoch = _epoch, Generation = _generation, Frequency = _frequency,

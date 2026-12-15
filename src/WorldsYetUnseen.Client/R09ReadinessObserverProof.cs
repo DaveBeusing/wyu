@@ -93,6 +93,22 @@ internal static class R09ReadinessObserverProof
         var misbound = new R09ReadinessObserver("Movement", 3, 5, identity);
         foreach (var row in rows) misbound.Record(row);
         Require(!misbound.IsAttributable(100, 200), "flight identity cannot credit a qualified path");
+        var originalOutput = Console.Out;
+        using (var output = new StringWriter())
+        {
+            try
+            {
+                Console.SetOut(output);
+                misbound.TryWrite(100, 200);
+            }
+            finally { Console.SetOut(originalOutput); }
+            const string prefix = "WYU R09 OBSERVER v1 ";
+            var serialized = output.ToString().Trim();
+            Require(serialized.StartsWith(prefix, StringComparison.Ordinal), "misbound output emitted");
+            using var document = System.Text.Json.JsonDocument.Parse(serialized[prefix.Length..]);
+            Require(!document.RootElement.GetProperty("Attributable").GetBoolean(),
+                "serialized flight identity cannot certify R09");
+        }
         var episodes = 0;
         Require(R09ReadinessObserver.SampleFlight(false, true, identity, ref episodes) is null && episodes == 0,
             "disabled sampling consumes no budget");
