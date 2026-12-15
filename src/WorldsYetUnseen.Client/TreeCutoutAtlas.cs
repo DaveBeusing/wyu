@@ -7,7 +7,8 @@ namespace WorldsYetUnseen.Client;
 /// <summary>One bounded authored alpha albedo; existing normal and roughness maps are reused unchanged.</summary>
 internal static class TreeCutoutAtlas
 {
-    internal const string Recipe = "wyu-authored-cutout-bark-needles-v1";
+    internal const string Recipe = "wyu-authored-cutout-bark-needles-v2";
+    internal const string MipPolicy = "coverage-preserving-alpha-at-0.5-nearest-reachable-no-dither-v2";
     private const string Prefix = "WorldsYetUnseen.Client.Assets.TreeCutoutAtlas.";
     private static readonly Lazy<CookedTexture[]> Cached = new(Load);
     internal static ReadOnlySpan<CookedTexture> Maps => Cached.Value;
@@ -28,7 +29,7 @@ internal static class TreeCutoutAtlas
         var root = manifest.RootElement;
         if (root.GetProperty("recipe").GetString() != Recipe || root.GetProperty("file").GetString() != "base.gwtx" ||
             root.GetProperty("width").GetInt32() != 128 || root.GetProperty("height").GetInt32() != 128 ||
-            root.GetProperty("mipCount").GetInt32() != 8 || root.GetProperty("cutoff").GetSingle() != TreeCutoutMaterials.Cutoff)
+            root.GetProperty("mipCount").GetInt32() != 8 || root.GetProperty("mipPolicy").GetString() != MipPolicy || root.GetProperty("cutoff").GetSingle() != TreeCutoutMaterials.Cutoff)
             throw new InvalidDataException("Unexpected cutout atlas recipe.");
         var hash = root.GetProperty("cookedSha256").GetString();
         var sourceHash = root.GetProperty("sourceSha256").GetString();
@@ -39,7 +40,7 @@ internal static class TreeCutoutAtlas
         var error = TextureCooker.ReadCooked(bytes, "sha256:" + hash, new(131072, 131072, 131072, 128, 8), out var map);
         if (error != TextureCookError.None || map is not { Width: 128, Height: 128, Format: TextureFormat.Rgba8,
                 Semantic: TextureSemantic.Color, ColorSpace: TextureColorSpace.Srgb } || map.Mips.Length != 8 ||
-            map.SourceDigest != "sha256:" + sourceHash)
+            map.SourceDigest != "sha256:" + sourceHash || map.AlphaMaskCutoff != TreeCutoutMaterials.Cutoff)
             throw new InvalidDataException($"Invalid cutout atlas ({error}).");
         // The atomic appearance still has exactly three tree maps and the same twelve slots overall.
         var opaque = TreeAtlas.OpaqueMaps;
