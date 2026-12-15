@@ -1,0 +1,38 @@
+{
+  "recipe": "wyu-brown-bark-authored-needles-v1",
+  "sourcePage": "https://polyhaven.com/a/bark_brown_02",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://polyhaven.com/license",
+  "candidatePackage": "0.1.0-dev.49172614095.1",
+  "sourcePngSha256": [
+    "22144dbe0e9f1cfd44de3f3c8311c898fe672f087c1e81a18baab77476dc046f",
+    "927eebec151c2316e8b6dbdb8f20afa8d28275d6beac2fcee02e8e031eb78a61",
+    "346e756131c7409fef357f6aa391f1d8b2db815fd965f0f5529fe76a2baf26ae"
+  ],
+  "candidateCookedSha256": [
+    "c1a7b4f8d42b32b70c0fa4f5dd9c51223300116743eeb7a165bf0693643d8943",
+    "afaa51c23628c6f5997dcee3a9748dfd64e70913a26c2a8962fd3a0caf40b3a8",
+    "5d7c149aa80727a724df4c90a7e145e8e1736e21be2af73e51a1c664f464cc09"
+  ],
+  "renderingAssemblySha256": "6dca2c8cfd96d7a77034c3bae0889a56c14136f00e9afaa134907c43e35cb965",
+  "width": 128,
+  "height": 128,
+  "mipCount": 8,
+  "assets": [
+    {
+      "file": "base.gwtx",
+      "sourceSha256": "f3bf41f7a9d6faa5401afe8ab2979b5684827634acff731a1b48ce58e4888cd0",
+      "cookedSha256": "0eb3f4980284a3bf993cc2e3d680a565de30586dda0514af3ec96c59023f15db"
+    },
+    {
+      "file": "normal.gwtx",
+      "sourceSha256": "a761996fbec1c1e21e9f1fa31602fc469d7eb058f6cbabc74d09ced2198d575e",
+      "cookedSha256": "ffa13ddc5dd4cd44723deb32f58836c08a2c865f25979a51d78964b59a4696f3"
+    },
+    {
+      "file": "roughness.gwtx",
+      "sourceSha256": "494bc248a6dcf343c19930825d184a542f34289227dae54800cf125f0c32cba5",
+      "cookedSha256": "67af936b97d2f1c49026fe67c285ea9b7749900b2bb00b27d5646bec7cabf712"
+    }
+  ]
+}
