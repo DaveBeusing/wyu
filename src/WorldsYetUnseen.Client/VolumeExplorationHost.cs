@@ -283,7 +283,7 @@ internal static partial class GameHost
                 await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token, saveRoot).ConfigureAwait(false);
             if (scripted)
             {
-                renderHost.Dispose();
+                renderHost.EndSession();
                 DesktopSmoke.RequestNativeClose(renderHost.Active.Read(), caveSmoke is null ? "WP11 exploration" : "WP12 cave");
             }
             reason = HostStopReason.ExternalCancellation;

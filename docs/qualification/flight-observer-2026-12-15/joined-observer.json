@@ -1,0 +1,231 @@
+{
+  "Schema": "wyu.flight-observer-native-join.v1",
+  "DiagnosticOnly": true,
+  "Qualification": "BLOCKED",
+  "Scope": "Unique verified process/sequence/native owner/swapchain/fence joins; renderer epoch is never treated as native owner",
+  "Episodes": [
+    {
+      "Sequence": 251,
+      "ProcessId": 32852,
+      "NativeOwner": 2,
+      "SwapChainLifetime": 2,
+      "DrawFence": 333,
+      "PresentFence": 334,
+      "ApplicationIdentity": {
+        "RendererEpoch": 2,
+        "Generation": 2,
+        "TerrainRevision": 1,
+        "Sequence": 251
+      },
+      "ApplicationSubmitMs": 1.1063,
+      "NativeRecordingToSubmittedMs": 0.4054,
+      "NativeSubmittedToPresentReturnMs": 0.4917,
+      "PresentReturnToObservedPollTrueMs": 6.7806,
+      "ObserverDurationMs": 17.4599,
+      "GpuCommandFrameMs": 0.22752,
+      "DelayRequestToResumeMs": [
+        7.5939,
+        8.0049
+      ],
+      "PreviousEpisodeConsecutive": false,
+      "GapAfterPreviousObserverMs": null
+    },
+    {
+      "Sequence": 265,
+      "ProcessId": 32852,
+      "NativeOwner": 2,
+      "SwapChainLifetime": 2,
+      "DrawFence": 361,
+      "PresentFence": 362,
+      "ApplicationIdentity": {
+        "RendererEpoch": 2,
+        "Generation": 2,
+        "TerrainRevision": 1,
+        "Sequence": 265
+      },
+      "ApplicationSubmitMs": 0.1052,
+      "NativeRecordingToSubmittedMs": 0.4724,
+      "NativeSubmittedToPresentReturnMs": 0.5539,
+      "PresentReturnToObservedPollTrueMs": 2.5523,
+      "ObserverDurationMs": 16.775,
+      "GpuCommandFrameMs": 0.226944,
+      "DelayRequestToResumeMs": [
+        8.6306,
+        8.0232
+      ],
+      "PreviousEpisodeConsecutive": false,
+      "GapAfterPreviousObserverMs": 262.3044
+    },
+    {
+      "Sequence": 266,
+      "ProcessId": 32852,
+      "NativeOwner": 2,
+      "SwapChainLifetime": 2,
+      "DrawFence": 363,
+      "PresentFence": 364,
+      "ApplicationIdentity": {
+        "RendererEpoch": 2,
+        "Generation": 2,
+        "TerrainRevision": 1,
+        "Sequence": 266
+      },
+      "ApplicationSubmitMs": 0.0984,
+      "NativeRecordingToSubmittedMs": 0.3614,
+      "NativeSubmittedToPresentReturnMs": 0.3982,
+      "PresentReturnToObservedPollTrueMs": 3.2505,
+      "ObserverDurationMs": 16.8287,
+      "GpuCommandFrameMs": 0.222176,
+      "DelayRequestToResumeMs": [
+        7.6332,
+        9.0808
+      ],
+      "PreviousEpisodeConsecutive": true,
+      "GapAfterPreviousObserverMs": 0.2376
+    },
+    {
+      "Sequence": 267,
+      "ProcessId": 32852,
+      "NativeOwner": 2,
+      "SwapChainLifetime": 2,
+      "DrawFence": 365,
+      "PresentFence": 366,
+      "ApplicationIdentity": {
+        "RendererEpoch": 2,
+        "Generation": 2,
+        "TerrainRevision": 1,
+        "Sequence": 267
+      },
+      "ApplicationSubmitMs": 0.1164,
+      "NativeRecordingToSubmittedMs": 0.3398,
+      "NativeSubmittedToPresentReturnMs": 0.4372,
+      "PresentReturnToObservedPollTrueMs": 3.0267,
+      "ObserverDurationMs": 16.0747,
+      "GpuCommandFrameMs": 0.226848,
+      "DelayRequestToResumeMs": [
+        8.4412,
+        7.4931
+      ],
+      "PreviousEpisodeConsecutive": true,
+      "GapAfterPreviousObserverMs": 0.3763
+    },
+    {
+      "Sequence": 268,
+      "ProcessId": 32852,
+      "NativeOwner": 2,
+      "SwapChainLifetime": 2,
+      "DrawFence": 367,
+      "PresentFence": 368,
+      "ApplicationIdentity": {
+        "RendererEpoch": 2,
+        "Generation": 2,
+        "TerrainRevision": 1,
+        "Sequence": 268
+      },
+      "ApplicationSubmitMs": 0.0945,
+      "NativeRecordingToSubmittedMs": 0.2929,
+      "NativeSubmittedToPresentReturnMs": 0.3368,
+      "PresentReturnToObservedPollTrueMs": 2.4832,
+      "ObserverDurationMs": 15.7931,
+      "GpuCommandFrameMs": 0.224224,
+      "DelayRequestToResumeMs": [
+        7.6998,
+        7.9845
+      ],
+      "PreviousEpisodeConsecutive": true,
+      "GapAfterPreviousObserverMs": 0.2052
+    },
+    {
+      "Sequence": 269,
+      "ProcessId": 32852,
+      "NativeOwner": 2,
+      "SwapChainLifetime": 2,
+      "DrawFence": 369,
+      "PresentFence": 370,
+      "ApplicationIdentity": {
+        "RendererEpoch": 2,
+        "Generation": 2,
+        "TerrainRevision": 1,
+        "Sequence": 269
+      },
+      "ApplicationSubmitMs": 0.1012,
+      "NativeRecordingToSubmittedMs": 0.4413,
+      "NativeSubmittedToPresentReturnMs": 0.5191,
+      "PresentReturnToObservedPollTrueMs": 1.4801,
+      "ObserverDurationMs": 15.8532,
+      "GpuCommandFrameMs": 0.228,
+      "DelayRequestToResumeMs": [
+        7.7835,
+        7.9526
+      ],
+      "PreviousEpisodeConsecutive": true,
+      "GapAfterPreviousObserverMs": 0.1937
+    },
+    {
+      "Sequence": 270,
+      "ProcessId": 32852,
+      "NativeOwner": 2,
+      "SwapChainLifetime": 2,
+      "DrawFence": 371,
+      "PresentFence": 372,
+      "ApplicationIdentity": {
+        "RendererEpoch": 2,
+        "Generation": 2,
+        "TerrainRevision": 1,
+        "Sequence": 270
+      },
+      "ApplicationSubmitMs": 0.1301,
+      "NativeRecordingToSubmittedMs": 0.2696,
+      "NativeSubmittedToPresentReturnMs": 0.317,
+      "PresentReturnToObservedPollTrueMs": 2.2481,
+      "ObserverDurationMs": 16.7461,
+      "GpuCommandFrameMs": 0.229824,
+      "DelayRequestToResumeMs": [
+        8.5896,
+        8.0088
+      ],
+      "PreviousEpisodeConsecutive": true,
+      "GapAfterPreviousObserverMs": 0.2634
+    },
+    {
+      "Sequence": 271,
+      "ProcessId": 32852,
+      "NativeOwner": 2,
+      "SwapChainLifetime": 2,
+      "DrawFence": 373,
+      "PresentFence": 374,
+      "ApplicationIdentity": {
+        "RendererEpoch": 2,
+        "Generation": 2,
+        "TerrainRevision": 1,
+        "Sequence": 271
+      },
+      "ApplicationSubmitMs": 0.1951,
+      "NativeRecordingToSubmittedMs": 0.2758,
+      "NativeSubmittedToPresentReturnMs": 0.336,
+      "PresentReturnToObservedPollTrueMs": 3.5296,
+      "ObserverDurationMs": 17.6801,
+      "GpuCommandFrameMs": 0.232576,
+      "DelayRequestToResumeMs": [
+        8.4314,
+        9.038
+      ],
+      "PreviousEpisodeConsecutive": true,
+      "GapAfterPreviousObserverMs": 0.3121
+    }
+  ],
+  "NativeFrames": 1605,
+  "JoinedNativeFrames": 1605,
+  "UnmatchedGpuReceipts": 164,
+  "UnmatchedPresentBridges": 164,
+  "ConsecutiveNativeOwnerGaps": {
+    "Count": 1604,
+    "MedianMs": 15.87875,
+    "MaxMs": 78.2133
+  },
+  "Limitations": [
+    "First eight observed Orbit episodes only; no R09/historical-cause credit",
+    "CPU/GPU are separate clock domains; durations are not summed",
+    "Cross-run native cadence cannot establish a fix; source/package/environment differ",
+    "Unknown oracle frames and unmatched receipts remain unqualified; no display/full-phase endpoint"
+  ]
+}
