@@ -62,13 +62,14 @@ internal sealed partial class VolumeExploration
             if (renderer.Read() is { Lifecycle: Groundwork.Rendering.RendererLifecycle.Stopping or Groundwork.Rendering.RendererLifecycle.Stopped })
                 return;
             bool drawable = RequireHealthyRenderer(renderer.Read()).Surface == Groundwork.Rendering.RenderSurfaceState.Drawable;
+            if (!drawable) SuspendAudio();
             if (session.Menu.IsOpen || !scripted && PrototypeMenu.Pressed(input, InputControl.Escape))
             {
                 if (await HandleSessionMenuAsync(session, terrain, input, drawable && focused, token).ConfigureAwait(false)) return;
                 continue;
             }
             if (!drawable || !scripted && !focused) continue;
-            if (!scripted && UpdateConstructionPresentation(terrain, renderer, player)) continue;
+            if (!scripted && UpdateConstructionPresentation(terrain, renderer, player)) { SuspendAudio(); continue; }
             mouse?.Update(!scripted, ref _yaw, ref _pitch);
             if (!scripted && PrototypeMenu.Pressed(input, InputControl.P)) paused = !paused;
             if (!scripted && (PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) &&

@@ -55,7 +55,7 @@ internal sealed class GameplayAudioRuntime : IDisposable
     private readonly SpatialAudioMixer mixer;
     private readonly WindowsAudioOutput? output;
     private AudioVoiceId machine, exterior, cave;
-    private bool suspended=true, muted, settingsDirty;
+    private bool suspended=true, muted, settingsDirty, silencePending;
     private float master=1,effects=1,environment=1;
     private float stride;
     private bool observed;
@@ -84,6 +84,8 @@ internal sealed class GameplayAudioRuntime : IDisposable
     }
     internal void ObserveListener(PlanetWalkState player)
     {
+        RetrySuspension();
+        if (silencePending || suspended && machine.Value!=0) return;
         listener=ToVector(player.Position);
         var right=Vector3.Cross(ToVector(player.Heading),Vector3.Normalize(listener));
         if(right.LengthSquared()<.000001f) right=Vector3.UnitX;
@@ -102,9 +104,13 @@ internal sealed class GameplayAudioRuntime : IDisposable
         if(stride<.65f) return false;
         stride=0; return true;
     }
-    internal void Footstep(GameplaySound sound,PlanetVector p)=>mixer.TryPlay((int)sound,ToVector(p),12,1,0,128,false,out _);
+    internal void Footstep(GameplaySound sound,PlanetVector p)
+    {
+        if (!suspended) mixer.TryPlay((int)sound,ToVector(p),12,1,0,128,false,out _);
+    }
     internal void Ambience(float amount)
     {
+        if (suspended) return;
         if(exterior.Value==0) mixer.TryPlay((int)GameplaySound.ExteriorAir,listener,100,1,2,32,true,out exterior);
         if(cave.Value==0) mixer.TryPlay((int)GameplaySound.CaveAir,listener,100,1,3,32,true,out cave);
         mixer.TrySetPosition(exterior,listener); mixer.TrySetPosition(cave,listener);
@@ -114,13 +120,27 @@ internal sealed class GameplayAudioRuntime : IDisposable
     internal void Machine(PlanetVector p,bool active)
     {
         if(!active) { if(machine.Value!=0 && mixer.TryStop(machine)) machine=default; return; }
+        if (suspended) return;
         if(machine.Value==0) mixer.TryPlay((int)GameplaySound.CraftThruster,ToVector(p),30,1,1,192,true,out machine);
         else mixer.TrySetPosition(machine,ToVector(p));
     }
     internal void Suspend()
     {
-        suspended=true; mixer.TrySetMasterGain(0);
-        Machine(default,false); stride=0; observed=false;
+        suspended=true; silencePending=true;
+        RetrySuspension(); stride=0; observed=false;
+    }
+    // Shared queue control: admission is retried once per host call, never waited on.
+    // During a long host await a full-queue refusal remains pending until the next call.
+    private void RetrySuspension()
+    {
+        if (silencePending && mixer.TrySetMasterGain(0)) silencePending=false;
+        if (suspended) Machine(default,false);
+    }
+    internal bool SuspensionPending => silencePending || machine.Value!=0;
+    internal void SaturateQueueProof()
+    {
+        if (output is not null) throw new InvalidOperationException("Offline proof only.");
+        while(mixer.TrySetMuted(false)) { }
     }
     internal void RenderProof(Span<float> samples)
     {

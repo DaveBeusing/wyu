@@ -38,6 +38,14 @@ internal static class GameplayAudioProof
             Check(steps==2,"Canonical distance cadence changed");
             Check(!audio.AdvanceStride(player.Position,new(100,4096,0),true),"Teleport accumulated footsteps");
             Check(!audio.AdvanceStride(player.Position,new(.07,4096,0),false),"Held movement emitted footsteps");
+            audio.ObserveListener(player); audio.Machine(new(3,4096,0),true); audio.RenderProof(samples);
+            audio.SaturateQueueProof(); audio.Suspend();
+            Check(audio.SuspensionPending,"Full queue silently discarded suspension");
+            audio.ObserveListener(player); audio.Ambience(0); audio.Machine(new(3,4096,0),true);
+            Check(audio.SuspensionPending,"Resume bypassed retained silence on a full queue");
+            audio.RenderProof(samples); // Sole consumer makes room; no producer wait/spin.
+            audio.Suspend(); audio.RenderProof(samples);
+            Check(!audio.SuspensionPending && !Nonzero(samples),"Retained suspension did not retry after bounded queue drain");
             Console.WriteLine("PASS: CPU-only game audio mixer command fixture: original PCM, mute, suspension, machinery, canonical stride and discontinuity guards. Native/publication/save acceptance remains open.");
             return 0;
         }
