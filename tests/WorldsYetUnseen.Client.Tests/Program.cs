@@ -12,6 +12,8 @@ internal static class Program
     {
         (string Name, Action Run)[] tests =
         [
+            (nameof(CancellationSourceStatesRemainDistinct), CancellationSourceStatesRemainDistinct),
+            (nameof(CancellationDiagnosticIsCultureIndependent), CancellationDiagnosticIsCultureIndependent),
             (nameof(ExactByteBoundaryAndShortReads), ExactByteBoundaryAndShortReads),
             (nameof(GrowingAndHugeStreamsStayBounded), GrowingAndHugeStreamsStayBounded),
             (nameof(MalformedDepthAndVersionRecovery), MalformedDepthAndVersionRecovery),
@@ -27,8 +29,40 @@ internal static class Program
             try { run(); Console.WriteLine($"PASS: {name}"); }
             catch (Exception error) { failed++; Console.Error.WriteLine($"FAIL: {name}: {error}"); }
         }
-        Console.WriteLine($"WYU settings: {tests.Length - failed} passed, {failed} failed.");
+        Console.WriteLine($"WYU client: {tests.Length - failed} passed, {failed} failed.");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void CancellationSourceStatesRemainDistinct()
+    {
+        for (var sources = 0; sources < 8; sources++)
+        {
+            using var guard = new CancellationTokenSource();
+            using var console = new CancellationTokenSource();
+            using var local = new CancellationTokenSource();
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(guard.Token, console.Token, local.Token);
+            if ((sources & 1) != 0) guard.Cancel();
+            if ((sources & 2) != 0) console.Cancel();
+            if ((sources & 4) != 0) local.Cancel();
+            var message = ExplorationCancellation.Describe(180000, 180001, guard.Token, console.Token, linked.Token);
+            var expected = $"guardRequested={((sources & 1) != 0)} consoleRequested={((sources & 2) != 0)} observedRequested={sources != 0}";
+            if (!message.Contains(expected, StringComparison.Ordinal) ||
+                !message.EndsWith("not first-cause attribution", StringComparison.Ordinal))
+                throw new InvalidOperationException("Cancellation sources were conflated or a race was attributed to one cause.");
+        }
+    }
+
+    private static void CancellationDiagnosticIsCultureIndependent()
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+            var message = ExplorationCancellation.Describe(180000, 180001.125, default, default, default);
+            if (!message.Contains("allowanceMs=180000.000 elapsedMs=180001.125", StringComparison.Ordinal))
+                throw new InvalidOperationException("Cancellation timing cannot be parsed consistently across cultures.");
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = culture; }
     }
 
     private static void ExactByteBoundaryAndShortReads()

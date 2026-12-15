@@ -359,7 +359,11 @@ internal static class Program
             seed = parsed;
         }
 
-        using var stop = new CancellationTokenSource();
+        using var guard = new CancellationTokenSource();
+        using var consoleCancellation = new CancellationTokenSource();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(guard.Token, consoleCancellation.Token);
+        var guardAllowance = TimeSpan.Zero;
+        var guardStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         // The complete PBR/shadow scene is slower under the software adapter.
         // This is a bounded functional smoke allowance, not a hardware budget.
         var softwareCombinedSmoke = SkyMeasurements.Enabled && SkyMeasurements.Smoke && SkyMeasurements.OrbitCombined &&
@@ -372,7 +376,9 @@ internal static class Program
             var timeoutMinutes = extendedProof ? 10 :
                 scripted && SkyMeasurements.Enabled ? skyMinutes :
                 Environment.GetEnvironmentVariable("WYU_PACKAGE_E_TIMESTAMP_PAIRS") == "1" ? 6 : 3;
-            stop.CancelAfter(TimeSpan.FromMinutes(timeoutMinutes));
+            guardAllowance = TimeSpan.FromMinutes(timeoutMinutes);
+            guardStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            guard.CancelAfter(guardAllowance);
         }
         var fixture = playtest ? Path.GetFullPath(args[1]) : null;
         if (fixture is not null && !File.Exists(Path.Combine(fixture, "wyu-planet-playtest.fixture")))
@@ -415,6 +421,10 @@ internal static class Program
         }
         catch (Exception error)
         {
+            if (error is OperationCanceledException cancelled)
+                Console.Error.WriteLine(ExplorationCancellation.Describe(guardAllowance.TotalMilliseconds,
+                    System.Diagnostics.Stopwatch.GetElapsedTime(guardStarted).TotalMilliseconds,
+                    guard.Token, consoleCancellation.Token, cancelled.CancellationToken));
             Console.Error.WriteLine(error);
             if (terrainEditFeedback)
                 diagnostics?.Write("fault", error.ToString());
@@ -430,7 +440,7 @@ internal static class Program
         void Cancel(object? sender, ConsoleCancelEventArgs eventArgs)
         {
             eventArgs.Cancel = true;
-            stop.Cancel();
+            consoleCancellation.Cancel();
         }
     }
 }
