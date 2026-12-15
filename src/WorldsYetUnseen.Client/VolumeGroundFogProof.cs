@@ -1,4 +1,6 @@
 using Groundwork.Voxels;
+using System.Numerics;
+using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
@@ -22,6 +24,24 @@ internal static class VolumeGroundFogProof
             "Chart endpoints must be exactly representable.");
         Require(!VolumeGroundFogProfile.TryFootprint(new(4096, 0, 0), 4096, out _) &&
             !VolumeGroundFogProfile.TryFootprint(new(double.NaN, 4096, 0), 4096, out _), "Unsupported chart must remain missing.");
+        var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), 42);
+        var weather = new ReferenceWeather(planet);
+        var position = new PlanetVector(16, 4137, 16);
+        const ulong tick = 12345;
+        var sky = ReferenceSky.Create(position, Vector3.UnitZ, Vector3.UnitY, 1, 42, tick, 0, 0);
+        sky = VolumeAuroraProfile.Apply(sky, 42, tick, 0, new(PreviewGroundFog: true));
+        Require(VolumeGroundFogProfile.TryApply(sky, position, tick, 1, weather, out var end) &&
+            VolumeGroundFogProfile.TryApply(sky, position, tick + 1, 0, weather, out var carried) && end == carried,
+            "Interpolation endpoint one must sample the canonical next weather instant without replacing the saved clock.");
+        Require(!VolumeGroundFogProfile.TryApply(sky, position, ulong.MaxValue, 1, weather, out _),
+            "Weather tick carry must not overflow.");
+        var radial = Vector3.Normalize(sky.EyeMeters);
+        Require(VolumeGroundFogProfile.TryApply(sky with { SunDirection = radial }, position, tick, 0, weather, out var day) &&
+            VolumeGroundFogProfile.TryApply(sky with { SunDirection = -radial }, position, tick, 0, weather, out var night) &&
+            day.GroundFog is { } dayFog && night.GroundFog is { } nightFog &&
+            dayFog.Density == nightFog.Density && dayFog.ExtinctionPerMeter == nightFog.ExtinctionPerMeter &&
+            dayFog.SourceRadiancePerMeter.X > nightFog.SourceRadiancePerMeter.X,
+            "Presentation-only sunlight must change local lighting while retaining the same regional weather density.");
         Console.WriteLine("PASS: explicit fog option, shared combinations, finite binary north request and unchanged walking policy.");
     }
     private static void Require(bool value, string message)
