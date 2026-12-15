@@ -6,6 +6,48 @@ claim that all collectors exist. No native process is started by these tools.
 Groundwork #212 / WYU #114 remain open; #226 implementation is NO-GO until the
 fixed-resolution comparison qualifies. See [the integration plan](../../gpu-driven-orbit-qualification.md).
 
+## Partial native timing attempt: cancellation follow-up
+
+The source diagnostic from [#173](https://github.com/DaveBeusing/wyu/pull/173)
+remains bound to `9bda3e1730acfaa8bf88a7f4eb779e71a094b14e` and engine
+`53db4718c84b9238aa609f7f01f5ae257f49052e`. Its retained process receipt brackets
+12:50:26.860–12:53:36.655 UTC on 13 December 2026, exit 1, with outer timeout
+and output-limit flags false and owned cleanup verified. The exception occurred
+in the scripted flight's presentation wait, while the last measured frames
+were still Orbit. The smoke's internal allowance was 180 seconds; its outer
+child allowance was 210 seconds. That is consistent with the internal guard,
+but historical logs do not identify which linked cancellation source fired.
+Do not increase either allowance to claim completion.
+
+Reanalysis of the retained timing rows preserves 709 GPU receipts, 709 Present
+bridges, 625 unique native joins and 84 unmatched early observations; the oracle
+retains 618 Known and seven Unknown frames. Across those 625 joins, command-frame
+GPU median/max are 0.210784/0.273408 ms, while successive host submit QPC intervals
+have median 252.0137 ms and span 156997.3233 ms from first to last submit
+(625 joins, 624 intervals; QPC frequency 10000000). These are different endpoints,
+not CPU preparation attribution or ordinary throughput. There is no configured
+250-ms pacing delay in the scripted flight path: it advances up to 12 fixed steps
+per frame with biome measurement enabled, waits for presentation using the existing
+8-ms polling delay, and retains the 30000-step horizon. Background scheduling,
+host work and the source of the historical cancellation remain unresolved.
+
+Future exploration cancellation failures now print the independent guard,
+console and observed-token states, allowance and elapsed time through the existing
+failure handler. Simultaneous states explicitly do not establish first cause;
+a linked stage/window cancellation can leave both parent-source states false.
+The guard durations, exit failure, runtime custody and capture/verifier behavior
+are unchanged. Offline token-state and culture controls exercise this reporting;
+no new native attempt or full-phase result is claimed.
+
+Reuse the installed corpus from [#158](https://github.com/DaveBeusing/wyu/pull/158)
+and [#160](https://github.com/DaveBeusing/wyu/pull/160). Full-phase CPU/GPU
+denominators and completed flight, physical display, equal-quality/PBR,
+destructive-edit/rebase/stress/residency and protected-work gates remain
+**BLOCKED**. Historical R09 134.6177/72.4709-ms failures against 50 ms remain open.
+The next bounded native diagnostic needs a coordinated exclusive hardware window
+and existing observer endpoints that distinguish the unexplained host interval;
+no installer rebuild or complete reference campaign follows from this change.
+
 ## Reproduce the plan without hardware
 
 ```powershell
