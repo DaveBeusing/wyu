@@ -355,8 +355,18 @@ internal sealed partial class VolumeExploration
                     RequireFrame(submitted);
                     orbitalHorizonHostEligible = far && renderHost.LastOrbitalHorizonHostEligible;
                     if (scripted || flight.Phase == ProceduralFlightPhase.Landed)
-                        await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token,
-                            pauseWhileMinimized: true, observer: flightObserver).ConfigureAwait(false);
+                    {
+                        await FlightPresentationWait.WaitAsync(
+                            waitToken => renderer.WaitForPresentedAsync(sequence, waitToken).AsTask(),
+                            () => renderer.Read().LastPresentedSequence >= sequence,
+                            () => RequireHealthyRenderer(renderer.Read()),
+                            () => window.Read().Phase == HostWindowPhase.Minimized, token).ConfigureAwait(false);
+                        // This is an actual final readiness check after notification/fallback;
+                        // no delay rows are invented for an event-assisted acknowledgement.
+                        if (flightObserver is not null &&
+                            !flightObserver.Check(() => renderer.Read().LastPresentedSequence >= sequence))
+                            throw new InvalidOperationException("Flight presentation readiness changed after acknowledgment.");
+                    }
                 }
                 finally
                 {
