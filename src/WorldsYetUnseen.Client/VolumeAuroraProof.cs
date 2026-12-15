@@ -33,6 +33,7 @@ internal static class VolumeAuroraProof
             var existingBackground = sky with { Celestial = new(Quaternion.Identity, .7f, .4f) };
             Require(VolumeAuroraProfile.SelectBackground(existingBackground, tick + 9_000, .25) == existingBackground,
                 "Explicit existing celestial inputs were replaced.");
+            VolumePropMipProof.Verify(sky, 42, tick, fraction);
             var applied = VolumeAuroraProfile.Apply(sky, 42, tick, fraction, options);
             var state = VolumeAuroraProfile.Evaluate(42, tick, fraction, sky.EyeMeters, options);
             var altitude = Vector3.Dot(Vector3.Normalize(sky.EyeMeters), ReferenceWeather.SunDirection(tick, fraction));

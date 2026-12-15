@@ -60,6 +60,7 @@ internal static partial class GameHost
                 ? "Worlds Yet Unseen Tree Cutout Preview (Unqualified)"
                 : "Worlds Yet Unseen Tree Material Preview (Unqualified)",
             _ when walkingPreview is not null => WalkingPreviewOptions.Title,
+            _ when volumeAurora?.PreviewPropMips == true => "Worlds Yet Unseen - Filtered tree materials preview (Unqualified)",
             _ when volumeAurora is not null => "Worlds Yet Unseen - Playable Aurora Preview (Unqualified)",
             _ when twilightPreview => "Worlds Yet Unseen Twilight Preview (Unqualified)",
             _ when VolumeExploration.SpatialAudioPreviewRequested => "Worlds Yet Unseen — Spatial Audio Preview (Unqualified)",
@@ -75,7 +76,8 @@ internal static partial class GameHost
         var measureR09 = scripted && flightSmoke && saveSmoke == "flight" &&
             Environment.GetEnvironmentVariable("WYU_R09_LATENCY") == "1";
         var orbitPressure = measureR09 && R09IndependentTexturePressure.OrbitRequested;
-        using var renderHost = new ProceduralRenderHost(window, useWarp, timing, runtimeQuota, measure, measureR09, volumeAurora: volumeAurora is not null)
+        using var renderHost = new ProceduralRenderHost(window, useWarp, timing, runtimeQuota, measure, measureR09, volumeAurora: volumeAurora is not null,
+            propMipTailPreview: volumeAurora?.PreviewPropMips == true)
         {
             ConstructionVisuals = scripted && !modularCraft && !looseBodies ? null : new ConstructionVisuals { CraftEnabled = modularCraft, LooseBodiesEnabled = looseBodies },
             WarpReadback = readbackSmoke
