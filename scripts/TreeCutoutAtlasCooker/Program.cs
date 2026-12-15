@@ -2,7 +2,8 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Groundwork.Rendering.Textures;
 
-bool pineBark = args is [_, _, "--pine-bark"];
+bool brownBark = args is [_, _, "--bark-brown"];
+bool pineBark = brownBark || args is [_, _, "--pine-bark"];
 if (args.Length != 2 && !pineBark) throw new ArgumentException("Supply TreeAtlas base.tga and TreeCutoutAtlas output directory [--pine-bark].");
 using var input = File.OpenRead(args[0]);
 if (input.Length != 18 + 128 * 128 * 4) throw new InvalidDataException("The opaque albedo source exceeds the fixed atlas bounds.");
@@ -14,7 +15,7 @@ if (pineBark)
     if (manifestStream.Length is <= 0 or > 8192) throw new InvalidDataException("Opaque bark manifest exceeds its fixed bound.");
     using var opaqueManifest = JsonDocument.Parse(manifestStream);
     var root = opaqueManifest.RootElement;
-    if (root.GetProperty("recipe").GetString() != "wyu-pine-bark-authored-needles-v2" ||
+    if (root.GetProperty("recipe").GetString() != (brownBark ? "wyu-brown-bark-authored-needles-v1" : "wyu-pine-bark-authored-needles-v2") ||
         root.GetProperty("assets")[0].GetProperty("sourceSha256").GetString() != opaqueHash)
         throw new InvalidDataException("The cutout requires the matching offline pine bark atlas recipe.");
 }
@@ -40,8 +41,8 @@ File.WriteAllBytes(Path.Combine(args[1], "base.tga"), source);
 File.WriteAllBytes(Path.Combine(args[1], "base.gwtx"), map.CanonicalBytes);
 var manifest = new
 {
-    recipe = pineBark ? "wyu-pine-bark-authored-cutout-needles-v3" : "wyu-authored-cutout-bark-needles-v2",
-    provenance = pineBark ? "Original WYU foliage/alpha over Poly Haven pine_bark CC0-1.0; source/cooked channel provenance in sibling TreeAtlas manifest." : "Original deterministic WYU integer alpha recipe over original authored WYU RGB; no external source images.",
+    recipe = brownBark ? "wyu-brown-bark-authored-cutout-needles-v1" : pineBark ? "wyu-pine-bark-authored-cutout-needles-v3" : "wyu-authored-cutout-bark-needles-v2",
+    provenance = brownBark ? "Original WYU foliage/alpha over Poly Haven bark_brown_02 CC0-1.0; exact source/cooked identities in sibling opaque atlas manifest." : pineBark ? "Original WYU foliage/alpha over Poly Haven pine_bark CC0-1.0; source/cooked channel provenance in sibling TreeAtlas manifest." : "Original deterministic WYU integer alpha recipe over original authored WYU RGB; no external source images.",
     width = 128, height = 128, mipCount = 8, cutoff = .5f, file = "base.gwtx",
     sourceSha256 = Convert.ToHexStringLower(SHA256.HashData(source)),
     cookedSha256 = Convert.ToHexStringLower(SHA256.HashData(map.CanonicalBytes)),
