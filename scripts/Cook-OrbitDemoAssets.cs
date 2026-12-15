@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO;
+using System.Security.Cryptography;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Groundwork.Rendering.Textures;
@@ -12,14 +13,20 @@ internal static class CookOrbitDemoAssets
     [STAThread]
     private static int Main(string[] args)
     {
+        string[] assets = ["rock_01", "rocks_ground_05"];
         if (args.Length != 2)
         {
-            Console.Error.WriteLine("Specify the Poly Haven download directory and the output directory.");
-            return 2;
+            if (args.Length != 4 || args[2] != "--assets") return Usage();
+            assets = args[3].Split(',');
+            if (assets.Length is < 1 or > 4) return Usage();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var asset in assets)
+                if (asset is not ("rock_01" or "rocks_ground_05" or "bark_brown_02" or "pine_bark") || !seen.Add(asset))
+                    return Usage();
         }
-
+        // Validate the entire selection before opening inputs or writing any output.
         var limits = new TextureLimits(2 << 20, 2 << 20, 2 << 20, TargetSize, MipCount);
-        foreach (var asset in new[] { "rock_01", "rocks_ground_05" })
+        foreach (var asset in assets)
         {
             CookMap(asset, "diff", "diff", TextureColorSpace.Srgb, TextureSemantic.Color, args[0], args[1], limits);
             CookMap(asset, "nor_dx", "normal", TextureColorSpace.Linear, TextureSemantic.Normal, args[0], args[1], limits);
@@ -28,10 +35,18 @@ internal static class CookOrbitDemoAssets
         return 0;
     }
 
+    private static int Usage()
+    {
+        Console.Error.WriteLine("Specify input and output directories, optionally --assets rock_01,rocks_ground_05,bark_brown_02,pine_bark (one to four unique names).");
+        return 2;
+    }
+
     private static void CookMap(string asset, string suffix, string cookedSuffix,
         TextureColorSpace colorSpace, TextureSemantic semantic, string input, string output, TextureLimits limits)
     {
         using var png = File.OpenRead(Path.Combine(input, $"{asset}_{suffix}_1k.png"));
+        var sourceSha256 = Convert.ToHexStringLower(SHA256.HashData(png));
+        png.Position = 0;
         var bitmap = new PngBitmapDecoder(png, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0];
         var bgra = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
         if (bgra.PixelWidth != TargetSize * 2 || bgra.PixelHeight != TargetSize * 2)
@@ -79,7 +94,7 @@ internal static class CookOrbitDemoAssets
 
         var filename = $"{asset}_{cookedSuffix}.gwtx";
         File.WriteAllBytes(Path.Combine(output, filename), cooked.CanonicalBytes);
-        Console.WriteLine($"{filename}: {cooked.AssetId}, {cooked.Mips.Length} mips, {cooked.CanonicalBytes.Length} bytes");
+        Console.WriteLine($"{filename}: {cooked.AssetId}, {cooked.Mips.Length} mips, {cooked.CanonicalBytes.Length} bytes; source-sha256:{sourceSha256}");
     }
 
     private static double ToLinear(byte encoded)
