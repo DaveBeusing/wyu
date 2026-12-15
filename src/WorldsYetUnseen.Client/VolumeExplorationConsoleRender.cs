@@ -8,7 +8,7 @@ internal sealed partial class VolumeExploration
 
     private bool RenderSkyEnabled => reference is not null && (_renderSkyOverride ?? ReferenceSky.Enabled);
 
-    private string ReadRenderOptions() => $"{ReadRenderSky()}\n{ReadTerrainTextures()}\nClouds: unavailable.";
+    private string ReadRenderOptions() => $"{ReadRenderSky()}\n{ReadTerrainTextures()}\n{VolumeCloudProfile.FormatConsoleStatus(volumeAurora, RenderSkyEnabled)}";
 
     private string[] CompleteRenderOption(string value)
     {
@@ -46,7 +46,7 @@ internal sealed partial class VolumeExploration
         {
             "sky" => SetRenderSky(value, measuring),
             "textures" => SetRenderTextures(value, measuring),
-            "clouds" => "Clouds: unavailable.",
+            "clouds" => VolumeCloudProfile.FormatConsoleStatus(volumeAurora, RenderSkyEnabled, value),
             _ => RenderUsage,
         };
     }

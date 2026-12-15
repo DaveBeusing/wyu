@@ -11,6 +11,18 @@ internal static class VolumeCloudProfile
     // RenderSky's detailed validator is engine-internal; use the supported public frame boundary.
     internal static bool ValidSky(RenderSky sky) => new RenderFrame(1, Vector4.Zero) { Sky = sky }.IsValid;
 
+    internal static string FormatConsoleStatus(VolumeAuroraOptions? options, bool skyEnabled, string value = "")
+    {
+        if (value.Length != 0)
+            return "Usage: render clouds (read-only; select --preview-clouds at startup). See optical HUD for actual admission.";
+        if (options is null) return "Clouds: unavailable in this mode.";
+        if (!options.PreviewClouds) return "Clouds: off (startup-only; use --preview-clouds).";
+        var quality = options.PreviewCloudShapeOnly ? "shape-only light" : "full light";
+        return skyEnabled
+            ? $"Clouds: requested ({quality}; startup-only). See optical HUD for actual admission."
+            : $"Clouds: sky off (startup request: {quality}). See optical HUD for actual admission.";
+    }
+
     // Existing camera interpolation includes 1; weather recipes require canonical [0,1).
     // Carry only this presentation sample, never the saved simulation clock.
     internal static bool TryNormalizePresentationClock(ulong tick, double fraction,

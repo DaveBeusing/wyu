@@ -11,6 +11,22 @@ internal static class VolumeCloudProof
     internal static void Run()
     {
         var options = VolumeAuroraOptions.Parse([]);
+        Require(VolumeCloudProfile.FormatConsoleStatus(null, true).Contains("unavailable", StringComparison.Ordinal), "Other modes reported cloud availability.");
+        Require(VolumeCloudProfile.FormatConsoleStatus(options, true).StartsWith("Clouds: off", StringComparison.Ordinal), "Disabled preview reported a request.");
+        var requested = options with { PreviewClouds = true };
+        foreach (var shapeOnly in new[] { false, true })
+        foreach (var skyEnabled in new[] { false, true })
+        {
+            var status = VolumeCloudProfile.FormatConsoleStatus(requested with { PreviewCloudShapeOnly = shapeOnly }, skyEnabled);
+            Require(status.Contains(shapeOnly ? "shape-only light" : "full light", StringComparison.Ordinal) &&
+                status.Contains(skyEnabled ? "requested" : "sky off", StringComparison.Ordinal) &&
+                status.Contains("optical HUD for actual admission", StringComparison.Ordinal) &&
+                !status.Contains("certified", StringComparison.Ordinal) && !status.Contains("rendered", StringComparison.Ordinal),
+                "Read-only cloud status inferred native admission from flags.");
+        }
+        foreach (var value in new[] { "on", "off", "auto", "invalid" })
+            Require(VolumeCloudProfile.FormatConsoleStatus(requested, true, value).StartsWith("Usage: render clouds (read-only", StringComparison.Ordinal),
+                "Cloud console accepted a runtime toggle.");
         Require(!options.PreviewClouds && !options.PreviewCloudShapeOnly, "Clouds must remain opt-in.");
         Require(VolumeAuroraOptions.Parse(["--preview-cloud-shape-only", "--preview-clouds"]) ==
             VolumeAuroraOptions.Parse(["--preview-clouds", "--preview-cloud-shape-only"]), "Cloud options depend on order.");
