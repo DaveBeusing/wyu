@@ -5,11 +5,11 @@ using Groundwork.Rendering.Textures;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>Bounded embedded original atlas, cooked offline by scripts/TreeAtlasCooker.</summary>
+/// <summary>Bounded embedded Pine Bark and original foliage atlas, cooked offline by scripts/TreeAtlasCooker.</summary>
 internal static class TreeAtlas
 {
     internal const int MapCount = 3;
-    internal const string Recipe = "wyu-authored-opaque-bark-needles-v1";
+    internal const string Recipe = "wyu-pine-bark-authored-needles-v2";
     private const int MaximumBytes = 131072;
     private const string Prefix = "WorldsYetUnseen.Client.Assets.TreeAtlas.";
     private static readonly Lazy<CookedTexture[]> Cached = new(Load);

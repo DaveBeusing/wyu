@@ -4,6 +4,8 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/WorldsYetUnseen.Client/FlightPresentationWait.cs" Link="FlightPresentationWait.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/FlightPresentationWaitProof.cs" Link="FlightPresentationWaitProof.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/OrbitGroupPartition.cs" Link="OrbitGroupPartition.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/NativeOrbitFalseRejectionOracle.cs" Link="NativeOrbitFalseRejectionOracle.cs" />
     <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.49524031146.1]" />

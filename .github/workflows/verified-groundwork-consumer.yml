@@ -216,6 +216,12 @@ jobs:
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: ./scripts/Test-WorldInspector.ps1
 
+      - name: Verify isolated walking launch contracts without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
+        run: |
+          dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --walking-preview-proof
+          if ($LASTEXITCODE -ne 0) { throw 'Walking preview verification failed.' }
+
       - name: Verify committed gameplay audio and bounded playback without a device
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: |

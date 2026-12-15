@@ -7,6 +7,7 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        if (args is ["--walking-preview-proof"]) return WalkingPreviewProof.Run();
         if (args is ["--spatial-audio-proof"]) return GameplayAudioProof.Run();
         if (args.Contains("--spatial-audio-preview", StringComparer.Ordinal) &&
             (args.Length != 2 || args[0] != "--spatial-audio-preview" ||
@@ -38,6 +39,15 @@ internal static class Program
         {
             Console.Error.WriteLine("Tree materials require an isolated --tree-uv-preview, --tree-material-contract-proof or --tree-uv-lod-proof mode; existing diagnostics and R09 receipts do not admit twelve maps.");
             return 2;
+        }
+        if (args.Contains("--walking-preview", StringComparer.Ordinal))
+        {
+            try { return await RunWalkingPreviewAsync(WalkingPreviewOptions.Parse(args)).ConfigureAwait(false); }
+            catch (Exception failure)
+            {
+                Console.Error.WriteLine(failure.Message);
+                return failure is ArgumentException or NotSupportedException ? 2 : 1;
+            }
         }
         if (args is ["--spatial-audio-preview", var audioRoot])
             return await RunSpatialAudioPreviewAsync(audioRoot).ConfigureAwait(false);
@@ -286,6 +296,23 @@ internal static class Program
             eventArgs.Cancel = true;
             cancellation.Cancel();
         }
+    }
+
+    private static async Task<int> RunWalkingPreviewAsync(WalkingPreviewOptions options)
+    {
+        using var stop = new CancellationTokenSource();
+        ConsoleCancelEventHandler cancel = (_, input) => { input.Cancel = true; stop.Cancel(); };
+        Console.CancelKeyPress += cancel;
+        try
+        {
+            Console.WriteLine($"Walking Preview (Unqualified): isolated worlds and settings at {options.Root}");
+            await GameHost.RunExplorationAsync(null, false, null, stop.Token,
+                settingsDirectory: options.SettingsDirectory, saveRoot: options.SaveRoot,
+                freeTestWorld: true, volumeAurora: options.Aurora, walkingPreview: options).ConfigureAwait(false);
+            return 0;
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
+        finally { Console.CancelKeyPress -= cancel; }
     }
 
     private static async Task<int> RunSpatialAudioPreviewAsync(string directory)
