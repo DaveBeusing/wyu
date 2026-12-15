@@ -62,5 +62,7 @@
   "possibleInterference": "Reported checkout activity may have overlapped capture; exact duration, exclusivity and causality are not established.",
   "privateRawArchiveSha256": "E0FE2D158B84210B08D438B4B0538A7D59D2F05FE7446A26B8D262CFC28BC24F",
   "rawAvailability": "LOCAL_ONLY_NOT_PUBLISHED_WITH_THIS_SUMMARY",
-  "publicDerivativeReview": "PENDING_INDEPENDENT_REVIEW"
+  "publicDerivativeReview": "PASSED_SCOPED",
+  "publicDerivativeReviewedCommit": "e652657bed6e7239796a34349e7016e6fe3eff02",
+  "publicDerivativeReviewScope": "Independent data/evidence and separate privacy/reachable-object inspection passed for these aggregate files. Targeted review, not a comprehensive absence-of-secrets guarantee; subsequent changes record review status only."
 }
