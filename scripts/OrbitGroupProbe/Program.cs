@@ -5,6 +5,12 @@ using Groundwork.Rendering;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Client;
 
+if (args is ["--flight-presentation-wait-proof"])
+{
+    await FlightPresentationWaitProof.VerifyAsync();
+    return;
+}
+
 if (args is ["--native-timing", var timingDirectory])
 {
     try
