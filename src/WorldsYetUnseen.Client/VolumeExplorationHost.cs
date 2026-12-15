@@ -17,8 +17,12 @@ internal static partial class GameHost
         string? saveRoot = null, string? saveSmoke = null, bool flightSmoke = false, string? caveSmoke = null, bool freeTestWorld = false,
         bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
         TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool looseBodies = false, bool treeMaterialPreview = false,
-        VolumeAuroraOptions? volumeAurora = null)
+        VolumeAuroraOptions? volumeAurora = null, WalkingPreviewOptions? walkingPreview = null)
     {
+        walkingPreview?.RequireHostMode(volumeAurora, settingsDirectory, saveRoot, freeTestWorld,
+            smokeSeed.HasValue || useWarp || saveSmoke is not null || flightSmoke || caveSmoke is not null ||
+            constructionContinue || constructionMotion || constructionMeasure ||
+            terrainEditProof != TerrainEditFeedbackMode.None || twilightPreview || modularCraft || looseBodies || treeMaterialPreview);
         var worldTreeMaterials = volumeAurora?.PreviewTreeCutouts == true;
         if (worldTreeMaterials && (!PropUvMaterials.Enabled || !TreeUvMaterials.Enabled || !TreeCutoutMaterials.Enabled))
             throw new InvalidOperationException("Far Horizon tree cutouts require all existing material selectors before host startup.");
@@ -26,7 +30,7 @@ internal static partial class GameHost
             !freeTestWorld || !twilightPreview || saveRoot is null || !TreeUvMaterials.Enabled))
             throw new InvalidOperationException("Tree preview requires its isolated interactive Orbit profile and complete material selection.");
         if (volumeAurora is not null && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
-            treeMaterialPreview || modularCraft || twilightPreview || saveRoot is not null || constructionContinue ||
+            treeMaterialPreview || modularCraft || twilightPreview || (saveRoot is not null && walkingPreview is null) || constructionContinue ||
             constructionMotion || constructionMeasure || terrainEditProof != TerrainEditFeedbackMode.None))
             throw new InvalidOperationException("Playable Aurora requires its interactive Far Horizon world selector.");
         volumeAurora?.RequireHostMode(freeTestWorld);
@@ -55,6 +59,7 @@ internal static partial class GameHost
             _ when treeMaterialPreview => TreeCutoutMaterials.Enabled
                 ? "Worlds Yet Unseen Tree Cutout Preview (Unqualified)"
                 : "Worlds Yet Unseen Tree Material Preview (Unqualified)",
+            _ when walkingPreview is not null => WalkingPreviewOptions.Title,
             _ when volumeAurora is not null => "Worlds Yet Unseen - Playable Aurora Preview (Unqualified)",
             _ when twilightPreview => "Worlds Yet Unseen Twilight Preview (Unqualified)",
             _ when VolumeExploration.SpatialAudioPreviewRequested => "Worlds Yet Unseen — Spatial Audio Preview (Unqualified)",
