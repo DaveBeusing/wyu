@@ -8,9 +8,10 @@ if (args is ["--proof"])
     WorldsYetUnseen.Client.TreeMaterialProof.Run();
     return;
 }
-bool pineBark = args is [_, "--pine-bark", _];
+bool brownBark = args is [_, "--bark-brown", _];
+bool pineBark = brownBark || args is [_, "--pine-bark", _];
 if (args.Length != 1 && !pineBark) throw new ArgumentException("Supply output-directory [--pine-bark verified-candidate-directory].");
-var bark = pineBark ? PineBarkAtlasSource.Load(args[2]) : null;
+var bark = brownBark ? BrownBarkAtlasSource.Load(args[2]) : pineBark ? PineBarkAtlasSource.Load(args[2]) : null;
 Directory.CreateDirectory(args[0]);
 var entries = new List<object>();
 foreach (var map in new[] { "base", "normal", "roughness" })
@@ -31,7 +32,7 @@ foreach (var map in new[] { "base", "normal", "roughness" })
     entries.Add(new { file = map + ".gwtx", sourceSha256 = Hash(tga), cookedSha256 = Hash(cooked.CanonicalBytes) });
 }
 var manifest = new { recipe = "wyu-authored-opaque-bark-needles-v1", provenance = "Original deterministic WYU integer pixel recipe; no external source images.", width = 128, height = 128, mipCount = 8, assets = entries };
-object selectedManifest = pineBark ? new
+object selectedManifest = brownBark ? new { recipe = BrownBarkAtlasSource.Recipe, sourcePage = "https://polyhaven.com/a/bark_brown_02", license = "CC0-1.0", licenseUrl = "https://polyhaven.com/license", candidatePackage = "0.1.0-dev.49172614095.1", sourcePngSha256 = BrownBarkAtlasSource.SourceHashes, candidateCookedSha256 = BrownBarkAtlasSource.CandidateHashes, renderingAssemblySha256 = Hash(File.ReadAllBytes(typeof(TextureCooker).Assembly.Location)), width = 128, height = 128, mipCount = 8, assets = entries } : pineBark ? new
 {
     recipe = PineBarkAtlasSource.Recipe,
     provenance = "Poly Haven pine_bark CC0-1.0 bark; original WYU foliage. Fixed PR185 verified512 GWTX to48x112 usable bark chart using integer area boxes and periodic gutters inside64x128 half, sRGB linearized, DX normals renormalized, no green inversion; source2m tile fitted to existing UV chart, no physical-scale equivalence claim.",

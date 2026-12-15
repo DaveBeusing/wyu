@@ -28,6 +28,7 @@ internal static class VolumeTreeMaterialPreview
         var options = VolumeAuroraOptions.Parse(tail); // Reject malformed/duplicate options before side effects.
         if (!options.PreviewTreeCutouts)
             throw new ArgumentException("Tree cutout selection requires --preview-tree-cutouts.", nameof(args));
+        Environment.SetEnvironmentVariable("WYU_TREE_BARK_BROWN", options.PreviewBarkBrown ? "1" : null);
         Environment.SetEnvironmentVariable("WYU_TREE_CUTOUT_MATERIALS", "1");
         Environment.SetEnvironmentVariable("WYU_TREE_UV_MATERIALS", "1");
         Environment.SetEnvironmentVariable("WYU_PROP_UV_MATERIALS", "1");

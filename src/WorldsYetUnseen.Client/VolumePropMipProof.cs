@@ -10,6 +10,18 @@ internal static class VolumePropMipProof
         Require(!VolumeAuroraOptions.Parse([]).PreviewPropMips &&
             !VolumeAuroraOptions.Parse(["--preview-tree-cutouts"]).PreviewPropMips,
             "Prop mip filtering must be an explicit startup option.");
+        Require(!VolumeAuroraOptions.Parse([]).PreviewBarkBrown, "Brown bark must default off.");
+        var brown = VolumeAuroraOptions.Parse(["--preview-bark-brown", "--preview-tree-cutouts", "--preview-prop-mips"]);
+        Require(brown.PreviewBarkBrown && brown.PreviewPropMips && brown.PreviewTreeCutouts,
+            "Brown bark lost its explicit compatible material selection.");
+        foreach (var malformed in new[] { new[] { "--preview-bark-brown" },
+            new[] { "--preview-tree-cutouts", "--preview-bark-brown", "--preview-bark-brown" },
+            new[] { "--preview-tree-cutouts", "--preview-bark-brown", "1" } })
+        {
+            bool rejected = false;
+            try { VolumeAuroraOptions.Parse(malformed); } catch (ArgumentException) { rejected = true; }
+            Require(rejected, "Malformed or unscoped brown bark selection accepted.");
+        }
         var selected = VolumeAuroraOptions.Parse(["--preview-prop-mips", "--preview-tree-cutouts"]);
         Require(selected.PreviewPropMips && selected.PreviewTreeCutouts && selected ==
             VolumeAuroraOptions.Parse(["--preview-tree-cutouts", "--preview-prop-mips"]),

@@ -9,9 +9,9 @@ namespace WorldsYetUnseen.Client;
 internal static class TreeAtlas
 {
     internal const int MapCount = 3;
-    internal const string Recipe = "wyu-pine-bark-authored-needles-v2";
+    internal static string Recipe => TreeBarkSelection.Brown ? "wyu-brown-bark-authored-needles-v1" : "wyu-pine-bark-authored-needles-v2";
     private const int MaximumBytes = 131072;
-    private const string Prefix = "WorldsYetUnseen.Client.Assets.TreeAtlas.";
+    internal static string Prefix => TreeBarkSelection.Brown ? "WorldsYetUnseen.Client.Assets.TreeBrownAtlas." : "WorldsYetUnseen.Client.Assets.TreeAtlas.";
     private static readonly Lazy<CookedTexture[]> Cached = new(Load);
     internal static ReadOnlySpan<CookedTexture> Maps => TreeCutoutMaterials.Enabled ? TreeCutoutAtlas.Maps : Cached.Value;
     internal static ReadOnlySpan<CookedTexture> OpaqueMaps => Cached.Value;
