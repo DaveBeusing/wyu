@@ -54,6 +54,7 @@ internal static partial class GameHost
                 : "Worlds Yet Unseen Tree Material Preview (Unqualified)",
             _ when volumeAurora is not null => "Worlds Yet Unseen - Playable Aurora Preview (Unqualified)",
             _ when twilightPreview => "Worlds Yet Unseen Twilight Preview (Unqualified)",
+            _ when VolumeExploration.SpatialAudioPreviewRequested => "Worlds Yet Unseen — Spatial Audio Preview (Unqualified)",
             _ => scripted ? DesktopSmoke.WindowTitle : "Worlds Yet Unseen — New World",
         };
         var window = new WindowsHostModule(new WindowsHostOptions(title, 960, 540, 256),
