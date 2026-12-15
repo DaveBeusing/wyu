@@ -7,6 +7,15 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        if (args is ["--spatial-audio-proof"]) return GameplayAudioProof.Run();
+        int audioFlags = args.Count(value => value == "--preview-spatial-audio");
+        if (audioFlags > 1) { Console.Error.WriteLine("Specify --preview-spatial-audio only once."); return 2; }
+        if (audioFlags == 1)
+        {
+            VolumeExploration.SpatialAudioPreviewRequested = true;
+            args = args.Where(value => value != "--preview-spatial-audio").ToArray();
+            if (args.Length == 0) { Console.Error.WriteLine("Audio preview requires an existing playable volume mode."); return 2; }
+        }
         var cutoutMode = args is ["--tree-cutout-preview"] or ["--tree-cutout-material-contract-proof"] or
             ["--tree-cutout-lod-proof", "hardware" or "warp", _];
         var treeMode = cutoutMode || args is ["--tree-uv-preview"] or ["--tree-material-contract-proof"] or

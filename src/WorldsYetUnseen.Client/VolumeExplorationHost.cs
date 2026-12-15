@@ -214,6 +214,8 @@ internal static partial class GameHost
                     _ => null,
                 },
             };
+            exploration.AudioSettingsStore = settingsDirectory is null ? null : new AlphaSettingsStore(settingsDirectory);
+            exploration.StartAudioPreview(settings);
             exploration.ApplyAuroraStartupPresentation();
             var propsSmoke = scripted && (orbitDemo || Environment.GetEnvironmentVariable("WYU_WP16_SMOKE") == "1");
             if (planet is not null && (propsSmoke || !scripted && Environment.GetEnvironmentVariable("WYU_WP16") != "off"))
@@ -286,6 +288,7 @@ internal static partial class GameHost
         {
             stage.Cancel();
             await watchClose.ConfigureAwait(false);
+            try { exploration?.StopAudioPreview(); } catch (Exception audioFailure) { failure ??= audioFailure; }
             mouse?.Dispose();
             overlay?.Dispose();
             slot?.Dispose();

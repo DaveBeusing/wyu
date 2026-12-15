@@ -57,6 +57,8 @@ internal sealed partial class VolumeExploration
         {
             var input = window.Capture(); var renderer = renderHost.Active; var surface = window.Read();
             bool focused = surface.Focused && !input.TransitionLoss;
+            if (!focused || session.Menu.IsOpen || PrototypeMenu.Pressed(input, InputControl.Escape) ||
+                PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) SuspendAudio();
             if (renderer.Read() is { Lifecycle: Groundwork.Rendering.RendererLifecycle.Stopping or Groundwork.Rendering.RendererLifecycle.Stopped })
                 return;
             bool drawable = RequireHealthyRenderer(renderer.Read()).Surface == Groundwork.Rendering.RenderSurfaceState.Drawable;
@@ -105,14 +107,15 @@ internal sealed partial class VolumeExploration
                 {
                     if (CommitInventoryRoot(cut, expected, expected with { Craft = candidate }, token))
                     {
+                        ObserveCraftAudio(player, candidate, command != ModularCraftCommand.None && plan.DebitMilliJoules > 0);
                         accepted++; status = "Ready";
                         if (cave is null) _environmentTick = checked(_environmentTick + 1);
                     }
-                    else status = "Publication rejected; state and charge held";
+                    else { SuspendAudio(); status = "Publication rejected; state and charge held"; }
                 }
-                else { Finish(cut); status = $"Held: {step.Status}"; }
+                else { SuspendAudio(); Finish(cut); status = $"Held: {step.Status}"; }
             }
-            else status = "Paused";
+            else { SuspendAudio(); status = "Paused"; }
             var current = ReadInventory()!.Craft!.Value;
             Props?.Pump(); Drain(terrain);
             if (ConstructionRenderer is { } visuals)

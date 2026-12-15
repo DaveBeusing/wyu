@@ -294,6 +294,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var renderer = renderHost.Active;
             var windowState = window.Read();
             var focused = windowState.Focused && !input.TransitionLoss;
+            if (!focused || session.Menu.IsOpen || _testMenu || _inventoryOpen || _constructionOpen ||
+                PrototypeMenu.Pressed(input, InputControl.Escape) || PrototypeMenu.Pressed(input, InputControl.F5) ||
+                PrototypeMenu.Pressed(input, InputControl.F10) || PrototypeMenu.Pressed(input, InputControl.F6)) SuspendAudio();
             var consoleInput = !session.Menu.IsOpen && !_testMenu && !_inventoryOpen && !_constructionOpen && terminal?.Handle(input, focused,
                 WorldConsole.Fits(windowState.ClientWidth, windowState.ClientHeight)) == true;
             if (consoleInput)
@@ -376,6 +379,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (_queuedConsoleTeleport is { } target)
             {
+                SuspendAudio();
                 _queuedConsoleTeleport = null;
                 if (IsSpectating || _caveExitWaypoint >= 0 || ReadInventory()?.Items.Load.MovementHeld == true)
                 {
@@ -502,6 +506,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
+                ObserveWalkingAudio(terrain, state, draft!.Result);
                 state = draft!.Result.State;
                 _environmentTick = nextEnvironmentTick;
                 steps++;
