@@ -77,7 +77,7 @@ function New-Fixture {
     $assets = @('manifest.json','archive-record.json','LICENSE') | ForEach-Object {
         @{name=$_; state='uploaded'; digest=('sha256:' + (Hash (Join-Path $caseRoot $_)))}
     }
-    $assets += @('Core','Diagnostics','Ecs','Jobs','Persistence','Physics.Bepu','Platform.Windows','Rendering','Rendering.D3D12','Simulation','Voxels') | ForEach-Object {
+    $assets += @('Audio','Core','Diagnostics','Ecs','Jobs','Persistence','Physics.Bepu','Platform.Windows','Rendering','Rendering.D3D12','Simulation','Voxels') | ForEach-Object {
         @{name="Groundwork.$_.$env:GROUNDWORK_EXPECTED_VERSION.nupkg"; state='uploaded'}
     }
     $script:release = @{draft=$false; prerelease=$true; immutable=$true; tag_name=$env:GROUNDWORK_RELEASE_TAG;
@@ -136,6 +136,12 @@ try {
     }
     Test-Case 'unknown package at unchanged count' $metadata {
         @($release.assets | Where-Object { $_.name -ceq "Groundwork.Physics.Bepu.$env:GROUNDWORK_EXPECTED_VERSION.nupkg" })[0].name = "Groundwork.Unapproved.$env:GROUNDWORK_EXPECTED_VERSION.nupkg"
+    }
+    Test-Case 'missing audio package' $metadata {
+        $release.assets = @($release.assets | Where-Object { $_.name -cne "Groundwork.Audio.$env:GROUNDWORK_EXPECTED_VERSION.nupkg" })
+    }
+    Test-Case 'stale audio package at unchanged count' $metadata {
+        @($release.assets | Where-Object { $_.name -ceq "Groundwork.Audio.$env:GROUNDWORK_EXPECTED_VERSION.nupkg" })[0].name = 'Groundwork.Audio.0.1.0-dev.unapproved.nupkg'
     }
     Test-Case 'wrong tag object' $metadata { $tag.object.type = 'tag' }
     Test-Case 'wrong tag commit' $metadata { $tag.object.sha = '0000000000000000000000000000000000000000' }
