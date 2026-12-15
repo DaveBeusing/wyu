@@ -65,6 +65,7 @@ public static class TreeCutoutMaterialProof
             var attributes = tree.Attributes ?? throw new InvalidOperationException("Missing cutout GWVA.");
             int sides = lod == 0 ? 7 : 4;
             var source = ReferenceProps.UnmappedTree(sides);
+            TreeMaterialProof.VerifyCrownGeometry(source, sides);
             for (int vertex = 0; vertex < attributes.VertexCount; vertex++)
             {
                 var uv = attributes.TexCoord0[vertex];

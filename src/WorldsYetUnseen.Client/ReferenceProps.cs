@@ -418,7 +418,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return RenderMesh.Create(vertices, indices);
     }
 
-    internal static RenderMesh UnmappedTree(int sides) => Tree(sides);
+    internal static RenderMesh UnmappedTree(int sides) => LayeredTree(sides);
 
     private static RenderMesh Tree(int sides)
     {
