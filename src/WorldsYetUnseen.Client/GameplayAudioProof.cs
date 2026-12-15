@@ -11,6 +11,7 @@ internal static class GameplayAudioProof
     {
         try
         {
+            GameplayAudioSaveProof.Verify(Path.Combine(Path.GetTempPath(), "wyu-audio-save-proof-" + Guid.NewGuid().ToString("N")));
             VerifyPublishedMaterial();
             VerifyListenerStereo();
             using var audio = new GameplayAudioRuntime(openDevice: false);
