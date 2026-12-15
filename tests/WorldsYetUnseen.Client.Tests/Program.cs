@@ -17,6 +17,7 @@ internal static class Program
         [
             (nameof(CancellationSourceStatesRemainDistinct), CancellationSourceStatesRemainDistinct),
             (nameof(CancellationDiagnosticIsCultureIndependent), CancellationDiagnosticIsCultureIndependent),
+            (nameof(AudioConsoleGuardTests.MeasuredStatesKeepDiskAndLiveSettings), AudioConsoleGuardTests.MeasuredStatesKeepDiskAndLiveSettings),
             (nameof(AudioSettingsLegacyRoundTripAndValidation), AudioSettingsLegacyRoundTripAndValidation),
             (nameof(AudioSettingsInvalidOriginalIsPreserved), AudioSettingsInvalidOriginalIsPreserved),
             (nameof(ExactByteBoundaryAndShortReads), ExactByteBoundaryAndShortReads),

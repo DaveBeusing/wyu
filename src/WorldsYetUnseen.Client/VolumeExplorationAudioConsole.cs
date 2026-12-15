@@ -4,7 +4,7 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    private ConsoleCommand AudioConsoleCommand() => new("audio", "audio [option]", "Audio levels, mute and device status", SetAudioOption,
+    private ConsoleCommand AudioConsoleCommand(Func<bool> measuring) => new("audio", "audio [option]", "Audio levels, mute and device status", value => SetAudioOption(value, measuring),
         "status", "master", "effects", "environment", "mute on", "mute off")
     {
         CurrentValue = ReadAudioOptions,
@@ -15,9 +15,11 @@ internal sealed partial class VolumeExploration
     private string ReadAudioOptions() => FormattableString.Invariant(
         $"Master {AudioSettings.MasterVolume:P0}; Effects {AudioSettings.EffectsVolume:P0}; Environment {AudioSettings.EnvironmentVolume:P0}; Mute {(AudioSettings.Muted ? "on" : "off")}\n{AudioStatus}");
 
-    private string SetAudioOption(string value)
+    private string SetAudioOption(string value, Func<bool> measuring)
     {
         if (value is "" or "status") return ReadAudioOptions();
+        // Match the existing profile/trace gate before disk publication or live mutation.
+        if (measuring()) return "Audio changes unavailable while a profile or trace is active.";
         string[] words = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length != 2) return "Usage: audio <master|effects|environment> <0..100> / audio mute <on|off>";
         var draft = AudioSettings;
