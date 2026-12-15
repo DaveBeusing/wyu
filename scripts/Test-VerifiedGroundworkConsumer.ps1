@@ -332,6 +332,8 @@ try {
         if ($LASTEXITCODE) { throw 'Fixed Orbit production geometry/admission probe failed.' }
         Invoke-HostSmoke $assembly '--native-reference-extent-proof' 'Reference monitor selection contract PASSED (synthetic; no actual sizing claim).'
         Invoke-HostSmoke $assembly '--r09-observer-contract-proof' 'R09 readiness observer contract PASSED (synthetic; no runtime attribution).'
+        dotnet run --project scripts/OrbitGroupProbe -c Release --no-build --no-restore -- --flight-presentation-wait-proof
+        if ($LASTEXITCODE) { throw 'Fly-only presentation wait proof failed.' }
         Invoke-HostSmoke $assembly '--tree-material-contract-proof' 'PASS: layered tree crowns (28/16 triangles), complete deterministic GWVA/TBN, unchanged bounds and 12 atomic material targets.'
         Invoke-HostSmoke $assembly '--aurora-reference-contract-proof' 'PASS: packaged WYU Aurora fixed-reference inputs, exact schedule/seed/time/pause, finite bounds, stars and CLI rejection; no native world or GPU created.'
         Invoke-HostSmoke $assembly '--volume-aurora-contract-proof' 'PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile, production 64-brick startup admission/negative controls and 512-brick lease-accounting regression; no native window or GPU created.'
