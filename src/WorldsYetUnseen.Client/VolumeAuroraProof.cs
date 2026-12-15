@@ -13,6 +13,7 @@ internal static class VolumeAuroraProof
     {
         try
         {
+            VolumeCloudProof.Run();
             var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), 42);
             var eye = new PlanetVector(16, 4100, 16);
             var options = VolumeAuroraOptions.Parse([]);
@@ -375,6 +376,7 @@ internal static class VolumeAuroraProof
             inventory is not null && restoredTick == tick, "Aurora changed the persisted environment tick.");
         Require(VolumeAuroraProfile.Apply(sky, descriptor.Seed, restoredTick, .5, options) == expected,
             "Continue changed the scheduled Aurora field.");
+        VolumeCloudProof.VerifyRestoredClock(descriptor, decoded.Checkpoint!.Planet, tick, restoredTick, .5, expected);
     }
 
     private static void Require(bool value, string message)

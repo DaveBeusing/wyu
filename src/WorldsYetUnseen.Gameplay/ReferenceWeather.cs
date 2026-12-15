@@ -43,6 +43,29 @@ public sealed class ReferenceWeather(ReferencePlanet planet)
         return new(tint, sky, 128 - 104 * density, 768 - 640 * density, opacity);
     }
 
+    /// <summary>Existing regional density without the surface-fog altitude fade. Caller supplies canonical
+    /// planet coordinates and the fixed-step clock; no extra stencil/cache or terrain requests are created.</summary>
+    public double EvaluateCloudiness(PlanetVector position, ulong tick, double fraction = 0)
+    {
+        var limit = planet.Descriptor.RadiusMeters * 2.0;
+        if (!double.IsFinite(position.X) || !double.IsFinite(position.Y) || !double.IsFinite(position.Z) ||
+            Math.Abs(position.X) > limit || Math.Abs(position.Y) > limit || Math.Abs(position.Z) > limit ||
+            position.X == 0 && position.Y == 0 && position.Z == 0 || !double.IsFinite(fraction) || fraction is < 0 or >= 1)
+            throw new ArgumentOutOfRangeException(nameof(position));
+        return Density(position, tick, fraction);
+    }
+
+    /// <summary>Read the already-owned biome palette at the same bounded canonical weather position.</summary>
+    public ReferenceBiomeBlend EvaluateCloudBiome(PlanetVector position)
+    {
+        var limit = planet.Descriptor.RadiusMeters * 2.0;
+        if (!double.IsFinite(position.X) || !double.IsFinite(position.Y) || !double.IsFinite(position.Z) ||
+            Math.Abs(position.X) > limit || Math.Abs(position.Y) > limit || Math.Abs(position.Z) > limit ||
+            position.X == 0 && position.Y == 0 && position.Z == 0)
+            throw new ArgumentOutOfRangeException(nameof(position));
+        return _biomes.Evaluate(position);
+    }
+
     public static Vector3 SunDirection(ulong tick, double fraction = 0)
     {
         var sun = SolarComponents(tick, fraction);

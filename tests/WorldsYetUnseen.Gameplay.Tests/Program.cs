@@ -27,6 +27,7 @@ internal static class Program
             (nameof(ModularCraftTests.CompletionStagesMotionAndDebitTogether), ModularCraftTests.CompletionStagesMotionAndDebitTogether),
             (nameof(ModularCraftTests.InvalidAndInsufficientReserveStayBounded), ModularCraftTests.InvalidAndInsufficientReserveStayBounded),
         ];
+        (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock)];
         var previewOnly = args.Contains("--twilight-preview-only", StringComparer.Ordinal);
         (string Name, Action Run)[] twilight =
         [
@@ -45,7 +46,7 @@ internal static class Program
             (nameof(AuroraScheduleTests.PreviewPauseAndLargeTime), AuroraScheduleTests.PreviewPauseAndLargeTime),
             (nameof(AuroraScheduleTests.InvalidInputsAreRejected), AuroraScheduleTests.InvalidInputsAreRejected),
         ];
-        (string Name, Action Run)[] tests = args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
+        (string Name, Action Run)[] tests = args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds : args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
@@ -59,6 +60,7 @@ internal static class Program
             (nameof(ReferenceWeatherTests.TransitionsAndBudget), ReferenceWeatherTests.TransitionsAndBudget),
             .. twilight,
             .. aurora,
+            .. clouds,
             (nameof(ReferencePlanetTests.SeedAudit), ReferencePlanetTests.SeedAudit),
             (nameof(ReferencePlanetTests.ChartContinuity), ReferencePlanetTests.ChartContinuity),
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),

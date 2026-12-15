@@ -1040,6 +1040,19 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             sky = VolumeAuroraProfile.SelectBackground(sky, tick, fraction, orbitDemo);
             var actualClock = auroraClock ?? (tick, fraction);
             sky = VolumeAuroraProfile.Apply(sky, Descriptor.Seed, actualClock.Item1, actualClock.Item2, volumeAurora);
+            // Reuse the current canonical weather footprint and actual saved clock. The engine alone
+            // decides whether this below-layer sky request has current terrain/actor coverage.
+            if (volumeAurora.PreviewClouds && _weather is not null &&
+                Math.Abs(camera.Position.X) <= 2d * sky.PlanetRadiusMeters &&
+                Math.Abs(camera.Position.Y) <= 2d * sky.PlanetRadiusMeters &&
+                Math.Abs(camera.Position.Z) <= 2d * sky.PlanetRadiusMeters &&
+                (camera.Position.X != 0 || camera.Position.Y != 0 || camera.Position.Z != 0) &&
+                VolumeCloudProfile.TryApply(sky, Descriptor.Seed, actualClock.Item1, actualClock.Item2,
+                    (float)_weather.EvaluateCloudiness(camera.Position, actualClock.Item1, actualClock.Item2),
+                    _weather.EvaluateCloudBiome(camera.Position),
+                    volumeAurora.PreviewCloudShapeOnly ? Groundwork.Rendering.Optics.CloudLightDensityQuality.ShapeOnly :
+                        Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var cloudSky))
+                sky = cloudSky;
         }
         return camera with { Sky = sky };
     }
