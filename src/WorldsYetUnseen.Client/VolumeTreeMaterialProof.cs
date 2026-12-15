@@ -1,0 +1,67 @@
+using Groundwork.Rendering.D3D12;
+using Groundwork.Rendering.Materials;
+using WorldsYetUnseen.Gameplay;
+
+namespace WorldsYetUnseen.Client;
+
+/// <summary>CPU-only startup scope and existing appearance descriptors; no renderer or resource admission.</summary>
+internal static class VolumeTreeMaterialProof
+{
+    internal static void VerifyOptions()
+    {
+        Require(!VolumeAuroraOptions.Parse([]).PreviewTreeCutouts, "Tree cutouts changed ordinary defaults.");
+        var combined = VolumeAuroraOptions.Parse(["--preview-tree-cutouts", "--preview-clouds", "--preview-night"]);
+        Require(combined.PreviewTreeCutouts && combined.PreviewClouds && combined.PreviewNight &&
+            combined == VolumeAuroraOptions.Parse(["--preview-night", "--preview-clouds", "--preview-tree-cutouts"]),
+            "Tree startup options depend on ordering.");
+        Require(VolumeTreeMaterialPreview.IsRequested(["--volume-aurora", "--preview-tree-cutouts"]) &&
+            VolumeTreeMaterialPreview.IsRequested(["--volume-aurora", "--preview-clouds", "--preview-tree-cutouts"]),
+            "Explicit world-preview scope was not recognized.");
+        foreach (var args in new[] { Array.Empty<string>(), new[] { "--volume-aurora" },
+            new[] { "--preview-tree-cutouts" }, new[] { "--spatial-audio-preview", "proof-root", "--preview-tree-cutouts" },
+            new[] { "--tree-cutout-preview", "--preview-tree-cutouts" }, new[] { "--volume-aurora", "--preview-tree-cutouts", "--unknown" },
+            new[] { "--volume-aurora", "--preview-tree-cutouts", "--preview-tree-cutouts" },
+            new[] { "--volume-aurora", "--preview-tree-cutouts", "1" },
+            new[] { "--volume-aurora", "--preview-tree-cutouts", "--continue" } })
+            Require(!VolumeTreeMaterialPreview.IsRequested(args), "Malformed or unrelated launch gained tree preview scope.");
+        bool duplicateRejected = false;
+        try { VolumeAuroraOptions.Parse(["--preview-tree-cutouts", "--preview-tree-cutouts"]); }
+        catch (ArgumentException) { duplicateRejected = true; }
+        Require(duplicateRejected, "Duplicate tree selector accepted.");
+        var label = VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.ReadyRasterSky, true, combined);
+        Require(label.Contains("tree cutouts requested", StringComparison.Ordinal) &&
+            label.Contains("certified sky tiles", StringComparison.Ordinal), "Tree request obscured actual optical status.");
+    }
+
+    // The existing cutout proof owns these already-loaded objects. Do not recook or allocate another appearance.
+    internal static void VerifyAppearance(OrbitTerrainMaterials appearance, D3D12PropAsset tree)
+    {
+        VerifyOptions();
+        Require(TreeUvMaterials.Enabled && TreeCutoutMaterials.Enabled && PropUvMaterials.Enabled,
+            "Existing static material selectors must be complete.");
+        Require(appearance.Targets.Length == 12 && appearance.PropPalette is { } palette && palette.Entries.Length == 2,
+            "World preview requires the existing twelve-target immutable appearance.");
+        var entry = appearance.PropPalette!.Entries[1];
+        Require(tree.Model.Model == TreeUvMaterials.ModelKey && tree.Model.Material == TreeUvMaterials.MaterialKey &&
+            tree.Model.Radius == 4.5f && tree.AlphaMaskRequired && !tree.Transparent &&
+            tree.NearAttributes is not null && tree.FarAttributes is not null,
+            "World tree descriptors weakened alpha, geometry or LOD requirements.");
+        Require(entry.MaterialId == TreeUvMaterials.MaterialKey && entry.AlphaMaskCutoff == TreeCutoutMaterials.Cutoff &&
+            entry.Descriptor.Textures.BaseColor is not null, "Missing existing native alpha material binding.");
+        for (int index = 0; index < 3; index++)
+        {
+            var target = appearance.Targets[9 + index];
+            Require(target.Slot.IsProp && target.Slot.PropMaterial == TreeUvMaterials.MaterialKey && target.Sequence == 1 &&
+                target.Reference.AssetId == TreeAtlas.Maps[index].AssetId,
+                "Tree targets do not belong to the existing shared immutable appearance.");
+        }
+        Require(!appearance.Targets[0].Slot.IsProp && appearance.Targets[0].Slot.Material == (ushort)ReferenceTerrainMaterial.Basalt &&
+            !appearance.Targets[3].Slot.IsProp && appearance.Targets[3].Slot.Material == (ushort)ReferenceTerrainMaterial.OchreStone,
+            "Far Horizon canonical terrain material IDs differ from the existing palette.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

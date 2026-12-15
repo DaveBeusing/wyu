@@ -18,6 +18,7 @@ public static class TreeCutoutMaterialProof
         Require(entry.MaterialId == 3 && entry.AlphaMaskCutoff == .5f && entry.Descriptor.Textures.BaseColor is not null,
             "The cutout palette is missing its explicit exact alpha binding.");
         var appearance = OrbitTerrainMaterials.LoadWithPropMaterials(true, true);
+        VolumeTreeMaterialProof.VerifyAppearance(appearance, asset);
         var baseline = OrbitTerrainMaterials.LoadWithPropMaterials(true);
         var palette = appearance.PropPalette ?? throw new InvalidOperationException("Missing cutout prop palette.");
         Require(appearance.Targets.Length == 12 && palette.Entries.Length == 2,

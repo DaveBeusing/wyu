@@ -10,13 +10,13 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Startup-only Aurora options. They never advance or replace the saved world clock.</summary>
 internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? ContinueSlot = null,
     bool PreviewNight = false, bool SkyView = false, bool FreeTestWorld = false,
-    bool PreviewCertifiedWalking = false, bool PreviewClouds = false, bool PreviewCloudShapeOnly = false)
+    bool PreviewCertifiedWalking = false, bool PreviewClouds = false, bool PreviewCloudShapeOnly = false, bool PreviewTreeCutouts = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
         float? activity = null;
         Guid? slot = null;
-        bool night = false, skyView = false, freeTestWorld = false, certifiedWalking = false, clouds = false, shapeOnly = false;
+        bool night = false, skyView = false, freeTestWorld = false, certifiedWalking = false, clouds = false, shapeOnly = false, treeCutouts = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < args.Length; index++)
         {
@@ -24,6 +24,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
             if (!seen.Add(option)) throw Usage();
             switch (option)
             {
+                case "--preview-tree-cutouts": treeCutouts = true; break;
                 case "--preview-clouds": clouds = true; break;
                 case "--preview-cloud-shape-only": shapeOnly = true; break;
                 case "--preview-night": night = true; break;
@@ -47,7 +48,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
             }
         }
         if (shapeOnly && !clouds) throw Usage();
-        return new(activity, slot, night, skyView, freeTestWorld, certifiedWalking, clouds, shapeOnly);
+        return new(activity, slot, night, skyView, freeTestWorld, certifiedWalking, clouds, shapeOnly, treeCutouts);
     }
 
     internal VolumeWalkingPolicy WalkingPolicy => PreviewCertifiedWalking
@@ -62,7 +63,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     }
 
     private static ArgumentException Usage() => new(
-        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only]]");
+        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only]] [--preview-tree-cutouts]");
 }
 
 internal static partial class VolumeAuroraProfile
@@ -161,6 +162,7 @@ internal static partial class VolumeAuroraProfile
         var mode = options.PreviewActivity.HasValue ? "Aurora activity preview" : "Aurora world schedule";
         if (options.PreviewClouds) mode += options.PreviewCloudShapeOnly
             ? " + cloud sky requested (shape-only light)" : " + cloud sky requested (full light)";
+        if (options.PreviewTreeCutouts) mode += " + tree cutouts requested";
         var availability = status switch
         {
             null => "waiting for renderer status",
