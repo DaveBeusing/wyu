@@ -29,12 +29,15 @@ internal static class VolumeGroundFogProfile
         ReferenceWeather weather, out RenderSky result)
     {
         result = sky;
-        if (!ValidPosition(position, sky.PlanetRadiusMeters) || !double.IsFinite(fraction) || fraction is < 0 or >= 1 ||
+        if (!VolumeCloudProfile.ValidSky(sky) || !ValidPosition(position, sky.PlanetRadiusMeters) ||
+            !VolumeCloudProfile.TryNormalizePresentationClock(tick, fraction, out var weatherTick, out var weatherFraction) ||
             sky.Optical is not { VolumeSky: true, VolumeForeground: true }) return false;
         var biome = weather.EvaluateCloudBiome(position);
-        float cloudiness = (float)weather.EvaluateCloudiness(position, tick, fraction);
+        float cloudiness = (float)weather.EvaluateCloudiness(position, weatherTick, weatherFraction);
         float highland = biome.Highland / 255f;
-        var sun = ReferenceWeather.SunDirection(tick, fraction);
+        // Match the actual presented lighting, including a presentation-only
+        // night override, while regional weather keeps the saved-world clock.
+        var sun = Vector3.Normalize(sky.SunDirection);
         float daylight = Math.Clamp(Vector3.Dot(Vector3.Normalize(sky.EyeMeters), sun) * 2 + .3f, 0, 1);
         // Existing regional weather/biome and saved clock supply the recipe.
         // Native heights are upper geometric proxies, not exact terrain heights
@@ -47,7 +50,7 @@ internal static class VolumeGroundFogProfile
         return true;
     }
 
-    private static bool ValidPosition(PlanetVector p, double radius) => double.IsFinite(radius) && radius >= 1 &&
+    private static bool ValidPosition(PlanetVector p, double radius) => double.IsFinite(radius) && radius is >= 1 and <= 1e9 &&
         double.IsFinite(p.X) && double.IsFinite(p.Y) && double.IsFinite(p.Z) &&
         Math.Abs(p.X) <= 2 * radius && Math.Abs(p.Y) <= 2 * radius && Math.Abs(p.Z) <= 2 * radius &&
         (p.X != 0 || p.Y != 0 || p.Z != 0);

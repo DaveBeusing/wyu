@@ -173,8 +173,8 @@ internal static partial class VolumeAuroraProfile
         {
             null => "waiting for renderer status",
             D3D12OpticalStatus.Disabled => "inactive / no optical emission",
-            D3D12OpticalStatus.ReadyRasterForeground when submitted => "certified foreground tiles (local fog requires prepared heights)",
-            D3D12OpticalStatus.ReadyRasterForeground => "waiting for certified foreground submission",
+            D3D12OpticalStatus.ReadyRasterForeground when submitted => "foreground optics admitted (terrain fog coverage may be partial)",
+            D3D12OpticalStatus.ReadyRasterForeground => "waiting for foreground submission",
             D3D12OpticalStatus.ReadyRasterSky when submitted => "certified sky tiles",
             D3D12OpticalStatus.ReadyRasterSky => "waiting for certified submission",
             _ => "legacy sky fallback",
