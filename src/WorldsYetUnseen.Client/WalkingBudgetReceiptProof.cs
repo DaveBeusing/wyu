@@ -16,9 +16,9 @@ internal static class WalkingBudgetReceiptProof
         var data = new WalkingBudgetReceiptData(vector, new(-0d, double.Epsilon, -1e-200), new(1, 0, 0),
             1, 0, yaw, BitConverter.SingleToInt32Bits(yaw), yaw, BitConverter.SingleToInt32Bits(yaw),
             1, Math.Cos(yaw), Math.Sin(yaw), 1, Math.Cos(yaw), Math.Sin(yaw), 2_000_000, 64, stamp, stamp, 25, 24,
-            true, new Guid("00112233-4455-6677-8899-aabbccddeeff"), new Guid("10213243-5465-7687-98a9-bacbdcedfe0f"),
+            true, true, true, new Guid("00112233-4455-6677-8899-aabbccddeeff"), new Guid("10213243-5465-7687-98a9-bacbdcedfe0f"),
             42, 1, 1, 1, new string('a', 64), 4096, 1, new(-1, 127, -1), 4, 64, 47, 64,
-            view, 5, 6, view, true, true, true, true, 5, 6);
+            view, 5, 6, view, new string('b', 64), new(-1, 127, -1), 4, true, true, true, true, 5, 6);
         using var output = new StringWriter(CultureInfo.InvariantCulture) { NewLine = "\n" };
         bool attempted = false;
         foreach (var status in Enum.GetValues<VolumeQueryStatus>())
@@ -36,6 +36,7 @@ internal static class WalkingBudgetReceiptProof
         using (var document = JsonDocument.Parse(line[WalkingBudgetReceipt.Prefix.Length..]))
         {
             var json = document.RootElement;
+            Check(json.GetProperty("QueryIdentityCoherent").GetBoolean(), "Coherent fixture was not identified.");
             Bits(vector.X, json.GetProperty("Position").GetProperty("X").GetDouble());
             Bits(vector.Y, json.GetProperty("Position").GetProperty("Y").GetDouble());
             Bits(vector.Z, json.GetProperty("Position").GetProperty("Z").GetDouble());
@@ -47,6 +48,23 @@ internal static class WalkingBudgetReceiptProof
             Check(BitConverter.SingleToInt32Bits(json.GetProperty("Yaw").GetSingle()) == data.YawBits &&
                 json.GetProperty("YawBits").GetInt32() == data.YawBits, "Camera yaw lost its exact float bits.");
         }
+        foreach (var stale in new[]
+        {
+            data with { SelectionMinimum = new(-2, 127, -1) },
+            data with { SelectionWidth = 6 },
+            data with { SelectionDescriptorMatchesHost = false },
+            data with { CurrentView = view with { FrameRevision = 5 } },
+        })
+        {
+            using var staleOutput = new StringWriter(CultureInfo.InvariantCulture);
+            Check(WalkingBudgetReceipt.TryWrite(stale, staleOutput), "Stale metadata hid the actual published identity.");
+            using var staleJson = JsonDocument.Parse(staleOutput.ToString()[WalkingBudgetReceipt.Prefix.Length..]);
+            Check(!staleJson.RootElement.GetProperty("QueryIdentityCoherent").GetBoolean() &&
+                staleJson.RootElement.GetProperty("PublishedPlanIdentity").GetString() == data.PublishedPlanIdentity &&
+                staleJson.RootElement.GetProperty("PublishedMinimum").GetProperty("X").GetInt64() == -1 &&
+                staleJson.RootElement.GetProperty("PublishedWidth").GetInt32() == 4,
+                "Stale selection/view was labelled active or overwrote published provenance.");
+        }
         using var extremes = new StringWriter(CultureInfo.InvariantCulture);
         Check(WalkingBudgetReceipt.TryWrite(data with { Position = new(double.MaxValue, double.MinValue, double.Epsilon),
             Seed = ulong.MaxValue, SelectionMinimum = new(long.MinValue, long.MaxValue, 0) }, extremes) &&
@@ -54,7 +72,8 @@ internal static class WalkingBudgetReceiptProof
             "Extreme finite scalars exceeded the closed record bound.");
         Check(!WalkingBudgetReceipt.TryWrite(data with { Speed = double.NaN }, output) &&
             !WalkingBudgetReceipt.TryWrite(data with { Yaw = float.PositiveInfinity }, output) &&
-            !WalkingBudgetReceipt.TryWrite(data with { ParameterSha256 = "C:/private/path" }, output),
+            !WalkingBudgetReceipt.TryWrite(data with { ParameterSha256 = "C:/private/path" }, output) &&
+            !WalkingBudgetReceipt.TryWrite(data with { PublishedPlanIdentity = "C:/private/path" }, output),
             "Nonfinite or non-hash input reached output.");
         attempted = false;
         using var broken = new BrokenWriter();

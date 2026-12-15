@@ -18,7 +18,7 @@ internal sealed partial class VolumeExploration
         try
         {
             var selection = _selection;
-            var descriptor = selection?.Descriptor ?? Descriptor;
+            var descriptor = Descriptor;
             var committed = _ports.Committed.Read();
             var root = committed.Root as VolumeWorldRoot;
             var currentView = terrain.View;
@@ -30,13 +30,15 @@ internal sealed partial class VolumeExploration
                 speed, x, z, divisor, speed * x / divisor, speed * z / divisor,
                 VolumeQueryLimits.Default.TriangleTests, VolumeQueryLimits.Default.Iterations,
                 WalkingBudgetStamp.From(begin), WalkingBudgetStamp.From(committed.Stamp), _tick, _environmentTick,
-                selection is not null, descriptor.WorldId, descriptor.PlanetId, descriptor.Seed,
+                selection is not null, selection?.Descriptor == descriptor, terrain.WorldIdentity == descriptor.WorldId,
+                descriptor.WorldId, descriptor.PlanetId, descriptor.Seed,
                 descriptor.GeneratorVersion, descriptor.TerrainSchemaVersion, descriptor.MaterialCatalogVersion,
                 descriptor.ParameterSha256, descriptor.RadiusMeters, descriptor.CellSizeMeters,
                 new(minimum.X, minimum.Y, minimum.Z), selection?.Width ?? 0,
                 selection is null ? 0 : selection.Requests.Length, selection?.SupportCells ?? 0, _fineBricks,
                 WalkingBudgetView.From(currentView), _published.Generation, _published.TerrainRevision,
-                WalkingBudgetView.From(_published.View), root is not null,
+                WalkingBudgetView.From(_published.View), _published.PlanIdentity,
+                new(_published.Minimum.X, _published.Minimum.Y, _published.Minimum.Z), _published.Width, root is not null,
                 root?.Terrain == _published, root?.Player == state, committed.Stamp == begin,
                 root?.Terrain.Generation ?? 0, root?.Terrain.TerrainRevision ?? 0);
             _ = WalkingBudgetReceipt.TryWrite(data, Console.Out);
@@ -68,14 +70,26 @@ internal readonly record struct WalkingBudgetReceiptData(
     double Speed, double X, double Z, double Divisor, double FinalForward, double FinalRight,
     int TriangleTestLimit, int IterationLimit,
     WalkingBudgetStamp Begin, WalkingBudgetStamp Committed, ulong HostTick, ulong EnvironmentTick,
-    bool SelectionAvailable, Guid WorldId, Guid PlanetId, ulong Seed, uint GeneratorVersion,
+    bool SelectionAvailable, bool SelectionDescriptorMatchesHost, bool CoordinatorWorldMatchesHost,
+    Guid WorldId, Guid PlanetId, ulong Seed, uint GeneratorVersion,
     uint TerrainSchemaVersion, uint MaterialCatalogVersion, string ParameterSha256,
     double RadiusMeters, double CellSizeMeters, WalkingBudgetBrick SelectionMinimum,
     int SelectionWidth, int SelectionBricks, int SupportCells, int FineBricks,
     WalkingBudgetView CurrentView, ulong PublishedGeneration, ulong PublishedTerrainRevision,
-    WalkingBudgetView PublishedView, bool CommittedVolumeRootAvailable,
+    WalkingBudgetView PublishedView, string PublishedPlanIdentity, WalkingBudgetBrick PublishedMinimum,
+    int PublishedWidth, bool CommittedVolumeRootAvailable,
     bool CommittedTerrainMatchesPublished, bool CommittedPlayerMatchesPreState, bool CommittedStampMatchesBegin,
-    ulong CommittedTerrainGeneration, ulong CommittedTerrainRevision);
+    ulong CommittedTerrainGeneration, ulong CommittedTerrainRevision)
+{
+    // Published plans are admitted against the coordinator's fixed descriptor. Keep
+    // raw selection and published metadata separately even when this comparison fails.
+    public bool SelectionMatchesPublished => SelectionAvailable && SelectionDescriptorMatchesHost &&
+        CoordinatorWorldMatchesHost && SelectionMinimum == PublishedMinimum && SelectionWidth == PublishedWidth;
+    public bool CurrentViewMatchesPublished => CurrentView == PublishedView;
+    public bool QueryIdentityCoherent => SelectionMatchesPublished && CurrentViewMatchesPublished &&
+        CommittedVolumeRootAvailable && CommittedTerrainMatchesPublished && CommittedPlayerMatchesPreState &&
+        CommittedStampMatchesBegin;
+}
 
 internal static class WalkingBudgetReceipt
 {
@@ -102,8 +116,9 @@ internal static class WalkingBudgetReceipt
                 !double.IsFinite(data.Speed) || !double.IsFinite(data.X) || !double.IsFinite(data.Z) ||
                 !double.IsFinite(data.Divisor) || !double.IsFinite(data.FinalForward) || !double.IsFinite(data.FinalRight) ||
                 !double.IsFinite(data.RadiusMeters) || !double.IsFinite(data.CellSizeMeters) ||
-                data.ParameterSha256 is not { Length: 64 }) return false;
+                data.ParameterSha256 is not { Length: 64 } || data.PublishedPlanIdentity is not { Length: 64 }) return false;
             foreach (char value in data.ParameterSha256) if (!Uri.IsHexDigit(value)) return false;
+            foreach (char value in data.PublishedPlanIdentity) if (!Uri.IsHexDigit(value)) return false;
             string line = Prefix + JsonSerializer.Serialize(data);
             if (Encoding.UTF8.GetByteCount(line) + 2 > MaximumLineBytes) return false;
             output.WriteLine(line);
