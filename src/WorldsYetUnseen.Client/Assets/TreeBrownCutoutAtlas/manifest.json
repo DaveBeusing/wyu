@@ -1,0 +1,13 @@
+{
+  "recipe": "wyu-brown-bark-authored-cutout-needles-v1",
+  "provenance": "Original WYU foliage/alpha over Poly Haven bark_brown_02 CC0-1.0; exact source/cooked identities in sibling opaque atlas manifest.",
+  "width": 128,
+  "height": 128,
+  "mipCount": 8,
+  "cutoff": 0.5,
+  "file": "base.gwtx",
+  "sourceSha256": "cde98e72bbd77ce52a9ad5121a981b2d82309172dc1e408e1380f7bf241295e6",
+  "cookedSha256": "d64705502ace4de659968038c215c4ebea1a995d0087d52816b703ecfda85dc8",
+  "opaqueRgbSourceSha256": "f3bf41f7a9d6faa5401afe8ab2979b5684827634acff731a1b48ce58e4888cd0",
+  "mipPolicy": "coverage-preserving-alpha-at-0.5-nearest-reachable-no-dither-v2"
+}

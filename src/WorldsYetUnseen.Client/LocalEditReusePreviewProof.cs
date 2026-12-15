@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Groundwork.Core;
 using Groundwork.Diagnostics;
-using Groundwork.Persistence;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
@@ -19,6 +18,9 @@ internal static class LocalEditReusePreviewProof
         Check(preview == VolumeAuroraOptions.Parse(["--free-test-world", "--preview-local-edit-reuse"]),
             "Local edit preview ordering changed.");
         preview.RequireHostMode(true);
+        var combined = VolumeAuroraOptions.Parse(["--free-test-world", "--preview-tree-cutouts", "--preview-bark-brown", "--preview-local-edit-reuse"]);
+        Check(combined.PreviewBarkBrown && combined.PreviewTreeCutouts && combined.PreviewLocalEditReuse,
+            "The additive bark option was lost when combining previews.");
         foreach (var args in new string[][]
         {
             ["--preview-local-edit-reuse"], ["--free-test-world", "--preview-local-edit-reuse", "--preview-local-edit-reuse"],

@@ -63,3 +63,6 @@ Seed 42 can conservatively fall back because its selected fine box ends below th
 authenticated outer support plane. No planner, halo, numeric admission threshold,
 Walking policy or source envelope is relaxed to display the fixture. General
 weather, movement, flight and save-continuity qualification remains separate.
+## Alternate Bark Brown02 preview
+
+`--volume-aurora --free-test-world --preview-tree-cutouts --preview-prop-mips --preview-bark-brown` selects the verified Poly Haven Bark Brown02 atlas once before material loading. Pine Bark remains the default. Only the selected three tree maps load; dimensions, twelve material targets, foliage alpha/coverage, UV geometry, placement and collision are unchanged. This alternate material does not yet provide mixed bark variants across individual biome trees. Source identities remain in the existing candidate provenance record; no downloads occur at runtime.
