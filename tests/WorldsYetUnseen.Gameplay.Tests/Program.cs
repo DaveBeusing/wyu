@@ -45,7 +45,14 @@ internal static class Program
             (nameof(AuroraScheduleTests.PreviewPauseAndLargeTime), AuroraScheduleTests.PreviewPauseAndLargeTime),
             (nameof(AuroraScheduleTests.InvalidInputsAreRejected), AuroraScheduleTests.InvalidInputsAreRejected),
         ];
-        (string Name, Action Run)[] tests = args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
+        (string Name, Action Run)[] audio =
+        [
+            (nameof(GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership), GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership),
+            (nameof(GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct), GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct),
+            (nameof(GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion), GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion),
+        ];
+        (string Name, Action Run)[] tests = args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
+            args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
@@ -59,6 +66,7 @@ internal static class Program
             (nameof(ReferenceWeatherTests.TransitionsAndBudget), ReferenceWeatherTests.TransitionsAndBudget),
             .. twilight,
             .. aurora,
+            .. audio,
             (nameof(ReferencePlanetTests.SeedAudit), ReferencePlanetTests.SeedAudit),
             (nameof(ReferencePlanetTests.ChartContinuity), ReferencePlanetTests.ChartContinuity),
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),
