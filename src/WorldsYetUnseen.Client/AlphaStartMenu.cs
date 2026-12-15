@@ -167,10 +167,13 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
             string[] labels =
             [
                 $"Window {width}x{height}", $"Mouse {draft.Sensitivity}%", $"Invert {(draft.InvertVertical ? "On" : "Off")}",
+                $"Master {draft.MasterVolume:P0}", $"Effects {draft.EffectsVolume:P0}",
+                $"Environment {draft.EnvironmentVolume:P0}", $"Mute {(draft.Muted ? "On" : "Off")}",
                 "Apply", "Cancel", "Reset"
             ];
             labels[row] = "> " + labels[row];
-            overlay.Menu = $"WYU Settings | {string.Join(" | ", labels)} | {error ?? "Arrows edit / Enter / Esc"}";
+            // Keep the focused value readable at the smallest supported window.
+            overlay.Menu = $"Settings {row + 1}/{labels.Length} | {labels[row]} | {error ?? "Up/Down select; Left/Right edit; Enter; Esc cancel"}";
             var input = await ReadAsync(cancellationToken).ConfigureAwait(false);
             if (Pressed(input, InputControl.Escape))
                 return;
@@ -183,19 +186,23 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
                     0 => SelectSize(draft, direction),
                     1 => draft with { Sensitivity = Math.Clamp(draft.Sensitivity + 25 * direction, 25, 300) },
                     2 => draft with { InvertVertical = !draft.InvertVertical },
+                    3 => draft with { MasterVolume = Math.Clamp(draft.MasterVolume + direction * 0.1f, 0, 1) },
+                    4 => draft with { EffectsVolume = Math.Clamp(draft.EffectsVolume + direction * 0.1f, 0, 1) },
+                    5 => draft with { EnvironmentVolume = Math.Clamp(draft.EnvironmentVolume + direction * 0.1f, 0, 1) },
+                    6 => draft with { Muted = !draft.Muted },
                     _ => draft
                 };
             }
             if (!Pressed(input, InputControl.Enter))
                 continue;
-            if (row == 4)
+            if (row == 8)
                 return;
-            if (row == 5)
+            if (row == 9)
             {
                 draft = AlphaSettings.Defaults;
                 error = null;
             }
-            if (row == 3 && TryApply(draft, out error))
+            if (row == 7 && TryApply(draft, out error))
                 return;
         }
     }

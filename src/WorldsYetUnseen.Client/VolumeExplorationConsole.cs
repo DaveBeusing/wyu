@@ -65,6 +65,7 @@ internal sealed partial class VolumeExploration
             commands.Add(new("fog", "fog [auto|on|off]", "Terrain fog", value => TrackPresentation(value, SetFog), "auto", "on", "off")
                 { CurrentValue = () => $"Fog: {FogMode}", Example = "fog off" });
         }
+        commands.Add(AudioConsoleCommand());
         commands.Add(new("status", "status", "World and settings",
             value => value.Length == 0 ? ReadConsoleStatus(position()) : "Usage: status") { Example = "status" });
         commands.Add(new("reset", "reset", "Reset FOV, time and fog", value => TrackPresentation(value, ResetPresentation)) { Example = "reset" });
