@@ -2,11 +2,24 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Groundwork.Rendering.Textures;
 
-if (args.Length != 2) throw new ArgumentException("Supply the existing original TreeAtlas base.tga and TreeCutoutAtlas output directory.");
-var source = File.ReadAllBytes(args[0]);
-if (source.Length != 18 + 128 * 128 * 4 || Convert.ToHexStringLower(SHA256.HashData(source)) !=
-    "c9ccfa62427c626939202c5b6dc68862297ab40613241a7a409493e0cc1b9fa3")
-    throw new InvalidDataException("The cutout recipe requires the exact original opaque WYU albedo source.");
+bool pineBark = args is [_, _, "--pine-bark"];
+if (args.Length != 2 && !pineBark) throw new ArgumentException("Supply TreeAtlas base.tga and TreeCutoutAtlas output directory [--pine-bark].");
+using var input = File.OpenRead(args[0]);
+if (input.Length != 18 + 128 * 128 * 4) throw new InvalidDataException("The opaque albedo source exceeds the fixed atlas bounds.");
+var source = new byte[(int)input.Length]; input.ReadExactly(source);
+string opaqueHash = Convert.ToHexStringLower(SHA256.HashData(source));
+if (pineBark)
+{
+    using var manifestStream = File.OpenRead(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[0]))!, "manifest.json"));
+    if (manifestStream.Length is <= 0 or > 8192) throw new InvalidDataException("Opaque bark manifest exceeds its fixed bound.");
+    using var opaqueManifest = JsonDocument.Parse(manifestStream);
+    var root = opaqueManifest.RootElement;
+    if (root.GetProperty("recipe").GetString() != "wyu-pine-bark-authored-needles-v2" ||
+        root.GetProperty("assets")[0].GetProperty("sourceSha256").GetString() != opaqueHash)
+        throw new InvalidDataException("The cutout requires the matching offline pine bark atlas recipe.");
+}
+else if (opaqueHash != "c9ccfa62427c626939202c5b6dc68862297ab40613241a7a409493e0cc1b9fa3")
+    throw new InvalidDataException("The default cutout recipe requires the exact original opaque WYU albedo source.");
 // Original integer alpha recipe. RGB/bark remain byte-identical to the existing authored atlas.
 // Two broad diagonal needle/branch combs keep visible apertures in the near/far LOD views.
 for (int y = 0; y < 128; y++)
@@ -27,12 +40,12 @@ File.WriteAllBytes(Path.Combine(args[1], "base.tga"), source);
 File.WriteAllBytes(Path.Combine(args[1], "base.gwtx"), map.CanonicalBytes);
 var manifest = new
 {
-    recipe = "wyu-authored-cutout-bark-needles-v2",
-    provenance = "Original deterministic WYU integer alpha recipe over original authored WYU RGB; no external source images.",
+    recipe = pineBark ? "wyu-pine-bark-authored-cutout-needles-v3" : "wyu-authored-cutout-bark-needles-v2",
+    provenance = pineBark ? "Original WYU foliage/alpha over Poly Haven pine_bark CC0-1.0; source/cooked channel provenance in sibling TreeAtlas manifest." : "Original deterministic WYU integer alpha recipe over original authored WYU RGB; no external source images.",
     width = 128, height = 128, mipCount = 8, cutoff = .5f, file = "base.gwtx",
     sourceSha256 = Convert.ToHexStringLower(SHA256.HashData(source)),
     cookedSha256 = Convert.ToHexStringLower(SHA256.HashData(map.CanonicalBytes)),
-    opaqueRgbSourceSha256 = "c9ccfa62427c626939202c5b6dc68862297ab40613241a7a409493e0cc1b9fa3",
+    opaqueRgbSourceSha256 = opaqueHash,
     mipPolicy = "coverage-preserving-alpha-at-0.5-nearest-reachable-no-dither-v2"
 };
 File.WriteAllText(Path.Combine(args[1], "manifest.json"),

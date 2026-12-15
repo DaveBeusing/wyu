@@ -72,6 +72,7 @@ public static class TreeMaterialProof
             Require(appearance.Targets[index].Slot.IsProp && appearance.Targets[index].Slot.PropMaterial == 3u &&
                 appearance.Targets[index].Sequence == 1, "Tree targets lost their prop domain or immutable slot sequence.");
         TreeAtlas.VerifySourceHashes();
+        TreeBarkMaterialProof.VerifyOpaque();
         foreach (var map in TreeAtlas.Maps)
         {
             Require(map.Width == 128 && map.Height == 128 && map.Mips.Length == 8 && map.CanonicalBytes.Length <= 131072,

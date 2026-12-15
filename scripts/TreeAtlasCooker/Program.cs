@@ -8,12 +8,16 @@ if (args is ["--proof"])
     WorldsYetUnseen.Client.TreeMaterialProof.Run();
     return;
 }
-if (args.Length != 1) throw new ArgumentException("Supply the TreeAtlas output directory.");
+bool pineBark = args is [_, "--pine-bark", _];
+if (args.Length != 1 && !pineBark) throw new ArgumentException("Supply output-directory [--pine-bark verified-candidate-directory].");
+var bark = pineBark ? PineBarkAtlasSource.Load(args[2]) : null;
 Directory.CreateDirectory(args[0]);
 var entries = new List<object>();
 foreach (var map in new[] { "base", "normal", "roughness" })
 {
     var tga = Source(map);
+    int mapIndex = map == "base" ? 0 : map == "normal" ? 1 : 2;
+    if (bark is not null) PineBarkAtlasSource.Compose(tga, bark[mapIndex]);
     var semantic = map == "base" ? TextureSemantic.Color : map == "normal" ? TextureSemantic.Normal : TextureSemantic.Data;
     var space = map == "base" ? TextureColorSpace.Srgb : TextureColorSpace.Linear;
     var limits = new TextureLimits(131072, 131072, 131072, 128, 8);
@@ -27,7 +31,25 @@ foreach (var map in new[] { "base", "normal", "roughness" })
     entries.Add(new { file = map + ".gwtx", sourceSha256 = Hash(tga), cookedSha256 = Hash(cooked.CanonicalBytes) });
 }
 var manifest = new { recipe = "wyu-authored-opaque-bark-needles-v1", provenance = "Original deterministic WYU integer pixel recipe; no external source images.", width = 128, height = 128, mipCount = 8, assets = entries };
-File.WriteAllText(Path.Combine(args[0], "manifest.json"), JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }) + "\n");
+object selectedManifest = pineBark ? new
+{
+    recipe = PineBarkAtlasSource.Recipe,
+    provenance = "Poly Haven pine_bark CC0-1.0 bark; original WYU foliage. Fixed PR185 verified512 GWTX to48x112 usable bark chart using integer area boxes and periodic gutters inside64x128 half, sRGB linearized, DX normals renormalized, no green inversion; source2m tile fitted to existing UV chart, no physical-scale equivalence claim.",
+    sourcePage = "https://polyhaven.com/a/pine_bark", author = "Dimitrios Savva",
+    publishedSourceTileWidthMeters = 2,
+    sourceFiles = new[] { "pine_bark_diff_1k.png", "pine_bark_nor_dx_1k.png", "pine_bark_rough_1k.png" },
+    sourceUrlPrefix = "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/pine_bark/",
+    atlasCookPackage = "0.1.0-dev.49524031146.1",
+    renderingAssemblySha256 = Hash(File.ReadAllBytes(typeof(TextureCooker).Assembly.Location)),
+    importerVersion = TextureCooker.ImporterVersion, recipeVersion = TextureCooker.RecipeVersion,
+    license = "CC0-1.0", licenseUrl = "https://polyhaven.com/license",
+    candidatePackage = "0.1.0-dev.49172614095.1",
+    sourcePngSha256 = PineBarkAtlasSource.SourceHashes,
+    candidateCookedSha256 = PineBarkAtlasSource.CandidateHashes,
+    width = 128, height = 128, mipCount = 8, assets = entries
+} : manifest;
+File.WriteAllText(Path.Combine(args[0], "manifest.json"),
+    JsonSerializer.Serialize(selectedManifest, new JsonSerializerOptions { WriteIndented = true }) + "\n");
 static string Hash(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 static byte[] Source(string map)
 {
