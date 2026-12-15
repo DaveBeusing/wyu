@@ -113,7 +113,11 @@ internal sealed partial class VolumeExploration
                 "Planning changed committed Core authority or actor.");
             // Finish this proof's open tick without publishing the draft.
             cut = await exploration.SealAsync(BarrierKind.CommitResults, cancel.Token).ConfigureAwait(false);
-            Require(exploration.Finish(cut).Status == BarrierStatus.Committed, "Walking regression empty completion failed.");
+            Require(exploration.Finish(cut).Status == BarrierStatus.Unchanged, "Walking regression empty completion failed.");
+            var completed = world.Publication.Committed.Read();
+            Require(ReferenceEquals(before.Root, completed.Root) &&
+                completed.Root is VolumeWorldRoot { Player: { } finalActor } && SameState(finalActor, state),
+                "Empty completion changed committed root or actor custody.");
             exploration.Drain(terrain);
         }
         Console.WriteLine("PASS: exact captured walking query via public package API: Clear draft, Held position, unchanged planning authority (2M/64). Native walking qualification remains open.");
