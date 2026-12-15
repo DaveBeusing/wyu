@@ -88,6 +88,7 @@ internal static class WorldCatalogueProof
 
     private static void VerifySelection()
     {
+        VerifyConfirmationKeys();
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
         var choice = new WorldCatalogueChoice(WorldCatalogueChoiceKind.Existing, first);
@@ -134,6 +135,52 @@ internal static class WorldCatalogueProof
         }
     }
 
+    private static void VerifyConfirmationKeys()
+    {
+        foreach (var confirm in new[] { InputControl.Enter, InputControl.NumpadEnter })
+        {
+            var id = Guid.NewGuid();
+            var selection = new WorldCatalogueSelection(freeTestWorld: true, restricted: true);
+            selection.ApplyPage(new([id], true, WorldCatalogueScanStatus.Ready, 1),
+                new(WorldCatalogueChoiceKind.Existing, id));
+            var selected = selection.Selected;
+            Check(WorldCatalogueSelection.ConfirmPressed(Keys(confirm)) &&
+                selection.Handle(Keys(confirm)) == WorldCatalogueAction.Open && selection.Selected == selected,
+                $"{confirm} did not confirm the same selected world");
+            Check(selection.Handle(Keys(InputControl.F5, confirm)) == WorldCatalogueAction.Refresh,
+                $"{confirm} bypassed refresh precedence");
+            Check(selection.Handle(Keys(confirm, InputControl.Up)) == WorldCatalogueAction.None &&
+                selection.Selected.Kind == WorldCatalogueChoiceKind.NewDefault,
+                $"{confirm} bypassed Up navigation precedence");
+            Check(selection.Handle(Keys(InputControl.Down, confirm)) == WorldCatalogueAction.None && selection.Selected == selected,
+                $"{confirm} bypassed Down navigation precedence");
+            Check(selection.Handle(Keys(InputControl.Down)) == WorldCatalogueAction.None &&
+                selection.Selected.Kind == WorldCatalogueChoiceKind.More &&
+                selection.Handle(Keys(confirm)) == WorldCatalogueAction.NextPage,
+                $"{confirm} did not confirm More");
+            Check(selection.Handle(Keys(confirm, InputControl.Escape)) == WorldCatalogueAction.Exit,
+                $"{confirm} bypassed cancellation precedence");
+            var lost = Keys(confirm) with { TransitionLoss = true };
+            var unfocused = Keys(confirm) with
+            {
+                Events = [new(InputEventKind.FocusCleared, InputDevice.Host, InputControl.None, 1, 0, default, 0), .. Keys(confirm).Events]
+            };
+            var held = Keys(confirm) with { Events = [] };
+            var released = Keys(confirm) with
+            {
+                Events = [new(InputEventKind.Released, InputDevice.Keyboard, confirm, 1, 0, default, 0)]
+            };
+            var pointer = Keys(confirm) with
+            {
+                Events = [new(InputEventKind.Pressed, InputDevice.Mouse, confirm, 1, 0, default, 0)]
+            };
+            selected = selection.Selected;
+            foreach (var rejected in new[] { lost, unfocused, held, released, pointer, Keys(InputControl.Numpad8) })
+                Check(!WorldCatalogueSelection.ConfirmPressed(rejected) &&
+                    selection.Handle(rejected) == WorldCatalogueAction.None && selection.Selected == selected,
+                    $"{confirm} admitted focus/transition/held/released/non-keyboard/other-key input");
+        }
+    }
     private static void VerifyCaptions()
     {
         var operation = Guid.NewGuid();

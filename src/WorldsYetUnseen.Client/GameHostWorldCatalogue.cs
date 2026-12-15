@@ -155,7 +155,7 @@ internal static partial class GameHost
                                 continue;
                             if (WorldCatalogueSelection.Pressed(confirmation, InputControl.Escape))
                                 break;
-                            if (WorldCatalogueSelection.Pressed(confirmation, InputControl.Enter))
+                            if (WorldCatalogueSelection.ConfirmPressed(confirmation))
                             {
                                 accepted = true;
                                 return slot;
