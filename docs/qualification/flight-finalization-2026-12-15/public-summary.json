@@ -1,0 +1,66 @@
+{
+  "schema": "wyu.flight-finalization-public-aggregate.v1",
+  "capturedSource": "d7184ae43f90e77f5ed3927a2fb31d960c2acab7",
+  "capturedTree": "592943e953a050a4330708868a291116c0014d43",
+  "deliveredMerge": "79673f6af27f437cdab61b8531d49cd23af211c6",
+  "sourceCi": {
+    "run": "49537092122",
+    "status": "PASSED",
+    "testedMerge": "f89c5ccb2e8705315f3ce779869bc6c2e26352ce",
+    "testedTree": "592943e953a050a4330708868a291116c0014d43"
+  },
+  "package": {
+    "version": "0.1.0-dev.49524031146.1",
+    "count": 12,
+    "source": "a2d9428f23e9f5272cb5c226b946d785e051ade7",
+    "manifestSha256": "3F61BF7DDEB54D51F821CD1EFE82F26F6BFDA72FED8D68DAE9D2F41BF69A2A85",
+    "archiveRecordSha256": "A17B7B3BA3CB8B8239006E6B4362E6F70B1643704AC375A7E6D638F2E632C709"
+  },
+  "capturedBinarySha256": {
+    "client": "ACA8B43BFB7F937C9D714100CF934CAFE8582166B25537EFE8201903EDE6AFF2",
+    "renderer": "FDB61F682E064A35ABCA47A0066859150A9607EFD7D002B610777E4E3D4853A0"
+  },
+  "execution": {
+    "invocations": 1,
+    "exitCode": 0,
+    "originalShutdownMarker": true,
+    "cleanupVerified": true,
+    "timedOut": false,
+    "outputLimitExceeded": false,
+    "cleanupFailed": false
+  },
+  "sealSnapshot": {
+    "collectionSealed": true,
+    "registeredOwnerCount": 3,
+    "stoppedOwnerCount": 3,
+    "gpuLost": 0,
+    "presentLost": 0,
+    "ownerLost": 0,
+    "missingSnapshots": 0,
+    "lateCallbacks": 0,
+    "startupPresents": 0,
+    "observationInventory": "RETAINED"
+  },
+  "nativeFrames": 1605,
+  "oracleKnownFrames": 1589,
+  "oracleUnknownFrames": 16,
+  "observedOracleMismatches": 0,
+  "aggregateOracleMismatchCount": null,
+  "observationIntegrity": "VALIDATED",
+  "gpuReceipts": 1769,
+  "presentBridges": 1769,
+  "joinedNativeFrames": 1605,
+  "unmatchedGpuReceipts": 164,
+  "unmatchedPresentBridges": 164,
+  "completeObserverEpisodes": 8,
+  "r09Attribution": false,
+  "nativeCaptureCoverage": "INCOMPLETE",
+  "fullPhaseTiming": "UNAVAILABLE",
+  "physicalDisplay": "UNAVAILABLE",
+  "qualification": "BLOCKED",
+  "timingConclusion": "NONE",
+  "possibleInterference": "Reported checkout activity may have overlapped capture; exact duration, exclusivity and causality are not established.",
+  "privateRawArchiveSha256": "E0FE2D158B84210B08D438B4B0538A7D59D2F05FE7446A26B8D262CFC28BC24F",
+  "rawAvailability": "LOCAL_ONLY_NOT_PUBLISHED_WITH_THIS_SUMMARY",
+  "publicDerivativeReview": "PENDING_INDEPENDENT_REVIEW"
+}
