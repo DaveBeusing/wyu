@@ -53,18 +53,18 @@ internal sealed partial class VolumeExploration
         Require(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, 1, exploration.MeshBytes,
             exploration.Charge(selection), planet.Field, out var work) == VolumeAdmission.Accepted && work is not null,
             "Budget proof generation refused.");
-        using (work!)
+        using (var owned = work!)
         {
-            Require(work.Execute(cancel.Token), "Budget proof generation failed.");
+            Require(owned.Execute(cancel.Token), "Budget proof generation failed.");
             _ = await exploration.BeginAsync(cancel.Token).ConfigureAwait(false);
             var cut = await exploration.SealAsync(BarrierKind.CommitResults, cancel.Token).ConfigureAwait(false);
-            var prepared = terrain.TryPreparePublication(work.Generation, cut, [])
+            var prepared = terrain.TryPreparePublication(owned.Generation, cut, [])
                 ?? throw new InvalidOperationException("Budget proof terrain preparation refused.");
             Require(exploration.Finish(cut, prepared).Status == BarrierStatus.Committed, "Budget proof terrain commit.");
-            using var registration = terrain.TryRegisterFrame(work.Generation, view, 1)
+            using var registration = terrain.TryRegisterFrame(owned.Generation, view, 1)
                 ?? throw new InvalidOperationException("Budget proof registration refused.");
             Require(terrain.AcknowledgeFrame(registration), "Budget proof frame ack refused.");
-            Drain(terrain);
+            exploration.Drain(terrain);
             Require(planet.TryConfirmSpawn(terrain, candidate, out var site), "Budget proof spawn refused.");
             var state = new PlanetWalkState(site.Foot, East, default);
             exploration._selection = selection;
@@ -78,7 +78,7 @@ internal sealed partial class VolumeExploration
             prepared = terrain.TryPrepareMovement(movement, cut, [])
                 ?? throw new InvalidOperationException("Budget proof idle preparation refused.");
             Require(exploration.Finish(cut, prepared).Status == BarrierStatus.Committed, "Budget proof idle commit.");
-            Drain(terrain); state = movement.Result.State;
+            exploration.Drain(terrain); state = movement.Result.State;
             begin = await exploration.BeginAsync(cancel.Token).ConfigureAwait(false); _ = terrain.BeginTick(begin);
             exploration._yaw = (float)(3 * Math.PI / 4);
             var before = world.Publication.Committed.Read();
