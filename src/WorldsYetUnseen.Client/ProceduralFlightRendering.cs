@@ -14,7 +14,7 @@ namespace WorldsYetUnseen.Client;
 // A renderer Stop fences its owning runtime. Each successive graphics owner therefore
 // has its own bounded lifetime while the world and the HWND keep their original authority.
 internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, RuntimeTimingLimits timing,
-    ResourceQuota quota, bool measure, bool qualifyR09 = false, bool volumeAurora = false, bool propMipTailPreview = false) : IDisposable
+    ResourceQuota quota, bool measure, bool qualifyR09 = false, bool volumeAurora = false, bool propMipTailPreview = false, bool groundFogPreview = false) : IDisposable
 {
     private readonly NativeOrbitCapture? _orbitalCapture = NativeOrbitCapture.CreateIfRequested(qualifyR09);
     internal void SetOrbitalCaptureScripted(bool scripted)
@@ -45,6 +45,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 EnableResourceSnapshots = qualifyR09 || SkyMeasurements.Enabled || volumeAurora,
                 VolumeAuroraPreview = volumeAurora,
                 PropMipTailPreview = propMipTailPreview,
+                VolumeForegroundOpticalPreview = groundFogPreview,
                 ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
                 TextureCopyQualification = TexturePressure?.Qualification,

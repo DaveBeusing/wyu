@@ -773,7 +773,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (timing is null)
         {
             var packSample = BiomeMeasurements.StartBuild();
-            var upload = renderer.TryStageVolumeTerrain(work.Generation);
+            var upload = volumeAurora?.PreviewGroundFog == true &&
+                VolumeGroundFogProfile.TryFootprint(position, Descriptor.RadiusMeters, out var fogFootprint)
+                ? renderer.TryStageVolumeTerrain(work.Generation, fogFootprint)
+                : renderer.TryStageVolumeTerrain(work.Generation);
             BiomeMeasurements.WriteBuild("near-pack", packSample);
             if (edit is not null || relocation is not null)
             {
@@ -1070,6 +1073,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     volumeAurora.PreviewCloudShapeOnly ? Groundwork.Rendering.Optics.CloudLightDensityQuality.ShapeOnly :
                         Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var cloudSky))
                 sky = cloudSky;
+            if (volumeAurora.PreviewGroundFog && _weather is not null &&
+                VolumeGroundFogProfile.TryApply(sky, camera.Position, actualClock.Item1, actualClock.Item2, _weather, out var fogSky))
+                sky = fogSky;
         }
         return camera with { Sky = sky };
     }
