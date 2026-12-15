@@ -47,8 +47,24 @@ internal static class GameplayAudioProof
             audio.ObserveListener(player); audio.Ambience(0); audio.Machine(new(3,4096,0),true);
             Check(audio.SuspensionPending,"Resume bypassed retained silence on a full queue");
             audio.RenderProof(samples); // Sole consumer makes room; no producer wait/spin.
+            Check(!Nonzero(samples),"Full-queue suspension needed a host retry before silence");
+            // Simulate a long host await: consumer-only callbacks must remain silent.
+            for(int i=0;i<8;i++)
+            {
+                audio.RenderProof(samples);
+                Check(!Nonzero(samples),"Paused callback replayed a still-pending machine");
+            }
+            Check(audio.SuspensionPending && audio.StatisticsProof().ActiveVoices==1,
+                "Fixture did not retain the full-queue machine cleanup intent");
             audio.Suspend(); audio.RenderProof(samples);
             Check(!audio.SuspensionPending && !Nonzero(samples),"Retained suspension did not retry after bounded queue drain");
+            audio.ObserveListener(player); audio.Machine(new(3,4096,0),true); audio.RenderProof(samples);
+            Check(Nonzero(samples),"Safe resume did not restore committed machine playback");
+            audio.SetLevels(1,1,1,true); audio.Suspend(); audio.RenderProof(samples);
+            audio.ObserveListener(player); audio.Machine(new(3,4096,0),true); audio.RenderProof(samples);
+            Check(!Nonzero(samples),"Resume bypassed retained user mute");
+            audio.SetLevels(1,1,1,false); audio.RenderProof(samples);
+            Check(Nonzero(samples),"Explicit user unmute did not restore resumed playback");
             Console.WriteLine("PASS: CPU-only game audio mixer command fixture: original PCM, mute, suspension, machinery, canonical stride and discontinuity guards. Native/publication/save acceptance remains open.");
             return 0;
         }

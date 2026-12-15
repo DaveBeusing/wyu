@@ -70,12 +70,14 @@ internal sealed class GameplayAudioRuntime : IDisposable
     {
         var clips=Enum.GetValues<GameplaySound>().Select(s=>new PcmClip(GameplayAudioRecipes.CreatePcm(s,48_000),48_000)).ToArray();
         mixer=new SpatialAudioMixer(new(32,48_000,256,256,4),clips);
+        mixer.SetOutputSilenced(true);
         mixer.TrySetMasterGain(0); if (openDevice) output=new WindowsAudioOutput(mixer);
     }
     internal string Status => output is null ? "Audio offline fixture" : $"Audio preview: {output.State}; error 0x{output.LastError:X8}; queue refusals {mixer.QueueRefusals}";
     internal void SetLevels(float masterVolume,float effectsVolume,float environmentVolume,bool mute)
     {
         master=masterVolume; effects=effectsVolume; environment=environmentVolume; muted=mute; settingsDirty=true;
+        mixer.SetOutputSilenced(suspended || muted);
         RetrySettings();
     }
     private void RetrySettings()
@@ -97,6 +99,9 @@ internal sealed class GameplayAudioRuntime : IDisposable
         mixer.TrySetListener(listener,right);
         if(suspended) { suspended=false; settingsDirty=true; }
         RetrySettings();
+        // The retained Stop and settings precede release. Render acquires this gate
+        // before its FIFO prefix, so an older prefix cannot resume the old machine.
+        mixer.SetOutputSilenced(muted);
     }
     internal bool AdvanceStride(PlanetVector before,PlanetVector after,bool moved)
     {
@@ -131,11 +136,13 @@ internal sealed class GameplayAudioRuntime : IDisposable
     }
     internal void Suspend()
     {
+        mixer.SetOutputSilenced(true);
         suspended=true; silencePending=true;
         RetrySuspension(); stride=0; observed=false;
     }
     // Shared queue control: admission is retried once per host call, never waited on.
-    // During a long host await a full-queue refusal remains pending until the next call.
+    // The persistent gate silences the next render without a producer retry.
+    // FIFO master/Stop refusals remain pending for cleanup before safe resume.
     private void RetrySuspension()
     {
         if (silencePending && mixer.TrySetMasterGain(0)) silencePending=false;
