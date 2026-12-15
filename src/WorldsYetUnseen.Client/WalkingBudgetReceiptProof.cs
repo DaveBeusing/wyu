@@ -9,6 +9,7 @@ internal static class WalkingBudgetReceiptProof
 {
     internal static void Verify()
     {
+        GameHost.VerifyWalkingBudgetAdapter();
         float yaw = (float)(3 * Math.PI / 4);
         var vector = new WalkingBudgetVector(15.998884655538738, 4104.213067580181, 15.998884655538738);
         var view = new WalkingBudgetView(2, 3, new(8, 4104, 8), 4);

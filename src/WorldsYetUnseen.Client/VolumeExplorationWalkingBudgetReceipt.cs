@@ -9,12 +9,12 @@ internal sealed partial class VolumeExploration
 {
     private bool walkingBudgetReceiptAttempted;
 
-    private void ReportWalkingBudget(VolumeQueryStatus status, VolumeStreamingCoordinator terrain,
+    private WalkingBudgetCaptureResult ReportWalkingBudget(VolumeQueryStatus status, VolumeStreamingCoordinator terrain,
         PlanetWalkState state, BarrierStamp begin, int forward, int right, float angle,
-        double speed, double x, double z, double divisor)
+        double speed, double x, double z, double divisor, TextWriter? output = null)
     {
         if (!WalkingBudgetReceipt.TryClaim(ref walkingBudgetReceiptAttempted,
-            volumeAurora?.PreviewCertifiedWalking == true, status)) return;
+            volumeAurora?.PreviewCertifiedWalking == true, status)) return new(0, 0);
         try
         {
             var selection = _selection;
@@ -41,11 +41,13 @@ internal sealed partial class VolumeExploration
                 new(_published.Minimum.X, _published.Minimum.Y, _published.Minimum.Z), _published.Width, root is not null,
                 root?.Terrain == _published, root?.Player == state, committed.Stamp == begin,
                 root?.Terrain.Generation ?? 0, root?.Terrain.TerrainRevision ?? 0);
-            _ = WalkingBudgetReceipt.TryWrite(data, Console.Out);
+            return new(WalkingBudgetReceipt.TryWrite(data, output ?? Console.Out) ? 1 : 2, 0);
         }
-        catch (Exception) { /* Diagnostic failure must not change the existing hold/commit path. */ }
+        catch (Exception failure) { return new(3, failure.HResult); }
     }
 }
+
+internal readonly record struct WalkingBudgetCaptureResult(int Code, int HResult);
 
 // Closed, scalar-only schema: never serialize engine roots, resources, requests or paths.
 internal readonly record struct WalkingBudgetVector(double X, double Y, double Z)
