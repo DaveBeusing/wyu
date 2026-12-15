@@ -36,10 +36,12 @@ public static class TreeCutoutMaterialProof
                 appearance.Targets[index + 9].Sequence == 1 && appearance.Targets[index + 9].Reference.AssetId == maps[index].AssetId,
                 "Cutout texture identities do not match the atomic material targets.");
         TreeAtlas.VerifySourceHashes();
+        TreeBarkMaterialProof.VerifyOpaque();
         TreeCutoutAtlas.VerifySourceHash();
         var albedo = maps[0];
         Require(albedo.AlphaMaskCutoff == TreeCutoutMaterials.Cutoff, "Cooked coverage cutoff differs from the native mask cutoff.");
         VerifyMipCoverage(albedo);
+        TreeBarkMaterialProof.VerifyCutout(albedo);
         for (int level = 0; level < 8; level++)
         {
             var mip = albedo.Mips[level]; int size = 128 >> level;

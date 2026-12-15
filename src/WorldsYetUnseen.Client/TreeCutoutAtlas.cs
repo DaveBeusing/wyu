@@ -7,7 +7,7 @@ namespace WorldsYetUnseen.Client;
 /// <summary>One bounded authored alpha albedo; existing normal and roughness maps are reused unchanged.</summary>
 internal static class TreeCutoutAtlas
 {
-    internal const string Recipe = "wyu-authored-cutout-bark-needles-v2";
+    internal const string Recipe = "wyu-pine-bark-authored-cutout-needles-v3";
     internal const string MipPolicy = "coverage-preserving-alpha-at-0.5-nearest-reachable-no-dither-v2";
     private const string Prefix = "WorldsYetUnseen.Client.Assets.TreeCutoutAtlas.";
     private static readonly Lazy<CookedTexture[]> Cached = new(Load);

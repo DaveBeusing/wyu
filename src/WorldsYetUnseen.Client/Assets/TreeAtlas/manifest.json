@@ -1,24 +1,50 @@
 {
-  "recipe": "wyu-authored-opaque-bark-needles-v1",
-  "provenance": "Original deterministic WYU integer pixel recipe; no external source images.",
+  "recipe": "wyu-pine-bark-authored-needles-v2",
+  "provenance": "Poly Haven pine_bark CC0-1.0 bark; original WYU foliage. Fixed PR185 verified512 GWTX to48x112 usable bark chart using integer area boxes and periodic gutters inside64x128 half, sRGB linearized, DX normals renormalized, no green inversion; source2m tile fitted to existing UV chart, no physical-scale equivalence claim.",
+  "sourcePage": "https://polyhaven.com/a/pine_bark",
+  "author": "Dimitrios Savva",
+  "publishedSourceTileWidthMeters": 2,
+  "sourceFiles": [
+    "pine_bark_diff_1k.png",
+    "pine_bark_nor_dx_1k.png",
+    "pine_bark_rough_1k.png"
+  ],
+  "sourceUrlPrefix": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/pine_bark/",
+  "atlasCookPackage": "0.1.0-dev.49524031146.1",
+  "renderingAssemblySha256": "e63aa72e38ceda2d12b41c37e082a0790fdd08fd6eefa3f75d1e3c8026bc1ccb",
+  "importerVersion": 1,
+  "recipeVersion": 1,
+  "license": "CC0-1.0",
+  "licenseUrl": "https://polyhaven.com/license",
+  "candidatePackage": "0.1.0-dev.49172614095.1",
+  "sourcePngSha256": [
+    "8496fcea72b809f95d0091fb93da74ef5944033eec33ea0b58101a9bf755f042",
+    "2ebfb0253eb241dc3f5315f8c83ff1da140013131945710f144b581c00b90cb6",
+    "1da08baf755375ce7c4b2594fca51d3b1985f4ffce8172cc134218e2796bfa92"
+  ],
+  "candidateCookedSha256": [
+    "a78a09b4817f74fa61e8f80cd85d5feb4b3b419a7229eb219457a76fc2a7dd0c",
+    "8af9e726f15a6ef6b6729a76c75a4e6fc036baddcd60865e10b3d97b40973737",
+    "8f475c2ebe7ef329f206c7758ae7aa129ec67d2804343d59d0ccad98db361a0f"
+  ],
   "width": 128,
   "height": 128,
   "mipCount": 8,
   "assets": [
     {
       "file": "base.gwtx",
-      "sourceSha256": "c9ccfa62427c626939202c5b6dc68862297ab40613241a7a409493e0cc1b9fa3",
-      "cookedSha256": "84a7332e1dcd2bf2adee34a0a11a6a1c723d57445e9b8a8835c822ea9b5d1320"
+      "sourceSha256": "37c04c9fe1efb0766be26aefff2221ad89d6b0bbe6e25d5e4039026ada479597",
+      "cookedSha256": "5023e27336fcb5a98680d718d646b6f9c917c79df64045e109616c92dae613de"
     },
     {
       "file": "normal.gwtx",
-      "sourceSha256": "7272c5b1134f512c4c3bf385f05066dc840803a52c84f9f564104047493e6735",
-      "cookedSha256": "80515db612aba409c601fdb31b28e902b42f253d9b737124a025b59f74c59ee1"
+      "sourceSha256": "ddc50acdcb0215f5940d91580f23f497836e7ad7dd53cb99a6d3fc9f924fc789",
+      "cookedSha256": "4a41cce4544d7e53e09e419b736141ef82c297dd684b59f3568a800440d5c84b"
     },
     {
       "file": "roughness.gwtx",
-      "sourceSha256": "30a797e3814e9fe4fc8e327f731bd42cead0426e331ec396c423be54304dfc4b",
-      "cookedSha256": "c3cbde56b9f21fed20adb7bd087b93f640929c4f0314a95cd3febf1c75188339"
+      "sourceSha256": "e94daf058b7fa1a76f9510ffec7f03022b2df35a0521bf86be7ffd89aac1151f",
+      "cookedSha256": "07237547bd2877d4ea64d1e7c36ad5cf72b0469ab5671b954f1a844f3a277c12"
     }
   ]
 }
