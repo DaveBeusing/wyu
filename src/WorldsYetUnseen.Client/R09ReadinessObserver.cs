@@ -6,22 +6,59 @@ using System.Text.Json.Serialization;
 namespace WorldsYetUnseen.Client;
 
 [JsonConverter(typeof(JsonStringEnumConverter<R09ObserverPhase>))]
-internal enum R09ObserverPhase { PollEntered, PollFalse, PollTrue, PollFault, DelayRequested, DelayResumed, Cancelled, Faulted }
+internal enum R09ObserverPhase { PollEntered, PollFalse, PollTrue, PollFault, DelayRequested, DelayResumed, Cancelled, Faulted, SubmitEntered, SubmitReturned }
 
 // Diagnostic only. One async host operation writes sequentially, possibly on different threads.
 // Storage is allocated before ReleaseRequested; overflow never grows it or changes readiness.
 internal sealed partial class R09ReadinessObserver
 {
     internal const int Capacity = 256;
+    internal const int FlightEpisodeLimit = 8;
+
+    internal static R09ReadinessObserver? SampleFlight(bool enabled, bool eligible,
+        FlightIdentity identity, ref int episodes)
+    {
+        if (!enabled || !eligible || episodes >= FlightEpisodeLimit)
+            return null;
+        var observer = CreateFlight(true, identity);
+        episodes++;
+        return observer;
+    }
     private readonly Row[] _rows = new Row[Capacity];
     private readonly string _path;
     private readonly ulong _epoch, _generation;
     private readonly long _frequency;
+    private readonly FlightIdentity? _flight;
+
+    // Application identity only: this is not a native submission receipt or R09 gate.
+    internal readonly record struct FlightIdentity(ulong RendererEpoch, ulong Generation,
+        ulong TerrainRevision, ulong Sequence);
+
+    internal static bool FlightEnabled(string? setting) => setting switch
+    {
+        null or "" or "0" => false,
+        "1" => true,
+        _ => throw new InvalidOperationException("WYU_FLIGHT_OBSERVER_TRACE must be 0 or 1.")
+    };
+
+    internal static R09ReadinessObserver? CreateFlight(bool enabled, FlightIdentity identity)
+    {
+        if (!enabled)
+            return null;
+        if (!ValidFlightIdentity(identity))
+            throw new InvalidOperationException("Invalid flight observer identity.");
+        return new("FlightDiagnostic", identity.RendererEpoch, identity.Generation, identity);
+    }
+
+    internal static bool ValidFlightIdentity(FlightIdentity identity) =>
+        identity.RendererEpoch != 0 && identity.Generation != 0 && identity.Sequence != 0;
+
     private int _count, _pollCount;
     private bool _overflow, _captureFailed, _timeoutCheck;
 
-    internal R09ReadinessObserver(string path, ulong epoch, ulong generation)
+    internal R09ReadinessObserver(string path, ulong epoch, ulong generation, FlightIdentity? flight = null)
     {
+        _flight = flight;
         _path = path;
         _epoch = epoch;
         _generation = generation;
@@ -91,7 +128,7 @@ internal sealed partial class R09ReadinessObserver
         int Poll, bool TimeoutCheck = false);
 
     internal bool IsAttributable(long releaseRequested, long observedReady) =>
-        Validate(_path, _epoch, _generation, _frequency, releaseRequested, observedReady,
+        _flight is null && Validate(_path, _epoch, _generation, _frequency, releaseRequested, observedReady,
             _rows.AsSpan(0, _count), _pollCount, _overflow, _captureFailed);
 
     internal static bool ValidIdentity(string path, ulong epoch, ulong generation, long frequency) =>
@@ -148,6 +185,45 @@ internal sealed partial class R09ReadinessObserver
         return previous == R09ObserverPhase.PollTrue && !timeoutCheck && polls == pollCount;
     }
 
+    internal static bool ValidateFlight(FlightIdentity identity, long frequency, long started, long ended,
+        ReadOnlySpan<Row> rows, int pollCount, bool overflow, bool captureFailed)
+    {
+        if (!ValidFlightIdentity(identity) || started <= 0 || rows.Length < 4 || rows.Length > Capacity ||
+            rows[0].Phase != R09ObserverPhase.SubmitEntered || rows[1].Phase != R09ObserverPhase.SubmitReturned ||
+            rows[0].Poll != 0 || rows[1].Poll != 0 || rows[0].TimeoutCheck || rows[1].TimeoutCheck ||
+            rows[0].Qpc < started || rows[1].Qpc < rows[0].Qpc ||
+            rows[0].ManagedThreadId <= 0 || rows[0].OsThreadId == 0 ||
+            rows[0].ManagedThreadId != rows[1].ManagedThreadId || rows[0].OsThreadId != rows[1].OsThreadId)
+            return false;
+        // Reuse only the existing poll/delay grammar. The actual identity stays FlightDiagnostic,
+        // which Validate and IsAttributable reject; this result cannot admit any R09 gate.
+        return Validate("Movement", identity.RendererEpoch, identity.Generation, frequency,
+            rows[1].Qpc, ended, rows[2..], pollCount, overflow, captureFailed);
+    }
+
+    internal void TryWriteFlight(long started, long ended, ulong presentedSequence, string? applicationSubmission)
+    {
+        if (_flight is not { } identity)
+            return;
+        try
+        {
+            var rows = _rows.AsSpan(0, _count);
+            Console.WriteLine("WYU FLIGHT OBSERVER v1 " + JsonSerializer.Serialize(new
+            {
+                Path = _path, Identity = identity, Frequency = _frequency,
+                Started = started, Ended = ended, PresentedSequence = presentedSequence,
+                ApplicationSubmission = applicationSubmission,
+                PollCount = _pollCount, Overflow = _overflow, CaptureFailed = _captureFailed,
+                DiagnosticOnly = true, Attributable = false,
+                Phase = "Orbit", SamplingBudget = FlightEpisodeLimit,
+                Complete = applicationSubmission is "Accepted" or "Replaced" && presentedSequence >= identity.Sequence &&
+                    ValidateFlight(identity, _frequency, started, ended, rows, _pollCount, _overflow, _captureFailed),
+                Instrumented = true, Rows = rows.ToArray()
+            }));
+        }
+        catch (Exception) { /* Optional reporting must preserve the original outcome. */ }
+    }
+
     internal void TryWrite(long releaseRequested, long observedReady)
     {
         // Called only after the ORIGINAL ObservedReady stamp. Serialization is outside its interval.
@@ -156,8 +232,7 @@ internal sealed partial class R09ReadinessObserver
             if (observedReady <= 0)
                 return;
             var rows = _rows.AsSpan(0, _count);
-            var attributable = Validate(_path, _epoch, _generation, _frequency, releaseRequested,
-                observedReady, rows, _pollCount, _overflow, _captureFailed);
+            var attributable = IsAttributable(releaseRequested, observedReady);
             Console.WriteLine("WYU R09 OBSERVER v1 " + JsonSerializer.Serialize(new
             {
                 Path = _path, RendererEpoch = _epoch, Generation = _generation, Frequency = _frequency,
