@@ -22,13 +22,13 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '49172614095'
+      GROUNDWORK_RUN_ID: '49524031146'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: 'd6a9372b140aedd3b8ddf17b300d792146d95f0c'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '4B8496050C91383A37A5BAAB4C001C9651333934B7ED8176EF0380FB0191293B'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.49172614095.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: '032F9B93209EEF4685914E8B7C4BDA238A8BFC87BE62C3232F1CF7FBE1378506'
+      GROUNDWORK_EXPECTED_HEAD_SHA: 'a2d9428f23e9f5272cb5c226b946d785e051ade7'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '3F61BF7DDEB54D51F821CD1EFE82F26F6BFDA72FED8D68DAE9D2F41BF69A2A85'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.49524031146.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.49524031146.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'A17B7B3BA3CB8B8239006E6B4362E6F70B1643704AC375A7E6D638F2E632C709'
       GROUNDWORK_LICENSE_SHA256: 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -137,7 +137,7 @@ jobs:
           if ([string]$release.target_commitish -ine $env:GROUNDWORK_EXPECTED_HEAD_SHA) { throw 'Unexpected archived commit.' }
           $assets = @($release.assets)
           $names = @('manifest.json','archive-record.json','LICENSE')
-          $modules = @('Core','Diagnostics','Ecs','Jobs','Persistence','Physics.Bepu','Platform.Windows','Rendering','Rendering.D3D12','Simulation','Voxels')
+          $modules = @('Audio','Core','Diagnostics','Ecs','Jobs','Persistence','Physics.Bepu','Platform.Windows','Rendering','Rendering.D3D12','Simulation','Voxels')
           $names += @($modules | ForEach-Object { "Groundwork.$_.$env:GROUNDWORK_EXPECTED_VERSION.nupkg" })
           if ($assets.Count -ne $names.Count) { throw 'Unexpected archived asset count.' }
           foreach ($name in $names) {
@@ -215,6 +215,12 @@ jobs:
       - name: Verify read-only world inspection and reproducible export without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: ./scripts/Test-WorldInspector.ps1
+
+      - name: Verify committed gameplay audio and bounded playback without a device
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
+        run: |
+          dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --spatial-audio-proof
+          if ($LASTEXITCODE -ne 0) { throw 'Gameplay audio verification failed.' }
 
       - name: Verify typed player action feedback without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'

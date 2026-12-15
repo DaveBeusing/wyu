@@ -7,6 +7,22 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        if (args is ["--spatial-audio-proof"]) return GameplayAudioProof.Run();
+        if (args.Contains("--spatial-audio-preview", StringComparer.Ordinal) &&
+            (args.Length != 2 || args[0] != "--spatial-audio-preview" ||
+             string.IsNullOrWhiteSpace(args[1]) || args[1].StartsWith("--", StringComparison.Ordinal)))
+        {
+            Console.Error.WriteLine("Usage: --spatial-audio-preview <preview-root>; do not combine preview modes.");
+            return 2;
+        }
+        int audioFlags = args.Count(value => value == "--preview-spatial-audio");
+        if (audioFlags > 1) { Console.Error.WriteLine("Specify --preview-spatial-audio only once."); return 2; }
+        if (audioFlags == 1)
+        {
+            VolumeExploration.SpatialAudioPreviewRequested = true;
+            args = args.Where(value => value != "--preview-spatial-audio").ToArray();
+            if (args.Length == 0) { Console.Error.WriteLine("Audio preview requires an existing playable volume mode."); return 2; }
+        }
         var cutoutMode = args is ["--tree-cutout-preview"] or ["--tree-cutout-material-contract-proof"] or
             ["--tree-cutout-lod-proof", "hardware" or "warp", _];
         var treeMode = cutoutMode || args is ["--tree-uv-preview"] or ["--tree-material-contract-proof"] or
@@ -21,6 +37,8 @@ internal static class Program
             Console.Error.WriteLine("Tree materials require an isolated --tree-uv-preview, --tree-material-contract-proof or --tree-uv-lod-proof mode; existing diagnostics and R09 receipts do not admit twelve maps.");
             return 2;
         }
+        if (args is ["--spatial-audio-preview", var audioRoot])
+            return await RunSpatialAudioPreviewAsync(audioRoot).ConfigureAwait(false);
         if (args is ["--volume-aurora-contract-proof"])
             return VolumeAuroraProof.Run();
         if (args is ["--volume-aurora", ..])
@@ -267,6 +285,29 @@ internal static class Program
         }
     }
 
+    private static async Task<int> RunSpatialAudioPreviewAsync(string directory)
+    {
+        using var stop = new CancellationTokenSource();
+        ConsoleCancelEventHandler cancel = (_, input) => { input.Cancel = true; stop.Cancel(); };
+        Console.CancelKeyPress += cancel;
+        try
+        {
+            var root = Path.GetFullPath(directory);
+            VolumeExploration.SpatialAudioPreviewRequested = true;
+            Console.WriteLine($"Spatial Audio Preview (Unqualified): isolated worlds and settings at {root}");
+            await GameHost.RunExplorationAsync(null, false, null, stop.Token,
+                settingsDirectory: Path.Combine(root,"settings"),
+                saveRoot: Path.Combine(root,"worlds","v2"), freeTestWorld: true).ConfigureAwait(false);
+            return 0;
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
+        catch (Exception failure)
+        {
+            Console.Error.WriteLine(failure);
+            return failure is ArgumentException or NotSupportedException ? 2 : 1;
+        }
+        finally { Console.CancelKeyPress -= cancel; }
+    }
     private static async Task<int> RunLooseBodiesAsync(string[] args)
     {
         bool smoke = args[0] == "--loose-body-smoke";

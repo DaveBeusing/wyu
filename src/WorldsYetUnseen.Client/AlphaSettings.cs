@@ -2,13 +2,16 @@ using System.Text.Json;
 
 namespace WorldsYetUnseen.Client;
 
-internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bool InvertVertical)
+internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bool InvertVertical,
+    float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false)
 {
     private static readonly (int Width, int Height)[] Sizes = [(960, 540), (1280, 720), (1600, 900)];
     internal static AlphaSettings Defaults => new(0, 100, false);
     internal static int SizeCount => Sizes.Length;
     internal (int Width, int Height) Size => Sizes[SizeIndex];
-    internal bool IsValid => SizeIndex >= 0 && SizeIndex < SizeCount && Sensitivity is >= 25 and <= 300;
+    internal bool IsValid => SizeIndex >= 0 && SizeIndex < SizeCount && Sensitivity is >= 25 and <= 300 &&
+        ValidVolume(MasterVolume) && ValidVolume(EffectsVolume) && ValidVolume(EnvironmentVolume);
+    private static bool ValidVolume(float value) => float.IsFinite(value) && value is >= 0 and <= 1;
 }
 
 internal sealed class AlphaSettingsStore(string directory)
@@ -88,7 +91,11 @@ internal sealed class AlphaSettingsStore(string directory)
                     version = 1,
                     sizeIndex = settings.SizeIndex,
                     sensitivity = settings.Sensitivity,
-                    invertVertical = settings.InvertVertical
+                    invertVertical = settings.InvertVertical,
+                    masterVolume = settings.MasterVolume,
+                    effectsVolume = settings.EffectsVolume,
+                    environmentVolume = settings.EnvironmentVolume,
+                    muted = settings.Muted
                 });
                 stream.Flush(flushToDisk: true);
             }
@@ -140,8 +147,24 @@ internal sealed class AlphaSettingsStore(string directory)
             invert.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
             return null;
 
-        var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean());
+        if (!ReadVolume("masterVolume", out var master) || !ReadVolume("effectsVolume", out var effects) ||
+            !ReadVolume("environmentVolume", out var environment)) return null;
+        bool muted = false;
+        if (root.TryGetProperty("muted", out var mute))
+        {
+            if (mute.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
+            muted = mute.GetBoolean();
+        }
+        var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted);
         return settings.IsValid ? settings : null;
+
+        bool ReadVolume(string name, out float value)
+        {
+            value = 1;
+            return !root.TryGetProperty(name, out var property) ||
+                property.ValueKind == JsonValueKind.Number && property.TryGetSingle(out value) &&
+                float.IsFinite(value) && value is >= 0 and <= 1;
+        }
 
         bool ReadInt(string name, out int value)
         {
