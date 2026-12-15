@@ -108,6 +108,28 @@ The **Twilight Preview (Unqualified)** and **Modular Craft Prototype (Unqualifie
 
 See [Twilight build and installer instructions](docs/build-bootstrap.md#twilight-preview-installer) and [modular craft controls](docs/issue-112-modular-craft.md).
 
+### Spatial audio preview (opt-in)
+
+After the verified Release build, enable audio for the standard alpha's **New World** or **Free Test World** routes:
+
+```powershell
+dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --prototype --preview-spatial-audio
+```
+
+Choose **New World** or **Free Test World** in the menu. To open the ordinary world selector directly, use `--new-world --preview-spatial-audio`. The rescue mission has no playback hooks. Audio stays off without the preview flag.
+
+For positioned propulsion sound, launch the isolated modular craft pilot:
+
+```powershell
+dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --modular-test-craft --preview-spatial-audio
+```
+
+Footsteps follow committed grounded travel on published Basalt and Ochre Stone; unavailable, stale or refused material queries and constructed support produce no terrain footstep. Exploration includes exterior ambience and a continuous depth transition in Ember Caves; connected Ember Ridges keeps exterior ambience until enclosure is classified. Craft propulsion follows accepted actuator activity at the committed craft position. Sounds use original preloaded procedural PCM; the preview uses 32 voices, 48 kHz and blocks of at most 256 frames.
+
+Use the existing **Settings** menu for master/effects/environment levels and mute. During exploration, **F3** opens the console: `audio status`, `audio master 70`, `audio effects 80`, `audio environment 50`, and `audio mute on` / `audio mute off`. Levels are percentages from 0 to 100. Changes persist through the existing settings store; a session without that store reports settings unavailable. Device failure keeps gameplay running and is visible in `audio status`.
+
+Actual listening, gameplay and installed qualification remain open. Pause/hold controls share the bounded audio command queue: if it is full during a long host wait, silence remains pending until the next host retry; immediate hard mute is not guaranteed.
+
 ## Controls
 
 | Input | Action |
