@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 
 // Managed storage and transport only. No renderer construction, native window,
@@ -98,6 +99,47 @@ internal static class SkyTimingReceiptChecks
             type.GetMethod("Release", Instance)!.Invoke(buffer, null);
             Require(ReferenceEquals(active.GetValue(null), next), "Old release disconnected a different capture.");
             type.GetMethod("Release", Instance)!.Invoke(next, null);
+
+            // Exercise the real managed renderer lifecycle at the export boundary.
+            // Ending session retention alone must not certify a still-running owner.
+            foreach (var stopped in new[] { false, true })
+            {
+                var lifetime = new RendererFrameAdmission();
+                lifetime.MarkInitialized();
+                lifetime.MarkRunning();
+                var ownerRenderer = (D3D12Renderer)RuntimeHelpers.GetUninitializedObject(typeof(D3D12Renderer));
+                GC.SuppressFinalize(ownerRenderer);
+                typeof(D3D12Renderer).GetField("_admission", Instance)!.SetValue(ownerRenderer, lifetime);
+                var owned = Activator.CreateInstance(type, nonPublic: true)!;
+                active.SetValue(null, owned);
+                var ownerObserver = observerType.GetConstructor(Instance, null, [typeof(D3D12Renderer)], null)!.Invoke([ownerRenderer]);
+                var ownerId = Field<int>(ownerObserver, "_owner");
+                type.GetMethod("Gpu", Instance)!.Invoke(owned, [ownerId, 3UL, 5UL, 10UL, 20UL, 12UL, 18UL, 1000UL, 100L]);
+                type.GetMethod("Present", Instance)!.Invoke(owned, [ownerId, Environment.ProcessId, 3UL, 3UL, 5UL, 7UL, 100L]);
+                if (stopped)
+                {
+                    lifetime.BeginStop();
+                    lifetime.MarkStopped();
+                }
+                var directory = Path.Combine(Path.GetTempPath(), "wyu-timing-owner-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(directory);
+                try
+                {
+                    File.WriteAllText(Path.Combine(directory, "manifest.json"), "{}");
+                    type.GetMethod("Export", Instance)!.Invoke(owned, [directory]);
+                    using var inventory = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(directory, "timing-inventory.json")));
+                    var value = inventory.RootElement;
+                    Require(value.GetProperty("owners")[0].GetProperty("stopped").GetBoolean() == stopped &&
+                        value.GetProperty("observationInventory").GetString() == (stopped ? "RETAINED" : "INCOMPLETE") &&
+                        value.GetProperty("qualification").GetString() == "BLOCKED",
+                        "Timing export did not distinguish an active owner from a stopped owner, or claimed qualification.");
+                }
+                finally
+                {
+                    type.GetMethod("Release", Instance)!.Invoke(owned, null);
+                    Directory.Delete(directory, recursive: true);
+                }
+            }
 
             var empty = Activator.CreateInstance(type, nonPublic: true)!;
             var root = Path.Combine(Path.GetTempPath(), "wyu-timing-storage-" + Guid.NewGuid().ToString("N"));

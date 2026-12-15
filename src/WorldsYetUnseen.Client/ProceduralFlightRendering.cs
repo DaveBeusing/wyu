@@ -277,9 +277,13 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
             return renderer;
         }, token);
 
+    // End shared-session retention before scripted native close, without sealing
+    // diagnostic collectors while the final renderer still owns callbacks.
+    internal void EndSession() => _device?.Dispose();
+
     public void Dispose()
     {
-        _device?.Dispose();
+        EndSession();
         _orbitalCapture?.Dispose();
         var trace = Interlocked.Exchange(ref _nativePresentTrace, null);
         if (trace is null)
