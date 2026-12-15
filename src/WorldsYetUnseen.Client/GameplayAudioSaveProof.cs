@@ -26,12 +26,14 @@ internal static class GameplayAudioSaveProof
     private static Result Replay(string checkpointPath)
     {
         ModularCraftProofHost host = new();
+        GameplayAudioRuntime? audioOwner = null;
+        try
+        {
         GameplayAudioRuntime audio = new(openDevice:false);
+        audioOwner = audio;
         var rows = new List<Row>();
         // Metadata-only parked listener; this fixture has no walking avatar.
         var player = new PlanetWalkState(new(0,-3,18),new(1,0,0),default);
-        try
-        {
             audio.ObserveCommittedCraft(player,host.State,false,Vector3.UnitY);
             Observe("fresh-owner",0,0);
             Step("accepted-forward",ModularCraftCommand.Forward,true,1,1);
@@ -55,15 +57,13 @@ internal static class GameplayAudioSaveProof
             // landing/craft envelope and persisted clock, body and energy byte parity.
             Check(host.State==saved && host.CheckpointEnvironmentTick==savedClock && host.AcceptedDebit==savedDebit,
                 "Real checkpoint continuation changed committed machine state.");
-            audio.Dispose(); audio = new GameplayAudioRuntime(openDevice:false);
+            audio.Dispose(); audio = new GameplayAudioRuntime(openDevice:false); audioOwner = audio;
             audio.ObserveCommittedCraft(player,host.State,false,Vector3.UnitY);
             Observe("restored-no-actuation",0,0);
             Step("accepted-after-continue",ModularCraftCommand.Forward,true,1,1);
             Step("released-command",ModularCraftCommand.None,true,1,0);
             Step("rejected-after-continue",ModularCraftCommand.Forward,false,1,0,reject:true);
             return new(Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(rows))),rows.ToArray());
-        }
-        finally { audio.Dispose(); host.Dispose(); }
 
         void Step(string name,ModularCraftCommand command,bool expectedAccepted,long starts,int active,
             bool paused=false,bool reject=false)
@@ -91,6 +91,12 @@ internal static class GameplayAudioSaveProof
             rows.Add(new(name,stats.StartedVoices,stats.ActiveVoices,host.State.Body.Tick,
                 host.State.EnergyMilliJoules,host.CheckpointEnvironmentTick,
                 Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(samples.AsSpan())))));
+        }
+        }
+        finally
+        {
+            try { audioOwner?.Dispose(); }
+            finally { host.Dispose(); }
         }
     }
     private sealed record Result(string Digest,Row[] Rows);
