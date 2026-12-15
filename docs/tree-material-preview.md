@@ -24,22 +24,19 @@ The opaque `--tree-uv-preview` retains the stylized solid crown. The existing `-
 
 ## Reproduce the assets
 
-From the repository root using the verified package feed and required SDK:
+From the repository root, use the exact verified 495240 package feed and required SDK with the three fixed Pine Bark GWTX candidates prepared by PR #185. Set `$candidates` to their existing directory. Cook both atlases, rebuild the embedded resources, then run both CPU proofs in this order:
 
 ```powershell
-dotnet run --project scripts/TreeAtlasCooker -c Release -p:TreeAtlasBootstrap=true -- src/WorldsYetUnseen.Client/Assets/TreeAtlas
-dotnet run --project scripts/TreeAtlasCooker -c Release -- --proof
+$candidates = 'D:/ChatGPT/GroundworkEngine/artifacts/bark-cooker-20261215/cooked'
+dotnet run --project scripts/TreeAtlasCooker -c Release -p:TreeAtlasBootstrap=true -p:TreeCutoutAtlasBootstrap=true -- src/WorldsYetUnseen.Client/Assets/TreeAtlas --pine-bark $candidates
+dotnet run --project scripts/TreeCutoutAtlasCooker -c Release -p:TreeAtlasBootstrap=true -p:TreeCutoutAtlasBootstrap=true -- src/WorldsYetUnseen.Client/Assets/TreeAtlas/base.tga src/WorldsYetUnseen.Client/Assets/TreeCutoutAtlas --pine-bark
+dotnet build src/WorldsYetUnseen.Client -c Release
+dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --tree-material-contract-proof
+dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --tree-cutout-material-contract-proof
 ```
 
-The explicit producer-only bootstrap omits the not-yet-produced embedded atlas. Normal builds require all seven files. The second command builds normally and verifies source hashes, cooked formats/mips, layered geometry limits/landmarks, TBN, uint identities and atomic target generations. Production never runs the cooker.
+The producer-only bootstrap switches omit both atlas resource sets while generating them. The final normal build requires their complete source/cooked/manifest files and embeds the regenerated Pine Bark assets. The two CPU modes verify source hashes, cooked formats/mips, foliage and alpha preservation, geometry/TBN, uint identities and atomic target generations. Production never runs the cooker or downloads assets.
 
-Native/visual evidence and required CI must cover the final commit before technical approval. The existing Boulder, terrain, Night Sky, R09 and installed qualifications keep their original scope.
+Historical reproduction only: the one-argument `TreeAtlasCooker` invocation still generates the original authored stripe atlas. Use a separate artifact output directory for that comparison; its old recipe is not accepted by the current Pine Bark runtime loaders or proofs. The default two-argument cutout cooker similarly expects the original authored albedo source.
 
-To reproduce the integrated Pine Bark atlas with the existing verified 495240 package, use the fixed candidates prepared by PR #185 (the default one-argument cooker still regenerates the historical authored atlas):
-
-```powershell
-dotnet run --project scripts/TreeAtlasCooker -c Release -- src/WorldsYetUnseen.Client/Assets/TreeAtlas --pine-bark D:/ChatGPT/GroundworkEngine/artifacts/bark-cooker-20261215/cooked
-dotnet run --project scripts/TreeCutoutAtlasCooker -c Release -- src/WorldsYetUnseen.Client/Assets/TreeAtlas/base.tga src/WorldsYetUnseen.Client/Assets/TreeCutoutAtlas --pine-bark
-```
-
-Run the existing `--tree-material-contract-proof` and `--tree-cutout-material-contract-proof` CPU modes after rebuilding the embedded assets. Runtime remains fully offline. These are content checks, not installed or performance qualification.
+Native/visual evidence and required CI must cover the final commit before technical approval. These content checks do not establish installed or performance qualification. The existing Boulder, terrain, Night Sky, R09 and installed qualifications keep their original scope.
