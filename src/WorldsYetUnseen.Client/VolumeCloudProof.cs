@@ -30,6 +30,7 @@ internal static class VolumeCloudProof
         sky = VolumeAuroraProfile.Apply(sky, 42, tick, fraction, options with { PreviewActivity = 0 });
         float cloudiness = (float)weather.EvaluateCloudiness(point, tick, fraction);
         var biome = weather.EvaluateCloudBiome(point);
+        VerifyPresentationClockEndpoint(sky, weather, point, biome);
         Require(VolumeCloudProfile.TryApply(sky, 42, tick, fraction, cloudiness, biome, CloudLightDensityQuality.Full, out var a), "Valid cloud adapter rejected.");
         Require(VolumeCloudProfile.ValidSky(a) && a.Clouds is { FormationWeights: not null, AdvectionOffsetCells: not null } &&
             a.Aurora == sky.Aurora && a.Optical is { VolumeSky: true, ReferenceBody: false }, "Clouds changed Aurora or admission profile.");
@@ -53,6 +54,36 @@ internal static class VolumeCloudProof
             Require(rejected, "Unbounded canonical cloud biome position accepted.");
         }
     }
+    private static void VerifyPresentationClockEndpoint(RenderSky sky, ReferenceWeather weather,
+        PlanetVector point, ReferenceBiomeBlend biome)
+    {
+        // Reproduce the actual startup interpolation clamp after 50ms of preparation.
+        var clamped = Math.Clamp(.05 * 60, 0, 1);
+        Require(clamped == 1, "Camera endpoint reproduction failed.");
+        bool strictRejected = false;
+        try { weather.EvaluateCloudiness(point, 59, clamped); }
+        catch (ArgumentOutOfRangeException) { strictRejected = true; }
+        Require(strictRejected, "Weather's canonical fraction guard was weakened.");
+        foreach (var originalTick in new[] { 59UL, 35_999UL, ReferenceCloudWeather.AdvectionPeriodTicks - 1, ulong.MaxValue - 1 })
+        {
+            Require(VolumeCloudProfile.TryNormalizePresentationClock(originalTick, clamped, out var carriedTick, out var carriedFraction) &&
+                carriedTick == originalTick + 1 && carriedFraction == 0, "Inclusive camera endpoint was not canonicalized.");
+            var density = (float)weather.EvaluateCloudiness(point, carriedTick, carriedFraction);
+            Require(VolumeCloudProfile.TryApply(sky, 42, carriedTick, carriedFraction, density, biome,
+                CloudLightDensityQuality.Full, out var carried), "Carried camera clock failed cloud admission.");
+            Require(VolumeCloudProfile.TryApply(sky, 42, originalTick + 1, 0,
+                (float)weather.EvaluateCloudiness(point, originalTick + 1, 0), biome,
+                CloudLightDensityQuality.Full, out var expected) && carried.Clouds == expected.Clouds,
+                "Clock carry changed cloud weather identity or animation phase.");
+        }
+        Require(VolumeCloudProfile.TryNormalizePresentationClock(123, .5, out var sameTick, out var sameFraction) &&
+            sameTick == 123 && sameFraction == .5, "Ordinary interpolation changed.");
+        Require(!VolumeCloudProfile.TryNormalizePresentationClock(ulong.MaxValue, 1, out _, out _),
+            "Unrepresentable successor wrapped the saved clock.");
+        foreach (var fraction in new[] { double.NaN, double.PositiveInfinity, -.01, 1.01 })
+            Require(!VolumeCloudProfile.TryNormalizePresentationClock(0, fraction, out _, out _), "Invalid clock endpoint accepted.");
+    }
+
     // Reuses the existing checkpoint codec proof's decoded seed/tick. This is a CPU recipe
     // roundtrip and canonical coordinate reconstruction, not an installed Save/Continue journey.
     internal static void VerifyRestoredClock(PlanetDescriptor original, PlanetDescriptor restored,

@@ -11,6 +11,23 @@ internal static class VolumeCloudProfile
     // RenderSky's detailed validator is engine-internal; use the supported public frame boundary.
     internal static bool ValidSky(RenderSky sky) => new RenderFrame(1, Vector4.Zero) { Sky = sky }.IsValid;
 
+    // Existing camera interpolation includes 1; weather recipes require canonical [0,1).
+    // Carry only this presentation sample, never the saved simulation clock.
+    internal static bool TryNormalizePresentationClock(ulong tick, double fraction,
+        out ulong canonicalTick, out double canonicalFraction)
+    {
+        canonicalTick = tick;
+        canonicalFraction = fraction;
+        if (!double.IsFinite(fraction) || fraction is < 0 or > 1) return false;
+        if (fraction == 1)
+        {
+            if (tick == ulong.MaxValue) return false;
+            canonicalTick = tick + 1;
+            canonicalFraction = 0;
+        }
+        return true;
+    }
+
     internal static bool TryApply(RenderSky sky, ulong seed, ulong actualTick, double actualFraction,
         float cloudiness, ReferenceBiomeBlend biome, CloudLightDensityQuality quality, out RenderSky result)
     {

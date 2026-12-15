@@ -1056,12 +1056,14 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             // Reuse the current canonical weather footprint and actual saved clock. The engine alone
             // decides whether this below-layer sky request has current terrain/actor coverage.
             if (volumeAurora.PreviewClouds && _weather is not null &&
+                VolumeCloudProfile.TryNormalizePresentationClock(actualClock.Item1, actualClock.Item2,
+                    out var cloudTick, out var cloudFraction) &&
                 Math.Abs(camera.Position.X) <= 2d * sky.PlanetRadiusMeters &&
                 Math.Abs(camera.Position.Y) <= 2d * sky.PlanetRadiusMeters &&
                 Math.Abs(camera.Position.Z) <= 2d * sky.PlanetRadiusMeters &&
                 (camera.Position.X != 0 || camera.Position.Y != 0 || camera.Position.Z != 0) &&
-                VolumeCloudProfile.TryApply(sky, Descriptor.Seed, actualClock.Item1, actualClock.Item2,
-                    (float)_weather.EvaluateCloudiness(camera.Position, actualClock.Item1, actualClock.Item2),
+                VolumeCloudProfile.TryApply(sky, Descriptor.Seed, cloudTick, cloudFraction,
+                    (float)_weather.EvaluateCloudiness(camera.Position, cloudTick, cloudFraction),
                     _weather.EvaluateCloudBiome(camera.Position),
                     volumeAurora.PreviewCloudShapeOnly ? Groundwork.Rendering.Optics.CloudLightDensityQuality.ShapeOnly :
                         Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var cloudSky))

@@ -23,3 +23,22 @@ The existing renderer admits clouds only on actual clear-depth pixels in certifi
 Below-layer sky clouds share one bounded atmosphere/cloud/Aurora integration and tone map. Foreground terrain-relative fog, clouds around an inside-layer or above-layer camera, general surface-to-orbit continuity, terrain cloud shadows and multiple scattering remain outside this preview. Existing distance fog retains its original path. This opt-in does not establish art quality, installed lifecycle, combined performance budgets or default activation.
 
 The consumer requires the regular verified Groundwork package that includes world-cloud admission and formation/advection inputs. Builds must use the repository's exact package lock and verified feed; a source overlay is not a substitute. The old491726 common walking/Aurora reference retains its separate identity and evidence.
+
+## First world-start attempt and interpolation correction
+
+The owned 15 December 2026 attempt (`world-composition-preview-20261215/native-1`) ran
+12:10:20.912662–12:13:01.6578867 UTC, PID15572. Physical Return input advanced the
+catalogue and seed42 selection into world startup, which failed in
+`ReferenceWeather.EvaluateCloudiness`; no rendered world acceptance was obtained.
+Exit1, drained logs, unchanged binary closure and preserved pre-existing protected
+files were recorded, without forced termination. The failed artifact remains intact.
+
+The exception did not record its argument values. Source inspection and a CPU
+regression reproduce a concrete mismatch: camera interpolation clamps to inclusive
+`[0,1]`, while the cloud weather/recipe contract requires `[0,1)`. The cloud-only
+boundary now carries `(tick,1)` to `(tick+1,0)` before weather and profile evaluation.
+It does not advance the saved clock or alter Aurora, Walking, persistence, position
+validation or weather guards. An unrepresentable successor at `ulong.MaxValue`
+selects the existing no-cloud fallback instead of wrapping or querying invalid time.
+CPU cases cover weather-segment, day, advection-period and maximum-clock boundaries;
+new native validation is still required on the corrected candidate.
