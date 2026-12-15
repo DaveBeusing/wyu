@@ -47,6 +47,7 @@ internal static class VolumeCloudProof
         float cloudiness = (float)weather.EvaluateCloudiness(point, tick, fraction);
         var biome = weather.EvaluateCloudBiome(point);
         VerifyPresentationClockEndpoint(sky, weather, point, biome);
+        VerifyNaturalCloudFixture();
         Require(VolumeCloudProfile.TryApply(sky, 42, tick, fraction, cloudiness, biome, CloudLightDensityQuality.Full, out var a), "Valid cloud adapter rejected.");
         Require(VolumeCloudProfile.ValidSky(a) && a.Clouds is { FormationWeights: not null, AdvectionOffsetCells: not null } &&
             a.Aurora == sky.Aurora && a.Optical is { VolumeSky: true, ReferenceBody: false }, "Clouds changed Aurora or admission profile.");
@@ -70,6 +71,38 @@ internal static class VolumeCloudProof
             Require(rejected, "Unbounded canonical cloud biome position accepted.");
         }
     }
+    private static void VerifyNaturalCloudFixture()
+    {
+        // A reproducible first-candidate screen, not collision or raster authority.
+        // Normal startup must still confirm this candidate against published terrain.
+        var planet = new ReferencePlanet(Guid.Parse("9d4db206-c923-47d3-b9e3-1c341c244f02"), 173);
+        var candidate = planet.FindSpawnCandidates().First();
+        var nominalFoot = new PlanetVector(candidate.X, candidate.Y + .3, candidate.Z);
+        var window = VolumeAuroraProfile.Select(planet.Descriptor, nominalFoot, new(1, 0, 0), 8);
+        var low = window.Minimum.Vertex(0, 0, 0);
+        var high = new LatticeBrick(window.Minimum.X + window.Width - 1,
+            window.Minimum.Y + window.Width - 1, window.Minimum.Z + window.Width - 1)
+            .Vertex(PlanetDescriptor.BrickEdge, PlanetDescriptor.BrickEdge, PlanetDescriptor.BrickEdge);
+        var vertex = planet.Descriptor.SampleAt(nominalFoot).Vertex;
+        Require(window.Width == 4 && window.MeshCount == 8 && window.Requests.Length == 64 &&
+            window.SupportCells == 8 && window.Requests.ToArray().All(request => request.Stride == 1),
+            "Cloud fixture changed the existing compact window or support halo.");
+        Require(vertex.X - low.X >= 47 && high.X - vertex.X >= 47 &&
+            vertex.Y - low.Y >= 47 && high.Y - vertex.Y >= 47 &&
+            vertex.Z - low.Z >= 47 && high.Z - vertex.Z >= 47,
+            "Cloud fixture lost the ordinary 47-cell planning margin.");
+        var maximumUnits = checked(-planet.Field.GetDensityInterval(default, default).Minimum);
+        var negativeCells = Math.BitIncrement(Math.ScaleB((double)checked(maximumUnits + 1), -8));
+        var envelope = Math.BitIncrement((negativeCells + 8) * planet.Descriptor.CellSizeMeters);
+        Require(high.Y - 1 > envelope + 8,
+            "Natural cloud fixture no longer clears the source-envelope alignment prefilter.");
+        var length = Math.Sqrt(nominalFoot.X * nominalFoot.X + nominalFoot.Y * nominalFoot.Y + nominalFoot.Z * nominalFoot.Z);
+        var eye = new PlanetVector(nominalFoot.X * (1 + 1.65 / length),
+            nominalFoot.Y * (1 + 1.65 / length), nominalFoot.Z * (1 + 1.65 / length));
+        var density = new ReferenceWeather(planet).EvaluateCloudiness(eye, ReferenceWeather.InitialTick);
+        Require(density is > .45 and <= 1, "Natural cloud fixture lost its nonzero initial weather field.");
+    }
+
     private static void VerifyPresentationClockEndpoint(RenderSky sky, ReferenceWeather weather,
         PlanetVector point, ReferenceBiomeBlend biome)
     {

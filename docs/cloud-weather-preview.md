@@ -31,7 +31,7 @@ The consumer requires the regular verified Groundwork package that includes worl
 ## First world-start attempt and interpolation correction
 
 The owned 15 December 2026 attempt (`world-composition-preview-20261215/native-1`) ran
-12:10:20.912662–12:13:01.6578867 UTC, PID15572. Physical Return input advanced the
+12:10:20.912662-12:13:01.6578867 UTC, PID15572. Physical Return input advanced the
 catalogue and seed42 selection into world startup, which failed in
 `ReferenceWeather.EvaluateCloudiness`; no rendered world acceptance was obtained.
 Exit1, drained logs, unchanged binary closure and preserved pre-existing protected
@@ -46,3 +46,18 @@ validation or weather guards. An unrepresentable successor at `ulong.MaxValue`
 selects the existing no-cloud fallback instead of wrapping or querying invalid time.
 CPU cases cover weather-segment, day, advection-period and maximum-clock boundaries;
 new native validation is still required on the corrected candidate.
+
+## Bounded natural cloud fixture
+
+Select New Far Horizon World and enter seed 173 for a reproducible cloud candidate.
+A CPU screen of the actual first density candidate retains the unchanged 64-brick
+selection, eight-cell support halo and ordinary 47-cell margins. Its fine upper Y
+is 4191m, above the source envelope alignment prefilter; initial cloudiness is
+about 0.501. This is not a collision-confirmed spawn or raster certificate: normal
+startup must still confirm the published-terrain footprint, and the actual optical
+HUD must report certified sky tiles before rendered clouds can be claimed.
+
+Seed 42 can conservatively fall back because its selected fine box ends below the
+authenticated outer support plane. No planner, halo, numeric admission threshold,
+Walking policy or source envelope is relaxed to display the fixture. General
+weather, movement, flight and save-continuity qualification remains separate.
