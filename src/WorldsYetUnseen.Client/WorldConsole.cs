@@ -49,7 +49,7 @@ internal sealed class WorldConsole(ConsoleCommand[] commands)
             Close();
             return true;
         }
-        if (!fits || !focused || input.TransitionLoss)
+        if (!fits || !focused || input.TransitionLoss || input.Events.Any(e => e.Kind == InputEventKind.FocusCleared))
             return IsOpen;
 
         if (PrototypeMenu.Pressed(input, InputControl.F3))

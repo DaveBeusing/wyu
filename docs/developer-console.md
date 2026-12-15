@@ -27,8 +27,9 @@ apply to the current exploration session.
 **preset save <name>** stores the three presentation settings for this session.
 Use **preset show <name>** to read them, **preset diff <a> <b>** to see their
 differences, and **preset load <name>** to apply them. **preset list** shows
-the names and **preset delete <name>** removes one. **inspect** shows the local
-biome, altitude, and regional fog where available. **pos copy** copies the world,
+the names and **preset delete <name>** removes one. **inspect** captures a read-only world snapshot at the current canonical
+position. **inspect environment** retains the altitude, biome and regional-fog
+diagnostics. **pos copy** copies the world,
 seed, and coordinates to the Windows clipboard.
 
 **preset copy <name>** copies a portable preset. Run **preset import** to
@@ -71,6 +72,30 @@ Use **trace mark <label>** while a trace is running to add a timestamped
 note. **report export** writes the current location and the last completed
 trace, when available, to a text file in the local profile's `Reports` folder.
 Each section identifies when it was captured.
+
+The world snapshot reports seed/profile, canonical requested position, biome,
+actual surface-hit material, published mesh LOD, collision status and terrain
+revision. Missing coverage, stale publication or unsupported data remain explicit;
+inspection never requests terrain loading or changes committed world data. The
+requested point and any nearby surface hit are separate values. Coordinates use
+invariant decimal notation and absolute canonical XYZ, not camera-local space.
+
+**inspect assets** reports only validated metadata associated with currently bound
+decorative prop meshes. It does not load asset bundles or upload resources.
+Unavailable or partial metadata is explicit; this is not a complete construction
+asset inventory.
+
+After inspecting a point, **inspect export <route>** writes that last captured
+snapshot under the profile's `Reports` directory. Route names contain 1–24 lowercase
+letters, digits or hyphens. The filename includes the route and SHA-256 of the
+canonical JSON bytes. Identical snapshots have identical bytes/hashes; an existing
+identical fixture is retained and a different existing file is never overwritten.
+The 16 KiB schema contains world/planet identity, seed/recipe, requested point,
+query endpoints, revision, typed results and scoped manifest data. It excludes
+capture time, file paths and presentation view/generation counters. Changing the
+world after inspection does not silently recapture it during export. Export is
+unavailable during an active profile or trace; the ordinary **report export**
+remains a separate timestamped diagnostic report.
 
 **inspect at <x> <y> <z>** looks for a surface within two meters along the
 local vertical, using the loaded terrain. **mark rename <old> <new>** and
@@ -126,3 +151,20 @@ the settings and measurements from the last pair.
 the client build and the world, seed, generator, position and presentation
 settings recorded at the start of each measurement. Keep a profile in both A
 and B before copying.
+
+## Read-only inspector verification
+
+After the exact verified Release build, run `./scripts/Test-WorldInspector.ps1`.
+It starts two fresh headless clients, preserves their logs, validates the bounded
+canonical JSON and compares the exported bytes and SHA-256. The real-host proof
+checks committed-root stability, unchanged terrain request counters, retained
+reader ownership, same-revision presentation rebase, missing/held/stale/terminal
+states, published material replacement, culture/negative-zero normalization,
+asset ordering/isolation and rejected export paths. Material replacement is a
+published-fixture control, not a native brush-edit claim.
+
+The pure capture helper borrows an existing immutable lease. Normal coordinator
+acquisition may settle/release already-prepared bookkeeping; it does not publish
+a committed world root or admit new density/mesh/brick work. Source and direct
+request/root counters cover that distinction. Keyboard, focus and rendered
+readability require a separately coordinated actual client session.
