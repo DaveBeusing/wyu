@@ -67,8 +67,9 @@ internal static class VolumeTreeMaterialProof
     {
         var eye = new PlanetVector(0, 4100, 0);
         var sky = ReferenceSky.Create(eye, Vector3.UnitZ, Vector3.UnitY, 1, 42, 9000, 0, 0);
+        var weather = new ReferenceWeather(new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42));
         var camera = new VolumeCamera(default, eye, Vector3.UnitZ, Vector3.UnitY, 1, .08f, 150,
-            new(.4f), new(.2f)) { Sky = sky };
+            weather.Evaluate(eye, 9000).Tint, new(.2f)) { Sky = sky };
         VolumeAuroraOptions?[] inactive = [null, new(), new(PreviewClouds: true), new(PreviewActivity: 1)];
         foreach (var options in inactive)
             Require(VolumeTreeMaterialPreview.ApplyLighting(camera, 9000, 0, options) == camera,
@@ -78,7 +79,8 @@ internal static class VolumeTreeMaterialProof
         // Use the canonical sky direction even when the supplied tick points the other way.
         Require(VolumeTreeMaterialPreview.ApplyLighting(camera, 27000, 0, tree) == day,
             "Tree lighting ignored the canonical sky sun direction.");
-        var nightCamera = camera with { Sky = sky with { SunDirection = -Vector3.UnitY } };
+        var nightCamera = camera with { Tint = weather.Evaluate(eye, 27000).Tint,
+            Sky = sky with { SunDirection = -Vector3.UnitY } };
         var night = VolumeTreeMaterialPreview.ApplyLighting(nightCamera, 9000, 0, tree);
         Require(day.Sunlight is { } daylight && night.Sunlight is { } dark &&
             daylight.Direction == sky.SunDirection && dark.Direction == -Vector3.UnitY &&
