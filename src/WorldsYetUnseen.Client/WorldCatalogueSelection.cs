@@ -73,7 +73,7 @@ internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricte
             _selected = (_selected + 1) % _choices.Length;
             return WorldCatalogueAction.None;
         }
-        if (!Pressed(input, InputControl.Enter))
+        if (!ConfirmPressed(input))
             return WorldCatalogueAction.None;
         return Selected.Kind == WorldCatalogueChoiceKind.More ? WorldCatalogueAction.NextPage : WorldCatalogueAction.Open;
     }
@@ -81,6 +81,8 @@ internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricte
     internal static bool AcceptsInput(InputSnapshot input) =>
         !input.TransitionLoss && !input.Events.Any(static e => e.Kind == InputEventKind.FocusCleared);
 
+    internal static bool ConfirmPressed(InputSnapshot input) => AcceptsInput(input) &&
+        (Pressed(input, InputControl.Enter) || Pressed(input, InputControl.NumpadEnter));
     internal static bool Pressed(InputSnapshot input, InputControl control) =>
         input.Events.Any(e => e is { Kind: InputEventKind.Pressed, Device: InputDevice.Keyboard } && e.Control == control);
 }
