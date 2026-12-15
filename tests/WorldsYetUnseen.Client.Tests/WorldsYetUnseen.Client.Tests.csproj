@@ -4,6 +4,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/WorldsYetUnseen.Client/VolumeExplorationAudioConsole.cs" Link="VolumeExplorationAudioConsole.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/AlphaSettings.cs" Link="AlphaSettings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/ExplorationCancellation.cs" Link="ExplorationCancellation.cs" />
   </ItemGroup>

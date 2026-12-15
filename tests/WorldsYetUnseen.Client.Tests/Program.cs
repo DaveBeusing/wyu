@@ -7,6 +7,9 @@ internal static class Program
 {
     private const string Valid = "{\"version\":1,\"sizeIndex\":2,\"sensitivity\":175,\"invertVertical\":true}";
     private static readonly AlphaSettings Expected = new(2, 175, true);
+    private static readonly string[] AudioFields = ["masterVolume", "effectsVolume", "environmentVolume"];
+    private static readonly string[] InvalidAudioVolumes = ["-0.1", "1.1", "1e100", "null", "true", "\"0.5\""];
+    private static readonly string[] InvalidAudioMutes = ["null", "0", "\"true\""];
 
     private static int Main()
     {
@@ -14,6 +17,9 @@ internal static class Program
         [
             (nameof(CancellationSourceStatesRemainDistinct), CancellationSourceStatesRemainDistinct),
             (nameof(CancellationDiagnosticIsCultureIndependent), CancellationDiagnosticIsCultureIndependent),
+            (nameof(AudioConsoleGuardTests.MeasuredStatesKeepDiskAndLiveSettings), AudioConsoleGuardTests.MeasuredStatesKeepDiskAndLiveSettings),
+            (nameof(AudioSettingsLegacyRoundTripAndValidation), AudioSettingsLegacyRoundTripAndValidation),
+            (nameof(AudioSettingsInvalidOriginalIsPreserved), AudioSettingsInvalidOriginalIsPreserved),
             (nameof(ExactByteBoundaryAndShortReads), ExactByteBoundaryAndShortReads),
             (nameof(GrowingAndHugeStreamsStayBounded), GrowingAndHugeStreamsStayBounded),
             (nameof(MalformedDepthAndVersionRecovery), MalformedDepthAndVersionRecovery),
@@ -64,6 +70,50 @@ internal static class Program
         }
         finally { System.Globalization.CultureInfo.CurrentCulture = culture; }
     }
+
+    private static void AudioSettingsLegacyRoundTripAndValidation() => WithDirectory(directory =>
+    {
+        var store = new AlphaSettingsStore(directory);
+        File.WriteAllText(Path.Combine(directory, "settings.json"), Valid);
+        Check(store.Load() == (Expected, null), "Legacy audio defaults changed");
+        var levels = Expected with { MasterVolume = 0.35f, EffectsVolume = 0, EnvironmentVolume = 1, Muted = true };
+        store.Publish(levels);
+        Check(store.Load() == (levels, null), "Audio levels did not survive restart");
+        foreach (float invalid in new[] { -0.01f, 1.01f, float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+        {
+            Check(!(levels with { MasterVolume = invalid }).IsValid, "Invalid master accepted");
+            Check(!(levels with { EffectsVolume = invalid }).IsValid, "Invalid effects accepted");
+            Check(!(levels with { EnvironmentVolume = invalid }).IsValid, "Invalid environment accepted");
+            bool rejected = false;
+            try { store.Publish(levels with { MasterVolume = invalid }); }
+            catch (ArgumentOutOfRangeException) { rejected = true; }
+            Check(rejected && store.Load().Value == levels, "Invalid save changed valid levels");
+        }
+        foreach (string field in AudioFields)
+        foreach (string value in InvalidAudioVolumes)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + ",\"" + field + "\":" + value + "}"));
+            Rejected(AlphaSettingsStore.LoadFrom(input));
+        }
+        foreach (string value in InvalidAudioMutes)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + ",\"muted\":" + value + "}"));
+            Rejected(AlphaSettingsStore.LoadFrom(input));
+        }
+    });
+
+    private static void AudioSettingsInvalidOriginalIsPreserved() => WithDirectory(directory =>
+    {
+        string path = Path.Combine(directory, "settings.json");
+        byte[] original = Encoding.UTF8.GetBytes(Valid[..^1] + ",\"masterVolume\":-1}");
+        File.WriteAllBytes(path, original);
+        var store = new AlphaSettingsStore(directory);
+        Rejected(store.Load());
+        Check(File.ReadAllBytes(path).AsSpan().SequenceEqual(original), "Invalid audio load changed bytes");
+        store.Publish(Expected);
+        Check(Directory.GetFiles(directory, "settings-rejected-*.json").Any(p => File.ReadAllBytes(p).AsSpan().SequenceEqual(original)),
+            "Invalid audio original was not preserved on replacement");
+    });
 
     private static void ExactByteBoundaryAndShortReads()
     {

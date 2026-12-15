@@ -294,10 +294,14 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var renderer = renderHost.Active;
             var windowState = window.Read();
             var focused = windowState.Focused && !input.TransitionLoss;
+            if (!focused || session.Menu.IsOpen || _testMenu || _inventoryOpen || _constructionOpen ||
+                PrototypeMenu.Pressed(input, InputControl.Escape) || PrototypeMenu.Pressed(input, InputControl.F5) ||
+                PrototypeMenu.Pressed(input, InputControl.F10) || PrototypeMenu.Pressed(input, InputControl.F6)) SuspendAudio();
             var consoleInput = !session.Menu.IsOpen && !_testMenu && !_inventoryOpen && !_constructionOpen && terminal?.Handle(input, focused,
                 WorldConsole.Fits(windowState.ClientWidth, windowState.ClientHeight)) == true;
             if (consoleInput)
             {
+                SuspendAudio();
                 overlay!.Console = terminal!.View;
                 input = input with { Events = [], HeldControls = [] };
             }
@@ -313,6 +317,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (freeTestWorld && !session.Menu.IsOpen && !IsSpectating && !_inventoryOpen && !_constructionOpen &&
                 PrototypeMenu.Pressed(input, InputControl.F2))
             {
+                SuspendAudio();
                 _testMenu = !_testMenu;
                 if (!_testMenu && overlay is not null)
                     overlay.Menu = null;
@@ -334,6 +339,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 (token.IsCancellationRequested || window.Read().Phase is HostWindowPhase.Closing or HostWindowPhase.Closed))
                 return;
             var drawable = RequireHealthyRenderer(rendered).Surface == RenderSurfaceState.Drawable;
+            if (!drawable || IsSpectating) SuspendAudio();
             ReportProfile(profile?.Observe(renderer, rendered, drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen));
             if (telemetry is { IsActive: true })
             {
@@ -367,15 +373,17 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var frameTime = Stopwatch.GetElapsedTime(previousFrame, now);
             previousFrame = now;
             if (!scripted && !IsSpectating && UpdateConstructionPresentation(terrain, renderer, state))
-                continue;
+            { SuspendAudio(); continue; }
             if (HasQueuedSaveVerification)
             {
+                SuspendAudio();
                 ReportConsole("save verify", "Verifying checkpoint…");
                 ReportConsole("save verify", await VerifyQueuedSaveAsync(token).ConfigureAwait(false));
                 continue;
             }
             if (_queuedConsoleTeleport is { } target)
             {
+                SuspendAudio();
                 _queuedConsoleTeleport = null;
                 if (IsSpectating || _caveExitWaypoint >= 0 || ReadInventory()?.Items.Load.MovementHeld == true)
                 {
@@ -418,6 +426,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var next = terrain.View.Frame;
             if (next.TryRebase(state.Position, out var rebased))
             {
+                SuspendAudio();
                 if (profile?.IsComparing == true)
                     ReportProfile(profile.Interrupt("Profile render origin changed."));
                 var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
@@ -502,6 +511,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
+                if (!consoleInput) ObserveWalkingAudio(terrain, state, draft!.Result);
                 state = draft!.Result.State;
                 _environmentTick = nextEnvironmentTick;
                 steps++;
@@ -523,8 +533,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                         throw new InvalidOperationException("WP16 initial prop placement did not stage successfully.");
                 }
             }
-            else if (scripted)
-                throw new InvalidOperationException($"Scripted movement held at step {steps} ({status}).");
+            else
+            {
+                SuspendAudio();
+                if (scripted) throw new InvalidOperationException($"Scripted movement held at step {steps} ({status}).");
+            }
 
             // The scripted look sweep changes the camera independently of the fixed traversal input.
             if (scripted)
