@@ -110,14 +110,13 @@ See [Twilight build and installer instructions](docs/build-bootstrap.md#twilight
 
 ### Spatial audio preview (opt-in)
 
-After the verified Release build, enable audio for the standard alpha's **New World** or **Free Test World** routes:
+After the verified Release build, launch the isolated exploration preview with a dedicated data directory:
 
 ```powershell
-dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --prototype --preview-spatial-audio
+dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --spatial-audio-preview "$env:LOCALAPPDATA/WorldsYetUnseen/SpatialAudioPreview"
 ```
 
-Choose **New World** or **Free Test World** in the menu. To open the ordinary world selector directly, use `--new-world --preview-spatial-audio`. The rescue mission has no playback hooks. Audio stays off without the preview flag.
-
+The existing world selector creates or continues preview worlds under `worlds/v2`; persistent audio settings live under `settings` in the same root. Choose Far Horizon or Ember Caves to explore the supported sounds. This mode enables audio explicitly and retains the ordinary save format. Do not combine it with other preview switches. The rescue mission has no playback hooks. Ordinary launches keep audio off; `--preview-spatial-audio` remains available for an existing compatible route. Direct `--new-world --preview-spatial-audio` has no persistent settings directory, so use the isolated launch above for F3 level changes.
 For positioned propulsion sound, launch the isolated modular craft pilot:
 
 ```powershell
@@ -126,7 +125,7 @@ dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll
 
 Footsteps follow committed grounded travel on published Basalt and Ochre Stone; unavailable, stale or refused material queries and constructed support produce no terrain footstep. Exploration includes exterior ambience and a continuous depth transition in Ember Caves; connected Ember Ridges keeps exterior ambience until enclosure is classified. Craft propulsion follows accepted actuator activity at the committed craft position. Sounds use original preloaded procedural PCM; the preview uses 32 voices, 48 kHz and blocks of at most 256 frames.
 
-Use the existing **Settings** menu for master/effects/environment levels and mute. During exploration, **F3** opens the console: `audio status`, `audio master 70`, `audio effects 80`, `audio environment 50`, and `audio mute on` / `audio mute off`. Levels are percentages from 0 to 100. Changes persist through the existing settings store; a session without that store reports settings unavailable. Device failure keeps gameplay running and is visible in `audio status`.
+Use the existing **Settings** menu for master/effects/environment levels and mute. In the isolated exploration preview, **F3** opens the console: `audio status`, `audio master 70`, `audio effects 80`, `audio environment 50`, and `audio mute on` / `audio mute off`. Levels are percentages from 0 to 100. Changes persist through the existing settings store; a session without that store reports settings unavailable. The modular craft pilot does not have the exploration F3 console; its levels come from its existing settings store. Device failure keeps gameplay running and is visible in exploration `audio status`.
 
 Actual listening, gameplay and installed qualification remain open. Pause/hold controls share the bounded audio command queue: if it is full during a long host wait, silence remains pending until the next host retry; immediate hard mute is not guaranteed.
 
