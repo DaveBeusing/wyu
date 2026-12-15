@@ -18,7 +18,12 @@ internal sealed class LooseBodyProofHost : IDisposable
     private LooseBodyFleetOwner solver = null!;
     private VolumeFrameRegistration? frame;
     private ulong tick, generation, terrainRevision, frameSequence;
+    private readonly SamplingCounter samples = new();
     private Source source = new(16);
+    internal static PlanetDescriptor InspectionDescriptor => Descriptor;
+    internal long SourceSamples => Interlocked.Read(ref samples.Value);
+    // TryRegisterFrame owns exactly one coordinator reader until this fixture disposes it.
+    internal int InspectionOwnedReaders => frame is null ? 0 : 1;
     public WorldSafetyPorts World { get; }
     public VolumeStreamingCoordinator Terrain { get; }
     public LooseBodyFleet Fleet => solver.Fleet;
@@ -34,7 +39,7 @@ internal sealed class LooseBodyProofHost : IDisposable
 
     public LooseBodyProofHost()
     {
-        source = new(16, 8);
+        source = new(16, 8, samples);
         var quota = new ResourceQuota(1, 16, new JobQuota(8, 4, 16, 16, 4, 8, 16, 65536, 65536, 65536),
             new DiagnosticQuota(1, 16384, 12, 32768, 4, 4, 64, 1024));
         quota = LooseBodyFleetOwner.WithPublicationQuota(quota);
@@ -83,14 +88,23 @@ internal sealed class LooseBodyProofHost : IDisposable
         Check(Terrain.View.Frame == next, "Runtime rebase");
     }
 
-    public void ReplaceTerrain(long top, int? halfWidth = null)
+    internal void RebaseInspection(PlanetLocalFrame next)
+    {
+        Commit(null); frame?.Dispose(); frame = null;
+        Terrain.ChangeView(next, Terrain.View.RendererEpoch);
+        ReplaceTerrain(source.Top, preserveRevision: true);
+        Check(Terrain.View.Frame == next, "Inspector presentation rebase");
+    }
+
+    public void ReplaceTerrain(long top, int? halfWidth = null, bool preserveRevision = false, ushort? material = null)
     {
         if (tick != 0 && World.Publication.Committed.Read().Stamp.Kind == BarrierKind.BeginTick) Commit(null);
         frame?.Dispose(); frame = null;
         if (terrainRevision > 0) Terrain.ChangeView(Terrain.View.Frame, Terrain.View.RendererEpoch);
         Check(Terrain.ConfirmMask(Terrain.View), "Publication mask");
-        source = new(top, halfWidth ?? source.HalfWidth);
-        Check(Terrain.TryStage(VolumeWorkClass.Movement, selection, terrainRevision, terrainRevision + 1,
+        source = new(top, halfWidth ?? source.HalfWidth, samples, material ?? source.Material);
+        var nextRevision = terrainRevision == 0 ? 1 : preserveRevision ? terrainRevision : terrainRevision + 1;
+        Check(Terrain.TryStage(VolumeWorkClass.Movement, selection, terrainRevision, nextRevision,
             10_000_000, unit, source, out var work) == VolumeAdmission.Accepted, "Terrain admission");
         using (work!)
         {
@@ -100,11 +114,22 @@ internal sealed class LooseBodyProofHost : IDisposable
             var prepared = Terrain.TryPreparePublication(work.Generation, cut, []) ?? throw new InvalidOperationException("Terrain preparation");
             var result = World.Publication.Finalization.TryFinalize(prepared);
             Check(result.Status == BarrierStatus.Committed, "Terrain commit");
-            Observer(result.Stamp!.Value); terrainRevision++;
+            Observer(result.Stamp!.Value); terrainRevision = nextRevision;
         }
         frame = Terrain.TryRegisterFrame(generation, Terrain.View, ++frameSequence) ?? throw new InvalidOperationException("Terrain frame");
         Check(Terrain.AcknowledgeFrame(frame), "Frame acknowledgement");
         Drain(); Begin();
+    }
+
+    internal VolumeStreamingWork BeginInspectionPending()
+    {
+        frame?.Dispose(); frame = null;
+        Terrain.ChangeView(Terrain.View.Frame, Terrain.View.RendererEpoch);
+        Check(Terrain.ConfirmMask(Terrain.View), "Inspector pending mask");
+        Check(Terrain.TryStage(VolumeWorkClass.Movement, selection, terrainRevision, terrainRevision + 1,
+            10_000_000, unit, source, out var work) == VolumeAdmission.Accepted, "Inspector pending admission");
+        Drain();
+        return work!;
     }
 
     public void RevokeCoverage() => Terrain.ChangeView(Terrain.View.Frame, Terrain.View.RendererEpoch);
@@ -186,11 +211,20 @@ internal sealed class LooseBodyProofHost : IDisposable
         Check(Terrain.Statistics is { Readers: 0, Generations: 0 } settled && settled.Used == default, "Proof terrain settlement");
     }
 
-    private readonly record struct Source(long Top, int HalfWidth = 8) : IPlanetBrickSource
+    private sealed class SamplingCounter { internal long Value; }
+    private readonly record struct Source(long Top, int HalfWidth = 8, SamplingCounter? Counter = null, ushort Material = 1) : IPlanetBrickSource
     {
         public PlanetDescriptor Descriptor => LooseBodyProofHost.Descriptor;
-        public long SampleDensity(LatticeCoordinate p) => Math.Max(Math.Max(Math.Abs(p.X) - HalfWidth, Math.Abs(p.Y) - HalfWidth), Math.Max(14 - p.Z, p.Z - Top));
-        public ushort SampleMaterial(LatticeCoordinate p) => 1;
+        public long SampleDensity(LatticeCoordinate p)
+        {
+            if (Counter is not null) Interlocked.Increment(ref Counter.Value);
+            return Math.Max(Math.Max(Math.Abs(p.X) - HalfWidth, Math.Abs(p.Y) - HalfWidth), Math.Max(14 - p.Z, p.Z - Top));
+        }
+        public ushort SampleMaterial(LatticeCoordinate p)
+        {
+            if (Counter is not null) Interlocked.Increment(ref Counter.Value);
+            return Material;
+        }
     }
     private sealed record ObserverRoot(WorldId World) : IWorldObserverState;
     private sealed class Clock : TimeProvider

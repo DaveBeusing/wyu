@@ -64,7 +64,9 @@ internal static class CookedStaticAsset
         uint rgba = ColorByte(color.X) | ColorByte(color.Y) << 8 | ColorByte(color.Z) << 16 | 0xff000000;
         var colors = new uint[asset.Mesh.Positions.Length];
         Array.Fill(colors, rgba);
-        return asset with { Mesh = RenderMesh.Create(asset.Mesh.Positions, asset.Mesh.Indices, colors) };
+        var tinted = RenderMesh.Create(asset.Mesh.Positions, asset.Mesh.Indices, colors);
+        WorldInspectionAssetCatalog.Copy(asset.Mesh, tinted);
+        return asset with { Mesh = tinted };
 
         Stream Open(string filename) =>
             typeof(CookedStaticAsset).Assembly.GetManifestResourceStream(Prefix + fixture + "." + filename)
@@ -176,6 +178,8 @@ internal static class CookedStaticAsset
             _ = Vector(material, "baseColor", 1);
             _ = Vector(material, "emissive", 1);
             _ = Bounded(material.GetProperty("normalStrength"), 16);
+            WorldInspectionAssetCatalog.Record(mesh, new(Convert.ToHexStringLower(SHA256.HashData(bytes)),
+                geometry.Entry.Hash, vertices, triangles, decodedAttributes is not null, loadedMaps.Count));
             return new CookedStaticMesh(mesh, decodedMaterial!.Descriptor, geometry.Entry.Hash)
                 .WithInputs(decodedAttributes, loadedMaps.ToArray());
 

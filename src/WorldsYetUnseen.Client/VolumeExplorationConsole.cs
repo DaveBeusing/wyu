@@ -24,7 +24,7 @@ internal sealed partial class VolumeExploration
 
     private WorldConsole CreateConsole(Func<PlanetVector> position, ConsoleFrameProfile profile, Func<string, bool> copyText,
         Func<string?> readPresetText, Func<string> inspectAim, Func<string> streamStatus, Func<string> streamWhy, ConsoleTelemetry telemetry,
-        ConsolePinnedPresets? pinnedStore, Func<PlanetVector> forward, Func<PlanetVector, string> inspectAt,
+        ConsolePinnedPresets? pinnedStore, Func<PlanetVector> forward, Func<PlanetVector, string> inspectAt, Func<string, string> exportInspection,
         Func<string, bool, string> setSpectate)
     {
         var presets = new Dictionary<string, PresentationPreset>(StringComparer.Ordinal);
@@ -86,9 +86,9 @@ internal sealed partial class VolumeExploration
             UsageDetails = $"{PresetUsage}\n{PresetNameUsage}",
             CompleteValue = CompletePresetValue,
         });
-        commands.Add(new("inspect", "inspect <command>", "Inspect local terrain", value => OutsideComparison(value, InspectPosition), "aim", "at")
+        commands.Add(new("inspect", "inspect <command>", "Inspect local terrain", value => OutsideComparison(value, InspectPosition), "aim", "at", "environment", "assets", "export")
         {
-            UsageDetails = "inspect · current location\ninspect aim · terrain hit\ninspect at <x> <y> <z>",
+            UsageDetails = "inspect · current location\ninspect aim · terrain ray\ninspect environment · altitude and fog\ninspect at <x> <y> <z>\ninspect assets\ninspect export <route>",
         });
         commands.Add(new("pos", "pos copy", "Copy world, seed and XYZ",
             value => value != "copy" ? "Usage: pos copy"
@@ -169,12 +169,16 @@ internal sealed partial class VolumeExploration
         string InspectPosition(string value)
         {
             if (value.Length == 0)
-                return Inspect(position());
+                return inspectAt(position());
+            if (value == "environment") return Inspect(position());
+            if (value == "assets") return WorldInspectionAssetCatalog.Describe(InspectionAssets);
+            if (value.StartsWith("export ", StringComparison.Ordinal))
+                return Measuring() ? "Finish measuring first." : exportInspection(value[7..]);
             if (value == "aim")
                 return IsSpectating ? "Exit spectate for avatar aim." : inspectAim();
             if (value.StartsWith("at ", StringComparison.Ordinal) && TryReadConsolePoint(value[3..], out var point))
                 return inspectAt(point);
-            return "inspect / inspect aim\ninspect at <x> <y> <z>";
+            return "inspect / inspect aim / inspect environment\ninspect assets / inspect at <x> <y> <z>\ninspect export <route>";
         }
 
         string TrackPresentation(string value, Func<string, string> execute)

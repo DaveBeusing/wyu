@@ -154,6 +154,8 @@ internal static class Program
                 return 1;
             }
         }
+        if (args is ["--world-inspector-proof"]) return WorldInspectionProof.Run();
+        if (args is ["--world-inspector-proof", var inspectorOutput]) return WorldInspectionProof.Run(inspectorOutput);
         if (args is ["--world-catalogue-proof"])
             return WorldCatalogueProof.Run();
 
