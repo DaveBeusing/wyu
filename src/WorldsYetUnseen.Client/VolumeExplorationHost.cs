@@ -54,6 +54,7 @@ internal static partial class GameHost
                 : "Worlds Yet Unseen Tree Material Preview (Unqualified)",
             _ when volumeAurora is not null => "Worlds Yet Unseen - Playable Aurora Preview (Unqualified)",
             _ when twilightPreview => "Worlds Yet Unseen Twilight Preview (Unqualified)",
+            _ when VolumeExploration.SpatialAudioPreviewRequested => "Worlds Yet Unseen — Spatial Audio Preview (Unqualified)",
             _ => scripted ? DesktopSmoke.WindowTitle : "Worlds Yet Unseen — New World",
         };
         var window = new WindowsHostModule(new WindowsHostOptions(title, 960, 540, 256),
@@ -214,6 +215,8 @@ internal static partial class GameHost
                     _ => null,
                 },
             };
+            exploration.AudioSettingsStore = settingsDirectory is null ? null : new AlphaSettingsStore(settingsDirectory);
+            exploration.StartAudioPreview(settings);
             exploration.ApplyAuroraStartupPresentation();
             var propsSmoke = scripted && (orbitDemo || Environment.GetEnvironmentVariable("WYU_WP16_SMOKE") == "1");
             if (planet is not null && (propsSmoke || !scripted && Environment.GetEnvironmentVariable("WYU_WP16") != "off"))
@@ -286,6 +289,7 @@ internal static partial class GameHost
         {
             stage.Cancel();
             await watchClose.ConfigureAwait(false);
+            try { exploration?.Dispose(); } catch (Exception audioFailure) { failure ??= audioFailure; }
             mouse?.Dispose();
             overlay?.Dispose();
             slot?.Dispose();

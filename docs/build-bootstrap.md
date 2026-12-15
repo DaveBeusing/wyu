@@ -2,11 +2,25 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
-Groundwork NuGet archive. WYU pins all eleven packages at
-`0.1.0-dev.49172614095.1` and retains exact package-content lockfile hashes.
+Groundwork NuGet archive. WYU pins all twelve packages at
+`0.1.0-dev.49524031146.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses original successful regular master push producer
+[49524031146, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49524031146),
+source `a2d9428f23e9f5272cb5c226b946d785e051ade7`. The complete
+[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49524031146.1-immutable-complete)
+is release 483094448. All fifteen assets passed draft and published byte round trips
+and independent code/security provenance review. Original manifest SHA-256:
+`3F61BF7DDEB54D51F821CD1EFE82F26F6BFDA72FED8D68DAE9D2F41BF69A2A85`;
+archive record `A17B7B3BA3CB8B8239006E6B4362E6F70B1643704AC375A7E6D638F2E632C709`;
+original artifact ZIP `48B36AE68C776BAEB1453F894171C617A63F02D307E7EAE940E52484E2142C42`.
+The twelve-module bundle adds bounded spatial audio and includes the current Cloud/Alpha
+engine APIs. Audio and certified walking stay explicit opt-ins. Callback latency,
+physical disconnect/listening, installed gameplay and production qualification remain open.
+Prior Walking/Aurora/Inspector evidence stays bound to its original package.
+
+The preceding charged-walking pin used original successful regular master push producer
 [49172614095, attempt1](https://github.com/DaveBeusing/Groundwork/actions/runs/49172614095),
 source `d6a9372b140aedd3b8ddf17b300d792146d95f0c`. Its complete
 [immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49172614095.1-immutable-complete)
