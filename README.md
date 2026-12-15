@@ -194,3 +194,15 @@ Follow the [shared Groundwork and WYU roadmap](https://github.com/DaveBeusing/Gr
 Target `master` through focused pull requests. Preserve save safety, game/engine boundaries and exact package provenance; update relevant documentation and verify affected builds and tests. See [development governance](AGENTS.md).
 
 Groundwork has its own [Apache-2.0 license](https://github.com/DaveBeusing/Groundwork/blob/master/LICENSE). That license does not establish a license for WYU game code or assets.
+
+### Isolated walking preview (unqualified)
+
+Launch a separate Far Horizon world catalogue with its own worlds and settings:
+
+```powershell
+dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --walking-preview "D:/WYU-Preview/Walking"
+```
+
+Choose New Far Horizon World or an existing world in that preview catalogue. Settings live under `<root>/settings`; saves live under `<root>/worlds/v2`. This explicit preview selects the existing certified horizontal collision policy. Ordinary launches keep their existing defaults. Optional `--preview-spatial-audio` enables the existing audio preview; audio is off by default. F3 opens the existing read-only Inspector and console.
+
+This launcher does not establish walking, post-flight Save/Continue, installed or performance qualification for the current package. Earlier walking evidence remains attached to its original build. It changes no physics budgets, save format or package pin.
