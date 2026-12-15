@@ -1,3 +1,4 @@
+using System.Numerics;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 namespace WorldsYetUnseen.Client;
@@ -11,6 +12,7 @@ internal static class GameplayAudioProof
         try
         {
             VerifyPublishedMaterial();
+            VerifyListenerStereo();
             using var audio = new GameplayAudioRuntime(openDevice: false);
             audio.SetLevels(1,1,1,false);
             var player=new PlanetWalkState(new(0,4096,0),new(1,0,0),default);
@@ -50,6 +52,39 @@ internal static class GameplayAudioProof
             return 0;
         }
         catch(Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void VerifyListenerStereo()
+    {
+        var player=new PlanetWalkState(new(0,4096,0),new(1,0,0),default);
+        var emitter=new PlanetVector(3,4096,0);
+        Span<float> facingRight=stackalloc float[512];
+        Span<float> facingLeft=stackalloc float[512];
+        // Independent, fresh owners prevent earlier ambience or one-shots from
+        // masking the channel swap. Only one positioned source plays in each.
+        using(var audio=new GameplayAudioRuntime(openDevice:false))
+        {
+            audio.ObserveListener(player,Vector3.UnitX);
+            audio.Footstep(GameplaySound.BasaltFootstep,emitter);
+            audio.RenderProof(facingRight);
+        }
+        using(var audio=new GameplayAudioRuntime(openDevice:false))
+        {
+            audio.ObserveListener(player,-Vector3.UnitX);
+            audio.Footstep(GameplaySound.BasaltFootstep,emitter);
+            audio.RenderProof(facingLeft);
+        }
+        double rightRight=Energy(facingRight,1),rightLeft=Energy(facingRight,0);
+        double leftRight=Energy(facingLeft,1),leftLeft=Energy(facingLeft,0);
+        Check(rightRight>0 && leftLeft>0 && rightRight>rightLeft*4 && leftLeft>leftRight*4,
+            "Opposite view-right vectors did not reverse positioned stereo dominance");
+        Check(Math.Abs(rightRight-leftLeft)<1e-12 && Math.Abs(rightLeft-leftRight)<1e-12,
+            "Opposite view-right vectors did not swap L/R energy");
+    }
+    private static double Energy(ReadOnlySpan<float> samples,int channel)
+    {
+        double result=0;
+        for(int i=channel;i<samples.Length;i+=2) result+=(double)samples[i]*samples[i];
+        return result;
     }
     private static void VerifyPublishedMaterial()
     {

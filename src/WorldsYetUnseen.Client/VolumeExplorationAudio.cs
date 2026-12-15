@@ -33,7 +33,8 @@ internal sealed partial class VolumeExploration : IDisposable
     {
         if (_audio is not { } audio) return;
         var after = result.State;
-        audio.ObserveListener(after);
+        var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
+        audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
         // Connected relief cannot infer underground enclosure from radius.
         audio.Ambience(cave is not null && !Connected ? (float)Math.Clamp((CavePlanet.Radius-Length(after.Position)-.5)/2,0,1) : 0);
         if (!audio.AdvanceStride(before.Position,after.Position,result.Grounded && result.Status==PlanetWalkStatus.Moved)) return;
@@ -50,7 +51,9 @@ internal sealed partial class VolumeExploration : IDisposable
     }
     private void ObserveCraftAudio(PlanetWalkState player,ModularCraftState craft,bool active)
     {
-        _audio?.ObserveListener(player); _audio?.Machine(craft.Body.Anchor,active);
+        var (direction, up) = WalkingView(player.Position, player.Heading);
+        _audio?.ObserveListener(player, Vector3.Cross(direction, up));
+        _audio?.Machine(craft.Body.Anchor,active);
     }
 }
 internal sealed class GameplayAudioRuntime : IDisposable
@@ -85,12 +88,12 @@ internal sealed class GameplayAudioRuntime : IDisposable
         admitted=mixer.TrySetBusGain(1,effects) && admitted;
         settingsDirty=!admitted;
     }
-    internal void ObserveListener(PlanetWalkState player)
+    internal void ObserveListener(PlanetWalkState player, Vector3? listenerRight = null)
     {
         RetrySuspension();
         if (silencePending || suspended && machine.Value!=0) return;
         listener=ToVector(player.Position);
-        var right=Vector3.Cross(ToVector(player.Heading),Vector3.Normalize(listener));
+        var right=listenerRight ?? Vector3.Cross(ToVector(player.Heading),Vector3.Normalize(listener));
         if(right.LengthSquared()<.000001f) right=Vector3.UnitX;
         mixer.TrySetListener(listener,right);
         if(suspended) { suspended=false; settingsDirty=true; }
