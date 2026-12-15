@@ -501,6 +501,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                             obstacles.Query, volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, out status);
             }
 
+            ReportWalkingBudget(status, terrain, state, begin, forward, right, angle, speed, x, z, divisor);
             var commit = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
             var prepared = draft is null ? null : terrain.TryPrepareMovement(draft, commit, []);
             var outcome = Finish(commit, prepared);
