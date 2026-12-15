@@ -52,8 +52,7 @@ internal sealed partial class VolumeExploration : IDisposable
     private void ObserveCraftAudio(PlanetWalkState player,ModularCraftState craft,bool active)
     {
         var (direction, up) = WalkingView(player.Position, player.Heading);
-        _audio?.ObserveListener(player, Vector3.Cross(direction, up));
-        _audio?.Machine(craft.Body.Anchor,active);
+        _audio?.ObserveCommittedCraft(player, craft, active, Vector3.Cross(direction, up));
     }
 }
 internal sealed class GameplayAudioRuntime : IDisposable
@@ -147,6 +146,17 @@ internal sealed class GameplayAudioRuntime : IDisposable
     {
         if (output is not null) throw new InvalidOperationException("Offline proof only.");
         while(mixer.TrySetMuted(false)) { }
+    }
+    internal void ObserveCommittedCraft(PlanetWalkState player, ModularCraftState craft, bool active,
+        Vector3? listenerRight = null)
+    {
+        ObserveListener(player, listenerRight);
+        Machine(craft.Body.Anchor, active);
+    }
+    internal Groundwork.Audio.AudioMixerStatistics StatisticsProof()
+    {
+        if (output is not null) throw new InvalidOperationException("Live audio has its own render consumer.");
+        return mixer.GetStatistics();
     }
     internal void RenderProof(Span<float> samples)
     {
