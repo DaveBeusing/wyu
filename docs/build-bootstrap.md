@@ -3,19 +3,20 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.49669384184.1` and retains exact package-content lockfile hashes.
+`0.1.0-dev.49675472821.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses original successful regular master push producer
-[49669384184, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49669384184),
-source `eb56cec6b5bdb6f26e2aaffb9903d6916eb4937e`. The complete
-[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49669384184.1-immutable-complete)
-is release 484025063. All fifteen assets passed draft and published byte round trips
+[49675472821, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49675472821),
+source `9c668bb6564a831f44e38007b9d920921f6f151e`. The complete
+[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49675472821.1-immutable-complete)
+is release 484068557. All fifteen assets passed draft and published byte round trips
 and independent code/security provenance review. Original manifest SHA-256:
-`12A5D0F110CC9698D204EFC5380B8B2874311C969124B56093C606DB48037EC4`;
-archive record `6616A074D1B822637A5791AD4FC3BC64EC156D3FA696374CBC881BD633BC9B28`;
-original artifact ZIP `CF22F0FC006807D9F21723D72B08AA9C1FAB473B16B7A2223833F629523544A7`.
-The twelve-module bundle adds query-end-clipped contact suggestions for the second captured refusal,
+`523659FC74F28B8AA40D2366D8A69182BF023BBD70FFE0CD5F7CAD715B82FC0B`;
+archive record `ED51FABF840607CC9B4BD98F5AE07D7F8ADF713FB0473E9EF3C4BB30A45D3C7E`;
+original artifact ZIP `6F055028F96C25BF95BAB2BDB7D8097FD1F56ACB0C1B3F10FEF870582E5EF91A`.
+The twelve-module bundle adds default-off foreground optical/fog APIs and prepared height metadata,
+retaining query-end-clipped contact suggestions for the second captured refusal,
 retaining the first grazing-contact recovery, committed edit-base reuse,
 and compatible opt-in visual APIs. It retains queue-independent audio suspension and the
 renderer frame-slot wait fix. Audio and certified walking stay explicit opt-ins. Callback latency,
