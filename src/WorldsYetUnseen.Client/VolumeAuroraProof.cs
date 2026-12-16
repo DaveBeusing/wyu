@@ -14,6 +14,7 @@ internal static class VolumeAuroraProof
         try
         {
             VolumeCloudProof.Run();
+            VolumeGroundFogProof.Run();
             VolumeTreeMaterialProof.VerifyOptions();
             LocalEditReusePreviewProof.VerifyOptions();
             GameHost.VerifyLocalEditReusePreview();
