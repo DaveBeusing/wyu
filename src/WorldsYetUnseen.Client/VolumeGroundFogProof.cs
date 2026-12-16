@@ -13,6 +13,9 @@ internal static class VolumeGroundFogProof
         Require(combined.PreviewGroundFog && combined.PreviewClouds && combined.PreviewTreeCutouts && combined.PreviewPropMips,
             "Combined optical/material options were lost.");
         Require(combined.WalkingPolicy == VolumeWalkingPolicy.None, "Fog changed walking policy.");
+        var reuseFog = VolumeAuroraOptions.Parse(["--free-test-world", "--preview-local-edit-reuse", "--preview-ground-fog"]);
+        Require(reuseFog.PreviewLocalEditReuse && reuseFog.PreviewGroundFog && reuseFog.FreeTestWorld,
+            "Fog and local-edit reuse options must survive their shared named-argument integration.");
         foreach (var args in new[] { new[] { "--preview-ground-fog", "--preview-ground-fog" }, new[] { "--preview-ground-fog", "1" } })
         {
             bool rejected = false;

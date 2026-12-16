@@ -76,7 +76,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     }
 
     private static ArgumentException Usage() => new(
-        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only]] [--preview-tree-cutouts [--preview-prop-mips] [--preview-bark-brown]] [--preview-local-edit-reuse (requires --free-test-world)]");
+        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only]] [--preview-tree-cutouts [--preview-prop-mips] [--preview-bark-brown]] [--preview-local-edit-reuse (requires --free-test-world)] [--preview-ground-fog]");
 }
 
 internal static partial class VolumeAuroraProfile
