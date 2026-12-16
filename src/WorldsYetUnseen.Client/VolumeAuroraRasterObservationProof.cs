@@ -57,7 +57,7 @@ internal static class VolumeAuroraRasterObservationProof
     {
         var fields = text.Split(' ').Select(value => value.Split('=', 2))
             .ToDictionary(value => value[0], value => value[1], StringComparer.Ordinal);
-        Require(expected.Count == 136 && fields.Count == expected.Count &&
+        Require(expected.Count == 138 && fields.Count == expected.Count &&
             fields.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(expected.Keys),
             "Raster diagnostics omitted, duplicated or invented scalar fields.");
         foreach (var pair in expected)
@@ -123,7 +123,7 @@ internal static class VolumeAuroraRasterObservationProof
         var finalMaximum = new PropPoint(Math.BitIncrement(128d), 64.5, .25);
         var actualMinimum = new PropPoint(-.01, Math.BitDecrement(.125), -double.Epsilon);
         var actualMaximum = new PropPoint(.01, Math.BitIncrement(.125), double.Epsilon);
-        var firstCounts = new D3D12VolumeOpticalRasterCounts(1, 2, 3, 4, 5, 6, 7, 548);
+        var firstCounts = new D3D12VolumeOpticalRasterCounts(1, 2, 3, 4, 5, 6, 7, 543) { AcceptedGlobalSphereMiss = 5 };
         var finalCounts = new D3D12VolumeOpticalRasterCounts(11, 12, 13, 14, 15, 511, 0, 0);
         var firstNearError = Math.BitIncrement(.0001);
         var firstFarError = Math.BitIncrement(.0002);
@@ -156,8 +156,8 @@ internal static class VolumeAuroraRasterObservationProof
             ["rasterEyeRadiusUpperBound"] = Math.BitIncrement(4129d),
             ["rasterNearClearanceRadiusMeters"] = Math.BitIncrement(.375),
         };
-        Counts("rasterFirst", [1, 2, 3, 4, 5, 6, 7, 548]);
-        Counts("rasterFinal", [11, 12, 13, 14, 15, 511, 0, 0]);
+        Counts("rasterFirst", [1, 2, 3, 4, 5, 6, 7, 543, 5]);
+        Counts("rasterFinal", [11, 12, 13, 14, 15, 511, 0, 0, 0]);
         MatrixFields("rasterView", viewValues); MatrixFields("rasterProjection", projectionValues);
         MatrixFields("rasterClipUniform", clipValues);
         Point("rasterFirstVertexMinimum", firstMinimum); Point("rasterFirstVertexMaximum", firstMaximum);
@@ -180,7 +180,7 @@ internal static class VolumeAuroraRasterObservationProof
         void Counts(string prefix, int[] values)
         {
             string[] names = ["EmptyPixelTile", "DirectionRejected", "RemainingNonfinite", "BoundRejected",
-                "FinePrefixRejected", "FarPrefixRejected", "AcceptedOutsideSupport", "AcceptedCoveredPrefix"];
+                "FinePrefixRejected", "FarPrefixRejected", "AcceptedOutsideSupport", "AcceptedCoveredPrefix", "AcceptedGlobalSphereMiss"];
             for (var index = 0; index < names.Length; index++) expected.Add(prefix + names[index], values[index]);
         }
         void MatrixFields(string prefix, float[] values)

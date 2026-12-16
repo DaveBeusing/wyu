@@ -133,8 +133,8 @@ remain. This is diagnostic evidence, not a collision or admission/publication re
 no HUD or optical guard is changed.
 
 When the actual engine reports an available NoCertifiedRasterTiles observation,
-the same sampled line also contains rasterDetails=available and 136 explicit
-raster scalar fields. These preserve both eight-counter terminal partitions,
+the same sampled line also contains rasterDetails=available and 138 explicit
+raster scalar fields. These preserve both nine-counter terminal partitions, including global-sphere-miss acceptance,
 accepted totals, terrain/prop/final envelopes, first and final vertex/clip operands,
 view/projection/clip-uniform matrices, scene origin, dimensions and normalization,
 rays and screen mapping, effective-eye enclosure, support plane and near/far
