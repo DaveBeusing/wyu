@@ -738,7 +738,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             ? await StartR09PressureAsync(token).ConfigureAwait(false) : null;
         var pressure = returnTerrain?.Pressure ?? ownedPressure;
         var generated = returnTerrain?.Generated ?? (pressure is null
-            ? ExecuteTerrainAsync(work, token, reusePublishedRebase: reusePublishedRebase)
+            ? ExecuteTerrainAsync(work, token, reusePublishedRebase: reusePublishedRebase,
+                reuseCommittedEditBase: edit is not null && volumeAurora?.PreviewLocalEditReuse == true)
             : pressure.RunProtectedAsync(work, timing!, terrain, selection, revision, token, earlyPrebuild, independentCopy));
         if (rendererReady is not null)
         {
@@ -895,11 +896,14 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             : $"The planet could not load terrain ({result}). Close the game and try again.");
 
     private static Task<bool> ExecuteTerrainAsync(VolumeStreamingWork work, CancellationToken token,
-        string phase = "terrain-build", bool reusePublishedRebase = false) =>
+        string phase = "terrain-build", bool reusePublishedRebase = false, bool reuseCommittedEditBase = false) =>
         Task.Run(() =>
         {
+            if (reusePublishedRebase && reuseCommittedEditBase)
+                throw new InvalidOperationException("A terrain job cannot combine rebase and committed edit-base reuse.");
             var started = BiomeMeasurements.Start();
-            var result = reusePublishedRebase ? work.ExecuteReusingPublishedAtRebase(token) : work.Execute(token);
+            var result = reuseCommittedEditBase ? work.ExecuteReusingCommittedEditBase(token) :
+                reusePublishedRebase ? work.ExecuteReusingPublishedAtRebase(token) : work.Execute(token);
             BiomeMeasurements.Write(phase, started);
             return result;
         }, token);

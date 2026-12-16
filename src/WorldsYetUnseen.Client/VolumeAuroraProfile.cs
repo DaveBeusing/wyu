@@ -11,14 +11,14 @@ namespace WorldsYetUnseen.Client;
 internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? ContinueSlot = null,
     bool PreviewNight = false, bool SkyView = false, bool FreeTestWorld = false,
     bool PreviewCertifiedWalking = false, bool PreviewClouds = false, bool PreviewCloudShapeOnly = false, bool PreviewTreeCutouts = false,
-    bool PreviewPropMips = false, bool PreviewBarkBrown = false, bool PreviewGroundFog = false)
+    bool PreviewPropMips = false, bool PreviewBarkBrown = false, bool PreviewLocalEditReuse = false, bool PreviewGroundFog = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
         float? activity = null;
         Guid? slot = null;
         bool night = false, skyView = false, freeTestWorld = false, certifiedWalking = false, clouds = false, shapeOnly = false, treeCutouts = false;
-        bool propMips = false, barkBrown = false, groundFog = false;
+        bool propMips = false, barkBrown = false, groundFog = false, localEditReuse = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < args.Length; index++)
         {
@@ -27,6 +27,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
             switch (option)
             {
                 case "--preview-ground-fog": groundFog = true; break;
+                case "--preview-local-edit-reuse": localEditReuse = true; break;
                 case "--preview-bark-brown": barkBrown = true; break;
                 case "--preview-prop-mips": propMips = true; break;
                 case "--preview-tree-cutouts": treeCutouts = true; break;
@@ -52,9 +53,11 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
                 default: throw Usage();
             }
         }
-        if (shapeOnly && !clouds || (propMips || barkBrown) && !treeCutouts) throw Usage();
-        return new(activity, slot, night, skyView, freeTestWorld, certifiedWalking, clouds, shapeOnly, treeCutouts,
-            PreviewPropMips: propMips, PreviewBarkBrown: barkBrown, PreviewGroundFog: groundFog);
+        if (shapeOnly && !clouds || (propMips || barkBrown) && !treeCutouts || localEditReuse && !freeTestWorld) throw Usage();
+        return new(PreviewActivity: activity, ContinueSlot: slot, PreviewNight: night, SkyView: skyView,
+            FreeTestWorld: freeTestWorld, PreviewCertifiedWalking: certifiedWalking, PreviewClouds: clouds,
+            PreviewCloudShapeOnly: shapeOnly, PreviewTreeCutouts: treeCutouts, PreviewPropMips: propMips, PreviewBarkBrown: barkBrown,
+            PreviewLocalEditReuse: localEditReuse, PreviewGroundFog: groundFog);
     }
 
     internal VolumeWalkingPolicy WalkingPolicy => PreviewCertifiedWalking
@@ -64,6 +67,8 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
 
     internal void RequireHostMode(bool freeTestWorld)
     {
+        if (PreviewLocalEditReuse && !FreeTestWorld)
+            throw new InvalidOperationException("Local edit reuse requires the explicit --free-test-world option.");
         if ((PreviewPropMips || PreviewBarkBrown) && !PreviewTreeCutouts)
             throw new InvalidOperationException("Filtered tree materials require --preview-tree-cutouts.");
         if (freeTestWorld != FreeTestWorld)
@@ -71,7 +76,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     }
 
     private static ArgumentException Usage() => new(
-        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only]] [--preview-tree-cutouts [--preview-prop-mips] [--preview-bark-brown]] [--preview-ground-fog]");
+        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only]] [--preview-tree-cutouts [--preview-prop-mips] [--preview-bark-brown]] [--preview-local-edit-reuse (requires --free-test-world)]");
 }
 
 internal static partial class VolumeAuroraProfile

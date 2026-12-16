@@ -16,6 +16,8 @@ internal static class VolumeAuroraProof
             VolumeCloudProof.Run();
             VolumeGroundFogProof.Run();
             VolumeTreeMaterialProof.VerifyOptions();
+            LocalEditReusePreviewProof.VerifyOptions();
+            GameHost.VerifyLocalEditReusePreview();
             var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), 42);
             var eye = new PlanetVector(16, 4100, 16);
             var options = VolumeAuroraOptions.Parse([]);
