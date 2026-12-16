@@ -78,6 +78,7 @@ internal static partial class VolumeAuroraProfile
         RasterField(text, prefix + "FarPrefixRejected", counts.FarPrefixRejected);
         RasterField(text, prefix + "AcceptedOutsideSupport", counts.AcceptedOutsideSupport);
         RasterField(text, prefix + "AcceptedCoveredPrefix", counts.AcceptedCoveredPrefix);
+        RasterField(text, prefix + "AcceptedGlobalSphereMiss", counts.AcceptedGlobalSphereMiss);
     }
 
     private static void RasterMatrix(StringBuilder text, string prefix, Matrix4x4 matrix)
