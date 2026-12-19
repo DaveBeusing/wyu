@@ -37,6 +37,14 @@ this option, walking retains the existing policy. Other Aurora options never
 select it. Cave walking, climbing, landing and validation retain their existing
 paths. The option is startup-only and is not stored in a save.
 
+`--preview-exact-walking` instead selects the engine's opt-in `ExactSlide` policy
+(Groundwork #329): one exact time-of-impact pass per walking stage and up to four
+collide-and-slide passes, within the unchanged 2M/64 query limits. A blocked step
+slides along the contact instead of stopping. It cannot be combined with
+`--preview-certified-walking`. The isolated `--walking-preview <root>` launcher
+now uses this policy. Both are unqualified opt-in previews; the ordinary default
+policy is unchanged.
+
 This preview pins engine `a2d9428f23e9f5272cb5c226b946d785e051ade7` / package
 `0.1.0-dev.49524031146.1` from the validated original regular master producer
 49524031146. Published immutable prerelease483094448 uses tag

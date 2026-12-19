@@ -107,6 +107,7 @@ internal sealed partial class VolumeExploration
                 $"Captured walking query refused: {status}.");
             Require(draft!.Result.Status == PlanetWalkStatus.Held && SamePosition(draft.Result.State.Position, state.Position),
                 "Certified blocker did not preserve the exact captured position.");
+            _ = VerifyExactSlideMatrix(terrain, state, forward, right, "captured walking");
             var after = world.Publication.Committed.Read();
             Require(ReferenceEquals(before.Root, after.Root) && before.Stamp == after.Stamp &&
                 after.Root is VolumeWorldRoot { Player: { } actor } && SameState(actor, state),
