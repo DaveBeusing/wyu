@@ -16,7 +16,7 @@ internal sealed partial class VolumeExploration
         bool track = WalkingBudgetLifecycleEnabled;
         if (track) walkingBudgetLifecycle.Observe(status);
         if (!WalkingBudgetReceipt.TryClaim(ref walkingBudgetReceiptAttempted,
-            volumeAurora?.PreviewCertifiedWalking == true, status)) return new(0, 0);
+            volumeAurora?.PreviewWalkingPolicy == true, status)) return new(0, 0);
         WalkingBudgetCaptureResult result;
         try
         {

@@ -75,6 +75,14 @@ internal static class VolumeAuroraProof
             Require(walking.PreviewCertifiedWalking && walking.WalkingPolicy == VolumeWalkingPolicy.CertifiedHorizontalBlock &&
                 (walking with { PreviewCertifiedWalking = false }) == options,
                 "Walking preview must require its own explicit option without changing other defaults.");
+            var exactWalking = VolumeAuroraOptions.Parse(["--preview-exact-walking"]);
+            Require(exactWalking.PreviewExactWalking && exactWalking.PreviewWalkingPolicy &&
+                exactWalking.WalkingPolicy == VolumeWalkingPolicy.ExactSlide &&
+                (exactWalking with { PreviewExactWalking = false }) == options && !options.PreviewWalkingPolicy,
+                "ExactSlide walking must require its own explicit option without changing other defaults.");
+            Require(VolumeAuroraProfile.Apply(sky, 42, tick, fraction, exactWalking) == applied &&
+                exactWalking.SelectSaveRoot("ordinary", "test") == options.SelectSaveRoot("ordinary", "test"),
+                "ExactSlide walking changed save namespace or visual/saved-clock inputs.");
             var walkingCombined = VolumeAuroraOptions.Parse(["--preview-certified-walking", "--free-test-world", "--continue", slotId,
                 "--preview-night", "--sky-view", "--preview-activity", "0.8"]);
             Require(walkingCombined == VolumeAuroraOptions.Parse(["--preview-activity", "0.8", "--sky-view", "--continue", slotId,
@@ -124,6 +132,9 @@ internal static class VolumeAuroraProof
                 new[] { "--free-test-world", "1" }, new[] { "--preview-activity", "0.5", "--preview-activity", "0.8" },
                 new[] { "--preview-certified-walking", "--preview-certified-walking" },
                 new[] { "--preview-certified-walking", "1" }, new[] { "--preview-certified-walking=1" },
+                new[] { "--preview-exact-walking", "--preview-exact-walking" },
+                new[] { "--preview-certified-walking", "--preview-exact-walking" },
+                new[] { "--preview-exact-walking", "--preview-certified-walking" },
                 new[] { "--preview-night", "1" }, new[] { "--unknown" } })
             {
                 bool rejected = false;
