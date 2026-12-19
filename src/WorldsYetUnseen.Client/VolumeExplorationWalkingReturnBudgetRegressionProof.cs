@@ -128,6 +128,7 @@ internal sealed partial class VolumeExploration
             Require(draft!.Result.Status == PlanetWalkStatus.Held && draft.Result.Grounded &&
                 SamePosition(draft.Result.State.Position, state.Position) && SamePosition(draft.Result.State.Velocity, default),
                 "Captured return blocker did not preserve the grounded position with zero velocity.");
+            _ = VerifyExactSlideMatrix(terrain, state, forward, right, "captured return");
             var after = world.Publication.Committed.Read();
             Require(ReferenceEquals(before.Root, after.Root) && before.Stamp == after.Stamp &&
                 after.Root is VolumeWorldRoot { Player: { } actor } && SameState(actor, state),

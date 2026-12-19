@@ -3,10 +3,24 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.49685314805.1` and retains exact package-content lockfile hashes.
+`0.1.0-dev.50472941646.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses original successful regular master push producer
+[50472941646, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50472941646),
+source `0292676324901ec6bb570ad2165aea4021908fbd`. The complete
+[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50472941646.1-immutable-complete)
+holds all fifteen original assets. Original manifest SHA-256:
+`C516F5AB7E0322CEA5011BCCF29CC179621ABABED5DB0A5BF7487F136C6AB063`;
+archive record `B82A9CA61E4975AF285C4AE273DC39A841A229BDCC2F455962A8DF8E4087D658`;
+original artifact ZIP `251BAD9F6330E1522BC174015D8F1D958A6748BB7602664A785B5CD42E9B0F7D`.
+This bundle adds the opt-in `ExactSlide` walking policy (Groundwork #329) and the
+local/sub-block density proofs before sampling (Groundwork #211, #338). WYU selects
+`ExactSlide` only through `--preview-exact-walking` and the isolated `--walking-preview`
+launcher; the ordinary default stays None. Native, installed, gameplay, performance and
+production qualification remain open.
+
+The preceding grazing-sky pin used original successful regular master push producer
 [49685314805, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/49685314805),
 source `f26e7dc2b43b9d772eda78a637278ef37c464a49`. The complete
 [immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.49685314805.1-immutable-complete)

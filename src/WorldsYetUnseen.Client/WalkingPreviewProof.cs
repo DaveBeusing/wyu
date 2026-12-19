@@ -14,9 +14,9 @@ internal static class WalkingPreviewProof
             Require(options.Root == Path.GetFullPath(root) &&
                 options.SettingsDirectory == Path.Combine(options.Root, "settings") &&
                 options.SaveRoot == Path.Combine(options.Root, "worlds", "v2"), "Isolated namespace mapping changed.");
-            Require(options.Aurora.FreeTestWorld && options.Aurora.PreviewCertifiedWalking &&
-                options.Aurora.WalkingPolicy == Groundwork.Voxels.VolumeWalkingPolicy.CertifiedHorizontalBlock,
-                "Walking preview did not select the existing certified policy.");
+            Require(options.Aurora.FreeTestWorld && options.Aurora.PreviewExactWalking && !options.Aurora.PreviewCertifiedWalking &&
+                options.Aurora.WalkingPolicy == Groundwork.Voxels.VolumeWalkingPolicy.ExactSlide,
+                "Walking preview did not select the opt-in ExactSlide policy.");
             Require(new VolumeAuroraOptions().WalkingPolicy == Groundwork.Voxels.VolumeWalkingPolicy.None,
                 "Ordinary Aurora walking default changed.");
             options.RequireHostMode(options.Aurora, options.SettingsDirectory, options.SaveRoot, true, false);

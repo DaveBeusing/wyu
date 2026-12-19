@@ -7,7 +7,7 @@ internal sealed class WalkingPreviewOptions
     internal string Root { get; }
     internal string SettingsDirectory => Path.Combine(Root, "settings");
     internal string SaveRoot => Path.Combine(Root, "worlds", "v2");
-    internal VolumeAuroraOptions Aurora { get; } = new(FreeTestWorld: true, PreviewCertifiedWalking: true);
+    internal VolumeAuroraOptions Aurora { get; } = new(FreeTestWorld: true, PreviewExactWalking: true);
     internal const string Title = "Worlds Yet Unseen — Walking Preview (Unqualified)";
 
     internal static WalkingPreviewOptions Parse(string[] args)
@@ -29,7 +29,7 @@ internal sealed class WalkingPreviewOptions
         if (aurora != Aurora || !freeTestWorld || incompatibleMode ||
             !string.Equals(settingsDirectory, SettingsDirectory, StringComparison.Ordinal) ||
             !string.Equals(saveRoot, SaveRoot, StringComparison.Ordinal))
-            throw new InvalidOperationException("Walking preview requires its isolated settings/world roots and only the certified Reference world selector.");
+            throw new InvalidOperationException("Walking preview requires its isolated settings/world roots and only the exact-slide Reference world selector.");
     }
 
     private static ArgumentException Usage() => new("Usage: --walking-preview <absolute-preview-root> [--preview-spatial-audio]; do not combine preview modes.");
