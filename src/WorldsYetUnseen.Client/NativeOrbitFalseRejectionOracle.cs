@@ -107,6 +107,41 @@ internal static class NativeOrbitFalseRejectionOracle
 
     // Alternative proofs never relabel the actual native rejection. In particular a
     // failed core alternative is not evidence that the original frustum rejection failed.
+    // Normal-cone rejection (Groundwork #212): with an admitted closed outward opaque shell and the eye outside it,
+    // a triangle whose winding normal faces away from the eye lies behind a front-facing part of the shell.
+    // Every source triangle must face away by more than the tolerance; degenerate triangles cover no pixels.
+    internal static NativeOrbitOracleResult CheckBackFacing(RenderMeshInstance mesh, Vector3 actualEye)
+    {
+        if (!Valid(mesh) || !Finite(actualEye))
+            return Result(NativeOrbitOracleVerdict.Unknown, "MissingOrInvalidEye", 0);
+        var eye = Point.From(actualEye);
+        var indices = mesh.Mesh.Indices;
+        var positions = mesh.Mesh.Positions;
+        var uncertain = false;
+        var checkedTriangles = 0;
+        for (var index = 0; index < indices.Length; index += 3)
+        {
+            checkedTriangles++;
+            var a = Point.From(positions[(int)indices[index]] + mesh.Translation);
+            var b = Point.From(positions[(int)indices[index + 1]] + mesh.Translation);
+            var c = Point.From(positions[(int)indices[index + 2]] + mesh.Translation);
+            if (!a.IsFinite || !b.IsFinite || !c.IsFinite)
+                return Result(NativeOrbitOracleVerdict.Unknown, "InvalidTranslatedPosition", checkedTriangles);
+            var normal = Point.Cross(b - a, c - a);
+            var normalLength = Math.Sqrt(normal.LengthSquared);
+            if (normalLength == 0) continue;
+            // The plane distance is the same for all three vertices in exact arithmetic; take the most front-facing one.
+            var facing = Math.Max(Point.Dot(normal, eye - a), Math.Max(Point.Dot(normal, eye - b), Point.Dot(normal, eye - c)));
+            var reach = Math.Max(Math.Sqrt((eye - a).LengthSquared), Math.Max(Math.Sqrt((eye - b).LengthSquared), Math.Sqrt((eye - c).LengthSquared)));
+            var tolerance = RelativeTolerance * normalLength * Math.Max(1, reach);
+            if (facing > tolerance)
+                return Result(NativeOrbitOracleVerdict.NotConservativelyRejected, "TriangleFacesEye", checkedTriangles);
+            uncertain |= facing >= -tolerance;
+        }
+        return uncertain ? Result(NativeOrbitOracleVerdict.Unknown, "TriangleNearlyEdgeOn", checkedTriangles) :
+            Result(NativeOrbitOracleVerdict.Safe, "AllTrianglesBackFacing", checkedTriangles);
+    }
+
     internal static NativeOrbitOracleResult ResolveFrustumUnknown(RenderMeshInstance mesh,
         in Matrix4x4 capturedMatrix, NativeOrbitOracleResult original, bool currentCoreAuthority,
         Vector3 actualEye, double actualCoreRadius, double actualNearRay,

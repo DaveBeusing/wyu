@@ -58,6 +58,17 @@ internal static class NativeOrbitOracleProbe
             NativeOrbitOracleVerdict.NotConservativelyRejected, "triangle rays miss core");
         Check(Horizon(Back(), eye, 0) == NativeOrbitOracleVerdict.Unknown, "destroyed core has no authority");
         Check(Horizon(Back(), eye, -1) == NativeOrbitOracleVerdict.Unknown, "negative radius has no authority");
+        // Normal-cone back-facing rejection (Groundwork #212).
+        Check(BackFacing(Triangle(new(-.2f, -.2f, 5), new(.2f, -.2f, 5), new(0, .2f, 5)), eye) ==
+            NativeOrbitOracleVerdict.NotConservativelyRejected, "triangle facing the eye cannot be back-face rejected");
+        Check(BackFacing(Triangle(new(-.2f, -.2f, 5), new(0, .2f, 5), new(.2f, -.2f, 5)), eye) ==
+            NativeOrbitOracleVerdict.Safe, "reversed winding faces away from the eye");
+        Check(BackFacing(Triangle(new(0, -.2f, 4), new(0, .2f, 4), new(0, 0, 6)), eye) ==
+            NativeOrbitOracleVerdict.Unknown, "edge-on triangle is not zero-error evidence");
+        Check(BackFacing(Triangle(new(0, 0, 5), new(.1f, 0, 5), new(.2f, 0, 5)), eye) ==
+            NativeOrbitOracleVerdict.Safe, "degenerate triangle covers no pixels");
+        Check(BackFacing(Triangle(new(-.2f, -.2f, 5), new(0, .2f, 5), new(.2f, -.2f, 5)), new(float.NaN, 0, 10)) ==
+            NativeOrbitOracleVerdict.Unknown, "nonfinite eye");
         Check(Horizon(Back(), eye, double.NaN) == NativeOrbitOracleVerdict.Unknown, "NaN radius has no authority");
         Check(Horizon(Back(), eye, .01) == NativeOrbitOracleVerdict.NotConservativelyRejected,
             "cave or removal shrink invalidates former occlusion");
@@ -186,6 +197,8 @@ internal static class NativeOrbitOracleProbe
         }
     }
 
+    private static NativeOrbitOracleVerdict BackFacing(RenderMeshInstance mesh, Vector3 eye) =>
+        NativeOrbitFalseRejectionOracle.CheckBackFacing(mesh, eye).Verdict;
     private static RenderMeshInstance Back() => Triangle(new(-.2f, -.2f, -5), new(.2f, -.2f, -5), new(0, .2f, -5));
     private static RenderMeshInstance Triangle(Vector3 a, Vector3 b, Vector3 c) =>
         new(RenderMesh.Create([a, b, c], [0, 1, 2]), Vector3.Zero);

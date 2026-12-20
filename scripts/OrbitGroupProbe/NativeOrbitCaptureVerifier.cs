@@ -229,7 +229,7 @@ internal static partial class NativeOrbitCaptureVerifier
         var width = Integer(native, "Width"); var height = Integer(native, "Height");
         Require(width is > 0 and <= 65536 && height is > 0 and <= 65536, "Invalid actual target dimensions.");
         var masks = new[] { Mask(native, "FrustumRejected"), Mask(native, "HorizonRejected"), Mask(native, "DamageRejected"),
-            Mask(native, "TerrainSubmitted"), Mask(native, "Unknown") };
+            Mask(native, "TerrainSubmitted"), Mask(native, "Unknown"), OptionalMask(native, "BackFacingRejected") };
         foreach (var mask in masks)
             for (var index = groupCount; index < 128; index++) Require(!mask.Contains(index), "Mask addresses absent geometry.");
         Require(Integer(native, "MarkerIndex") is >= -1 && Integer(native, "MarkerIndex") < groupCount, "Invalid marker index.");
@@ -270,10 +270,10 @@ internal static partial class NativeOrbitCaptureVerifier
         ulong triangles = 0; var submittedGroups = 0;
         for (var group = 0; group < frame.Context.Meshes.Length; group++)
         {
-            var decisions = frame.Masks.Take(4).Count(value => value.Contains(group));
+            var decisions = frame.Masks.Take(4).Count(value => value.Contains(group)) + (frame.Masks[5].Contains(group) ? 1 : 0);
             if (decisions != 1 || frame.Masks[4].Contains(group))
                 return new(frame, false, mismatch, "Missing or contradictory native group decisions");
-            if (frame.Masks[0].Contains(group) || frame.Masks[1].Contains(group))
+            if (frame.Masks[0].Contains(group) || frame.Masks[1].Contains(group) || frame.Masks[5].Contains(group))
             {
                 var work = frame.Context.Meshes[group].Mesh.Indices.Length / 3;
                 if (work > remainingTriangles) return new(frame, false, mismatch, "Oracle work budget exhausted");
@@ -292,6 +292,10 @@ internal static partial class NativeOrbitCaptureVerifier
             else if (frame.Masks[1].Contains(group))
                 result = authority && group != Integer(n, "MarkerIndex") && Boolean(n, "HorizonAdmitted") && Boolean(n, "HorizonEvaluated")
                     ? NativeOrbitFalseRejectionOracle.CheckHorizon(frame.Context.Meshes[group], eye, radius, nearRay)
+                    : new(NativeOrbitOracleVerdict.Unknown, "Missing current core authority or rejected marker", 0);
+            else if (frame.Masks[5].Contains(group))
+                result = authority && group != Integer(n, "MarkerIndex") && Boolean(n, "HorizonAdmitted") && Boolean(n, "HorizonEvaluated")
+                    ? NativeOrbitFalseRejectionOracle.CheckBackFacing(frame.Context.Meshes[group], eye)
                     : new(NativeOrbitOracleVerdict.Unknown, "Missing current core authority or rejected marker", 0);
             else
             {
@@ -421,6 +425,9 @@ internal static partial class NativeOrbitCaptureVerifier
         return new(items[0],items[1],items[2],items[3],items[4],items[5],items[6],items[7],items[8],items[9],items[10],items[11],items[12],items[13],items[14],items[15]);
     }
     private static GroupMask Mask(JsonElement value, string name) { var mask = Property(value, name); return new(Unsigned(mask, "Low"), Unsigned(mask, "High")); }
+    // Records from engines before normal-cone rejection (Groundwork #212) carry no back-facing mask.
+    private static GroupMask OptionalMask(JsonElement value, string name) =>
+        value.TryGetProperty(name, out var mask) && mask.ValueKind != JsonValueKind.Null ? new(Unsigned(mask, "Low"), Unsigned(mask, "High")) : default;
     private static bool AvailableDuration(JsonElement value, string name)
     {
         if (!value.TryGetProperty(name, out var item) || item.ValueKind == JsonValueKind.Null) return false;

@@ -82,6 +82,8 @@ internal sealed partial class VolumeExploration
         var revision = _published.TerrainRevision;
         renderHost.SetOrbitalCaptureScripted(scripted);
         var globeMode = ProceduralGlobe.ReadMode();
+        if (ProceduralGlobe.NormalConeRequested && globeMode != ProceduralGlobe.MeshMode.Horizon)
+            throw new InvalidOperationException("WYU_ORBIT_NORMAL_CONE requires WYU_ORBIT_MESHES=horizon.");
         var heldFrames = scripted ? OrbitRouteMeasurements.ReadHeldFrames() : 0;
         var route = scripted && heldFrames == 0 && OrbitRouteMeasurements.Enabled
             ? new OrbitRouteMeasurements(terrain.WorldIdentity, revision, globeMode) : null;

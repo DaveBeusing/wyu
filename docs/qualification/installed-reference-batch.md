@@ -1,0 +1,64 @@
+# Installed reference batch
+
+`scripts/Measure-InstalledReferenceBatch.ps1` runs the installed comparisons for
+[Groundwork #211](https://github.com/DaveBeusing/Groundwork/issues/211) and
+[Groundwork #212](https://github.com/DaveBeusing/Groundwork/issues/212) in one
+unattended pass on the Windows reference workstation. It only orchestrates the
+existing runners; their checks, limits and gates are unchanged. The result is
+diagnostic evidence for the pinned package, not installed qualification.
+
+| Step | Issue | Runner | Arms |
+| --- | --- | --- | --- |
+| R09 | #211 | `Measure-WyuR09.ps1` on the R09 installer | `FullSignScan` versus `ConservativeProof` in the same installed binary, `R09Pairs` alternating pairs (default 3), 5 measured flights per cohort, Normal and Retry, upload-latency trace, `AtHandoff` recovery |
+| Orbit | #212 | `Capture-NativeOrbitSmoke.ps1` on the Orbit reference installer | Two A/B/A/C captures at the native target: Horizon only, then Horizon with `-NormalCone` (C arm only); vertex material, route trace |
+
+The WP16 installed prop route (#114) needs its own diagnostic-roots configuration
+and is not part of this batch.
+
+## Prerequisites
+
+- WYU at the pin of Groundwork `0.1.0-dev.50609350325.1` (master `25f93b5`), whose
+  immutable archive contains the normal-cone engine path (Groundwork PR 389).
+- .NET SDK 10.0.403, reviewed Inno Setup 6.7.3, PowerShell 7, NVIDIA adapter,
+  interactive non-elevated desktop, no other measurement running.
+
+## Build and install (about 15 minutes)
+
+Download all release assets of the archive into one directory (`$packages`) and
+build both installers with the verified consumer from a clean checkout:
+
+```powershell
+$engine = @{ ArtifactDirectory = $packages; ExpectedManifestSha256 = '<manifest sha256>'
+  ExpectedSourceCommit = '25f93b594fd95331d38c835a6e975836ef2c82f7'; ExpectedVersion = '0.1.0-dev.50609350325.1' }
+./scripts/Test-VerifiedGroundworkConsumer.ps1 @engine -InstallerCompiler $iscc -InstallerOutputDirectory D:\wyu-r09 -R09MeasurementInstaller
+./scripts/Test-VerifiedGroundworkConsumer.ps1 @engine -InstallerCompiler $iscc -InstallerOutputDirectory D:\wyu-orbit -OrbitReferenceInstaller
+dotnet build scripts/OrbitGroupProbe -c Release
+```
+
+Install both EXEs (each has its own application ID and directory) and verify each
+payload against its `installer-manifest.json`. Record both manifest SHA-256 values.
+
+## Run (about 60–90 minutes)
+
+```powershell
+pwsh -NoProfile -File scripts/Measure-InstalledReferenceBatch.ps1 -OutputDirectory D:\measurements\installed-2026-12-20 `
+  -R09InstalledDirectory <R09 install dir> -R09InstallerManifest D:\wyu-r09\installer-manifest.json -R09InstallerManifestSha256 <sha> `
+  -OrbitExecutable <Orbit install dir>\WorldsYetUnseen.Client.exe -OrbitInstallerManifest D:\wyu-orbit\installer-manifest.json `
+  -OrbitInstallerManifestSha256 <sha> -VerifierAssembly artifacts\bin\OrbitGroupProbe\release\OrbitGroupProbe.dll
+```
+
+Each runner call is its own process with a hard limit (`-StepTimeoutMinutes`,
+default 45) and a full log under `logs/`. A failed step is recorded and the next
+one still runs. The output holds every runner's original evidence, `machine.json`
+(commit, script hash, installer manifest hashes, CPU, GPU and driver, power
+scheme), `summary.json` and `sha256-manifest.json`.
+
+## Normal-cone preview
+
+`WYU_ORBIT_NORMAL_CONE=1` enables the engine's opt-in normal-cone rejection on top
+of an admitted horizon. It requires `WYU_ORBIT_MESHES=horizon` and is off by default.
+The in-process oracle and the offline capture verifier check every back-facing
+group: each source triangle's winding normal must face away from the actual eye by
+more than the relative tolerance, under the same current-core authority as the
+horizon check. Edge-on triangles stay Unknown; degenerate triangles cover no pixels.
+Records from older engines carry no back-facing mask and verify as before.
