@@ -438,7 +438,8 @@ internal static class ProceduralGlobe
             var tiles = region!.Instances[..^1];
             // Sample positions and Frame's camera are planet-centred metres;
             // neither chart coordinates nor lattice-cell units enter this region.
-            region = RenderMeshRegion.CreateFixedOrbital(tiles, region.Instances[^1], true, true, admission.RadiusMeters);
+            region = RenderMeshRegion.CreateFixedOrbital(tiles, region.Instances[^1], true, true, admission.RadiusMeters,
+                enableNormalConeCulling: NormalConeRequested);
             if (!region.UsesOrbitalHorizon || !OrbitalHorizon.TryGetClosedShellRadiusBounds(tiles, Vector3.Zero, out inner, out outer))
                 reason = OrbitalOccluderReason.IncompleteGeometry;
             inner = Math.Min(inner, admission.RadiusMeters);
@@ -446,6 +447,14 @@ internal static class ProceduralGlobe
         return geometry with { Grouped = region, HorizonAdmission = reason, Admission = admission,
             HorizonInnerRadius = inner, HorizonOuterRadius = outer };
     }
+
+    // Opt-in normal-cone rejection on top of the admitted horizon (Groundwork #212); unqualified preview, off by default.
+    internal static bool NormalConeRequested => Environment.GetEnvironmentVariable("WYU_ORBIT_NORMAL_CONE") switch
+    {
+        null or "" or "0" => false,
+        "1" => true,
+        _ => throw new InvalidOperationException("WYU_ORBIT_NORMAL_CONE must be 0 or 1.")
+    };
 
     internal static MeshMode ReadMode() =>
         Environment.GetEnvironmentVariable("WYU_ORBIT_MESHES") switch

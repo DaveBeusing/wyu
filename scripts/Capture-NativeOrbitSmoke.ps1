@@ -13,6 +13,8 @@ param(
     [switch]$RouteTrace,
     [Parameter(ParameterSetName='Source')][switch]$RawGpuTiming,
     [switch]$EditedPadRoute,
+    # Opt-in normal-cone rejection in the Horizon arm (Groundwork #212); the other arms are unchanged.
+    [switch]$NormalCone,
     [string]$DeadlineUtc
 )
 $ErrorActionPreference = 'Stop'
@@ -543,7 +545,7 @@ try {
         $capture=Join-Path $root ($name+'-capture')
         $attempt=[pscustomobject]@{Name=$name;Mode=$arm.Mode;ExpectedContext=$arm.Context;ExpectedGroups=$arm.Groups;
             Seed=42;Capture=$capture;Client=$null;Verifier=$null;Coverage=$null;Report=$null;RuntimeObservation=$null;
-            EditedPadRoute=$EditedPadRoute.IsPresent;ObservedEditEvidence=$null;RawGpuTiming=$RawGpuTiming.IsPresent;Passed=$false}
+            EditedPadRoute=$EditedPadRoute.IsPresent;NormalCone=($NormalCone.IsPresent -and $arm.Mode -ceq 'horizon');ObservedEditEvidence=$null;RawGpuTiming=$RawGpuTiming.IsPresent;Passed=$false}
         $attempts.Add($attempt)
         $flags=@{
             WYU_PACKAGE_G_MEASURE='on';WYU_SKY_MEASURE_SMOKE='1';WYU_SKY_MEASURE_PHASES='1'
@@ -553,6 +555,7 @@ try {
             WYU_ORBIT_NATIVE_CAPTURE='1';WYU_ORBIT_NATIVE_CAPTURE_DIRECTORY=$capture
             WYU_ORBIT_MESHES=$arm.Mode;WYU_ORBIT_PBR='off'
         }
+        if ($NormalCone -and $arm.Mode -ceq 'horizon') { $flags.WYU_ORBIT_NORMAL_CONE='1' }
         if ($ReferenceExtent) { $flags.WYU_ORBIT_NATIVE_CAPTURE_REFERENCE_EXTENT='1' }
         if ($RouteTrace) { $flags.WYU_ORBIT_ROUTE_MEASURE='1' }
         if ($RawGpuTiming) { $flags.WYU_ORBIT_NATIVE_TIMING='1' }

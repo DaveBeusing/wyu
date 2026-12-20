@@ -282,10 +282,10 @@ internal sealed class NativeOrbitCapture : IDisposable
         {
             var decisions = (native.FrustumRejected.Contains(group) ? 1 : 0) +
                 (native.HorizonRejected.Contains(group) ? 1 : 0) + (native.DamageRejected.Contains(group) ? 1 : 0) +
-                (native.TerrainSubmitted.Contains(group) ? 1 : 0);
+                (native.TerrainSubmitted.Contains(group) ? 1 : 0) + (native.BackFacingRejected.Contains(group) ? 1 : 0);
             if (decisions != 1 || native.Unknown.Contains(group))
                 return new(false, mismatches, "missing or contradictory native group decisions");
-            if (native.FrustumRejected.Contains(group) || native.HorizonRejected.Contains(group))
+            if (native.FrustumRejected.Contains(group) || native.HorizonRejected.Contains(group) || native.BackFacingRejected.Contains(group))
             {
                 var work = context.Meshes[group].Mesh.Indices.Length / 3;
                 if (work > _remainingOracleTriangles)
@@ -305,6 +305,10 @@ internal sealed class NativeOrbitCapture : IDisposable
             else if (native.HorizonRejected.Contains(group))
                 result = horizonAuthority && native.HorizonAdmitted && native.HorizonEvaluated && group != native.MarkerIndex
                     ? NativeOrbitFalseRejectionOracle.CheckHorizon(context.Meshes[group], eye, native.HorizonInnerRadius!.Value, nearRay)
+                    : new(NativeOrbitOracleVerdict.Unknown, "missing current core authority or rejected marker", 0);
+            else if (native.BackFacingRejected.Contains(group))
+                result = horizonAuthority && native.HorizonAdmitted && native.HorizonEvaluated && group != native.MarkerIndex
+                    ? NativeOrbitFalseRejectionOracle.CheckBackFacing(context.Meshes[group], eye)
                     : new(NativeOrbitOracleVerdict.Unknown, "missing current core authority or rejected marker", 0);
             else continue;
             if (result.Reason == "FrustumUnknownCertifiedCoreAlternative") coreAlternatives++;

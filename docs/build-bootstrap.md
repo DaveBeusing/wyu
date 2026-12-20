@@ -3,10 +3,32 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.50472941646.1` and retains exact package-content lockfile hashes.
+`0.1.0-dev.50609350325.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses original successful regular master push producer
+[50609350325, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50609350325),
+source `25f93b594fd95331d38c835a6e975836ef2c82f7`. The complete
+[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50609350325.1-immutable-complete)
+holds all fifteen original assets. The CI artifact carries the twelve packages and
+the manifest; the archived LICENSE is the source-commit file with the unchanged
+SHA-256 `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7`.
+Original manifest SHA-256:
+`67246E572C52C447CAF4CE26B57ADC833F2E42E1585717A1EC18BFFE526F544C`;
+archive record `EF7D63238E648A57E4FD0E4352F364A15422D36AB0DF1F17C332E72CC5284369`;
+original artifact ZIP `6F9CBBEEEB335B425FE9D789B557D22F60A49CD9EDAB09BD8E8D8FF6740F1C25`.
+The archive record states the role `opt-in-unqualified-reference-measurement-preview`.
+This bundle retains the previous pin's contents and adds bounded carved-cave density
+and plan halos before sampling (Groundwork #211, #338), opt-in normal-cone rejection
+for fixed orbital groups (Groundwork #212), plane-masked prop visibility with identical
+selection (Groundwork #114), the exact-slide band r-skin fix (Groundwork #329) and a
+cheaper bit-identical sphere sweep (Groundwork #116). WYU enables normal-cone rejection
+only for the horizon arm through `WYU_ORBIT_NORMAL_CONE=1`
+(see [installed reference batch](qualification/installed-reference-batch.md)); every
+default stays unchanged. Native, installed, gameplay, performance and production
+qualification remain open.
+
+The preceding exact-slide pin used original successful regular master push producer
 [50472941646, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50472941646),
 source `0292676324901ec6bb570ad2165aea4021908fbd`. The complete
 [immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50472941646.1-immutable-complete)
