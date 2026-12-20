@@ -95,8 +95,8 @@ function Invoke-Runner([string] $Name, [string] $Script, [string[]] $Arguments) 
         $errors = [IO.File]::Open((Join-Path $out "logs/$Name.stderr"), 'CreateNew', 'Write', 'Read')
         $launched = $process.Start()
         if (!$launched) { throw 'Runner failed to start.' }
-        $copies = @($process.StandardOutput.BaseStream.CopyToAsync($output, $cancel.Token),
-            $process.StandardError.BaseStream.CopyToAsync($errors, $cancel.Token))
+        $copies += $process.StandardOutput.BaseStream.CopyToAsync($output, $cancel.Token)
+        $copies += $process.StandardError.BaseStream.CopyToAsync($errors, $cancel.Token)
         $timedOut = !$process.WaitForExit([int][TimeSpan]::FromMinutes($StepTimeoutMinutes).TotalMilliseconds)
         $exit = if ($timedOut) { 'TIMEOUT' } else { [string]$process.ExitCode }
     } catch { $failure = $_.Exception.Message }
@@ -106,13 +106,18 @@ function Invoke-Runner([string] $Name, [string] $Script, [string[]] $Arguments) 
             $settlement = Complete-RunnerProcess $process ($timedOut -or $null -ne $failure) ([Threading.Tasks.Task[]]$copies)
             if (!$settlement.cleanupConfirmed) {
                 $script:dispatchBlocked = $true
-                $cancel.Cancel()
-                $process.StandardOutput.Dispose(); $process.StandardError.Dispose()
+                try { $cancel.Cancel() } catch { $settlement.failure = $_.Exception.Message }
+                foreach ($reader in @($process.StandardOutput, $process.StandardError)) {
+                    try { $reader.Dispose() } catch { $settlement.failure = $_.Exception.Message }
+                }
                 try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]$copies, 1000) } catch { }
             }
         }
-        if ($null -ne $output) { $output.Dispose() }; if ($null -ne $errors) { $errors.Dispose() }
-        $cancel.Dispose(); $process.Dispose()
+        foreach ($owned in @($output, $errors, $cancel, $process)) {
+            if ($null -eq $owned) { continue }
+            try { $owned.Dispose() }
+            catch { $settlement.cleanupConfirmed = $false; $settlement.failure = $_.Exception.Message; $script:dispatchBlocked = $true }
+        }
     }
     $status = if (!$settlement.cleanupConfirmed) { 'INCOMPLETE' } elseif ($exit -ceq '0' -and !$failure) { 'PASSED' } else { 'FAILED' }
     $record = [ordered]@{ step=$Name; status=$status; exit=$exit; minutes=[Math]::Round($watch.Elapsed.TotalMinutes,1); log=$log
