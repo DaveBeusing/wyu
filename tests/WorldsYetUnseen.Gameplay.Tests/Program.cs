@@ -65,6 +65,8 @@ internal static class Program
             (nameof(RejectedActionsPreserveProgress), RejectedActionsPreserveProgress),
             (nameof(CapturedProgressSurvivesLaterActions), CapturedProgressSurvivesLaterActions),
             (nameof(ReferenceBiomeTests.TwoSeedParity), ReferenceBiomeTests.TwoSeedParity),
+            (nameof(ReferenceBiomeSurfaceTests.NearFieldAndOrbitalSurfacesShareBiomes), ReferenceBiomeSurfaceTests.NearFieldAndOrbitalSurfacesShareBiomes),
+            (nameof(ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes), ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes),
             (nameof(ReferenceWeatherTests.TransitionsAndBudget), ReferenceWeatherTests.TransitionsAndBudget),
             .. twilight,
             .. aurora,
