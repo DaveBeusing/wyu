@@ -285,12 +285,15 @@ function Compare-MeshInventory($Publishing, $Private, [long]$Frequency, [string]
 }
 
 $r09GpuOwners = @('Presentation','Depth','Terrain','Shadow','Props','Readback','Texture','TextureStaging')
+# Owners newer engines report (Groundwork D3D12ResourceOwner.Optical). Absent in older output; once reported, required at every checkpoint.
+$r09OptionalGpuOwners = @('Optical')
 $r09RendererPhases = @('far-renderer-stop','ground-renderer-startup','ground-renderer-switch',
     'private-build-renderer-overlap','mask-submit-to-receipt')
 $r09RecoveryPhases = @('handoff-to-begin-tick','flight-overlap-window','recovery-no-flight-to-begin-tick') + $r09RendererPhases
 
 function Complete-ResourceSamples($ResourceSamples, $GpuOwners, $Intervals, $Identities, [long]$Frequency) {
-    if ($ResourceSamples.Count -ne 7 -or $GpuOwners.Count -ne 7 * $r09GpuOwners.Count) {
+    $owners = @($r09GpuOwners) + @($r09OptionalGpuOwners | Where-Object { $optional = "/$_"; @($GpuOwners.Keys | Where-Object { $_.EndsWith($optional, [StringComparison]::Ordinal) }).Count })
+    if ($ResourceSamples.Count -ne 7 -or $GpuOwners.Count -ne 7 * $owners.Count) {
         throw 'Expected two resource checkpoints per path and one shutdown checkpoint.'
     }
     foreach ($path in 'Movement','FirstEdit','Recovery','Shutdown') {
@@ -306,7 +309,7 @@ function Complete-ResourceSamples($ResourceSamples, $GpuOwners, $Intervals, $Ide
                 throw "Missing or incomplete resource evidence: $key."
             }
             $gpuCount = 0
-            foreach ($owner in $r09GpuOwners) {
+            foreach ($owner in $owners) {
                 $entry = $GpuOwners["$key/$owner"]
                 if ($null -eq $entry -or $entry.Live -gt 128 -or $entry.Retained -gt 128 -or
                     ((!$entry.Live) -ne (!$entry.LiveBytes)) -or ((!$entry.Retained) -ne (!$entry.RetainedBytes))) {
@@ -643,7 +646,7 @@ function Read-Measurements([string[]]$Lines, [string]$Mode, [int]$Sample, [bool]
         } elseif ($line -cmatch '^WYU R09 GPU (Movement|FirstEdit|Recovery|Shutdown) (held|native-ready|settled) ([A-Za-z]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)$') {
             $path, $point, $owner = $Matches[1], $Matches[2], $Matches[3]
             $key = "$path/$point/$owner"
-            if ($gpuOwners.ContainsKey($key) -or $r09GpuOwners -cnotcontains $owner -or
+            if ($gpuOwners.ContainsKey($key) -or ($r09GpuOwners + $r09OptionalGpuOwners) -cnotcontains $owner -or
                 (($path -ceq 'Shutdown') -ne ($point -ceq 'settled'))) {
                 throw "Invalid or duplicate GPU owner record: $line"
             }

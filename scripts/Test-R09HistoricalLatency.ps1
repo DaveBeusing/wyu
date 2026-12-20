@@ -10,7 +10,7 @@ if ($errors.Count) { throw ($errors -join "`n") }
 foreach ($definition in $ast.EndBlock.Statements | Where-Object {
     $_ -is [Management.Automation.Language.FunctionDefinitionAst]
 }) { . ([scriptblock]::Create($definition.Extent.Text)) }
-foreach ($name in 'r09GpuOwners','r09RendererPhases','r09RecoveryPhases') {
+foreach ($name in 'r09GpuOwners','r09OptionalGpuOwners','r09RendererPhases','r09RecoveryPhases') {
     $assignments = @($ast.EndBlock.Statements | Where-Object {
         $_ -is [Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -ceq ('$' + $name)
     })

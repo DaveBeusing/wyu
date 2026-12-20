@@ -15,7 +15,7 @@ foreach ($definition in $script.EndBlock.Statements | Where-Object {
     . ([scriptblock]::Create($definition.Extent.Text))
 }
 # Reuse the runner's exact protocol constants rather than mirroring their values.
-foreach ($name in 'r09GpuOwners','r09RendererPhases','r09RecoveryPhases') {
+foreach ($name in 'r09GpuOwners','r09OptionalGpuOwners','r09RendererPhases','r09RecoveryPhases') {
     $assignment = @($script.EndBlock.Statements | Where-Object {
         $_ -is [Management.Automation.Language.AssignmentStatementAst] -and
         $_.Left.Extent.Text -ceq ('$' + $name)
