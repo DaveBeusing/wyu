@@ -94,12 +94,13 @@ try {
     }
     if ('Orbit' -in $Step) {
         # Groundwork #212: installed A/B/A/C; the second capture enables the normal cone only in the Horizon arm.
+        # The capture runner requires 225 s per child (four arms, capture plus verification) before it starts; 40 min leaves margin.
         $runs = foreach ($cone in $false, $true) {
             $name = if ($cone) { 'orbit-abac-normal-cone' } else { 'orbit-abac-horizon' }
             $arguments = @('-InstalledExecutable', $OrbitExecutable, '-InstallerManifest', $OrbitInstallerManifest,
                 '-ExpectedInstallerManifestSha256', $OrbitInstallerManifestSha256, '-VerifierAssembly', $VerifierAssembly,
                 '-OutputDirectory', (Join-Path $out "orbit/$name"), '-Adapter', 'hardware', '-Material', 'vertex', '-RouteTrace',
-                '-DeadlineUtc', [DateTimeOffset]::UtcNow.AddMinutes(30).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"))
+                '-DeadlineUtc', [DateTimeOffset]::UtcNow.AddMinutes(40).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"))
             if ($cone) { $arguments += '-NormalCone' }
             $run = Invoke-Runner $name 'Capture-NativeOrbitSmoke.ps1' $arguments
             $run['normalCone'] = $cone

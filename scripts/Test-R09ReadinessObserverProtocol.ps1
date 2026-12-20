@@ -7,7 +7,7 @@ if($errors.Count){throw ($errors -join "`n")}
 foreach($definition in $ast.EndBlock.Statements | Where-Object {$_ -is [Management.Automation.Language.FunctionDefinitionAst]}){
     . ([scriptblock]::Create($definition.Extent.Text))
 }
-foreach($name in 'r09GpuOwners','r09RendererPhases','r09RecoveryPhases'){
+foreach($name in 'r09GpuOwners','r09OptionalGpuOwners','r09RendererPhases','r09RecoveryPhases'){
     $assignment=@($ast.EndBlock.Statements | Where-Object {$_ -is [Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -ceq ('$'+$name)})
     if($assignment.Count -ne 1){throw "Missing protocol constant: $name"}
     . ([scriptblock]::Create($assignment[0].Extent.Text))
@@ -94,6 +94,16 @@ $invoke=@($ast.EndBlock.Statements | Where-Object {$_ -is [Management.Automation
 if($invoke -cnotmatch "'WYU_R09_OBSERVER_TRACE'" -or $invoke -cnotmatch 'if \(\$ReadinessObserverTrace\) \{ \$start.Environment\[''WYU_R09_OBSERVER_TRACE''\] = ''1'' \}'){
     throw 'Observer child opt-in/scrubbing missing.'
 }
+# Newer engines also report the Optical owner. Accepted only when present at every checkpoint; other names stay rejected.
+$optical=@(foreach($line in $lines){$line
+    if($line -cmatch '^WYU R09 GPU (\S+) (\S+) TextureStaging '){"WYU R09 GPU $($Matches[1]) $($Matches[2]) Optical 0 0 0 0 0 0"}})
+if(($optical.Count-$lines.Count) -ne 7){throw 'Expected one Optical record per checkpoint.'}
+$withOptical=Read-Measurements $optical 'Retry' 0 $true $true $true
+if($withOptical.Intervals.Count -ne $parsed.Intervals.Count){throw 'Optical owner changed the interval inventory.'};$script:passed++
+$partial=@($optical | Where-Object {$_ -cne 'WYU R09 GPU Recovery held Optical 0 0 0 0 0 0'})
+Reject-ObserverProtocol {Read-Measurements $partial 'Retry' 0 $true $true $true} 'Optical missing at one checkpoint'
+$unknown=@($optical | ForEach-Object {$_ -creplace ' Optical ',' Unknown '})
+Reject-ObserverProtocol {Read-Measurements $unknown 'Retry' 0 $true $true $true} 'unknown GPU owner' 'Invalid or duplicate GPU owner record'
 Write-Host "R09 readiness observer protocol: $script:passed cases passed; unchanged original fields and 12 numeric decisions. Diagnostic only."
 $largeHelper=Join-Path ([IO.Path]::GetTempPath()) ('r09-observer-large-helper-'+[guid]::NewGuid().ToString('N')+'.ps1')
 $largeStream=[IO.File]::Open($largeHelper,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
