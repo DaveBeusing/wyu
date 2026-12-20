@@ -101,6 +101,10 @@ jobs:
           ./scripts/Test-FixedOrbitQualificationPlan.ps1
           ./scripts/Test-FixedOrbitCaptures.ps1
 
+      - name: Verify installed reference batch offline controls
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.offline-proofs == 'true'
+        run: ./scripts/Test-InstalledReferenceBatch.ps1
+
       - name: Set up Windows .NET SDK
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         uses: actions/setup-dotnet@v4

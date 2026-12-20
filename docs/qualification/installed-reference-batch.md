@@ -10,7 +10,7 @@ diagnostic evidence for the pinned package, not installed qualification.
 | Step | Issue | Runner | Arms |
 | --- | --- | --- | --- |
 | R09 | #211 | `Measure-WyuR09.ps1` on the R09 installer | `FullSignScan` versus `ConservativeProof` in the same installed binary, `R09Pairs` alternating pairs (default 3), 5 measured flights per cohort, Normal and Retry, upload-latency trace, `AtHandoff` recovery |
-| Orbit | #212 | `Capture-NativeOrbitSmoke.ps1` on the Orbit reference installer | Two A/B/A/C captures at the native target: Horizon only, then Horizon with `-NormalCone` (C arm only); vertex material, route trace |
+| Orbit | #212 | `Capture-NativeOrbitSmoke.ps1` on the Orbit reference installer | Two A/B/A/C captures at the native target: Horizon only, then Horizon with `-NormalCone` (C arm only); vertex material, route trace, explicitly requested and verified 1920×1080 reference extent |
 
 The WP16 installed prop route (#114) needs its own diagnostic-roots configuration
 and is not part of this batch.
@@ -48,8 +48,15 @@ pwsh -NoProfile -File scripts/Measure-InstalledReferenceBatch.ps1 -OutputDirecto
 ```
 
 Each runner call is its own process with a hard limit (`-StepTimeoutMinutes`,
-default 45) and a full log under `logs/`. A failed step is recorded and the next
-one still runs. The output holds every runner's original evidence, `machine.json`
+default 45). Raw stdout/stderr stream to separate files under `logs/` from launch;
+each `.log` records status, paths and cleanup evidence, including partial failures.
+After the execution allowance, process exit is bounded to 5 seconds and output
+drain to 2 seconds, with a final 1-second cancellation/drain attempt if uncertain.
+These are teardown bounds, not additional client execution allowances. Uncertain
+cleanup is INCOMPLETE and stops all further dispatch; retained outputs require
+operator inspection before another batch. Ordinary failed steps continue only
+after confirmed cleanup. Any failed, incomplete or missing selected step returns
+exit code 1; success returns 0. `summary.json` remains the detailed outcome. The output holds every runner's original evidence, `machine.json`
 (commit, script hash, installer manifest hashes, CPU, GPU and driver, power
 scheme), `summary.json` and `sha256-manifest.json`.
 
