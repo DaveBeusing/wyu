@@ -52,7 +52,7 @@ function Complete-RunnerProcess($Process, [bool] $TimedOut, [Threading.Tasks.Tas
     catch { $failure = $_.Exception.Message }
     try { $drained = [Threading.Tasks.Task]::WaitAll($Copies, 2000) }
     catch { $failure = $_.Exception.Message }
-    [ordered]@{ processExited = $exited; drainCompleted = $drained; cleanupConfirmed = ($exited -and $drained); failure = $failure }
+    [ordered]@{ processExited = $exited; drainCompleted = $drained; cleanupConfirmed = ($exited -and $drained -and !$failure); failure = $failure }
 }
 function Get-RunnerStepStatus($Runs, [int] $Expected) {
     if (@($Runs).Count -ne $Expected -or @($Runs | Where-Object status -EQ 'INCOMPLETE').Count) { return 'INCOMPLETE' }

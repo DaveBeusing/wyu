@@ -27,6 +27,8 @@ Require ($result.cleanupConfirmed -and $process.Kills -eq 1) 'Timeout did not cl
 $process = Fake-Process $false $true
 $result = Complete-RunnerProcess $process $true @($completed,$completed)
 Require (!$result.cleanupConfirmed -and !$result.processExited -and $result.failure) 'Unsettled kill failure was accepted.'
+$result = Complete-RunnerProcess (Fake-Process $true $true) $true @($completed,$completed)
+Require (!$result.cleanupConfirmed -and $result.failure) 'Kill failure was hidden by a later exited observation.'
 $pending = [Threading.Tasks.TaskCompletionSource[bool]]::new()
 try {
     $result = Complete-RunnerProcess (Fake-Process $true) $false @($completed,$pending.Task)
