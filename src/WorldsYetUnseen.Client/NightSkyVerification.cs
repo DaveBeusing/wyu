@@ -55,6 +55,7 @@ internal static class NightSkyVerification
             throw new InvalidOperationException("Invalid celestial time was admitted.");
         }
         VerifyTwilight();
+        VerifyCapturePresentation();
         Console.WriteLine("PASS: night-sky reference profile, saved/large ticks, pause, day continuity and invalid time.");
         return 0;
     }
@@ -109,6 +110,50 @@ internal static class NightSkyVerification
         var invalidSun = ReferenceNightSky.CreateVisible(basis with { SunDirection = new(float.NaN, 0, 0) }, tick, fraction);
         Require(invalidSun.StarRadiance == 0 && invalidSun.BackgroundRadiance == 0,
             "Invalid sunlight must not restore legacy celestial brightness.");
+    }
+
+    private static void VerifyCapturePresentation()
+    {
+        var actualClock = (Tick: 12345UL, Fraction: 1d);
+        var visualClock = VolumeExploration.FlightPresentationClock(actualClock, 27000);
+        Require(visualClock == (27000UL, 0d) &&
+            VolumeExploration.FlightPresentationClock(actualClock, null) == actualClock,
+            "Flight presentation must retain preview time without replacing the actual clock.");
+        var planet = new WorldsYetUnseen.Gameplay.ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), 42);
+        var weather = new WorldsYetUnseen.Gameplay.ReferenceWeather(planet);
+        var eye = new Groundwork.Voxels.PlanetVector(16, 4137, 16);
+        var options = new VolumeAuroraOptions(PreviewClouds: true, PreviewCloudShapeOnly: true, PreviewGroundFog: true);
+        var basis = ReferenceSky.Create(eye, Vector3.UnitZ, Vector3.UnitY, 1, 42,
+            visualClock.Tick, visualClock.Fraction, 0, Vector3.UnitY);
+        basis = VolumeAuroraProfile.SelectBackground(basis, visualClock.Tick, visualClock.Fraction);
+        basis = VolumeAuroraProfile.Apply(basis, 42, actualClock.Tick, actualClock.Fraction, options);
+        var day = VolumeExploration.PrepareFlightCaptureSky(basis, eye, 42, visualClock, actualClock, weather, options, null);
+        var night = VolumeExploration.PrepareFlightCaptureSky(day with
+            { SunDirection = -Vector3.Normalize(day.EyeMeters), SunRadiance = 0 },
+            eye, 42, visualClock, actualClock, weather, options, null);
+        Require(VolumeCloudProfile.ValidSky(day) && VolumeCloudProfile.ValidSky(night),
+            "Controlled capture sun must not leave stale cloud lighting or invalid sky inputs.");
+        Require(day.Clouds is not null && night.Clouds == day.Clouds &&
+            night.CloudLighting is { } light && light.SunDirection == Vector3.Normalize(night.SunDirection) && light.SunRadiance == Vector3.Zero,
+            "Capture changed canonical cloud weather or retained the previous solar lighting.");
+        Require(day.GroundFog is { } dayFog && night.GroundFog is { } nightFog &&
+            dayFog.Density == nightFog.Density && dayFog.ExtinctionPerMeter == nightFog.ExtinctionPerMeter &&
+            dayFog.SourceRadiancePerMeter.X > nightFog.SourceRadiancePerMeter.X,
+            "Capture must retain regional fog density while deriving lighting from its final sun.");
+        Require(day.Celestial is { StarRadiance: 0 } && night.Celestial is { StarRadiance: 1, BackgroundRadiance: 1 } &&
+            night.Aurora == day.Aurora,
+            "Controlled celestial night must rebuild full-night gain without changing actual Aurora time.");
+        var advanced = VolumeExploration.PrepareFlightCaptureSky(night, eye, 42, visualClock,
+            (actualClock.Tick + 1, actualClock.Fraction), weather, options, null);
+        Require(advanced.Clouds is { } advancedCloud && night.Clouds is { } pausedCloud &&
+            advancedCloud.SimulationTimeSeconds > pausedCloud.SimulationTimeSeconds && advanced.Celestial == night.Celestial,
+            "Capture cloud animation must use actual weather time while catalogue presentation keeps its selected clock.");
+        var invalidClock = VolumeExploration.PrepareFlightCaptureSky(night, eye, 42, visualClock,
+            (actualClock.Tick, double.NaN), weather, options, null);
+        Require(invalidClock.Clouds is null && invalidClock.CloudLighting is null && invalidClock.GroundFog is null,
+            "Invalid actual weather time must not retain stale capture media or invent a clock.");
+        Require(VolumeExploration.PrepareFlightCaptureSky(night, eye, 42, visualClock, actualClock, weather, options, null) == night,
+            "Repeated capture presentation compounded an existing visibility gain.");
     }
 
     private static void Require(bool valid, string message)
