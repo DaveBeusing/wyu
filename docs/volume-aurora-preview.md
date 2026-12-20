@@ -184,3 +184,8 @@ The saved actor, geometry, collider and 2M/64 ceilings stay fixed. Static actors
 actual historical yaw/flight, current-world save adoption, performance and native
 playability are not covered. The private packet is not distributed with the game;
 missing, modified or reparse inputs fail closed. Historical R5 output is untouched.
+
+The packet must be a trusted local Windows drive-letter path. UNC/device/ADS paths
+and network/unknown/unrooted drives are rejected before file inspection. Ancestor
+reparse checks are point-in-time checks, not protection against adversarial
+namespace replacement; this diagnostic is not a new filesystem namespace owner.

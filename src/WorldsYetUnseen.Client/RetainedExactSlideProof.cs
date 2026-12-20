@@ -11,11 +11,49 @@ namespace WorldsYetUnseen.Client;
 internal static class RetainedExactSlideProof
 {
     private static readonly JsonSerializerOptions RetainedJson = new() { IncludeFields=true };
+    // Syntax and drive classification precede any readiness, attributes or file open.
+    private static string RequireLocalPacket(string packet, Func<string, DriveType> classify)
+    {
+        if (string.IsNullOrEmpty(packet) || packet.Length is < 3 or > 32767 ||
+            !char.IsAsciiLetter(packet[0]) || packet[1] != ':' || packet[2] is not ('\' or '/') ||
+            packet.AsSpan(2).Contains(':') || packet.Contains('\0') || !Path.IsPathFullyQualified(packet))
+            throw new InvalidDataException("A local drive-letter absolute retained packet is required.");
+        if (!OperatingSystem.IsWindows()) throw new InvalidDataException("Retained packet requires Windows local paths.");
+        var root = Path.GetPathRoot(packet)!;
+        if (classify(root) is DriveType.Network or DriveType.Unknown or DriveType.NoRootDirectory)
+            throw new InvalidDataException("Retained packet must be on a classified local drive.");
+        return Path.GetFullPath(packet);
+    }
+
+    internal static void VerifyLocalPaths()
+    {
+        int driveQueries = 0;
+        foreach (var path in new[] { "", "relative", "C:relative", "/root", @"\\server\share", "//server/share",
+            @"\\?\C:\packet", @"\\.\C:\packet", "C:/packet:stream", "C:/packet/child:stream",
+            "C:/packet" + (char)0 + "suffix", "1:/packet", new string('x',32768) })
+        {
+            bool rejected = false;
+            try { _ = RequireLocalPacket(path, _ => { driveQueries++; return DriveType.Fixed; }); }
+            catch (InvalidDataException) { rejected = true; }
+            if (!rejected || driveQueries != 0) throw new InvalidOperationException("Unsafe packet path reached drive or file I/O.");
+        }
+        if (!OperatingSystem.IsWindows()) return;
+        foreach (var kind in new[] { DriveType.Network, DriveType.Unknown, DriveType.NoRootDirectory })
+        {
+            bool rejected = false;
+            try { _ = RequireLocalPacket("C:/retained-proof-not-opened", _ => kind); }
+            catch (InvalidDataException) { rejected = true; }
+            if (!rejected) throw new InvalidOperationException("Non-local packet drive admitted.");
+        }
+        _ = RequireLocalPacket("C:/retained-proof-not-opened", _ => DriveType.Fixed);
+    }
+
     internal static int Run(string packet)
     {
         try
         {
-            if (!Path.IsPathFullyQualified(packet)) throw new ArgumentException("Absolute retained packet required.");
+            VerifyLocalPaths();
+            packet = RequireLocalPacket(packet, static root => new DriveInfo(root).DriveType);
             using var report = JsonDocument.Parse(Read("replay-result.json", 1048576,
                 "F0DB8C88FBB36648FBF50BF440FB2795AADDE9821D0C4BE09A81369A15D8D36D"));
             var a = Read("inputs/volume.a", VolumeCheckpointCodec.MaximumBytes, "6B92665CDDFE8A770CFA42D96A16D836F60C0ADD83542D02E8B0BF84D3E05909");
@@ -57,8 +95,12 @@ internal static class RetainedExactSlideProof
             byte[] Read(string relative, int maximum, string expected)
             {
                 var path = Path.GetFullPath(Path.Combine(packet, relative));
+                // Check ancestors before descendants; never traverse an already visible reparse ancestor.
+                var chain = new Stack<FileSystemInfo>();
                 for (FileSystemInfo? item = new FileInfo(path); item is not null;
                      item = item is FileInfo file ? file.Directory : ((DirectoryInfo)item).Parent)
+                    chain.Push(item);
+                foreach (var item in chain)
                     if ((item.Attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Reparse retained input forbidden.");
                 using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 if (stream.Length < 202 || stream.Length > maximum) throw new InvalidDataException("Retained input length.");
