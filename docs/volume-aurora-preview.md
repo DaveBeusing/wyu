@@ -171,3 +171,16 @@ final counts and envelopes, all three matrix orders, invariant cultures, exact
 floating-point bits including signed zero and finite extremes, missing detail and
 the complete-line bounds. Its synthetic reflection fixture only constructs data
 for formatting and is not a classifier, valid world or optical-admission proof.
+
+### Retained generation-13 ExactSlide control
+
+`--retained-exact-slide-proof <absolute-retained-R5-packet>` is a CPU-only diagnostic.
+It accepts only the SHA-256-bound historical R5 result, original inspection metadata and two original checkpoint
+files, reads them without replacement, and regenerates the same four frozen plans.
+It runs the original nine inputs through the current public ExactSlide planner,
+checks final clearance with a separate ordinary public sweep (a fresh verification allowance, not refunded to movement), and commits one real moved
+draft through Core. Other contexts finish without publishing a movement.
+The saved actor, geometry, collider and 2M/64 ceilings stay fixed. Static actors,
+actual historical yaw/flight, current-world save adoption, performance and native
+playability are not covered. The private packet is not distributed with the game;
+missing, modified or reparse inputs fail closed. Historical R5 output is untouched.
