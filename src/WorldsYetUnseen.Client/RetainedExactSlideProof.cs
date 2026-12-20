@@ -15,8 +15,8 @@ internal static class RetainedExactSlideProof
     private static string RequireLocalPacket(string packet, Func<string, DriveType> classify)
     {
         if (string.IsNullOrEmpty(packet) || packet.Length is < 3 or > 32767 ||
-            !char.IsAsciiLetter(packet[0]) || packet[1] != ':' || packet[2] is not ('\' or '/') ||
-            packet.AsSpan(2).Contains(':') || packet.Contains('\0') || !Path.IsPathFullyQualified(packet))
+            !char.IsAsciiLetter(packet[0]) || packet[1] != ':' || (packet[2] != (char)92 && packet[2] != '/') ||
+            packet.AsSpan(2).Contains(':') || packet.IndexOf((char)0) >= 0 || !Path.IsPathFullyQualified(packet))
             throw new InvalidDataException("A local drive-letter absolute retained packet is required.");
         if (!OperatingSystem.IsWindows()) throw new InvalidDataException("Retained packet requires Windows local paths.");
         var root = Path.GetPathRoot(packet)!;
