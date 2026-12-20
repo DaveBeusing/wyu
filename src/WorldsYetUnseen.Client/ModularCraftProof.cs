@@ -70,7 +70,7 @@ internal static class ModularCraftProof
             build = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion,
             runtime = RuntimeInformation.FrameworkDescription, os = RuntimeInformation.OSDescription, architecture = RuntimeInformation.ProcessArchitecture.ToString(),
             groundworkVersion = "0.1.0-dev.50609350325.1", groundworkSource = "25f93b594fd95331d38c835a6e975836ef2c82f7",
-            groundworkManifestSha256 = "C516F5AB7E0322CEA5011BCCF29CC179621ABABED5DB0A5BF7487F136C6AB063",
+            groundworkManifestSha256 = "67246E572C52C447CAF4CE26B57ADC833F2E42E1585717A1EC18BFFE526F544C",
             first, second, measurement,
             admittedScene = new { bodies = 1, colliderChildren = 6, constraints = 0, fixedStepHz = 60,
                 solverMaximumBodies = SolverAdapter.MaximumBodies, solverMaximumChildren = SolverAdapter.MaximumChildren,
