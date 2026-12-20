@@ -955,25 +955,28 @@ internal sealed partial class VolumeExploration
     private VolumeCamera FlightCamera(VolumeViewIdentity view, PlanetVector position, PlanetVector heading, ulong tick,
         double fraction = 0)
     {
+        var actualClock = (Tick: tick, Fraction: fraction);
+        var visualClock = FlightPresentationClock(actualClock, _previewTime);
         if (!ReferenceSky.Enabled && !RenderSkyEnabled)
         {
             var legacyUp = Vector3.Normalize(ProceduralGlobe.Float(position));
             var legacyForward = Vector3.Normalize(-legacyUp + ProceduralGlobe.Float(heading) * 0.35f);
             var legacyEye = FlightEye(position);
             return ApplyAtmosphere(new(view, legacyEye, legacyForward, legacyUp, 0.95f,
-                0.08f, 210, Vector4.One, Sky), Atmosphere(legacyEye, tick, fraction));
+                0.08f, 210, Vector4.One, Sky), Atmosphere(legacyEye, visualClock.Tick, visualClock.Fraction));
         }
         var (forward, up) = ProceduralGlobe.ViewBasis(position, heading);
         var eye = FlightEye(position);
-        var weather = Atmosphere(eye, tick, fraction);
+        var weather = Atmosphere(eye, visualClock.Tick, visualClock.Fraction);
         return ApplySky(ApplyAtmosphere(new(view, eye, forward, up, ProceduralGlobe.FieldOfView,
-            0.08f, 210, Vector4.One, Sky), weather), tick, fraction, weather);
+            0.08f, 210, Vector4.One, Sky), weather), visualClock.Tick, visualClock.Fraction, weather, actualClock);
     }
 
     private async Task<SkyPixels[]> CaptureFlightSkyAsync(D3D12Renderer renderer, VolumeViewIdentity view,
         PlanetVector position, PlanetVector heading, ulong tick, bool far, CancellationToken token)
     {
         var camera = FlightCamera(view, position, heading, tick);
+        var visualClock = FlightPresentationClock((tick, 0), _previewTime);
         var sky = camera.Sky ?? throw new InvalidOperationException("Missing sky for pixel fixture.");
         using var captureWindow = new SkyPixels.CaptureWindow();
         var radial = Vector3.Normalize(sky.EyeMeters);
@@ -988,6 +991,10 @@ internal sealed partial class VolumeExploration
             camera with { Forward = radial, Up = tangent, Sky = sky with
                 { Forward = radial, Up = tangent, SunDirection = -radial, SunRadiance = 0 } },
         };
+        // Controlled suns replace the derived lighting as well as the celestial gain.
+        for (var index = 1; index < views.Length; index++)
+            views[index] = views[index] with { Sky = PrepareFlightCaptureSky(views[index].Sky!.Value,
+                camera.Position, Descriptor.Seed, visualClock, (tick, 0), _weather, volumeAurora, _testFog, orbitDemo) };
         var captures = new SkyPixels[views.Length];
         for (var index = 0; index < views.Length; index++)
         {
@@ -1003,6 +1010,37 @@ internal sealed partial class VolumeExploration
                 clientSurface: true, upperTwoThirds: index == 0);
         }
         return captures;
+    }
+
+    internal static (ulong Tick, double Fraction) FlightPresentationClock(
+        (ulong Tick, double Fraction) actual, ulong? preview) => preview is { } tick ? (tick, 0) : actual;
+
+    // Only the controlled capture views rebuild these existing game-owned recipes.
+    // The final sun is already set; actual weather time remains separate from presentation.
+    internal static RenderSky PrepareFlightCaptureSky(RenderSky sky, PlanetVector eye, ulong seed,
+        (ulong Tick, double Fraction) visualClock, (ulong Tick, double Fraction) actualClock,
+        ReferenceWeather? weather, VolumeAuroraOptions? options, bool? fogOverride, bool orbitDemo = false)
+    {
+        var candidate = sky with { Clouds = null, CloudLighting = null, GroundFog = null };
+        if (sky.Celestial.HasValue)
+            candidate = candidate with { Celestial = ReferenceNightSky.CreateVisible(candidate,
+                visualClock.Tick, visualClock.Fraction, orbitDemo) };
+        if (weather is null || options is null) return candidate;
+        if (options.PreviewClouds &&
+            VolumeCloudProfile.TryNormalizePresentationClock(actualClock.Tick, actualClock.Fraction,
+                out var cloudTick, out var cloudFraction) &&
+            double.IsFinite(eye.X) && double.IsFinite(eye.Y) && double.IsFinite(eye.Z) &&
+            Math.Abs(eye.X) <= 2d * sky.PlanetRadiusMeters && Math.Abs(eye.Y) <= 2d * sky.PlanetRadiusMeters &&
+            Math.Abs(eye.Z) <= 2d * sky.PlanetRadiusMeters && (eye.X != 0 || eye.Y != 0 || eye.Z != 0) &&
+            VolumeCloudProfile.TryApply(candidate, seed, cloudTick, cloudFraction,
+                (float)weather.EvaluateCloudiness(eye, cloudTick, cloudFraction), weather.EvaluateCloudBiome(eye),
+                options.PreviewCloudShapeOnly ? Groundwork.Rendering.Optics.CloudLightDensityQuality.ShapeOnly :
+                    Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var clouds))
+            candidate = clouds;
+        if (options.PreviewGroundFog && VolumeGroundFogProfile.TryApply(candidate, eye,
+                actualClock.Tick, actualClock.Fraction, weather, out var fog, fogOverride))
+            candidate = fog;
+        return candidate;
     }
 
     private void VerifyFlightSky(SkyPixels[] before, SkyPixels[] after, string transition)

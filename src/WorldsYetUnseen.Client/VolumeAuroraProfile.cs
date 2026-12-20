@@ -125,7 +125,7 @@ internal static partial class VolumeAuroraProfile
     // Select the real existing catalogue/background for this explicit preview only.
     // Presentation orientation remains independent of the saved Aurora simulation clock.
     internal static RenderSky SelectBackground(RenderSky sky, ulong visualTick, double visualFraction, bool orbitDemo = false) =>
-        sky.Celestial.HasValue ? sky : sky with { Celestial = ReferenceNightSky.Create(visualTick, visualFraction, orbitDemo) };
+        sky.Celestial.HasValue ? sky : sky with { Celestial = ReferenceNightSky.CreateVisible(sky, visualTick, visualFraction, orbitDemo) };
 
     internal static RenderSky Apply(RenderSky sky, ulong seed, ulong tick, double fraction, VolumeAuroraOptions options)
     {
