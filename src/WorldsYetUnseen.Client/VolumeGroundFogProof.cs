@@ -47,6 +47,14 @@ internal static class VolumeGroundFogProof
             "Presentation-only sunlight must change local lighting while retaining the same regional weather density.");
         Require(VolumeGroundFogProfile.TryApply(sky, position, tick, 0, weather, out var regional) &&
             regional.GroundFog is not null, "Automatic fog must use the existing regional recipe.");
+        foreach (var samplePosition in new PlanetVector[] { new(16, 4137, 16), new(4097, 0, 0), new(0, 0, -4097) })
+        {
+            var sampleSky = ReferenceSky.Create(samplePosition, Vector3.UnitZ, Vector3.UnitY, 1, 42, tick, 0, 0);
+            sampleSky = VolumeAuroraProfile.Apply(sampleSky, 42, tick, 0, new(PreviewGroundFog: true));
+            Require(VolumeGroundFogProfile.TryApply(sampleSky, samplePosition, tick, 0, weather, out var blended) &&
+                blended.GroundFog is { } fog && fog.MountainHazeBlend == weather.EvaluateCloudBiome(samplePosition).Highland / 255f,
+                "Fog must consume the canonical biome blend instead of replacing its provider at a midpoint.");
+        }
         Require(VolumeGroundFogProfile.TryApply(sky, position, tick, 0, weather, out var dense, fogOverride: true) &&
             dense.GroundFog is { Density: .9f }, "Dense fog override did not reach the native medium.");
         Require(VolumeGroundFogProfile.TryApply(dense, position, tick, 0, weather, out var cleared, fogOverride: false) &&
