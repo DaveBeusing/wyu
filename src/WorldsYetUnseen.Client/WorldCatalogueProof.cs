@@ -19,6 +19,7 @@ internal static class WorldCatalogueProof
             ("bounded discovery and continuation", () => VerifyPages(root)),
             ("stable selection and input rejection", VerifySelection),
             ("caption rejects unconfirmed identity", VerifyCaptions),
+            ("existing slots remain discoverable from new-world choice", VerifySlotHint),
             ("verified actual checkpoint projection", () => VerifyHealthy(root)),
             ("verified read-only recovery", () => VerifyRecovery(root)),
             ("retained and unresolved intents", () => VerifyIntents(root)),
@@ -36,6 +37,21 @@ internal static class WorldCatalogueProof
         }
         Console.WriteLine($"World catalogue: {cases.Length - failed} groups passed, {failed} failed. Read-only fixture retained at {root}");
         return failed == 0 ? 0 : 1;
+    }
+
+    private static void VerifySlotHint()
+    {
+        var page = new WorldCataloguePage([Guid.NewGuid(), Guid.NewGuid()], false, WorldCatalogueScanStatus.Ready, 2);
+        var create = new WorldCatalogueChoice(WorldCatalogueChoiceKind.NewDefault);
+        Check(GameHost.CatalogueSlotHint(create, page) == "2 existing slots · Down to inspect", "new-world choice hid existing slots");
+        Check(GameHost.CatalogueSlotHint(new(WorldCatalogueChoiceKind.Existing, page.Slots[0]), page) is null,
+            "slot inspection received new-world guidance");
+        Check(GameHost.CatalogueSlotHint(create, page with { Slots = [] }) is null &&
+            GameHost.CatalogueSlotHint(create, page with { Status = WorldCatalogueScanStatus.Unavailable }) is null &&
+            GameHost.CatalogueSlotHint(create, page with { Status = WorldCatalogueScanStatus.MissingRoot }) is null,
+            "slot hint contradicted empty or unavailable status");
+        Check(GameHost.CatalogueSlotHint(create, page with { HasMore = true }) == GameHost.CatalogueSlotHint(create, page),
+            "partial page lost its discovered-slot guidance");
     }
 
     private static void VerifyPages(string root)

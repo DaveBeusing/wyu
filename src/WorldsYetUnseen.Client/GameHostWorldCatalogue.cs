@@ -43,11 +43,13 @@ internal static partial class GameHost
                 var label = CatalogueChoiceLabel(choice, page, defaultProfile, freeTestWorld, referenceAurora);
                 var details = choice.Kind == WorldCatalogueChoiceKind.Existing
                     ? CatalogueMetadataCaption(metadata) : null;
+                var slotHint = CatalogueSlotHint(choice, page);
                 var status = notice?.ForChoice(choice) ?? refreshNotice ?? CataloguePageNotice(page);
                 var guidance = !craftPilot && !referenceAurora && choice.Kind == WorldCatalogueChoiceKind.NewDefault
                     ? "Up for Far Horizon\n" : "";
                 overlay.Menu = $"WYU · {menuTitle}\n> {label}" +
                     (details is null ? "" : $"\n{details}") +
+                    (slotHint is null ? "" : $"\n{slotHint}") +
                     (status is null ? "" : $"\n\n{status}") +
                     $"\n\n{guidance}Up / Down to choose · Enter to open\nF5 refreshes this list · Esc exits";
                 await Task.Delay(16, token).ConfigureAwait(false);
@@ -269,6 +271,10 @@ internal static partial class GameHost
             : "Checkpoint identity: unavailable";
         return $"Seed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
     }
+
+    internal static string? CatalogueSlotHint(WorldCatalogueChoice choice, WorldCataloguePage page) =>
+        choice.Kind == WorldCatalogueChoiceKind.NewDefault && page.Status == WorldCatalogueScanStatus.Ready && !page.Slots.IsEmpty
+            ? $"{page.Slots.Length} existing slots · Down to inspect" : null;
 
     private static string? CataloguePageNotice(WorldCataloguePage page) => page.Status switch
     {
