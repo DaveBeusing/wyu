@@ -7,6 +7,15 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        if (args.Contains("--retained-exact-slide-proof", StringComparer.Ordinal))
+        {
+            if (args.Length != 2 || args[0] != "--retained-exact-slide-proof")
+            {
+                Console.Error.WriteLine("Usage: --retained-exact-slide-proof <absolute-retained-R5-packet>; no preview combinations.");
+                return 2;
+            }
+            return RetainedExactSlideProof.Run(args[1]);
+        }
         if (args is ["--walking-preview-proof"]) return WalkingPreviewProof.Run();
         if (args is ["--spatial-audio-proof"]) return GameplayAudioProof.Run();
         if (args.Contains("--spatial-audio-preview", StringComparer.Ordinal) &&
