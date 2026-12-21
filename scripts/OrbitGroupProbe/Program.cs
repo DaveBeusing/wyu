@@ -11,6 +11,22 @@ if (args is ["--flight-presentation-wait-proof"])
     return;
 }
 
+if (args is ["--full-frame-timing-proof"])
+{
+    NativeOrbitFullFrameTimingVerifierProbe.Verify();
+    return;
+}
+if (args is ["--full-frame-timing", var fullFrameDirectory])
+{
+    try { Console.WriteLine(JsonSerializer.Serialize(NativeOrbitCaptureVerifier.VerifyFullFrameTiming(fullFrameDirectory))); }
+    catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
+        JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException or NotSupportedException)
+    {
+        Console.Error.WriteLine("Invalid full-frame Orbit timing: " + exception.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
 if (args is ["--native-timing", var timingDirectory])
 {
     try
@@ -75,6 +91,7 @@ if (args is ["--native-capture", var captureDirectory])
 NativeOrbitOracleProbe.Verify();
 NativeOrbitCaptureVerifierProbe.Verify();
 NativeOrbitTimingVerifierProbe.Verify();
+NativeOrbitFullFrameTimingVerifierProbe.Verify();
 
 if (args is ["--client", var clientAssembly])
 {
