@@ -16,13 +16,16 @@ internal static class ReferenceSky
     {
         var right = Vector3.Normalize(Vector3.Cross(forward, up));
         var aerosol = ReferenceDaylight.PreviewEnabled ? 1 + 0.35f * Math.Clamp(haze, 0, 1) : 1;
-        return new RenderSky(ProceduralGlobe.Float(eye), Vector3.Normalize(forward),
+        var sky = new RenderSky(ProceduralGlobe.Float(eye), Vector3.Normalize(forward),
             Vector3.Normalize(Vector3.Cross(right, forward)), fov,
             ReferencePlanet.RadiusMeters, ReferencePlanet.RadiusMeters + 112, 40, 14,
             new(0.0012f, 0.0026f, 0.005f), new(0.002f * aerosol),
             new(0.0014f, 0.003f, 0.006f), new(0.0024f * aerosol),
             sunDirection ?? ReferenceWeather.SunDirection(tick, fraction), 16, 0.009f,
             unchecked((uint)seed ^ (uint)(seed >> 32)))
-        { Celestial = ReferenceNightSky.Enabled ? ReferenceNightSky.Create(tick, fraction, orbitDemo) : null };
+        { Celestial = null };
+        return ReferenceNightSky.Enabled
+            ? sky with { Celestial = ReferenceNightSky.CreateVisible(sky, tick, fraction, orbitDemo) }
+            : sky;
     }
 }

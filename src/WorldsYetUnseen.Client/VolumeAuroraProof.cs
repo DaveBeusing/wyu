@@ -28,7 +28,7 @@ internal static class VolumeAuroraProof
             const double fraction = .5;
             var inputSky = ReferenceSky.Create(eye, Vector3.UnitZ, Vector3.UnitY, 1, 42, tick, fraction, 0) with { Celestial = null };
             var sky = VolumeAuroraProfile.SelectBackground(inputSky, tick, fraction);
-            Require(sky.Celestial == ReferenceNightSky.Create(tick, fraction) &&
+            Require(sky.Celestial == ReferenceNightSky.CreateVisible(inputSky, tick, fraction) &&
                 sky.Celestial is { StarRadiance: > 0, BackgroundRadiance: > 0, Catalogue: RenderCelestialCatalogue.BrightStarsJ2000V1 },
                 "Aurora preview did not select the real existing nonzero catalogue/background recipe.");
             Require((sky with { Celestial = null }) == inputSky,
@@ -57,7 +57,7 @@ internal static class VolumeAuroraProof
             const double visualFraction = .25;
             var presentationBackground = VolumeAuroraProfile.SelectBackground(inputSky, visualTick, visualFraction);
             var separatedClocks = VolumeAuroraProfile.Apply(presentationBackground, 42, tick, fraction, options);
-            Require(separatedClocks.Celestial == ReferenceNightSky.Create(visualTick, visualFraction) &&
+            Require(separatedClocks.Celestial == ReferenceNightSky.CreateVisible(inputSky, visualTick, visualFraction) &&
                 separatedClocks.Aurora == applied.Aurora && separatedClocks.EyeMeters == inputSky.EyeMeters &&
                 separatedClocks.SunDirection == inputSky.SunDirection,
                 "Presentation catalogue time replaced saved Aurora time or changed eye/sun inputs.");
@@ -114,7 +114,7 @@ internal static class VolumeAuroraProof
             VerifyWorldRootIsolation(options, freeOptions);
             var nightBackground = VolumeAuroraProfile.SelectBackground(inputSky, ReferenceWeather.InitialTick + 18_000, 0);
             var nightShortcutSky = VolumeAuroraProfile.Apply(nightBackground, 42, tick, fraction, options);
-            Require(nightShortcutSky.Celestial == ReferenceNightSky.Create(ReferenceWeather.InitialTick + 18_000, 0) &&
+            Require(nightShortcutSky.Celestial == ReferenceNightSky.CreateVisible(inputSky, ReferenceWeather.InitialTick + 18_000, 0) &&
                 nightShortcutSky.Aurora == applied.Aurora,
                 "Night startup presentation replaced the saved actual Aurora clock.");
             var preview = VolumeAuroraOptions.Parse(["--preview-activity", "0.8"]);

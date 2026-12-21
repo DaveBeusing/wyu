@@ -3,10 +3,30 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.50609350325.1` and retains exact package-content lockfile hashes.
+`0.1.0-dev.50696072816.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses original successful regular master push producer
+[50696072816, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50696072816),
+source `b149c79263b881882e5654e985a39fa16a6a27f2`. Its complete
+[immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50696072816.1-immutable-complete)
+retains all fifteen assets, independently downloaded and byte-verified before
+and after publication. Original manifest SHA-256:
+`4517086F310F584FF3CDC953F1C3665805107BAA4B91D0E67EEB910063651BE0`;
+archive record `1300ED39405B394470E1638847AAD58E1AF75447FCF875C4EB0E81BB5253A9DC`;
+original artifact ZIP `4BD1053B343A6601BD0DDC1927E2DBB5A04D2C182F7B3F653F354EDFD5CA77F0`.
+The source LICENSE retains SHA-256
+`B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7`.
+This compatible bundle includes celestial twilight (#392) and continuous
+regional ground-fog blending (#398), while retaining the prior simulation,
+ExactSlide and audio implementations. Its role is
+`opt-in-unqualified-celestial-ground-fog-audio-walking-preview`;
+`defaultActivation=false` and `productionQualified=false`. Previous binary,
+interactive, installed and performance evidence stays bound to its original
+source/package/runtime. The new consumer requires its own build and CI;
+manual Save/Continue, device/cave audio and full WP18 qualification remain open.
+
+The preceding reference pin used original successful regular master push producer
 [50609350325, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50609350325),
 source `25f93b594fd95331d38c835a6e975836ef2c82f7`. The complete
 [immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50609350325.1-immutable-complete)

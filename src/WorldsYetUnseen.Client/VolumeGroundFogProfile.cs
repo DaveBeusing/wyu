@@ -47,9 +47,10 @@ internal static class VolumeGroundFogProfile
         // Existing regional weather/biome and saved clock supply the recipe.
         // Native heights are upper geometric proxies, not exact terrain heights
         // or a conservative bound on physical fog density.
-        var fog = new GroundFogProfile(highland > .5f ? GroundFogShape.MountainHaze : GroundFogShape.ValleyMist,
+        var fog = new GroundFogProfile(GroundFogShape.ValleyMist,
             -24, 96, 12 + 20 * highland, fogOverride == true ? .9f : cloudiness * (.25f + .5f * biome.Meadow / 255f),
-            new Vector3(.012f), new Vector3(.001f + .012f * daylight, .002f + .014f * daylight, .004f + .018f * daylight));
+            new Vector3(.012f), new Vector3(.001f + .012f * daylight, .002f + .014f * daylight, .004f + .018f * daylight))
+        { MountainHazeBlend = highland };
         if (!fog.IsValid(sky.PlanetRadiusMeters)) return false;
         result = sky with { GroundFog = fog };
         return true;

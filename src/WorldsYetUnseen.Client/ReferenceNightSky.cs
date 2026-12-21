@@ -1,12 +1,13 @@
 using System.Numerics;
 using Groundwork.Rendering;
+using Groundwork.Rendering.Celestial;
 
 namespace WorldsYetUnseen.Client;
 
 /// <summary>Earth-reference J2000 presentation for the fictional planet, not target-system astrometry.</summary>
 internal static class ReferenceNightSky
 {
-    internal const string ProfileId = "wyu.reference-night-sky.v1";
+    internal const string ProfileId = "wyu.reference-night-sky.v2";
     internal static readonly bool Enabled;
 
     static ReferenceNightSky() => Enabled = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY") == "1";
@@ -19,6 +20,17 @@ internal static class ReferenceNightSky
         using var reader = new StreamReader(source);
         Console.WriteLine(reader.ReadToEnd());
         return 0;
+    }
+
+    // Always derive visibility from authored full-night radiance, never an already
+    // attenuated profile. The actual canonical eye supplies horizon-up; camera
+    // roll, scene exposure and rebase origin do not enter the celestial policy.
+    internal static RenderCelestialSky CreateVisible(RenderSky sky, ulong tick, double fraction, bool orbitDemo = false)
+    {
+        var night = Create(tick, fraction, orbitDemo);
+        var elevation = Vector3.Dot(Vector3.Normalize(sky.EyeMeters), sky.SunDirection);
+        return CelestialTwilight.Astronomical.TryApply(night, elevation, out var visible)
+            ? visible : night with { StarRadiance = 0, BackgroundRadiance = 0 };
     }
 
     internal static RenderCelestialSky Create(ulong tick, double fraction, bool orbitDemo = false)
