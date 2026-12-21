@@ -6,7 +6,7 @@ $tokens=$null; $parseErrors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile(
     (Join-Path $PSScriptRoot 'Capture-NativeOrbitSmoke.ps1'),[ref]$tokens,[ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors -join "`n") }
-foreach ($name in 'Get-SmokeFullFrameFlags','Get-SmokeChildrenPerArm','Assert-SmokeFullFrameReport','Get-SmokeArms','Read-SmokeDeadline','Assert-SmokeBudget','Assert-FunctionalCoverage',
+foreach ($name in 'Get-SmokeFullFrameFlags','Get-SmokeChildrenPerArm','Assert-SmokeFullFrameReport','Invoke-SmokeFullFrameVerifier','Get-SmokeArms','Read-SmokeDeadline','Assert-SmokeBudget','Assert-FunctionalCoverage',
     'Get-SmokeWorkerScript','Invoke-BoundedChild','Get-SmokeClientInvocation','Read-SmokeChildReceipt',
     'Get-SmokePackageGSmoke','Assert-SmokeEditedPadMode','Read-SmokeEditedFile','Convert-SmokeEditedJson',
     'Read-SmokeEditedPadEvidence','Assert-SmokeEditedCapture') {
@@ -44,6 +44,16 @@ $fullReport.Phases[0].Measured=2000; $fullReport.Samples[0].ReadbackRecorded=$tr
 Reject { Assert-SmokeFullFrameReport $fullReport $true } 'diagnostic readback in reference'
 $fullReport.Samples[0].ReadbackRecorded=$false; $fullReport.Scheduling='serialized-prior-queue-idle'
 Reject { Assert-SmokeFullFrameReport $fullReport $true } 'serialized capture promoted to asynchronous'
+$originalBounded=${function:Invoke-BoundedChild}
+try {
+    function Invoke-BoundedChild([string[]]$Arguments,[hashtable]$Flags,[string]$Prefix) {
+        [pscustomobject]@{ Arguments=$Arguments;Flags=$Flags;Prefix=$Prefix }
+    }
+    $dispatch=Invoke-SmokeFullFrameVerifier 'C:\fixture\probe.dll' 'C:\fixture\capture with spaces' 'C:\fixture\proof'
+    if ($dispatch.Arguments.Count -ne 3 -or $dispatch.Arguments[0] -cne 'C:\fixture\probe.dll' -or
+        $dispatch.Arguments[1] -cne '--full-frame-timing' -or $dispatch.Arguments[2] -cne 'C:\fixture\capture with spaces' -or
+        $dispatch.Flags.Count -ne 0 -or $dispatch.Prefix -cne 'C:\fixture\proof') { throw 'Actual full-frame dispatch signature changed.' }
+} finally { Set-Item -Path Function:\Invoke-BoundedChild -Value $originalBounded }
 $default=@(Get-SmokeArms $false); $selected=@(Get-SmokeArms $true)
 if ($default.Count -ne 4 -or ($default.Mode -join ',') -cne 'baseline,grouped-unculled,baseline,horizon' -or
     ($default.Groups -join ',') -cne '2,97,2,97' -or $selected.Count -ne 1 -or

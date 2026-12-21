@@ -51,6 +51,9 @@ function Assert-SmokeFullFrameReport($Report,[bool]$Reference) {
         }
     }
 }
+function Invoke-SmokeFullFrameVerifier([string]$Verifier,[string]$Capture,[string]$Prefix) {
+    Invoke-BoundedChild @($Verifier,'--full-frame-timing',$Capture) @{} $Prefix
+}
 function Get-SmokeArms([bool]$SelectC) {
     if ($SelectC) { return @{Mode='horizon';Context='Horizon';Groups=97} }
     return @(@{Mode='baseline';Context='Baseline';Groups=2},@{Mode='grouped-unculled';Context='GroupedUnculled';Groups=97},
@@ -612,7 +615,7 @@ try {
         $attempt.Coverage=Assert-FunctionalCoverage $attempt.Report $capture $arm.Context $arm.Groups $ReferenceExtent.IsPresent $attempt.Client.ProcessId
         if ($EditedPadRoute) { $attempt.ObservedEditEvidence=Assert-SmokeEditedCapture $attempt.Report $capture $editedEvidence $attempt.Client.ProcessId }
         if ($FullFrameTiming) {
-            $attempt.FullFrameVerifier=Invoke-BoundedChild $verifierDotnet @($verifier,'--full-frame-timing',$capture) $root @{} (Join-Path $root ($name+'-full-frame-verifier'))
+            $attempt.FullFrameVerifier=Invoke-SmokeFullFrameVerifier $verifier $capture (Join-Path $root ($name+'-full-frame-verifier'))
             $attempt.FullFrameReport=Get-Content -LiteralPath $attempt.FullFrameVerifier.Stdout -Raw | ConvertFrom-Json
             Assert-SmokeFullFrameReport $attempt.FullFrameReport $ReferenceOrbitSamples.IsPresent
         }
