@@ -766,9 +766,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.WorkRejected;
             throw new InvalidOperationException("Terrain generation did not complete.");
         }
-        await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= mask, token,
+        await WaitForPresentationAsync(renderer, mask,
             pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
-                new(timing.Path, "mask", terrain, view, work.Generation, mask)).ConfigureAwait(false);
+                new(timing.Path, "mask", terrain, view, work.Generation, mask), token: token).ConfigureAwait(false);
         if (independentCopy is not null)
             await independentCopy.ObserveRetirementAsync(timing!.Path, mask, token).ConfigureAwait(false);
         if (timing is null)
@@ -854,9 +854,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         warpReturn?.Readback.Arm("near-after-return", sequence);
         SkyHandoffDiagnostics.Mark("near-content-submit", sequence);
         RequireMesh(renderer.TrySubmitVolumeTerrain(work.Generation, sequence, SkyMeasurements.Submit(camera)));
-        await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token,
+        await WaitForPresentationAsync(renderer, sequence,
             pauseWhileMinimized: true, r09Presentation: timing is null ? null :
-                new(timing.Path, "content", terrain, view, work.Generation, sequence)).ConfigureAwait(false);
+                new(timing.Path, "content", terrain, view, work.Generation, sequence), token: token).ConfigureAwait(false);
         if (warpReturn is { } probe)
             await CompleteNearReadbackAsync(probe.Readback, renderer, terrain, camera, probe.Tick, presentationTick, 0,
                 probe.Digest, probe.Pad, false, token).ConfigureAwait(false);
@@ -1276,6 +1276,32 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         catch (Exception error)
         {
             observer?.RecordLive(error is OperationCanceledException ? R09ObserverPhase.Cancelled : R09ObserverPhase.Faulted);
+            throw;
+        }
+    }
+
+    private async Task WaitForPresentationAsync(D3D12Renderer renderer, ulong sequence,
+        bool pauseWhileMinimized, R09PresentationWait? r09Presentation, CancellationToken token)
+    {
+        try
+        {
+            await FlightPresentationWait.WaitForSequenceAsync(sequence,
+                (expected, cancellation) => renderer.WaitForPresentedAsync(expected, cancellation).AsTask(),
+                expected => renderer.Read().LastPresentedSequence >= expected,
+                () =>
+                {
+                    var state = renderer.Read();
+                    if (state.Lifecycle == RendererLifecycle.Stopping &&
+                        r09Presentation is { Path: VolumeWorkClass.Movement } stopping)
+                        WriteR09PresentationWaitFailure(stopping, renderer, state);
+                    RequireHealthyRenderer(state);
+                }, () => window.Read().Phase == HostWindowPhase.Minimized, pauseWhileMinimized, token)
+                .ConfigureAwait(false);
+        }
+        catch (Exception error) when (error is OperationCanceledException or TimeoutException)
+        {
+            if (r09Presentation is { } presentation)
+                WriteR09PresentationWaitFailure(presentation, renderer);
             throw;
         }
     }
