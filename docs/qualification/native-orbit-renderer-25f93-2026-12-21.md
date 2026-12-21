@@ -96,3 +96,22 @@ No new renderer admission or execution result follows from the older retained
 25f93 replay. Independent final reviews and exact package-backed validation must
 cover the delivered snapshot; their results belong to the associated pull request.
 All runtime/installed/production gates remain separate.
+
+## Native-readiness successor
+
+The exact renderer `0.1.0+35ef5e8f90dc97e04108117b0225d25844d73c58`
+(Groundwork #405, tree `454cf6cb57354a8df122e8c0a839d7486e4817ab`) maps to the
+same restricted `ReviewedFrameTerrain` transform profile. Relative to `3a61e598`,
+its six changed files cover volume-native readiness notification, portable/native
+controls and two additive CI selectors. The selected ordinary terrain vertex,
+matrix/upload/root/input/position packing paths and shader compiler declarations
+remain unchanged. This source comparison provides no generated-DXIL or
+whole-renderer identity, timing or qualification transfer.
+
+The new identity still requires all three path flags explicitly false, nonfused
+recording, zero translation, and the unchanged arithmetic/tolerance/work limits.
+Unknown revisions and the legacy version-only helper remain unchanged. The new
+exact string is covered by the same positive and negative restricted-path controls.
+Regular verified packages, affected Client/probe builds, independent final reviews
+and required consumer CI remain delivery gates; native and production qualification
+remain separate.
