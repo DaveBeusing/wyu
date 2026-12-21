@@ -131,6 +131,8 @@ internal sealed class FullFrameReceipts
             DrainLocked(); _sealed = true;
             var stopped = _rendererCount > 0;
             for (var i = 0; i < _rendererCount; i++) stopped &= _renderers[i]!.Read().Lifecycle == RendererLifecycle.Stopped;
+            var unboundGpuRows = 0;
+            for (var i = 0; i < _gpuCount; i++) if (!_gpu[i].OrbitalCaptureBound) unboundGpuRows++;
             var client = Identity(typeof(FullFrameReceipts).Assembly);
             var renderer = Identity(typeof(D3D12Renderer).Assembly);
             var pages = new List<object>(); FileStream? page = null; IncrementalHash? hash = null;
@@ -159,6 +161,7 @@ internal sealed class FullFrameReceipts
                         gpuFrequency = g.GpuFrequency, ownerBeginQpc = g.OwnerBeginQpc, recordBeginQpc = g.RecordBeginQpc,
                         submitEndQpc = g.SubmitEndQpc, receiptQpc = g.ReceiptQpc, qpcFrequency = g.QpcFrequency,
                         mode = g.Mode.ToString(), status = g.Status.ToString(), droppedSamples = g.DroppedSamples, readbackRecorded = g.ReadbackRecorded,
+                        orbitalCaptureBound = g.OrbitalCaptureBound,
                     } });
                 }
             }
@@ -179,6 +182,8 @@ internal sealed class FullFrameReceipts
                 sourceQualification = "UNQUALIFIED", physicalDisplay = "UNAVAILABLE", cpuScope = "elapsed-host-frame",
                 gpuScope = "renderer-command-list-excludes-present-other-command-lists-and-timestamp-resolve",
                 scheduling = "asynchronous-fence-retirement", readbackMode = "per-frame-recorded",
+                observationScope = "native-orbit-bound-frames", unboundGpuRows,
+                observationScopeNote = "All unbound GPU rows are retained; they provide no near-frame CPU/Present qualification or full-route coverage",
                 capacity = Capacity, ownerCapacity = OwnerCapacity, phaseCapacity = PhaseCapacity,
                 retainedCpuUpperBoundBytes = RetainedCpuUpperBoundBytes,
                 retainedCpuScope = "owned-fixed-receipt-arrays-and-trace-plus-bounded-headers-and-phase-strings; excludes renderer/native storage, export temporaries and whole heap; separate from world quotas",
