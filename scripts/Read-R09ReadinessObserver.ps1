@@ -108,11 +108,11 @@ function Read-R09ReadinessObserver([string[]]$Lines) {
         $rows=$observer['Rows']
         if ($rows -isnot [object[]] -or $rows.Length -lt 1 -or $rows.Length -gt 256 -or
             $observer['ObservedReady'] -lt $observer['ReleaseRequested']) { throw 'Invalid observer rows or interval.' }
-        $previous=$null; $last=$observer['ReleaseRequested']; $poll=0; $timeout=$false; $managed=0; $native=0
+        $previous=$null; $last=$observer['ReleaseRequested']; $poll=0; $timeout=$false; $managed=0; $native=0; $notificationWait=$null
         $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         foreach ($row in $rows) {
             Assert-R09ObserverFields $row @('Phase','Qpc','ManagedThreadId','OsThreadId','Poll','TimeoutCheck')
-            if ($row['Phase'] -isnot [string] -or $row['Phase'] -cnotin @('PollEntered','PollFalse','PollTrue','PollFault','DelayRequested','DelayResumed','Cancelled','Faulted')) { throw 'Unknown observer phase.' }
+            if ($row['Phase'] -isnot [string] -or $row['Phase'] -cnotin @('PollEntered','PollFalse','PollTrue','PollFault','DelayRequested','DelayResumed','Cancelled','Faulted','ReadinessWaitRequested','ReadinessNotificationResumed','ReadinessTickResumed')) { throw 'Unknown observer phase.' }
             Assert-R09ObserverInteger $row['Qpc'] $last $observer['ObservedReady']
             Assert-R09ObserverInteger $row['ManagedThreadId'] 1 ([int]::MaxValue)
             Assert-R09ObserverInteger $row['OsThreadId'] 1 ([uint32]::MaxValue)
@@ -122,15 +122,23 @@ function Read-R09ReadinessObserver([string[]]$Lines) {
             if (!$seen.Add($key)) { throw 'Duplicate observer event.' }
             $allowed=if($null -eq $previous){@('PollEntered')}else{switch -CaseSensitive ($previous) {
                 'PollEntered' { @('PollFalse','PollTrue','PollFault'); break }
-                'PollFalse' { if($timeout){@('Faulted')}else{@('DelayRequested','Faulted')}; break }
+                'PollFalse' { if($timeout){@('Faulted')}else{@('DelayRequested','ReadinessWaitRequested','Faulted')}; break }
                 'PollTrue' { if($timeout){@('PollEntered')}else{@()}; break }
                 'DelayRequested' { @('DelayResumed','Cancelled','Faulted'); break }
                 'DelayResumed' { @('PollEntered','Faulted'); break }
+                'ReadinessWaitRequested' { @('ReadinessNotificationResumed','ReadinessTickResumed','Cancelled','Faulted'); break }
+                'ReadinessNotificationResumed' { @('PollEntered','Faulted'); break }
+                'ReadinessTickResumed' { @('PollEntered','Faulted'); break }
                 'PollFault' { @('Faulted'); break }
                 default { @() }
             }}
             if ($row['Phase'] -cnotin $allowed -or ($null -eq $previous -and $row['TimeoutCheck']) -or
                 ($previous -ceq 'PollTrue' -and $row['TimeoutCheck'])) { throw 'Invalid observer state transition.' }
+            if($row['Phase'] -cin @('DelayRequested','ReadinessWaitRequested')) {
+                $kind=$row['Phase'] -ceq 'ReadinessWaitRequested'
+                if($null -ne $notificationWait -and $notificationWait -ne $kind){throw 'Mixed timer and notification wait protocols.'}
+                $notificationWait=$kind
+            }
             if ($row['Phase'] -ceq 'PollEntered') {
                 $poll++; $timeout=$row['TimeoutCheck']; $managed=$row['ManagedThreadId']; $native=$row['OsThreadId']
             } elseif ($row['TimeoutCheck'] -ne $timeout) { throw 'Observer timeout identity changed.' }
@@ -163,6 +171,7 @@ function Read-R09ReadinessObserver([string[]]$Lines) {
         }
         $frequency=[decimal]$observer['Frequency']; $last=[decimal]$observer['ReleaseRequested']; $label='ReleaseToFirstPoll'
         $segments=[Collections.Generic.List[object]]::new(); $within=$false; $delays=0
+        $readinessWaits=0; $notificationWakes=0; $tickWakes=0; $withinReadiness=$false
         $events=$observer['Rows']
         for ($i=0; $i -lt $events.Length; $i++) {
             $event=$events[$i]; $qpc=[decimal]$event['Qpc']
@@ -170,10 +179,20 @@ function Read-R09ReadinessObserver([string[]]$Lines) {
             if ($event['Phase'] -ceq 'DelayRequested' -and $i+1 -lt $events.Length -and $events[$i+1]['Phase'] -ceq 'DelayResumed') {
                 $delays++; $within=$within -or ($upload.NativeReadyWritten -ge $event['Qpc'] -and $upload.NativeReadyWritten -le $events[$i+1]['Qpc'])
             }
+            if ($event['Phase'] -ceq 'ReadinessWaitRequested' -and $i+1 -lt $events.Length -and
+                $events[$i+1]['Phase'] -cin @('ReadinessNotificationResumed','ReadinessTickResumed')) {
+                $readinessWaits++
+                if($events[$i+1]['Phase'] -ceq 'ReadinessNotificationResumed'){$notificationWakes++}else{$tickWakes++}
+                $withinReadiness=$withinReadiness -or ($upload.NativeReadyWritten -ge $event['Qpc'] -and $upload.NativeReadyWritten -le $events[$i+1]['Qpc'])
+            }
             $last=$qpc
             $label=switch -CaseSensitive ($event['Phase']) {
                 'PollEntered' {'Predicate'} 'PollFalse' {'AfterFalse'} 'DelayRequested' {'DelayRequestedToResumed'}
-                'DelayResumed' {'ResumeToPoll'} 'PollTrue' {'TrueToObservedReady'} default {'Other'}
+                'DelayResumed' {'ResumeToPoll'} 'PollTrue' {'TrueToObservedReady'}
+                'ReadinessWaitRequested' {'ReadinessWaitToResumed'}
+                'ReadinessNotificationResumed' {'NotificationResumeToPoll'}
+                'ReadinessTickResumed' {'HealthTickResumeToPoll'}
+                default {'Other'}
             }
         }
         $segments.Add([pscustomobject]@{Kind=$label;StartQpc=$last;EndQpc=$observer['ObservedReady'];Milliseconds=([decimal]$observer['ObservedReady']-$last)*1000/$frequency})
@@ -183,7 +202,10 @@ function Read-R09ReadinessObserver([string[]]$Lines) {
             OriginalTotalMs=$upload.OriginalTotalMs; Above50ms=$upload.Above50ms; PollCount=$observer['PollCount']; DelayCount=$delays
             NativeReadyToObservedMs=([decimal]$upload.ObservedReady-[decimal]$upload.NativeReadyWritten)*1000/$frequency
             NativeReadyWithinDelay=$within; Instrumented=$true; ProducerAttributable=$observer['Attributable']; IndependentlyAttributable=$true
-            Scope='READINESS_POLL_DIAGNOSTIC_ONLY'; Qualification='BLOCKED'; HistoricalFailuresResolved=$false
+            ReadinessWaitCount=$readinessWaits; NotificationWakeCount=$notificationWakes; HealthTickWakeCount=$tickWakes
+            NativeReadyWithinReadinessWait=$withinReadiness
+            Scope=if($readinessWaits){'READINESS_NOTIFICATION_DIAGNOSTIC_ONLY'}else{'READINESS_POLL_DIAGNOSTIC_ONLY'}
+            Qualification='BLOCKED'; HistoricalFailuresResolved=$false
             RowsJson=ConvertTo-Json -InputObject $events -Depth 6 -Compress
             SegmentsJson=ConvertTo-Json -InputObject $segments.ToArray() -Depth 6 -Compress
         }

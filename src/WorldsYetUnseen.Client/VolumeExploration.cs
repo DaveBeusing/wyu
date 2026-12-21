@@ -789,7 +789,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     return TerrainPublicationOutcome.InvalidRegion;
             }
             RequireMesh(upload);
-            await WaitAsync(renderer, () => renderer.IsVolumeTerrainReady(work.Generation), token).ConfigureAwait(false);
+            await WaitForNativeTerrainAsync(renderer, work.Generation, token).ConfigureAwait(false);
             await BeginAsync(token).ConfigureAwait(false);
         }
         else
@@ -1250,6 +1250,34 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             count++;
         }
         return count;
+    }
+
+    private static async Task WaitForNativeTerrainAsync(D3D12Renderer renderer, ulong generation,
+        CancellationToken token, R09ReadinessObserver? observer = null)
+    {
+        try
+        {
+            Func<bool> ready = () => renderer.IsVolumeTerrainReady(generation);
+            // The notification only wakes this operation. The original generation-bound predicate
+            // remains authoritative, and the unchanged health tick/30s budget cover stale wakes.
+            await FlightPresentationWait.WaitAsync(
+                cancellation => renderer.WaitForVolumeTerrainReadyAsync(generation, cancellation).AsTask(),
+                observer is null ? ready : () => observer.Check(ready),
+                () => RequireHealthyRenderer(renderer.Read()), static () => false, token,
+                observeWait: observer is null ? null : phase => observer.RecordLive(phase switch
+                {
+                    RendererReadinessWaitPhase.Requested => R09ObserverPhase.ReadinessWaitRequested,
+                    RendererReadinessWaitPhase.NotificationResumed => R09ObserverPhase.ReadinessNotificationResumed,
+                    RendererReadinessWaitPhase.HealthTickResumed => R09ObserverPhase.ReadinessTickResumed,
+                    _ => throw new InvalidOperationException("Unknown renderer readiness wait phase.")
+                }), timeoutReady: observer is null ? null : () => observer.Check(ready, timeoutCheck: true))
+                .ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            observer?.RecordLive(error is OperationCanceledException ? R09ObserverPhase.Cancelled : R09ObserverPhase.Faulted);
+            throw;
+        }
     }
 
     private async Task WaitAsync(D3D12Renderer renderer, Func<bool> ready, CancellationToken token,

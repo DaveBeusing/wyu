@@ -1,6 +1,8 @@
 namespace WorldsYetUnseen.Client;
 
-// Fly-only presentation acknowledgement. The renderer already owns the notification;
+internal enum RendererReadinessWaitPhase { Requested, NotificationResumed, HealthTickResumed }
+
+// Renderer-owned presentation/preparation notification, reusing the original health tick;
 // the original 8ms tick remains responsible for health, minimize and active-budget checks.
 internal static class FlightPresentationWait
 {
@@ -9,7 +11,8 @@ internal static class FlightPresentationWait
 
     internal static async Task WaitAsync(Func<CancellationToken, Task> presentation,
         Func<bool> ready, Action requireHealthy, Func<bool> minimized, CancellationToken token,
-        TimeProvider? clock = null, Func<TimeSpan, CancellationToken, Task>? delay = null)
+        TimeProvider? clock = null, Func<TimeSpan, CancellationToken, Task>? delay = null,
+        Action<RendererReadinessWaitPhase>? observeWait = null, Func<bool>? timeoutReady = null)
     {
         ArgumentNullException.ThrowIfNull(presentation);
         ArgumentNullException.ThrowIfNull(ready);
@@ -34,18 +37,22 @@ internal static class FlightPresentationWait
                 var started = clock.GetTimestamp();
                 var paused = minimized();
                 tick = delay(TickInterval, stop.Token);
+                observeWait?.Invoke(RendererReadinessWaitPhase.Requested);
                 if (notificationPending && await Task.WhenAny(notification, tick).ConfigureAwait(false) == notification)
                 {
                     await notification.ConfigureAwait(false); // Observe stop/fault/cancellation, not success by notification alone.
+                    observeWait?.Invoke(RendererReadinessWaitPhase.NotificationResumed);
                     notificationPending = false;
                     if (ready()) return;
                     requireHealthy();
                     // A completed notification with a false predicate is not a new waiter or a spin.
                     // Consume this same tick, then retain only the original bounded fallback.
+                    observeWait?.Invoke(RendererReadinessWaitPhase.Requested);
                 }
                 await tick.ConfigureAwait(false);
+                observeWait?.Invoke(RendererReadinessWaitPhase.HealthTickResumed);
                 if (!paused) remaining -= clock.GetElapsedTime(started);
-                if (remaining <= TimeSpan.Zero && !ready())
+                if (remaining <= TimeSpan.Zero && !(timeoutReady ?? ready)())
                     throw new TimeoutException("Timed out waiting for terrain presentation or GPU preparation.");
                 if (ready()) return;
                 requireHealthy();

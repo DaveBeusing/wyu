@@ -3,23 +3,33 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.50745919371.1` and retains exact package-content lockfile hashes.
+`0.1.0-dev.50769061157.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[50745919371, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50745919371/attempts/1),
-source `3a61e59846fa55a598e09c95e4ba4ac0e96b61cb` (Groundwork #403).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50745919371.1-immutable-complete)
+[50769061157, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50769061157/attempts/1),
+source `35ef5e8f90dc97e04108117b0225d25844d73c58` (Groundwork #405).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50769061157.1-immutable-complete)
 retains fifteen assets independently verified byte-for-byte before and after publication.
 Original manifest SHA-256:
-`D5E2D484E2AACA5F798EFF59F01D030BCB66D9F419D272F233AE892019117EA1`;
-archive record `783FDE40917E7DFCE2C812A11759D9B3AF73DE52BB8633C9364AD88CCF47613B`;
-original artifact ZIP `20F9FCADA780D9C67203308A7463605B593033C7FA784D7D3A4A37E4885A0328`.
-The LICENSE digest remains unchanged. This cohort adds bounded default-off full-frame
-measurement using the existing fence-bound timing ring and explicit capture-scope
-metadata. The matching client preserves unbound rows without granting orbit credit;
-physical display, complete-route and performance qualification remain separate.
+`C252236997EA35E36CF08D60EB4EE4E6F2AD411EB4178E32C934EB7ACBBEAE9A`;
+archive record `905558FB2A0D3CDF6B5767BD0A6F04E63E28D098B28CF40BCC247FC216D2DAB0`;
+original artifact ZIP `08E57AC323850FF7A33F8C5F553E6447B1899E7CBF216E79BC7F9330C5B326DD`.
+The LICENSE digest remains unchanged. This cohort adds exact-generation native-ready
+notification without publication authority; consumer health, deadline and cancellation
+checks remain required. It retains bounded frame measurements and the compatible
+optical, audio and walking modules. No measured latency improvement or qualification
+is established by packaging or source inspection.
 
+The preceding frame-measurement pin used regular producer 50745919371 attempt 1,
+source `3a61e59846fa55a598e09c95e4ba4ac0e96b61cb` (Groundwork #403).
+Its immutable archive `archive-groundwork-0.1.0-dev.50745919371.1-immutable-complete`
+retains original manifest `D5E2D484E2AACA5F798EFF59F01D030BCB66D9F419D272F233AE892019117EA1`,
+record `783FDE40917E7DFCE2C812A11759D9B3AF73DE52BB8633C9364AD88CCF47613B`
+and ZIP `20F9FCADA780D9C67203308A7463605B593033C7FA784D7D3A4A37E4885A0328`.
+Its bounded default-off timing-ring measurements and explicit capture-scope metadata
+remain source/binary/protocol bound; unbound rows grant no orbit credit. Physical
+display, complete-route and performance qualification remain separate.
 The rejected sleeper-index-copy experiment (#404) is not included. The source
 contains #402 failure-only allocation diagnostics, which do not establish a cause fix
 for the historical allocation failure below. ExactSlide, audio and optical previews
@@ -585,3 +595,9 @@ identities; a fresh report does not transfer installed qualification.
 ## Development validation and qualification
 
 For ordinary work follow the [risk-based development policy](../AGENTS.md): reuse the approved immutable engine package when unchanged, build affected projects in the intended configuration, and run targeted tests or an applicable smoke. Use already-built outputs for further checks and accept equivalent successful CI evidence instead of repeating it locally. Batch coherent engine pins and keep required package identities, locks and provenance checks. Complete bootstrap, installed reference and lifecycle qualification are reserved for the applicable milestone, release or relevant contract change. Historical candidate records remain bound to their original inputs.
+
+## Exact native-readiness cohort — 21 December 2026
+
+The active consumer pins regular master producer `50769061157.1`, engine source `35ef5e8f90dc97e04108117b0225d25844d73c58`, via `archive-groundwork-0.1.0-dev.50769061157.1-immutable-complete`. Original manifest SHA256: `C252236997EA35E36CF08D60EB4EE4E6F2AD411EB4178E32C934EB7ACBBEAE9A`; archive-record SHA256: `905558FB2A0D3CDF6B5767BD0A6F04E63E28D098B28CF40BCC247FC216D2DAB0`.
+
+This cohort includes Groundwork #405 exact-generation native-readiness notification. Notification confers no publication authority; consumer health, deadline and cancellation checks remain required. It retains the frame-measurement, optical, audio and bounded walking capabilities. Historical allocation failures and the rejected #404 copy experiment retain their original scope; no old binary qualification or measured performance improvement transfers. Regular package verification, fresh locks, affected build/proofs and required consumer CI remain mandatory. Actual Continue/Walking, physical audio/device, installed and reference qualification remain separate gates.

@@ -28,6 +28,7 @@ internal static class NativeOrbitFalseRejectionOracle
 
     internal const string CapturedReviewedTerrainRenderer = "0.1.0+25f93b594fd95331d38c835a6e975836ef2c82f7";
     internal const string CapturedFrameTerrainRenderer = "0.1.0+3a61e59846fa55a598e09c95e4ba4ac0e96b61cb";
+    internal const string CapturedNativeReadinessRenderer = "0.1.0+35ef5e8f90dc97e04108117b0225d25844d73c58";
 
     // Classify once from the actual assembly identity (or the provenance-bound inventory).
     // Legacy eligibility is deliberately unchanged; the reviewed successor is path-restricted.
@@ -35,7 +36,8 @@ internal static class NativeOrbitFalseRejectionOracle
         SupportsCapturedVertexTransform(renderer) ? NativeOrbitVertexTransformProfile.Legacy :
         string.Equals(renderer, CapturedReviewedTerrainRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedTerrain25 :
-        string.Equals(renderer, CapturedFrameTerrainRenderer, StringComparison.Ordinal) ?
+        string.Equals(renderer, CapturedFrameTerrainRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, CapturedNativeReadinessRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain : NativeOrbitVertexTransformProfile.Unsupported;
 
     internal static bool SupportsCapturedVertexTransformPath(NativeOrbitVertexTransformProfile profile,
