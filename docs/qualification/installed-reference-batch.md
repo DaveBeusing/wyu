@@ -86,3 +86,31 @@ approval or qualification is added. The report remains BLOCKED/NO-GO. Use the
 existing retained data under a reviewed bounded offline window; do not capture
 again merely to inspect reasons. `--native-reasons-proof` runs only synthetic
 reason/parity controls and starts no application or GPU work.
+
+### Retained-data result · 21 December 2026
+
+One bounded read-only verification reused the two existing Horizon C captures at
+renderer `25f93b5`, with the independently reviewed Probe source `3245955` and the
+unchanged central `50696072816.1` package. Both calls exited normally; outer Job
+settlement, output drains and cleanup were verified without termination. Separate
+raw-data audit agrees; no capture or original evidence was rewritten.
+
+Each legacy report remains exactly 1,605 native frames, 1,589 Known, 16 Unknown,
+null aggregate mismatch and zero observed mismatches, with INCOMPLETE/BLOCKED/NO-GO
+status. Both reason reports identify the same 17 groups across those 16 frames as
+Frustum / `ClipBoundaryOrDegenerateTriangle`, with zero omitted details. No final
+Core or BackFacing Unknown result is reported. This label does not distinguish
+primitive clipping-boundary from degeneracy. Exact renderer `25f93b5` remains
+outside the existing FP32 certificate eligibility; no version admission follows.
+
+| Retained C capture | Submitted triangles | Terrain draw calls |
+| --- | ---: | ---: |
+| Horizon | 13,396,968 | 26,664 |
+| Normal cone | 13,158,376 | 26,198 |
+
+Geometry, matrices, viewport and numerical horizon inputs match across the 1,605
+corresponding frames, but WorldId/PlanIdentity authorities differ. These are
+standalone submission counts, not a qualified paired gain or CPU/GPU timings.
+Reference extent, full-phase CPU/GPU, physical display and the broader acceptance
+matrix remain missing. Raw output and identifiers stay local. The outer receipt
+SHA256 is `EAC5EA6A810FF36D12C3FC1CD85F685A802DB193F904C6CF4154F67E5684D5C5`.
