@@ -15,6 +15,8 @@ internal sealed class NativeOrbitCapture : IDisposable
 {
     private static readonly string? RendererInformationalVersion =
         typeof(D3D12Renderer).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+    private static readonly NativeOrbitVertexTransformProfile RendererTransformProfile =
+        NativeOrbitFalseRejectionOracle.CapturedVertexTransformProfile(RendererInformationalVersion);
     private const int MaximumFrames = 32768;
     private const int MaximumContexts = 64;
     private const int MaximumPages = 64;
@@ -298,8 +300,9 @@ internal sealed class NativeOrbitCapture : IDisposable
                 result = NativeOrbitFalseRejectionOracle.CheckFrustum(context.Meshes[group], native.WorldViewProjection);
                 result = NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(context.Meshes[group], native.WorldViewProjection,
                     result, horizonAuthority && native.HorizonAdmitted && native.HorizonEvaluated && group != native.MarkerIndex,
-                    eye, native.HorizonInnerRadius ?? double.NaN, nearRay, native.FusedTerrainStyle is null &&
-                    NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(RendererInformationalVersion),
+                    eye, native.HorizonInnerRadius ?? double.NaN, nearRay,
+                    NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransformPath(RendererTransformProfile,
+                        native.TexturedDrawPath, native.ShadowedDrawPath, native.MaterialPipelineBound, native.FusedTerrainStyle is null),
                     ref _remainingOracleTriangles);
             }
             else if (native.HorizonRejected.Contains(group))

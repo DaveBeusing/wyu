@@ -10,6 +10,7 @@ internal static class NativeOrbitCaptureVerifierProbe
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
     internal static void VerifyReasons()
     {
+        VerifyReviewedTerrainTransform();
         var root = Path.Combine(Path.GetTempPath(), "wyu-native-orbit-reasons-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
@@ -64,6 +65,93 @@ internal static class NativeOrbitCaptureVerifierProbe
                 "Reason accounting lost or duplicated groups");
             return traced;
         }
+    }
+
+    private static void VerifyReviewedTerrainTransform()
+    {
+        NativeOrbitOracleProbe.VerifyReviewedTerrainTransform();
+        var root = Path.Combine(Path.GetTempPath(), "wyu-reviewed-terrain-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var fixture = Fixture.Create(root, "enclosure", sourcePositions:
+                [new(-1.00001f,-.2f,.4f), new(-1.00001f,.2f,.4f), new(-1.00001f,0,.6f)]);
+            Reset();
+            var supported = NativeOrbitCaptureVerifier.Verify(fixture.Root);
+            Check(supported.OracleKnownFrames == 1 && supported.AlternativeFloat32Groups == 1 &&
+                supported.AlternativeCoreGroups == 0 && supported.OracleMismatchCount == 0 && supported.Qualification == "BLOCKED" &&
+                supported.RuntimeImplementation226 == "NO-GO", "Restricted synthetic enclosure grants no qualification");
+            foreach (var flag in new[] { "TexturedDrawPath", "ShadowedDrawPath", "MaterialPipelineBound" })
+            {
+                foreach (var invalid in new JsonNode?[] { JsonValue.Create(true), null, JsonValue.Create("false"), JsonValue.Create(0), new JsonObject() })
+                {
+                    Reset(); fixture.Native[flag] = invalid?.DeepClone(); fixture.Flush(); Unknown();
+                }
+                Reset(); fixture.Native.Remove(flag); fixture.Flush(); Unknown();
+            }
+            foreach (var fused in new JsonNode?[] { JsonValue.Create(0), JsonValue.Create("null"), new JsonObject() })
+            {
+                Reset(); fixture.Native["FusedTerrainStyle"] = fused?.DeepClone(); fixture.Flush(); Unknown();
+            }
+            Reset(); fixture.Native.Remove("FusedTerrainStyle"); fixture.Flush(); Unknown();
+            foreach (var renderer in new[]
+            {
+                "0.1.0+25f93", WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer.ToUpperInvariant(),
+                WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer + "-dirty",
+                WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer + " ",
+                WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer[..^1] + "8", "0.1.0-dev.50696072816.1",
+            })
+            {
+                Reset(); fixture.Manifest["renderer"] = renderer; fixture.Flush(); Unknown();
+            }
+            foreach (var legacy in new[] { WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedVertexTransformRenderer,
+                WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedVertexTransformSuccessorRenderer })
+            {
+                Reset(); fixture.Manifest["renderer"] = legacy;
+                fixture.Native["TexturedDrawPath"] = true; fixture.Native["ShadowedDrawPath"] = "legacy-malformed";
+                fixture.Native.Remove("MaterialPipelineBound"); fixture.Flush();
+                Check(NativeOrbitCaptureVerifier.Verify(fixture.Root).AlternativeFloat32Groups == 1,
+                    "Historical profiles must not acquire successor-only flag requirements");
+            }
+            Reset();
+            foreach (var budget in new long[] { 0, 1 })
+            {
+                var exhausted = NativeOrbitCaptureVerifier.Verify(fixture.Root, budget);
+                Check(exhausted.OracleUnknownFrames == 1 && exhausted.OracleMismatchCount is null && exhausted.AlternativeFloat32Groups == 0,
+                    "Original and alternative work exhaustion preserves nullable mismatch total");
+            }
+            var translated = Fixture.Create(root, "translated", sourcePositions:
+                [new(-1.00001f,-.2f,.4f), new(-1.00001f,.2f,.4f), new(-1.00001f,0,.6f)], sourceTranslation: Vector3.UnitY);
+            SetPath(translated); translated.Native["WorldViewProjection"] = JsonSerializer.SerializeToNode(Matrix4x4.Identity, Json); translated.Flush();
+            var translatedReport = NativeOrbitCaptureVerifier.Verify(translated.Root);
+            Check(translatedReport.OracleUnknownFrames == 1 && translatedReport.AlternativeFloat32Groups == 0 && translatedReport.OracleMismatchCount is null,
+                "Exact restricted identity cannot bypass translated-geometry rejection");
+            var visible = Fixture.Create(root, "visible", visible: true); SetPath(visible); visible.Flush();
+            var mismatch = NativeOrbitCaptureVerifier.Verify(visible.Root);
+            Check(mismatch.ObservedOracleMismatches == 1 && mismatch.Integrity == "CHANGES REQUIRED",
+                "Restricted identity preserves positive mismatch failure");
+            Console.WriteLine("PASS: reviewed terrain verifier flags, exact identity, legacy parity, translation, budget and mismatch controls.");
+
+            void Reset()
+            {
+                SetPath(fixture); fixture.Native["WorldViewProjection"] = JsonSerializer.SerializeToNode(Matrix4x4.Identity, Json); fixture.Flush();
+            }
+            void Unknown()
+            {
+                var report = NativeOrbitCaptureVerifier.Verify(fixture.Root);
+                Check(report.OracleUnknownFrames == 1 && report.AlternativeFloat32Groups == 0 && report.OracleMismatchCount is null &&
+                    report.ObservedOracleMismatches == 0, "Unsupported successor path must stay Unknown, not zero-error evidence");
+            }
+        }
+        finally { Directory.Delete(root, recursive: true); }
+
+        static void SetPath(Fixture fixture)
+        {
+            fixture.Manifest["renderer"] = WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer;
+            fixture.Native["TexturedDrawPath"] = false; fixture.Native["ShadowedDrawPath"] = false;
+            fixture.Native["MaterialPipelineBound"] = false; fixture.Native["FusedTerrainStyle"] = null;
+        }
+        static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     }
 
     internal static void Verify()
