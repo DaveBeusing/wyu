@@ -28,7 +28,8 @@ internal static class NativeOrbitOracleProbe
             reviewedRenderer[..11], reviewedRenderer.ToUpperInvariant(),
             reviewedRenderer + " ",
             reviewedRenderer + "-dirty",
-            reviewedRenderer[..^1] + "8", "0.1.0-dev.50696072816.1", "0.1.0-dev.50745919371.1",
+            reviewedRenderer[..^1] + (reviewedRenderer[^1] == '8' ? "9" : "8"),
+            "0.1.0-dev.50696072816.1", "0.1.0-dev.50745919371.1",
         })
             Check(NativeOrbitFalseRejectionOracle.CapturedVertexTransformProfile(unsupported) == NativeOrbitVertexTransformProfile.Unsupported,
                 "Reviewed identity must be ordinal/exact, not a package or future revision");
