@@ -113,7 +113,7 @@ try {
     Test-Case 'wrong producer event' $identity { $run.event = 'workflow_dispatch' }
     Test-Case 'wrong producer source' $identity { $run.head_sha = '0000000000000000000000000000000000000000' }
     Test-Case 'wrong producer repository' $identity { $run.head_repository.full_name = 'other/Groundwork' }
-    Test-Case 'wrong producer attempt' $identity { $run.run_attempt = '2' }
+    Test-Case 'wrong producer attempt' $identity { $run.run_attempt = ([int]$pins.GROUNDWORK_RUN_ATTEMPT + 1).ToString([Globalization.CultureInfo]::InvariantCulture) }
     Test-Case 'failed producer' $identity { $run.conclusion = 'failure' }
     Test-Case 'pending producer' $identity { $run.status = 'in_progress' }
     Test-Case 'mutable release' $metadata { $release.immutable = $false }
