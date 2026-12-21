@@ -140,6 +140,7 @@ internal static partial class NativeOrbitCaptureVerifier
             var h = hs[0]; var p = ps[0];
             // Owner work may complete before the host TrySubmit returns. Do not invent a queue ordering.
             if (h.Result != "Accepted" || h.Enter > g.Record ||
+                g.Record > Signed(frame.Native, "RecordingStartedQpc") || g.Submit < frame.Submitted ||
                 p.Result != 0 || p.RenderSequence != frame.Sequence || p.Lifetime != g.SwapChain ||
                 p.Process != frame.Process || p.Thread != frame.Thread || p.Before < g.Submit ||
                 g.Receipt < frame.Submitted || !usedHosts.Add(h))
@@ -191,7 +192,7 @@ internal static partial class NativeOrbitCaptureVerifier
 
         // These are per-capture denominators, not proof of five pairs or an installed campaign.
         var reference = complete && phases.Count > 0 && phases.All(p => p.Coverage == "COMPLETE" &&
-            p.Warmup == 256 && p.Measured is >= 2000 and <= 4096) ? "PER_CAPTURE_COUNTS_COMPLETE" : "INCOMPLETE";
+            p.Warmup == 256 && p.Measured is >= 2000 and <= 4096 && p.Retirement == 1) ? "PER_CAPTURE_COUNTS_COMPLETE" : "INCOMPLETE";
         return new("VALIDATED", complete ? "COMPLETE" : "INCOMPLETE", reference, "BLOCKED", "NO-GO",
             capture.Frames.Length, hosts.Count, gpus.Count, samples.Count, capture.Frames.Length - samples.Count,
             hosts.Count - usedHosts.Count, gpus.Count - usedGpus.Count, ambiguous, lost, samples, phases,

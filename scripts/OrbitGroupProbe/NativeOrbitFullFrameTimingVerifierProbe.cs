@@ -42,6 +42,10 @@ internal static class NativeOrbitFullFrameTimingVerifierProbe
                 r => r.Phases[0].HostP99 is null);
             Accept("query-ring-drop", f => f.Gpu["droppedSamples"] = 1UL, r => r.JoinedFrames == 0);
 
+            Accept("record-start-after-native-record", f => f.Gpu["recordBeginQpc"]=105L,
+                r => r.JoinedFrames==0 && r.Phases[0].GpuP99 is null);
+            Accept("owner-end-before-native-submit", f => f.Gpu["submitEndQpc"]=100L,
+                r => r.JoinedFrames==0 && r.Phases[0].OwnerP99 is null);
             Accept("serialized-mode-never-credited", f => f.Gpu["mode"] = "SerializedLegacyTiming",
                 r => r.JoinedFrames == 0 && r.Phases[0].GpuP99 is null);
             Accept("diagnostic-inside-plan-is-missing-population", f => { f.Host["sampleKind"]="diagnostic"; f.Host["sampleIndex"]=-1; },
