@@ -25,6 +25,7 @@ ExactSlide and audio implementations. Its role is
 interactive, installed and performance evidence stays bound to its original
 source/package/runtime. The new consumer requires its own build and CI;
 manual Save/Continue, device/cave audio and full WP18 qualification remain open.
+
 The preceding reference pin used original successful regular master push producer
 [50609350325, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50609350325),
 source `25f93b594fd95331d38c835a6e975836ef2c82f7`. The complete
