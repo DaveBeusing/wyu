@@ -2,34 +2,38 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.50838161282.1`, with package-content lockfile hashes.
+at `0.1.0-dev.50858419979.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[50838161282, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50838161282/attempts/1),
-source `d74aae08c4d83840aebc87bc1b9578eb8ac0948c` (Groundwork #410).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50838161282.1-immutable-complete)
-retains fifteen assets verified byte-for-byte before and after publication.
-Original manifest SHA-256: `C371A4AEC7778EAAD1E620E932B67ECCA471E7BAA1AB2B437402A9991CF7DD73`;
-archive record `B73CC6E14533D595E0E0AE0C586BA370518551864BD36EBB60F610FE5AF8FD1D`;
-original artifact ZIP `60056FAD8731AA4240765D474A2128641E209A2476EF316AE2502D1898697FC7`.
+[50858419979, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50858419979/attempts/1),
+source `53b571ccebc3960ebe8435b70638fc76c8861472` (Groundwork #412 and #413).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50858419979.1-immutable-complete)
+retains fifteen assets with verified published digests.
+Original manifest SHA-256: `6DA45047ABAB3F9AF2FB3A85987262D39F64CC70D45713E95C66A01060924F83`;
+archive record `B562DE24BECA1BFDEA1FDC5B2F600634A6CC44983A2ADAA987746D000C9C5F0F`;
+original artifact ZIP `ECBF5670933CAB4794592FB6DF9B665FA50443F20D066B3C735D70D8E01169DF`.
 The LICENSE digest remains unchanged.
 
-This cut adds a supplementary six-affine-prefix-plane proof for foreground clear
-depth. The existing raster mask remains in the union, with opaque clipping and
-source/currentness/actor/near/far guards retained. Private 96B data starts at offset
-768; two slices at 1024-byte stride total 2048 logical bytes. Queried physical
-allocation, resource charges, fences and limits remain governed by the same owner.
-No public API or observation-layout change is required by the existing consumer.
-
-Bounded CPU and WARP evidence does not establish exact new-WYU visual, manual,
-installed or performance acceptance, or universal resolution of the Sky P2 report.
+This cut adds two engine opt-ins: serial projected contact for the loose-sphere
+fleet (WP18) and compact prop frame selection (WP16). WYU enables neither, so its
+default paths remain selected. Compact selection is a recorded NO-GO for the
+500-microsecond gate and remains diagnostic. The integrated WYU frame gate for
+projected contact is NOT RUN.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
 Affected builds, proofs and required consumer CI bind this new package cohort;
-historical #219/#220/#221 binaries and evidence remain unchanged.
+packaging transfers no visual, manual, installed or performance qualification.
 
+The preceding partial-coverage pin used regular producer `50838161282.1`, source
+`d74aae08c4d83840aebc87bc1b9578eb8ac0948c` (Groundwork #410), with immutable tag
+`archive-groundwork-0.1.0-dev.50838161282.1-immutable-complete`.
+Its original manifest was `C371A4AEC7778EAAD1E620E932B67ECCA471E7BAA1AB2B437402A9991CF7DD73`,
+archive record `B73CC6E14533D595E0E0AE0C586BA370518551864BD36EBB60F610FE5AF8FD1D`,
+and original ZIP `60056FAD8731AA4240765D474A2128641E209A2476EF316AE2502D1898697FC7`.
+That cut added a supplementary six-affine-prefix-plane proof for foreground clear
+depth. It did not establish universal resolution of the Sky P2 report.
 The preceding raster-observation pin used regular producer `50820439890.1`, source
 `ec389ccdb1e5d32ca5d643c79970b9e866aeacd9` (Groundwork #409), with immutable tag
 `archive-groundwork-0.1.0-dev.50820439890.1-immutable-complete`.
