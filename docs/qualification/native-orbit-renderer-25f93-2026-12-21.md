@@ -90,8 +90,9 @@ nonfused recording and unchanged zero-translation/arithmetic/work-budget rules.
 The legacy version-only helper remains restricted to c037/4580; 25f93 behavior
 and the primary oracle arithmetic are unchanged.
 
-This renewal is source-ready only. The regular producer `50745919371`, verified
-package handoff, affected new-package Client build/probes and required consumer CI
-are pending. No new renderer admission or execution result is claimed from the
-older retained 25f93 replay. Independent final reviews and exact package-backed
-validation must cover delivery; all runtime/installed/production gates remain.
+Delivery of this renewal requires the regular producer `50745919371`, verified
+package handoff, affected new-package Client build/probes and required consumer CI.
+No new renderer admission or execution result follows from the older retained
+25f93 replay. Independent final reviews and exact package-backed validation must
+cover the delivered snapshot; their results belong to the associated pull request.
+All runtime/installed/production gates remain separate.
