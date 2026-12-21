@@ -11,6 +11,10 @@ internal sealed class OrbitTerrainMaterials
 {
     static OrbitTerrainMaterials() { }
     internal const ushort OrbitalMarkerMaterial = 3;
+    // Unqualified startup preview: complete terrain mip tails, trilinear filtering and at most two projection planes.
+    internal static readonly bool FilteringRequested = IsFilteringRequested(Environment.GetEnvironmentVariable("WYU_TERRAIN_FILTERING"));
+
+    internal static bool IsFilteringRequested(string? value) => value == "1";
 
     private const string ResourcePrefix = "WorldsYetUnseen.Client.Assets.OrbitDemo.";
     private const string ManifestName = "manifest.json";
@@ -214,6 +218,31 @@ internal sealed class OrbitTerrainMaterials
         var targets = (palette is null ? _pressureTargets : null) ?? _targets;
         return PublishCombined(stream, view, palette ?? _pressurePalette ?? _palette,
             texturesEnabled ? targets : [], texturesEnabled);
+    }
+
+    // A filtered map uploads every level from its tier down. Row padding and 64 KiB placement must fit the existing credit.
+    internal void VerifyFilteredTierBudgets()
+    {
+        foreach (var map in _maps)
+        {
+            Require(MipPolicy.FineMip, NativeBytesPerMap);
+            Require(MipPolicy.CoarseMip, CoarseBytesPerMap);
+
+            void Require(int firstMip, int credit)
+            {
+                const int rowAlignment = 256, levelAlignment = 512, allocationAlignment = 64 * 1024;
+                var staging = 0;
+                foreach (var mip in map.Mips[firstMip..])
+                {
+                    var rows = mip.ByteLength / mip.RowBytes;
+                    staging = Align(staging, levelAlignment) + Align(mip.RowBytes, rowAlignment) * rows;
+                }
+                if (Align(staging, allocationAlignment) > credit || staging > MaximumCookedBytes)
+                    throw new InvalidOperationException($"A filtered texture tail exceeds its credit at mip {firstMip}.");
+            }
+        }
+
+        static int Align(int value, int alignment) => (value + alignment - 1) & -alignment;
     }
 
     internal ReadOnlySpan<D3D12TextureTarget> Targets => _targets;

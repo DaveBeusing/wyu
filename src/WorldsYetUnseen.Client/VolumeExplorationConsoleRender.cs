@@ -29,6 +29,7 @@ internal sealed partial class VolumeExploration
 
     private string ReadTerrainTextures() => OrbitMaterialHost?.TerrainTexturesEnabled switch
     {
+        true when OrbitMaterialHost.TerrainFilteringEnabled => "Textures: on (filtered preview).",
         true => "Textures: on.",
         false => "Textures: off.",
         null => "Textures: unavailable.",
