@@ -46,13 +46,14 @@ $manifestBytes=Read-Bounded ([IO.Path]::GetFullPath($ManifestPath)) 1048576
 $m=(Text $manifestBytes) | ConvertFrom-Json -AsHashtable -Depth 30
 Require ($m.schema -ceq 'wyu.fixed-orbit-captures.v1' -and (Digest $m.planSha256) -and $m.planSha256 -ieq (Hash $planBytes)) 'manifest/plan identity'
 $fixture=@($plan.fixtures | Where-Object id -CEQ $m.fixture)
-Require ($fixture.Count -eq 1 -and $m.phase -ceq $fixture[0].phase -and $m.seed -in @(42,20261111) -and $m.comparison -cin @('A-B','A-C')) 'fixture/phase/seed/comparison partition'
+Require ($fixture.Count -eq 1 -and $m.phase -ceq $fixture[0].phase -and $m.seed -in @(42,20261111) -and $m.comparison -cin @('A-B','A-C','A-A')) 'fixture/phase/seed/comparison partition'
 Require ($m.binding.engineCommit -cmatch '^[A-Fa-f0-9]{40}$' -and $m.binding.wyuCommit -cmatch '^[A-Fa-f0-9]{40}$' -and $m.binding.packageVersion -cmatch '^0\.1\.0-dev\.[0-9]+\.[0-9]+$') 'exact source/package identity'
 $bindingNames=@('packageManifestSha256','installerSha256','payloadSha256','hardwareDriverSettingsSha256','collectorSha256','cameraSha256','materialSha256','canonicalGeometrySha256')
 foreach($name in $bindingNames){Require ($m.binding.Contains($name) -and (Digest $m.binding[$name])) "missing binding $name"}
 Require ($m.binding.quality -ceq 'fixed-level-2' -and $m.binding.clockUnit -ceq 'nanoseconds' -and $m.binding.cpuFrameMetric -ceq 'elapsed-host-frame' -and $m.binding.gpuFrameMetric -ceq 'gpu-timestamp-frame') 'quality/metric/clock domain'
 Require ($m.runs.Count -eq 10 -and $m.attempts.Count -le 64) 'bounded five-pair denominator'
-$root=Split-Path -Parent ([IO.Path]::GetFullPath($ManifestPath));$candidate=$m.comparison.Substring(2,1)
+# A-A is the repeated-baseline noise control (owner decision 21 December 2026): its second arm is A2.
+$root=Split-Path -Parent ([IO.Path]::GetFullPath($ManifestPath));$control=$m.comparison -ceq 'A-A';$candidate=if($control){'A2'}else{$m.comparison.Substring(2,1)}
 $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $rawNames=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $unavailable=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
@@ -68,8 +69,8 @@ foreach($run in $m.runs) {
     Require ($run.binding -is [System.Collections.IDictionary]) 'run binding'
     foreach($name in @('engineCommit','wyuCommit','packageVersion','quality','clockUnit','cpuFrameMetric','gpuFrameMetric')+$bindingNames){Require ($run.binding[$name] -ceq $m.binding[$name]) "mixed arm binding $name"}
     Require ($run.render.frustum -is [bool] -and $run.render.horizonAdmitted -is [bool]) 'actual rendering flags'
-    if($run.arm -eq 'A'){Require ($run.render.terrainMeshes -eq 2 -and $run.render.frustum -and !$run.render.horizonAdmitted) 'A must use the existing two-mesh path'}
-    else{Require ($run.render.terrainGroups -eq 96 -and ($run.render.frustum -eq ($candidate -eq 'C')) -and ($run.render.horizonAdmitted -eq ($candidate -eq 'C'))) 'B/C actual culling policy'}
+    if($run.arm -ceq 'A' -or $run.arm -ceq 'A2'){Require ($run.render['terrainMeshes'] -eq 2 -and $run.render.frustum -and !$run.render.horizonAdmitted) 'A must use the existing two-mesh path'}
+    else{Require ($run.render['terrainGroups'] -eq 96 -and ($run.render.frustum -eq ($candidate -eq 'C')) -and ($run.render.horizonAdmitted -eq ($candidate -eq 'C'))) 'B/C actual culling policy'}
     if($run.arm -eq 'C'){
         Require ($run.render.proof.world -is [string] -and [guid]::Parse($run.render.proof.world) -ne [guid]::Empty -and $run.render.proof.epoch -gt 0 -and $run.render.proof.epoch -eq $run.render.proof.currentEpoch -and $run.render.proof.revision -eq $run.render.proof.currentRevision -and $run.render.proof.authoritative -is [bool] -and $run.render.proof.authoritative) 'stale or absent C proof declaration'
     }
@@ -109,13 +110,21 @@ foreach($pair in 1..5){
     $ratios=[ordered]@{}
     foreach($metric in @('cpu','gpu')){foreach($tail in @('p95','p99')){
         $key="$metric$tail";$ratios[$key]=$null
-        if($null-ne$a[0].$metric -and $null-ne$b[0].$metric){$ratio=$b[0].$metric[$tail]/$a[0].$metric[$tail];$ratios[$key]=$ratio;$limit=if($tail-eq'p95'){1.0}else{1.02};if($ratio-gt$limit){$failures.Add("pair $pair $key ratio $ratio exceeds $limit")}}
+        if($null-ne$a[0].$metric -and $null-ne$b[0].$metric){$ratio=$b[0].$metric[$tail]/$a[0].$metric[$tail];$ratios[$key]=$ratio;if(!$control -and $tail-eq'p99' -and $ratio-gt 1.02){$failures.Add("pair $pair $key ratio $ratio exceeds 1.02")}}
     }}
     $reduction=$null
     if($null-ne$a[0].meanSubmittedTriangles -and $null-ne$b[0].meanSubmittedTriangles){Require ($a[0].meanSubmittedTriangles-gt 0) 'zero baseline triangles';$reduction=1-$b[0].meanSubmittedTriangles/$a[0].meanSubmittedTriangles;if($m.fixture-ceq'orbit' -and $candidate-eq'C' -and $b[0].meanSubmittedTriangles-gt 0.8*$a[0].meanSubmittedTriangles){$failures.Add("pair $pair Orbit triangle reduction below 20%")}}
-    if($fixture[0].kind-ceq'route-phase' -and $null-ne$b[0].totalMovementHolds -and $null-ne$a[0].totalMovementHolds -and $b[0].totalMovementHolds-gt$a[0].totalMovementHolds){$failures.Add("pair $pair added normal-route movement holds")}
+    if(!$control -and $fixture[0].kind-ceq'route-phase' -and $null-ne$b[0].totalMovementHolds -and $null-ne$a[0].totalMovementHolds -and $b[0].totalMovementHolds-gt$a[0].totalMovementHolds){$failures.Add("pair $pair added normal-route movement holds")}
     $pairs+= [ordered]@{pair=$pair;ratios=$ratios;orbitTriangleReduction=$reduction}
 }
-$result=[ordered]@{schema='wyu.fixed-orbit-statistics.v1';statistics=if($failures.Count){'CHANGES REQUIRED'}elseif($unavailable.Count){'BLOCKED'}else{'PASSED'};qualification='BLOCKED';runtimeImplementation226='NO-GO';fixture=$m.fixture;phase=$m.phase;seed=$m.seed;comparison=$m.comparison;planSha256=(Hash $planBytes);manifestSha256=(Hash $manifestBytes);measuredArms=10;pairs=$pairs;arms=$results;unavailable=@($unavailable|Sort-Object);failures=@($failures);declaredExcludedAttempts=$m.attempts.Count;attempts=$m.attempts;limitations=@('Hashes establish file integrity, not capture authenticity or complete attempt disclosure.','This tool has no approved capture/provenance, R09-clearance or authoritative proof verifier; overall qualification is always BLOCKED.','No workloads are launched. Statistics remain partitioned by fixture/phase/seed/comparison/pair/arm; no warmup or excluded values enter quantiles.','Present receipts and physical-display evidence are independently bound declarations, not GPU/CPU timing samples.')}
+# Owner decision (21 December 2026): p95 is decided on the median of the five per-pair ratios, so one noisy
+# pair cannot decide alone; p99 remains a per-pair limit. Unavailable ratios keep the median unavailable.
+$medians=[ordered]@{}
+foreach($key in @('cpup95','gpup95','cpup99','gpup99')){
+    $values=@($pairs|ForEach-Object{$_.ratios[$key]}|Where-Object{$null-ne$_})
+    $medians[$key]=if($values.Count-eq 5){@($values|Sort-Object)[2]}else{$null}
+    if(!$control -and $key.EndsWith('p95') -and $null-ne$medians[$key] -and $medians[$key]-gt 1.0){$failures.Add("median $key ratio $($medians[$key]) exceeds 1")}
+}
+$result=[ordered]@{schema='wyu.fixed-orbit-statistics.v1';statistics=if($failures.Count){'CHANGES REQUIRED'}elseif($unavailable.Count){'BLOCKED'}else{'PASSED'};qualification='BLOCKED';runtimeImplementation226='NO-GO';fixture=$m.fixture;phase=$m.phase;seed=$m.seed;comparison=$m.comparison;control=$control;decisionRule=if($control){'A-A noise control: ratios are reported, no ratio limit applies'}else{'median of five pair p95 ratios <= 1.00; every pair p99 ratio <= 1.02'};medianRatios=$medians;planSha256=(Hash $planBytes);manifestSha256=(Hash $manifestBytes);measuredArms=10;pairs=$pairs;arms=$results;unavailable=@($unavailable|Sort-Object);failures=@($failures);declaredExcludedAttempts=$m.attempts.Count;attempts=$m.attempts;limitations=@('Hashes establish file integrity, not capture authenticity or complete attempt disclosure.','This tool has no approved capture/provenance, R09-clearance or authoritative proof verifier; overall qualification is always BLOCKED.','No workloads are launched. Statistics remain partitioned by fixture/phase/seed/comparison/pair/arm; no warmup or excluded values enter quantiles.','Present receipts and physical-display evidence are independently bound declarations, not GPU/CPU timing samples.','An A-A control reports the measured paired noise only; it is not candidate evidence and cannot pass or relax a candidate limit.')}
 if($OutputPath){$path=[IO.Path]::GetFullPath($OutputPath);$json=($result|ConvertTo-Json -Depth 25).Replace("`r`n","`n")+"`n";$file=[IO.FileStream]::new($path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None);try{$bytes=[Text.UTF8Encoding]::new($false).GetBytes($json);$file.Write($bytes,0,$bytes.Length)}finally{$file.Dispose()}}
 [pscustomobject]$result
