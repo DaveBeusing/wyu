@@ -36,7 +36,10 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
     $verified = if ($Arm -eq 'live' -and (Test-Path -LiteralPath $recording)) { 1 } else { 0 }
     $env:WYU_WP18_GATE = $Arm
     dotnet $client --loose-body-smoke $fixture $Adapter *> $log
-    if ($LASTEXITCODE -ne 0) { throw "Pair $Pair $Arm failed. See $log." }
+    if ($LASTEXITCODE -ne 0) {
+        Get-Content -LiteralPath $log -Tail 20 | ForEach-Object { Write-Host $_ }
+        throw "Pair $Pair $Arm failed. See $log."
+    }
     $physics = [Collections.Generic.List[double]]::new($Ticks); $work = [Collections.Generic.List[double]]::new($Ticks)
     $interval = [Collections.Generic.List[double]]::new($Ticks)
     $held = 0L; $allocated = 0L; $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null
