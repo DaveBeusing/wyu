@@ -585,3 +585,9 @@ identities; a fresh report does not transfer installed qualification.
 ## Development validation and qualification
 
 For ordinary work follow the [risk-based development policy](../AGENTS.md): reuse the approved immutable engine package when unchanged, build affected projects in the intended configuration, and run targeted tests or an applicable smoke. Use already-built outputs for further checks and accept equivalent successful CI evidence instead of repeating it locally. Batch coherent engine pins and keep required package identities, locks and provenance checks. Complete bootstrap, installed reference and lifecycle qualification are reserved for the applicable milestone, release or relevant contract change. Historical candidate records remain bound to their original inputs.
+
+## Exact native-readiness cohort — 21 December 2026
+
+The active consumer pins regular master producer `50769061157.1`, engine source `35ef5e8f90dc97e04108117b0225d25844d73c58`, via `archive-groundwork-0.1.0-dev.50769061157.1-immutable-complete`. Original manifest SHA256: `C252236997EA35E36CF08D60EB4EE4E6F2AD411EB4178E32C934EB7ACBBEAE9A`; archive-record SHA256: `905558FB2A0D3CDF6B5767BD0A6F04E63E28D098B28CF40BCC247FC216D2DAB0`.
+
+This cohort includes Groundwork #405 exact-generation native-readiness notification. Notification confers no publication authority; consumer health, deadline and cancellation checks remain required. It retains the frame-measurement, optical, audio and bounded walking capabilities. Historical allocation failures and the rejected #404 copy experiment retain their original scope; no old binary qualification or measured performance improvement transfers. Regular package verification, fresh locks, affected build/proofs and required consumer CI remain mandatory. Actual Continue/Walking, physical audio/device, installed and reference qualification remain separate gates.
