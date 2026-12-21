@@ -8,16 +8,25 @@ internal static class NativeOrbitOracleProbe
 {
     internal static void VerifyReviewedTerrainTransform()
     {
-        var profile = NativeOrbitFalseRejectionOracle.CapturedVertexTransformProfile(
-            NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer);
-        Check(profile == NativeOrbitVertexTransformProfile.ReviewedTerrain25 && Allowed(false, false, false),
+        VerifyRestrictedRenderer(NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer,
+            NativeOrbitVertexTransformProfile.ReviewedTerrain25);
+        VerifyRestrictedRenderer(NativeOrbitFalseRejectionOracle.CapturedFrameTerrainRenderer,
+            NativeOrbitVertexTransformProfile.ReviewedFrameTerrain);
+    }
+
+    private static void VerifyRestrictedRenderer(string reviewedRenderer, NativeOrbitVertexTransformProfile expectedProfile)
+    {
+        var profile = NativeOrbitFalseRejectionOracle.CapturedVertexTransformProfile(reviewedRenderer);
+        Check(!NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(reviewedRenderer),
+            "Restricted renderers must never receive blanket legacy version eligibility");
+        Check(profile == expectedProfile && Allowed(false, false, false),
             "Exact reviewed terrain profile requires the explicit ordinary path");
         foreach (var unsupported in new[]
         {
-            "0.1.0+25f93", NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer.ToUpperInvariant(),
-            NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer + " ",
-            NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer + "-dirty",
-            NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer[..^1] + "8", "0.1.0-dev.50696072816.1",
+            reviewedRenderer[..11], reviewedRenderer.ToUpperInvariant(),
+            reviewedRenderer + " ",
+            reviewedRenderer + "-dirty",
+            reviewedRenderer[..^1] + "8", "0.1.0-dev.50696072816.1", "0.1.0-dev.50745919371.1",
         })
             Check(NativeOrbitFalseRejectionOracle.CapturedVertexTransformProfile(unsupported) == NativeOrbitVertexTransformProfile.Unsupported,
                 "Reviewed identity must be ordinal/exact, not a package or future revision");

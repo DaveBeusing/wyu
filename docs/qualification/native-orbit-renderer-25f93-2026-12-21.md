@@ -74,3 +74,24 @@ source/package evidence above is not qualification of that new binary. Required
 combined CI must cover delivery. No new native, timing, installed/reference or
 runtime/default activation acceptance follows; their existing gates remain
 BLOCKED/NO-GO.
+
+## Source-ready renewal for the frame-measurement successor
+
+A separate exact profile is prepared for renderer
+`0.1.0+3a61e59846fa55a598e09c95e4ba4ac0e96b61cb`. Groundwork #403 delivered that
+commit with tree `7e9ece4fa60a2e038fc0913d67a742ae272dd31b`, identical to reviewed
+candidate `af2c08caf1d22c078be4a1a1ecf0c9d5fa8d310b`. Independent
+25f93-to-candidate source review retained the selected ordinary `Cube.hlsl`
+`VSMain`/`VSNormals`, `GpuPipeline` matrix preparation/upload and root/input ABI,
+`GpuMeshGeometry.PackMesh`, and shader compiler declarations. This is selected
+path evidence; it does not assert whole-renderer or generated-DXIL identity.
+The distinct byte profile requires the same three explicitly false path flags,
+nonfused recording and unchanged zero-translation/arithmetic/work-budget rules.
+The legacy version-only helper remains restricted to c037/4580; 25f93 behavior
+and the primary oracle arithmetic are unchanged.
+
+This renewal is source-ready only. The regular producer `50745919371`, verified
+package handoff, affected new-package Client build/probes and required consumer CI
+are pending. No new renderer admission or execution result is claimed from the
+older retained 25f93 replay. Independent final reviews and exact package-backed
+validation must cover delivery; all runtime/installed/production gates remain.
