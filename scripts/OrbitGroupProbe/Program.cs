@@ -28,6 +28,30 @@ if (args is ["--native-timing", var timingDirectory])
     return;
 }
 
+if (args is ["--native-reasons-proof"])
+{
+    NativeOrbitCaptureVerifierProbe.VerifyReasons();
+    return;
+}
+
+if (args is ["--native-reasons", var reasonsDirectory])
+{
+    try
+    {
+        var report = NativeOrbitCaptureVerifier.VerifyReasons(reasonsDirectory);
+        Console.WriteLine(JsonSerializer.Serialize(report));
+        Environment.ExitCode = report.Verification.ObservedOracleMismatches > 0 ? 1 : 0;
+    }
+    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+        JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or
+        FormatException or OverflowException or NotSupportedException)
+    {
+        Console.Error.WriteLine("Invalid native Orbit capture: " + exception.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 if (args is ["--native-capture", var captureDirectory])
 {
     try
@@ -58,7 +82,7 @@ if (args is ["--client", var clientAssembly])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, --native-capture <capture directory>, or --native-timing <capture directory>.");
+    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, --native-capture <capture directory>, --native-reasons <capture directory>, --native-reasons-proof, or --native-timing <capture directory>.");
 
 var charts = Enum.GetValues<PlanetFace>();
 var pair = new RenderMeshPair(BuildHalf(charts.AsSpan(0, 3), marker: false),

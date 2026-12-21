@@ -69,3 +69,20 @@ group: each source triangle's winding normal must face away from the actual eye 
 more than the relative tolerance, under the same current-core authority as the
 horizon check. Edge-on triangles stay Unknown; degenerate triangles cover no pixels.
 Records from older engines carry no back-facing mask and verify as before.
+
+## Offline Unknown reason inspection
+
+`OrbitGroupProbe --native-reasons <capture-directory>` uses the existing bounded
+native-capture verifier replay once. Its envelope contains the unchanged legacy
+`Verification` report, counts of final per-rejected-group Unknown oracle reasons,
+at most 64 detail rows, and an explicit omitted-detail count. Existing clip and
+core uncertainty labels remain distinct. Frame-level uncertainty (including
+work-cap exhaustion before an oracle result and retained-color lineage) is counted
+separately, without inventing group results. Counts cover only work actually
+replayed; they do not prove that unexamined groups are safe. Ordinary
+`--native-capture` output is unchanged, and observed mismatches still return failure.
+No capture, renderer allowlist, tolerance, authority, work limit, implementation
+approval or qualification is added. The report remains BLOCKED/NO-GO. Use the
+existing retained data under a reviewed bounded offline window; do not capture
+again merely to inspect reasons. `--native-reasons-proof` runs only synthetic
+reason/parity controls and starts no application or GPU work.
