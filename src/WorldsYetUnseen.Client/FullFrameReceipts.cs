@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Groundwork.Rendering;
@@ -24,6 +25,12 @@ internal sealed class FullFrameReceipts
     private long _hostLost, _gpuLost, _ownerLost, _phaseLost, _invalidHost, _late, _replaced, _rejected, _faulted;
     private bool _sealed;
     internal D3D12FrameMeasurementTrace Trace { get; } = new(Capacity);
+    // Diagnostic-owned retained storage only, not a whole-heap/native/world quota claim.
+    // Per-phase allowances charge both bounded UTF-16 strings even if actual references are shared.
+    internal long RetainedCpuUpperBoundBytes => checked(1024L + 4 * 64L +
+        (long)Capacity * (Unsafe.SizeOf<HostReceipt>() + Unsafe.SizeOf<D3D12FrameMeasurement>()) +
+        OwnerCapacity * (long)IntPtr.Size + PhaseCapacity * (long)Unsafe.SizeOf<PhasePlan>() +
+        PhaseCapacity * (2L * (64 + 64) + 2 * 64L) + Trace.RetainedCpuUpperBoundBytes);
     internal static FullFrameReceipts? Current => Volatile.Read(ref _active);
     internal static long Begin() => Current is null ? 0 : Stopwatch.GetTimestamp();
 
@@ -167,6 +174,8 @@ internal sealed class FullFrameReceipts
                 gpuScope = "renderer-command-list-excludes-present-other-command-lists-and-timestamp-resolve",
                 scheduling = "asynchronous-fence-retirement", readbackMode = "per-frame-recorded",
                 capacity = Capacity, ownerCapacity = OwnerCapacity, phaseCapacity = PhaseCapacity,
+                retainedCpuUpperBoundBytes = RetainedCpuUpperBoundBytes,
+                retainedCpuScope = "owned-fixed-receipt-arrays-and-trace-plus-bounded-headers-and-phase-strings; excludes renderer/native storage, export temporaries and whole heap; separate from world quotas",
                 hostRows = _hostCount, gpuRows = _gpuCount, hostLost = _hostLost, gpuLost = _gpuLost, traceDropped = Trace.DroppedCount,
                 ownerLost = _ownerLost, phaseLost = _phaseLost, invalidHostRows = _invalidHost, lateRows = _late,
                 replacedSubmissions = _replaced, rejectedSubmissions = _rejected, faultedSubmissions = _faulted,
