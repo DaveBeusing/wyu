@@ -198,6 +198,8 @@ internal static partial class NativeOrbitCaptureVerifier
                 rows.All(h => h.Phase == phase && h.Index >= 0 && h.Index < expectedCount && h.Sequence == checked(first + (ulong)h.Index) &&
                     h.Kind == (h.Index < warmup ? "warmup" : h.Index < warmup + measured ? "measured" : "retirement") &&
                     usedHosts.Contains(h));
+            var boundGpuRows = gpus.Where(g => g.Attachment == attachment && g.Sequence >= first && g.Sequence <= last && g.OrbitalBound).ToArray();
+            valid &= boundGpuRows.Length == expectedCount && boundGpuRows.All(usedGpus.Contains);
             var phaseRows = rows.Where(usedHosts.Contains).Select(h => (h.Sequence, h.Index)).ToHashSet();
             var selected = samples.Where(s => s.Attachment == attachment && s.Phase == phase && s.Kind == "measured" &&
                 phaseRows.Contains((s.Sequence, s.Index))).ToArray();

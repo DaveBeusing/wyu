@@ -55,6 +55,9 @@ internal static class NativeOrbitFullFrameTimingVerifierProbe
                 g["ownerLifetime"]=88L; g["sequence"]=2UL; g["drawFence"]=2UL; g["orbitalCaptureBound"]=false; g["status"]="Unavailable"; f.Rows.Add(row);
             }, r => r.ExcludedUnboundGpuRows==0 && r.CaptureCoverage=="INCOMPLETE");
             Reject("unbound-flag-contradicts-native", f => f.Gpu["orbitalCaptureBound"]=false);
+            Accept("orphan-bound-attempt-inside-phase-blocks-quantiles", f => {
+                var row=f.Rows[1].DeepClone().AsObject(); row["gpu"]!["ownerLifetime"]=88L; row["gpu"]!["drawFence"]=2UL; f.Rows.Add(row);
+            }, r => r.ExcludedUnboundGpuRows==0 && r.UnmatchedGpuReceipts==1 && r.Phases[0].Coverage=="INCOMPLETE" && r.Phases[0].GpuP99 is null);
             Accept("serialized-mode-never-credited", f => f.Gpu["mode"] = "SerializedLegacyTiming",
                 r => r.JoinedFrames == 0 && r.Phases[0].GpuP99 is null);
             Accept("diagnostic-inside-plan-is-missing-population", f => { f.Host["sampleKind"]="diagnostic"; f.Host["sampleIndex"]=-1; },
