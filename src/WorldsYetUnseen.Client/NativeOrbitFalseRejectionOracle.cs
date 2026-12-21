@@ -3,7 +3,7 @@ using Groundwork.Rendering;
 
 namespace WorldsYetUnseen.Client;
 
-internal enum NativeOrbitVertexTransformProfile : byte { Unsupported, Legacy, ReviewedTerrain25 }
+internal enum NativeOrbitVertexTransformProfile : byte { Unsupported, Legacy, ReviewedTerrain25, ReviewedFrameTerrain = 3 }
 
 internal enum NativeOrbitOracleVerdict { Safe, NotConservativelyRejected, Unknown }
 
@@ -27,18 +27,22 @@ internal static class NativeOrbitFalseRejectionOracle
         string.Equals(rendererInformationalVersion, CapturedVertexTransformSuccessorRenderer, StringComparison.Ordinal);
 
     internal const string CapturedReviewedTerrainRenderer = "0.1.0+25f93b594fd95331d38c835a6e975836ef2c82f7";
+    internal const string CapturedFrameTerrainRenderer = "0.1.0+3a61e59846fa55a598e09c95e4ba4ac0e96b61cb";
 
     // Classify once from the actual assembly identity (or the provenance-bound inventory).
     // Legacy eligibility is deliberately unchanged; the reviewed successor is path-restricted.
     internal static NativeOrbitVertexTransformProfile CapturedVertexTransformProfile(string? renderer) =>
         SupportsCapturedVertexTransform(renderer) ? NativeOrbitVertexTransformProfile.Legacy :
         string.Equals(renderer, CapturedReviewedTerrainRenderer, StringComparison.Ordinal) ?
-            NativeOrbitVertexTransformProfile.ReviewedTerrain25 : NativeOrbitVertexTransformProfile.Unsupported;
+            NativeOrbitVertexTransformProfile.ReviewedTerrain25 :
+        string.Equals(renderer, CapturedFrameTerrainRenderer, StringComparison.Ordinal) ?
+            NativeOrbitVertexTransformProfile.ReviewedFrameTerrain : NativeOrbitVertexTransformProfile.Unsupported;
 
     internal static bool SupportsCapturedVertexTransformPath(NativeOrbitVertexTransformProfile profile,
         bool? textured, bool? shadowed, bool? material, bool nonfused) =>
         nonfused && (profile == NativeOrbitVertexTransformProfile.Legacy ||
-            profile == NativeOrbitVertexTransformProfile.ReviewedTerrain25 &&
+            (profile == NativeOrbitVertexTransformProfile.ReviewedTerrain25 ||
+             profile == NativeOrbitVertexTransformProfile.ReviewedFrameTerrain) &&
             textured == false && shadowed == false && material == false);
 
     private const double RelativeTolerance = 0.000008;

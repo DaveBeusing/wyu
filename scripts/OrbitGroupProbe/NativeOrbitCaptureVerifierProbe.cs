@@ -70,6 +70,12 @@ internal static class NativeOrbitCaptureVerifierProbe
     private static void VerifyReviewedTerrainTransform()
     {
         NativeOrbitOracleProbe.VerifyReviewedTerrainTransform();
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedFrameTerrainRenderer);
+    }
+
+    private static void VerifyRestrictedRenderer(string reviewedRenderer)
+    {
         var root = Path.Combine(Path.GetTempPath(), "wyu-reviewed-terrain-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
@@ -96,10 +102,10 @@ internal static class NativeOrbitCaptureVerifierProbe
             Reset(); fixture.Native.Remove("FusedTerrainStyle"); fixture.Flush(); Unknown();
             foreach (var renderer in new[]
             {
-                "0.1.0+25f93", WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer.ToUpperInvariant(),
-                WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer + "-dirty",
-                WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer + " ",
-                WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer[..^1] + "8", "0.1.0-dev.50696072816.1",
+                reviewedRenderer[..11], reviewedRenderer.ToUpperInvariant(),
+                reviewedRenderer + "-dirty",
+                reviewedRenderer + " ",
+                reviewedRenderer[..^1] + "8", "0.1.0-dev.50696072816.1", "0.1.0-dev.50745919371.1",
             })
             {
                 Reset(); fixture.Manifest["renderer"] = renderer; fixture.Flush(); Unknown();
@@ -145,9 +151,9 @@ internal static class NativeOrbitCaptureVerifierProbe
         }
         finally { Directory.Delete(root, recursive: true); }
 
-        static void SetPath(Fixture fixture)
+        void SetPath(Fixture fixture)
         {
-            fixture.Manifest["renderer"] = WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer;
+            fixture.Manifest["renderer"] = reviewedRenderer;
             fixture.Native["TexturedDrawPath"] = false; fixture.Native["ShadowedDrawPath"] = false;
             fixture.Native["MaterialPipelineBound"] = false; fixture.Native["FusedTerrainStyle"] = null;
         }

@@ -232,3 +232,41 @@ rejected groups is still required, together with full-phase CPU/GPU/residency/di
 collectors and the complete installed paired matrix. No installed C qualification
 or default activation is claimed. Historical R09 failures remain unresolved and
 **#226 runtime remains NO-GO**.
+
+## Asynchronous full-frame Orbit observation
+
+Use `Capture-NativeOrbitSmoke.ps1 -RootSelectC -ReferenceExtent -FullFrameTiming -ReferenceOrbitSamples`
+only with a freshly verified consumer containing the frame-trace API. This is separate from
+`-RawGpuTiming`: the latter retains its original serialized queue-idle semantics. The new
+mode reuses the bounded asynchronous query ring and exports a separate raw timing inventory.
+Legacy scalar fields and qualification labels remain unchanged.
+
+The explicit Orbit phase declares 256 warmups, 2,000 measured frames and one retirement
+frame. Other route phases retain their original diagnostic counts. A canonical moving
+camera/radial/tick trajectory is identical across arms. The verifier reports elapsed host
+work, the successful owner attempt through submission return, their contiguous submission
+wall-latency enclosure, and direct-queue command-list GPU duration separately. None is
+consumed CPU time or physical display latency. GPU timing excludes DXGI Present, other
+upload command lists and timestamp resolve; actual diagnostic readback is recorded and
+forbidden in this reference population. Near-route observations without the native Orbit
+binding remain retained. Only valid, explicitly unbound rows are counted as excluded;
+contradictory or unaccounted bound rows remain incomplete. No near-route or full-route
+coverage follows.
+
+The next decision is one bounded screening pair: seed42 Horizon versus Horizon with normal
+cones, on identical source/package, material, geometry, cameras, extent and settings. The
+first asynchronous timing baseline is explicitly unqualified. Preserve both attempts and
+compare only complete Orbit populations; retain original false-rejection, resource and
+quality controls. Use the existing triangle and independent CPU/GPU tail limits as the
+screen, without pooling or compensating one failed endpoint with another. An invalid,
+missing or regressing result stops the screen; no automatic retry or runtime activation.
+One pair cannot satisfy the five-pair qualification contract, the adverse-route/visual
+matrix or the still-missing display endpoint.
+
+Each arm uses the existing owned client plus ordinary and full-frame verifiers. Reserve
+three unchanged 210-second child allowances plus 15-second cleanup reserves per arm:
+1,350 seconds for both arms, before tool/start admission margin. Build, separate relevant
+reviews, required CI, exact payload/runtime/collector binding and both resource owners must
+be ready before requesting a fresh approximately25-minute desktop window. Do not start a
+capture from this runbook alone. Native execution and the original source qualification,
+R09, installed, resource, quality and production/default gates remain separate.

@@ -11,6 +11,22 @@ if (args is ["--flight-presentation-wait-proof"])
     return;
 }
 
+if (args is ["--full-frame-timing-proof"])
+{
+    NativeOrbitFullFrameTimingVerifierProbe.Verify();
+    return;
+}
+if (args is ["--full-frame-timing", var fullFrameDirectory])
+{
+    try { Console.WriteLine(JsonSerializer.Serialize(NativeOrbitCaptureVerifier.VerifyFullFrameTiming(fullFrameDirectory))); }
+    catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
+        JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException or NotSupportedException)
+    {
+        Console.Error.WriteLine("Invalid full-frame Orbit timing: " + exception.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
 if (args is ["--native-timing", var timingDirectory])
 {
     try
@@ -75,6 +91,7 @@ if (args is ["--native-capture", var captureDirectory])
 NativeOrbitOracleProbe.Verify();
 NativeOrbitCaptureVerifierProbe.Verify();
 NativeOrbitTimingVerifierProbe.Verify();
+NativeOrbitFullFrameTimingVerifierProbe.Verify();
 
 if (args is ["--client", var clientAssembly])
 {
@@ -82,7 +99,7 @@ if (args is ["--client", var clientAssembly])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, --native-capture <capture directory>, --native-reasons <capture directory>, --native-reasons-proof, or --native-timing <capture directory>.");
+    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, --native-capture <capture directory>, --native-reasons <capture directory>, --native-reasons-proof, --native-timing <capture directory>, --full-frame-timing <capture directory>, or --full-frame-timing-proof.");
 
 var charts = Enum.GetValues<PlanetFace>();
 var pair = new RenderMeshPair(BuildHalf(charts.AsSpan(0, 3), marker: false),

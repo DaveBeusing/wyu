@@ -352,6 +352,8 @@ internal sealed partial class SkyMeasurements
             actualReuse != reuseRequested)
             throw Mismatch();
         _lookupResourceReuse = reuseRequested;
+        // Full-frame measurement uses the typed asynchronous trace; never enable the serialized legacy GPU timer.
+        if (FullFrameReceipts.Current is not null) return;
         var enable = device.GetType().GetMethod("EnableSkyTimingForTests", BindingFlags.NonPublic | BindingFlags.Instance,
             Type.EmptyTypes) ?? throw Mismatch();
         enable.Invoke(device, null);
@@ -509,6 +511,9 @@ internal sealed partial class VolumeExploration
             return;
         if (SkyMeasurements.OrbitCombined && (!orbitDemo || OrbitMaterialHost is null || !far && Props is null || far && !texturedOrbit))
             throw new InvalidOperationException("Orbit-combined measurement requires the production Orbit material/prop route, without a base-color fallback.");
+        var referenceOrbit = phase == "orbit" && FullFrameReceipts.ReferenceOrbitRequested;
+        var warmup = referenceOrbit ? 256 : SkyMeasurements.Warmup;
+        var samples = referenceOrbit ? 2000 : SkyMeasurements.Samples;
         var supplied = camera;
         var suppliedNear = supplied.Sunlight.HasValue ? supplied : ApplySunlight(supplied, tick, 0);
         var expected = !far || texturedOrbit ? suppliedNear : orbitDemo && suppliedNear.Sunlight is { } suppliedSun
@@ -535,9 +540,11 @@ internal sealed partial class VolumeExploration
             boulder = SkyMeasurements.OrbitCombined && OrbitDemoPreset.BoulderEnabled,
             wp15 = ReferenceSunlight.Enabled, props = Props is not null, movingCamera, dynamicInputs,
             motionPolicy = "radial-4m-tick1-yaw0005-v1" };
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(canonical, SkyMeasurementJson);
+        var bytes = referenceOrbit
+            ? JsonSerializer.SerializeToUtf8Bytes(new { canonical, protocol = "full-frame-reference-orbit-v1", warmup, samples, retirement = 1 }, SkyMeasurementJson)
+            : JsonSerializer.SerializeToUtf8Bytes(canonical, SkyMeasurementJson);
         var identity = Convert.ToHexString(SHA256.HashData(bytes));
-        var count = SkyMeasurements.Warmup + SkyMeasurements.Samples;
+        var count = checked(warmup + samples);
         if (SkyMeasurements.OrbitCombined)
         {
             // Six maps each need at most coarse/fine copy turns and one final
@@ -555,7 +562,8 @@ internal sealed partial class VolumeExploration
                 if (preparationFrames == OrbitTerrainMaterials.MaximumPreparationFrames)
                     throw new InvalidOperationException($"Orbit texture preparation did not settle after {preparationFrames} acknowledged frames: " +
                         $"uploaded={textures.UploadedBytes}, staging={textures.StagingBytes}.");
-                await PresentHeldAsync(PrepareCamera(), measurePreparation: false).ConfigureAwait(false);
+                var hostFrameBegin = FullFrameReceipts.Begin();
+                await PresentHeldAsync(PrepareCamera(), measurePreparation: false, hostBeginQpc: hostFrameBegin).ConfigureAwait(false);
                 preparationFrames++;
             }
             var settled = renderer.ReadTextureDiagnostics();
@@ -566,11 +574,13 @@ internal sealed partial class VolumeExploration
                 settled.UploadedBytes, settled.StagingBytes });
         }
         var first = _sequence + 1;
-        SkyMeasurements.BeginPhase(renderer, phase, first + (ulong)SkyMeasurements.Warmup,
+        FullFrameReceipts.Current?.DeclarePhase(phase, first, warmup, samples, 1, identity);
+        SkyMeasurements.BeginPhase(renderer, phase, first + (ulong)warmup,
             first + (ulong)count - 1, identity, bytes);
         var heldTextures = renderer.ReadTextureDiagnostics();
         for (var i = 0; i < count + 1; i++)
         {
+            var hostFrameBegin = FullFrameReceipts.Begin();
             if (movingCamera || dynamicInputs)
             {
                 var rotation = System.Numerics.Quaternion.CreateFromAxisAngle(initialBaseCamera.Up, 0.0005f * i);
@@ -590,10 +600,10 @@ internal sealed partial class VolumeExploration
             var preparationAllocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
             if (prepared != camera)
                 throw new InvalidOperationException("The held atmosphere preparation changed its canonical inputs.");
-            await PresentHeldAsync(prepared, measurePreparation: true, preparationMicroseconds, preparationAllocatedBytes).ConfigureAwait(false);
-            if (i == SkyMeasurements.Warmup - 1)
+            await PresentHeldAsync(prepared, measurePreparation: true, preparationMicroseconds, preparationAllocatedBytes, hostFrameBegin).ConfigureAwait(false);
+            if (i == warmup - 1)
                 heldTextures = renderer.ReadTextureDiagnostics();
-            if (SkyMeasurements.OrbitCombined && i >= SkyMeasurements.Warmup)
+            if (SkyMeasurements.OrbitCombined && i >= warmup)
             {
                 var currentTextures = renderer.ReadTextureDiagnostics();
                 if (heldTextures.UploadedBytes == 0 || currentTextures.UploadedBytes != heldTextures.UploadedBytes || currentTextures.StagingBytes != 0)
@@ -629,7 +639,7 @@ internal sealed partial class VolumeExploration
         }
 
         async Task PresentHeldAsync(VolumeCamera prepared, bool measurePreparation, double preparationMicroseconds = 0,
-            long preparationAllocatedBytes = 0)
+            long preparationAllocatedBytes = 0, long hostBeginQpc = 0)
         {
             var begin = await BeginAsync(token).ConfigureAwait(false);
             terrain.BeginTick(begin);
@@ -639,7 +649,7 @@ internal sealed partial class VolumeExploration
                 SkyMeasurements.Prepared(renderer, sequence, preparationMicroseconds, preparationAllocatedBytes);
             OrbitMaterialHost?.RetryMaterials(renderer, sequence);
             if (far)
-                RequireFrame(SubmitOrbitalFrame(renderer, SkyMeasurements.Submit(ProceduralGlobe.Frame(sequence, prepared))));
+                RequireFrame(SubmitOrbitalFrame(renderer, SkyMeasurements.Submit(ProceduralGlobe.Frame(sequence, prepared)), hostBeginQpc, phase));
             else
             {
                 Props?.Pump();

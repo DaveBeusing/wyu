@@ -12,6 +12,8 @@ param(
     [switch]$ReferenceExtent,
     [switch]$RouteTrace,
     [Parameter(ParameterSetName='Source')][switch]$RawGpuTiming,
+    [switch]$FullFrameTiming,
+    [switch]$ReferenceOrbitSamples,
     [switch]$EditedPadRoute,
     # Opt-in normal-cone rejection in the Horizon arm (Groundwork #212); the other arms are unchanged.
     [switch]$NormalCone,
@@ -19,6 +21,39 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+function Get-SmokeFullFrameFlags([bool]$Full,[bool]$Raw,[bool]$Reference,[bool]$SelectedC,[bool]$Extent,[bool]$Edited) {
+    if ($Full -and $Raw) { throw 'Asynchronous full-frame and serialized legacy timing are separate cohorts.' }
+    if ($Reference -and (!$Full -or !$SelectedC -or !$Extent -or $Edited)) {
+        throw 'Reference Orbit samples require full-frame timing, explicit C-only selection and reference extent, without edited-pad mode.'
+    }
+    $flags=@{}
+    if ($Full) { $flags.WYU_ORBIT_FULL_FRAME_TIMING='1' }
+    if ($Reference) {
+        $flags.WYU_ORBIT_FULL_FRAME_REFERENCE='orbit'
+        $flags.WYU_SKY_MOVING_CAMERA='1'
+        $flags.WYU_SKY_DYNAMIC_INPUTS='1'
+    }
+    return $flags
+}
+function Get-SmokeChildrenPerArm([bool]$Full) { if ($Full) { return 3 }; return 2 }
+function Assert-SmokeFullFrameReport($Report,[bool]$Reference) {
+    if ($Report.ObservationIntegrity -cne 'VALIDATED' -or $Report.Qualification -cne 'BLOCKED' -or
+        $Report.PhysicalDisplay -cne 'UNAVAILABLE' -or $Report.Scheduling -cne 'asynchronous-fence-retirement') {
+        throw 'Full-frame raw observation integrity or qualification declaration failed.'
+    }
+    if ($Reference) {
+        $orbit=@($Report.Phases | Where-Object Phase -CEQ 'orbit')
+        $samples=@($Report.Samples | Where-Object { $_.Phase -ceq 'orbit' -and $_.Kind -ceq 'measured' })
+        if ($orbit.Count -ne 1 -or $orbit[0].Coverage -cne 'COMPLETE' -or $orbit[0].Warmup -ne 256 -or
+            $orbit[0].Measured -ne 2000 -or $orbit[0].Retirement -ne 1 -or $samples.Count -ne 2000 -or
+            @($samples | Where-Object ReadbackRecorded -NE $false).Count) {
+            throw 'Orbit reference requires all 256/2000/1 rows and no diagnostic readback; partial-population timing receives no credit.'
+        }
+    }
+}
+function Invoke-SmokeFullFrameVerifier([string]$Verifier,[string]$Capture,[string]$Prefix) {
+    Invoke-BoundedChild @($Verifier,'--full-frame-timing',$Capture) @{} $Prefix
+}
 function Get-SmokeArms([bool]$SelectC) {
     if ($SelectC) { return @{Mode='horizon';Context='Horizon';Groups=97} }
     return @(@{Mode='baseline';Context='Baseline';Groups=2},@{Mode='grouped-unculled';Context='GroupedUnculled';Groups=97},
@@ -271,9 +306,10 @@ function Assert-SmokeEditedCapture($Report,[string]$Capture,$Evidence,[int]$Expe
         DestinationEpochScope='Hash-bound sidecar destination epoch; not inferred from source epoch or native OwnerLifetime';
         GeometryScope='Base far proxy plus marker, not exact edited-world meshing'}
 }
+$fullFrameFlags=Get-SmokeFullFrameFlags $FullFrameTiming.IsPresent $RawGpuTiming.IsPresent $ReferenceOrbitSamples.IsPresent $RootSelectC.IsPresent $ReferenceExtent.IsPresent $EditedPadRoute.IsPresent
 $arms=@(Get-SmokeArms $RootSelectC.IsPresent)
 $absoluteDeadline=Read-SmokeDeadline $DeadlineUtc ([DateTimeOffset]::UtcNow)
-Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count*2)
+Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count * (Get-SmokeChildrenPerArm $FullFrameTiming.IsPresent))
 $isInstalled=$PSCmdlet.ParameterSetName -ceq 'Installed'
 $installedConsumer=$null
 $installedHelper=Join-Path $PSScriptRoot 'Read-NativeOrbitInstalledProvenance.ps1'
@@ -545,7 +581,7 @@ try {
         $capture=Join-Path $root ($name+'-capture')
         $attempt=[pscustomobject]@{Name=$name;Mode=$arm.Mode;ExpectedContext=$arm.Context;ExpectedGroups=$arm.Groups;
             Seed=42;Capture=$capture;Client=$null;Verifier=$null;Coverage=$null;Report=$null;RuntimeObservation=$null;
-            EditedPadRoute=$EditedPadRoute.IsPresent;NormalCone=($NormalCone.IsPresent -and $arm.Mode -ceq 'horizon');ObservedEditEvidence=$null;RawGpuTiming=$RawGpuTiming.IsPresent;Passed=$false}
+            EditedPadRoute=$EditedPadRoute.IsPresent;NormalCone=($NormalCone.IsPresent -and $arm.Mode -ceq 'horizon');ObservedEditEvidence=$null;RawGpuTiming=$RawGpuTiming.IsPresent;FullFrameTiming=$FullFrameTiming.IsPresent;ReferenceOrbitSamples=$ReferenceOrbitSamples.IsPresent;FullFrameVerifier=$null;FullFrameReport=$null;Passed=$false}
         $attempts.Add($attempt)
         $flags=@{
             WYU_PACKAGE_G_MEASURE='on';WYU_SKY_MEASURE_SMOKE='1';WYU_SKY_MEASURE_PHASES='1'
@@ -555,6 +591,7 @@ try {
             WYU_ORBIT_NATIVE_CAPTURE='1';WYU_ORBIT_NATIVE_CAPTURE_DIRECTORY=$capture
             WYU_ORBIT_MESHES=$arm.Mode;WYU_ORBIT_PBR='off'
         }
+        foreach ($key in $fullFrameFlags.Keys) { $flags[$key]=$fullFrameFlags[$key] }
         if ($NormalCone -and $arm.Mode -ceq 'horizon') { $flags.WYU_ORBIT_NORMAL_CONE='1' }
         if ($ReferenceExtent) { $flags.WYU_ORBIT_NATIVE_CAPTURE_REFERENCE_EXTENT='1' }
         if ($RouteTrace) { $flags.WYU_ORBIT_ROUTE_MEASURE='1' }
@@ -577,6 +614,11 @@ try {
         }
         $attempt.Coverage=Assert-FunctionalCoverage $attempt.Report $capture $arm.Context $arm.Groups $ReferenceExtent.IsPresent $attempt.Client.ProcessId
         if ($EditedPadRoute) { $attempt.ObservedEditEvidence=Assert-SmokeEditedCapture $attempt.Report $capture $editedEvidence $attempt.Client.ProcessId }
+        if ($FullFrameTiming) {
+            $attempt.FullFrameVerifier=Invoke-SmokeFullFrameVerifier $verifier $capture (Join-Path $root ($name+'-full-frame-verifier'))
+            $attempt.FullFrameReport=Get-Content -LiteralPath $attempt.FullFrameVerifier.Stdout -Raw | ConvertFrom-Json
+            Assert-SmokeFullFrameReport $attempt.FullFrameReport $ReferenceOrbitSamples.IsPresent
+        }
         $attempt.Passed=$true
     }
 } catch { $failure=$_.Exception.Message }
@@ -587,6 +629,7 @@ finally {
         Adapter=$Adapter;Material=$Material;Assembly=$client;VerifierAssembly=$verifier;InstalledConsumer=$installedConsumer;Hashes=$hashes;Attempts=@($attempts.ToArray());
         PresentEndpoint='See per-arm verified native Present call counts; physical display remains unavailable';
         PhysicalDisplay=$null;FullPhaseCpuGpu=$null;Installed=$isInstalled;InstalledQualification='BLOCKED';InstalledLifecycleQualified=$false;
+        FullFrameTiming=$FullFrameTiming.IsPresent;ReferenceOrbitSamples=$ReferenceOrbitSamples.IsPresent;FullFrameQualification="BLOCKED";
         RawGpuTiming=$RawGpuTiming.IsPresent;RawGpuTimingVerification=$(if($RawGpuTiming){'SEPARATE_OFFLINE_REQUIRED'}else{'NOT_REQUESTED'});
         ConsumerMode=if($isInstalled){'RegisteredInstalledExe'}else{'SourceDll'};
         Limitations=@('Reduced-count diagnostic only','Historical R09 failures unresolved','No timing or equal-quality visual acceptance',

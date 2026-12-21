@@ -23,6 +23,7 @@ internal sealed class NativeOrbitCapture : IDisposable
     private const int MaximumPageBytes = 4 * 1024 * 1024;
     private readonly string _directory;
     private readonly SkyTimingReceipts? _timing;
+    internal FullFrameReceipts? FullFrameTiming { get; }
     private readonly JsonSerializerOptions _json = new() { IncludeFields = true };
     private readonly Dictionary<string, Context> _contexts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Expected> _expected = new(MaximumFrames, StringComparer.Ordinal);
@@ -58,11 +59,13 @@ internal sealed class NativeOrbitCapture : IDisposable
         if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidOperationException("Native Orbit capture rejects a reparse output directory.");
         _timing = SkyTimingReceipts.CreateIfRequested();
+        FullFrameTiming = FullFrameReceipts.CreateIfRequested();
     }
 
     internal static NativeOrbitCapture? CreateIfRequested(bool qualifyR09)
     {
         var requested = Environment.GetEnvironmentVariable("WYU_ORBIT_NATIVE_CAPTURE");
+        FullFrameReceipts.ValidateRequest(requested == "1");
         SkyTimingReceipts.ValidateRequest(requested == "1");
         if (requested is null or "" or "0") return null;
         if (requested != "1" || qualifyR09)
@@ -161,7 +164,7 @@ internal sealed class NativeOrbitCapture : IDisposable
         if (_disposed) return;
         _disposed = true;
         try { WriteCapture(); }
-        finally { _timing?.Release(); }
+        finally { _timing?.Release(); FullFrameTiming?.Release(); }
     }
 
     private void WriteCapture()
@@ -226,6 +229,7 @@ internal sealed class NativeOrbitCapture : IDisposable
             pages = _pages, qualification = "BLOCKED", runtimeImplementation226 = "NO-GO",
             missing });
         _timing?.Export(_directory);
+        FullFrameTiming?.Export(_directory);
         Console.WriteLine($"ORBIT NATIVE CAPTURE records={_count} oracleKnown={complete} unknown={unknown} mismatches={mismatches} lost={_lost + Trace.DroppedCount}");
 
         void AppendRow(byte[] row)
