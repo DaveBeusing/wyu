@@ -249,7 +249,9 @@ wall-latency enclosure, and direct-queue command-list GPU duration separately. N
 consumed CPU time or physical display latency. GPU timing excludes DXGI Present, other
 upload command lists and timestamp resolve; actual diagnostic readback is recorded and
 forbidden in this reference population. Near-route observations without the native Orbit
-binding remain unmatched, not silently promoted to full-route coverage.
+binding remain retained. Only valid, explicitly unbound rows are counted as excluded;
+contradictory or unaccounted bound rows remain incomplete. No near-route or full-route
+coverage follows.
 
 The next decision is one bounded screening pair: seed42 Horizon versus Horizon with normal
 cones, on identical source/package, material, geometry, cameras, extent and settings. The
