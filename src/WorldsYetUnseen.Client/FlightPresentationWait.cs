@@ -9,6 +9,21 @@ internal static class FlightPresentationWait
     internal static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(8);
     internal static readonly TimeSpan ActiveBudget = TimeSpan.FromSeconds(30);
 
+    // Capture the requested sequence once for both the notification and fresh predicate.
+    // Notification is only a wake; WaitAsync still owns health, budget and losing tasks.
+    internal static Task WaitForSequenceAsync(ulong sequence, Func<ulong, CancellationToken, Task> presentation,
+        Func<ulong, bool> ready, Action requireHealthy, Func<bool> minimized, bool pauseWhileMinimized,
+        CancellationToken token, TimeProvider? clock = null,
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        Action<RendererReadinessWaitPhase>? observeWait = null, Func<bool>? timeoutReady = null)
+    {
+        ArgumentNullException.ThrowIfNull(presentation);
+        ArgumentNullException.ThrowIfNull(ready);
+        ArgumentNullException.ThrowIfNull(minimized);
+        return WaitAsync(cancellation => presentation(sequence, cancellation), () => ready(sequence),
+            requireHealthy, () => pauseWhileMinimized && minimized(), token, clock, delay, observeWait, timeoutReady);
+    }
+
     internal static async Task WaitAsync(Func<CancellationToken, Task> presentation,
         Func<bool> ready, Action requireHealthy, Func<bool> minimized, CancellationToken token,
         TimeProvider? clock = null, Func<TimeSpan, CancellationToken, Task>? delay = null,

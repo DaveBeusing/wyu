@@ -118,6 +118,34 @@ internal static class FlightPresentationWaitProof
             var error = await Failure<InvalidOperationException>(m.Start(observe: _ => throw expected));
             Require(ReferenceEquals(error, expected), "Wait observer error replaced."); m.Settled();
         });
+        await Run("sequence-captured-for-notification-and-fresh-checks", async () =>
+        {
+            var m = new Model(); ulong requested = 42;
+            var wait = m.Start(sequence: requested); _ = await m.AtTick(1);
+            requested = 99;
+            Require(m.NotificationSequence == 42 && m.PredicateSequence == 42 && requested == 99,
+                "Notification or initial predicate used a different target.");
+            m.Present(ready: false); m.Complete(await m.AtTick(1), 8);
+            _ = await m.AtTick(2);
+            Require(!wait.IsCompleted && m.PredicateSequence == 42, "Stale acknowledgement changed or certified the target.");
+            m.Ready = true; m.Complete(await m.AtTick(2), 8); await wait; m.Settled();
+        });
+        await Run("other-renderer-presentation-cannot-complete-bound-wait", async () =>
+        {
+            var bound = new Model(); var other = new Model();
+            var wait = bound.Start(); var tick = await bound.AtTick(1);
+            other.Present(ready: true); bound.Complete(tick, 8);
+            _ = await bound.AtTick(2);
+            Require(!wait.IsCompleted && bound.NotificationSequence == 42, "Another renderer's acknowledgement completed the wait.");
+            bound.Present(ready: true); await wait; bound.Settled();
+        });
+        await Run("nonpausing-mask-policy-keeps-active-deadline-while-minimized", async () =>
+        {
+            var m = new Model { Minimized = true };
+            var wait = m.Start(pauseWhileMinimized: false); m.Complete(await m.AtTick(1), 30_001);
+            _ = await Failure<TimeoutException>(wait);
+            Require(m.MinimizeReads == 0, "Nonpausing policy unnecessarily sampled minimization."); m.Settled();
+        });
         Console.WriteLine($"PASSED: {cases} renderer event-assisted wait controls; managed source correctness only, no timing/allocation/GPU/interactive/R09 qualification.");
 
         async Task Run(string name, Func<Task> control)
@@ -153,13 +181,18 @@ internal static class FlightPresentationWaitProof
         internal volatile bool Ready, Minimized;
         internal Exception? PredicateFailure, HealthFailure, MinimizeFailure;
         internal int Waiters;
+        internal ulong NotificationSequence, PredicateSequence;
+        internal int MinimizeReads;
         private int _liveWaiters, _liveTicks;
         internal int TickCount { get { lock (_gate) return _ticks.Count; } }
         internal Task Start(Action<RendererReadinessWaitPhase>? observe = null,
-            Func<bool>? timeoutReady = null, CancellationToken token = default) => FlightPresentationWait.WaitAsync(
-            Presentation, () => { if (PredicateFailure is { } error) throw error; return Ready; },
+            Func<bool>? timeoutReady = null, CancellationToken token = default,
+            ulong sequence = 42, bool pauseWhileMinimized = true) => FlightPresentationWait.WaitForSequenceAsync(sequence,
+            (expected, cancellation) => { NotificationSequence = expected; return Presentation(cancellation); },
+            expected => { PredicateSequence = expected; if (PredicateFailure is { } error) throw error; return Ready; },
             () => { if (HealthFailure is { } error) throw error; },
-            () => { if (MinimizeFailure is { } error) throw error; return Minimized; }, token, _clock, Delay, observe, timeoutReady);
+            () => { MinimizeReads++; if (MinimizeFailure is { } error) throw error; return Minimized; },
+            pauseWhileMinimized, token, _clock, Delay, observe, timeoutReady);
         private async Task Presentation(CancellationToken token)
         {
             Interlocked.Increment(ref Waiters); Interlocked.Increment(ref _liveWaiters);
