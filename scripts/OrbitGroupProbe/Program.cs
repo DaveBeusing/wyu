@@ -42,7 +42,7 @@ if (args is ["--native-reasons", var reasonsDirectory])
         Console.WriteLine(JsonSerializer.Serialize(report));
         Environment.ExitCode = report.Verification.ObservedOracleMismatches > 0 ? 1 : 0;
     }
-    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+    catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
         JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or
         FormatException or OverflowException or NotSupportedException)
     {
