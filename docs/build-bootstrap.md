@@ -2,33 +2,42 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.50820439890.1`, with package-content lockfile hashes.
+at `0.1.0-dev.50838161282.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[50820439890, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50820439890/attempts/1),
-source `ec389ccdb1e5d32ca5d643c79970b9e866aeacd9` (Groundwork #409).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50820439890.1-immutable-complete)
+[50838161282, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50838161282/attempts/1),
+source `d74aae08c4d83840aebc87bc1b9578eb8ac0948c` (Groundwork #410).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50838161282.1-immutable-complete)
 retains fifteen assets verified byte-for-byte before and after publication.
-Original manifest SHA-256: `343A092BF5A199E1BC11594DDF2C57B73710D0589313F4A1E22696361F600DBD`;
-archive record `4186AF34EFF9425A26AE637295FD1DEC890BDD02069577D8A35E2D458D139B4B`;
-original artifact ZIP `90CD8547F6D8D5DEDF4D2BA2134EA617D82B5163C309221E92630DB7EC6E3A15`.
+Original manifest SHA-256: `C371A4AEC7778EAAD1E620E932B67ECCA471E7BAA1AB2B437402A9991CF7DD73`;
+archive record `B73CC6E14533D595E0E0AE0C586BA370518551864BD36EBB60F610FE5AF8FD1D`;
+original artifact ZIP `60056FAD8731AA4240765D474A2128641E209A2476EF316AE2502D1898697FC7`.
 The LICENSE digest remains unchanged.
 
-This cut retains readonly raster observations for admitted samples, including the
-foreground path with zero sky tiles. The existing 138-field formatter can report
-partial-mask rejection details. Public ABI, layouts, coverage, shaders, authority
-and limits remain unchanged. The visible Sky P2 staircase is **not fixed**.
-Compatible #406–#408 diagnostics introduce no collision-kernel or default adoption.
+This cut adds a supplementary six-affine-prefix-plane proof for foreground clear
+depth. The existing raster mask remains in the union, with opaque clipping and
+source/currentness/actor/near/far guards retained. Private 96B data starts at offset
+768; two slices at 1024-byte stride total 2048 logical bytes. Queried physical
+allocation, resource charges, fences and limits remain governed by the same owner.
+No public API or observation-layout change is required by the existing consumer.
+
+Bounded CPU and WARP evidence does not establish exact new-WYU visual, manual,
+installed or performance acceptance, or universal resolution of the Sky P2 report.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
+Affected builds, proofs and required consumer CI bind this new package cohort;
+historical #219/#220/#221 binaries and evidence remain unchanged.
 
-Affected builds, proofs and required consumer CI bind the new package cohort.
-Historical #219/#220 binaries, Continue/Walking acceptance and performance evidence
-remain bound to their original inputs; packaging transfers no manual, physical-audio,
-installed, WP18, visual-quality or performance qualification.
-
+The preceding raster-observation pin used regular producer `50820439890.1`, source
+`ec389ccdb1e5d32ca5d643c79970b9e866aeacd9` (Groundwork #409), with immutable tag
+`archive-groundwork-0.1.0-dev.50820439890.1-immutable-complete`.
+Its original manifest was `343A092BF5A199E1BC11594DDF2C57B73710D0589313F4A1E22696361F600DBD`,
+archive record `4186AF34EFF9425A26AE637295FD1DEC890BDD02069577D8A35E2D458D139B4B`,
+and original ZIP `90CD8547F6D8D5DEDF4D2BA2134EA617D82B5163C309221E92630DB7EC6E3A15`.
+That diagnostic-only cut exposed admitted raster rejection details through the
+existing 138-field formatter; it did not itself fix Sky P2 or grant new qualification.
 The preceding native-readiness pin used regular producer `50769061157.1`, source
 `35ef5e8f90dc97e04108117b0225d25844d73c58` (Groundwork #405), with immutable tag
 `archive-groundwork-0.1.0-dev.50769061157.1-immutable-complete`.
