@@ -9,7 +9,7 @@ internal static class FlightPresentationWaitProof
         await Run("already-ready", async () =>
         {
             var m = new Model { Ready = true }; using var cancel = new CancellationTokenSource(); cancel.Cancel();
-            await m.Start(cancel.Token); Require(m.Waiters == 0 && m.TickCount == 0, "Readiness-first path allocated waits.");
+            await m.Start(token: cancel.Token); Require(m.Waiters == 0 && m.TickCount == 0, "Readiness-first path allocated waits.");
         });
         await Run("presentation-before-tick", async () =>
         {
@@ -32,14 +32,14 @@ internal static class FlightPresentationWaitProof
         });
         await Run("caller-cancellation", async () =>
         {
-            var m = new Model(); using var cancel = new CancellationTokenSource(); var wait = m.Start(cancel.Token);
+            var m = new Model(); using var cancel = new CancellationTokenSource(); var wait = m.Start(token: cancel.Token);
             _ = await m.AtTick(1); cancel.Cancel(); var error = await Failure<OperationCanceledException>(wait);
             Require(error.CancellationToken == cancel.Token, "Original caller cancellation token changed."); m.Settled();
         });
         await Run("already-canceled-not-ready", async () =>
         {
             var m = new Model(); using var cancel = new CancellationTokenSource(); cancel.Cancel();
-            _ = await Failure<OperationCanceledException>(m.Start(cancel.Token)); m.Settled();
+            _ = await Failure<OperationCanceledException>(m.Start(token: cancel.Token)); m.Settled();
         });
         await Run("notification-fault", async () =>
         {
@@ -155,8 +155,8 @@ internal static class FlightPresentationWaitProof
         internal int Waiters;
         private int _liveWaiters, _liveTicks;
         internal int TickCount { get { lock (_gate) return _ticks.Count; } }
-        internal Task Start(CancellationToken token = default, Action<RendererReadinessWaitPhase>? observe = null,
-            Func<bool>? timeoutReady = null) => FlightPresentationWait.WaitAsync(
+        internal Task Start(Action<RendererReadinessWaitPhase>? observe = null,
+            Func<bool>? timeoutReady = null, CancellationToken token = default) => FlightPresentationWait.WaitAsync(
             Presentation, () => { if (PredicateFailure is { } error) throw error; return Ready; },
             () => { if (HealthFailure is { } error) throw error; },
             () => { if (MinimizeFailure is { } error) throw error; return Minimized; }, token, _clock, Delay, observe, timeoutReady);
