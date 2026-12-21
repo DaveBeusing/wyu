@@ -114,19 +114,20 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     {
         if (_orbitalCapture?.FullFrameTiming is { } full)
         {
-            RenderFrame timedFrame = frame; RenderSubmissionResult? submitted = null; long entered = 0;
+            RenderFrame timedFrame = frame; RenderSubmissionResult? submitted = null; long entered = 0, returned = 0;
             try
             {
                 timedFrame = _orbitalCapture.Bind(GuardOrbitalFrame(renderer, frame), _readOrbitalSource?.Invoke());
                 entered = System.Diagnostics.Stopwatch.GetTimestamp();
-                submitted = renderer.TrySubmit(timedFrame);
+                try { submitted = renderer.TrySubmit(timedFrame); }
+                finally { returned = System.Diagnostics.Stopwatch.GetTimestamp(); }
                 _orbitalCapture.ObserveSubmission(timedFrame, submitted.Value);
                 return submitted.Value;
             }
             finally
             {
                 full.Host(frame.Sequence, timedFrame.OrbitalCaptureBinding, hostBeginQpc, entered,
-                    System.Diagnostics.Stopwatch.GetTimestamp(), submitted, phase);
+                    returned, submitted, phase);
             }
         }
         var guarded = GuardOrbitalFrame(renderer, frame);
