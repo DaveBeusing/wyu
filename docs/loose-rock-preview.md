@@ -50,6 +50,19 @@ support removal before terrain restoration. It creates no renderer or game windo
 `--loose-body-smoke <fixture-root> hardware|warp` is a bounded native correctness
 route requiring a fresh isolated directory with a `wyu-volume-smoke.fixture` marker.
 
+## Projected contact preview
+
+`WYU_WP18_PROJECTED_CONTACT=1` selects the engine's unqualified projected contact for
+this scene. It is off by default. Rock trajectories differ from the default path, so a
+continued save can settle differently.
+
+`scripts/Measure-LooseRocks.ps1 -OutputDirectory <new directory>` compares both paths in
+five alternating pairs of the scripted route. Each run drops 32 rocks every 90 frames and
+records 2,000 frames after 256 warm-up frames. Physics time covers the synchronous read
+and proposal. Frame time covers host work from the tick to the submitted camera and
+excludes the wait for the next tick and GPU time. The route has no recorded-playback arm
+and does not evaluate the WP18 gate.
+
 This is a functional preview, not full WP18 acceptance. The 32-body game cap does
 not qualify the 128-active/1,024-sleeping workload. All p95/p99, allocation, physical
 peak, streaming, protected-work, integrated-frame, installed/reference and Runtime

@@ -257,7 +257,7 @@ internal static partial class GameHost
                 BiomeMeasurements.Write("globe-plan", planStarted);
             }
             terrain ??= exploration.CreateTerrain();
-            if (looseBodies) exploration.LooseBodiesOwner = new LooseBodyFleetOwner(terrain);
+            if (looseBodies) exploration.LooseBodiesOwner = new LooseBodyFleetOwner(terrain, LooseBodyFleetOwner.ProjectedContactRequested);
             diagnostics?.Enter("GraphicsStartup");
             diagnostics?.CheckGraphics();
             await renderHost.NearAsync(terrain, token).ConfigureAwait(false);

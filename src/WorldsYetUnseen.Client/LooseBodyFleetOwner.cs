@@ -10,10 +10,13 @@ internal sealed class LooseBodyFleetOwner : IDisposable
 {
     private readonly VolumeStreamingCoordinator terrain;
     private bool disposed;
-    internal LooseBodyFleet Fleet { get; } = new();
-    internal LooseBodyFleetOwner(VolumeStreamingCoordinator terrain)
+    /// <summary>Unqualified WP18 contact preview, default off. Trajectories differ from the default path.</summary>
+    internal static bool ProjectedContactRequested { get; } = Environment.GetEnvironmentVariable("WYU_WP18_PROJECTED_CONTACT") == "1";
+    internal LooseBodyFleet Fleet { get; }
+    internal LooseBodyFleetOwner(VolumeStreamingCoordinator terrain, bool projectedContact)
     {
         this.terrain = terrain;
+        Fleet = projectedContact ? LooseBodyFleet.CreateWithProjectedContact() : new();
         if (!Fleet.TryBindPublicationValues(terrain))
             throw new InvalidOperationException("Loose body value participant must bind before the first BeginTick.");
     }

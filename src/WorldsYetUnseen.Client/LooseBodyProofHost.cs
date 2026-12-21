@@ -37,7 +37,7 @@ internal sealed class LooseBodyProofHost : IDisposable
     }
     public ulong GlobalTick => tick;
 
-    public LooseBodyProofHost()
+    public LooseBodyProofHost(bool projectedContact = false)
     {
         source = new(16, 8, samples);
         var quota = new ResourceQuota(1, 16, new JobQuota(8, 4, 16, 16, 4, 8, 16, 65536, 65536, 65536),
@@ -54,7 +54,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         var baseline = unit.Retained + unit.Retained;
         baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16 };
         Terrain = new(World, Descriptor, new(baseline + unit + unit + unit + unit, baseline, unit, unit, unit, unit, 16, 16, 1024));
-        solver = new LooseBodyFleetOwner(Terrain);
+        solver = new LooseBodyFleetOwner(Terrain, projectedContact);
         Check(Terrain.ConfirmMask(Terrain.View), "Mask");
         ReplaceTerrain(16);
     }

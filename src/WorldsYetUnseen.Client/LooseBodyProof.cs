@@ -20,15 +20,18 @@ internal static class LooseBodyProof
             InventoryCheckpointVerification.Run();
             var a = Replay(false); var b = Replay(true);
             Check(a == b, "Rebase/recreation changed deterministic committed replay");
+            var projected = Replay(false, projectedContact: true);
+            Check(projected == Replay(true, projectedContact: true), "Rebase/recreation changed projected contact replay");
             Console.WriteLine($"PASS: loose body Core/terrain holds, canceled-stage rejection, stale/session proposal, capacity, checkpoint and deterministic replay {a}");
             Console.WriteLine("PASS: serial loose-body publication, held-state, checkpoint and replay contracts.");
             return 0;
         }
         catch (Exception failure) { Console.Error.WriteLine(failure); return 1; }
     }
-    private static string Replay(bool recreate)
+    private static string Replay(bool recreate, bool projectedContact = false)
     {
-        using var host = new LooseBodyProofHost();
+        using var host = new LooseBodyProofHost(projectedContact);
+        Check(host.Fleet.ProjectedContact == projectedContact, "Contact path selection");
         var snapshot = new LooseBodySnapshot[LooseBodyCheckpoint.MaximumBodies];
         Check(host.Fleet.TryQueueAdd(new(new(0,0,18), Quaternion.Identity, default, default), new(0.18,0.85,0.1), out var id), "Add rock");
         double beforeRemoval = 0;
