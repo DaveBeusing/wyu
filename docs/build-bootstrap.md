@@ -1,26 +1,42 @@
 # WYU Windows alpha build and verification
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
-PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
-Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.50769061157.1` and retains exact package-content lockfile hashes.
-The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
+PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
+at `0.1.0-dev.50820439890.1`, with package-content lockfile hashes.
+The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[50769061157, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50769061157/attempts/1),
-source `35ef5e8f90dc97e04108117b0225d25844d73c58` (Groundwork #405).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50769061157.1-immutable-complete)
-retains fifteen assets independently verified byte-for-byte before and after publication.
-Original manifest SHA-256:
-`C252236997EA35E36CF08D60EB4EE4E6F2AD411EB4178E32C934EB7ACBBEAE9A`;
-archive record `905558FB2A0D3CDF6B5767BD0A6F04E63E28D098B28CF40BCC247FC216D2DAB0`;
-original artifact ZIP `08E57AC323850FF7A33F8C5F553E6447B1899E7CBF216E79BC7F9330C5B326DD`.
-The LICENSE digest remains unchanged. This cohort adds exact-generation native-ready
-notification without publication authority; consumer health, deadline and cancellation
-checks remain required. It retains bounded frame measurements and the compatible
-optical, audio and walking modules. No measured latency improvement or qualification
-is established by packaging or source inspection.
+[50820439890, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50820439890/attempts/1),
+source `ec389ccdb1e5d32ca5d643c79970b9e866aeacd9` (Groundwork #409).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50820439890.1-immutable-complete)
+retains fifteen assets verified byte-for-byte before and after publication.
+Original manifest SHA-256: `343A092BF5A199E1BC11594DDF2C57B73710D0589313F4A1E22696361F600DBD`;
+archive record `4186AF34EFF9425A26AE637295FD1DEC890BDD02069577D8A35E2D458D139B4B`;
+original artifact ZIP `90CD8547F6D8D5DEDF4D2BA2134EA617D82B5163C309221E92630DB7EC6E3A15`.
+The LICENSE digest remains unchanged.
 
+This cut retains readonly raster observations for admitted samples, including the
+foreground path with zero sky tiles. The existing 138-field formatter can report
+partial-mask rejection details. Public ABI, layouts, coverage, shaders, authority
+and limits remain unchanged. The visible Sky P2 staircase is **not fixed**.
+Compatible #406–#408 diagnostics introduce no collision-kernel or default adoption.
+The 2M/64 walking limits, collider dimensions, publication authority and conservative
+fallbacks remain required. Actual Orbit capture with this new renderer remains
+unsupported/Unknown under the existing exact-version admission policy.
+
+Affected builds, proofs and required consumer CI bind the new package cohort.
+Historical #219/#220 binaries, Continue/Walking acceptance and performance evidence
+remain bound to their original inputs; packaging transfers no manual, physical-audio,
+installed, WP18, visual-quality or performance qualification.
+
+The preceding native-readiness pin used regular producer `50769061157.1`, source
+`35ef5e8f90dc97e04108117b0225d25844d73c58` (Groundwork #405), with immutable tag
+`archive-groundwork-0.1.0-dev.50769061157.1-immutable-complete`.
+Its original manifest was `C252236997EA35E36CF08D60EB4EE4E6F2AD411EB4178E32C934EB7ACBBEAE9A`,
+archive record `905558FB2A0D3CDF6B5767BD0A6F04E63E28D098B28CF40BCC247FC216D2DAB0`,
+and original ZIP `08E57AC323850FF7A33F8C5F553E6447B1899E7CBF216E79BC7F9330C5B326DD`.
+Exact-generation native readiness and bounded frame measurement retain their
+health/deadline/cancellation and capture-scope guards.
 The preceding frame-measurement pin used regular producer 50745919371 attempt 1,
 source `3a61e59846fa55a598e09c95e4ba4ac0e96b61cb` (Groundwork #403).
 Its immutable archive `archive-groundwork-0.1.0-dev.50745919371.1-immutable-complete`
@@ -596,8 +612,8 @@ identities; a fresh report does not transfer installed qualification.
 
 For ordinary work follow the [risk-based development policy](../AGENTS.md): reuse the approved immutable engine package when unchanged, build affected projects in the intended configuration, and run targeted tests or an applicable smoke. Use already-built outputs for further checks and accept equivalent successful CI evidence instead of repeating it locally. Batch coherent engine pins and keep required package identities, locks and provenance checks. Complete bootstrap, installed reference and lifecycle qualification are reserved for the applicable milestone, release or relevant contract change. Historical candidate records remain bound to their original inputs.
 
-## Exact native-readiness cohort — 21 December 2026
+## Historical native-readiness cohort — 21 December 2026
 
-The active consumer pins regular master producer `50769061157.1`, engine source `35ef5e8f90dc97e04108117b0225d25844d73c58`, via `archive-groundwork-0.1.0-dev.50769061157.1-immutable-complete`. Original manifest SHA256: `C252236997EA35E36CF08D60EB4EE4E6F2AD411EB4178E32C934EB7ACBBEAE9A`; archive-record SHA256: `905558FB2A0D3CDF6B5767BD0A6F04E63E28D098B28CF40BCC247FC216D2DAB0`.
+The preceding native-readiness consumer pinned regular master producer `50769061157.1`, engine source `35ef5e8f90dc97e04108117b0225d25844d73c58`, via `archive-groundwork-0.1.0-dev.50769061157.1-immutable-complete`. Original manifest SHA256: `C252236997EA35E36CF08D60EB4EE4E6F2AD411EB4178E32C934EB7ACBBEAE9A`; archive-record SHA256: `905558FB2A0D3CDF6B5767BD0A6F04E63E28D098B28CF40BCC247FC216D2DAB0`.
 
 This cohort includes Groundwork #405 exact-generation native-readiness notification. Notification confers no publication authority; consumer health, deadline and cancellation checks remain required. It retains the frame-measurement, optical, audio and bounded walking capabilities. Historical allocation failures and the rejected #404 copy experiment retain their original scope; no old binary qualification or measured performance improvement transfers. Regular package verification, fresh locks, affected build/proofs and required consumer CI remain mandatory. Actual Continue/Walking, physical audio/device, installed and reference qualification remain separate gates.
