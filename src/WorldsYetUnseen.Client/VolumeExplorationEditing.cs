@@ -15,6 +15,11 @@ internal sealed partial class VolumeExploration
     private long _noticeUntil;
     private OrePreview? _oreConfirmation;
     private long _oreConfirmUntil;
+    private const string TerrainClosedNotice = "The terrain session is closed. Return to the menu and reopen this world.";
+    private const string TerrainClosedSaveNotice =
+        "Save unavailable. The terrain session is closed.\nSelect Leave in the session menu to exit without saving.";
+    // Proofs close the coordinator at a named point of an otherwise ordinary edit.
+    private Action<TerrainEditStage>? _editStageForProof;
 
     private string? CurrentNotice => Environment.TickCount64 < _noticeUntil ? _notice : null;
 
@@ -118,7 +123,7 @@ internal sealed partial class VolumeExploration
             using var lease = terrain.TryRead();
             if (lease is null || lease.Info != _published || !InventoryOrePreview.TryCount(lease, cave.Field, center, out var deposits))
             {
-                Notice("Mining held. Wait for confirmed terrain coverage.");
+                Notice(terrain.Statistics.Stopped ? TerrainClosedNotice : "Mining held. Wait for confirmed terrain coverage.");
                 return true;
             }
             if (deposits > 0)
@@ -168,6 +173,7 @@ internal sealed partial class VolumeExploration
         TerrainEditAimStatus.NoTarget => "Aim at visible terrain 3.5–10 m away.",
         TerrainEditAimStatus.CoveragePending => "Terrain edit held. Wait for coverage or aim closer, then try again.",
         TerrainEditAimStatus.QueryBudgetExceeded => "Terrain target query reached its work limit. Aim at closer terrain.",
+        TerrainEditAimStatus.Closed => TerrainClosedNotice,
         TerrainEditAimStatus.InvalidQuery => "Terrain target query is invalid. Reopen the world from its last checkpoint.",
         _ => "Terrain target query was rejected. No edit was requested.",
     };
@@ -178,7 +184,7 @@ internal sealed partial class VolumeExploration
         TerrainPublicationOutcome.Presented => $"Terrain changed (revision {revision})",
         TerrainPublicationOutcome.Busy => "Terrain editing is busy. Wait for terrain work to finish, then try again.",
         TerrainPublicationOutcome.Stale => "The edit is out of date. Aim again before editing.",
-        TerrainPublicationOutcome.Closed => "The terrain session is closed. Return to the menu and reopen this world.",
+        TerrainPublicationOutcome.Closed => TerrainClosedNotice,
         TerrainPublicationOutcome.InvalidRequest => "Terrain edit request is invalid. Aim at nearby terrain before editing.",
         TerrainPublicationOutcome.WorkRejected => "Terrain work did not complete. No edit was confirmed.\nOpen the session menu before continuing.",
         TerrainPublicationOutcome.InvalidRegion => "Terrain data could not be staged. No edit was confirmed.\nReopen the world from its last checkpoint.",
@@ -190,7 +196,8 @@ internal sealed partial class VolumeExploration
     {
         var hit = TraceTerrainAim(terrain, state, out var status, out var revision);
         if (status == VolumeQueryStatus.CoverageUnavailable)
-            return new(TerrainEditAimStatus.CoveragePending, QueryStatus: status);
+            // A closed coordinator refuses every read. Waiting for coverage cannot help there.
+            return new(terrain.Statistics.Stopped ? TerrainEditAimStatus.Closed : TerrainEditAimStatus.CoveragePending, QueryStatus: status);
         if (status == VolumeQueryStatus.Clear)
             return new(TerrainEditAimStatus.NoTarget, QueryStatus: status);
         if (status == VolumeQueryStatus.BudgetExceeded)
@@ -265,6 +272,7 @@ internal sealed partial class VolumeExploration
             Finish(cut);
         if (admission != VolumeAdmission.Accepted)
             return EditAdmissionOutcome(admission);
+        _editStageForProof?.Invoke(TerrainEditStage.Sealed);
 
         var frame = terrain.View.Frame;
         var outcome = await LoadAsync(terrain, renderer, state.Position, state.Heading, frame, token, edit,
@@ -276,15 +284,37 @@ internal sealed partial class VolumeExploration
                 throw new InvalidOperationException("Terrain presented without a committed edit receipt.");
             return outcome;
         }
-        if (outcome != TerrainPublicationOutcome.Closed &&
-            terrain.TryReadEdit(edit.Tick, edit.Id, out var settled, out _) && settled == VolumeEditStatus.Stale)
-            outcome = TerrainPublicationOutcome.Stale;
+        outcome = SettleRejectedEdit(terrain, edit, outcome);
         terrain.RejectEdit(edit.Tick, edit.Id);
         // Closed authority cannot admit recovery work. Other failures retain the
         // existing bounded recovery of the previous committed terrain.
         if (outcome != TerrainPublicationOutcome.Closed)
             await LoadAsync(terrain, renderer, state.Position, state.Heading, frame, token, recovery: true).ConfigureAwait(false);
         return outcome;
+    }
+
+    /// <summary>Restores the authoritative reason when closure or staleness surfaced as a later, less specific rejection.</summary>
+    private static TerrainPublicationOutcome SettleRejectedEdit(VolumeStreamingCoordinator terrain, in VolumeBrushIntent edit,
+        TerrainPublicationOutcome outcome)
+    {
+        if (outcome == TerrainPublicationOutcome.Closed || terrain.Statistics.Stopped)
+            return TerrainPublicationOutcome.Closed;
+        return terrain.TryReadEdit(edit.Tick, edit.Id, out var settled, out _) && settled == VolumeEditStatus.Stale
+            ? TerrainPublicationOutcome.Stale : outcome;
+    }
+
+    /// <summary>
+    /// Keeps the terminal notice visible instead of submitting frames that a closed coordinator refuses.
+    /// Closing the panels lets Escape reach the session menu, which can still leave.
+    /// </summary>
+    private bool HoldClosedTerrain(VolumeStreamingCoordinator terrain)
+    {
+        if (!terrain.Statistics.Stopped)
+            return false;
+        SuspendAudio();
+        _testMenu = _inventoryOpen = _constructionOpen = false;
+        Notice(TerrainClosedNotice);
+        return true;
     }
 
     private static TerrainPublicationOutcome EditAdmissionOutcome(VolumeAdmission admission) => admission switch
@@ -300,7 +330,7 @@ internal sealed partial class VolumeExploration
     {
         var settling = slot?.HasPendingWrite == true;
         var result = await SaveAsync(terrain, token).ConfigureAwait(false);
-        return new(result, settling);
+        return new(result, settling, TerrainClosed: result.Status == VolumeSlotStatus.Busy && terrain.Statistics.Stopped);
     }
 
     private string ManualSaveNotice(ManualSaveCompletion completion, string command, bool sessionMenu = false)
@@ -313,7 +343,7 @@ internal sealed partial class VolumeExploration
         if (result.Error is { } error)
             diagnostics?.Write("save-error", $"{error.GetType().Name} 0x{error.HResult:X8} {error.Message}");
         if (confirmed is null)
-            return SaveFailureNotice(result.Status, sessionMenu);
+            return completion.TerrainClosed ? TerrainClosedSaveNotice : SaveFailureNotice(result.Status, sessionMenu);
         if (completion.Settling)
         {
             var next = sessionMenu ? "Select Save to save current progress or Save and Leave to leave after saving."
@@ -364,14 +394,16 @@ internal sealed partial class VolumeExploration
 
     private readonly record struct ManualSaveAttempt(VolumeSlotStatus Status, ulong? Generation, string Command, bool Retry);
 
-    private readonly record struct ManualSaveCompletion(VolumeSlotResult Result, bool Settling)
+    private readonly record struct ManualSaveCompletion(VolumeSlotResult Result, bool Settling, bool TerrainClosed = false)
     {
         internal VolumeCheckpoint? Confirmed => Result.Status is VolumeSlotStatus.Committed or VolumeSlotStatus.AlreadyCommitted
             ? Result.Checkpoint : null;
         internal bool CanLeave => Confirmed is not null && !Settling;
     }
 
-    private enum TerrainEditAimStatus { NoTarget, CoveragePending, QueryRejected, Target, QueryBudgetExceeded, InvalidQuery }
+    private enum TerrainEditAimStatus { NoTarget, CoveragePending, QueryRejected, Target, QueryBudgetExceeded, InvalidQuery, Closed }
+
+    private enum TerrainEditStage { Sealed, Generating }
 
     private readonly record struct TerrainEditAim(TerrainEditAimStatus Status, LatticeCoordinate Center = default,
         ushort Material = 0, ulong Revision = 0, VolumeQueryStatus QueryStatus = VolumeQueryStatus.Invalid);
