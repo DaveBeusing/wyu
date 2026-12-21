@@ -49,6 +49,11 @@ internal static class NativeOrbitCaptureVerifierProbe
         }
         finally { Directory.Delete(root, recursive: true); }
 
+        static void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+
         static NativeOrbitCaptureVerifier.ReasonsReport Same(Fixture fixture, int details = 64, long budget = 500_000_000)
         {
             var legacy = NativeOrbitCaptureVerifier.Verify(fixture.Root, budget);
