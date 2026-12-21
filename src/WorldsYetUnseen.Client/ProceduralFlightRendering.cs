@@ -51,6 +51,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 TextureCopyQualification = TexturePressure?.Qualification,
                 NativePresentTrace = _nativePresentTrace,
                 OrbitalCapture = _orbitalCapture?.Trace,
+                FrameMeasurements = _orbitalCapture?.FullFrameTiming?.Trace,
             }, warp, reuseDirectQueue: true);
             RetentionIdentity = _device.RetentionIdentity;
             return _device;
@@ -108,8 +109,26 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         return frame;
     }
 
-    internal RenderSubmissionResult SubmitOrbitalFrame(D3D12Renderer renderer, RenderFrame frame)
+    internal RenderSubmissionResult SubmitOrbitalFrame(D3D12Renderer renderer, RenderFrame frame,
+        long hostBeginQpc = 0, string? phase = null)
     {
+        if (_orbitalCapture?.FullFrameTiming is { } full)
+        {
+            RenderFrame timedFrame = frame; RenderSubmissionResult? submitted = null; long entered = 0;
+            try
+            {
+                timedFrame = _orbitalCapture.Bind(GuardOrbitalFrame(renderer, frame), _readOrbitalSource?.Invoke());
+                entered = System.Diagnostics.Stopwatch.GetTimestamp();
+                submitted = renderer.TrySubmit(timedFrame);
+                _orbitalCapture.ObserveSubmission(timedFrame, submitted.Value);
+                return submitted.Value;
+            }
+            finally
+            {
+                full.Host(frame.Sequence, timedFrame.OrbitalCaptureBinding, hostBeginQpc, entered,
+                    System.Diagnostics.Stopwatch.GetTimestamp(), submitted, phase);
+            }
+        }
         var guarded = GuardOrbitalFrame(renderer, frame);
         if (_orbitalCapture is not { } capture) return renderer.TrySubmit(guarded);
         var bound = capture.Bind(guarded, _readOrbitalSource?.Invoke());
@@ -335,6 +354,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         SkyHandoffDiagnostics.Mark("owner-create-begin");
         Current = create(_runtime.RuntimeOwnership);
         SkyHandoffDiagnostics.Mark("owner-create-end");
+        _orbitalCapture?.FullFrameTiming?.Register(Current);
         SkyMeasurements.Attach(Current);
         WarpReadback?.Attach(Current);
         var context = new EngineModuleContext(clock, timing, _runtime.Reporter, _runtime.StopControl);

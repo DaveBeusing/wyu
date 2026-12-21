@@ -27,9 +27,17 @@ internal sealed partial class VolumeExploration
     // World publications and submissions are sequenced by this single-writer host.
     // The guard binds this frame to the immutable committed cut; render owners never
     // read or mutate world authority. Unsupported/out-of-flight calls only disable horizon.
-    private RenderSubmissionResult SubmitOrbitalFrame(D3D12Renderer renderer, RenderFrame frame) =>
-        _flightRenderHost is { } host ? host.SubmitOrbitalFrame(renderer, frame) :
+    private RenderSubmissionResult SubmitOrbitalFrame(D3D12Renderer renderer, RenderFrame frame,
+        long hostBeginQpc = 0, string? phase = null) =>
+        _flightRenderHost is { } host ? host.SubmitOrbitalFrame(renderer, frame, hostBeginQpc, phase) :
         renderer.TrySubmit(OrbitalOccluderAdmission.Suppress(frame));
+
+    private static string FullFramePhase(ProceduralFlightPhase phase) => phase switch
+    {
+        ProceduralFlightPhase.Ascent => "ascent", ProceduralFlightPhase.Injection => "injection",
+        ProceduralFlightPhase.Orbit => "orbit", ProceduralFlightPhase.Brake => "brake",
+        ProceduralFlightPhase.Descent => "return", ProceduralFlightPhase.FinalApproach => "landing", _ => "diagnostic",
+    };
 
     private double FlightBoundary => Descriptor.RadiusMeters + FlightOuterHeight;
 
@@ -128,6 +136,7 @@ internal sealed partial class VolumeExploration
                 token.ThrowIfCancellationRequested();
                 if (flight.Tick >= 30_000)
                     throw new InvalidOperationException("The procedural flight exceeded its fixed-step horizon.");
+                var hostFrameBegin = FullFrameReceipts.Begin();
                 var input = window.Capture();
                 if (!scripted && PrototypeMenu.Pressed(input, InputControl.Escape))
                     return (player, true);
@@ -350,7 +359,7 @@ internal sealed partial class VolumeExploration
                 {
                     flightObserver?.RecordLive(R09ObserverPhase.SubmitEntered);
                     var submitted = far
-                        ? SubmitOrbitalFrame(renderer, SkyMeasurements.Submit(orbit))
+                        ? SubmitOrbitalFrame(renderer, SkyMeasurements.Submit(orbit), hostFrameBegin, FullFramePhase(flight.Phase))
                         : renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(nearCamera));
                     applicationSubmission = submitted;
                     flightObserver?.RecordLive(R09ObserverPhase.SubmitReturned);
@@ -414,7 +423,7 @@ internal sealed partial class VolumeExploration
                     if (!texturedOrbit)
                         throw new InvalidOperationException("Orbit Combined pressure requires a textured orbit frame.");
                     await PrepareOrbitPressureMaterialsAsync(renderer, null,
-                        next => SubmitOrbitalFrame(renderer, orbit with { Sequence = next }), token).ConfigureAwait(false);
+                        next => { var started = FullFrameReceipts.Begin(); return SubmitOrbitalFrame(renderer, orbit with { Sequence = next }, started); }, token).ConfigureAwait(false);
                     orbitPressurePrepared = true;
                 }
                 if (SkyMeasurements.Enabled && far && !orbitSkyChecked && flight.Phase == ProceduralFlightPhase.Orbit)
@@ -460,8 +469,8 @@ internal sealed partial class VolumeExploration
                     var checkTextures = renderHost.BuildsOrbitalMaterials && renderHost.TerrainTexturesEnabled;
                     await CaptureHeldOrbitAsync(heldRoute, heldFrames, heldSite, flight, renderer, epoch,
                         far ? orbitalGroups : 0, far && orbitalHorizon, far && texturedOrbit, renderHost, far ? null : terrain, nearView, checkTextures,
-                        far ? next => SubmitOrbitalFrame(renderer, heldFrame with { Sequence = next })
-                            : next => renderer.TrySubmitVolumeCamera(generation, next, heldCamera), token).ConfigureAwait(false);
+                        far ? (next, started) => SubmitOrbitalFrame(renderer, heldFrame with { Sequence = next }, started, heldSite)
+                            : (next, _) => renderer.TrySubmitVolumeCamera(generation, next, heldCamera), token).ConfigureAwait(false);
                     nextHeldView++;
                 }
                 if (far && returnTerrain is null && !recoveryAtHandoff)
@@ -524,7 +533,7 @@ internal sealed partial class VolumeExploration
 
     private async Task CaptureHeldOrbitAsync(OrbitRouteMeasurements measurements, int frames, string site,
         ProceduralFlight flight, D3D12Renderer renderer, ulong epoch, int groups, bool horizon, bool textured,
-        ProceduralRenderHost host, VolumeStreamingCoordinator? nearTerrain, VolumeViewIdentity? nearView, bool checkTextures, Func<ulong, RenderSubmissionResult> submit,
+        ProceduralRenderHost host, VolumeStreamingCoordinator? nearTerrain, VolumeViewIdentity? nearView, bool checkTextures, Func<ulong, long, RenderSubmissionResult> submit,
         CancellationToken token)
     {
         // Near camera submissions append to the existing 256-entry terrain journal.
@@ -547,12 +556,13 @@ internal sealed partial class VolumeExploration
             for (var warmup = 0; warmup < OrbitTerrainMaterials.MaximumPreparationFrames; warmup++)
             {
                 token.ThrowIfCancellationRequested();
+                var hostFrameBegin = FullFrameReceipts.Begin();
                 var ready = host.MaterialsResident(renderer, nearView);
                 var skippedBefore = renderer.Read().SkippedFrames;
                 var before = renderer.ReadTextureDiagnostics();
                 sequence = ++_sequence;
                 host.RetryMaterials(renderer, sequence);
-                RequireFrame(submit(sequence));
+                RequireFrame(submit(sequence, hostFrameBegin));
                 _ = await WaitHeldReceiptAsync("preparation", warmup + 1, skippedBefore).ConfigureAwait(false);
 
                 var after = renderer.ReadTextureDiagnostics();
@@ -577,10 +587,11 @@ internal sealed partial class VolumeExploration
         for (var index = 0; index < frames; index++)
         {
             token.ThrowIfCancellationRequested();
+            var hostFrameBegin = FullFrameReceipts.Begin();
             sequence = ++_sequence;
             var skippedBefore = renderer.Read().SkippedFrames;
             var submitted = Stopwatch.GetTimestamp();
-            RequireFrame(submit(sequence));
+            RequireFrame(submit(sequence, hostFrameBegin));
             var receipt = await WaitHeldReceiptAsync("measurement", index + 1, skippedBefore).ConfigureAwait(false);
             var observed = Stopwatch.GetTimestamp();
             measurements.Record(flight.Phase, flight.Tick, sequence, receipt.LastPresentedSequence, epoch,
@@ -656,6 +667,7 @@ internal sealed partial class VolumeExploration
         VolumeStreamingCoordinator terrain, PlanetWalkState player, ProceduralFlight flight, string digest, PlanetVector pad,
         RenderMeshPair? globe, CancellationToken token)
     {
+        var hostFrameBegin = FullFrameReceipts.Begin();
         var sequence = ++_sequence;
         var tick = checked(_environmentTick + (ulong)flight.Tick);
         var camera = FlightCamera(terrain.View, flight.State.Position, player.Heading, tick);
@@ -672,7 +684,7 @@ internal sealed partial class VolumeExploration
             }
             var frame = readback.MarkerOnly ? ProceduralGlobe.Frame(sequence, camera) :
                 GlobeFrame(sequence, camera, flight.State.Position, player.Heading, tick, 0);
-            RequireFrame(SubmitOrbitalFrame(renderer, frame));
+            RequireFrame(SubmitOrbitalFrame(renderer, frame, hostFrameBegin));
             await readback.CompleteAsync(renderer, terrain, _published,
                 new(Descriptor.Seed, flight.Tick, tick, 0, digest, pad, null, frame.Scene!.Value, false, readback.MarkerOnly), globe, token)
                 .ConfigureAwait(false);
@@ -998,9 +1010,10 @@ internal sealed partial class VolumeExploration
         var captures = new SkyPixels[views.Length];
         for (var index = 0; index < views.Length; index++)
         {
+            var hostFrameBegin = FullFrameReceipts.Begin();
             var sequence = ++_sequence;
             var sample = views[index];
-            RequireFrame(far ? SubmitOrbitalFrame(renderer, new RenderFrame(sequence, sample.ClearColor) { Sky = sample.Sky }) :
+            RequireFrame(far ? SubmitOrbitalFrame(renderer, new RenderFrame(sequence, sample.ClearColor) { Sky = sample.Sky }, hostFrameBegin) :
                 renderer.TrySubmitVolumeCamera(_published.Generation, sequence, sample));
             await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token).ConfigureAwait(false);
             await Task.Delay(100, token).ConfigureAwait(false);
