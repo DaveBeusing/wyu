@@ -3,10 +3,31 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.50700523500.2` and retains exact package-content lockfile hashes.
+`0.1.0-dev.50745919371.1` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
-The current pin uses the successful regular master push producer
+The current pin uses successful regular master push producer
+[50745919371, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50745919371/attempts/1),
+source `3a61e59846fa55a598e09c95e4ba4ac0e96b61cb` (Groundwork #403).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50745919371.1-immutable-complete)
+retains fifteen assets independently verified byte-for-byte before and after publication.
+Original manifest SHA-256:
+`D5E2D484E2AACA5F798EFF59F01D030BCB66D9F419D272F233AE892019117EA1`;
+archive record `783FDE40917E7DFCE2C812A11759D9B3AF73DE52BB8633C9364AD88CCF47613B`;
+original artifact ZIP `20F9FCADA780D9C67203308A7463605B593033C7FA784D7D3A4A37E4885A0328`.
+The LICENSE digest remains unchanged. This cohort adds bounded default-off full-frame
+measurement using the existing fence-bound timing ring and explicit capture-scope
+metadata. The matching client preserves unbound rows without granting orbit credit;
+physical display, complete-route and performance qualification remain separate.
+
+The rejected sleeper-index-copy experiment (#404) is not included. The source
+contains #402 failure-only allocation diagnostics, which do not establish a cause fix
+for the historical allocation failure below. ExactSlide, audio and optical previews
+retain their existing limits and opt-ins. New-package builds, affected proofs and CI
+are required; old binary, installed, gameplay or performance qualification does not
+transfer. Manual Save/Continue, device/cave audio and full WP18 acceptance remain open.
+
+The preceding prop-selection pin used the successful regular master push producer
 [50700523500, attempt 2](https://github.com/DaveBeusing/Groundwork/actions/runs/50700523500/attempts/2),
 source `b838deac71dd1f2cfd59d70e6b80c90df6df9784` (Groundwork #400).
 Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50700523500.2-immutable-complete)
