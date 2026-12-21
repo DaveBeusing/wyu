@@ -2,29 +2,37 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.50858419979.1`, with package-content lockfile hashes.
+at `0.1.0-dev.50898664947.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[50858419979, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50858419979/attempts/1),
-source `53b571ccebc3960ebe8435b70638fc76c8861472` (Groundwork #412 and #413).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50858419979.1-immutable-complete)
+[50898664947, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50898664947/attempts/1),
+source `2e5fde952190bd066d535f08ff1fa063aa7d2e56` (Groundwork #414).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50898664947.1-immutable-complete)
 retains fifteen assets with verified published digests.
-Original manifest SHA-256: `6DA45047ABAB3F9AF2FB3A85987262D39F64CC70D45713E95C66A01060924F83`;
-archive record `B562DE24BECA1BFDEA1FDC5B2F600634A6CC44983A2ADAA987746D000C9C5F0F`;
-original artifact ZIP `ECBF5670933CAB4794592FB6DF9B665FA50443F20D066B3C735D70D8E01169DF`.
+Original manifest SHA-256: `E463888A1D8DE5FE9B49F6A1747CA4120FC0E21A3399145565CBC6057A0611A3`;
+archive record `67118014385A5F7B44F942420039188474FE55F3F30D77642A86DB7B59F91636`;
+original artifact ZIP `621CF14F56CB04BBEE8FEDCB337CC698F4BA10ADA8477D5E6FBD2092BFE54441`.
 The LICENSE digest remains unchanged.
 
-This cut adds two engine opt-ins: serial projected contact for the loose-sphere
-fleet (WP18) and compact prop frame selection (WP16). WYU enables neither, so its
-default paths remain selected. Compact selection is a recorded NO-GO for the
-500-microsecond gate and remains diagnostic. The integrated WYU frame gate for
-projected contact is NOT RUN.
+This cut lets package consumers select the unqualified WP18 projected contact.
+WYU uses it only for the [loose-rock preview](loose-rock-preview.md) with
+`WYU_WP18_PROJECTED_CONTACT=1`; the default path is unchanged. The integrated WP18
+frame gate is NOT RUN.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
 Affected builds, proofs and required consumer CI bind this new package cohort;
 packaging transfers no visual, manual, installed or performance qualification.
+
+The preceding opt-in preview pin used regular producer `50858419979.1`, source
+`53b571ccebc3960ebe8435b70638fc76c8861472` (Groundwork #412 and #413), with immutable tag
+`archive-groundwork-0.1.0-dev.50858419979.1-immutable-complete`.
+Its original manifest was `6DA45047ABAB3F9AF2FB3A85987262D39F64CC70D45713E95C66A01060924F83`,
+archive record `B562DE24BECA1BFDEA1FDC5B2F600634A6CC44983A2ADAA987746D000C9C5F0F`,
+and original ZIP `ECBF5670933CAB4794592FB6DF9B665FA50443F20D066B3C735D70D8E01169DF`.
+That cut added projected contact and compact prop selection as engine opt-ins. Compact
+selection is a recorded NO-GO for the 500-microsecond gate and remains diagnostic.
 
 The preceding partial-coverage pin used regular producer `50838161282.1`, source
 `d74aae08c4d83840aebc87bc1b9578eb8ac0948c` (Groundwork #410), with immutable tag
