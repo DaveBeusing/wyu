@@ -3,10 +3,33 @@
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. The engine is supplied by the immutable
 Groundwork NuGet archive. WYU pins all twelve packages at
-`0.1.0-dev.50696072816.1` and retains exact package-content lockfile hashes.
+`0.1.0-dev.50700523500.2` and retains exact package-content lockfile hashes.
 The renderer runs on Windows x64 and requires a D3D12 hardware adapter.
 
-The current pin uses original successful regular master push producer
+The current pin uses the successful regular master push producer
+[50700523500, attempt 2](https://github.com/DaveBeusing/Groundwork/actions/runs/50700523500/attempts/2),
+source `b838deac71dd1f2cfd59d70e6b80c90df6df9784` (Groundwork #400).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50700523500.2-immutable-complete)
+holds fifteen assets verified byte-for-byte before and after publication.
+Original manifest SHA-256:
+`E59D2C7FB5ECC2B107692F01FEAB550BBE0FBC07E4F17DDB25C1E7B5ACA7AF3A`;
+archive record `2EC4CC5CAB6F3328ACE1D8C96839DF60024D30A88844ABD27F6D6334F3C7244B`;
+original artifact ZIP `935FF2EDB7F558B067A9B4EC973F9C14410B6E254509CA63A881679AC5F6F263`.
+The LICENSE digest remains unchanged. This compatible cut adds the measured prop
+selection scratch-copy removal while retaining ExactSlide, audio and celestial/fog
+support. It remains an opt-in unqualified preview; no default or production activation.
+
+[Attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50700523500/attempts/1)
+failed the unchanged zero-allocation walking assertion with 7,264 bytes. The cause
+remains unresolved. One bounded reproduction of the original CI job passed all
+293 selected tests on attempt 2 without changing its assertions or resource limits.
+Later failure-only diagnostics in Groundwork #402 are not part of this package.
+The successful reproduction does not establish a cause fix or universal zero warm
+allocations. No earlier binary, gameplay, installed or performance qualification
+transfers to this build. Actual Save/Continue, device/cave audio and full WP18
+qualification remain open.
+
+The preceding celestial/fog pin used original successful regular master push producer
 [50696072816, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50696072816),
 source `b149c79263b881882e5654e985a39fa16a6a27f2`. Its complete
 [immutable prerelease](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50696072816.1-immutable-complete)
