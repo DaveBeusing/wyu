@@ -73,14 +73,15 @@ internal static partial class GameHost
         var token = stage.Token;
         Task<bool> watchClose = Task.FromResult(false);
         D3D12Renderer? renderer = null;
-        var measure = measureSunlight || scripted && (BiomeMeasurements.Enabled || SkyMeasurements.Enabled);
+        var measure = measureSunlight || scripted && (BiomeMeasurements.Enabled || SkyMeasurements.Enabled || looseBodies && LooseBodyGate.Enabled);
         var measureR09 = scripted && flightSmoke && saveSmoke == "flight" &&
             Environment.GetEnvironmentVariable("WYU_R09_LATENCY") == "1";
         var orbitPressure = measureR09 && R09IndependentTexturePressure.OrbitRequested;
         using var renderHost = new ProceduralRenderHost(window, useWarp, timing, runtimeQuota, measure, measureR09, volumeAurora: volumeAurora is not null,
             propMipTailPreview: volumeAurora?.PreviewPropMips == true, groundFogPreview: volumeAurora?.RequiresForegroundOptics == true)
         {
-            ConstructionVisuals = scripted && !modularCraft && !looseBodies ? null : new ConstructionVisuals { CraftEnabled = modularCraft, LooseBodiesEnabled = looseBodies },
+            ConstructionVisuals = scripted && !modularCraft && !looseBodies ? null : new ConstructionVisuals { CraftEnabled = modularCraft, LooseBodiesEnabled = looseBodies,
+                LooseBodyCapacity = scripted && looseBodies && LooseBodyGate.Enabled ? Groundwork.Voxels.LooseBodyFleet.Capacity : LooseBodyCheckpoint.MaximumBodies },
             WarpReadback = readbackSmoke
                 ? new Wp11WarpReadback(saveRoot!, markerOnly: saveSmoke == "marker-readback") : null,
         };

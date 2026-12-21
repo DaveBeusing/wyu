@@ -1,0 +1,51 @@
+using System.Diagnostics;
+using Groundwork.Voxels;
+
+namespace WorldsYetUnseen.Client;
+
+/// <summary>Preallocated WP18 gate samples. Host work and frame interval are separate; output follows the run.</summary>
+internal sealed class LooseBodyGateMeasurement(int ticks)
+{
+    private readonly Sample[] _samples = new Sample[ticks];
+    private int _count, _gen0, _gen1, _gen2;
+    private long _started, _previous, _allocated;
+    private double _physics, _interval;
+
+    private readonly record struct Sample(double Physics, double Work, double Interval, long Allocated, int Active, int Sleeping,
+        int Sweeps, int Held, bool Committed);
+
+    internal void BeginFrame()
+    {
+        _started = Stopwatch.GetTimestamp();
+        _interval = _previous == 0 ? 0 : Stopwatch.GetElapsedTime(_previous, _started).TotalMicroseconds;
+        _previous = _started;
+        _physics = 0;
+        _allocated = 0;
+    }
+    internal LooseBodyFleetStep Prepare(LooseBodyFleetOwner owner, Groundwork.Core.BarrierStamp stamp)
+    {
+        long allocated = GC.GetAllocatedBytesForCurrentThread(), started = Stopwatch.GetTimestamp();
+        var step = owner.Prepare(stamp);
+        _physics = Stopwatch.GetElapsedTime(started).TotalMicroseconds;
+        _allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        return step;
+    }
+    internal double EndFrame() => Stopwatch.GetElapsedTime(_started).TotalMicroseconds;
+    internal void Record(double work, LooseBodyFleetStatistics statistics, bool committed)
+    {
+        if (_count == 0) (_gen0, _gen1, _gen2) = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
+        _samples[_count++] = new(_physics, work, _interval, _allocated, statistics.Active, statistics.Sleeping,
+            statistics.Sweeps, statistics.HeldBodies, committed);
+    }
+    internal void Write(TextWriter output)
+    {
+        if (_count != _samples.Length) throw new InvalidOperationException("Loose-body gate measurement is incomplete.");
+        output.WriteLine($"WP18 GATE GC {GC.CollectionCount(0) - _gen0} {GC.CollectionCount(1) - _gen1} {GC.CollectionCount(2) - _gen2}");
+        for (int i = 0; i < _samples.Length; i++)
+        {
+            var s = _samples[i];
+            output.WriteLine(FormattableString.Invariant(
+                $"WP18 GATE FRAME {i} {s.Physics:F3} {s.Work:F3} {s.Interval:F3} {s.Allocated} {s.Active} {s.Sleeping} {s.Sweeps} {s.Held} {(s.Committed ? 1 : 0)}"));
+        }
+    }
+}

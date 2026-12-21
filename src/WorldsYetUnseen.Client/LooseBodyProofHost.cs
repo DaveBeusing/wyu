@@ -20,6 +20,7 @@ internal sealed class LooseBodyProofHost : IDisposable
     private ulong tick, generation, terrainRevision, frameSequence;
     private readonly SamplingCounter samples = new();
     private Source source = new(16);
+    private readonly ReferencePlanet? planet;
     internal static PlanetDescriptor InspectionDescriptor => Descriptor;
     internal long SourceSamples => Interlocked.Read(ref samples.Value);
     // TryRegisterFrame owns exactly one coordinator reader until this fixture disposes it.
@@ -37,8 +38,11 @@ internal sealed class LooseBodyProofHost : IDisposable
     }
     public ulong GlobalTick => tick;
 
-    public LooseBodyProofHost(bool projectedContact = false)
+    public LooseBodyProofHost(bool projectedContact = false, ReferencePlanet? planet = null, PlanetVector focus = default)
     {
+        // The default is a small flat fixture; a reference planet publishes the game's own terrain around the focus.
+        this.planet = planet;
+        var descriptor = planet?.Descriptor ?? Descriptor;
         source = new(16, 8, samples);
         var quota = new ResourceQuota(1, 16, new JobQuota(8, 4, 16, 16, 4, 8, 16, 65536, 65536, 65536),
             new DiagnosticQuota(1, 16384, 12, 32768, 4, 4, 64, 1024));
@@ -49,12 +53,17 @@ internal sealed class LooseBodyProofHost : IDisposable
         Check(runtime.TryAllocateWorldId(out var id), "World ID");
         var worldQuota = quota with { OutstandingOperations = 8, Diagnostics = quota.Diagnostics with { EmergencyRecords = 9, EmergencyBytes = 28672 } };
         World = runtime.OpenWorld(id, worldQuota, new ContinuePolicy(), new CaveInventory(id), new ScopePolicy());
-        selection = VolumeStreamingSelection.Select(Descriptor, new(0, 0, 16), new(1, 0, 0), width: 4);
+        selection = VolumeStreamingSelection.Select(descriptor, planet is null ? new(0, 0, 16) : focus, new(1, 0, 0), width: 4);
         unit = new(VolumeStreamingCoordinator.RequiredCpuBytes(selection, 10_000_000), 100, 20, 100, 1, 1, 1, selection.Requests.Length, 1);
         var baseline = unit.Retained + unit.Retained;
         baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16 };
-        Terrain = new(World, Descriptor, new(baseline + unit + unit + unit + unit, baseline, unit, unit, unit, unit, 16, 16, 1024));
+        Terrain = new(World, descriptor, new(baseline + unit + unit + unit + unit, baseline, unit, unit, unit, unit, 16, 16, 1024));
         solver = new LooseBodyFleetOwner(Terrain, projectedContact);
+        if (planet is not null)
+        {
+            Check(Terrain.View.Frame.TryRebase(focus, out var near), "Planet frame");
+            Terrain.ChangeView(near, Terrain.View.RendererEpoch);
+        }
         Check(Terrain.ConfirmMask(Terrain.View), "Mask");
         ReplaceTerrain(16);
     }
@@ -105,7 +114,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         source = new(top, halfWidth ?? source.HalfWidth, samples, material ?? source.Material);
         var nextRevision = terrainRevision == 0 ? 1 : preserveRevision ? terrainRevision : terrainRevision + 1;
         Check(Terrain.TryStage(VolumeWorkClass.Movement, selection, terrainRevision, nextRevision,
-            10_000_000, unit, source, out var work) == VolumeAdmission.Accepted, "Terrain admission");
+            10_000_000, unit, planet is null ? source : planet.Field, out var work) == VolumeAdmission.Accepted, "Terrain admission");
         using (work!)
         {
             Check(work!.Execute(), "Terrain execution"); generation = work.Generation;

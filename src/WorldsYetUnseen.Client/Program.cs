@@ -355,7 +355,7 @@ internal static class Program
         if (smoke && !File.Exists(Path.Combine(root, "wyu-volume-smoke.fixture")))
         { Console.Error.WriteLine("Loose body smoke requires an isolated wyu-volume-smoke.fixture directory."); return 2; }
         using var stop = new CancellationTokenSource();
-        if (smoke) stop.CancelAfter(TimeSpan.FromMinutes(3));
+        if (smoke) stop.CancelAfter(TimeSpan.FromMinutes(LooseBodyGate.Enabled ? 10 : 3));
         try
         {
             await GameHost.RunExplorationAsync(smoke ? 42UL : null, args.Length > 2 && args[2] == "warp", null, stop.Token,
