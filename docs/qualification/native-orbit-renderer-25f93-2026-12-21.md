@@ -53,8 +53,21 @@ unchanged. Retained-color lineage gains no fresh rejection authority.
 
 The existing `OrbitGroupProbe --native-reasons-proof` route includes focused
 synthetic identity/path, legacy-parity, enclosure, translated, subnormal/overflow,
-budget and positive-mismatch controls. Source was prepared without executing a
-build, controls, replay or native workload. Independent final reviews, the affected
-package-backed build/probe and required CI must cover the delivered snapshot.
-No capture or historical result is relabelled; installed/reference qualification
-and runtime/default activation remain BLOCKED/NO-GO under their existing gates.
+budget and positive-mismatch controls. Source `97a8f7e432a1175a93ea20e8df66cdd3e8b5a524`
+passed the affected Client/Probe Release builds with zero warnings/errors and the
+focused synthetic proof, using the private verified package from Groundwork
+`b149c79263b881882e5654e985a39fa16a6a27f2`. Its required consumer CI passed on the
+same source tree.
+
+A bounded offline replay then checked the two original horizon and normal-cone C
+captures, without regenerating native frames. Each original 1,605-frame capture
+now reports 1,605 Known, zero Unknown, 17 additional FP32-certified groups and
+zero observed mismatches. Every other legacy Verification property is unchanged.
+This result is scoped to those retained certificates; the independent raw-result
+audit is pending. Historical capture provenance remains unchanged.
+
+The current combined target consumes a newer verified package; the executed
+source/package evidence above is not qualification of that new binary. Required
+combined CI must cover delivery. No new native, timing, installed/reference or
+runtime/default activation acceptance follows; their existing gates remain
+BLOCKED/NO-GO.
