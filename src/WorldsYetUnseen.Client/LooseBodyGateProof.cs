@@ -1,4 +1,5 @@
 using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
@@ -26,7 +27,35 @@ internal static class LooseBodyGateProof
             Refuses(() => LooseBodyRecording.Load(path, Ticks, projectedContact: true), "Damaged recording accepted");
         }
         finally { File.Delete(path); }
+        GameTerrain();
         Console.WriteLine("PASS: WP18 gate route holds 128 active and 1024 sleeping rocks and replays them exactly.");
+    }
+
+    /// <summary>The scripted route's own planet and first confirmed spawn, which slopes in most places.</summary>
+    private static void GameTerrain()
+    {
+        var planet = new ReferencePlanet(new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), 42);
+        foreach (var candidate in planet.FindSpawnCandidates())
+        {
+            using var host = new LooseBodyProofHost(projectedContact: true, planet, candidate);
+            if (!planet.TryConfirmSpawn(host.Terrain, candidate, out var spawn)) continue;
+            var scene = LooseBodyGateScene.ForPlayer(host.Fleet, host.Terrain, spawn.Foot, new(1, 0, 0));
+            scene.SettleAsync(() => ValueTask.FromResult(host.Advance())).AsTask().GetAwaiter().GetResult();
+            long held = 0;
+            for (int frame = 0; frame < 2 * LooseBodyGateSchedule.RespawnFrames; frame++)
+            {
+                scene.Queue(frame);
+                Check(host.Advance(), "Game terrain gate step");
+                scene.Refresh();
+                var statistics = host.Fleet.Statistics;
+                Check(statistics.Active == LooseBodyGateSchedule.ActiveAfter(frame) && statistics.Sleeping == LooseBodyFleet.MaximumSleeping,
+                    $"Game terrain population at frame {frame}: {statistics}");
+                held += statistics.HeldBodies;
+            }
+            Console.WriteLine($"WP18 gate game terrain: {scene.LevelPlaces} level places, {held} held body ticks.");
+            return;
+        }
+        throw new InvalidOperationException("The gate planet has no confirmed spawn.");
     }
 
     private static void ScheduleContract()
@@ -50,7 +79,7 @@ internal static class LooseBodyGateProof
     {
         using var host = new LooseBodyProofHost(projectedContact: true);
         // The proof planet is small, so only the middle of its flat top is level enough for sleep.
-        var scene = new LooseBodyGateScene(host.Fleet, new(0, 0, 16.6), new(1, 0, 0), new(0, 1, 0), spacing: 0.15, columns: 10);
+        var scene = new LooseBodyGateScene(host.Fleet, host.Terrain, new(0, 0, 16), new(1, 0, 0), new(0, 1, 0), spacing: 0.15, columns: 10);
         var settling = scene.SettleAsync(() => ValueTask.FromResult(host.Advance())).AsTask();
         Check(settling.IsCompleted, "Gate settling must stay synchronous in the proof");
         settling.GetAwaiter().GetResult();

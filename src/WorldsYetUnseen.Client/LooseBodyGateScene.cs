@@ -47,27 +47,39 @@ internal readonly record struct LooseBodyGateSchedule(int Ticks)
 }
 
 /// <summary>Builds and maintains 1,024 physically settled sleepers and 128 spinning active bodies on published terrain.</summary>
-internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, PlanetVector center, PlanetVector right, PlanetVector forward,
+internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCoordinator terrain, PlanetVector center, PlanetVector right, PlanetVector forward,
     double spacing, int columns)
 {
     private const int SettleTicks = 300, MaximumRounds = 64;
-    private const double Radius = 0.18, SettledDrop = 0.3;
+    private const double Radius = 0.18, SettledDrop = 0.3, ProbeReach = 12;
+    // Ground resistance only holds a rolling rock below about 3 degrees; steeper ground keeps it creeping.
+    private static readonly double LevelCosine = Math.Cos(2 * Math.PI / 180);
     private readonly PlanetVector _up = Unit(center);
-    private readonly List<PlanetVector> _settled = [];
+    private readonly List<PlanetVector> _level = [], _settled = [];
     internal LooseBodySnapshot[] Snapshots { get; } = new LooseBodySnapshot[LooseBodyFleet.Capacity];
     internal int Count { get; private set; }
+    internal int LevelPlaces => _level.Count;
 
-    /// <summary>Drops batches onto a grid and keeps only bodies that really come to rest. Once the grid is used up,
+    /// <summary>Searches the 40 m square in front of the player for ground that can hold a sleeping rock.</summary>
+    internal static LooseBodyGateScene ForPlayer(LooseBodyFleet fleet, VolumeStreamingCoordinator terrain, PlanetVector foot, PlanetVector heading)
+    {
+        var up = Unit(foot);
+        var forward = Unit(Subtract(heading, Scale(up, Dot(heading, up))));
+        return new(fleet, terrain, FlightVector.Add(foot, Scale(forward, 21.5)), Unit(CraftPose.Cross(up, forward)), forward, spacing: 0.25, columns: 160);
+    }
+
+    /// <summary>Drops batches onto level ground and keeps only bodies that really come to rest. Once level places run out,
     /// proven resting places are reused with a small offset; loose bodies do not collide with each other.</summary>
     internal async ValueTask SettleAsync(Func<ValueTask<bool>> step)
     {
+        FindLevelPlaces();
         int candidate = 0;
         for (int round = 0; fleet.Statistics.Sleeping < LooseBodyFleet.MaximumSleeping; round++)
         {
             if (round == MaximumRounds) throw new InvalidOperationException("Loose-body gate sleepers did not settle.");
             int missing = Math.Min(LooseBodyFleet.MaximumActive, LooseBodyFleet.MaximumSleeping - fleet.Statistics.Sleeping);
-            // Places are proven only after a round, so a batch never reaches past the grid into reuse.
-            if (candidate < columns * columns) missing = Math.Min(missing, columns * columns - candidate);
+            // Places are proven only after a round, so a batch never mixes first use and reuse.
+            if (candidate < _level.Count) missing = Math.Min(missing, _level.Count - candidate);
             for (int i = 0; i < missing; i++, candidate++)
                 Add(DropPosition(candidate), default, new(Radius, 1, 0));
             int ticks = 0;
@@ -109,13 +121,27 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, PlanetVector cent
         Count = count;
     }
 
+    private void FindLevelPlaces()
+    {
+        using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Loose-body gate terrain is not published.");
+        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
+        for (int i = 0; i < columns * columns && _level.Count < LooseBodyFleet.MaximumSleeping; i++)
+        {
+            var place = Offset(center, (i % columns - (columns - 1) / 2d) * spacing, (i / columns - (columns - 1) / 2d) * spacing, 0);
+            var ray = lease.Raycast(Add3(place, _up, ProbeReach), Add3(place, _up, -ProbeReach), hits);
+            if (ray.Status != VolumeQueryStatus.Contact || ray.Count == 0) continue;
+            var ground = hits[0].Position;
+            var up = Unit(ground);
+            if (Dot(hits[0].Normal, up) >= LevelCosine) _level.Add(Add3(ground, up, Radius + 0.02));
+        }
+        if (_level.Count == 0) throw new InvalidOperationException("The gate terrain has no level place for a sleeping rock.");
+    }
+
     private PlanetVector DropPosition(int candidate)
     {
-        int cells = columns * columns;
-        if (candidate < cells)
-            return Offset(center, (candidate % columns - (columns - 1) / 2d) * spacing, (candidate / columns - (columns - 1) / 2d) * spacing, 0);
+        if (candidate < _level.Count) return _level[candidate];
         if (_settled.Count == 0) throw new InvalidOperationException("No gate body came to rest on this terrain.");
-        int reuse = candidate - cells;
+        int reuse = candidate - _level.Count;
         // A fixed 5 x 5 offset pattern keeps reused places distinct without leaving the proven patch.
         return Offset(_settled[reuse % _settled.Count], (reuse % 5 - 2) * 0.03, (reuse / 5 % 5 - 2) * 0.03, SettledDrop);
     }

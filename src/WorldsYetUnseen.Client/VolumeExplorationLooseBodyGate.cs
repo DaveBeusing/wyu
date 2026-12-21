@@ -1,7 +1,6 @@
 using Groundwork.Core;
 using Groundwork.Platform.Windows;
 using Groundwork.Voxels;
-using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
 
@@ -20,11 +19,7 @@ internal sealed partial class VolumeExploration
         var recording = playback || verify
             ? LooseBodyRecording.Load(path, ticks, fleet.ProjectedContact)
             : new LooseBodyRecording(ticks, fleet.ProjectedContact);
-        var up = Unit(player.Position);
-        var forward = Unit(Subtract(player.Heading, Scale(up, Dot(player.Heading, up))));
-        var right = Unit(CraftPose.Cross(up, forward));
-        var center = Add(Add(player.Position, Scale(forward, 9.5)), Scale(up, 1.3));
-        var scene = new LooseBodyGateScene(fleet, center, right, forward, spacing: 0.5, columns: 32);
+        var scene = LooseBodyGateScene.ForPlayer(fleet, terrain, player.Position, player.Heading);
         LooseBodySnapshot[] visible;
         if (playback)
         {
