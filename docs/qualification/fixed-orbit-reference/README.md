@@ -139,8 +139,8 @@ physical display and visual equivalence. Missing GPU/display collectors are
 not zero-valued measurements. Present receipts are not physical scanout.
 
 Binding gates remain â‰¥20% fewer submitted triangles in declared Orbit views,
-no CPU/GPU p95 regression (median of the five pair ratios, owner decision
-21 December 2026) and at most +2% p99 in every pair, separately per phase, zero false
+no CPU/GPU p95 regression and at most +2% p99 (each on the median of the five
+pair ratios, owner decisions 21 December 2026), separately per phase, zero false
 rejection, visual regression or added normal-route holds, and unchanged R09/
 protected-work limits. Triangle reduction is not a substitute for end-to-end
 frame costs. Stretch goals (40â€“50% fewer triangles and 10% lower Orbit GPU

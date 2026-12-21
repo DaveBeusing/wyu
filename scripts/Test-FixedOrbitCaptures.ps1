@@ -55,7 +55,10 @@ try {
     # Exactly 40/2000 high samples place the p99 in the tail while leaving p95 unchanged.
     $x=Clone $m;foreach($idx in @(1,3,5,7,9)){Rewrite-Raw $x $idx {param($s)[regex]::Replace($s,'(?m)^(22(?:1[6-9]|[2-4][0-9]|5[0-5])),measured,1000000,','$1,measured,1020000,')}}
     $result=Evaluate $x;Check ($result.statistics-eq'PASSED' -and $result.pairs[0].ratios.cpup99-eq 1.02) 'p99 +2% equality passes without relaxing p95'
-    Rewrite-Raw $x 1 {param($s)$s.Replace(',1020000,',',1020001,')};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED') 'p99 above +2% fails';Reset-Raw
+    # p99 is also decided on the median of the five pair ratios (owner decision 21 December 2026).
+    Rewrite-Raw $x 1 {param($s)$s.Replace(',1020000,',',1020001,')};$result=Evaluate $x;Check ($result.statistics-eq'PASSED' -and $result.pairs[0].ratios.cpup99-gt 1.02 -and $result.medianRatios.cpup99-eq 1.02) 'one pair above +2% p99 does not decide alone'
+    Rewrite-Raw $x 3 {param($s)$s.Replace(',1020000,',',1020001,')};$result=Evaluate $x;Check ($result.statistics-eq'PASSED') 'two of five pairs above +2% p99 keep the median'
+    Rewrite-Raw $x 5 {param($s)$s.Replace(',1020000,',',1020001,')};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED' -and $result.medianRatios.cpup99-gt 1.02) 'median p99 above +2% fails';Reset-Raw
     # p95 is decided on the median of the five pair ratios (owner decision 21 December 2026).
     $x=Clone $m;Rewrite-Raw $x 1 {param($s)$s.Replace(',1000000,',',1000001,')};$result=Evaluate $x;Check ($result.statistics-eq'PASSED' -and $result.pairs[0].ratios.cpup95-gt 1 -and $result.medianRatios.cpup95-eq 1) 'one noisy pair does not decide p95 alone';Reset-Raw
     $x=Clone $m;foreach($idx in @(1,3)){Rewrite-Raw $x $idx {param($s)$s.Replace(',1000000,',',1000001,')}};$result=Evaluate $x;Check ($result.statistics-eq'PASSED') 'two of five regressed pairs keep the median';Reset-Raw
@@ -68,7 +71,7 @@ try {
     $x.runs[1].render=@{terrainGroups=96;frustum=$true;horizonAdmitted=$true};Reject $x 'existing two-mesh path';Reset-Raw
     $x=Clone $m;Rewrite-Raw $x 1 {param($s)$s.Replace(',1000000,',',900000,').Replace('2255,measured,900000,','2255,measured,2000000,').Replace('2254,measured,900000,','2254,measured,2000000,')};# two samples do not reach p99: explicit rank semantics
     $result=Evaluate $x;Check ($result.statistics-eq'PASSED') 'outliers below nearest-rank p99 population are not p99';Reset-Raw
-    $x=Clone $m;Rewrite-Raw $x 1 {param($s)[regex]::Replace($s.Replace(',1000000,',',900000,'),'(?m)^(22(?:1[6-9]|[2-4][0-9]|5[0-5])),measured,900000,','$1,measured,1100000,')};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED') 'faster median cannot hide failing p99';Reset-Raw
+    $x=Clone $m;foreach($idx in @(1,3,5)){Rewrite-Raw $x $idx {param($s)[regex]::Replace($s.Replace(',1000000,',',900000,'),'(?m)^(22(?:1[6-9]|[2-4][0-9]|5[0-5])),measured,900000,','$1,measured,1100000,')}};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED' -and $result.medianRatios.cpup95-lt 1) 'faster p50/p95 cannot hide a failing p99 median';Reset-Raw
     $x=Clone $m;Rewrite-Raw $x 1 {param($s)$s.Replace(',0,0,0'+[Environment]::NewLine,',0,1,0'+[Environment]::NewLine)};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED') 'false rejections fail';Reset-Raw
     $x=Clone $m;Rewrite-Raw $x 1 {param($s)$s.Replace(',0,0,0'+[Environment]::NewLine,',0,1,0'+[Environment]::NewLine).Replace('256,measured,1000000,2000000,80000,76,20,77,100,200,0,1024,0,0,1,0','256,measured,1000000,2000000,80000,76,20,77,100,200,0,1024,0,0,,0')};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED' -and $null-eq$result.arms[1].observedMaxima.falseRejections -and $result.unavailable-contains'falseRejections') 'positive measured false rejection cannot be erased by another missing counter';Reset-Raw
     $x=Clone $m;$x.comparison='A-B';foreach($r in $x.runs){$r.comparison='A-B';if($r.arm-eq'C'){$r.arm='B';$r.render=@{terrainGroups=96;frustum=$false;horizonAdmitted=$false};Rewrite-Raw $x ([Array]::IndexOf($x.runs,$r)) {param($s)$s.Replace(',80000,',',100000,')}}}

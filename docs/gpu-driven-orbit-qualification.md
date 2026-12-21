@@ -14,7 +14,7 @@ Groundwork owns reusable GPU Scene, visibility, indirect submission, meshlet and
 
 Use identical preset, seed, camera, quality, resolution, hardware, driver and installer provenance. Cover surface, ascent, horizon, orbit, descent and landing, extreme relief, destructive edits, stale or invalid occluder proof, rebase, rapid turns and saturated uploads. Fail open for uncertain visibility. No false rejection, visual regression or additional movement holds.
 
-Fixed orbit acceptance: >=20% fewer submitted triangles in declared views, CPU and GPU p95 no regression (median of the five pair ratios) and p99 <= +2% in every pair, separately per phase. Existing R09 and feature limits remain binding. Use applicable five paired 2,000-frame runs and distinguish Present from physical display endpoints. Report draws, primitives, visibility/submission/compute/barrier costs, CPU/GPU p95/p99, uploads, resident/retired memory and package hashes. Stress 96/1536/24576 groups, and optionally 100k/1M instances for WP16 only within approved budgets; record break-even and go/no-go, not mandatory product capacity.
+Fixed orbit acceptance: >=20% fewer submitted triangles in declared views, CPU and GPU p95 no regression and p99 <= +2% (each on the median of the five pair ratios), separately per phase. Existing R09 and feature limits remain binding. Use applicable five paired 2,000-frame runs and distinguish Present from physical display endpoints. Report draws, primitives, visibility/submission/compute/barrier costs, CPU/GPU p95/p99, uploads, resident/retired memory and package hashes. Stress 96/1536/24576 groups, and optionally 100k/1M instances for WP16 only within approved budgets; record break-even and go/no-go, not mandatory product capacity.
 
 Adaptive target remains proposed: <=2 px settled geometric error at 1080p and >=10% improvement in GPU p95 or uploads, subject to existing gates. Verify revision-consistent distant edits, cube-face and tile-level seams, hysteresis, parent coverage, landing and collision. No-go retains the qualified predecessor.
 
@@ -135,8 +135,8 @@ hardware/driver/settings, current-world proof, capture identities and endpoints.
 Run five paired 2,000-frame comparisons, retaining failures/exclusions and separate
 phase/seed/pair/variant denominators. C versus A needs at least 20% fewer submitted
 triangles in declared Orbit views; uncullable B is a grouping-cost control, not a
-triangle-reduction claim. Require no CPU/GPU p95 regression (median of the five
-pair ratios), p99 at most +2% in every pair, each per phase, zero false rejection, visual regression or new normal-route holds,
+triangle-reduction claim. Require no CPU/GPU p95 regression and p99 at most +2% (each on
+the median of the five pair ratios), each per phase, zero false rejection, visual regression or new normal-route holds,
 and unchanged protected-work/landform/landing limits. Stretch goals remain
 nonbinding and separate. Native hardware tests require a coordinated exclusive
 window; none was used for this preparation.
