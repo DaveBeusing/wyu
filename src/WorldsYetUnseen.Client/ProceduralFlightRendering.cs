@@ -45,6 +45,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 EnableResourceSnapshots = qualifyR09 || SkyMeasurements.Enabled || volumeAurora,
                 VolumeAuroraPreview = volumeAurora,
                 PropMipTailPreview = propMipTailPreview,
+                TerrainMipTailPreview = TerrainFilteringEnabled,
                 VolumeForegroundOpticalPreview = groundFogPreview,
                 ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
@@ -67,6 +68,8 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     private D3D12TextureView? _materialCut;
     private MaterialPalette? _renderMaterialPalette;
     internal bool TerrainTexturesEnabled { get; private set; } = true;
+    // R09 receipts keep the texture path they were defined with.
+    internal bool TerrainFilteringEnabled { get; } = OrbitTerrainMaterials.FilteringRequested && !qualifyR09;
     private bool _materialRequestsPending;
     private bool _orbitalMaterialCut;
     internal ReferenceProps? Props { get; set; }

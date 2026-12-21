@@ -104,6 +104,17 @@ If a bundled terrain texture fails validation, the Orbit Demo reports the affect
 
 Use `WYU_ORBIT_PBR=off` to compare the same scene with its previous material path. The [1080p validation runner](../../scripts/Measure-OrbitTerrainPbr.ps1) can exercise baseline, terrain-only, boulder-only, and combined variants on the same build. It records renderer-receipt timings and texture diagnostics. Those observations do not establish GPU execution time or display presentation intervals.
 
+### Filtered terrain textures
+
+`WYU_TERRAIN_FILTERING=1` selects the engine's unqualified filtered terrain textures at startup. It is off by default and not saved. It applies wherever terrain uses the bundled PBR maps: the Orbit Demo, the tree previews and Far Horizon with `--preview-tree-cutouts`. Each map then keeps its complete mip tail, distant ground is filtered instead of point sampled, and the shader reads at most two projection planes. The existing texture credits still apply, and a tail that does not fit keeps its predecessor or the fallback. R09 receipts ignore the option. In the console, `render textures` reports `on (filtered preview)`.
+
+```powershell
+$env:WYU_TERRAIN_FILTERING = '1'
+WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-tree-cutouts
+```
+
+`Measure-OrbitTerrainPbr.ps1 -CompareFiltering` alternates the default and filtered paths in the same textured Orbit scene. Pass `-PresentMon` as well to record GPU busy time. The integrated comparison is NOT RUN.
+
 Landform and conifer composition tuning, the other two camera viewpoints, and final installed production qualification remain open. Workstation smoke and images give review evidence for the unqualified preview. Reference measurement is optional for merge and preview under the [reference measurement policy](../reference-measurement-policy.md). Production qualification requires four asset configurations, five matched pairs, at least 2,000 frames per phase, and the installed acceptance in [WYU #67](https://github.com/DaveBeusing/wyu/issues/67). Use the designated WP11 machine or accepted representative evidence under that policy. Actual 1080p/60 Hz GPU and display timing remains required. The owner waived 144 Hz display timing, which remains unmeasured. [Owner decision](https://github.com/DaveBeusing/wyu/issues/67#issuecomment-7039204005)
 
 ## Workstation A/B timing

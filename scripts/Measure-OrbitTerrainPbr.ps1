@@ -6,6 +6,7 @@ param(
     [string]$ExternalPresentMonDirectory,
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedPresentMonSha256,
     [switch]$IncludeFlight,
+    [switch]$CompareFiltering,
     [string]$EvidenceLabel = 'workstation'
 )
 
@@ -33,12 +34,19 @@ $variants = @(
     @{ Name='boulder'; Pbr='off'; Boulder='on'  },
     @{ Name='both';    Pbr='on';  Boulder='on'  }
 )
+# Same scene and maps in both arms; only the opt-in terrain filtering differs.
+if ($CompareFiltering) {
+    $variants = @(
+        @{ Name='default';  Pbr='on'; Boulder='on' },
+        @{ Name='filtered'; Pbr='on'; Boulder='on'; Filtering='1' }
+    )
+}
 $environment = @{
     WYU_ORBIT_DEMO_SMOKE='1'; WYU_ORBIT_PBR_MEASURE='1'; WYU_WP13_MEASURE='on'
     WYU_WP15='on'; WYU_PACKAGE_E='on'; WYU_PACKAGE_G='on'
     WYU_WP16_SMOKE='1'; WYU_ORBIT_CAPTURE=$null; WYU_WP15_PROBE=$null
     WYU_WP15_FLIP=$null; WYU_R09_LATENCY=$null; WYU_LANDED_AFTER_PUBLISH=$null
-    WYU_ORBIT_PBR=$null; WYU_ORBIT_BOULDER=$null
+    WYU_ORBIT_PBR=$null; WYU_ORBIT_BOULDER=$null; WYU_TERRAIN_FILTERING=$null
 }
 $previous = @{}
 foreach ($name in $environment.Keys) {
@@ -134,6 +142,7 @@ function Save-Raw {
 
 function Invoke-Arm([int]$Pair, $Variant, [string]$Route) {
     $env:WYU_ORBIT_PBR, $env:WYU_ORBIT_BOULDER = $Variant.Pbr, $Variant.Boulder
+    $env:WYU_TERRAIN_FILTERING = $Variant['Filtering']
     $key = '{0:D2}-{1}-{2}' -f $Pair, $Variant.Name, $Route
     $file = Join-Path $output "$key.log"
     $arguments = @()
@@ -218,7 +227,7 @@ $metadata = [ordered]@{
     GroundworkD3D12Sha256=(Get-Hash (Join-Path (Split-Path $path) 'Groundwork.Rendering.D3D12.dll'))
     OS=[Environment]::OSVersion.VersionString; LogicalProcessors=[Environment]::ProcessorCount
     Processor=$env:PROCESSOR_IDENTIFIER; QpcFrequency=$frequency; Seed=42; Width=1920; Height=1080
-    Pairs=$Pairs; IncludesFlight=$IncludeFlight.IsPresent; WarmupFramesPerRoute=40
+    Pairs=$Pairs; ComparesFiltering=$CompareFiltering.IsPresent; IncludesFlight=$IncludeFlight.IsPresent; WarmupFramesPerRoute=40
     PresentMonSha256=(Get-Hash $capture); ExternalPresentMon=[bool]$external; StartUtc=[DateTime]::UtcNow
 }
 try {
@@ -268,6 +277,7 @@ try {
     $routeStartQpc = [Diagnostics.Stopwatch]::GetTimestamp()
     # Rotate and reverse a balanced four-arm order so thermal/ordering drift is observable.
     $orders = @([int[]](0,1,3,2), [int[]](1,2,0,3), [int[]](2,3,1,0), [int[]](3,0,2,1))
+    if ($CompareFiltering) { $orders = @([int[]](0,1), [int[]](1,0)) }
     for ($pair = 1; $pair -le $Pairs; $pair++) {
         foreach ($index in $orders[($pair-1) % $orders.Count]) {
             Invoke-Arm $pair $variants[$index] 'surface'
