@@ -64,8 +64,10 @@ captures, without regenerating native frames. Each original 1,605-frame capture
 now reports VERIFIED integrity, 1,605 Known, zero Unknown, 17 additional
 FP32-certified groups and zero total/observed mismatches (the aggregate total was
 previously unavailable). Every other legacy Verification property is unchanged.
-This result is scoped to those retained certificates; the independent raw-result
-audit is pending. Historical capture provenance remains unchanged.
+This result is scoped to those retained certificates. Independent raw-result
+audit PASSED; outer-result SHA256:
+`3D96E802414866F6FA01DAA1C77BFFED7764E0329CC1E17EC8E6883B488A584C`.
+Historical capture provenance remains unchanged.
 
 The current combined target consumes a newer verified package; the executed
 source/package evidence above is not qualification of that new binary. Required
