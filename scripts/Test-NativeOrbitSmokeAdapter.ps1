@@ -6,7 +6,7 @@ $tokens=$null; $parseErrors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile(
     (Join-Path $PSScriptRoot 'Capture-NativeOrbitSmoke.ps1'),[ref]$tokens,[ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors -join "`n") }
-foreach ($name in 'Get-SmokeArms','Read-SmokeDeadline','Assert-SmokeBudget','Assert-FunctionalCoverage',
+foreach ($name in 'Get-SmokeFullFrameFlags','Get-SmokeChildrenPerArm','Assert-SmokeFullFrameReport','Get-SmokeArms','Read-SmokeDeadline','Assert-SmokeBudget','Assert-FunctionalCoverage',
     'Get-SmokeWorkerScript','Invoke-BoundedChild','Get-SmokeClientInvocation','Read-SmokeChildReceipt',
     'Get-SmokePackageGSmoke','Assert-SmokeEditedPadMode','Read-SmokeEditedFile','Convert-SmokeEditedJson',
     'Read-SmokeEditedPadEvidence','Assert-SmokeEditedCapture') {
@@ -21,6 +21,29 @@ function Reject([scriptblock]$Action,[string]$Label) {
     try { & $Action | Out-Null } catch { $failed=$true }
     if (-not $failed) { throw "Adapter guard accepted $Label" }
 }
+$legacyFullFlags=Get-SmokeFullFrameFlags $false $false $false $false $false $false
+if ($legacyFullFlags.Count -ne 0) { throw 'Default runner unexpectedly enables new timing.' }
+Reject { Get-SmokeFullFrameFlags $true $true $false $true $true $false } 'mixed serialized/asynchronous timing'
+Reject { Get-SmokeFullFrameFlags $false $false $true $true $true $false } 'reference without timing'
+Reject { Get-SmokeFullFrameFlags $true $false $true $false $true $false } 'reference without C selection'
+Reject { Get-SmokeFullFrameFlags $true $false $true $true $false $false } 'reference without extent'
+Reject { Get-SmokeFullFrameFlags $true $false $true $true $true $true } 'edited route as fixed Orbit reference'
+$fullFlags=Get-SmokeFullFrameFlags $true $false $true $true $true $false
+if ($fullFlags.WYU_ORBIT_FULL_FRAME_TIMING -cne '1' -or $fullFlags.WYU_ORBIT_FULL_FRAME_REFERENCE -cne 'orbit' -or
+    $fullFlags.WYU_SKY_MOVING_CAMERA -cne '1' -or $fullFlags.WYU_SKY_DYNAMIC_INPUTS -cne '1') { throw 'Full-frame reference flags changed.' }
+if ((Get-SmokeChildrenPerArm $false) -ne 2 -or (Get-SmokeChildrenPerArm $true) -ne 3) { throw 'New verifier child lost its full reserve.' }
+Assert-SmokeBudget ([DateTimeOffset]::UtcNow.AddSeconds(680)) ([DateTimeOffset]::UtcNow) (Get-SmokeChildrenPerArm $true)
+Reject { Assert-SmokeBudget ([DateTimeOffset]::UtcNow.AddSeconds(674)) ([DateTimeOffset]::UtcNow) (Get-SmokeChildrenPerArm $true) } 'insufficient third child reserve'
+$fullReport=[pscustomobject]@{ ObservationIntegrity='VALIDATED';Qualification='BLOCKED';PhysicalDisplay='UNAVAILABLE';Scheduling='asynchronous-fence-retirement';
+    Phases=@([pscustomobject]@{Phase='orbit';Coverage='COMPLETE';Warmup=256;Measured=2000;Retirement=1});
+    Samples=@(1..2000 | ForEach-Object { [pscustomobject]@{Phase='orbit';Kind='measured';ReadbackRecorded=$false} }) }
+Assert-SmokeFullFrameReport $fullReport $true
+$fullReport.Phases[0].Measured=1999
+Reject { Assert-SmokeFullFrameReport $fullReport $true } 'partial reference denominator'
+$fullReport.Phases[0].Measured=2000; $fullReport.Samples[0].ReadbackRecorded=$true
+Reject { Assert-SmokeFullFrameReport $fullReport $true } 'diagnostic readback in reference'
+$fullReport.Samples[0].ReadbackRecorded=$false; $fullReport.Scheduling='serialized-prior-queue-idle'
+Reject { Assert-SmokeFullFrameReport $fullReport $true } 'serialized capture promoted to asynchronous'
 $default=@(Get-SmokeArms $false); $selected=@(Get-SmokeArms $true)
 if ($default.Count -ne 4 -or ($default.Mode -join ',') -cne 'baseline,grouped-unculled,baseline,horizon' -or
     ($default.Groups -join ',') -cne '2,97,2,97' -or $selected.Count -ne 1 -or

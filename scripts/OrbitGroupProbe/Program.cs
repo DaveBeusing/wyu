@@ -99,7 +99,7 @@ if (args is ["--client", var clientAssembly])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, --native-capture <capture directory>, --native-reasons <capture directory>, --native-reasons-proof, or --native-timing <capture directory>.");
+    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, --native-capture <capture directory>, --native-reasons <capture directory>, --native-reasons-proof, --native-timing <capture directory>, --full-frame-timing <capture directory>, or --full-frame-timing-proof.");
 
 var charts = Enum.GetValues<PlanetFace>();
 var pair = new RenderMeshPair(BuildHalf(charts.AsSpan(0, 3), marker: false),
