@@ -33,10 +33,16 @@ internal sealed class FullFrameReceipts
         PhaseCapacity * (2L * (64 + 64) + 2 * 64L) + Trace.RetainedCpuUpperBoundBytes);
     internal static FullFrameReceipts? Current => Volatile.Read(ref _active);
     internal static long Begin() => Current is null ? 0 : Stopwatch.GetTimestamp();
+    internal static bool ReferenceOrbitRequested =>
+        Environment.GetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE") == "orbit";
 
     internal static void ValidateRequest(bool captureRequested)
     {
         var value = Environment.GetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_TIMING");
+        var reference = Environment.GetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE");
+        if (reference is not (null or "") &&
+            (reference != "orbit" || value != "1" || !SkyMeasurements.CollectPhases))
+            throw new InvalidOperationException("Full-frame reference orbit requires full timing and explicit sky phase collection.");
         if (value is null or "" or "0") return;
         if (value != "1" || !captureRequested || Environment.GetEnvironmentVariable("WYU_ORBIT_NATIVE_TIMING") == "1")
             throw new InvalidOperationException("Full-frame timing requires explicit native capture and excludes legacy native timing.");

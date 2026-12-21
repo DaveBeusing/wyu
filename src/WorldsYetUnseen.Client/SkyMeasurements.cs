@@ -417,8 +417,6 @@ internal sealed partial class SkyMeasurements
         ReadOnlySpan<byte> canonicalInputs)
     {
         var observer = Owners.GetValue(renderer, _ => throw Mismatch());
-        FullFrameReceipts.Current?.DeclarePhase(phase, checked(first - (ulong)Warmup), Warmup,
-            checked((int)(last - first + 1)), 1, identity);
         Volatile.Write(ref observer._window, new(phase, first, last));
         var size = renderer.Read();
         if (!Smoke && (size.AppliedWidth != 1920 || size.AppliedHeight != 1080))
@@ -513,6 +511,9 @@ internal sealed partial class VolumeExploration
             return;
         if (SkyMeasurements.OrbitCombined && (!orbitDemo || OrbitMaterialHost is null || !far && Props is null || far && !texturedOrbit))
             throw new InvalidOperationException("Orbit-combined measurement requires the production Orbit material/prop route, without a base-color fallback.");
+        var referenceOrbit = phase == "orbit" && FullFrameReceipts.ReferenceOrbitRequested;
+        var warmup = referenceOrbit ? 256 : SkyMeasurements.Warmup;
+        var samples = referenceOrbit ? 2000 : SkyMeasurements.Samples;
         var supplied = camera;
         var suppliedNear = supplied.Sunlight.HasValue ? supplied : ApplySunlight(supplied, tick, 0);
         var expected = !far || texturedOrbit ? suppliedNear : orbitDemo && suppliedNear.Sunlight is { } suppliedSun
@@ -539,9 +540,11 @@ internal sealed partial class VolumeExploration
             boulder = SkyMeasurements.OrbitCombined && OrbitDemoPreset.BoulderEnabled,
             wp15 = ReferenceSunlight.Enabled, props = Props is not null, movingCamera, dynamicInputs,
             motionPolicy = "radial-4m-tick1-yaw0005-v1" };
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(canonical, SkyMeasurementJson);
+        var bytes = referenceOrbit
+            ? JsonSerializer.SerializeToUtf8Bytes(new { canonical, protocol = "full-frame-reference-orbit-v1", warmup, samples, retirement = 1 }, SkyMeasurementJson)
+            : JsonSerializer.SerializeToUtf8Bytes(canonical, SkyMeasurementJson);
         var identity = Convert.ToHexString(SHA256.HashData(bytes));
-        var count = SkyMeasurements.Warmup + SkyMeasurements.Samples;
+        var count = checked(warmup + samples);
         if (SkyMeasurements.OrbitCombined)
         {
             // Six maps each need at most coarse/fine copy turns and one final
@@ -571,7 +574,8 @@ internal sealed partial class VolumeExploration
                 settled.UploadedBytes, settled.StagingBytes });
         }
         var first = _sequence + 1;
-        SkyMeasurements.BeginPhase(renderer, phase, first + (ulong)SkyMeasurements.Warmup,
+        FullFrameReceipts.Current?.DeclarePhase(phase, first, warmup, samples, 1, identity);
+        SkyMeasurements.BeginPhase(renderer, phase, first + (ulong)warmup,
             first + (ulong)count - 1, identity, bytes);
         var heldTextures = renderer.ReadTextureDiagnostics();
         for (var i = 0; i < count + 1; i++)
@@ -597,9 +601,9 @@ internal sealed partial class VolumeExploration
             if (prepared != camera)
                 throw new InvalidOperationException("The held atmosphere preparation changed its canonical inputs.");
             await PresentHeldAsync(prepared, measurePreparation: true, preparationMicroseconds, preparationAllocatedBytes, hostFrameBegin).ConfigureAwait(false);
-            if (i == SkyMeasurements.Warmup - 1)
+            if (i == warmup - 1)
                 heldTextures = renderer.ReadTextureDiagnostics();
-            if (SkyMeasurements.OrbitCombined && i >= SkyMeasurements.Warmup)
+            if (SkyMeasurements.OrbitCombined && i >= warmup)
             {
                 var currentTextures = renderer.ReadTextureDiagnostics();
                 if (heldTextures.UploadedBytes == 0 || currentTextures.UploadedBytes != heldTextures.UploadedBytes || currentTextures.StagingBytes != 0)
