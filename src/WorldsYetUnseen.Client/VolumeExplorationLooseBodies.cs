@@ -42,6 +42,7 @@ internal sealed partial class VolumeExploration
             else Spawn(3);
         }
         else Spawn(3);
+        var measurement = scripted && LooseBodyMeasurement.Enabled ? new LooseBodyMeasurement() : null;
         // No menu, pause, edit, drop or save callback is enabled before an actual initial Core commit/adoption.
         while (!await CommitStepAsync().ConfigureAwait(false))
         {
@@ -58,6 +59,7 @@ internal sealed partial class VolumeExploration
             if (slot is not null) slot.CaptureLooseBodies = demo.CaptureCommitted;
             while (await cadence.WaitForNextTickAsync(token).ConfigureAwait(false))
             {
+                measurement?.BeginFrame();
                 var input = window.Capture(); var renderer = renderHost.Active; var surface = window.Read();
                 if (renderer.Read() is { Lifecycle: Groundwork.Rendering.RendererLifecycle.Stopping or Groundwork.Rendering.RendererLifecycle.Stopped }) return;
                 bool focused = surface.Focused && !input.TransitionLoss;
@@ -98,12 +100,15 @@ internal sealed partial class VolumeExploration
                     var center = Descriptor.SampleAt(Subtract(first.State.Position, Scale(Unit(first.State.Position), first.Settings.Radius + 0.5))).Vertex;
                     Notice($"Support removal: {await EditAsync(terrain, renderer, player, center, VolumeBrushOperation.Remove, 0, token).ConfigureAwait(false)}");
                 }
-                bool tickPaused = paused || scripted && attempts is >= 120 and < 130;
+                if (measurement?.RespawnDue == true && (!demo.TryReset() || !Spawn(LooseBodyCheckpoint.MaximumBodies)))
+                    throw new InvalidOperationException("Loose-body measurement could not drop its rocks again.");
+                bool tickPaused = paused || scripted && measurement is null && attempts is >= 120 and < 130;
+                bool stepCommitted = false;
                 if (!tickPaused)
                 {
-                    bool committed = await CommitStepAsync().ConfigureAwait(false);
-                    if (committed) accepted++;
-                    status = committed ? "Running" : "Held; committed rocks retained";
+                    stepCommitted = await CommitStepAsync().ConfigureAwait(false);
+                    if (stepCommitted) accepted++;
+                    status = stepCommitted ? "Running" : "Held; committed rocks retained";
                 }
                 else status = "Paused — all rocks held";
                 demo.RefreshCommitted();
@@ -118,6 +123,13 @@ internal sealed partial class VolumeExploration
                     overlay.Menu = $"Loose rocks · {status}\n{demo.CommittedCount}/{LooseBodyCheckpoint.MaximumBodies} rocks · active {stats.Active} · resting {stats.Sleeping} · support checks pending {stats.WakeDebt}\nMouse look · Space drop · R reset · E remove first rock support\nP pause · B rebase · F5 save · F10 save and leave · Esc menu\nRocks use terrain collision; rock–rock collision is not simulated.";
                 }
                 attempts++;
+                if (measurement is not null)
+                {
+                    measurement.EndFrame(fleet.Statistics, stepCommitted);
+                    if (!measurement.Complete) continue;
+                    measurement.Write(Console.Out, fleet.ProjectedContact);
+                    return;
+                }
                 if (scripted && attempts >= 240)
                 {
                     if (accepted != 230 || demo.CommittedCount != 3) throw new InvalidOperationException($"Loose-body smoke incomplete: {accepted} steps, {demo.CommittedCount} rocks.");
@@ -130,7 +142,7 @@ internal sealed partial class VolumeExploration
         async ValueTask<bool> CommitStepAsync()
         {
             var begin = await BeginAsync(token).ConfigureAwait(false); terrain.BeginTick(begin);
-            var step = owner.Prepare(begin);
+            var step = measurement?.Prepare(owner, begin) ?? owner.Prepare(begin);
             try
             {
                 var candidates = await SealFleetValuesAsync(token).ConfigureAwait(false);
@@ -161,9 +173,11 @@ internal sealed partial class VolumeExploration
             var up = Unit(player.Position);
             var forward = Unit(Subtract(player.Heading, Scale(up, Dot(player.Heading,up))));
             var right = Unit(CraftPose.Cross(up, forward));
+            int columns = Math.Min(number, 8);
             for (int i = 0; i < number; i++)
             {
-                var position = Add(Add(Add(player.Position, Scale(forward, 1.5)), Scale(right, (i - (number - 1) / 2d) * 0.5)), Scale(up, 1.3));
+                var position = Add(Add(Add(player.Position, Scale(forward, 1.5 + i / columns * 0.5)),
+                    Scale(right, (i % columns - (columns - 1) / 2d) * 0.5)), Scale(up, 1.3));
                 if (!demo.TryAdd(new(position, Quaternion.Identity, default, default), new(0.18, 0.85, 0.1))) return false;
             }
             return true;
