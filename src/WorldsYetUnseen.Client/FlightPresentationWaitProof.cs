@@ -87,7 +87,38 @@ internal static class FlightPresentationWaitProof
             var expected = new InvalidOperationException("window read"); var m = new Model { MinimizeFailure = expected };
             Require(ReferenceEquals(expected, await Failure<InvalidOperationException>(m.Start())), "Window failure replaced."); m.Settled();
         });
-        Console.WriteLine($"PASSED: {cases} Fly-only event-assisted wait controls; managed source correctness only, no timing/allocation/GPU/interactive/R09 qualification.");
+        await Run("notification-trace-resumes-before-health-tick", async () =>
+        {
+            var m = new Model(); List<RendererReadinessWaitPhase> phases = [];
+            var wait = m.Start(observe: phases.Add); var tick = await m.AtTick(1);
+            m.Present(ready: true); await wait;
+            Require(phases.SequenceEqual([RendererReadinessWaitPhase.Requested, RendererReadinessWaitPhase.NotificationResumed]) &&
+                tick.Source.Task.IsCanceled, "Notification telemetry mislabeled a health tick or waited for it.");
+            m.Settled();
+        });
+        await Run("health-tick-trace-then-notification", async () =>
+        {
+            var m = new Model(); List<RendererReadinessWaitPhase> phases = [];
+            var wait = m.Start(observe: phases.Add); m.Complete(await m.AtTick(1), 8);
+            _ = await m.AtTick(2); m.Present(ready: true); await wait;
+            Require(phases.SequenceEqual([RendererReadinessWaitPhase.Requested, RendererReadinessWaitPhase.HealthTickResumed,
+                RendererReadinessWaitPhase.Requested, RendererReadinessWaitPhase.NotificationResumed]), "Health and notification wakes were conflated.");
+            m.Settled();
+        });
+        await Run("timeout-check-can-revalidate-readiness", async () =>
+        {
+            var m = new Model(); var checks = 0;
+            var wait = m.Start(timeoutReady: () => { checks++; m.Ready = true; return true; });
+            m.Complete(await m.AtTick(1), 30_001); await wait;
+            Require(checks == 1, "Timeout predicate boundary changed."); m.Settled();
+        });
+        await Run("wait-observer-fault-settles-owned-tasks", async () =>
+        {
+            var m = new Model(); var expected = new InvalidOperationException("wait observer");
+            var error = await Failure<InvalidOperationException>(m.Start(observe: _ => throw expected));
+            Require(ReferenceEquals(error, expected), "Wait observer error replaced."); m.Settled();
+        });
+        Console.WriteLine($"PASSED: {cases} renderer event-assisted wait controls; managed source correctness only, no timing/allocation/GPU/interactive/R09 qualification.");
 
         async Task Run(string name, Func<Task> control)
         {
@@ -124,10 +155,11 @@ internal static class FlightPresentationWaitProof
         internal int Waiters;
         private int _liveWaiters, _liveTicks;
         internal int TickCount { get { lock (_gate) return _ticks.Count; } }
-        internal Task Start(CancellationToken token = default) => FlightPresentationWait.WaitAsync(
+        internal Task Start(CancellationToken token = default, Action<RendererReadinessWaitPhase>? observe = null,
+            Func<bool>? timeoutReady = null) => FlightPresentationWait.WaitAsync(
             Presentation, () => { if (PredicateFailure is { } error) throw error; return Ready; },
             () => { if (HealthFailure is { } error) throw error; },
-            () => { if (MinimizeFailure is { } error) throw error; return Minimized; }, token, _clock, Delay);
+            () => { if (MinimizeFailure is { } error) throw error; return Minimized; }, token, _clock, Delay, observe, timeoutReady);
         private async Task Presentation(CancellationToken token)
         {
             Interlocked.Increment(ref Waiters); Interlocked.Increment(ref _liveWaiters);

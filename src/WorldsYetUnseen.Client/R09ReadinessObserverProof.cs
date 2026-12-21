@@ -24,6 +24,21 @@ internal static class R09ReadinessObserverProof
             new(R09ObserverPhase.PollTrue, 182, 3, 30, 2)
         ];
         Require(Valid(rows), "ordered poll/delay with continuation migration");
+        var notificationRows = rows.ToArray();
+        notificationRows[2] = notificationRows[2] with { Phase = R09ObserverPhase.ReadinessWaitRequested };
+        notificationRows[3] = notificationRows[3] with { Phase = R09ObserverPhase.ReadinessNotificationResumed };
+        Require(Valid(notificationRows), "notification wake followed by fresh predicate");
+        var healthRows = notificationRows.ToArray();
+        healthRows[3] = healthRows[3] with { Phase = R09ObserverPhase.ReadinessTickResumed };
+        Require(Valid(healthRows), "health tick wake is distinct from readiness notification");
+        RejectMutation(notificationRows, 2, notificationRows[2] with { Phase = R09ObserverPhase.DelayRequested }, "notification wake without notification request");
+        RejectMutation(notificationRows, 3, notificationRows[3] with { Phase = R09ObserverPhase.DelayResumed }, "timer wake after notification request");
+        RejectMutation(notificationRows, 4, notificationRows[4] with { Phase = R09ObserverPhase.PollTrue }, "notification cannot replace fresh predicate entry");
+        var mixedRows = notificationRows.ToArray();
+        mixedRows[5] = mixedRows[5] with { Phase = R09ObserverPhase.PollFalse };
+        Require(!Valid([.. mixedRows, new(R09ObserverPhase.DelayRequested, 183, 3, 30, 2),
+            new(R09ObserverPhase.DelayResumed, 184, 3, 30, 2), new(R09ObserverPhase.PollEntered, 185, 3, 30, 3),
+            new(R09ObserverPhase.PollTrue, 186, 3, 30, 3)], polls: 3), "mixed timer and notification histories");
         Require(Valid([new(R09ObserverPhase.PollEntered, 101, 2, 20, 1),
             new(R09ObserverPhase.PollTrue, 101, 2, 20, 1)], polls: 1), "immediate ready with equal QPC");
         Require(!Valid([]), "empty");

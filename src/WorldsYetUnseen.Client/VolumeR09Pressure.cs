@@ -70,7 +70,7 @@ internal sealed partial class VolumeExploration
         var observer = R09ReadinessObserver.Create(timing.Path.ToString(), epoch, generation);
         var traceBefore = gate.LatencyTrace is null ? default : R09UploadLatencyTrace.ReadCounters();
         var uploadReleased = hold.Release();
-        await WaitAsync(renderer, () => renderer.IsVolumeTerrainReady(generation), token, observer: observer).ConfigureAwait(false);
+        await WaitForNativeTerrainAsync(renderer, generation, token, observer).ConfigureAwait(false);
         var ready = Stopwatch.GetTimestamp();
         var uploadTrace = gate.LatencyTrace?.CaptureReady(timing.Path.ToString(), epoch, generation,
             uploadReleased, hold.SignalReturned, hold.OwnerResumed, ready, traceBefore);

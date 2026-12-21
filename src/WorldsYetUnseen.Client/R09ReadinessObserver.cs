@@ -6,7 +6,11 @@ using System.Text.Json.Serialization;
 namespace WorldsYetUnseen.Client;
 
 [JsonConverter(typeof(JsonStringEnumConverter<R09ObserverPhase>))]
-internal enum R09ObserverPhase { PollEntered, PollFalse, PollTrue, PollFault, DelayRequested, DelayResumed, Cancelled, Faulted, SubmitEntered, SubmitReturned }
+internal enum R09ObserverPhase
+{
+    PollEntered, PollFalse, PollTrue, PollFault, DelayRequested, DelayResumed, Cancelled, Faulted,
+    SubmitEntered, SubmitReturned, ReadinessWaitRequested, ReadinessNotificationResumed, ReadinessTickResumed
+}
 
 // Diagnostic only. One async host operation writes sequentially, possibly on different threads.
 // Storage is allocated before ReleaseRequested; overflow never grows it or changes readiness.
@@ -147,6 +151,7 @@ internal sealed partial class R09ReadinessObserver
         var timeoutCheck = false;
         var pollManagedThread = 0;
         uint pollOsThread = 0;
+        bool? notificationWait = null;
         foreach (var row in rows)
         {
             if (row.Qpc < previousQpc || row.Qpc > observedReady || row.ManagedThreadId <= 0 || row.OsThreadId == 0)
@@ -156,15 +161,26 @@ internal sealed partial class R09ReadinessObserver
                 null => row.Phase == R09ObserverPhase.PollEntered && !row.TimeoutCheck,
                 R09ObserverPhase.PollEntered => row.Phase is R09ObserverPhase.PollFalse or R09ObserverPhase.PollTrue or R09ObserverPhase.PollFault,
                 R09ObserverPhase.PollFalse => timeoutCheck ? row.Phase == R09ObserverPhase.Faulted
-                    : row.Phase is R09ObserverPhase.DelayRequested or R09ObserverPhase.Faulted,
+                    : row.Phase is R09ObserverPhase.DelayRequested or R09ObserverPhase.ReadinessWaitRequested or R09ObserverPhase.Faulted,
                 R09ObserverPhase.PollTrue => timeoutCheck && row.Phase == R09ObserverPhase.PollEntered && !row.TimeoutCheck,
                 R09ObserverPhase.DelayRequested => row.Phase is R09ObserverPhase.DelayResumed or R09ObserverPhase.Cancelled or R09ObserverPhase.Faulted,
                 R09ObserverPhase.DelayResumed => row.Phase is R09ObserverPhase.PollEntered or R09ObserverPhase.Faulted,
+                R09ObserverPhase.ReadinessWaitRequested => row.Phase is R09ObserverPhase.ReadinessNotificationResumed or
+                    R09ObserverPhase.ReadinessTickResumed or R09ObserverPhase.Cancelled or R09ObserverPhase.Faulted,
+                R09ObserverPhase.ReadinessNotificationResumed or R09ObserverPhase.ReadinessTickResumed =>
+                    row.Phase is R09ObserverPhase.PollEntered or R09ObserverPhase.Faulted,
                 R09ObserverPhase.PollFault => row.Phase == R09ObserverPhase.Faulted,
                 _ => false
             };
             if (!allowed)
                 return false;
+            if (row.Phase is R09ObserverPhase.DelayRequested or R09ObserverPhase.ReadinessWaitRequested)
+            {
+                var notification = row.Phase == R09ObserverPhase.ReadinessWaitRequested;
+                if (notificationWait is { } previousKind && previousKind != notification)
+                    return false;
+                notificationWait = notification;
+            }
             if (row.Phase == R09ObserverPhase.PollEntered)
             {
                 polls++;

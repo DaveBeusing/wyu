@@ -37,6 +37,38 @@ $immediate=Change-Observer {param($v)
 }
 $decoded=@(Read-R09ReadinessObserver $immediate)
 if($decoded[0].DelayCount -ne 0 -or $decoded[0].NativeReadyWithinDelay){throw 'Immediate ready invented a delay.'};$script:passed++
+$notification=Change-Observer {param($v)
+    foreach($event in $v.Rows){
+        if($event.Phase -ceq 'DelayRequested'){$event.Phase='ReadinessWaitRequested'}
+        elseif($event.Phase -ceq 'DelayResumed'){$event.Phase='ReadinessNotificationResumed'}
+    }
+}
+$notificationRows=@(Read-R09ReadinessObserver $notification)
+if($notificationRows[0].DelayCount -ne 0 -or $notificationRows[0].NativeReadyWithinDelay -or
+    $notificationRows[0].NotificationWakeCount -lt 1 -or $notificationRows[0].HealthTickWakeCount -ne 0 -or
+    !$notificationRows[0].NativeReadyWithinReadinessWait -or $notificationRows[0].Scope -cne 'READINESS_NOTIFICATION_DIAGNOSTIC_ONLY'){
+    throw 'Notification wake was relabelled as a timer or lost its native interval.'
+};$script:passed++
+$tick=Change-Observer {param($v)
+    foreach($event in $v.Rows){
+        if($event.Phase -ceq 'DelayRequested'){$event.Phase='ReadinessWaitRequested'}
+        elseif($event.Phase -ceq 'DelayResumed'){$event.Phase='ReadinessTickResumed'}
+    }
+}
+$tickRows=@(Read-R09ReadinessObserver $tick)
+if($tickRows[0].DelayCount -ne 0 -or $tickRows[0].NotificationWakeCount -ne 0 -or $tickRows[0].HealthTickWakeCount -lt 1){
+    throw 'Health fallback was relabelled as a readiness notification.'
+};$script:passed++
+Reject-Readiness {Read-R09ReadinessObserver (Change-Observer {param($v)
+    foreach($event in $v.Rows){if($event.Phase -ceq 'DelayResumed'){$event.Phase='ReadinessNotificationResumed'}}
+})} 'notification resumed without notification request'
+Reject-Readiness {Read-R09ReadinessObserver (Change-Observer {param($v)
+    foreach($event in $v.Rows){if($event.Phase -ceq 'DelayRequested'){$event.Phase='ReadinessWaitRequested'}}
+})} 'timer resumed after notification request'
+Reject-Readiness {Read-R09ReadinessObserver (Change-Observer {param($v)
+    $v.Rows[2].Phase='ReadinessWaitRequested'; $v.Rows[3].Phase='ReadinessNotificationResumed'
+    $v.Rows[4].Phase='PollTrue'
+})} 'notification wake without fresh predicate entry'
 $equal=Change-Observer {param($v) foreach($r in $v.Rows){$r.Qpc=$movementNativeReady}}
 Read-R09ReadinessObserver $equal | Out-Null; $script:passed++
 $beforeNativeReady=Change-Observer {param($v)
