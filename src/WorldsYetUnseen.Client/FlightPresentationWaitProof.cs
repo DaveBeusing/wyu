@@ -186,8 +186,8 @@ internal static class FlightPresentationWaitProof
         private int _liveWaiters, _liveTicks;
         internal int TickCount { get { lock (_gate) return _ticks.Count; } }
         internal Task Start(Action<RendererReadinessWaitPhase>? observe = null,
-            Func<bool>? timeoutReady = null, CancellationToken token = default,
-            ulong sequence = 42, bool pauseWhileMinimized = true) => FlightPresentationWait.WaitForSequenceAsync(sequence,
+            Func<bool>? timeoutReady = null, ulong sequence = 42,
+            bool pauseWhileMinimized = true, CancellationToken token = default) => FlightPresentationWait.WaitForSequenceAsync(sequence,
             (expected, cancellation) => { NotificationSequence = expected; return Presentation(cancellation); },
             expected => { PredicateSequence = expected; if (PredicateFailure is { } error) throw error; return Ready; },
             () => { if (HealthFailure is { } error) throw error; },

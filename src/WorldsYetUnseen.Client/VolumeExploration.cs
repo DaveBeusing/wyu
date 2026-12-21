@@ -766,9 +766,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.WorkRejected;
             throw new InvalidOperationException("Terrain generation did not complete.");
         }
-        await WaitForPresentationAsync(renderer, mask, token,
+        await WaitForPresentationAsync(renderer, mask,
             pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
-                new(timing.Path, "mask", terrain, view, work.Generation, mask)).ConfigureAwait(false);
+                new(timing.Path, "mask", terrain, view, work.Generation, mask), token: token).ConfigureAwait(false);
         if (independentCopy is not null)
             await independentCopy.ObserveRetirementAsync(timing!.Path, mask, token).ConfigureAwait(false);
         if (timing is null)
@@ -854,9 +854,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         warpReturn?.Readback.Arm("near-after-return", sequence);
         SkyHandoffDiagnostics.Mark("near-content-submit", sequence);
         RequireMesh(renderer.TrySubmitVolumeTerrain(work.Generation, sequence, SkyMeasurements.Submit(camera)));
-        await WaitForPresentationAsync(renderer, sequence, token,
+        await WaitForPresentationAsync(renderer, sequence,
             pauseWhileMinimized: true, r09Presentation: timing is null ? null :
-                new(timing.Path, "content", terrain, view, work.Generation, sequence)).ConfigureAwait(false);
+                new(timing.Path, "content", terrain, view, work.Generation, sequence), token: token).ConfigureAwait(false);
         if (warpReturn is { } probe)
             await CompleteNearReadbackAsync(probe.Readback, renderer, terrain, camera, probe.Tick, presentationTick, 0,
                 probe.Digest, probe.Pad, false, token).ConfigureAwait(false);
@@ -1280,8 +1280,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
     }
 
-    private async Task WaitForPresentationAsync(D3D12Renderer renderer, ulong sequence, CancellationToken token,
-        bool pauseWhileMinimized, R09PresentationWait? r09Presentation)
+    private async Task WaitForPresentationAsync(D3D12Renderer renderer, ulong sequence,
+        bool pauseWhileMinimized, R09PresentationWait? r09Presentation, CancellationToken token)
     {
         try
         {
