@@ -16,7 +16,8 @@ $root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $recording = Join-Path $root 'recording.bin'
 $culture = [Globalization.CultureInfo]::InvariantCulture
 $projected = if ($Contact -eq 'projected') { '1' } else { '0' }
-$names = 'WYU_WP18_GATE', 'WYU_WP18_GATE_RECORDING', 'WYU_WP18_GATE_TICKS', 'WYU_WP18_PROJECTED_CONTACT', 'WYU_WP18_MEASURE'
+# Inherited client settings such as terrain filtering would change the measured workload.
+$names = @('WYU_WP18_GATE', 'WYU_WP18_GATE_RECORDING', 'WYU_WP18_GATE_TICKS', 'WYU_WP18_PROJECTED_CONTACT') + @(Get-ChildItem Env: | Where-Object Name -Like 'WYU_*' | ForEach-Object Name) | Select-Object -Unique
 $prior = @{}
 foreach ($name in $names) { $prior[$name] = [Environment]::GetEnvironmentVariable($name) }
 
@@ -74,10 +75,10 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
 function Get-Change([double]$Live, [double]$Playback) { 100 * ($Live / $Playback - 1) }
 
 try {
+    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value) }
     $env:WYU_WP18_GATE_RECORDING = $recording
     $env:WYU_WP18_GATE_TICKS = $Ticks.ToString($culture)
     $env:WYU_WP18_PROJECTED_CONTACT = $projected
-    $env:WYU_WP18_MEASURE = $null
     # Pair 1 records, so it must start live. Later pairs alternate and every live run must reproduce the recording.
     $runs = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
         $order = if ($pair % 2) { 'live', 'playback' } else { 'playback', 'live' }
@@ -85,7 +86,7 @@ try {
         Measure-Arm $pair $order[1] 2
     })
 } finally {
-    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $prior[$name]) }
+    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $prior[$name] ?? [NullString]::Value) }
 }
 $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
     $live = $runs | Where-Object { $_.pair -eq $pair -and $_.arm -eq 'live' }
