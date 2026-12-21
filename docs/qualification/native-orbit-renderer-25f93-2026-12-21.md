@@ -61,8 +61,9 @@ same source tree.
 
 A bounded offline replay then checked the two original horizon and normal-cone C
 captures, without regenerating native frames. Each original 1,605-frame capture
-now reports 1,605 Known, zero Unknown, 17 additional FP32-certified groups and
-zero observed mismatches. Every other legacy Verification property is unchanged.
+now reports VERIFIED integrity, 1,605 Known, zero Unknown, 17 additional
+FP32-certified groups and zero total/observed mismatches (the aggregate total was
+previously unavailable). Every other legacy Verification property is unchanged.
 This result is scoped to those retained certificates; the independent raw-result
 audit is pending. Historical capture provenance remains unchanged.
 
