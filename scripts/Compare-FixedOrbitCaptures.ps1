@@ -110,21 +110,23 @@ foreach($pair in 1..5){
     $ratios=[ordered]@{}
     foreach($metric in @('cpu','gpu')){foreach($tail in @('p95','p99')){
         $key="$metric$tail";$ratios[$key]=$null
-        if($null-ne$a[0].$metric -and $null-ne$b[0].$metric){$ratio=$b[0].$metric[$tail]/$a[0].$metric[$tail];$ratios[$key]=$ratio;if(!$control -and $tail-eq'p99' -and $ratio-gt 1.02){$failures.Add("pair $pair $key ratio $ratio exceeds 1.02")}}
+        if($null-ne$a[0].$metric -and $null-ne$b[0].$metric){$ratio=$b[0].$metric[$tail]/$a[0].$metric[$tail];$ratios[$key]=$ratio}
     }}
     $reduction=$null
     if($null-ne$a[0].meanSubmittedTriangles -and $null-ne$b[0].meanSubmittedTriangles){Require ($a[0].meanSubmittedTriangles-gt 0) 'zero baseline triangles';$reduction=1-$b[0].meanSubmittedTriangles/$a[0].meanSubmittedTriangles;if($m.fixture-ceq'orbit' -and $candidate-eq'C' -and $b[0].meanSubmittedTriangles-gt 0.8*$a[0].meanSubmittedTriangles){$failures.Add("pair $pair Orbit triangle reduction below 20%")}}
     if(!$control -and $fixture[0].kind-ceq'route-phase' -and $null-ne$b[0].totalMovementHolds -and $null-ne$a[0].totalMovementHolds -and $b[0].totalMovementHolds-gt$a[0].totalMovementHolds){$failures.Add("pair $pair added normal-route movement holds")}
     $pairs+= [ordered]@{pair=$pair;ratios=$ratios;orbitTriangleReduction=$reduction}
 }
-# Owner decision (21 December 2026): p95 is decided on the median of the five per-pair ratios, so one noisy
-# pair cannot decide alone; p99 remains a per-pair limit. Unavailable ratios keep the median unavailable.
+# Owner decisions (21 December 2026): p95 and p99 are decided on the median of the five per-pair ratios, so
+# one noisy pair cannot decide alone. The A-A control of 21 December measured CPU p99 pair ratios of 0.936-1.034
+# for identical arms. Unavailable ratios keep the median unavailable.
 $medians=[ordered]@{}
 foreach($key in @('cpup95','gpup95','cpup99','gpup99')){
     $values=@($pairs|ForEach-Object{$_.ratios[$key]}|Where-Object{$null-ne$_})
     $medians[$key]=if($values.Count-eq 5){@($values|Sort-Object)[2]}else{$null}
-    if(!$control -and $key.EndsWith('p95') -and $null-ne$medians[$key] -and $medians[$key]-gt 1.0){$failures.Add("median $key ratio $($medians[$key]) exceeds 1")}
+    $limit=if($key.EndsWith('p95')){1.0}else{1.02}
+    if(!$control -and $null-ne$medians[$key] -and $medians[$key]-gt $limit){$failures.Add("median $key ratio $($medians[$key]) exceeds $limit")}
 }
-$result=[ordered]@{schema='wyu.fixed-orbit-statistics.v1';statistics=if($failures.Count){'CHANGES REQUIRED'}elseif($unavailable.Count){'BLOCKED'}else{'PASSED'};qualification='BLOCKED';runtimeImplementation226='NO-GO';fixture=$m.fixture;phase=$m.phase;seed=$m.seed;comparison=$m.comparison;control=$control;decisionRule=if($control){'A-A noise control: ratios are reported, no ratio limit applies'}else{'median of five pair p95 ratios <= 1.00; every pair p99 ratio <= 1.02'};medianRatios=$medians;planSha256=(Hash $planBytes);manifestSha256=(Hash $manifestBytes);measuredArms=10;pairs=$pairs;arms=$results;unavailable=@($unavailable|Sort-Object);failures=@($failures);declaredExcludedAttempts=$m.attempts.Count;attempts=$m.attempts;limitations=@('Hashes establish file integrity, not capture authenticity or complete attempt disclosure.','This tool has no approved capture/provenance, R09-clearance or authoritative proof verifier; overall qualification is always BLOCKED.','No workloads are launched. Statistics remain partitioned by fixture/phase/seed/comparison/pair/arm; no warmup or excluded values enter quantiles.','Present receipts and physical-display evidence are independently bound declarations, not GPU/CPU timing samples.','An A-A control reports the measured paired noise only; it is not candidate evidence and cannot pass or relax a candidate limit.')}
+$result=[ordered]@{schema='wyu.fixed-orbit-statistics.v1';statistics=if($failures.Count){'CHANGES REQUIRED'}elseif($unavailable.Count){'BLOCKED'}else{'PASSED'};qualification='BLOCKED';runtimeImplementation226='NO-GO';fixture=$m.fixture;phase=$m.phase;seed=$m.seed;comparison=$m.comparison;control=$control;decisionRule=if($control){'A-A noise control: ratios are reported, no ratio limit applies'}else{'median of five pair ratios: p95 <= 1.00, p99 <= 1.02'};medianRatios=$medians;planSha256=(Hash $planBytes);manifestSha256=(Hash $manifestBytes);measuredArms=10;pairs=$pairs;arms=$results;unavailable=@($unavailable|Sort-Object);failures=@($failures);declaredExcludedAttempts=$m.attempts.Count;attempts=$m.attempts;limitations=@('Hashes establish file integrity, not capture authenticity or complete attempt disclosure.','This tool has no approved capture/provenance, R09-clearance or authoritative proof verifier; overall qualification is always BLOCKED.','No workloads are launched. Statistics remain partitioned by fixture/phase/seed/comparison/pair/arm; no warmup or excluded values enter quantiles.','Present receipts and physical-display evidence are independently bound declarations, not GPU/CPU timing samples.','An A-A control reports the measured paired noise only; it is not candidate evidence and cannot pass or relax a candidate limit.')}
 if($OutputPath){$path=[IO.Path]::GetFullPath($OutputPath);$json=($result|ConvertTo-Json -Depth 25).Replace("`r`n","`n")+"`n";$file=[IO.FileStream]::new($path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None);try{$bytes=[Text.UTF8Encoding]::new($false).GetBytes($json);$file.Write($bytes,0,$bytes.Length)}finally{$file.Dispose()}}
 [pscustomobject]$result
