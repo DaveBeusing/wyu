@@ -19,12 +19,55 @@ internal static partial class NativeOrbitCaptureVerifier
         int MissingCpuFrames, int MissingGpuFrames, string PresentEndpoint, string PhysicalDisplay, string Authority,
         IReadOnlyList<string> Limitations, int AlternativeCoreGroups, int AlternativeFloat32Groups);
 
+    internal sealed record UnknownReasonCount(string Decision, string Reason, long Count);
+    internal sealed record UnknownReasonDetail(long OwnerLifetime, ulong Sequence, ulong QueueFence,
+        string ContextSha256, int Group, string Decision, string Reason, int TrianglesExamined);
+    internal sealed record ReasonsReport(string Schema, Report Verification, long UnknownOracleGroups,
+        IReadOnlyList<UnknownReasonCount> GroupReasonCounts, IReadOnlyList<UnknownReasonCount> FrameReasonCounts,
+        int DetailLimit, IReadOnlyList<UnknownReasonDetail> Details, long DetailsTruncated, string Scope);
+
+    internal static ReasonsReport VerifyReasons(string directory, int maximumDetails = 64, long maximumReplayTriangles = MaximumReplayTriangles)
+    {
+        if (maximumDetails is < 0 or > 64) throw new ArgumentOutOfRangeException(nameof(maximumDetails));
+        var trace = new ReasonTrace(maximumDetails);
+        var report = Verify(directory, maximumReplayTriangles, out _, trace);
+        return trace.Complete(report);
+    }
+
+    private sealed class ReasonTrace(int maximumDetails)
+    {
+        private readonly Dictionary<(string Decision, string Reason), long> _groups = new();
+        private readonly Dictionary<string, long> _frames = new(StringComparer.Ordinal);
+        private readonly List<UnknownReasonDetail> _details = new(maximumDetails);
+        private long _total;
+        internal void Group(Frame frame, int group, NativeOrbitOracleResult result)
+        {
+            if (result.Verdict != NativeOrbitOracleVerdict.Unknown) return;
+            var decision = frame.Masks[0].Contains(group) ? "Frustum" : frame.Masks[1].Contains(group) ? "Horizon" : "BackFacing";
+            var key = (decision, result.Reason);
+            _groups.TryGetValue(key, out var count); _groups[key] = count + 1; _total++;
+            if (_details.Count < maximumDetails)
+                _details.Add(new(frame.Owner, frame.Sequence, frame.Fence, frame.ContextSha, group, decision, result.Reason, result.TrianglesExamined));
+        }
+        internal void FrameUnknown(Replay replay)
+        {
+            if (replay.Known) return;
+            _frames.TryGetValue(replay.Reason, out var count); _frames[replay.Reason] = count + 1;
+        }
+        internal ReasonsReport Complete(Report report) => new("wyu.native-orbit-reasons.v1", report, _total,
+            _groups.OrderBy(p => p.Key.Decision, StringComparer.Ordinal).ThenBy(p => p.Key.Reason, StringComparer.Ordinal)
+                .Select(p => new UnknownReasonCount(p.Key.Decision, p.Key.Reason, p.Value)).ToArray(),
+            _frames.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new UnknownReasonCount("Frame", p.Key, p.Value)).ToArray(),
+            maximumDetails, _details.ToArray(), _total - _details.Count,
+            "Same bounded verifier replay; group counts cover final Unknown oracle results only. Frame admission/work-budget/retained-lineage uncertainty is separate; no inferred group results, second oracle pass, qualification or allowlist change.");
+    }
+
     internal static Report Verify(string directory) => Verify(directory, MaximumReplayTriangles);
 
     // The testable work cap cannot be raised above the public offline-tool bound.
     internal static Report Verify(string directory, long maximumReplayTriangles) => Verify(directory, maximumReplayTriangles, out _);
 
-    private static Report Verify(string directory, long maximumReplayTriangles, out TimingNativeCapture timingCapture)
+    private static Report Verify(string directory, long maximumReplayTriangles, out TimingNativeCapture timingCapture, ReasonTrace? reasonTrace = null)
     {
         Require(maximumReplayTriangles is >= 0 and <= MaximumReplayTriangles, "Invalid oracle work budget.");
         var remainingTriangles = maximumReplayTriangles;
@@ -107,7 +150,8 @@ internal static partial class NativeOrbitCaptureVerifier
         for (var frameIndex = 0; frameIndex < frames.Count; frameIndex++)
         {
             var frame = frames[frameIndex];
-            var replay = ReplayOracle(frame, verified, supportsVertexTransform, ref remainingTriangles);
+            var replay = ReplayOracle(frame, verified, supportsVertexTransform, ref remainingTriangles, reasonTrace);
+            reasonTrace?.FrameUnknown(replay);
             verified.Add((frame.Owner, frame.Fence), replay);
             if (replay.Known) known++; else unknown++;
             mismatches += replay.Mismatches;
@@ -246,7 +290,7 @@ internal static partial class NativeOrbitCaptureVerifier
             submitted, width, height, masks, AvailableDuration(row, "cpuHostFrameNs"), AvailableDuration(row, "gpuFrameNs"), swapChainLifetime);
     }
 
-    private static Replay ReplayOracle(Frame frame, Dictionary<(long, ulong), Replay> previous, bool supportsVertexTransform, ref long remainingTriangles)
+    private static Replay ReplayOracle(Frame frame, Dictionary<(long, ulong), Replay> previous, bool supportsVertexTransform, ref long remainingTriangles, ReasonTrace? reasonTrace)
     {
         var n = frame.Native;
         if (Boolean(n, "PreservedColor"))
@@ -302,6 +346,7 @@ internal static partial class NativeOrbitCaptureVerifier
                 if (frame.Masks[3].Contains(group)) { triangles += (ulong)frame.Context.Meshes[group].Mesh.Indices.Length / 3; submittedGroups++; }
                 continue;
             }
+            reasonTrace?.Group(frame, group, result);
             if (result.Reason == "FrustumUnknownCertifiedCoreAlternative") coreAlternatives++;
             if (result.Reason == "AllTrianglesOutsideFloat32CommonPlanes") float32Alternatives++;
             if (result.Verdict == NativeOrbitOracleVerdict.NotConservativelyRejected) mismatch++;

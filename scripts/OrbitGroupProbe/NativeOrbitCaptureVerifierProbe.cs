@@ -8,8 +8,67 @@ using Groundwork.Rendering;
 internal static class NativeOrbitCaptureVerifierProbe
 {
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
+    internal static void VerifyReasons()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "wyu-native-orbit-reasons-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var valid = Fixture.Create(root, "valid");
+            var safe = Same(valid);
+            Check(safe.UnknownOracleGroups == 0 && safe.Details.Count == 0, "Safe groups must not become unknown reason rows");
+            var budget = Same(valid, budget: 0);
+            Check(budget.Verification.OracleUnknownFrames == 1 && budget.Verification.OracleMismatchCount is null &&
+                budget.UnknownOracleGroups == 0 && budget.FrameReasonCounts.Single().Reason == "Oracle work budget exhausted",
+                "Unreplayed budget-exhausted frame must stay unknown without invented group results");
+            var mismatch = Same(Fixture.Create(root, "visible", visible: true));
+            Check(mismatch.Verification.ObservedOracleMismatches == 1 && mismatch.Verification.Integrity == "CHANGES REQUIRED",
+                "Reason reporting must preserve the positive mismatch failure");
+            var clip = Fixture.Create(root, "clip", twoGroups: true,
+                sourcePositions: [new(-1,-.2f,.4f),new(-1,.2f,.4f),new(-1,0,.6f)]);
+            clip.Native["WorldViewProjection"] = JsonSerializer.SerializeToNode(Matrix4x4.Identity, Json); clip.Flush();
+            var capped = Same(clip, details: 1);
+            Check(capped.UnknownOracleGroups == 2 && capped.GroupReasonCounts.Single().Reason == "ClipBoundaryOrDegenerateTriangle" &&
+                capped.GroupReasonCounts.Single().Count == 2 && capped.Details.Count == 1 && capped.DetailsTruncated == 1 &&
+                capped.Details[0].Group == 0 && capped.Details[0].Decision == "Frustum", "Group reason count/cap/identity mismatch");
+            var noDetails = Same(clip, details: 0);
+            Check(noDetails.Details.Count == 0 && noDetails.DetailsTruncated == 2 && noDetails.UnknownOracleGroups == 2,
+                "Zero detail cap must preserve complete counts");
+            var core = Fixture.Create(root, "core", sourcePositions: [new(-.2f,0,-5),new(0,0,-5),new(.2f,0,-5)]);
+            SetHorizonProof(core, 1, 1); core.Flush();
+            var coreTrace = Same(core);
+            Check(coreTrace.GroupReasonCounts.Single().Reason == "CoreBoundaryOrUnsupportedTriangle" &&
+                coreTrace.GroupReasonCounts.Single().Decision == "Horizon", "Existing core uncertainty must remain distinct from clip uncertainty");
+            foreach (var cap in new[] { -1, 65 })
+            {
+                var rejected = false;
+                try { NativeOrbitCaptureVerifier.VerifyReasons(valid.Root, cap); } catch (ArgumentOutOfRangeException) { rejected = true; }
+                Check(rejected, "Unbounded reason detail cap admitted");
+            }
+            Console.WriteLine("PASS: native reason report parity, clip/core distinction, cap/accounting, budget and positive-mismatch controls; no capture or qualification.");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+
+        static void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
+
+        static NativeOrbitCaptureVerifier.ReasonsReport Same(Fixture fixture, int details = 64, long budget = 500_000_000)
+        {
+            var legacy = NativeOrbitCaptureVerifier.Verify(fixture.Root, budget);
+            var traced = NativeOrbitCaptureVerifier.VerifyReasons(fixture.Root, details, budget);
+            Check(JsonSerializer.Serialize(legacy) == JsonSerializer.Serialize(traced.Verification), "Trace changed the exact legacy report");
+            Check(traced.GroupReasonCounts.Sum(p => p.Count) == traced.UnknownOracleGroups &&
+                traced.Details.Count + traced.DetailsTruncated == traced.UnknownOracleGroups,
+                "Reason accounting lost or duplicated groups");
+            return traced;
+        }
+    }
+
     internal static void Verify()
     {
+        VerifyReasons();
         var root = Path.Combine(Path.GetTempPath(), "wyu-native-orbit-verifier-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         var cases = 0;
