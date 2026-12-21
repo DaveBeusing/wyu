@@ -46,6 +46,15 @@ internal static class NativeOrbitFullFrameTimingVerifierProbe
                 r => r.JoinedFrames==0 && r.Phases[0].GpuP99 is null);
             Accept("owner-end-before-native-submit", f => f.Gpu["submitEndQpc"]=100L,
                 r => r.JoinedFrames==0 && r.Phases[0].OwnerP99 is null);
+            Accept("explicit-unbound-row-retained-without-credit", f => {
+                var row=f.Rows[1].DeepClone().AsObject(); var g=row["gpu"]!;
+                g["ownerLifetime"]=88L; g["sequence"]=2UL; g["drawFence"]=2UL; g["orbitalCaptureBound"]=false; f.Rows.Add(row);
+            }, r => r.ExcludedUnboundGpuRows==1 && r.JoinedFrames==1 && r.CaptureCoverage=="COMPLETE" && r.Phases[0].Coverage=="COMPLETE");
+            Accept("unavailable-unbound-row-is-not-excluded", f => {
+                var row=f.Rows[1].DeepClone().AsObject(); var g=row["gpu"]!;
+                g["ownerLifetime"]=88L; g["sequence"]=2UL; g["drawFence"]=2UL; g["orbitalCaptureBound"]=false; g["status"]="Unavailable"; f.Rows.Add(row);
+            }, r => r.ExcludedUnboundGpuRows==0 && r.CaptureCoverage=="INCOMPLETE");
+            Reject("unbound-flag-contradicts-native", f => f.Gpu["orbitalCaptureBound"]=false);
             Accept("serialized-mode-never-credited", f => f.Gpu["mode"] = "SerializedLegacyTiming",
                 r => r.JoinedFrames == 0 && r.Phases[0].GpuP99 is null);
             Accept("diagnostic-inside-plan-is-missing-population", f => { f.Host["sampleKind"]="diagnostic"; f.Host["sampleIndex"]=-1; },
@@ -127,12 +136,13 @@ internal static class NativeOrbitFullFrameTimingVerifierProbe
                     attachmentId=1, ownerLifetime=77L, sequence=1UL, drawFence=1UL, swapChainLifetime=1L,
                     frameStart=100UL, frameEnd=200UL, gpuFrequency=1_000_000UL, ownerBeginQpc=70L,
                     recordBeginQpc=90L, submitEndQpc=115L, receiptQpc=150L, qpcFrequency=10_000_000UL,
-                    status="Retired", droppedSamples=0UL, readbackRecorded=false, mode="AsynchronousCommandList" } })!.AsObject()
+                    status="Retired", droppedSamples=0UL, readbackRecorded=false, mode="AsynchronousCommandList",orbitalCaptureBound=true } })!.AsObject()
             };
             var inventory = JsonSerializer.SerializeToNode(new {
                 schema="wyu.native-orbit-full-frame-timing.v1", nativeManifestSha256=new string('A',64),
                 client="synthetic-client",renderer="synthetic-renderer",clientSha256=new string('B',64),rendererSha256=new string('C',64),
                 qualification="BLOCKED",runtimeImplementation226="NO-GO",sourceQualification="UNQUALIFIED",physicalDisplay="UNAVAILABLE",qpcFrequency=10_000_000UL,
+                observationScope="native-orbit-bound-frames",unboundGpuRows=0,
                 scheduling="asynchronous-fence-retirement",cpuScope="elapsed-host-frame",
                 gpuScope="renderer-command-list-excludes-present-other-command-lists-and-timestamp-resolve",readbackMode="per-frame-recorded",
                 capacity=32768,ownerCapacity=8,phaseCapacity=64,collectionSealed=true,hostRows=1,gpuRows=1,
@@ -155,6 +165,7 @@ internal static class NativeOrbitFullFrameTimingVerifierProbe
             Inventory["rejectedSubmissions"]=rejected;
             var lossNames=new[]{"hostLost","gpuLost","ownerLost","phaseLost","invalidHostRows","lateRows","traceDropped","faultedSubmissions","replacedSubmissions","rejectedSubmissions"};
             Inventory["observationInventory"]=Rows.Any(r=>r.ContainsKey("host")) && Rows.Any(r=>r.ContainsKey("gpu")) && Inventory["owners"]![0]!["stopped"]!.GetValue<bool>() && lossNames.All(n=>Inventory[n]!.GetValue<int>()==0) ? "RETAINED" : "INCOMPLETE";
+            Inventory["unboundGpuRows"]=Rows.Count(r=>r.ContainsKey("gpu") && !r["gpu"]!["orbitalCaptureBound"]!.GetValue<bool>());
             Inventory["hostRows"]=Rows.Count(r=>r.ContainsKey("host")); Inventory["gpuRows"]=Rows.Count(r=>r.ContainsKey("gpu"));
             WriteInventory();
         }

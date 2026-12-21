@@ -17,7 +17,11 @@ internal static partial class NativeOrbitCaptureVerifier
         int UnmatchedHostAttempts, int UnmatchedGpuReceipts, int DuplicateOrAmbiguousRecords,
         ulong LostReceipts, IReadOnlyList<FullFrameSample> Samples, IReadOnlyList<FullFramePhase> Phases,
         string CpuMetric, string OwnerMetric, string SubmissionMetric, string GpuScope,
-        string Scheduling, string PhysicalDisplay);
+        string Scheduling, string PhysicalDisplay)
+    {
+        public string ObservationScope => "native-orbit-bound-frames";
+        public int ExcludedUnboundGpuRows { get; init; }
+    }
 
     private const string FullFrameGpuScope = "renderer-command-list-excludes-present-other-command-lists-and-timestamp-resolve";
     internal static FullFrameReport VerifyFullFrameTiming(string directory)
@@ -36,7 +40,8 @@ internal static partial class NativeOrbitCaptureVerifier
             "Raw full-frame timing cannot grant qualification.");
         Require(Text(inventory, "scheduling") == "asynchronous-fence-retirement" &&
             Text(inventory, "cpuScope") == "elapsed-host-frame" && Text(inventory, "gpuScope") == FullFrameGpuScope &&
-            Text(inventory, "readbackMode") == "per-frame-recorded", "Unsupported full-frame endpoint declaration.");
+            Text(inventory, "readbackMode") == "per-frame-recorded" &&
+            Text(inventory, "observationScope") == "native-orbit-bound-frames", "Unsupported full-frame endpoint declaration.");
         Require(Unsigned(inventory, "qpcFrequency") == capture.QpcFrequency && capture.QpcFrequency > 0,
             "Full-frame QPC frequency mismatch.");
         Require(Integer(inventory, "capacity") == FrameLimit && Integer(inventory, "ownerCapacity") == TimingOwnerLimit &&
@@ -94,7 +99,7 @@ internal static partial class NativeOrbitCaptureVerifier
                         Unsigned(g, "frameEnd"), Unsigned(g, "gpuFrequency"), Signed(g, "ownerBeginQpc"),
                         Signed(g, "recordBeginQpc"), Signed(g, "submitEndQpc"), Signed(g, "receiptQpc"),
                         Unsigned(g, "qpcFrequency"), Text(g, "status"), Unsigned(g, "droppedSamples"),
-                        Boolean(g, "readbackRecorded"), Text(g, "mode"));
+                        Boolean(g, "readbackRecorded"), Text(g, "mode"), Boolean(g, "orbitalCaptureBound"));
                     Require(owners.Contains(gpu.Attachment) && gpu.Sequence > 0 && gpu.Status is "Retired" or "Unavailable" &&
                         gpu.QpcFrequency == capture.QpcFrequency && gpu.Mode is "AsynchronousCommandList" or "SerializedLegacyTiming", "Invalid full-frame GPU attachment or status.");
                     if (gpu.Status == "Retired")
@@ -123,6 +128,21 @@ internal static partial class NativeOrbitCaptureVerifier
         var hostGroups = hosts.GroupBy(h => (h.Attachment, h.Sequence, h.Binding)).ToDictionary(g => g.Key, g => g.ToArray());
         var gpuGroups = gpus.GroupBy(g => (g.Owner, g.Fence)).ToDictionary(g => g.Key, g => g.ToArray());
         var presents = capture.Presents.GroupBy(p => (p.RenderOwner, p.RenderFence)).ToDictionary(g => g.Key, g => g.ToArray());
+        Require(Unsigned(inventory, "unboundGpuRows") == (ulong)gpus.Count(g => !g.OrbitalBound),
+            "Unbound GPU declaration contradicts retained rows.");
+        var nativeKeys = capture.Frames.Select(f => (f.Owner, f.Fence)).ToHashSet();
+        var excludedUnbound = new HashSet<FullGpu>();
+        foreach (var group in gpuGroups)
+        {
+            foreach (var g in group.Value)
+                Require(g.OrbitalBound || !nativeKeys.Contains(group.Key), "An unbound receipt contradicts an actual native Orbit frame.");
+            if (group.Value.Length == 1)
+            {
+                var g = group.Value[0];
+                if (!g.OrbitalBound && g.Status == "Retired" && g.Mode == "AsynchronousCommandList" && g.Dropped == 0)
+                    excludedUnbound.Add(g);
+            }
+        }
         var samples = new List<FullFrameSample>();
         var usedHosts = new HashSet<FullHost>();
         var usedGpus = new HashSet<FullGpu>();
@@ -134,7 +154,7 @@ internal static partial class NativeOrbitCaptureVerifier
             if (!gpuGroups.TryGetValue(key, out var gs) || gs.Length != 1) continue;
             var g = gs[0];
             var binding = Text(frame.PublicFrame, "OrbitalCaptureBinding");
-            if (g.Status != "Retired" || g.Mode != "AsynchronousCommandList" || g.Dropped != 0 || g.Sequence != frame.Sequence || g.SwapChain != frame.SwapChainLifetime ||
+            if (!g.OrbitalBound || g.Status != "Retired" || g.Mode != "AsynchronousCommandList" || g.Dropped != 0 || g.Sequence != frame.Sequence || g.SwapChain != frame.SwapChainLifetime ||
                 !hostGroups.TryGetValue((g.Attachment, frame.Sequence, binding), out var hs) || hs.Length != 1 ||
                 !presents.TryGetValue(key, out var ps) || ps.Length != 1) continue;
             var h = hs[0]; var p = ps[0];
@@ -158,7 +178,7 @@ internal static partial class NativeOrbitCaptureVerifier
             samples.Add(new(g.Attachment, g.Owner, g.Sequence, g.Fence, h.Phase, h.Kind, h.Index, hostNs, ownerNs, latency, gpuNs, g.Readback));
         }
         var complete = stopped && owners.Count > 0 && lost == 0 && capture.Frames.Length > 0 &&
-            samples.Count == capture.Frames.Length && usedHosts.Count == hosts.Count && usedGpus.Count == gpus.Count &&
+            samples.Count == capture.Frames.Length && usedHosts.Count == hosts.Count && usedGpus.Count + excludedUnbound.Count == gpus.Count &&
             ambiguous == 0 && gpus.All(g => g.Dropped == 0);
         var phases = new List<FullFramePhase>();
         var phaseKeys = new HashSet<(int, string)>();
@@ -195,10 +215,10 @@ internal static partial class NativeOrbitCaptureVerifier
             p.Warmup == 256 && p.Measured is >= 2000 and <= 4096 && p.Retirement == 1) ? "PER_CAPTURE_COUNTS_COMPLETE" : "INCOMPLETE";
         return new("VALIDATED", complete ? "COMPLETE" : "INCOMPLETE", reference, "BLOCKED", "NO-GO",
             capture.Frames.Length, hosts.Count, gpus.Count, samples.Count, capture.Frames.Length - samples.Count,
-            hosts.Count - usedHosts.Count, gpus.Count - usedGpus.Count, ambiguous, lost, samples, phases,
+            hosts.Count - usedHosts.Count, gpus.Count - usedGpus.Count - excludedUnbound.Count, ambiguous, lost, samples, phases,
             "elapsed-host-frame", "elapsed-owner-attempt-through-submit-return",
             "elapsed-host-through-owner-submission-wall-latency", FullFrameGpuScope,
-            "asynchronous-fence-retirement", "UNAVAILABLE");
+            "asynchronous-fence-retirement", "UNAVAILABLE") { ExcludedUnboundGpuRows = excludedUnbound.Count };
     }
 
     [GeneratedRegex("^full-frame-timing-[0-9]{3}\\.jsonl$", RegexOptions.CultureInvariant)]
@@ -207,6 +227,6 @@ internal static partial class NativeOrbitCaptureVerifier
         int Index, long Begin, long Enter, long End, string Result);
     private sealed record FullGpu(int Attachment, long Owner, ulong Sequence, ulong Fence, long SwapChain,
         ulong Start, ulong End, ulong Frequency, long Begin, long Record, long Submit, long Receipt,
-        ulong QpcFrequency, string Status, ulong Dropped, bool Readback, string Mode);
+        ulong QpcFrequency, string Status, ulong Dropped, bool Readback, string Mode, bool OrbitalBound);
 }
 
