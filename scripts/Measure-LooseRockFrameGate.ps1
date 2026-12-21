@@ -1,0 +1,118 @@
+# WP18 integrated-frame comparison: 128 active and 1,024 sleeping rocks, live physics against recorded playback.
+param(
+    [Parameter(Mandatory)][string]$OutputDirectory,
+    [string]$Assembly = (Join-Path $PSScriptRoot '../artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'),
+    [ValidateRange(1, 20)][int]$Pairs = 5,
+    [ValidateRange(1, 10000)][int]$Ticks = 10000,
+    [ValidateSet('projected', 'default')][string]$Contact = 'projected',
+    [ValidateSet('hardware', 'warp')][string]$Adapter = 'hardware',
+    [string]$MachineLabel = 'local-workstation'
+)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$client = (Resolve-Path -LiteralPath $Assembly).Path
+if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a new output directory.' }
+$root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
+$recording = Join-Path $root 'recording.bin'
+$culture = [Globalization.CultureInfo]::InvariantCulture
+$projected = if ($Contact -eq 'projected') { '1' } else { '0' }
+$names = 'WYU_WP18_GATE', 'WYU_WP18_GATE_RECORDING', 'WYU_WP18_GATE_TICKS', 'WYU_WP18_PROJECTED_CONTACT', 'WYU_WP18_MEASURE'
+$prior = @{}
+foreach ($name in $names) { $prior[$name] = [Environment]::GetEnvironmentVariable($name) }
+
+function Get-Percentiles([double[]]$Values) {
+    [Array]::Sort($Values)
+    [ordered]@{
+        p50 = $Values[[int][Math]::Ceiling(0.50 * $Values.Length) - 1]
+        p95 = $Values[[int][Math]::Ceiling(0.95 * $Values.Length) - 1]
+        p99 = $Values[[int][Math]::Ceiling(0.99 * $Values.Length) - 1]
+        max = $Values[-1]
+    }
+}
+function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
+    $fixture = (New-Item -ItemType Directory -Path (Join-Path $root "$Pair-$Arm-world")).FullName
+    New-Item -ItemType File -Path (Join-Path $fixture 'wyu-volume-smoke.fixture') | Out-Null
+    $log = Join-Path $root "$Pair-$Arm.log"
+    $verified = if ($Arm -eq 'live' -and (Test-Path -LiteralPath $recording)) { 1 } else { 0 }
+    $env:WYU_WP18_GATE = $Arm
+    dotnet $client --loose-body-smoke $fixture $Adapter *> $log
+    if ($LASTEXITCODE -ne 0) { throw "Pair $Pair $Arm failed. See $log." }
+    $physics = [Collections.Generic.List[double]]::new($Ticks); $work = [Collections.Generic.List[double]]::new($Ticks)
+    $interval = [Collections.Generic.List[double]]::new($Ticks)
+    $held = 0L; $allocated = 0L; $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null
+    $active = if ($Arm -eq 'live') { 128 } else { 0 }; $sleeping = if ($Arm -eq 'live') { 1024 } else { 0 }
+    foreach ($line in [IO.File]::ReadLines($log)) {
+        if ($line.StartsWith('WP18 GATE FRAME ', [StringComparison]::Ordinal)) {
+            $f = $line.Split(' ')
+            if ($f.Length -ne 13 -or [int]$f[3] -ne $work.Count) { throw "Pair $Pair $Arm has a malformed frame: $line" }
+            $physics.Add([double]::Parse($f[4], $culture)); $work.Add([double]::Parse($f[5], $culture)); $interval.Add([double]::Parse($f[6], $culture))
+            $allocated += [long]$f[7]; $sweeps += [long]$f[10]; $held += [long]$f[11]
+            if ([int]$f[8] -ne $active -or [int]$f[9] -ne $sleeping) { $wrongPopulation++ }
+            if ($f[12] -ne '1') { $uncommitted++ }
+        }
+        elseif ($line.StartsWith('WP18 GATE ROUTE ', [StringComparison]::Ordinal)) { $route = $line }
+        elseif ($line.StartsWith('WP18 GATE GC ', [StringComparison]::Ordinal)) { $gc = $line.Substring(13) }
+    }
+    if ($work.Count -ne $Ticks) { throw "Pair $Pair $Arm has $($work.Count) of $Ticks frames." }
+    if ($route -cnotmatch "^WP18 GATE ROUTE arm=$Arm projected=$projected verified=$verified ticks=$Ticks frames=\d+ presented=(\d+) skippedUpdates=(\d+)$") {
+        throw "Pair $Pair $Arm did not run the requested route: $route"
+    }
+    $presented = [long]$Matches[1]; $skipped = [int]$Matches[2]
+    if ($wrongPopulation -or $uncommitted -or $skipped) {
+        throw "Pair $Pair $Arm lost its workload: $wrongPopulation frames without 128/1024 rocks, $uncommitted uncommitted, $skipped without visible rocks."
+    }
+    Write-Host "Collected pair $Pair of $Pairs, $Arm."
+    [pscustomobject]@{
+        pair = $Pair; arm = $Arm; order = $Order; verifiedAgainstRecording = [bool]$verified
+        physicsUs = Get-Percentiles $physics.ToArray(); hostWorkUs = Get-Percentiles $work.ToArray(); frameIntervalUs = Get-Percentiles $interval.ToArray()
+        sweeps = $sweeps; heldBodyTicks = $held; physicsAllocatedBytes = $allocated; presentedFrames = $presented; collections = $gc
+    }
+}
+function Get-Change([double]$Live, [double]$Playback) { 100 * ($Live / $Playback - 1) }
+
+try {
+    $env:WYU_WP18_GATE_RECORDING = $recording
+    $env:WYU_WP18_GATE_TICKS = $Ticks.ToString($culture)
+    $env:WYU_WP18_PROJECTED_CONTACT = $projected
+    $env:WYU_WP18_MEASURE = $null
+    # Pair 1 records, so it must start live. Later pairs alternate and every live run must reproduce the recording.
+    $runs = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
+        $order = if ($pair % 2) { 'live', 'playback' } else { 'playback', 'live' }
+        Measure-Arm $pair $order[0] 1
+        Measure-Arm $pair $order[1] 2
+    })
+} finally {
+    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $prior[$name]) }
+}
+$comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
+    $live = $runs | Where-Object { $_.pair -eq $pair -and $_.arm -eq 'live' }
+    $playback = $runs | Where-Object { $_.pair -eq $pair -and $_.arm -eq 'playback' }
+    $row = [ordered]@{
+        pair = $pair; physicsP95Us = $live.physicsUs.p95; physicsP99Us = $live.physicsUs.p99
+        hostWorkP95Percent = Get-Change $live.hostWorkUs.p95 $playback.hostWorkUs.p95
+        hostWorkP99Percent = Get-Change $live.hostWorkUs.p99 $playback.hostWorkUs.p99
+        intervalP95Percent = Get-Change $live.frameIntervalUs.p95 $playback.frameIntervalUs.p95
+        intervalP99Percent = Get-Change $live.frameIntervalUs.p99 $playback.frameIntervalUs.p99
+    }
+    $row.physicsWithin = $row.physicsP95Us -le 1000 -and $row.physicsP99Us -le 2000
+    $row.hostWorkWithin = $row.hostWorkP95Percent -le 5 -and $row.hostWorkP99Percent -le 10
+    $row.intervalWithin = $row.intervalP95Percent -le 5 -and $row.intervalP99Percent -le 10
+    [pscustomobject]$row
+})
+# Every pair must stay within the approved limits. Shorter runs only check the harness.
+$complete = $Pairs -ge 5 -and $Ticks -ge 10000 -and $Adapter -eq 'hardware'
+$verdict = { param($Name) if (-not $complete) { 'NOT RUN' } elseif (@($comparison | Where-Object { -not $_.$Name }).Count) { 'FAILED' } else { 'PASSED' } }
+$summary = [ordered]@{
+    schema = 'wyu.wp18-frame-gate.v1'; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
+    pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = 128; sleepingRocks = 1024
+    clientSha256 = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
+    recordingSha256 = (Get-FileHash -LiteralPath $recording -Algorithm SHA256).Hash
+    physicsStep = & $verdict 'physicsWithin'; frameByHostWork = & $verdict 'hostWorkWithin'; frameByInterval = & $verdict 'intervalWithin'
+    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. Frame p95 <= +5 % and p99 <= +10 % against playback, in every pair.'
+    scope = 'Sustained load on the game terrain only. No edit wakes, coverage loss, reference collision mesh, memory peak or protected work.'
+    comparison = $comparison; runs = $runs
+}
+$summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json') -Encoding utf8NoBOM
+$comparison | Format-Table pair, physicsP95Us, physicsP99Us, hostWorkP95Percent, hostWorkP99Percent, intervalP95Percent, intervalP99Percent
+Write-Host "Physics step: $($summary.physicsStep). Frame by host work: $($summary.frameByHostWork). Frame by interval: $($summary.frameByInterval)."
+Write-Host "Evidence: $root"

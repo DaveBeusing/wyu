@@ -63,8 +63,36 @@ and proposal. Frame time covers host work from the tick to the submitted camera 
 excludes the wait for the next tick and GPU time. The route has no recorded-playback arm
 and does not evaluate the WP18 gate.
 
-This is a functional preview, not full WP18 acceptance. The 32-body game cap does
-not qualify the 128-active/1,024-sleeping workload. All p95/p99, allocation, physical
+## Frame gate with 128 active and 1,024 sleeping rocks
+
+`scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory <new directory>` compares live
+physics with recorded playback on the reference machine. It runs five pairs of 10,000
+measured ticks at 60 Hz with projected contact; `-Contact default` selects the default path.
+Expect about 35 minutes per contact path. Keep the game window visible and the machine idle.
+
+Both arms use the same world, camera, visible rocks, tick barriers and submission. Playback
+omits the physics read, proposal, staging and adoption. The first live run writes the
+recording. Every later live run must reproduce it exactly or the script stops.
+
+- **Sleepers:** 1,024 rocks drop onto the terrain and must come to rest before the run. Where
+  level places run out, proven resting places are reused, because rocks do not collide.
+- **Active rocks:** 128 frictionless, spinning rocks stay awake. They drift downhill, so they
+  are replaced every 240 frames. The two frames without all 128 are not measured.
+- **Physics time:** the synchronous read and proposal. Limits are p95 1 ms and p99 2 ms.
+- **Frame time:** the script reports two readings against the +5 % p95 and +10 % p99 limits.
+  Host work runs from the start of the tick to the submitted camera. Frame interval runs from
+  one tick start to the next and includes the wait for 60 Hz. Neither includes GPU time or
+  the render thread. The WP18 contract does not say which reading applies.
+
+A result is `PASSED` or `FAILED` only for five pairs of 10,000 ticks on hardware, and every
+pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 debug layer is
+off on this route. `Measure-LooseRocks.ps1` keeps it on in both of its arms.
+
+The route covers sustained load on the game terrain. Edit wakes, coverage loss, the reference
+collision mesh, the memory peak and protected movement and edit work need their own evidence.
+
+This is a functional preview, not full WP18 acceptance. The game keeps its 32-body cap.
+All p95/p99, allocation, physical
 peak, streaming, protected-work, integrated-frame, installed/reference and Runtime
 #214/#226 gates remain unchanged. Two-lane adoption remains NO-GO. Rock–rock and
 player–rock collision, vehicles and fracture are not implemented. Ordinary game,

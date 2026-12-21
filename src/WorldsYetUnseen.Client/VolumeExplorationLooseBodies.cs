@@ -31,6 +31,11 @@ internal sealed partial class VolumeExploration
                 throw new InvalidOperationException("Loose body demo requires a verified parked player.");
             player = initial.Result.State;
         }
+        if (scripted && LooseBodyGate.Enabled)
+        {
+            await RunLooseBodyGateAsync(terrain, renderHost, owner, player, token).ConfigureAwait(false);
+            return;
+        }
         if (slot?.Checkpoint is { } saved)
         {
             if (InventoryCheckpoint.Read(saved, out _, out _, out _, out _, out _, out var restored) != SaveGameValidation.Valid)
@@ -141,31 +146,9 @@ internal sealed partial class VolumeExploration
 
         async ValueTask<bool> CommitStepAsync()
         {
-            var begin = await BeginAsync(token).ConfigureAwait(false); terrain.BeginTick(begin);
-            var step = measurement?.Prepare(owner, begin) ?? owner.Prepare(begin);
-            try
-            {
-                var candidates = await SealFleetValuesAsync(token).ConfigureAwait(false);
-                bool staged = step.ReadStatus == VolumePhysicsReadStatus.Completed && step.Proposal.IsValid &&
-                    terrain.IsCurrentPhysicsTerrain(begin, step.Proposal.Terrain) && fleet.TryStagePublication(candidates, step.Proposal);
-                var pending = world.State.Read().PendingFaultGeneration;
-                if (_ports.ValuePreparation!.TryPrepare(candidates, _ports.Committed.Read().Root, pending, [], default,
-                    out var prepared) != ValuePreparationStatus.Prepared)
-                    throw new InvalidOperationException("Could not prepare the fleet value barrier.");
-                var outcome = _ports.ValueFinalization!.TryFinalize(prepared);
-                if (outcome.Stamp is not { } stamp)
-                    throw new InvalidOperationException($"Fleet value barrier failed ({outcome.Status}); committed rocks retained.");
-                _looseBodyObserver ??= new ExplorationObserver(stamp.World);
-                if (_ports.Observer.TryPublish(new(stamp, pending, _looseBodyObserver)) != ObserverPublication.Published)
-                    throw new InvalidOperationException("Could not publish the fleet observer.");
-                if (!staged || outcome.Status != BarrierStatus.Committed) return false;
-                if (!fleet.TryAdopt(step.Proposal, terrain, outcome))
-                    throw new InvalidOperationException("Core accepted fleet values but exact atomic adoption failed.");
-                demo.Adopted();
-                if (cave is null) _environmentTick = checked(_environmentTick + 1);
-                return true;
-            }
-            finally { fleet.Cancel(step.Proposal); }
+            bool committed = await CommitLooseBodyStepAsync(terrain, owner, measurement is null ? null : measurement.Prepare, token).ConfigureAwait(false);
+            if (committed) demo.Adopted();
+            return committed;
         }
 
         bool Spawn(int number)
@@ -182,6 +165,41 @@ internal sealed partial class VolumeExploration
             }
             return true;
         }
+    }
+
+    private async ValueTask<bool> CommitLooseBodyStepAsync(VolumeStreamingCoordinator terrain, LooseBodyFleetOwner owner,
+        Func<LooseBodyFleetOwner, BarrierStamp, LooseBodyFleetStep>? prepare, CancellationToken token)
+    {
+        var fleet = owner.Fleet;
+        var begin = await BeginAsync(token).ConfigureAwait(false); terrain.BeginTick(begin);
+        var step = prepare is null ? owner.Prepare(begin) : prepare(owner, begin);
+        try
+        {
+            var candidates = await SealFleetValuesAsync(token).ConfigureAwait(false);
+            bool staged = step.ReadStatus == VolumePhysicsReadStatus.Completed && step.Proposal.IsValid &&
+                terrain.IsCurrentPhysicsTerrain(begin, step.Proposal.Terrain) && fleet.TryStagePublication(candidates, step.Proposal);
+            var outcome = FinishFleetValues(candidates);
+            if (!staged || outcome.Status != BarrierStatus.Committed) return false;
+            if (!fleet.TryAdopt(step.Proposal, terrain, outcome))
+                throw new InvalidOperationException("Core accepted fleet values but exact atomic adoption failed.");
+            if (cave is null) _environmentTick = checked(_environmentTick + 1);
+            return true;
+        }
+        finally { fleet.Cancel(step.Proposal); }
+    }
+    private BarrierOutcome FinishFleetValues(ValueCandidateSet candidates)
+    {
+        var pending = world.State.Read().PendingFaultGeneration;
+        if (_ports.ValuePreparation!.TryPrepare(candidates, _ports.Committed.Read().Root, pending, [], default,
+            out var prepared) != ValuePreparationStatus.Prepared)
+            throw new InvalidOperationException("Could not prepare the fleet value barrier.");
+        var outcome = _ports.ValueFinalization!.TryFinalize(prepared);
+        if (outcome.Stamp is not { } stamp)
+            throw new InvalidOperationException($"Fleet value barrier failed ({outcome.Status}); committed rocks retained.");
+        _looseBodyObserver ??= new ExplorationObserver(stamp.World);
+        if (_ports.Observer.TryPublish(new(stamp, pending, _looseBodyObserver)) != ObserverPublication.Published)
+            throw new InvalidOperationException("Could not publish the fleet observer.");
+        return outcome;
     }
     private async ValueTask<ValueCandidateSet> SealFleetValuesAsync(CancellationToken token)
     {
