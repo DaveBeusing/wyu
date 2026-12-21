@@ -71,6 +71,7 @@ internal sealed partial class VolumeExploration
             TerrainAimNotice(invalid) != "Terrain target query is invalid. Reopen the world from its last checkpoint.")
             throw new InvalidOperationException("Target feedback lost its query reason or supplied incorrect recovery guidance.");
         SessionMenuSmoke.Run();
+        GameHost.VerifyClosedTerrainFeedback();
         Console.WriteLine($"PASS: {cases} typed save feedback cases; null checkpoints never confirm or leave; retry guidance is bounded and status-specific.");
         Console.WriteLine("PASS: authoritative edit admission/query reasons and nonconfirming outcomes never report edit success or ore acquisition.");
         Console.WriteLine("PASS: typed session holds, repeated-input suppression, focus-loss rejection and Escape cancellation of pending leave.");

@@ -165,6 +165,14 @@ internal sealed partial class VolumeExploration
         await VerifyRejectedAsync(target, TerrainPublicationOutcome.Stale, stale).ConfigureAwait(false);
         var outside = target with { Center = target.Center with { X = target.Center.X + 1024 }, Revision = committed.TerrainRevision };
         await VerifyRejectedAsync(outside, TerrainPublicationOutcome.InvalidRequest, invalidRequest).ConfigureAwait(false);
+        // Last case: closing the coordinator is terminal for this session.
+        _editStageForProof = stage => { if (stage == TerrainEditStage.Generating) terrain.Stop(); };
+        try
+        {
+            await VerifyRejectedAsync(target with { Revision = committed.TerrainRevision }, TerrainPublicationOutcome.Closed,
+                TerrainClosedNotice).ConfigureAwait(false);
+        }
+        finally { _editStageForProof = null; }
 
         async Task<InputSnapshot> ReadCaseInputAsync(string scenario)
         {

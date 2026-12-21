@@ -74,6 +74,12 @@ internal static partial class GameHost
         var options = VolumeAuroraOptions.Parse(reuse
             ? ["--free-test-world", "--preview-local-edit-reuse"] : ["--free-test-world"]);
         options.RequireHostMode(true);
+        return RunEditProofWorld(world => VolumeExploration.VerifyLocalEditReuseArm(world, options, token));
+    }
+
+    // One real Core world per arm, settled even when the proof fails.
+    private static T RunEditProofWorld<T>(Func<WorldSafetyPorts, Task<T>> verify)
+    {
         var clock = new AuroraAdmissionClock();
         var timeout = TimeSpan.FromSeconds(2);
         var budget = new ProcessResourceBudget(new ProcessResourceLimits(1, RuntimeQuota));
@@ -81,14 +87,14 @@ internal static partial class GameHost
             ?? throw new InvalidOperationException("Edit preview proof runtime reservation failed.");
         var runtime = RuntimeSafetyAuthority.Create(clock, new(timeout, timeout, timeout), reservation);
         var settlement = ShutdownSettlement.Pending;
-        LocalEditReuseStep[] result;
+        T result;
         try
         {
             Check(runtime.TryAllocateWorldId(out var id), "Edit preview proof world ID.");
             var world = runtime.OpenWorld(id, WorldQuota,
                 new BarrierSupervisorPolicy(WorldQuota.Diagnostics.RequiredEvidenceRecords),
                 new CaveInventory(id, InventoryState.Starter), new ExplorationJobScope());
-            result = VolumeExploration.VerifyLocalEditReuseArm(world, options, token).GetAwaiter().GetResult();
+            result = verify(world).GetAwaiter().GetResult();
         }
         finally
         {

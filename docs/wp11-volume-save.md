@@ -57,6 +57,13 @@ never reports an edited revision or awards ore. Success requires the matching
 committed edit receipt and presented revision. Identical active notices share
 one fixed-duration slot; they create neither a notification queue nor retries.
 
+If the terrain coordinator closes, edits, aiming and saves report the closed
+session without offering a retry, and no recovery load starts. Exploration then
+holds on that notice. Escape opens the session menu, where Leave exits without
+saving. The feedback contract check closes a real coordinator before aiming,
+after sealing an edit and during its generation; the native `outcomes` proof
+ends with the same closure.
+
 Save notices distinguish read-only recovery, incompatible data, Busy work,
 storage failure, cancellation and an unconfirmed pending write. Retry only when
 the notice offers it. Confirmation of an earlier pending write identifies that

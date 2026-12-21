@@ -362,6 +362,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (!drawable || (!scripted && !focused))
                 continue;
+            if (!scripted && HoldClosedTerrain(terrain))
+                continue;
 
             if (_testMenu)
             {
@@ -696,6 +698,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
         if (relocation is not null && view == relocation.Request.SourceTerrain.View)
             return TerrainPublicationOutcome.Busy;
+        bool EditClosed() => edit is not null && terrain.Statistics.Stopped;
+        if (EditClosed())
+            return TerrainPublicationOutcome.Closed;
         if (!terrain.Statistics.MovementHeld)
             throw new InvalidOperationException("Movement remained open across a terrain view change.");
         var mask = ++_sequence;
@@ -708,7 +713,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (rendererReady is null)
         {
             SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
-            RequireFrame(renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky));
+            var masked = renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky);
+            if (masked is not (RenderSubmissionResult.Accepted or RenderSubmissionResult.Replaced) && EditClosed())
+                return TerrainPublicationOutcome.Closed;
+            RequireFrame(masked);
         }
         var selection = returnTerrain?.Selection ?? relocation?.Selection ??
             (restoredLandingFoot is { } restoredFoot && volumeAurora is not null && reference is not null && cave is null
@@ -741,6 +749,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             ? ExecuteTerrainAsync(work, token, reusePublishedRebase: reusePublishedRebase,
                 reuseCommittedEditBase: edit is not null && volumeAurora?.PreviewLocalEditReuse == true)
             : pressure.RunProtectedAsync(work, timing!, terrain, selection, revision, token, earlyPrebuild, independentCopy));
+        if (edit is not null)
+            _editStageForProof?.Invoke(TerrainEditStage.Generating);
         if (rendererReady is not null)
         {
             try
@@ -779,6 +789,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 ? renderer.TryStageVolumeTerrain(work.Generation, fogFootprint)
                 : renderer.TryStageVolumeTerrain(work.Generation);
             BiomeMeasurements.WriteBuild("near-pack", packSample);
+            if (upload != MeshReplacementSubmissionResult.Accepted && EditClosed())
+                return TerrainPublicationOutcome.Closed;
             if (edit is not null || relocation is not null)
             {
                 if (upload == MeshReplacementSubmissionResult.Backpressure)
@@ -789,7 +801,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     return TerrainPublicationOutcome.InvalidRegion;
             }
             RequireMesh(upload);
-            await WaitForNativeTerrainAsync(renderer, work.Generation, token).ConfigureAwait(false);
+            // A closed coordinator never becomes ready. Publication below then refuses the edit.
+            await WaitForNativeTerrainAsync(renderer, work.Generation, token, abandoned: EditClosed).ConfigureAwait(false);
             await BeginAsync(token).ConfigureAwait(false);
         }
         else
@@ -1253,11 +1266,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     }
 
     private static async Task WaitForNativeTerrainAsync(D3D12Renderer renderer, ulong generation,
-        CancellationToken token, R09ReadinessObserver? observer = null)
+        CancellationToken token, R09ReadinessObserver? observer = null, Func<bool>? abandoned = null)
     {
         try
         {
-            Func<bool> ready = () => renderer.IsVolumeTerrainReady(generation);
+            Func<bool> ready = () => renderer.IsVolumeTerrainReady(generation) || abandoned?.Invoke() == true;
             // The notification only wakes this operation. The original generation-bound predicate
             // remains authoritative, and the unchanged health tick/30s budget cover stale wakes.
             await FlightPresentationWait.WaitAsync(
