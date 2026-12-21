@@ -11,7 +11,7 @@ The test uses synthetic CSV and fabricated identity/receipt bytes in a unique lo
 
 ## Scenario manifest
 
-Schema `wyu.fixed-orbit-captures.v1` describes exactly one `fixture`, `phase`, `seed` (42 or 20261111), and `comparison` (`A-B` or `A-C`). `planSha256` hashes the exact preparation-plan bytes. The preparation tool first validates the complete plan semantics; fixture/phase must exist in that validated plan. There are exactly five pairs and ten runs; no pooling across scenarios, seeds, phases, pairs, or arms. Arm order alternates A/candidate for odd pairs and candidate/A for even pairs.
+Schema `wyu.fixed-orbit-captures.v1` describes exactly one `fixture`, `phase`, `seed` (42 or 20261111), and `comparison` (`A-B`, `A-C`, or the `A-A` noise control). `planSha256` hashes the exact preparation-plan bytes. The preparation tool first validates the complete plan semantics; fixture/phase must exist in that validated plan. There are exactly five pairs and ten runs; no pooling across scenarios, seeds, phases, pairs, or arms. Arm order alternates A/candidate for odd pairs and candidate/A for even pairs. In `A-A` the candidate arm is named `A2`.
 
 `binding` and every run's repeated `binding` must exactly match all these fields:
 
@@ -32,7 +32,7 @@ Every `runs` item contains the scenario's `fixture`, `phase`, `seed`, `compariso
 
 `render` records **actual admitted state**, never requested switches:
 
-- A: `terrainMeshes: 2`, `frustum: true` preserving the existing two-mesh policy, `horizonAdmitted: false`.
+- A (and A2 in `A-A`): `terrainMeshes: 2`, `frustum: true` preserving the existing two-mesh policy, `horizonAdmitted: false`.
 - B: `terrainGroups: 96`, `frustum: false`, `horizonAdmitted: false`.
 - C: `terrainGroups: 96`, `frustum: true`, `horizonAdmitted: true`; `proof` contains nonempty GUID `world`, positive `epoch`, equal `currentEpoch`, `revision`, equal `currentRevision`, and boolean `authoritative: true`.
 
@@ -56,6 +56,8 @@ The parser permits no quoted/multiline fields, blank rows or extra columns. Limi
 
 ## Recomputed comparison
 
-Nearest-rank quantiles sort each complete measured arm independently and select `ceil(p*n)-1` for p50, p95 and p99. For each of five pairs separately, candidate CPU **and** GPU p95 must be at most baseline p95; both p99 values must be at most 1.02 times baseline p99. Faster medians or averages cannot compensate for either failing tail. There is no best-of selection or averaging of pair verdicts.
+Nearest-rank quantiles sort each complete measured arm independently and select `ceil(p*n)-1` for p50, p95 and p99. Each pair yields candidate/baseline ratios of CPU and GPU p95 and p99. Owner decision (21 December 2026): the CPU **and** GPU p95 limits apply to the median of the five pair ratios, which must be at most 1.00, so a single pair cannot decide the p95 verdict through run-to-run noise. Both p99 ratios must still be at most 1.02 in every pair. The limits themselves are unchanged; faster medians or averages of frame times cannot compensate for a failing tail, and there is no best-of selection. The output reports `medianRatios` and `decisionRule`.
+
+`A-A` repeats the unchanged A path in both arms of every pair on the same machine and package. It reports the measured paired ratios and their medians as the noise band of that campaign. It has no ratio verdict, is never candidate evidence and cannot relax a candidate limit; integrity, counters, false rejections and visual regressions are still checked.
 
 Only Orbit A-C has the additional submitted-triangle reduction criterion: candidate mean at most 0.8 times A mean, i.e. at least 20% reduction. A-B measures uncullable grouping overhead and has no reduction requirement. Any measured false rejection or visual regression fails; additional summed movement holds in a normal route phase fail. A statistically passing result is arithmetic preparation evidence and remains overall `BLOCKED` until separately approved capture and qualification gates exist.

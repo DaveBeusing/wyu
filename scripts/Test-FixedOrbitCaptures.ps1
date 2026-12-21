@@ -56,7 +56,16 @@ try {
     $x=Clone $m;foreach($idx in @(1,3,5,7,9)){Rewrite-Raw $x $idx {param($s)[regex]::Replace($s,'(?m)^(22(?:1[6-9]|[2-4][0-9]|5[0-5])),measured,1000000,','$1,measured,1020000,')}}
     $result=Evaluate $x;Check ($result.statistics-eq'PASSED' -and $result.pairs[0].ratios.cpup99-eq 1.02) 'p99 +2% equality passes without relaxing p95'
     Rewrite-Raw $x 1 {param($s)$s.Replace(',1020000,',',1020001,')};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED') 'p99 above +2% fails';Reset-Raw
-    $x=Clone $m;Rewrite-Raw $x 1 {param($s)$s.Replace(',1000000,',',1000001,')};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED') 'p95 regression fails';Reset-Raw
+    # p95 is decided on the median of the five pair ratios (owner decision 21 December 2026).
+    $x=Clone $m;Rewrite-Raw $x 1 {param($s)$s.Replace(',1000000,',',1000001,')};$result=Evaluate $x;Check ($result.statistics-eq'PASSED' -and $result.pairs[0].ratios.cpup95-gt 1 -and $result.medianRatios.cpup95-eq 1) 'one noisy pair does not decide p95 alone';Reset-Raw
+    $x=Clone $m;foreach($idx in @(1,3)){Rewrite-Raw $x $idx {param($s)$s.Replace(',1000000,',',1000001,')}};$result=Evaluate $x;Check ($result.statistics-eq'PASSED') 'two of five regressed pairs keep the median';Reset-Raw
+    $x=Clone $m;foreach($idx in @(1,3,5)){Rewrite-Raw $x $idx {param($s)$s.Replace(',1000000,',',1000001,')}};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED' -and $result.medianRatios.cpup95-gt 1) 'median p95 regression fails';Reset-Raw
+    $x=Clone $m;foreach($idx in @(1,3,5)){Rewrite-Raw $x $idx {param($s)$s.Replace(',2000000,',',2000001,')}};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED' -and $result.medianRatios.gpup95-gt 1) 'median GPU p95 regression fails';Reset-Raw
+    $x=Clone $m;$x.runs[1].arm='A2';Reject $x 'missing or duplicate pair/arm'
+    # The A-A control reuses the A path in both arms and reports noise without a ratio verdict.
+    $x=Clone $m;$x.comparison='A-A';foreach($r in $x.runs){$r.comparison='A-A';if($r.arm-eq'C'){$r.arm='A2';$r.render=@{terrainMeshes=2;frustum=$true;horizonAdmitted=$false};Rewrite-Raw $x ([Array]::IndexOf($x.runs,$r)) {param($s)$s.Replace(',80000,',',100000,').Replace(',1000000,',',1100000,')}}}
+    $result=Evaluate $x;Check ($result.statistics-eq'PASSED' -and $result.control -and $result.medianRatios.cpup95-eq 1.1 -and $result.pairs[0].ratios.cpup99-eq 1.1) 'A-A control reports ratios without a verdict'
+    $x.runs[1].render=@{terrainGroups=96;frustum=$true;horizonAdmitted=$true};Reject $x 'existing two-mesh path';Reset-Raw
     $x=Clone $m;Rewrite-Raw $x 1 {param($s)$s.Replace(',1000000,',',900000,').Replace('2255,measured,900000,','2255,measured,2000000,').Replace('2254,measured,900000,','2254,measured,2000000,')};# two samples do not reach p99: explicit rank semantics
     $result=Evaluate $x;Check ($result.statistics-eq'PASSED') 'outliers below nearest-rank p99 population are not p99';Reset-Raw
     $x=Clone $m;Rewrite-Raw $x 1 {param($s)[regex]::Replace($s.Replace(',1000000,',',900000,'),'(?m)^(22(?:1[6-9]|[2-4][0-9]|5[0-5])),measured,900000,','$1,measured,1100000,')};$result=Evaluate $x;Check ($result.statistics-eq'CHANGES REQUIRED') 'faster median cannot hide failing p99';Reset-Raw
