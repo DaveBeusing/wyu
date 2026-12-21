@@ -99,7 +99,6 @@ $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
     }
     $row.physicsWithin = $row.physicsP95Us -le 1000 -and $row.physicsP99Us -le 2000
     $row.hostWorkWithin = $row.hostWorkP95Percent -le 5 -and $row.hostWorkP99Percent -le 10
-    $row.intervalWithin = $row.intervalP95Percent -le 5 -and $row.intervalP99Percent -le 10
     [pscustomobject]$row
 })
 # Every pair must stay within the approved limits. Shorter runs only check the harness.
@@ -110,12 +109,12 @@ $summary = [ordered]@{
     pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = 128; sleepingRocks = 1024
     clientSha256 = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
     recordingSha256 = (Get-FileHash -LiteralPath $recording -Algorithm SHA256).Hash
-    physicsStep = & $verdict 'physicsWithin'; frameByHostWork = & $verdict 'hostWorkWithin'; frameByInterval = & $verdict 'intervalWithin'
-    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. Frame p95 <= +5 % and p99 <= +10 % against playback, in every pair.'
+    physicsStep = & $verdict 'physicsWithin'; integratedCpuFrame = & $verdict 'hostWorkWithin'
+    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) p95 <= +5 % and p99 <= +10 % against playback, in every pair. The frame interval is informational.'
     scope = 'Sustained load on the game terrain only. No edit wakes, coverage loss, reference collision mesh, memory peak or protected work.'
     comparison = $comparison; runs = $runs
 }
 $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json') -Encoding utf8NoBOM
 $comparison | Format-Table pair, physicsP95Us, physicsP99Us, hostWorkP95Percent, hostWorkP99Percent, intervalP95Percent, intervalP99Percent
-Write-Host "Physics step: $($summary.physicsStep). Frame by host work: $($summary.frameByHostWork). Frame by interval: $($summary.frameByInterval)."
+Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame)."
 Write-Host "Evidence: $root"

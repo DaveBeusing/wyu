@@ -79,10 +79,11 @@ recording. Every later live run must reproduce it exactly or the script stops.
 - **Active rocks:** 128 frictionless, spinning rocks stay awake. They drift downhill, so they
   are replaced every 240 frames. The two frames without all 128 are not measured.
 - **Physics time:** the synchronous read and proposal. Limits are p95 1 ms and p99 2 ms.
-- **Frame time:** the script reports two readings against the +5 % p95 and +10 % p99 limits.
-  Host work runs from the start of the tick to the submitted camera. Frame interval runs from
-  one tick start to the next and includes the wait for 60 Hz. Neither includes GPU time or
-  the render thread. The WP18 contract does not say which reading applies.
+- **CPU frame time:** host work from the start of the tick to the submitted camera. Limits
+  against playback are +5 % p95 and +10 % p99. This is the reading chosen for the contract's
+  "integrated CPU frame time". It excludes GPU time and the render thread.
+- **Frame interval:** the time from one tick start to the next, for information only. It
+  includes the wait for 60 Hz, which can hide extra work.
 
 A result is `PASSED` or `FAILED` only for five pairs of 10,000 ticks on hardware, and every
 pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 debug layer is
