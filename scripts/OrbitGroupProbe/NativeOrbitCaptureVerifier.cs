@@ -81,8 +81,8 @@ internal static partial class NativeOrbitCaptureVerifier
             "A capture inventory cannot grant qualification or runtime approval.");
         foreach (var name in new[] { "hostStorageLoss", "nativeDropped", "nativePresentDropped", "attachmentFailures", "missingAcceptedRecords" })
             Require(Unsigned(manifest, name) == 0, "Incomplete capture inventory: " + name);
-        var supportsVertexTransform = manifest.TryGetProperty("renderer", out var renderer) && renderer.ValueKind == JsonValueKind.String &&
-            NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransform(renderer.GetString());
+        var vertexTransformProfile = NativeOrbitFalseRejectionOracle.CapturedVertexTransformProfile(
+            manifest.TryGetProperty("renderer", out var renderer) && renderer.ValueKind == JsonValueKind.String ? renderer.GetString() : null);
         var frequency = Unsigned(manifest, "qpcFrequency");
         Require(frequency > 0 && frequency <= 1_000_000_000_000, "Invalid QPC frequency.");
         Require(Unsigned(manifest, "nativeRecords") <= FrameLimit, "Too many native records.");
@@ -150,7 +150,7 @@ internal static partial class NativeOrbitCaptureVerifier
         for (var frameIndex = 0; frameIndex < frames.Count; frameIndex++)
         {
             var frame = frames[frameIndex];
-            var replay = ReplayOracle(frame, verified, supportsVertexTransform, ref remainingTriangles, reasonTrace);
+            var replay = ReplayOracle(frame, verified, vertexTransformProfile, ref remainingTriangles, reasonTrace);
             reasonTrace?.FrameUnknown(replay);
             verified.Add((frame.Owner, frame.Fence), replay);
             if (replay.Known) known++; else unknown++;
@@ -290,7 +290,7 @@ internal static partial class NativeOrbitCaptureVerifier
             submitted, width, height, masks, AvailableDuration(row, "cpuHostFrameNs"), AvailableDuration(row, "gpuFrameNs"), swapChainLifetime);
     }
 
-    private static Replay ReplayOracle(Frame frame, Dictionary<(long, ulong), Replay> previous, bool supportsVertexTransform, ref long remainingTriangles, ReasonTrace? reasonTrace)
+    private static Replay ReplayOracle(Frame frame, Dictionary<(long, ulong), Replay> previous, NativeOrbitVertexTransformProfile vertexTransformProfile, ref long remainingTriangles, ReasonTrace? reasonTrace)
     {
         var n = frame.Native;
         if (Boolean(n, "PreservedColor"))
@@ -330,7 +330,9 @@ internal static partial class NativeOrbitCaptureVerifier
                 result = NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(frame.Context.Meshes[group], matrix, result,
                     authority && group != Integer(n, "MarkerIndex") && Boolean(n, "HorizonAdmitted") && Boolean(n, "HorizonEvaluated"),
                     eye, radius, nearRay,
-                    supportsVertexTransform && n.TryGetProperty("FusedTerrainStyle", out var fusedStyle) && fusedStyle.ValueKind == JsonValueKind.Null,
+                    NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransformPath(vertexTransformProfile,
+                        PathFlag(n, "TexturedDrawPath"), PathFlag(n, "ShadowedDrawPath"), PathFlag(n, "MaterialPipelineBound"),
+                        n.TryGetProperty("FusedTerrainStyle", out var fusedStyle) && fusedStyle.ValueKind == JsonValueKind.Null),
                     ref remainingTriangles);
             }
             else if (frame.Masks[1].Contains(group))
@@ -356,6 +358,10 @@ internal static partial class NativeOrbitCaptureVerifier
             return new(frame, false, mismatch, "Actual terrain counters disagree with submitted groups");
         return new(frame, !uncertain, mismatch, uncertain ? "Independent oracle uncertainty" : "Independent source-triangle replay", coreAlternatives, float32Alternatives);
     }
+
+    // Missing/malformed flags cannot establish the restricted successor path. Historical profiles ignore them.
+    private static bool? PathFlag(JsonElement native, string name) =>
+        native.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : null;
 
     private static bool TryAuthority(Frame frame, out Vector3 eye, out double radius, out double nearRay)
     {

@@ -6,6 +6,66 @@ using WorldsYetUnseen.Client;
 // current-world authority, displayed pixels, GPU visibility or installed qualification.
 internal static class NativeOrbitOracleProbe
 {
+    internal static void VerifyReviewedTerrainTransform()
+    {
+        var profile = NativeOrbitFalseRejectionOracle.CapturedVertexTransformProfile(
+            NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer);
+        Check(profile == NativeOrbitVertexTransformProfile.ReviewedTerrain25 && Allowed(false, false, false),
+            "Exact reviewed terrain profile requires the explicit ordinary path");
+        foreach (var unsupported in new[]
+        {
+            "0.1.0+25f93", NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer.ToUpperInvariant(),
+            NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer + " ",
+            NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer + "-dirty",
+            NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer[..^1] + "8", "0.1.0-dev.50696072816.1",
+        })
+            Check(NativeOrbitFalseRejectionOracle.CapturedVertexTransformProfile(unsupported) == NativeOrbitVertexTransformProfile.Unsupported,
+                "Reviewed identity must be ordinal/exact, not a package or future revision");
+        foreach (bool? denied in new bool?[] { true, null })
+            Check(!Allowed(denied, false, false) && !Allowed(false, denied, false) && !Allowed(false, false, denied),
+                "Each restricted flag must be explicitly false");
+        Check(!NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransformPath(profile, false, false, false, false),
+            "Fused rendering is unsupported");
+        foreach (var renderer in new[] { NativeOrbitFalseRejectionOracle.CapturedVertexTransformRenderer,
+            NativeOrbitFalseRejectionOracle.CapturedVertexTransformSuccessorRenderer })
+        {
+            var legacy = NativeOrbitFalseRejectionOracle.CapturedVertexTransformProfile(renderer);
+            Check(legacy == NativeOrbitVertexTransformProfile.Legacy &&
+                NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransformPath(legacy, true, null, true, true) &&
+                !NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransformPath(legacy, false, false, false, false),
+                "Historical path-flag/fused semantics must remain unchanged");
+        }
+        Check(!NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransformPath((NativeOrbitVertexTransformProfile)255, false, false, false, true),
+            "Unknown profile cannot grant transform eligibility");
+        var mesh = new RenderMeshInstance(RenderMesh.Create(
+            [new(-1.00001f,-.2f,.4f), new(-1.00001f,.2f,.4f), new(-1.00001f,0,.6f)], [0,1,2]), Vector3.Zero);
+        var original = NativeOrbitFalseRejectionOracle.CheckFrustum(mesh, Matrix4x4.Identity);
+        long budget = 1;
+        Check(original.Verdict == NativeOrbitOracleVerdict.Unknown &&
+            NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(mesh, Matrix4x4.Identity, original, false, default, 0, 0,
+                Allowed(false, false, false), ref budget).Verdict == NativeOrbitOracleVerdict.Safe && budget == 0,
+            "Reviewed path permits only the unchanged fully charged enclosure");
+        budget = 0;
+        Check(NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(mesh, Matrix4x4.Identity, original, false, default, 0, 0,
+            true, ref budget).Verdict == NativeOrbitOracleVerdict.Unknown && budget == 0, "No alternative work beyond budget");
+        var positive = new NativeOrbitOracleResult(NativeOrbitOracleVerdict.NotConservativelyRejected, "PositiveWitness", 1);
+        budget = 1;
+        Check(NativeOrbitFalseRejectionOracle.ResolveFrustumUnknown(mesh, Matrix4x4.Identity, positive, false, default, 0, 0,
+            true, ref budget) == positive && budget == 1, "A positive mismatch cannot be replaced");
+        Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(new(mesh.Mesh, Vector3.UnitY), Matrix4x4.Identity).Verdict ==
+            NativeOrbitOracleVerdict.Unknown, "Translated packing remains unsupported");
+        var subnormal = Matrix4x4.Identity; subnormal.M12 = float.Epsilon;
+        var overflow = Matrix4x4.Identity; overflow.M11 = float.MaxValue;
+        foreach (var matrix in new[] { subnormal, overflow })
+            Check(NativeOrbitFalseRejectionOracle.CheckFrustumFloat32CommonPlanes(mesh, matrix).Verdict == NativeOrbitOracleVerdict.Unknown,
+                "Subnormal input and overflowing arithmetic remain unsupported");
+        Console.WriteLine("PASS: reviewed terrain transform identity/path/arithmetic controls; portable only.");
+
+        bool Allowed(bool? textured, bool? shadowed, bool? material) =>
+            NativeOrbitFalseRejectionOracle.SupportsCapturedVertexTransformPath(profile, textured, shadowed, material, true);
+        static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
+    }
+
     internal static void Verify()
     {
         var cases = 0;
