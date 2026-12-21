@@ -19,7 +19,7 @@ internal static partial class NativeOrbitCaptureVerifier
         string CpuMetric, string OwnerMetric, string SubmissionMetric, string GpuScope,
         string Scheduling, string PhysicalDisplay)
     {
-        public string ObservationScope => "native-orbit-bound-frames";
+        public string ObservationScope { get; init; } = "native-orbit-bound-frames";
         public int ExcludedUnboundGpuRows { get; init; }
     }
 
