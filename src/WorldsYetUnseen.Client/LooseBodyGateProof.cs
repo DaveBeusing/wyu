@@ -7,7 +7,9 @@ namespace WorldsYetUnseen.Client;
 internal static class LooseBodyGateProof
 {
     private const int Ticks = 300;
-    private static readonly LooseBodyGateSchedule Sustained = new(Ticks), Wake = new(LooseBodyGateSchedule.WakeCycles * LooseBodyGateSchedule.WakeFrames, LooseBodyGateScenario.Wake);
+    private static readonly LooseBodyGateSchedule Sustained = new(Ticks),
+        Wake = new(LooseBodyGateSchedule.WakeCycles * LooseBodyGateSchedule.WakeFrames, LooseBodyGateScenario.Wake),
+        Coverage = new(LooseBodyGateSchedule.CoverageFrames - LooseBodyGateSchedule.RespawnGap, LooseBodyGateScenario.Coverage);
 
     internal static void Run()
     {
@@ -29,8 +31,9 @@ internal static class LooseBodyGateProof
         }
         finally { File.Delete(path); }
         GameTerrain();
-        GameTerrainWakes();
-        Console.WriteLine("PASS: WP18 gate route holds 128 active and 1024 sleeping rocks and replays them exactly, also while terrain edits wake 128 of them.");
+        TerrainChanges(Wake);
+        TerrainChanges(Coverage);
+        Console.WriteLine("PASS: WP18 gate route holds 128 active and 1024 sleeping rocks and replays them exactly, also while terrain edits wake 128 of them or 128 lose their coverage.");
     }
 
     /// <summary>The scripted route's own planet and first confirmed spawn, which slopes in most places.</summary>
@@ -42,7 +45,7 @@ internal static class LooseBodyGateProof
             var host = new LooseBodyProofHost(projectedContact: true, planet, candidate);
             if (planet.TryConfirmSpawn(host.Terrain, candidate, out var spawn))
             {
-                var scene = LooseBodyGateScene.ForPlayer(host.Fleet, host.Terrain, spawn.Foot, new(1, 0, 0), schedule);
+                var scene = LooseBodyGateScene.ForPlayer(host.Fleet, host.Terrain, spawn.Foot, new(schedule.Coverage ? -1 : 1, 0, 0), schedule);
                 scene.FindPlaces();
                 Settle(host, scene);
                 return (host, scene);
@@ -58,43 +61,50 @@ internal static class LooseBodyGateProof
         using (host)
         {
             long held = 0;
-            for (int frame = 0; frame < 2 * LooseBodyGateSchedule.RespawnFrames; frame++) held += Step(host, scene, Sustained, frame).HeldBodies;
+            for (int frame = 0; frame < 2 * LooseBodyGateSchedule.RespawnFrames; frame++) held += Step(host, scene, frame).HeldBodies;
             Console.WriteLine($"WP18 gate game terrain: {scene.LevelPlaces} level places, {held} held body ticks.");
         }
     }
 
-    /// <summary>Repeated real edits wake exactly the 128 sleepers in the edited region within four ticks. The other 896 keep
-    /// their exact state, no body is held, and a second run repeats every pose.</summary>
-    private static void GameTerrainWakes()
+    /// <summary>Repeated real edits wake exactly the 128 sleepers in the edited region within four ticks; the other 896 keep
+    /// their exact state. A moved terrain window holds exactly the 128 uncovered bodies, 64 of them in free fall, and
+    /// releases them when it returns; every covered sleeper is rechecked meanwhile. A second run repeats every pose.</summary>
+    private static void TerrainChanges(LooseBodyGateSchedule schedule)
     {
-        var recording = new LooseBodyRecording(Wake, projectedContact: true);
+        var recording = new LooseBodyRecording(schedule, projectedContact: true);
         foreach (bool verify in new[] { false, true })
         {
-            var (host, scene) = OpenGameTerrain(Wake);
+            var (host, scene) = OpenGameTerrain(schedule);
             using (host)
             {
-                Check(scene.Count == LooseBodyFleet.MaximumSleeping, "Settled wake population");
-                if (!verify) recording.CaptureSleepers(scene.Snapshots.AsSpan(0, Wake.StillBodies));
-                var still = scene.Snapshots.AsSpan(0, Wake.StillBodies).ToArray();
-                int edits = 0;
+                var settled = scene.Snapshots.AsSpan(0, scene.Count).ToArray();
+                if (!verify) recording.CaptureSettled(settled);
+                else Check(recording.MatchesSettled(settled), "Settled rocks are not reproducible");
+                int changes = 0;
+                long held = 0;
                 for (int frame = 0; frame < recording.Frames; frame++)
                 {
-                    if (Wake.EditsTerrain(frame))
+                    if (schedule.EditsTerrain(frame))
                     {
                         var (center, operation, material) = scene.Edit(frame);
                         host.Edit(center, operation, material);
-                        edits++;
+                        changes++;
                     }
-                    var statistics = Step(host, scene, Wake, frame);
-                    Check(statistics.HeldBodies == 0, $"Woken rocks held at frame {frame}: {statistics}");
+                    else if (schedule.MovesWindow(frame))
+                    {
+                        host.MoveWindow(schedule.WindowAway(frame) ? scene.AwayCenter : scene.HomeCenter);
+                        changes++;
+                    }
+                    held += Step(host, scene, frame).HeldBodies;
+                    Check(schedule.Coverage || held == 0, $"Woken rocks held at frame {frame}");
                     var bodies = scene.Snapshots.AsSpan(0, scene.Count);
                     // Status and required revision are part of the value: a distant rock was never even rechecked.
-                    Check(bodies[..still.Length].SequenceEqual(still), $"A distant sleeper changed at frame {frame}");
-                    if (verify)
-                        Check(recording.MatchesSleepers(bodies[..still.Length]) && recording.MatchesMoving(frame, bodies), $"Wake trajectory changed at frame {frame}");
-                    else recording.CaptureMoving(frame, bodies);
+                    if (schedule.Wake)
+                        Check(bodies[..schedule.KeptBodies].SequenceEqual(settled.AsSpan(0, schedule.KeptBodies)), $"A distant sleeper changed at frame {frame}");
+                    if (verify) Check(recording.Matches(frame, bodies), $"Trajectory changed at frame {frame}");
+                    else recording.Capture(frame, bodies);
                 }
-                if (verify) Console.WriteLine($"WP18 gate edit wakes: {scene.LevelPlaces} still and {scene.WakeablePlaces} wakeable level places, {edits} edits.");
+                if (verify) Console.WriteLine($"WP18 gate {schedule.Scenario} scenario: {scene.LevelPlaces} safe and {scene.WakeablePlaces} affected level places, {changes} terrain changes, {held} held body ticks.");
             }
         }
     }
@@ -106,14 +116,13 @@ internal static class LooseBodyGateProof
         settling.GetAwaiter().GetResult();
     }
 
-    private static LooseBodyFleetStatistics Step(LooseBodyProofHost host, LooseBodyGateScene scene, LooseBodyGateSchedule schedule, int frame)
+    private static LooseBodyFleetStatistics Step(LooseBodyProofHost host, LooseBodyGateScene scene, int frame)
     {
         scene.Queue(frame);
         Check(host.Advance(), "Gate step");
         scene.Refresh();
-        var statistics = host.Fleet.Statistics;
-        Check(schedule.Accepts(frame, statistics), $"Gate population at frame {frame}: {statistics}");
-        return statistics;
+        scene.Require(frame);
+        return host.Fleet.Statistics;
     }
 
     private static void ScheduleContract()
@@ -128,7 +137,7 @@ internal static class LooseBodyGateProof
                 if (!schedule.Measured(frame)) continue;
                 Check(measured != 0 || !schedule.Wake || schedule.EditsTerrain(frame), "First measured wake tick must follow an edit");
                 measured++;
-                Check(schedule.MovingBodiesAfter(frame) == LooseBodyFleet.MaximumActive && !schedule.AddsMoving(frame),
+                Check(schedule.BodiesAfter(frame) == schedule.KeptBodies + schedule.RespawnedBodies && !schedule.Adds(frame),
                     "Measured frame without its full population");
             }
             Check(measured == ticks && schedule.Measured(schedule.Frames - 1), "Measured tick count");
@@ -143,20 +152,20 @@ internal static class LooseBodyGateProof
         scene.FindPlaces();
         Settle(host, scene);
         Check(host.Fleet.Statistics is { Active: 0, Sleeping: LooseBodyFleet.MaximumSleeping }, "Settled sleepers");
-        if (verify) Check(recording.MatchesSleepers(scene.Snapshots.AsSpan(0, scene.Count)), "Sleepers are not reproducible");
-        else recording.CaptureSleepers(scene.Snapshots.AsSpan(0, scene.Count));
+        if (verify) Check(recording.MatchesSettled(scene.Snapshots.AsSpan(0, scene.Count)), "Sleepers are not reproducible");
+        else recording.CaptureSettled(scene.Snapshots.AsSpan(0, scene.Count));
 
         var shown = new LooseBodySnapshot[LooseBodyFleet.Capacity];
-        if (verify) recording.ShowSleepers(shown);
+        if (verify) recording.ShowSettled(shown);
         bool changed = false;
         for (int frame = 0; frame < recording.Frames; frame++)
         {
-            var statistics = Step(host, scene, Sustained, frame);
+            var statistics = Step(host, scene, frame);
             if (Sustained.Measured(frame)) Check(statistics.HeldBodies == 0, $"Gate rocks held at frame {frame}: {statistics}");
             var bodies = scene.Snapshots.AsSpan(0, scene.Count);
-            if (!verify) { recording.CaptureMoving(frame, bodies); continue; }
-            Check(recording.MatchesMoving(frame, bodies), $"Gate trajectory changed at frame {frame}");
-            Check(recording.ShowMoving(frame, shown) == scene.Count, "Playback population");
+            if (!verify) { recording.Capture(frame, bodies); continue; }
+            Check(recording.Matches(frame, bodies), $"Gate trajectory changed at frame {frame}");
+            Check(recording.Show(frame, shown) == scene.Count, "Playback population");
             for (int i = 0; i < scene.Count; i++)
                 Check(shown[i].Id == bodies[i].Id && shown[i].State.Position == bodies[i].State.Position &&
                     shown[i].State.Orientation == bodies[i].State.Orientation && shown[i].Settings.Radius == bodies[i].Settings.Radius,
@@ -166,7 +175,7 @@ internal static class LooseBodyGateProof
                 changed = true;
                 var moved = bodies[^1];
                 bodies[^1] = moved with { State = moved.State with { Position = moved.State.Position with { X = moved.State.Position.X + 1e-9 } } };
-                Check(!recording.MatchesMoving(frame, bodies), "Changed trajectory accepted");
+                Check(!recording.Matches(frame, bodies), "Changed trajectory accepted");
                 bodies[^1] = moved;
             }
         }
