@@ -60,14 +60,18 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
     $interval = [Collections.Generic.List[double]]::new($Ticks)
     $wakePhysics = [Collections.Generic.List[double]]::new(); $wakeWork = [Collections.Generic.List[double]]::new()
     $lossPhysics = [Collections.Generic.List[double]]::new(); $lossWork = [Collections.Generic.List[double]]::new()
+    $byProcessor = [Collections.Generic.SortedDictionary[int, Collections.Generic.List[double]]]::new()
     $held = 0L; $allocated = 0L; $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null; $runMesh = $null; $paths = $null
     $active = if ($Arm -eq 'live') { 128 } else { 0 }; $sleeping = if ($Arm -eq 'live') { 1024 } else { 0 }
     foreach ($line in [IO.File]::ReadLines($log)) {
         if ($line.StartsWith('WP18 GATE FRAME ', [StringComparison]::Ordinal)) {
             $f = $line.Split(' ')
-            if ($f.Length -ne 15 -or [int]$f[3] -ne $work.Count) { throw "Pair $Pair $Arm has a malformed frame: $line" }
+            if ($f.Length -ne 16 -or [int]$f[3] -ne $work.Count) { throw "Pair $Pair $Arm has a malformed frame: $line" }
             $phase = $work.Count % $cycleTicks
             $physics.Add([double]::Parse($f[4], $culture)); $work.Add([double]::Parse($f[5], $culture)); $interval.Add([double]::Parse($f[6], $culture))
+            $processor = [int]$f[15]
+            if (-not $byProcessor.ContainsKey($processor)) { $byProcessor[$processor] = [Collections.Generic.List[double]]::new() }
+            $byProcessor[$processor].Add($work[-1])
             $allocated += [long]$f[7]; $sweeps += [long]$f[10]; $held += [long]$f[11]
             if ($coverage) {
                 $frame = $work.Count - 1; $frame = $frame % ($periodFrames - $gapFrames) + $gapFrames
@@ -120,6 +124,8 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
         pair = $Pair; arm = $Arm; order = $Order; verifiedAgainstRecording = [bool]$verified
         physicsUs = Get-Percentiles $physics.ToArray(); hostWorkUs = Get-Percentiles $work.ToArray(); frameIntervalUs = Get-Percentiles $interval.ToArray()
         sweeps = $sweeps; heldBodyTicks = $held; physicsAllocatedBytes = $allocated; presentedFrames = $presented; collections = $gc
+        # Information only: ticks and host work per logical processor at the start of the tick.
+        processors = @(foreach ($entry in $byProcessor.GetEnumerator()) { [pscustomobject]@{ processor = $entry.Key; ticks = $entry.Value.Count; hostWorkUs = Get-Percentiles $entry.Value.ToArray() } })
     }
     if ($paths) { $result.activePaths = $paths }
     if ($wakePhysics.Count) { $result.wakeTicks = $wakePhysics.Count; $result.wakePhysicsUs = Get-Percentiles $wakePhysics.ToArray(); $result.wakeHostWorkUs = Get-Percentiles $wakeWork.ToArray() }
@@ -176,7 +182,7 @@ $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
 # Every pair must stay within the approved limits.
 $verdict = { param($Name) if (-not $complete) { 'NOT RUN' } elseif (@($comparison | Where-Object { -not $_.$Name }).Count) { 'FAILED' } else { 'PASSED' } }
 $summary = [ordered]@{
-    schema = 'wyu.wp18-frame-gate.v5'; scenario = $Scenario; terrain = $Terrain; referenceMesh = $script:mesh; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
+    schema = 'wyu.wp18-frame-gate.v6'; scenario = $Scenario; terrain = $Terrain; referenceMesh = $script:mesh; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
     pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = if ($wake) { 0 } elseif ($coverage) { $falling } else { 128 }; sleepingRocks = if ($coverage) { 1024 - $falling } else { 1024 }; uncoveredRocks = if ($coverage) { $uncovered } else { 0 }; wokenRocksPerEdit = if ($wake) { 128 } else { 0 }
     clientSha256 = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
     recordingSha256 = (Get-FileHash -LiteralPath $recording -Algorithm SHA256).Hash
