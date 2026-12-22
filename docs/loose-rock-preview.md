@@ -96,8 +96,7 @@ collision mesh, the memory peak and protected movement and edit work need their 
 ### Edit wakes
 
 `-Scenario wake` measures how terrain edits wake sleeping rocks. Pairs, ticks, recording and
-limits stay the same. Expect about 45 minutes per contact path. This scenario is NOT RUN on the
-reference machine.
+limits stay the same. Expect about 40 minutes per contact path.
 
 - **Rocks:** 1,024 rocks sleep. 128 of them lie in one 64 m collision mesh region, the other
   896 at least 4 m outside it. No rock is active before an edit, because woken rocks need the
@@ -112,6 +111,33 @@ reference machine.
   cycle puts them back on their proven places.
 - **Wake time:** the physics time of the four ticks after an edit, reported separately so that
   quiet ticks cannot hide it. Its limit is p99 2 ms.
+
+### Reference result for edit wakes, 2026-12-22
+
+The wake scenario **PASSED** with both contact paths on L-KOLDBEUSING (Core Ultra 9 285HX, RTX PRO
+5000 Blackwell Laptop, driver 596.53, Windows 11 build 26300) at WYU `c75db7f` with Groundwork
+`0.1.0-dev.51050722650.1`. Each path ran five pairs of 10,000 ticks with 250 measured edits per
+run. The table shows the lowest and highest pair.
+
+| Measure | Limit | Projected contact | Default contact |
+| --- | --- | --- | --- |
+| Physics p99, four ticks after an edit | 2,000 µs | 984–1,234 µs | 1,012–1,265 µs |
+| Physics step p95, all ticks | 1,000 µs | 680–729 µs | 685–716 µs |
+| Physics step p99, all ticks | 2,000 µs | 870–980 µs | 895–1,007 µs |
+| CPU frame p95 added to playback, all ticks | 1,000 µs | 710–788 µs | 720–808 µs |
+| CPU frame p99 added to playback, all ticks | 2,000 µs | 325–480 µs | 316–419 µs |
+| Physics p95, four ticks after an edit, information only | none | 912–1,087 µs | 926–1,107 µs |
+
+- Every edit woke exactly the 128 expected rocks within four ticks. The 896 others kept their
+  exact pose. Physics allocated nothing, no body was held, and every later live run reproduced the
+  recording exactly.
+- Single physics ticks took longer than 2 ms: at most 2.57 ms with projected and 4.16 ms with
+  default contact. The limits apply to p95 and p99, not to the maximum. The cause is not known.
+- Task Manager was open. The window was unlocked and fully visible in all sixteen samples. The
+  power plan was Balanced with the best-performance overlay, on mains.
+- `summary.json` SHA-256: projected
+  `521504589081596D98CB36577A35B4642D9D94B2AE2652F06B569A6007AFA981`, default
+  `5927B8496FDADE49CD9F779DF933931A14D90FECBBF7E13DB23E11F60E06894D`.
 
 ### Reference result with faster contact queries, 2026-12-22
 
