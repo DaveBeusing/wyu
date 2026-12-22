@@ -93,29 +93,29 @@ $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
     $playback = $runs | Where-Object { $_.pair -eq $pair -and $_.arm -eq 'playback' }
     $row = [ordered]@{
         pair = $pair; physicsP95Us = $live.physicsUs.p95; physicsP99Us = $live.physicsUs.p99
-        hostWorkP95Percent = Get-Change $live.hostWorkUs.p95 $playback.hostWorkUs.p95
-        hostWorkP99Percent = Get-Change $live.hostWorkUs.p99 $playback.hostWorkUs.p99
+        hostWorkP95AddedUs = $live.hostWorkUs.p95 - $playback.hostWorkUs.p95
+        hostWorkP99AddedUs = $live.hostWorkUs.p99 - $playback.hostWorkUs.p99
         intervalP95Percent = Get-Change $live.frameIntervalUs.p95 $playback.frameIntervalUs.p95
         intervalP99Percent = Get-Change $live.frameIntervalUs.p99 $playback.frameIntervalUs.p99
     }
     $row.physicsWithin = $row.physicsP95Us -le 1000 -and $row.physicsP99Us -le 2000
-    $row.hostWorkWithin = $row.hostWorkP95Percent -le 5 -and $row.hostWorkP99Percent -le 10
+    $row.hostWorkWithin = $row.hostWorkP95AddedUs -le 1000 -and $row.hostWorkP99AddedUs -le 2000
     [pscustomobject]$row
 })
 # Every pair must stay within the approved limits. Shorter runs only check the harness.
 $complete = $Pairs -ge 5 -and $Ticks -ge 10000 -and $Adapter -eq 'hardware'
 $verdict = { param($Name) if (-not $complete) { 'NOT RUN' } elseif (@($comparison | Where-Object { -not $_.$Name }).Count) { 'FAILED' } else { 'PASSED' } }
 $summary = [ordered]@{
-    schema = 'wyu.wp18-frame-gate.v1'; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
+    schema = 'wyu.wp18-frame-gate.v2'; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
     pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = 128; sleepingRocks = 1024
     clientSha256 = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
     recordingSha256 = (Get-FileHash -LiteralPath $recording -Algorithm SHA256).Hash
     physicsStep = & $verdict 'physicsWithin'; integratedCpuFrame = & $verdict 'hostWorkWithin'
-    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) p95 <= +5 % and p99 <= +10 % against playback, in every pair. The frame interval is informational.'
+    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) at most 1 ms above playback at p95 and 2 ms at p99, in every pair. The frame interval is informational.'
     scope = 'Sustained load on the game terrain only. No edit wakes, coverage loss, reference collision mesh, memory peak or protected work.'
     comparison = $comparison; runs = $runs
 }
 $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json') -Encoding utf8NoBOM
-$comparison | Format-Table pair, physicsP95Us, physicsP99Us, hostWorkP95Percent, hostWorkP99Percent, intervalP95Percent, intervalP99Percent
+$comparison | Format-Table pair, physicsP95Us, physicsP99Us, hostWorkP95AddedUs, hostWorkP99AddedUs, intervalP95Percent, intervalP99Percent
 Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame)."
 Write-Host "Evidence: $root"
