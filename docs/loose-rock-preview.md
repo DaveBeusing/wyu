@@ -93,6 +93,29 @@ off on this route. `Measure-LooseRocks.ps1` keeps it on in both of its arms.
 The route covers sustained load on the game terrain. Edit wakes, coverage loss, the reference
 collision mesh, the memory peak and protected movement and edit work need their own evidence.
 
+### Reference result, 2026-12-22
+
+The gate **FAILED** with both contact paths on L-KOLDBEUSING (Core Ultra 9 285HX, RTX PRO 5000
+Blackwell Laptop, driver 596.53, Windows 11 build 26300) at WYU `53b5935` with Groundwork
+`0.1.0-dev.50916172956.1`. Each path ran five pairs of 10,000 ticks. The table shows the lowest
+and highest pair.
+
+| Measure | Limit | Projected contact | Default contact |
+| --- | --- | --- | --- |
+| Physics step p95 | 1,000 µs | 1,070–1,147 µs, FAILED | 925–1,119 µs, FAILED (2 of 5 pairs within) |
+| Physics step p99 | 2,000 µs | 1,261–1,326 µs, within | 1,166–1,257 µs, within |
+| CPU frame p95 against playback | +5 % | +225 to +234 %, FAILED | +190 to +238 %, FAILED |
+| CPU frame p99 against playback | +10 % | +129 to +157 %, FAILED | +121 to +160 %, FAILED |
+| Frame interval p95, information only | none | −0.1 to +0.2 % | −0.1 to +0.1 % |
+
+- Playback host work is only 0.49–0.53 ms at p95, so +5 % leaves about 25 µs for physics. On
+  this light scene the CPU frame limit is far stricter than the 1 ms physics limit.
+- Physics allocated nothing, no body was held, and every later live run reproduced the
+  recording exactly.
+- The two contact paths ran one after the other, so their difference is not a comparison.
+- Task Manager, Teams and Chrome were open. The window was unlocked and fully visible in all
+  twelve samples, taken every five minutes.
+
 This is a functional preview, not full WP18 acceptance. The game keeps its 32-body cap.
 All p95/p99, allocation, physical
 peak, streaming, protected-work, integrated-frame, installed/reference and Runtime
