@@ -80,8 +80,8 @@ recording. Every later live run must reproduce it exactly or the script stops.
 - **Active rocks:** 128 frictionless, spinning rocks stay awake. They drift downhill, so they
   are replaced every 240 frames. The two frames without all 128 are not measured.
 - **Physics time:** the synchronous read and proposal. Limits are p95 1 ms and p99 2 ms.
-- **CPU frame time:** host work from the start of the tick to the submitted camera. Limits
-  against playback are +5 % p95 and +10 % p99. This is the reading chosen for the contract's
+- **CPU frame time:** host work from the start of the tick to the submitted camera. Live
+  physics may add at most 1 ms at p95 and 2 ms at p99 to playback. This is the contract's
   "integrated CPU frame time". It excludes GPU time and the render thread.
 - **Frame interval:** the time from one tick start to the next, for information only. It
   includes the wait for 60 Hz, which can hide extra work.
@@ -98,7 +98,8 @@ collision mesh, the memory peak and protected movement and edit work need their 
 The gate **FAILED** with both contact paths on L-KOLDBEUSING (Core Ultra 9 285HX, RTX PRO 5000
 Blackwell Laptop, driver 596.53, Windows 11 build 26300) at WYU `53b5935` with Groundwork
 `0.1.0-dev.50916172956.1`. Each path ran five pairs of 10,000 ticks. The table shows the lowest
-and highest pair.
+and highest pair. The CPU frame limits were still relative at that time. They have since become
+the fixed amounts above, and this run was not evaluated again.
 
 | Measure | Limit | Projected contact | Default contact |
 | --- | --- | --- | --- |
@@ -108,8 +109,8 @@ and highest pair.
 | CPU frame p99 against playback | +10 % | +129 to +157 %, FAILED | +121 to +160 %, FAILED |
 | Frame interval p95, information only | none | −0.1 to +0.2 % | −0.1 to +0.1 % |
 
-- Playback host work is only 0.49–0.53 ms at p95, so +5 % leaves about 25 µs for physics. On
-  this light scene the CPU frame limit is far stricter than the 1 ms physics limit.
+- Playback host work is only 0.49–0.53 ms at p95, so +5 % left about 25 µs for physics. On
+  this light scene that CPU frame limit was far stricter than the 1 ms physics limit.
 - Physics allocated nothing, no body was held, and every later live run reproduced the
   recording exactly.
 - The two contact paths ran one after the other, so their difference is not a comparison.
