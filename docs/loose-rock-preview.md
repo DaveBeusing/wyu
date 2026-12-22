@@ -69,6 +69,7 @@ and does not evaluate the WP18 gate.
 physics with recorded playback on the reference machine. It runs five pairs of 10,000
 measured ticks at 60 Hz with projected contact; `-Contact default` selects the default path.
 Expect about 35 minutes per contact path. Keep the game window visible and the machine idle.
+The script clears inherited `WYU_*` settings for its runs and restores them afterwards.
 
 Both arms use the same world, camera, visible rocks, tick barriers and submission. Playback
 omits the physics read, proposal, staging and adoption. The first live run writes the

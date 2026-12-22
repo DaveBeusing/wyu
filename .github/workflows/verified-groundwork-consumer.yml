@@ -49,7 +49,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot determine whether the engine pin changed.' }
           $affected = ($paths -match '^(src/|tests/WorldsYetUnseen\.(Gameplay|Client)\.Tests/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
             ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:') -or
-            ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Test-WorldInspector|Confirm-CraftProofProvenance|Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Test-ActionFeedback|Build-OfflineInstaller)\.ps1$)')
+            ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Test-WorldInspector|Confirm-CraftProofProvenance|Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Test-ActionFeedback|Measure-LooseRockFrameGate|Build-OfflineInstaller)\.ps1$)')
           # Narrow only known editorial or isolated test-source changes. Preserve
           # verified package/build checks for all consumer-affecting changes.
           $editorialPattern = '^(AGENTS\.md|README\.md)$'
