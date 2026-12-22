@@ -116,7 +116,7 @@ limits stay the same. Expect about 40 minutes per contact path.
 
 `-Scenario coverage` measures rocks that lose the terrain below them because the streaming window
 moves away. Pairs, ticks, recording and limits stay the same. Expect about 40 minutes per contact
-path. This scenario is NOT RUN on the reference machine.
+path. The [reference result](#reference-result-for-coverage-loss-2026-12-22) is below.
 
 - **Rocks:** 1,024 rocks. 896 lie in a mesh region that stays covered. 64 sleeping and 64 falling
   rocks lie in the neighbouring region that loses its coverage.
@@ -137,6 +137,36 @@ detail, the ground can shift by a few millimetres and rise into a resting rock. 
 `0.1.0-dev.51133305401.1` such a rock is set down on the new ground. Before, it stayed held until the
 terrain changed again. In a portable probe with 896 rocks in such a region, 322 were stuck with the
 previous package and none with the current one. This scenario does not cover that case.
+
+### Reference result for coverage loss, 2026-12-22
+
+The coverage scenario **PASSED** with both contact paths on L-KOLDBEUSING (Core Ultra 9 285HX, RTX
+PRO 5000 Blackwell Laptop, driver 596.53, Windows 11 build 26300) at WYU `d818d3d` with Groundwork
+`0.1.0-dev.51133305401.1`. Each path ran five pairs of 10,000 ticks. The table shows the lowest and
+highest pair.
+
+| Measure | Limit | Projected contact | Default contact |
+| --- | --- | --- | --- |
+| Physics p95 without coverage | 1,000 µs | 429–487 µs | 442–472 µs |
+| Physics p99 without coverage | 2,000 µs | 822–845 µs | 821–860 µs |
+| Physics p99 after the return | 2,000 µs | 1,048–1,092 µs | 1,034–1,077 µs |
+| Physics step p95, all ticks | 1,000 µs | 607–737 µs | 640–723 µs |
+| Physics step p99, all ticks | 2,000 µs | 977–1,005 µs | 981–1,012 µs |
+| CPU frame p95 added to playback, all ticks | 1,000 µs | 681–752 µs | 716–743 µs |
+| CPU frame p99 added to playback, all ticks | 2,000 µs | 652–813 µs | 720–781 µs |
+| Physics p95 after the return, information only | none | 758–813 µs | 768–811 µs |
+
+- Only the 128 uncovered rocks were held, 464,768 body ticks in every live run. They kept their exact
+  state and slept again before the next period. Physics allocated nothing, and every later live run
+  reproduced the recording exactly.
+- Single physics ticks took longer than 2 ms: at most 2.31 ms with projected and 2.36 ms with
+  default contact. The limits apply to p95 and p99, not to the maximum. The cause is not known.
+- Task Manager was open. The window was unlocked and fully visible in all fourteen samples. The
+  power plan was Balanced with the best-performance overlay, on mains.
+- The two contact paths ran one after the other, so their difference is not a comparison.
+- `summary.json` SHA-256: projected
+  `B344578E98F33EC7AE505C530F1A90547DD597ED5B684BE347E50A1AFE7EBA90`, default
+  `61E291A91A7599B8F41FCE6BF30E0FB24E79165C9D97597123437B6EA1DFB6B7`.
 
 ### Reference result for edit wakes, 2026-12-22
 

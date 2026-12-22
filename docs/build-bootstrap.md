@@ -17,8 +17,9 @@ The LICENSE digest remains unchanged.
 
 This cut sets a loose body down again when new terrain rises slightly into it, for example
 after a change of the level of detail. Before, the body stayed stuck. Motion without such an
-overlap is unchanged. WYU uses it for the [loose-rock preview](loose-rock-preview.md). Reference
-measurements of the WP18 frame gate are NOT RUN with this package.
+overlap is unchanged. WYU uses it for the [loose-rock preview](loose-rock-preview.md). The WP18 frame
+gate [passed with this package](loose-rock-preview.md#reference-result-for-coverage-loss-2026-12-22)
+for coverage loss on the reference machine. Sustained load and edit wakes are NOT RUN with it.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
