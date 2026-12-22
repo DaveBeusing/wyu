@@ -18,6 +18,8 @@ internal sealed partial class VolumeExploration
     private VolumeStreamingSelection SelectTerrain(PlanetVector position, PlanetVector heading,
         VolumeBrushIntent? edit = null, int supportCells = 8)
     {
+        if (LooseBodyReferenceTerrain)
+            return LooseBodyReferenceMesh.Select(VolumeStreamingSelection.Select(Descriptor, position, East, supportCells: supportCells));
         if (cave is null)
             return volumeAurora is not null
                 ? VolumeAuroraProfile.Select(Descriptor, position, East, supportCells)

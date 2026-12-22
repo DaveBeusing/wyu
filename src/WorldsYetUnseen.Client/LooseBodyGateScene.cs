@@ -32,15 +32,24 @@ internal static class LooseBodyGate
             "coverage" => LooseBodyGateScenario.Coverage,
             _ => throw new ArgumentException("WYU_WP18_GATE_SCENARIO must be sustained, wake or coverage.")
         };
-        return (Arm == "playback", Path.GetFullPath(recording), new(ticks, scenario));
+        return (Arm == "playback", Path.GetFullPath(recording), new(ticks, scenario, ReferenceMesh));
     }
+
+    /// <summary>The reference collision mesh replaces the level-of-detail map of the game's terrain and adds a wall.</summary>
+    internal static bool ReferenceMesh => Environment.GetEnvironmentVariable("WYU_WP18_GATE_TERRAIN") switch
+    {
+        null or "" or "game" => false,
+        "reference" => true,
+        _ => throw new ArgumentException("WYU_WP18_GATE_TERRAIN must be game or reference.")
+    };
 }
 
 /// <summary>Fixed frame schedule shared by both arms. Every period first replaces its respawned bodies in two unmeasured frames.
 /// Sustained: frictionless active bodies drift downhill and return to their start. Wake: every cycle starts with one terrain edit
 /// and lasts until the woken bodies sleep again; waking lets them creep, so one unmeasured cycle puts them back. Coverage: the
-/// terrain window moves away while the respawned bodies still fall, and returns after every covered sleeper was rechecked.</summary>
-internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateScenario Scenario = LooseBodyGateScenario.Sustained)
+/// terrain window moves away while the respawned bodies still fall, and returns after every covered sleeper was rechecked.
+/// On the reference mesh the sustained bodies instead start beside the seam or the wall and roll towards it.</summary>
+internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateScenario Scenario = LooseBodyGateScenario.Sustained, bool ReferenceMesh = false)
 {
     internal const int RespawnFrames = 240, RespawnGap = 2, WakeFrames = 40, WakeCycles = 8;
     internal const int CoverageLost = 12, CoverageRestored = 540, CoverageFrames = 900;
@@ -116,13 +125,14 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
 {
     // A woken rock must sleep again within one cycle, so slow settlers are not accepted in the edited region.
     private const int SettleTicks = 300, WakeableSettleTicks = 60, MaximumRounds = 64;
-    private const double Radius = 0.18, SettledDrop = 0.3, ProbeReach = 12;
+    private const double Radius = 0.18, SettledDrop = 0.3, ProbeReach = 12, LevelReach = 0.3;
     // Sleepers this close to the edited region could be woken by its two-cell halo.
     private const double RegionGap = 4, EditClearance = 6;
     // Ground resistance only holds a rolling rock below about 3 degrees; steeper ground keeps it creeping.
     private static readonly double LevelCosine = Math.Cos(2 * Math.PI / 180);
     private readonly PlanetVector _up = Unit(center);
     private readonly List<PlanetVector> _level = [], _wakeable = [], _settled = [];
+    private readonly List<(PlanetVector Position, PlanetVector Velocity)> _paths = [];
     private PlanetVector _foot;
     private LatticeCoordinate _editCenter;
     private ushort _editMaterial;
@@ -143,8 +153,8 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
         var up = Unit(foot);
         var forward = Unit(Subtract(heading, Scale(up, Dot(heading, up))));
         return new(fleet, terrain, FlightVector.Add(foot, Scale(forward, schedule.Coverage ? 48 : 21.5)), Unit(CraftPose.Cross(up, forward)), forward,
-            spacing: schedule.Scenario switch { LooseBodyGateScenario.Wake => 0.8, LooseBodyGateScenario.Coverage => 1.2, _ => 0.25 },
-            columns: schedule.Scenario == LooseBodyGateScenario.Sustained ? 160 : 80, schedule) { _foot = foot };
+            spacing: schedule.Scenario switch { LooseBodyGateScenario.Wake => 0.8, LooseBodyGateScenario.Coverage => 1.2, _ => schedule.ReferenceMesh ? 0.8 : 0.25 },
+            columns: schedule is { Scenario: LooseBodyGateScenario.Sustained, ReferenceMesh: false } ? 160 : 80, schedule) { _foot = foot };
     }
 
     /// <summary>Drops batches onto level ground and keeps only bodies that really come to rest. Once level places run out,
@@ -208,7 +218,8 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
         {
             for (int i = 0; i < schedule.RespawnedBodies; i++)
             {
-                if (schedule.Scenario == LooseBodyGateScenario.Sustained)
+                if (_paths.Count != 0) Add(_paths[i].Position, _up, new(Radius, 0, 0), _paths[i].Velocity);
+                else if (schedule.Scenario == LooseBodyGateScenario.Sustained)
                     Add(Add3(_settled[i * _settled.Count / LooseBodyFleet.MaximumActive], _up, SettledDrop), _up, new(Radius, 0, 0));
                 else if (schedule.Wake) Add(_settled[i], default, new(Radius, 1, 0));
                 else Add(Add3(_settled[schedule.KeptBodies - LooseBodyGateSchedule.SafeSleepers + i], _up, SettledDrop), default, new(Radius, 1, 0));
@@ -251,24 +262,52 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
     {
         using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Loose-body gate terrain is not published.");
         bool sustained = schedule.Scenario == LooseBodyGateScenario.Sustained;
-        int limit = sustained ? LooseBodyFleet.MaximumSleeping : columns * columns;
+        int limit = sustained && !schedule.ReferenceMesh ? LooseBodyFleet.MaximumSleeping : columns * columns;
         var levels = new List<double>();
+        var levelCells = LevelCells(lease);
         for (int i = 0; i < columns * columns && _level.Count < limit; i++)
         {
-            if (!TryFindGround(lease, (i % columns - (columns - 1) / 2d) * spacing, (i / columns - (columns - 1) / 2d) * spacing, out var hit)) continue;
+            double x = (i % columns - (columns - 1) / 2d) * spacing, y = (i / columns - (columns - 1) / 2d) * spacing;
+            var place = Offset(center, x, y, 0);
+            if (!levelCells.Contains(((long)Math.Floor(place.X), (long)Math.Floor(place.Z))) || !TryFindGround(lease, x, y, out var hit)) continue;
             var up = Unit(hit.Position);
             double cosine = Dot(hit.Normal, up);
+            // Beside the seam and on the wall a level triangle can end within a few centimeters of a steeper one.
+            if (schedule.ReferenceMesh)
+                for (int side = 0; side < 4 && cosine >= LevelCosine; side++)
+                    cosine = Math.Min(cosine, TryFindGround(lease, x + (side < 2 ? side * 2 - 1 : 0) * LevelReach, y + (side < 2 ? 0 : side * 2 - 5) * LevelReach, out var near)
+                        ? Dot(near.Normal, up) : -1);
             if (cosine < LevelCosine) continue;
             _level.Add(Add3(hit.Position, up, Radius + 0.02));
             levels.Add(cosine);
         }
         if (_level.Count == 0) throw new InvalidOperationException("The gate terrain has no level place for a sleeping rock.");
-        if (sustained) return;
+        if (sustained && !schedule.ReferenceMesh) return;
         // Rocks still creep on most of these places. The flattest ones hold them, and are reused for the rest.
         var flattest = _level.Zip(levels).OrderByDescending(place => place.Second).Select(place => place.First).ToArray();
         _level.Clear();
         _level.AddRange(flattest);
-        SplitByMeshRegion(lease);
+        if (!sustained)
+        {
+            SplitByMeshRegion(lease);
+            return;
+        }
+        if (_level.Count > LooseBodyFleet.MaximumActive) _level.RemoveRange(LooseBodyFleet.MaximumActive, _level.Count - LooseBodyFleet.MaximumActive);
+        FindReferencePaths(lease);
+    }
+
+    /// <summary>Starts 48 rocks on each side of the seam and rolls them across it, and rolls 32 into the wall.</summary>
+    private void FindReferencePaths(VolumeStreamingLease lease)
+    {
+        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
+        foreach (var (x, z, eastward, southward) in LooseBodyReferenceMesh.Paths())
+        {
+            var place = new PlanetVector(x, center.Y, z);
+            var ray = lease.Raycast(Add3(place, _up, ProbeReach), Add3(place, _up, -ProbeReach), hits);
+            if (ray.Status != VolumeQueryStatus.Contact) throw new InvalidOperationException("A reference path has no ground.");
+            _paths.Add((Add3(hits[0].Position, _up, Radius + 0.05), new(eastward, 0, -southward)));
+        }
+        if (_paths.Count != LooseBodyFleet.MaximumActive) throw new InvalidOperationException("The reference mesh needs a path for every active rock.");
     }
 
     /// <summary>The region with the second most level places is edited or loses its coverage. An edit wakes every sleeper
@@ -282,15 +321,19 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
         // Moving the window changes the level of detail near the player, and the ground with it. Rocks there would settle
         // at new heights, so the coverage scenario stays in regions that keep their level of detail.
         // Of the two best ones, the region next to the player stays covered.
-        if (schedule.Coverage)
+        // The reference mesh never changes its level of detail, so it chooses among all regions below.
+        if (schedule.Coverage && !schedule.ReferenceMesh)
         {
             var player = Region(_foot, minimum);
             regions = [.. regions.Where(region => region.Key != player).Take(2).OrderBy(region => Math.Abs(region.Key.X - player.X) +
                 Math.Abs(region.Key.Y - player.Y) + Math.Abs(region.Key.Z - player.Z))];
         }
+        if (schedule.ReferenceMesh) regions = LooseBodyReferenceMesh.OrderRegions(regions, region => region.Key, schedule.Coverage ? Region(_foot, minimum) : null);
         if (regions.Length < 2) throw new InvalidOperationException("The gate terrain needs level places in two mesh regions.");
         var affected = regions[1].Key;
-        _wakeable.AddRange(regions[1].Take(LooseBodyFleet.MaximumActive));
+        // The reference mesh has fewer level places, and every wake lets a rock creep on. From the four flattest ones no rock
+        // reaches steeper ground within the longest run.
+        _wakeable.AddRange(regions[1].Take(schedule.ReferenceMesh ? LooseBodyFleet.MaximumActive / 32 : LooseBodyFleet.MaximumActive));
         _level.RemoveAll(place => Distance(place, affected, minimum) < RegionGap);
         if (schedule.Coverage) ChooseAwayWindow(regions[0].Key, affected, minimum);
         if (_level.Count == 0) throw new InvalidOperationException("The gate terrain has no level place away from the affected region.");
@@ -358,6 +401,25 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
             return Math.Min(offset, Size - offset);
         }
     }
+    /// <summary>Square meters around the pole axis that a level triangle can reach. A ray tests the whole mesh, so other places are skipped.</summary>
+    private static HashSet<(long X, long Z)> LevelCells(VolumeStreamingLease lease)
+    {
+        const double Slack = 0.25, CosineSlack = 0.001;
+        var cells = new HashSet<(long, long)>();
+        foreach (var mesh in lease.Meshes)
+        foreach (ref readonly var triangle in mesh.Triangles)
+        {
+            var (a, b, c) = (triangle.A.Position, triangle.B.Position, triangle.C.Position);
+            var face = Vector3.Cross(b - a, c - a);
+            var up = Unit(new PlanetVector(mesh.Origin.X + a.X, mesh.Origin.Y + a.Y, mesh.Origin.Z + a.Z));
+            if ((face.X * up.X + face.Y * up.Y + face.Z * up.Z) / face.Length() < LevelCosine - CosineSlack) continue;
+            Vector3 low = Vector3.Min(a, Vector3.Min(b, c)), high = Vector3.Max(a, Vector3.Max(b, c));
+            for (long x = Cell(low.X, mesh.Origin.X, -Slack); x <= Cell(high.X, mesh.Origin.X, Slack); x++)
+            for (long z = Cell(low.Z, mesh.Origin.Z, -Slack); z <= Cell(high.Z, mesh.Origin.Z, Slack); z++) cells.Add((x, z));
+        }
+        return cells;
+        static long Cell(double value, long origin, double slack) => origin + (long)Math.Floor(value + slack);
+    }
     private bool TryFindGround(VolumeStreamingLease lease, double x, double y, out VolumeRayHit hit)
     {
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
@@ -379,9 +441,9 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
     private PlanetVector Offset(PlanetVector origin, double x, double y, double z) =>
         Add3(Add3(Add3(origin, right, x), forward, y), _up, z);
     private static PlanetVector Add3(PlanetVector origin, PlanetVector axis, double distance) => FlightVector.Add(origin, Scale(axis, distance));
-    private void Add(PlanetVector position, PlanetVector spin, LooseSphereSettings settings)
+    private void Add(PlanetVector position, PlanetVector spin, LooseSphereSettings settings, PlanetVector velocity = default)
     {
-        if (!fleet.TryQueueAdd(new(position, Quaternion.Identity, default, spin), settings, out _))
+        if (!fleet.TryQueueAdd(new(position, Quaternion.Identity, velocity, spin), settings, out _))
             throw new InvalidOperationException("Loose-body gate population was refused.");
     }
     private static async ValueTask RequireStepAsync(Func<ValueTask<bool>> step)

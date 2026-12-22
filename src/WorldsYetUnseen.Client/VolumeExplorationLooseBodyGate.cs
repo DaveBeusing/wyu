@@ -8,7 +8,7 @@ internal sealed partial class VolumeExploration
 {
     /// <summary>WP18 integrated-frame comparison with 128 active and 1,024 sleeping rocks, with 128 of 1,024 sleeping rocks
     /// woken by repeated terrain edits, or with 128 of 1,024 rocks losing their terrain coverage. Both arms keep the camera,
-    /// barriers, terrain changes, visible rocks and submission.
+    /// barriers, terrain changes, visible rocks and submission. The reference mesh adds a wall before both arms measure.
     /// Playback omits the physics read, proposal, staging and adoption.</summary>
     private async Task RunLooseBodyGateAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         LooseBodyFleetOwner owner, PlanetWalkState player, CancellationToken token)
@@ -21,7 +21,17 @@ internal sealed partial class VolumeExploration
             ? LooseBodyRecording.Load(path, schedule, fleet.ProjectedContact)
             : new LooseBodyRecording(schedule, fleet.ProjectedContact);
         // Behind the start, two neighbouring regions keep their level of detail when the window moves.
-        if (schedule.Coverage) player = player with { Heading = FlightVector.Scale(player.Heading, -1) };
+        // The reference mesh changes its level of detail there as well.
+        if (schedule.Coverage || schedule.ReferenceMesh) player = player with { Heading = FlightVector.Scale(player.Heading, -1) };
+        LooseBodyReferencePaths? paths = null;
+        if (schedule.ReferenceMesh)
+        {
+            var wall = LooseBodyReferenceMesh.Wall(terrain);
+            var built = await EditAsync(terrain, renderHost.Active, player, wall.Minimum, wall.Maximum, VolumeBrushOperation.Add, wall.Material, token).ConfigureAwait(false);
+            if (built != TerrainPublicationOutcome.Presented) throw new InvalidOperationException($"Gate wall: {built}.");
+            Console.WriteLine($"WP18 GATE MESH {LooseBodyReferenceMesh.Verify(terrain)}");
+            paths = new(wall);
+        }
         var scene = LooseBodyGateScene.ForPlayer(fleet, terrain, player.Position, player.Heading, schedule);
         scene.FindPlaces();
         LooseBodySnapshot[] visible;
@@ -116,13 +126,15 @@ internal sealed partial class VolumeExploration
             if (playback) continue;
             scene.Require(frame);
             var bodies = visible.AsSpan(0, count);
+            if (measured) paths?.Observe(bodies);
             if (!verify) recording.Capture(frame, bodies);
             else if (!recording.Matches(frame, bodies)) throw new InvalidOperationException($"Live rocks differ from the recording at frame {frame}.");
         }
         if (!playback && !verify) recording.Save(path);
         var presented = renderHost.Active.Read().LastPresentedSequence - firstPresented;
         Console.WriteLine(FormattableString.Invariant(
-            $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", _ => "sustained" }} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
+            $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", _ => "sustained" }} terrain={(schedule.ReferenceMesh ? "reference" : "game")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
+        if (!playback && paths is not null) Console.WriteLine($"WP18 GATE PATHS {paths}");
         measurement.Write(Console.Out);
     }
 

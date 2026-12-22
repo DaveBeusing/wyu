@@ -240,16 +240,21 @@ internal sealed partial class VolumeExploration
         return lease.Raycast(start, end, hits);
     }
 
-    private async Task<TerrainPublicationOutcome> EditAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState state,
+    private Task<TerrainPublicationOutcome> EditAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState state,
         LatticeCoordinate center, VolumeBrushOperation operation, ushort material, CancellationToken token,
+        R09EarlyPrebuild? earlyPrebuild = null, OrePreview? approvedOre = null, ulong? expectedRevision = null) =>
+        EditAsync(terrain, renderer, state, new(center.X - 1, center.Y - 1, center.Z - 1), new(center.X + 1, center.Y + 1, center.Z + 1),
+            operation, material, token, earlyPrebuild, approvedOre, expectedRevision);
+
+    private async Task<TerrainPublicationOutcome> EditAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState state,
+        LatticeCoordinate minimum, LatticeCoordinate maximum, VolumeBrushOperation operation, ushort material, CancellationToken token,
         R09EarlyPrebuild? earlyPrebuild = null, OrePreview? approvedOre = null, ulong? expectedRevision = null)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         var begin = await BeginAsync(token).ConfigureAwait(false);
         terrain.BeginTick(begin);
         var edit = new VolumeBrushIntent(begin.Tick, 1, expectedRevision ?? _published.TerrainRevision,
-            new(center.X - 1, center.Y - 1, center.Z - 1), new(center.X + 1, center.Y + 1, center.Z + 1),
-            operation, operation == VolumeBrushOperation.Add ? material : (ushort)0);
+            minimum, maximum, operation, operation == VolumeBrushOperation.Add ? material : (ushort)0);
         var admission = terrain.SealEditTick(begin.Tick, Descriptor, [edit]);
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
         if (approvedOre is { } selected && admission == VolumeAdmission.Accepted)

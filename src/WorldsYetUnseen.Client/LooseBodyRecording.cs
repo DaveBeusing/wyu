@@ -10,7 +10,7 @@ namespace WorldsYetUnseen.Client;
 /// Both arms allocate the same storage before measuring. Frames must be used in order.</summary>
 internal sealed class LooseBodyRecording
 {
-    private const int Version = 3, HeaderBytes = 28, HashBytes = 32;
+    private const int Version = 4, HeaderBytes = 32, HashBytes = 32;
     // One tick steps every active body and can then recheck sleepers in the places of bodies that just fell asleep.
     private const int MaximumChanges = LooseBodyFleet.MaximumActive + LooseBodyFleet.WakeRechecksPerTick;
     private readonly Pose[] _poses;
@@ -110,7 +110,7 @@ internal sealed class LooseBodyRecording
         file.ReadExactly(bytes);
         file.ReadExactly(hash);
         if (!header.SequenceEqual(expected) || !hash.SequenceEqual(Hash(header, rows, bytes)))
-            throw new InvalidDataException("The loose-body recording is damaged or belongs to another scenario or contact path.");
+            throw new InvalidDataException("The loose-body recording is damaged or belongs to another scenario, terrain or contact path.");
         return recording;
     }
 
@@ -154,6 +154,7 @@ internal sealed class LooseBodyRecording
         MemoryMarshal.Write(header[16..], projectedContact ? 1 : 0);
         MemoryMarshal.Write(header[20..], Unsafe.SizeOf<Pose>());
         MemoryMarshal.Write(header[24..], (int)schedule.Scenario);
+        MemoryMarshal.Write(header[28..], schedule.ReferenceMesh ? 1 : 0);
     }
     private static byte[] Hash(ReadOnlySpan<byte> header, ReadOnlySpan<byte> rows, ReadOnlySpan<byte> poses)
     {
