@@ -90,8 +90,28 @@ A result is `PASSED` or `FAILED` only for five pairs of 10,000 ticks on hardware
 pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 debug layer is
 off on this route. `Measure-LooseRocks.ps1` keeps it on in both of its arms.
 
-The route covers sustained load on the game terrain. Edit wakes, coverage loss, the reference
+The default scenario covers sustained load on the game terrain. Coverage loss, the reference
 collision mesh, the memory peak and protected movement and edit work need their own evidence.
+
+### Edit wakes
+
+`-Scenario wake` measures how terrain edits wake sleeping rocks. Pairs, ticks, recording and
+limits stay the same. Expect about 45 minutes per contact path. This scenario is NOT RUN on the
+reference machine.
+
+- **Rocks:** 1,024 rocks sleep. 128 of them lie in one 64 m collision mesh region, the other
+  896 at least 4 m outside it. No rock is active before an edit, because woken rocks need the
+  128 active places.
+- **Edits:** every 40 ticks both arms publish the same real edit of 3 x 3 x 3 cells in that
+  region, alternating removal and refill away from the rocks. The edit runs between two ticks
+  and is not part of a sample.
+- **Required wakes:** the four ticks after each edit must recheck exactly 32 rocks each. All
+  128 must sleep again before the next edit, and the 896 others must keep their exact pose.
+  Any other result stops the run.
+- **Reset:** each wake lets rocks creep slightly downhill. After seven edits, one unmeasured
+  cycle puts them back on their proven places.
+- **Wake time:** the physics time of the four ticks after an edit, reported separately so that
+  quiet ticks cannot hide it. Its limit is p99 2 ms.
 
 ### Reference result, 2026-12-22
 

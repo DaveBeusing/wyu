@@ -6,20 +6,21 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    /// <summary>WP18 integrated-frame comparison with 128 active and 1,024 sleeping rocks. Both arms keep the camera,
-    /// barriers, visible rocks and submission. Playback omits the physics read, proposal, staging and adoption.</summary>
+    /// <summary>WP18 integrated-frame comparison with 128 active and 1,024 sleeping rocks, or with 128 of 1,024 sleeping
+    /// rocks woken by repeated terrain edits. Both arms keep the camera, barriers, edits, visible rocks and submission.
+    /// Playback omits the physics read, proposal, staging and adoption.</summary>
     private async Task RunLooseBodyGateAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         LooseBodyFleetOwner owner, PlanetWalkState player, CancellationToken token)
     {
-        var (playback, path, ticks) = LooseBodyGate.Read();
+        var (playback, path, schedule) = LooseBodyGate.Read();
         var fleet = owner.Fleet;
-        var schedule = new LooseBodyGateSchedule(ticks);
         // The first live run writes the recording. Every later live run must reproduce it exactly.
         bool verify = !playback && File.Exists(path);
         var recording = playback || verify
-            ? LooseBodyRecording.Load(path, ticks, fleet.ProjectedContact)
-            : new LooseBodyRecording(ticks, fleet.ProjectedContact);
-        var scene = LooseBodyGateScene.ForPlayer(fleet, terrain, player.Position, player.Heading);
+            ? LooseBodyRecording.Load(path, schedule, fleet.ProjectedContact)
+            : new LooseBodyRecording(schedule, fleet.ProjectedContact);
+        var scene = LooseBodyGateScene.ForPlayer(fleet, terrain, player.Position, player.Heading, schedule);
+        scene.FindPlaces();
         LooseBodySnapshot[] visible;
         if (playback)
         {
@@ -36,17 +37,17 @@ internal sealed partial class VolumeExploration
                 Props?.Pump(); Drain(terrain);
                 return committed;
             }).ConfigureAwait(false);
-            var sleepers = visible.AsSpan(0, LooseBodyFleet.MaximumSleeping);
+            var sleepers = visible.AsSpan(0, schedule.StillBodies);
             if (!verify) recording.CaptureSleepers(sleepers);
             else if (!recording.MatchesSleepers(sleepers)) throw new InvalidOperationException("Sleeping rocks differ from the recording.");
         }
 
-        var measurement = new LooseBodyGateMeasurement(ticks);
+        var measurement = new LooseBodyGateMeasurement(schedule.Ticks);
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
         // Show every rock before the warm-up, so its first upload is not part of either arm.
         while (RequireHealthyRenderer(renderHost.Active.Read()).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
             !ConstructionRenderer!.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction,
-                looseBodies: visible.AsSpan(0, LooseBodyFleet.MaximumSleeping), looseSequence: ulong.MaxValue))
+                looseBodies: visible.AsSpan(0, schedule.StillBodies), looseSequence: ulong.MaxValue))
         {
             Props?.Pump(); Drain(terrain);
             await cadence.WaitForNextTickAsync(token).ConfigureAwait(false);
@@ -57,8 +58,17 @@ internal sealed partial class VolumeExploration
         int skippedUpdates = 0;
         for (int frame = 0; frame < recording.Frames; frame++)
         {
+            if (schedule.EditsTerrain(frame))
+            {
+                // Both arms edit between two ticks, so neither the build nor the publication is part of a sample.
+                var (center, operation, material) = scene.Edit(frame);
+                var edited = await EditAsync(terrain, renderHost.Active, player, center, operation, material, token).ConfigureAwait(false);
+                if (edited != TerrainPublicationOutcome.Presented) throw new InvalidOperationException($"Gate edit at frame {frame}: {edited}.");
+                Props?.Pump(); Drain(terrain);
+                measurement.ResumeInterval();
+            }
             await cadence.WaitForNextTickAsync(token).ConfigureAwait(false);
-            bool measured = LooseBodyGateSchedule.Measured(frame);
+            bool measured = schedule.Measured(frame);
             if (!playback) scene.Queue(frame);
             measurement.BeginFrame();
             _ = window.Capture();
@@ -71,7 +81,7 @@ internal sealed partial class VolumeExploration
             if (playback)
             {
                 await CommitLooseBodyBarrierAsync(terrain, token).ConfigureAwait(false);
-                count = recording.ShowActive(frame, visible);
+                count = recording.ShowMoving(frame, visible);
             }
             else
             {
@@ -94,14 +104,18 @@ internal sealed partial class VolumeExploration
                 measurement.Record(work, fleet.Statistics, committed);
             }
             if (playback) continue;
+            if (!schedule.Accepts(frame, fleet.Statistics))
+                throw new InvalidOperationException($"Gate population at frame {frame}: {fleet.Statistics}");
             var bodies = visible.AsSpan(0, count);
-            if (!verify) recording.CaptureActive(frame, bodies);
-            else if (!recording.MatchesActive(frame, bodies)) throw new InvalidOperationException($"Live rocks differ from the recording at frame {frame}.");
+            if (schedule.Wake && !recording.MatchesSleepers(bodies[..schedule.StillBodies]))
+                throw new InvalidOperationException($"An edit changed a distant sleeping rock at frame {frame}.");
+            if (!verify) recording.CaptureMoving(frame, bodies);
+            else if (!recording.MatchesMoving(frame, bodies)) throw new InvalidOperationException($"Live rocks differ from the recording at frame {frame}.");
         }
         if (!playback && !verify) recording.Save(path);
         var presented = renderHost.Active.Read().LastPresentedSequence - firstPresented;
         Console.WriteLine(FormattableString.Invariant(
-            $"WP18 GATE ROUTE arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
+            $"WP18 GATE ROUTE scenario={(schedule.Wake ? "wake" : "sustained")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
         measurement.Write(Console.Out);
     }
 
