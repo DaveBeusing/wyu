@@ -331,8 +331,9 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
         if (schedule.ReferenceMesh) regions = LooseBodyReferenceMesh.OrderRegions(regions, region => region.Key, schedule.Coverage ? Region(_foot, minimum) : null);
         if (regions.Length < 2) throw new InvalidOperationException("The gate terrain needs level places in two mesh regions.");
         var affected = regions[1].Key;
-        // The reference mesh has fewer level places. Only the flattest ones let rocks sleep again in every cycle.
-        _wakeable.AddRange(regions[1].Take(schedule.ReferenceMesh ? LooseBodyFleet.MaximumActive / 8 : LooseBodyFleet.MaximumActive));
+        // The reference mesh has fewer level places, and every wake lets a rock creep on. From the four flattest ones no rock
+        // reaches steeper ground within the longest run.
+        _wakeable.AddRange(regions[1].Take(schedule.ReferenceMesh ? LooseBodyFleet.MaximumActive / 32 : LooseBodyFleet.MaximumActive));
         _level.RemoveAll(place => Distance(place, affected, minimum) < RegionGap);
         if (schedule.Coverage) ChooseAwayWindow(regions[0].Key, affected, minimum);
         if (_level.Count == 0) throw new InvalidOperationException("The gate terrain has no level place away from the affected region.");
