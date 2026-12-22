@@ -6,8 +6,9 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    /// <summary>WP18 integrated-frame comparison with 128 active and 1,024 sleeping rocks, or with 128 of 1,024 sleeping
-    /// rocks woken by repeated terrain edits. Both arms keep the camera, barriers, edits, visible rocks and submission.
+    /// <summary>WP18 integrated-frame comparison with 128 active and 1,024 sleeping rocks, with 128 of 1,024 sleeping rocks
+    /// woken by repeated terrain edits, or with 128 of 1,024 rocks losing their terrain coverage. Both arms keep the camera,
+    /// barriers, terrain changes, visible rocks and submission.
     /// Playback omits the physics read, proposal, staging and adoption.</summary>
     private async Task RunLooseBodyGateAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         LooseBodyFleetOwner owner, PlanetWalkState player, CancellationToken token)
@@ -19,13 +20,15 @@ internal sealed partial class VolumeExploration
         var recording = playback || verify
             ? LooseBodyRecording.Load(path, schedule, fleet.ProjectedContact)
             : new LooseBodyRecording(schedule, fleet.ProjectedContact);
+        // Behind the start, two neighbouring regions keep their level of detail when the window moves.
+        if (schedule.Coverage) player = player with { Heading = FlightVector.Scale(player.Heading, -1) };
         var scene = LooseBodyGateScene.ForPlayer(fleet, terrain, player.Position, player.Heading, schedule);
         scene.FindPlaces();
         LooseBodySnapshot[] visible;
         if (playback)
         {
             visible = new LooseBodySnapshot[LooseBodyFleet.Capacity];
-            recording.ShowSleepers(visible);
+            recording.ShowSettled(visible);
         }
         else
         {
@@ -37,9 +40,9 @@ internal sealed partial class VolumeExploration
                 Props?.Pump(); Drain(terrain);
                 return committed;
             }).ConfigureAwait(false);
-            var sleepers = visible.AsSpan(0, schedule.StillBodies);
-            if (!verify) recording.CaptureSleepers(sleepers);
-            else if (!recording.MatchesSleepers(sleepers)) throw new InvalidOperationException("Sleeping rocks differ from the recording.");
+            var sleepers = visible.AsSpan(0, scene.Count);
+            if (!verify) recording.CaptureSettled(sleepers);
+            else if (!recording.MatchesSettled(sleepers)) throw new InvalidOperationException("Sleeping rocks differ from the recording.");
         }
 
         var measurement = new LooseBodyGateMeasurement(schedule.Ticks);
@@ -47,7 +50,7 @@ internal sealed partial class VolumeExploration
         // Show every rock before the warm-up, so its first upload is not part of either arm.
         while (RequireHealthyRenderer(renderHost.Active.Read()).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
             !ConstructionRenderer!.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction,
-                looseBodies: visible.AsSpan(0, schedule.StillBodies), looseSequence: ulong.MaxValue))
+                looseBodies: visible.AsSpan(0, LooseBodyFleet.MaximumSleeping), looseSequence: ulong.MaxValue))
         {
             Props?.Pump(); Drain(terrain);
             await cadence.WaitForNextTickAsync(token).ConfigureAwait(false);
@@ -58,12 +61,19 @@ internal sealed partial class VolumeExploration
         int skippedUpdates = 0;
         for (int frame = 0; frame < recording.Frames; frame++)
         {
-            if (schedule.EditsTerrain(frame))
+            if (schedule.EditsTerrain(frame) || schedule.MovesWindow(frame))
             {
-                // Both arms edit between two ticks, so neither the build nor the publication is part of a sample.
-                var (center, operation, material) = scene.Edit(frame);
-                var edited = await EditAsync(terrain, renderHost.Active, player, center, operation, material, token).ConfigureAwait(false);
-                if (edited != TerrainPublicationOutcome.Presented) throw new InvalidOperationException($"Gate edit at frame {frame}: {edited}.");
+                // Both arms change the terrain between two ticks, so neither the build nor the publication is part of a sample.
+                TerrainPublicationOutcome changed;
+                if (schedule.EditsTerrain(frame))
+                {
+                    var (center, operation, material) = scene.Edit(frame);
+                    changed = await EditAsync(terrain, renderHost.Active, player, center, operation, material, token).ConfigureAwait(false);
+                }
+                else
+                    changed = await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, terrain.View.Frame, token,
+                        coverageCenter: schedule.WindowAway(frame) ? scene.AwayCenter : null).ConfigureAwait(false);
+                if (changed != TerrainPublicationOutcome.Presented) throw new InvalidOperationException($"Gate terrain change at frame {frame}: {changed}.");
                 Props?.Pump(); Drain(terrain);
                 measurement.ResumeInterval();
             }
@@ -81,7 +91,7 @@ internal sealed partial class VolumeExploration
             if (playback)
             {
                 await CommitLooseBodyBarrierAsync(terrain, token).ConfigureAwait(false);
-                count = recording.ShowMoving(frame, visible);
+                count = recording.Show(frame, visible);
             }
             else
             {
@@ -104,18 +114,15 @@ internal sealed partial class VolumeExploration
                 measurement.Record(work, fleet.Statistics, committed);
             }
             if (playback) continue;
-            if (!schedule.Accepts(frame, fleet.Statistics))
-                throw new InvalidOperationException($"Gate population at frame {frame}: {fleet.Statistics}");
+            scene.Require(frame);
             var bodies = visible.AsSpan(0, count);
-            if (schedule.Wake && !recording.MatchesSleepers(bodies[..schedule.StillBodies]))
-                throw new InvalidOperationException($"An edit changed a distant sleeping rock at frame {frame}.");
-            if (!verify) recording.CaptureMoving(frame, bodies);
-            else if (!recording.MatchesMoving(frame, bodies)) throw new InvalidOperationException($"Live rocks differ from the recording at frame {frame}.");
+            if (!verify) recording.Capture(frame, bodies);
+            else if (!recording.Matches(frame, bodies)) throw new InvalidOperationException($"Live rocks differ from the recording at frame {frame}.");
         }
         if (!playback && !verify) recording.Save(path);
         var presented = renderHost.Active.Read().LastPresentedSequence - firstPresented;
         Console.WriteLine(FormattableString.Invariant(
-            $"WP18 GATE ROUTE scenario={(schedule.Wake ? "wake" : "sustained")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
+            $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", _ => "sustained" }} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
         measurement.Write(Console.Out);
     }
 

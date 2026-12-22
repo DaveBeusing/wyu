@@ -90,8 +90,8 @@ A result is `PASSED` or `FAILED` only for five pairs of 10,000 ticks on hardware
 pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 debug layer is
 off on this route. `Measure-LooseRocks.ps1` keeps it on in both of its arms.
 
-The default scenario covers sustained load on the game terrain. Coverage loss, the reference
-collision mesh, the memory peak and protected movement and edit work need their own evidence.
+The default scenario covers sustained load on the game terrain. The reference collision mesh, the
+memory peak and protected movement and edit work need their own evidence.
 
 ### Edit wakes
 
@@ -111,6 +111,32 @@ limits stay the same. Expect about 40 minutes per contact path.
   cycle puts them back on their proven places.
 - **Wake time:** the physics time of the four ticks after an edit, reported separately so that
   quiet ticks cannot hide it. Its limit is p99 2 ms.
+
+### Coverage loss
+
+`-Scenario coverage` measures rocks that lose the terrain below them because the streaming window
+moves away. Pairs, ticks, recording and limits stay the same. Expect about 40 minutes per contact
+path. This scenario is NOT RUN on the reference machine.
+
+- **Rocks:** 1,024 rocks. 896 lie in a mesh region that stays covered. 64 sleeping and 64 falling
+  rocks lie in the neighbouring region that loses its coverage.
+- **Terrain:** every 900 frames both arms move the window by one 64 m region while the 64 rocks
+  still fall, and move it back 528 frames later. The player stays on covered ground. Loading runs
+  between two ticks and is not part of a sample.
+- **Required holds:** all 128 uncovered rocks must keep their exact position, velocity and sleep
+  counter and report missing coverage. Every covered rock must be rechecked in the meantime. After
+  the window returns, the held rocks continue, and all rocks must sleep again before the next
+  period. Any other result stops the run.
+- **Wakes:** each move changes the content of every mesh region, so all sleeping rocks wake, not
+  only the uncovered ones. They are rechecked as active places become free.
+- **Times:** ticks without coverage and ticks after the return are reported separately. Physics
+  without coverage has the limits p95 1 ms and p99 2 ms, and after the return p99 2 ms.
+
+**Known limitation:** the rocks lie in regions that keep their level of detail. Where a move changes
+the level of detail, the ground can shift by a few millimetres. A resting rock that is then slightly
+inside the ground reports an initial overlap and stays held until the terrain changes again. If it
+was active, it keeps one of the 128 active places. A portable probe held several hundred of 896
+rocks this way. This scenario does not cover that case.
 
 ### Reference result for edit wakes, 2026-12-22
 

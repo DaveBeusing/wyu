@@ -13,7 +13,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         new Guid("10213243-5465-7687-98a9-bacbdcedfe0f"), 42, 1, 1, 1, new string('a', 64), 128);
     private readonly Clock clock = new();
     private readonly RuntimeSafetyAuthority runtime;
-    private readonly VolumeStreamingSelection selection;
+    private VolumeStreamingSelection selection;
     private readonly VolumeResources unit;
     private LooseBodyFleetOwner solver = null!;
     private VolumeFrameRegistration? frame;
@@ -131,6 +131,13 @@ internal sealed class LooseBodyProofHost : IDisposable
         frame = Terrain.TryRegisterFrame(generation, Terrain.View, ++frameSequence) ?? throw new InvalidOperationException("Terrain frame");
         Check(Terrain.AcknowledgeFrame(frame), "Frame acknowledgement");
         Drain(); Begin();
+    }
+
+    /// <summary>Publishes unchanged terrain in another streaming window, as movement does.</summary>
+    internal void MoveWindow(PlanetVector center)
+    {
+        selection = VolumeStreamingSelection.Select(selection.Descriptor, center, new(1, 0, 0), width: 4);
+        ReplaceTerrain(source.Top, preserveRevision: true);
     }
 
     /// <summary>Publishes one real terrain edit between two physics ticks, as the game does.</summary>

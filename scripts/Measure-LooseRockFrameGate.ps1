@@ -1,11 +1,12 @@
 # WP18 integrated-frame comparison of live physics against recorded playback.
 # sustained: 128 active and 1,024 sleeping rocks. wake: repeated terrain edits wake 128 of 1,024 sleeping rocks.
+# coverage: the terrain window leaves 64 sleeping and 64 falling rocks and returns; 896 covered rocks are rechecked.
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$Assembly = (Join-Path $PSScriptRoot '../artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'),
     [ValidateRange(1, 20)][int]$Pairs = 5,
     [ValidateRange(1, 10000)][int]$Ticks = 10000,
-    [ValidateSet('sustained', 'wake')][string]$Scenario = 'sustained',
+    [ValidateSet('sustained', 'wake', 'coverage')][string]$Scenario = 'sustained',
     [ValidateSet('projected', 'default')][string]$Contact = 'projected',
     [ValidateSet('hardware', 'warp')][string]$Adapter = 'hardware',
     [string]$MachineLabel = 'local-workstation'
@@ -19,8 +20,11 @@ $recording = Join-Path $root 'recording.bin'
 $culture = [Globalization.CultureInfo]::InvariantCulture
 $projected = if ($Contact -eq 'projected') { '1' } else { '0' }
 $wake = $Scenario -eq 'wake'
+$coverage = $Scenario -eq 'coverage'
 # Every measured wake cycle has 40 ticks. Its first four ticks recheck 32 rocks each.
 $cycleTicks = 40; $wakeTicks = 4; $rechecks = 32
+# Every coverage period has 900 frames; the first two replace the falling rocks and are not measured.
+$periodFrames = 900; $gapFrames = 2; $lostFrame = 12; $restoredFrame = 540; $falling = 64; $uncovered = 128
 # Inherited client settings such as terrain filtering would change the measured workload.
 $names = @('WYU_WP18_GATE', 'WYU_WP18_GATE_RECORDING', 'WYU_WP18_GATE_TICKS', 'WYU_WP18_GATE_SCENARIO', 'WYU_WP18_PROJECTED_CONTACT') + @(Get-ChildItem Env: | Where-Object Name -Like 'WYU_*' | ForEach-Object Name) | Select-Object -Unique
 $prior = @{}
@@ -49,6 +53,7 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
     $physics = [Collections.Generic.List[double]]::new($Ticks); $work = [Collections.Generic.List[double]]::new($Ticks)
     $interval = [Collections.Generic.List[double]]::new($Ticks)
     $wakePhysics = [Collections.Generic.List[double]]::new(); $wakeWork = [Collections.Generic.List[double]]::new()
+    $lossPhysics = [Collections.Generic.List[double]]::new(); $lossWork = [Collections.Generic.List[double]]::new()
     $held = 0L; $allocated = 0L; $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null
     $active = if ($Arm -eq 'live') { 128 } else { 0 }; $sleeping = if ($Arm -eq 'live') { 1024 } else { 0 }
     foreach ($line in [IO.File]::ReadLines($log)) {
@@ -58,7 +63,19 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
             $phase = $work.Count % $cycleTicks
             $physics.Add([double]::Parse($f[4], $culture)); $work.Add([double]::Parse($f[5], $culture)); $interval.Add([double]::Parse($f[6], $culture))
             $allocated += [long]$f[7]; $sweeps += [long]$f[10]; $held += [long]$f[11]
-            if (-not $wake) { if ([int]$f[8] -ne $active -or [int]$f[9] -ne $sleeping) { $wrongPopulation++ } }
+            if ($coverage) {
+                $frame = $work.Count - 1; $frame = $frame % ($periodFrames - $gapFrames) + $gapFrames
+                $away = $frame -ge $lostFrame -and $frame -lt $restoredFrame
+                if ($away) { $lossPhysics.Add($physics[-1]); $lossWork.Add($work[-1]) }
+                elseif ($frame -ge $restoredFrame) { $wakePhysics.Add($physics[-1]); $wakeWork.Add($work[-1]) }
+                # Playback has no physics. Live must hold every uncovered rock, and only those, until the terrain returns.
+                $heldNow = [int]$f[11]; $debt = [int]$f[14]
+                if ([int]$f[8] + [int]$f[9] -ne $sleeping) { $wrongPopulation++ }
+                elseif ($Arm -eq 'live' -and ($away ? $heldNow -lt $falling -or $heldNow -gt $uncovered -or $debt -lt $uncovered - $falling : $heldNow -ne 0)) { $wrongPopulation++ }
+                elseif ($Arm -eq 'live' -and $frame -eq $restoredFrame - 1 -and ($heldNow -ne $uncovered -or $debt -ne $uncovered - $falling)) { $wrongPopulation++ }
+                elseif ($Arm -eq 'live' -and $frame -eq $periodFrames - 1 -and ($debt -ne 0 -or [int]$f[8] -ne 0)) { $wrongPopulation++ }
+            }
+            elseif (-not $wake) { if ([int]$f[8] -ne $active -or [int]$f[9] -ne $sleeping) { $wrongPopulation++ } }
             else {
                 $waking = $phase -lt $wakeTicks
                 if ($waking) { $wakePhysics.Add($physics[-1]); $wakeWork.Add($work[-1]) }
@@ -87,7 +104,8 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
         physicsUs = Get-Percentiles $physics.ToArray(); hostWorkUs = Get-Percentiles $work.ToArray(); frameIntervalUs = Get-Percentiles $interval.ToArray()
         sweeps = $sweeps; heldBodyTicks = $held; physicsAllocatedBytes = $allocated; presentedFrames = $presented; collections = $gc
     }
-    if ($wake) { $result.wakeTicks = $wakePhysics.Count; $result.wakePhysicsUs = Get-Percentiles $wakePhysics.ToArray(); $result.wakeHostWorkUs = Get-Percentiles $wakeWork.ToArray() }
+    if ($wakePhysics.Count) { $result.wakeTicks = $wakePhysics.Count; $result.wakePhysicsUs = Get-Percentiles $wakePhysics.ToArray(); $result.wakeHostWorkUs = Get-Percentiles $wakeWork.ToArray() }
+    if ($lossPhysics.Count) { $result.lossTicks = $lossPhysics.Count; $result.lossPhysicsUs = Get-Percentiles $lossPhysics.ToArray(); $result.lossHostWorkUs = Get-Percentiles $lossWork.ToArray() }
     [pscustomobject]$result
 }
 function Get-Change([double]$Live, [double]$Playback) { 100 * ($Live / $Playback - 1) }
@@ -119,11 +137,18 @@ $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
     }
     $row.physicsWithin = $row.physicsP95Us -le 1000 -and $row.physicsP99Us -le 2000
     $row.hostWorkWithin = $row.hostWorkP95AddedUs -le 1000 -and $row.hostWorkP99AddedUs -le 2000
-    if ($wake) {
+    # Short coverage runs can end before the terrain returns; only complete runs get a verdict.
+    if ($live.PSObject.Properties['wakeTicks']) {
         $row.wakePhysicsP95Us = $live.wakePhysicsUs.p95; $row.wakePhysicsP99Us = $live.wakePhysicsUs.p99
         $row.wakeHostWorkP95AddedUs = $live.wakeHostWorkUs.p95 - $playback.wakeHostWorkUs.p95
         $row.wakeHostWorkP99AddedUs = $live.wakeHostWorkUs.p99 - $playback.wakeHostWorkUs.p99
         $row.wakeWithin = $row.wakePhysicsP99Us -le 2000
+    }
+    if ($live.PSObject.Properties['lossTicks']) {
+        $row.lossPhysicsP95Us = $live.lossPhysicsUs.p95; $row.lossPhysicsP99Us = $live.lossPhysicsUs.p99
+        $row.lossHostWorkP95AddedUs = $live.lossHostWorkUs.p95 - $playback.lossHostWorkUs.p95
+        $row.lossHostWorkP99AddedUs = $live.lossHostWorkUs.p99 - $playback.lossHostWorkUs.p99
+        $row.lossWithin = $row.lossPhysicsP95Us -le 1000 -and $row.lossPhysicsP99Us -le 2000
     }
     [pscustomobject]$row
 })
@@ -131,19 +156,22 @@ $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
 $complete = $Pairs -ge 5 -and $Ticks -ge 10000 -and $Adapter -eq 'hardware'
 $verdict = { param($Name) if (-not $complete) { 'NOT RUN' } elseif (@($comparison | Where-Object { -not $_.$Name }).Count) { 'FAILED' } else { 'PASSED' } }
 $summary = [ordered]@{
-    schema = 'wyu.wp18-frame-gate.v3'; scenario = $Scenario; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
-    pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = if ($wake) { 0 } else { 128 }; sleepingRocks = 1024; wokenRocksPerEdit = if ($wake) { 128 } else { 0 }
+    schema = 'wyu.wp18-frame-gate.v4'; scenario = $Scenario; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
+    pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = if ($wake) { 0 } elseif ($coverage) { $falling } else { 128 }; sleepingRocks = if ($coverage) { 1024 - $falling } else { 1024 }; uncoveredRocks = if ($coverage) { $uncovered } else { 0 }; wokenRocksPerEdit = if ($wake) { 128 } else { 0 }
     clientSha256 = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
     recordingSha256 = (Get-FileHash -LiteralPath $recording -Algorithm SHA256).Hash
     physicsStep = & $verdict 'physicsWithin'; integratedCpuFrame = & $verdict 'hostWorkWithin'
-    wakeProcessing = if ($wake) { & $verdict 'wakeWithin' } else { 'NOT RUN' }
-    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) at most 1 ms above playback at p95 and 2 ms at p99, in every pair. Physics in the four ticks after an edit p99 <= 2 ms. The frame interval is informational.'
+    wakeProcessing = if ($wake -or $coverage) { & $verdict 'wakeWithin' } else { 'NOT RUN' }
+    unavailableCoverage = if ($coverage) { & $verdict 'lossWithin' } else { 'NOT RUN' }
+    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) at most 1 ms above playback at p95 and 2 ms at p99, in every pair. Physics in the four ticks after an edit, or in all ticks after coverage returns, p99 <= 2 ms. Physics without coverage p95 <= 1 ms and p99 <= 2 ms. The frame interval is informational.'
     scope = if ($wake) { 'Repeated terrain edits on the game terrain only. No sustained load, coverage loss, reference collision mesh, memory peak or protected work.' }
+        elseif ($coverage) { 'Lost and restored coverage on the game terrain only, in regions whose level of detail stays the same. No sustained load, edit wakes, reference collision mesh, memory peak or protected work.' }
         else { 'Sustained load on the game terrain only. No edit wakes, coverage loss, reference collision mesh, memory peak or protected work.' }
     comparison = $comparison; runs = $runs
 }
 $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json') -Encoding utf8NoBOM
 $comparison | Format-Table pair, physicsP95Us, physicsP99Us, hostWorkP95AddedUs, hostWorkP99AddedUs, intervalP95Percent, intervalP99Percent
-if ($wake) { $comparison | Format-Table pair, wakePhysicsP95Us, wakePhysicsP99Us, wakeHostWorkP95AddedUs, wakeHostWorkP99AddedUs }
-Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame). Wake processing: $($summary.wakeProcessing)."
+if ($coverage) { $comparison | Format-Table pair, lossPhysicsP95Us, lossPhysicsP99Us, lossHostWorkP95AddedUs, lossHostWorkP99AddedUs }
+if ($wake -or $coverage) { $comparison | Format-Table pair, wakePhysicsP95Us, wakePhysicsP99Us, wakeHostWorkP95AddedUs, wakeHostWorkP99AddedUs }
+Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame). Wake processing: $($summary.wakeProcessing). Unavailable coverage: $($summary.unavailableCoverage)."
 Write-Host "Evidence: $root"
