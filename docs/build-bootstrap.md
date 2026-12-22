@@ -2,31 +2,41 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.50916172956.1`, with package-content lockfile hashes.
+at `0.1.0-dev.51050722650.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[50916172956, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/50916172956/attempts/1),
-source `65e0dac642c77fc38db126d48ce93a9266680002` (Groundwork #415 and #416).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.50916172956.1-immutable-complete)
+[51050722650, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51050722650/attempts/1),
+source `3a59e424bbdb48395ad2683ad71bbc6afb1ae339` (Groundwork #417).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51050722650.1-immutable-complete)
 retains fifteen assets with verified published digests.
-Original manifest SHA-256: `B469EEE20705954B51E60EA371F552B474E99FF5F2A4146BDC1AF874834DA9C7`;
-archive record `CD7425BBADC06162853ACAC99DC00A7128E44CD0AC7D0EC4D1A83C603AAD4BCB`;
-original artifact ZIP `EED97670AE2275CED65CF0CD1A8AD98AC359FF4D2F2C0DD252CF10E06FF52A33`.
+Original manifest SHA-256: `FBB7A3A50C068AAE0A4F71CAE232B7DDDD9D12005775932A7D55F4B6317885D0`;
+archive record `04851877F76B9B123EC7EEE3BB03C8D688C0A95ADDB0FFF2A0DD151F0C1774E0`;
+original artifact ZIP `B36F1C425E447DE95DFFA65496C007B47EC8DB2A5351D0722CF7A9BB00832ADF`.
 The LICENSE digest remains unchanged.
 
-This cut adds two engine changes. Filtered terrain textures are an unqualified opt-in;
-WYU selects them only with
-[`WYU_TERRAIN_FILTERING=1`](orbit-demo/README.md#filtered-terrain-textures), and default
-terrain sampling is unchanged. The audio output thread requests Windows Pro Audio
-scheduling while a device session is open and records callback timing. This applies by
-default and falls back to ordinary priority. Headset disconnect, sleep/resume, WYU tick
-time and WYU terrain timing are NOT RUN with this package.
+This cut makes the contact queries of loose bodies faster with bit-identical motion. WYU
+uses them for the [loose-rock preview](loose-rock-preview.md). The integrated WP18 frame
+gate is NOT RUN with this package.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
 Affected builds, proofs and required consumer CI bind this new package cohort;
 packaging transfers no visual, manual, installed or performance qualification.
+
+The preceding terrain-filtering pin used regular producer `50916172956.1`, source
+`65e0dac642c77fc38db126d48ce93a9266680002` (Groundwork #415 and #416), with immutable tag
+`archive-groundwork-0.1.0-dev.50916172956.1-immutable-complete`.
+Its original manifest was `B469EEE20705954B51E60EA371F552B474E99FF5F2A4146BDC1AF874834DA9C7`,
+archive record `CD7425BBADC06162853ACAC99DC00A7128E44CD0AC7D0EC4D1A83C603AAD4BCB`,
+and original ZIP `EED97670AE2275CED65CF0CD1A8AD98AC359FF4D2F2C0DD252CF10E06FF52A33`.
+That cut added two engine changes, which remain in the current one. Filtered terrain
+textures are an unqualified opt-in; WYU selects them only with
+[`WYU_TERRAIN_FILTERING=1`](orbit-demo/README.md#filtered-terrain-textures), and default
+terrain sampling is unchanged. The audio output thread requests Windows Pro Audio
+scheduling while a device session is open and records callback timing. This applies by
+default and falls back to ordinary priority. Headset disconnect, sleep/resume, WYU tick
+time and WYU terrain timing are NOT RUN.
 
 The preceding projected-contact pin used regular producer `50898664947.1`, source
 `2e5fde952190bd066d535f08ff1fa063aa7d2e56` (Groundwork #414), with immutable tag
