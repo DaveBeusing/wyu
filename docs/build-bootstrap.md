@@ -16,8 +16,9 @@ original artifact ZIP `B36F1C425E447DE95DFFA65496C007B47EC8DB2A5351D0722CF7A9BB0
 The LICENSE digest remains unchanged.
 
 This cut makes the contact queries of loose bodies faster with bit-identical motion. WYU
-uses them for the [loose-rock preview](loose-rock-preview.md). The integrated WP18 frame
-gate is NOT RUN with this package.
+uses them for the [loose-rock preview](loose-rock-preview.md). The WP18 frame gate
+[passed with this package](loose-rock-preview.md#reference-result-with-faster-contact-queries-2026-12-22)
+under sustained load on the reference machine.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
