@@ -2,28 +2,39 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.51050722650.1`, with package-content lockfile hashes.
+at `0.1.0-dev.51133305401.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[51050722650, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51050722650/attempts/1),
-source `3a59e424bbdb48395ad2683ad71bbc6afb1ae339` (Groundwork #417).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51050722650.1-immutable-complete)
+[51133305401, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51133305401/attempts/1),
+source `8859befd7d921bea2927c85437933a57701962bf` (Groundwork #418 and #419).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51133305401.1-immutable-complete)
 retains fifteen assets with verified published digests.
-Original manifest SHA-256: `FBB7A3A50C068AAE0A4F71CAE232B7DDDD9D12005775932A7D55F4B6317885D0`;
-archive record `04851877F76B9B123EC7EEE3BB03C8D688C0A95ADDB0FFF2A0DD151F0C1774E0`;
-original artifact ZIP `B36F1C425E447DE95DFFA65496C007B47EC8DB2A5351D0722CF7A9BB00832ADF`.
+Original manifest SHA-256: `05A52CDD6A3376D001B485F71CFDBEECDDD33500CD2BC41B9D9BDA983D02ADD7`;
+archive record `3C82978EB416215B7BECA8D16A4D7E53BFBF8D56C01A0F0113A55B1DE697DF40`;
+original artifact ZIP `B5E545AE7F1690D6B6E178DC677B7C9AB610F598567BC6240F27F827269DFE08`.
 The LICENSE digest remains unchanged.
 
-This cut makes the contact queries of loose bodies faster with bit-identical motion. WYU
-uses them for the [loose-rock preview](loose-rock-preview.md). The WP18 frame gate
-[passed with this package](loose-rock-preview.md#reference-result-with-faster-contact-queries-2026-12-22)
-under sustained load on the reference machine.
+This cut sets a loose body down again when new terrain rises slightly into it, for example
+after a change of the level of detail. Before, the body stayed stuck. Motion without such an
+overlap is unchanged. WYU uses it for the [loose-rock preview](loose-rock-preview.md). Reference
+measurements of the WP18 frame gate are NOT RUN with this package.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
 Affected builds, proofs and required consumer CI bind this new package cohort;
 packaging transfers no visual, manual, installed or performance qualification.
+
+The preceding contact-query pin used regular producer `51050722650.1`, source
+`3a59e424bbdb48395ad2683ad71bbc6afb1ae339` (Groundwork #417), with immutable tag
+`archive-groundwork-0.1.0-dev.51050722650.1-immutable-complete`.
+Its original manifest was `FBB7A3A50C068AAE0A4F71CAE232B7DDDD9D12005775932A7D55F4B6317885D0`,
+archive record `04851877F76B9B123EC7EEE3BB03C8D688C0A95ADDB0FFF2A0DD151F0C1774E0`,
+and original ZIP `B36F1C425E447DE95DFFA65496C007B47EC8DB2A5351D0722CF7A9BB00832ADF`.
+That cut made the contact queries of loose bodies faster with bit-identical motion. The WP18
+frame gate [passed with it](loose-rock-preview.md#reference-result-with-faster-contact-queries-2026-12-22)
+under sustained load and for [edit wakes](loose-rock-preview.md#reference-result-for-edit-wakes-2026-12-22)
+on the reference machine.
 
 The preceding terrain-filtering pin used regular producer `50916172956.1`, source
 `65e0dac642c77fc38db126d48ce93a9266680002` (Groundwork #415 and #416), with immutable tag

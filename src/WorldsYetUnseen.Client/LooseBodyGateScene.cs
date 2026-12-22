@@ -279,8 +279,8 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
         // The seams between levels of detail move with the window as well.
         if (schedule.Coverage) _level.RemoveAll(place => Depth(place, minimum) < RegionGap);
         var regions = _level.GroupBy(place => Region(place, minimum)).OrderByDescending(region => region.Count()).ToArray();
-        // Moving the window changes the level of detail near the player. Coarser ground can rise above a resting rock,
-        // so the coverage scenario stays in regions that keep their level of detail.
+        // Moving the window changes the level of detail near the player, and the ground with it. Rocks there would settle
+        // at new heights, so the coverage scenario stays in regions that keep their level of detail.
         // Of the two best ones, the region next to the player stays covered.
         if (schedule.Coverage)
         {

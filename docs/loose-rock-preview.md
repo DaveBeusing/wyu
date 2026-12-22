@@ -132,11 +132,11 @@ path. This scenario is NOT RUN on the reference machine.
 - **Times:** ticks without coverage and ticks after the return are reported separately. Physics
   without coverage has the limits p95 1 ms and p99 2 ms, and after the return p99 2 ms.
 
-**Known limitation:** the rocks lie in regions that keep their level of detail. Where a move changes
-the level of detail, the ground can shift by a few millimetres. A resting rock that is then slightly
-inside the ground reports an initial overlap and stays held until the terrain changes again. If it
-was active, it keeps one of the 128 active places. A portable probe held several hundred of 896
-rocks this way. This scenario does not cover that case.
+The rocks lie in regions that keep their level of detail. Where a move changes the level of
+detail, the ground can shift by a few millimetres and rise into a resting rock. Since Groundwork
+`0.1.0-dev.51133305401.1` such a rock is set down on the new ground. Before, it stayed held until the
+terrain changed again. In a portable probe with 896 rocks in such a region, 322 were stuck with the
+previous package and none with the current one. This scenario does not cover that case.
 
 ### Reference result for edit wakes, 2026-12-22
 
