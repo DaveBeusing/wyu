@@ -93,7 +93,34 @@ off on this route. `Measure-LooseRocks.ps1` keeps it on in both of its arms.
 The route covers sustained load on the game terrain. Edit wakes, coverage loss, the reference
 collision mesh, the memory peak and protected movement and edit work need their own evidence.
 
-### Reference result, 2026-12-22
+### Reference result with faster contact queries, 2026-12-22
+
+The gate **PASSED** with both contact paths on L-KOLDBEUSING (Core Ultra 9 285HX, RTX PRO 5000
+Blackwell Laptop, driver 596.53, Windows 11 build 26300) at WYU `37b9249` with Groundwork
+`0.1.0-dev.51050722650.1`. Each path ran five pairs of 10,000 ticks. The table shows the lowest
+and highest pair.
+
+| Measure | Limit | Projected contact | Default contact |
+| --- | --- | --- | --- |
+| Physics step p95 | 1,000 µs | 677–793 µs | 768–830 µs |
+| Physics step p99 | 2,000 µs | 879–965 µs | 921–972 µs |
+| CPU frame p95 added to playback | 1,000 µs | 703–846 µs | 784–925 µs |
+| CPU frame p99 added to playback | 2,000 µs | 683–745 µs | 754–883 µs |
+| Frame interval p95, information only | none | −0.1 to 0.0 % | −0.2 to +0.1 % |
+
+- The smallest margin is 75 µs, for the CPU frame p95 with default contact.
+- Physics allocated nothing, no body was held, and every later live run reproduced the recording
+  exactly. Both recordings have the same hash as with the previous package, so motion is unchanged.
+- The two contact paths ran one after the other, so their difference is not a comparison.
+- Task Manager was open. The window was unlocked and fully visible in all twelve samples, taken
+  every five minutes. The power plan was Balanced with the best-performance overlay, on mains.
+- `summary.json` SHA-256: projected
+  `CE8CCB09D4DE16DDF859C09B3E3B57190137AA436264941ECEBE193330764EA5`, default
+  `B7010F50849DA7295C57387B0DAA84A563046843D6892536E13D0DEE7B2396B5`.
+
+This covers sustained load only. The parts of WP18 named above still need their own evidence.
+
+### Earlier reference result, 2026-12-22
 
 The gate **FAILED** with both contact paths on L-KOLDBEUSING (Core Ultra 9 285HX, RTX PRO 5000
 Blackwell Laptop, driver 596.53, Windows 11 build 26300) at WYU `53b5935` with Groundwork
@@ -116,9 +143,6 @@ the fixed amounts above, and this run was not evaluated again.
 - The two contact paths ran one after the other, so their difference is not a comparison.
 - Task Manager, Teams and Chrome were open. The window was unlocked and fully visible in all
   twelve samples, taken every five minutes.
-
-The current package `0.1.0-dev.51050722650.1` has faster contact queries. The gate is NOT RUN
-with it.
 
 This is a functional preview, not full WP18 acceptance. The game keeps its 32-body cap.
 All p95/p99, allocation, physical
