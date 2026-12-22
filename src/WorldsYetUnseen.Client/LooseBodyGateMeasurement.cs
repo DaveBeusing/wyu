@@ -12,7 +12,7 @@ internal sealed class LooseBodyGateMeasurement(int ticks)
     private double _physics, _interval;
 
     private readonly record struct Sample(double Physics, double Work, double Interval, long Allocated, int Active, int Sleeping,
-        int Sweeps, int Held, bool Committed);
+        int Sweeps, int Held, bool Committed, int Rechecks, int Debt);
 
     internal void BeginFrame()
     {
@@ -22,6 +22,8 @@ internal sealed class LooseBodyGateMeasurement(int ticks)
         _physics = 0;
         _allocated = 0;
     }
+    /// <summary>Keeps work between two ticks, such as a terrain edit, out of the next frame interval.</summary>
+    internal void ResumeInterval() => _previous = Stopwatch.GetTimestamp();
     internal LooseBodyFleetStep Prepare(LooseBodyFleetOwner owner, Groundwork.Core.BarrierStamp stamp)
     {
         long allocated = GC.GetAllocatedBytesForCurrentThread(), started = Stopwatch.GetTimestamp();
@@ -35,7 +37,7 @@ internal sealed class LooseBodyGateMeasurement(int ticks)
     {
         if (_count == 0) (_gen0, _gen1, _gen2) = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
         _samples[_count++] = new(_physics, work, _interval, _allocated, statistics.Active, statistics.Sleeping,
-            statistics.Sweeps, statistics.HeldBodies, committed);
+            statistics.Sweeps, statistics.HeldBodies, committed, statistics.WakeRechecks, statistics.WakeDebt);
     }
     internal void Write(TextWriter output)
     {
@@ -45,7 +47,7 @@ internal sealed class LooseBodyGateMeasurement(int ticks)
         {
             var s = _samples[i];
             output.WriteLine(FormattableString.Invariant(
-                $"WP18 GATE FRAME {i} {s.Physics:F3} {s.Work:F3} {s.Interval:F3} {s.Allocated} {s.Active} {s.Sleeping} {s.Sweeps} {s.Held} {(s.Committed ? 1 : 0)}"));
+                $"WP18 GATE FRAME {i} {s.Physics:F3} {s.Work:F3} {s.Interval:F3} {s.Allocated} {s.Active} {s.Sleeping} {s.Sweeps} {s.Held} {(s.Committed ? 1 : 0)} {s.Rechecks} {s.Debt}"));
         }
     }
 }

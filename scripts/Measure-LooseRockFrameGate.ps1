@@ -1,9 +1,11 @@
-# WP18 integrated-frame comparison: 128 active and 1,024 sleeping rocks, live physics against recorded playback.
+# WP18 integrated-frame comparison of live physics against recorded playback.
+# sustained: 128 active and 1,024 sleeping rocks. wake: repeated terrain edits wake 128 of 1,024 sleeping rocks.
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$Assembly = (Join-Path $PSScriptRoot '../artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'),
     [ValidateRange(1, 20)][int]$Pairs = 5,
     [ValidateRange(1, 10000)][int]$Ticks = 10000,
+    [ValidateSet('sustained', 'wake')][string]$Scenario = 'sustained',
     [ValidateSet('projected', 'default')][string]$Contact = 'projected',
     [ValidateSet('hardware', 'warp')][string]$Adapter = 'hardware',
     [string]$MachineLabel = 'local-workstation'
@@ -16,8 +18,11 @@ $root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $recording = Join-Path $root 'recording.bin'
 $culture = [Globalization.CultureInfo]::InvariantCulture
 $projected = if ($Contact -eq 'projected') { '1' } else { '0' }
+$wake = $Scenario -eq 'wake'
+# Every measured wake cycle has 40 ticks. Its first four ticks recheck 32 rocks each.
+$cycleTicks = 40; $wakeTicks = 4; $rechecks = 32
 # Inherited client settings such as terrain filtering would change the measured workload.
-$names = @('WYU_WP18_GATE', 'WYU_WP18_GATE_RECORDING', 'WYU_WP18_GATE_TICKS', 'WYU_WP18_PROJECTED_CONTACT') + @(Get-ChildItem Env: | Where-Object Name -Like 'WYU_*' | ForEach-Object Name) | Select-Object -Unique
+$names = @('WYU_WP18_GATE', 'WYU_WP18_GATE_RECORDING', 'WYU_WP18_GATE_TICKS', 'WYU_WP18_GATE_SCENARIO', 'WYU_WP18_PROJECTED_CONTACT') + @(Get-ChildItem Env: | Where-Object Name -Like 'WYU_*' | ForEach-Object Name) | Select-Object -Unique
 $prior = @{}
 foreach ($name in $names) { $prior[$name] = [Environment]::GetEnvironmentVariable($name) }
 
@@ -43,34 +48,47 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
     }
     $physics = [Collections.Generic.List[double]]::new($Ticks); $work = [Collections.Generic.List[double]]::new($Ticks)
     $interval = [Collections.Generic.List[double]]::new($Ticks)
+    $wakePhysics = [Collections.Generic.List[double]]::new(); $wakeWork = [Collections.Generic.List[double]]::new()
     $held = 0L; $allocated = 0L; $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null
     $active = if ($Arm -eq 'live') { 128 } else { 0 }; $sleeping = if ($Arm -eq 'live') { 1024 } else { 0 }
     foreach ($line in [IO.File]::ReadLines($log)) {
         if ($line.StartsWith('WP18 GATE FRAME ', [StringComparison]::Ordinal)) {
             $f = $line.Split(' ')
-            if ($f.Length -ne 13 -or [int]$f[3] -ne $work.Count) { throw "Pair $Pair $Arm has a malformed frame: $line" }
+            if ($f.Length -ne 15 -or [int]$f[3] -ne $work.Count) { throw "Pair $Pair $Arm has a malformed frame: $line" }
+            $phase = $work.Count % $cycleTicks
             $physics.Add([double]::Parse($f[4], $culture)); $work.Add([double]::Parse($f[5], $culture)); $interval.Add([double]::Parse($f[6], $culture))
             $allocated += [long]$f[7]; $sweeps += [long]$f[10]; $held += [long]$f[11]
-            if ([int]$f[8] -ne $active -or [int]$f[9] -ne $sleeping) { $wrongPopulation++ }
+            if (-not $wake) { if ([int]$f[8] -ne $active -or [int]$f[9] -ne $sleeping) { $wrongPopulation++ } }
+            else {
+                $waking = $phase -lt $wakeTicks
+                if ($waking) { $wakePhysics.Add($physics[-1]); $wakeWork.Add($work[-1]) }
+                # Playback has no physics. Live must admit 32 rocks in each of the first four ticks and none later.
+                $expectedRechecks = if ($waking -and $Arm -eq 'live') { $rechecks } else { 0 }
+                $expectedDebt = if ($waking -and $Arm -eq 'live') { $rechecks * ($wakeTicks - 1 - $phase) } else { 0 }
+                if ([int]$f[8] + [int]$f[9] -ne $sleeping -or [int]$f[13] -ne $expectedRechecks -or [int]$f[14] -ne $expectedDebt -or
+                    $waking -and $Arm -eq 'live' -and [int]$f[8] -ne $rechecks * ($phase + 1)) { $wrongPopulation++ }
+            }
             if ($f[12] -ne '1') { $uncommitted++ }
         }
         elseif ($line.StartsWith('WP18 GATE ROUTE ', [StringComparison]::Ordinal)) { $route = $line }
         elseif ($line.StartsWith('WP18 GATE GC ', [StringComparison]::Ordinal)) { $gc = $line.Substring(13) }
     }
     if ($work.Count -ne $Ticks) { throw "Pair $Pair $Arm has $($work.Count) of $Ticks frames." }
-    if ($route -cnotmatch "^WP18 GATE ROUTE arm=$Arm projected=$projected verified=$verified ticks=$Ticks frames=\d+ presented=(\d+) skippedUpdates=(\d+)$") {
+    if ($route -cnotmatch "^WP18 GATE ROUTE scenario=$Scenario arm=$Arm projected=$projected verified=$verified ticks=$Ticks frames=\d+ presented=(\d+) skippedUpdates=(\d+)$") {
         throw "Pair $Pair $Arm did not run the requested route: $route"
     }
     $presented = [long]$Matches[1]; $skipped = [int]$Matches[2]
     if ($wrongPopulation -or $uncommitted -or $skipped) {
-        throw "Pair $Pair $Arm lost its workload: $wrongPopulation frames without 128/1024 rocks, $uncommitted uncommitted, $skipped without visible rocks."
+        throw "Pair $Pair $Arm lost its workload: $wrongPopulation frames without the scheduled rocks, $uncommitted uncommitted, $skipped without visible rocks."
     }
     Write-Host "Collected pair $Pair of $Pairs, $Arm."
-    [pscustomobject]@{
+    $result = [ordered]@{
         pair = $Pair; arm = $Arm; order = $Order; verifiedAgainstRecording = [bool]$verified
         physicsUs = Get-Percentiles $physics.ToArray(); hostWorkUs = Get-Percentiles $work.ToArray(); frameIntervalUs = Get-Percentiles $interval.ToArray()
         sweeps = $sweeps; heldBodyTicks = $held; physicsAllocatedBytes = $allocated; presentedFrames = $presented; collections = $gc
     }
+    if ($wake) { $result.wakeTicks = $wakePhysics.Count; $result.wakePhysicsUs = Get-Percentiles $wakePhysics.ToArray(); $result.wakeHostWorkUs = Get-Percentiles $wakeWork.ToArray() }
+    [pscustomobject]$result
 }
 function Get-Change([double]$Live, [double]$Playback) { 100 * ($Live / $Playback - 1) }
 
@@ -79,6 +97,7 @@ try {
     $env:WYU_WP18_GATE_RECORDING = $recording
     $env:WYU_WP18_GATE_TICKS = $Ticks.ToString($culture)
     $env:WYU_WP18_PROJECTED_CONTACT = $projected
+    $env:WYU_WP18_GATE_SCENARIO = $Scenario
     # Pair 1 records, so it must start live. Later pairs alternate and every live run must reproduce the recording.
     $runs = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
         $order = if ($pair % 2) { 'live', 'playback' } else { 'playback', 'live' }
@@ -100,22 +119,31 @@ $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
     }
     $row.physicsWithin = $row.physicsP95Us -le 1000 -and $row.physicsP99Us -le 2000
     $row.hostWorkWithin = $row.hostWorkP95AddedUs -le 1000 -and $row.hostWorkP99AddedUs -le 2000
+    if ($wake) {
+        $row.wakePhysicsP95Us = $live.wakePhysicsUs.p95; $row.wakePhysicsP99Us = $live.wakePhysicsUs.p99
+        $row.wakeHostWorkP95AddedUs = $live.wakeHostWorkUs.p95 - $playback.wakeHostWorkUs.p95
+        $row.wakeHostWorkP99AddedUs = $live.wakeHostWorkUs.p99 - $playback.wakeHostWorkUs.p99
+        $row.wakeWithin = $row.wakePhysicsP99Us -le 2000
+    }
     [pscustomobject]$row
 })
 # Every pair must stay within the approved limits. Shorter runs only check the harness.
 $complete = $Pairs -ge 5 -and $Ticks -ge 10000 -and $Adapter -eq 'hardware'
 $verdict = { param($Name) if (-not $complete) { 'NOT RUN' } elseif (@($comparison | Where-Object { -not $_.$Name }).Count) { 'FAILED' } else { 'PASSED' } }
 $summary = [ordered]@{
-    schema = 'wyu.wp18-frame-gate.v2'; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
-    pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = 128; sleepingRocks = 1024
+    schema = 'wyu.wp18-frame-gate.v3'; scenario = $Scenario; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
+    pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = if ($wake) { 0 } else { 128 }; sleepingRocks = 1024; wokenRocksPerEdit = if ($wake) { 128 } else { 0 }
     clientSha256 = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
     recordingSha256 = (Get-FileHash -LiteralPath $recording -Algorithm SHA256).Hash
     physicsStep = & $verdict 'physicsWithin'; integratedCpuFrame = & $verdict 'hostWorkWithin'
-    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) at most 1 ms above playback at p95 and 2 ms at p99, in every pair. The frame interval is informational.'
-    scope = 'Sustained load on the game terrain only. No edit wakes, coverage loss, reference collision mesh, memory peak or protected work.'
+    wakeProcessing = if ($wake) { & $verdict 'wakeWithin' } else { 'NOT RUN' }
+    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) at most 1 ms above playback at p95 and 2 ms at p99, in every pair. Physics in the four ticks after an edit p99 <= 2 ms. The frame interval is informational.'
+    scope = if ($wake) { 'Repeated terrain edits on the game terrain only. No sustained load, coverage loss, reference collision mesh, memory peak or protected work.' }
+        else { 'Sustained load on the game terrain only. No edit wakes, coverage loss, reference collision mesh, memory peak or protected work.' }
     comparison = $comparison; runs = $runs
 }
 $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json') -Encoding utf8NoBOM
 $comparison | Format-Table pair, physicsP95Us, physicsP99Us, hostWorkP95AddedUs, hostWorkP99AddedUs, intervalP95Percent, intervalP99Percent
-Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame)."
+if ($wake) { $comparison | Format-Table pair, wakePhysicsP95Us, wakePhysicsP99Us, wakeHostWorkP95AddedUs, wakeHostWorkP99AddedUs }
+Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame). Wake processing: $($summary.wakeProcessing)."
 Write-Host "Evidence: $root"

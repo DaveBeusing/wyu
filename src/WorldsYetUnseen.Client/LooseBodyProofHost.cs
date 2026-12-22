@@ -54,10 +54,13 @@ internal sealed class LooseBodyProofHost : IDisposable
         var worldQuota = quota with { OutstandingOperations = 8, Diagnostics = quota.Diagnostics with { EmergencyRecords = 9, EmergencyBytes = 28672 } };
         World = runtime.OpenWorld(id, worldQuota, new ContinuePolicy(), new CaveInventory(id), new ScopePolicy());
         selection = VolumeStreamingSelection.Select(descriptor, planet is null ? new(0, 0, 16) : focus, new(1, 0, 0), width: 4);
-        unit = new(VolumeStreamingCoordinator.RequiredCpuBytes(selection, 10_000_000), 100, 20, 100, 1, 1, 1, selection.Requests.Length, 1);
+        // Only the game's own terrain can be edited; the flat fixture has no stable edit baseline.
+        const int EditSamples = 4096;
+        unit = new(VolumeStreamingCoordinator.RequiredCpuBytes(selection, 10_000_000) + (planet is null ? 0 : 64L * EditSamples + 4096), 100, 20, 100, 1, 1, 1, selection.Requests.Length, 1);
         var baseline = unit.Retained + unit.Retained;
         baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16 };
-        Terrain = new(World, descriptor, new(baseline + unit + unit + unit + unit, baseline, unit, unit, unit, unit, 16, 16, 1024));
+        var limits = new VolumeStreamingLimits(baseline + unit + unit + unit + unit, baseline, unit, unit, unit, unit, 16, 16, 1024);
+        Terrain = planet is null ? new(World, descriptor, limits) : new(World, planet.Field, limits, EditSamples);
         solver = new LooseBodyFleetOwner(Terrain, projectedContact);
         if (planet is not null)
         {
@@ -127,6 +130,32 @@ internal sealed class LooseBodyProofHost : IDisposable
         }
         frame = Terrain.TryRegisterFrame(generation, Terrain.View, ++frameSequence) ?? throw new InvalidOperationException("Terrain frame");
         Check(Terrain.AcknowledgeFrame(frame), "Frame acknowledgement");
+        Drain(); Begin();
+    }
+
+    /// <summary>Publishes one real terrain edit between two physics ticks, as the game does.</summary>
+    internal void Edit(LatticeCoordinate center, VolumeBrushOperation operation, ushort material)
+    {
+        var intent = new VolumeBrushIntent(tick, 1, terrainRevision, new(center.X - 1, center.Y - 1, center.Z - 1),
+            new(center.X + 1, center.Y + 1, center.Z + 1), operation, material);
+        Check(Terrain.SealEditTick(tick, selection.Descriptor, [intent]) == VolumeAdmission.Accepted, "Edit sealing");
+        frame?.Dispose(); frame = null;
+        Terrain.ChangeView(Terrain.View.Frame, Terrain.View.RendererEpoch);
+        Check(Terrain.ConfirmMask(Terrain.View), "Edit mask");
+        Check(Terrain.TryStageEdit(intent.Tick, intent.Id, selection, 10_000_000, unit, out var work) == VolumeAdmission.Accepted, "Edit admission");
+        using (work!)
+        {
+            Check(work!.Execute(), "Edit execution"); generation = work.Generation;
+            // The edit's own tick closes unchanged; a later cut publishes the finished geometry.
+            Commit(null); Empty(++tick, BarrierKind.BeginTick);
+            var cut = Seal(tick, BarrierKind.CommitResults);
+            var prepared = Terrain.TryPreparePublication(work.Generation, cut, []) ?? throw new InvalidOperationException("Edit preparation");
+            var result = World.Publication.Finalization.TryFinalize(prepared);
+            Check(result.Status == BarrierStatus.Committed, "Edit commit");
+            Observer(result.Stamp!.Value); terrainRevision++;
+        }
+        frame = Terrain.TryRegisterFrame(generation, Terrain.View, ++frameSequence) ?? throw new InvalidOperationException("Edit frame");
+        Check(Terrain.AcknowledgeFrame(frame), "Edit frame acknowledgement");
         Drain(); Begin();
     }
 
