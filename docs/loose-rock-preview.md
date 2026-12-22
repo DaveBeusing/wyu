@@ -90,8 +90,9 @@ A result is `PASSED` or `FAILED` only for five pairs of 10,000 ticks on hardware
 pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 debug layer is
 off on this route. `Measure-LooseRocks.ps1` keeps it on in both of its arms.
 
-The default scenario covers sustained load on the game terrain. The reference collision mesh, the
-memory peak and protected movement and edit work need their own evidence.
+The default scenario covers sustained load on the game terrain. `-Terrain reference` selects the
+[reference collision mesh](#reference-collision-mesh). The memory peak and protected movement and
+edit work need their own evidence.
 
 ### Edit wakes
 
@@ -137,6 +138,28 @@ detail, the ground can shift by a few millimetres and rise into a resting rock. 
 `0.1.0-dev.51133305401.1` such a rock is set down on the new ground. Before, it stayed held until the
 terrain changed again. In a portable probe with 896 rocks in such a region, 322 were stuck with the
 previous package and none with the current one. This scenario does not cover that case.
+
+### Reference collision mesh
+
+`-Terrain reference` runs any of the three scenarios on the collision mesh that the WP18 contract
+asks for. Pairs, ticks, recording and limits stay the same. The reference result is NOT RUN.
+
+- **Mesh:** the game's own terrain at the scripted start, in one window of 4 x 4 x 4 bricks. The
+  first two X columns use full detail and the other two half detail, so a 2:1 seam runs along X =
+  0. The map never changes with the view.
+- **Wall:** before both arms measure, one normal terrain edit adds a wall of 16 x 4 m beside the
+  seam. Edits refine nearby bricks, so the wall and all later edits stay in the detailed half.
+- **Active rocks:** in the sustained scenario 48 rocks start on each side of the seam and roll
+  across it on a slope of about 8 degrees. 32 more roll into the wall. All are frictionless and
+  restart every 240 frames.
+- **Evidence:** each run checks all 64 bricks and the seam and prints the triangle counts of the
+  eight mesh regions and a hash of the geometry. Both arms and all pairs must use the same mesh.
+  Each live run also counts crossings, wall contacts and held rock ticks with their reasons. A
+  complete sustained run without crossings in both directions and wall contacts stops the script.
+
+Every scenario also reports `uninterruptedMotion`. It is `FAILED` when a rock is held although its
+terrain is covered. A held rock costs almost nothing and would otherwise improve the timing. The
+default contact path holds rolling rocks on these slopes, so use projected contact here.
 
 ### Reference result for coverage loss, 2026-12-22
 

@@ -11,6 +11,8 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     internal LooseBodyFleetOwner? LooseBodiesOwner { get; set; }
+    /// <summary>Fixes the terrain's level-of-detail map for the WP18 reference mesh. Set before the first terrain is created.</summary>
+    internal bool LooseBodyReferenceTerrain { get; init; }
     private ExplorationObserver? _looseBodyObserver;
 
     private async Task RunLooseBodiesAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,

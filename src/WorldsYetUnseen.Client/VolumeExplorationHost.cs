@@ -216,6 +216,7 @@ internal static partial class GameHost
             }
             exploration = new VolumeExploration(world, planet, window, overlay, mouse, slot, diagnostics, freeTestWorld, orbitDemo, volumeAurora)
             {
+                LooseBodyReferenceTerrain = scripted && looseBodies && LooseBodyGate.Enabled && LooseBodyGate.ReferenceMesh,
                 ConsolePresetDirectory = settingsDirectory ?? (saveRoot is not null
                     ? Path.Combine(saveRoot, "console")
                     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

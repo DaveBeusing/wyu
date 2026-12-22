@@ -33,22 +33,31 @@ internal static class LooseBodyGateProof
         GameTerrain();
         TerrainChanges(Wake);
         TerrainChanges(Coverage);
-        Console.WriteLine("PASS: WP18 gate route holds 128 active and 1024 sleeping rocks and replays them exactly, also while terrain edits wake 128 of them or 128 lose their coverage.");
+        ReferenceMesh();
+        TerrainChanges(Wake with { ReferenceMesh = true });
+        TerrainChanges(Coverage with { ReferenceMesh = true });
+        Console.WriteLine("PASS: WP18 gate route holds 128 active and 1024 sleeping rocks and replays them exactly, also while terrain edits wake 128 of them or 128 lose their coverage, on the game terrain and on the reference collision mesh.");
     }
 
     /// <summary>The scripted route's own planet and first confirmed spawn, which slopes in most places.</summary>
-    private static (LooseBodyProofHost Host, LooseBodyGateScene Scene) OpenGameTerrain(LooseBodyGateSchedule schedule)
+    private static (LooseBodyProofHost Host, LooseBodyGateScene Scene, LooseBodyReferenceWall Wall) OpenGameTerrain(LooseBodyGateSchedule schedule)
     {
         var planet = new ReferencePlanet(new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), 42);
         foreach (var candidate in planet.FindSpawnCandidates())
         {
-            var host = new LooseBodyProofHost(projectedContact: true, planet, candidate);
+            var host = new LooseBodyProofHost(projectedContact: true, planet, candidate, schedule.ReferenceMesh);
             if (planet.TryConfirmSpawn(host.Terrain, candidate, out var spawn))
             {
-                var scene = LooseBodyGateScene.ForPlayer(host.Fleet, host.Terrain, spawn.Foot, new(schedule.Coverage ? -1 : 1, 0, 0), schedule);
+                LooseBodyReferenceWall wall = default;
+                if (schedule.ReferenceMesh)
+                {
+                    wall = LooseBodyReferenceMesh.Wall(host.Terrain);
+                    host.Edit(wall.Minimum, wall.Maximum, VolumeBrushOperation.Add, wall.Material);
+                }
+                var scene = LooseBodyGateScene.ForPlayer(host.Fleet, host.Terrain, spawn.Foot, new(schedule.Coverage || schedule.ReferenceMesh ? -1 : 1, 0, 0), schedule);
                 scene.FindPlaces();
                 Settle(host, scene);
-                return (host, scene);
+                return (host, scene, wall);
             }
             host.Dispose();
         }
@@ -57,12 +66,31 @@ internal static class LooseBodyGateProof
 
     private static void GameTerrain()
     {
-        var (host, scene) = OpenGameTerrain(Sustained);
+        var (host, scene, _) = OpenGameTerrain(Sustained);
         using (host)
         {
             long held = 0;
             for (int frame = 0; frame < 2 * LooseBodyGateSchedule.RespawnFrames; frame++) held += Step(host, scene, frame).HeldBodies;
             Console.WriteLine($"WP18 gate game terrain: {scene.LevelPlaces} level places, {held} held body ticks.");
+        }
+    }
+
+    /// <summary>The fixed level-of-detail map, the wall and every path: rocks cross the seam both ways and reach the wall.</summary>
+    private static void ReferenceMesh()
+    {
+        var schedule = Sustained with { ReferenceMesh = true };
+        var (host, scene, wall) = OpenGameTerrain(schedule);
+        using (host)
+        {
+            Console.WriteLine($"WP18 reference mesh: {LooseBodyReferenceMesh.Verify(host.Terrain)}");
+            var paths = new LooseBodyReferencePaths(wall);
+            for (int frame = 0; frame < 2 * LooseBodyGateSchedule.RespawnFrames; frame++)
+            {
+                Step(host, scene, frame);
+                paths.Observe(scene.Snapshots.AsSpan(0, scene.Count));
+            }
+            Console.WriteLine($"WP18 reference paths: {paths}");
+            Check(paths is { HeldTicks: 0, ToCoarse: > 0, ToFine: > 0, WallTicks: > 0 }, "Reference rocks must cross the seam both ways and reach the wall without a hold");
         }
     }
 
@@ -72,9 +100,10 @@ internal static class LooseBodyGateProof
     private static void TerrainChanges(LooseBodyGateSchedule schedule)
     {
         var recording = new LooseBodyRecording(schedule, projectedContact: true);
-        foreach (bool verify in new[] { false, true })
+        // Repeating every pose is the same code on both terrains, so the reference mesh needs only one run.
+        foreach (bool verify in schedule.ReferenceMesh ? new[] { false } : [false, true])
         {
-            var (host, scene) = OpenGameTerrain(schedule);
+            var (host, scene, _) = OpenGameTerrain(schedule);
             using (host)
             {
                 var settled = scene.Snapshots.AsSpan(0, scene.Count).ToArray();
@@ -104,7 +133,7 @@ internal static class LooseBodyGateProof
                     if (verify) Check(recording.Matches(frame, bodies), $"Trajectory changed at frame {frame}");
                     else recording.Capture(frame, bodies);
                 }
-                if (verify) Console.WriteLine($"WP18 gate {schedule.Scenario} scenario: {scene.LevelPlaces} safe and {scene.WakeablePlaces} affected level places, {changes} terrain changes, {held} held body ticks.");
+                if (verify || schedule.ReferenceMesh) Console.WriteLine($"WP18 gate {schedule.Scenario} scenario on the {(schedule.ReferenceMesh ? "reference mesh" : "game terrain")}: {scene.LevelPlaces} safe and {scene.WakeablePlaces} affected level places, {changes} terrain changes, {held} held body ticks.");
             }
         }
     }

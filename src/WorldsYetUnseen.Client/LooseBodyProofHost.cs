@@ -21,6 +21,7 @@ internal sealed class LooseBodyProofHost : IDisposable
     private readonly SamplingCounter samples = new();
     private Source source = new(16);
     private readonly ReferencePlanet? planet;
+    private readonly bool referenceMesh;
     internal static PlanetDescriptor InspectionDescriptor => Descriptor;
     internal long SourceSamples => Interlocked.Read(ref samples.Value);
     // TryRegisterFrame owns exactly one coordinator reader until this fixture disposes it.
@@ -38,10 +39,10 @@ internal sealed class LooseBodyProofHost : IDisposable
     }
     public ulong GlobalTick => tick;
 
-    public LooseBodyProofHost(bool projectedContact = false, ReferencePlanet? planet = null, PlanetVector focus = default)
+    public LooseBodyProofHost(bool projectedContact = false, ReferencePlanet? planet = null, PlanetVector focus = default, bool referenceMesh = false)
     {
         // The default is a small flat fixture; a reference planet publishes the game's own terrain around the focus.
-        this.planet = planet;
+        this.planet = planet; this.referenceMesh = referenceMesh;
         var descriptor = planet?.Descriptor ?? Descriptor;
         source = new(16, 8, samples);
         var quota = new ResourceQuota(1, 16, new JobQuota(8, 4, 16, 16, 4, 8, 16, 65536, 65536, 65536),
@@ -53,7 +54,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         Check(runtime.TryAllocateWorldId(out var id), "World ID");
         var worldQuota = quota with { OutstandingOperations = 8, Diagnostics = quota.Diagnostics with { EmergencyRecords = 9, EmergencyBytes = 28672 } };
         World = runtime.OpenWorld(id, worldQuota, new ContinuePolicy(), new CaveInventory(id), new ScopePolicy());
-        selection = VolumeStreamingSelection.Select(descriptor, planet is null ? new(0, 0, 16) : focus, new(1, 0, 0), width: 4);
+        selection = Select(descriptor, planet is null ? new(0, 0, 16) : focus);
         // Only the game's own terrain can be edited; the flat fixture has no stable edit baseline.
         const int EditSamples = 4096;
         unit = new(VolumeStreamingCoordinator.RequiredCpuBytes(selection, 10_000_000) + (planet is null ? 0 : 64L * EditSamples + 4096), 100, 20, 100, 1, 1, 1, selection.Requests.Length, 1);
@@ -136,15 +137,22 @@ internal sealed class LooseBodyProofHost : IDisposable
     /// <summary>Publishes unchanged terrain in another streaming window, as movement does.</summary>
     internal void MoveWindow(PlanetVector center)
     {
-        selection = VolumeStreamingSelection.Select(selection.Descriptor, center, new(1, 0, 0), width: 4);
+        selection = Select(selection.Descriptor, center);
         ReplaceTerrain(source.Top, preserveRevision: true);
     }
 
-    /// <summary>Publishes one real terrain edit between two physics ticks, as the game does.</summary>
-    internal void Edit(LatticeCoordinate center, VolumeBrushOperation operation, ushort material)
+    private VolumeStreamingSelection Select(PlanetDescriptor descriptor, PlanetVector center)
     {
-        var intent = new VolumeBrushIntent(tick, 1, terrainRevision, new(center.X - 1, center.Y - 1, center.Z - 1),
-            new(center.X + 1, center.Y + 1, center.Z + 1), operation, material);
+        var window = VolumeStreamingSelection.Select(descriptor, center, new(1, 0, 0), width: 4);
+        return referenceMesh ? LooseBodyReferenceMesh.Select(window) : window;
+    }
+
+    /// <summary>Publishes one real terrain edit between two physics ticks, as the game does.</summary>
+    internal void Edit(LatticeCoordinate center, VolumeBrushOperation operation, ushort material) =>
+        Edit(new(center.X - 1, center.Y - 1, center.Z - 1), new(center.X + 1, center.Y + 1, center.Z + 1), operation, material);
+    internal void Edit(LatticeCoordinate minimum, LatticeCoordinate maximum, VolumeBrushOperation operation, ushort material)
+    {
+        var intent = new VolumeBrushIntent(tick, 1, terrainRevision, minimum, maximum, operation, material);
         Check(Terrain.SealEditTick(tick, selection.Descriptor, [intent]) == VolumeAdmission.Accepted, "Edit sealing");
         frame?.Dispose(); frame = null;
         Terrain.ChangeView(Terrain.View.Frame, Terrain.View.RendererEpoch);
