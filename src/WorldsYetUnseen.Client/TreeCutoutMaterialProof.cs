@@ -22,6 +22,7 @@ public static class TreeCutoutMaterialProof
         Require(!OrbitTerrainMaterials.IsFilteringRequested(null) && !OrbitTerrainMaterials.IsFilteringRequested("on") &&
             OrbitTerrainMaterials.IsFilteringRequested("1"), "Terrain filtering must stay an explicit startup selection.");
         appearance.VerifyFilteredTierBudgets();
+        ReferenceSceneColor.Verify();
         var baseline = OrbitTerrainMaterials.LoadWithPropMaterials(true);
         var palette = appearance.PropPalette ?? throw new InvalidOperationException("Missing cutout prop palette.");
         Require(appearance.Targets.Length == 12 && palette.Entries.Length == 2,

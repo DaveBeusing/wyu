@@ -46,6 +46,8 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 VolumeAuroraPreview = volumeAurora,
                 PropMipTailPreview = propMipTailPreview,
                 TerrainMipTailPreview = TerrainFilteringEnabled,
+                // R09 receipts and native orbit captures keep the display route they were defined with.
+                SceneColorOutput = qualifyR09 || _orbitalCapture is not null ? null : ReferenceSceneColor.Requested,
                 VolumeForegroundOpticalPreview = groundFogPreview,
                 ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
