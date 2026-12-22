@@ -117,6 +117,9 @@ the fixed amounts above, and this run was not evaluated again.
 - Task Manager, Teams and Chrome were open. The window was unlocked and fully visible in all
   twelve samples, taken every five minutes.
 
+The current package `0.1.0-dev.51050722650.1` has faster contact queries. The gate is NOT RUN
+with it.
+
 This is a functional preview, not full WP18 acceptance. The game keeps its 32-body cap.
 All p95/p99, allocation, physical
 peak, streaming, protected-work, integrated-frame, installed/reference and Runtime
