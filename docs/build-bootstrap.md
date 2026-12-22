@@ -2,29 +2,40 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.51133305401.1`, with package-content lockfile hashes.
+at `0.1.0-dev.51175492557.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[51133305401, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51133305401/attempts/1),
-source `8859befd7d921bea2927c85437933a57701962bf` (Groundwork #418 and #419).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51133305401.1-immutable-complete)
+[51175492557, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51175492557/attempts/1),
+source `31abb7eeda404fd9d91a2ef8d34bc26542e09c29` (Groundwork #420).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51175492557.1-immutable-complete)
 retains fifteen assets with verified published digests.
-Original manifest SHA-256: `05A52CDD6A3376D001B485F71CFDBEECDDD33500CD2BC41B9D9BDA983D02ADD7`;
-archive record `3C82978EB416215B7BECA8D16A4D7E53BFBF8D56C01A0F0113A55B1DE697DF40`;
-original artifact ZIP `B5E545AE7F1690D6B6E178DC677B7C9AB610F598567BC6240F27F827269DFE08`.
+Original manifest SHA-256: `ECA36B6B1F5822A9FAEC3E9FDB63925AE49D4FA8EF0D8D3281AC6DA446F39091`;
+archive record `F56D25F7ABAF1CFBCB02A4823DCF3A2FC4D45F47F1E1127ADC07874BA4434E3F`;
+original artifact ZIP `BF8B1BE91205C496CEEC23490B0F1614E62BC5DB4A6A093D8C62631466021E77`.
 The LICENSE digest remains unchanged.
 
-This cut sets a loose body down again when new terrain rises slightly into it, for example
-after a change of the level of detail. Before, the body stayed stuck. Motion without such an
-overlap is unchanged. WYU uses it for the [loose-rock preview](loose-rock-preview.md). The WP18 frame
-gate [passed with this package](loose-rock-preview.md#reference-result-for-coverage-loss-2026-12-22)
-for coverage loss on the reference machine. Sustained load and edit wakes are NOT RUN with it.
+This cut keeps rolling loose bodies moving on slopes with the opt-in projected contact. Before,
+they could stay held there. Their motion therefore differs from older packages, so gate
+recordings must be made with this one. The default contact path is unchanged and still holds
+them. The WP18 frame gate, including the
+[reference collision mesh](loose-rock-preview.md#reference-collision-mesh), is NOT RUN with it.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
 Affected builds, proofs and required consumer CI bind this new package cohort;
 packaging transfers no visual, manual, installed or performance qualification.
+
+The preceding raised-terrain pin used regular producer `51133305401.1`, source
+`8859befd7d921bea2927c85437933a57701962bf` (Groundwork #418 and #419), with immutable tag
+`archive-groundwork-0.1.0-dev.51133305401.1-immutable-complete`.
+Its original manifest was `05A52CDD6A3376D001B485F71CFDBEECDDD33500CD2BC41B9D9BDA983D02ADD7`,
+archive record `3C82978EB416215B7BECA8D16A4D7E53BFBF8D56C01A0F0113A55B1DE697DF40`,
+and original ZIP `B5E545AE7F1690D6B6E178DC677B7C9AB610F598567BC6240F27F827269DFE08`.
+That cut sets a loose body down again when new terrain rises slightly into it, for example
+after a change of the level of detail. The WP18 frame gate
+[passed with it](loose-rock-preview.md#reference-result-for-coverage-loss-2026-12-22)
+for coverage loss on the reference machine.
 
 The preceding contact-query pin used regular producer `51050722650.1`, source
 `3a59e424bbdb48395ad2683ad71bbc6afb1ae339` (Groundwork #417), with immutable tag

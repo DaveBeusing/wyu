@@ -159,7 +159,8 @@ asks for. Pairs, ticks, recording and limits stay the same. The reference result
 
 Every scenario also reports `uninterruptedMotion`. It is `FAILED` when a rock is held although its
 terrain is covered. A held rock costs almost nothing and would otherwise improve the timing. The
-default contact path holds rolling rocks on these slopes, so use projected contact here.
+default contact path holds rolling rocks on these slopes, so use projected contact here. It needs
+Groundwork `0.1.0-dev.51175492557.1` or newer; before, projected contact held them as well.
 
 ### Reference result for coverage loss, 2026-12-22
 
