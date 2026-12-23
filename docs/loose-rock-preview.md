@@ -89,7 +89,9 @@ recording. Every later live run must reproduce it exactly or the script stops.
 - **Physics time:** the synchronous read and proposal. Limits are p95 1 ms and p99 2 ms.
 - **CPU frame time:** host work from the start of the tick to the submitted camera. Live
   physics may add at most 1 ms at p95 and 2 ms at p99 to playback. This is the contract's
-  "integrated CPU frame time". It excludes GPU time and the render thread.
+  "integrated CPU frame time". It excludes GPU time and the render thread. The added time is the live
+  percentile minus the playback percentile, not a percentile of per-tick differences. The added p99
+  can therefore be smaller than the added p95.
 - **Frame interval:** the time from one tick start to the next, for information only. It
   includes the wait for 60 Hz, which can hide extra work.
 - **Processors:** ticks and CPU frame time per logical processor at the start of the tick, for
