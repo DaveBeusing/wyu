@@ -18,8 +18,10 @@ The LICENSE digest remains unchanged.
 This cut keeps rolling loose bodies moving on slopes with the opt-in projected contact. Before,
 they could stay held there. Their motion therefore differs from older packages, so gate
 recordings must be made with this one. The default contact path is unchanged and still holds
-them. The WP18 frame gate, including the
-[reference collision mesh](loose-rock-preview.md#reference-collision-mesh), is NOT RUN with it.
+them. On the
+[reference collision mesh](loose-rock-preview.md#reference-result-on-the-reference-collision-mesh-2026-12-22)
+the WP18 frame gate passed with it for coverage loss and edit wakes and failed for sustained load.
+On the game terrain the gate is NOT RUN with it.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.

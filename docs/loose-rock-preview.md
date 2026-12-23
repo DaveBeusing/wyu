@@ -85,6 +85,8 @@ recording. Every later live run must reproduce it exactly or the script stops.
   "integrated CPU frame time". It excludes GPU time and the render thread.
 - **Frame interval:** the time from one tick start to the next, for information only. It
   includes the wait for 60 Hz, which can hide extra work.
+- **Processors:** ticks and CPU frame time per logical processor at the start of the tick, for
+  information only. Performance and efficiency cores run the same work at different speeds.
 
 A result is `PASSED` or `FAILED` only for five pairs of 10,000 ticks on hardware, and every
 pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 debug layer is
@@ -142,7 +144,8 @@ previous package and none with the current one. This scenario does not cover tha
 ### Reference collision mesh
 
 `-Terrain reference` runs any of the three scenarios on the collision mesh that the WP18 contract
-asks for. Pairs, ticks, recording and limits stay the same. The reference result is NOT RUN.
+asks for. Pairs, ticks, recording and limits stay the same. See the
+[reference result](#reference-result-on-the-reference-collision-mesh-2026-12-22).
 
 - **Mesh:** the game's own terrain at the scripted start, in one window of 4 x 4 x 4 bricks. The
   first two X columns use full detail and the other two half detail, so a 2:1 seam runs along X =
@@ -161,6 +164,44 @@ Every scenario also reports `uninterruptedMotion`. It is `FAILED` when a rock is
 terrain is covered. A held rock costs almost nothing and would otherwise improve the timing. The
 default contact path holds rolling rocks on these slopes, so use projected contact here. It needs
 Groundwork `0.1.0-dev.51175492557.1` or newer; before, projected contact held them as well.
+
+### Reference result on the reference collision mesh, 2026-12-22
+
+With projected contact, coverage loss and edit wakes **PASSED** and sustained load **FAILED** on
+L-KOLDBEUSING (Core Ultra 9 285HX, RTX PRO 5000 Blackwell Laptop, driver 596.53, Windows 11 build
+26300) at WYU `9c41f94` with Groundwork `0.1.0-dev.51175492557.1`. Each scenario ran five pairs of
+10,000 ticks. The table shows the lowest and highest pair.
+
+| Measure | Limit | Sustained | Coverage loss | Edit wakes |
+| --- | --- | --- | --- | --- |
+| Physics step p95, all ticks | 1,000 µs | 1,239–1,344 µs, FAILED | 652–710 µs | 664–695 µs |
+| Physics step p99, all ticks | 2,000 µs | 1,592–2,031 µs, FAILED (1 of 5 pairs) | 1,189–1,269 µs | 1,043–1,101 µs |
+| CPU frame p95 added to playback | 1,000 µs | 1,275–1,412 µs, FAILED | 668–737 µs | 759–862 µs |
+| CPU frame p99 added to playback | 2,000 µs | 1,481–2,031 µs, FAILED (1 of 5 pairs) | 1,106–1,209 µs | 489–956 µs |
+| Physics p95 without coverage | 1,000 µs | | 532–577 µs | |
+| Physics p99 without coverage | 2,000 µs | | 1,017–1,134 µs | |
+| Physics p99 after the return or an edit | 2,000 µs | | 1,378–1,481 µs | 1,395–1,701 µs |
+| Frame interval p95, information only | none | 0.0 % | 0.0 % | 0.0 % |
+
+- All runs used the same mesh: 23,314 triangles with 200 in the transition, hash
+  `C0F87FFCB8614776512751D4A85A43DD8937B2FD7A821B6194689A54FDB90CAF`.
+- Each sustained live run crossed the seam 2,016 times in each direction and touched the wall in
+  7,686 rock ticks. No rock was held in the sustained and edit scenarios (`uninterruptedMotion`
+  `PASSED`). In the coverage scenario only the uncovered rocks were held.
+- Physics allocated nothing, and every later live run reproduced the recording exactly.
+- Single physics ticks took up to 8.9 ms. The limits apply to p95 and p99 only.
+- In the sustained runs the same work ran at two speeds, about 1.8 times apart. Physics and the other
+  CPU work slowed down together, often for single ticks and without drift. The cause is not proven.
+  The processor has 8 performance and 16 efficiency cores, but these logs do not record the core.
+- Task Manager was open and used about 23 % of one core. During coverage loss a background download
+  ran for five minutes. The window was unlocked and fully visible in every sample, taken about
+  every five minutes. The power plan was Balanced with the best-performance overlay, on mains.
+- `summary.json` SHA-256: sustained
+  `455A9C8599A25A4508D65DE0DC0A556241CDA8AC9C957DD5F6EE6E17D9000F75`, coverage loss
+  `744F6E836ABF434BC40D97105F76AF21D4879FBEAB5487EB0501F1C2E03CDBD7`, edit wakes
+  `B8DFF76FBC8A647FB4688B8C90231CCAD7DD156EF7E220DFAB2120ED3636313E`.
+
+The default contact path is NOT RUN on this mesh.
 
 ### Reference result for coverage loss, 2026-12-22
 
