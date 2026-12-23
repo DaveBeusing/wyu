@@ -1,13 +1,14 @@
 # WP18 integrated-frame comparison of live physics against recorded playback.
 # sustained: 128 active and 1,024 sleeping rocks. wake: repeated terrain edits wake 128 of 1,024 sleeping rocks.
 # coverage: the terrain window leaves 64 sleeping and 64 falling rocks and returns; 896 covered rocks are rechecked.
+# protected: terrain edits and window movements while 128 rocks roll, against the approved WP11 limits. Reference terrain only.
 # reference terrain: a fixed level-of-detail map with a 2:1 seam and a wall; the active rocks cross the seam or hit the wall.
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$Assembly = (Join-Path $PSScriptRoot '../artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'),
     [ValidateRange(1, 20)][int]$Pairs = 5,
-    [ValidateRange(1, 10000)][int]$Ticks = 10000,
-    [ValidateSet('sustained', 'wake', 'coverage')][string]$Scenario = 'sustained',
+    [ValidateRange(1, 10000)][int]$Ticks = $(if ($Scenario -eq 'protected') { 1428 } else { 10000 }),
+    [ValidateSet('sustained', 'wake', 'coverage', 'protected')][string]$Scenario = 'sustained',
     [ValidateSet('game', 'reference')][string]$Terrain = 'game',
     [ValidateSet('projected', 'default')][string]$Contact = 'projected',
     [ValidateSet('timer', 'thread', 'spin')][string]$Pacing = 'timer',
@@ -24,19 +25,29 @@ $culture = [Globalization.CultureInfo]::InvariantCulture
 $projected = if ($Contact -eq 'projected') { '1' } else { '0' }
 $wake = $Scenario -eq 'wake'
 $coverage = $Scenario -eq 'coverage'
+$protected = $Scenario -eq 'protected'
 $reference = $Terrain -eq 'reference'
+if ($protected -and -not $reference) { throw 'The protected scenario needs -Terrain reference.' }
 $script:mesh = $null
 # Every measured wake cycle has 40 ticks. Its first four ticks recheck 32 rocks each.
 $cycleTicks = 40; $wakeTicks = 4; $rechecks = 32
 # Every coverage period has 900 frames; the first two replace the falling rocks and are not measured.
 $periodFrames = 900; $gapFrames = 2; $lostFrame = 12; $restoredFrame = 540; $falling = 64; $uncovered = 128
+# Owner-approved WP11 limits for the publishing worker, the whole route and the allowed attempts. Both handoffs may take 50 ms.
+# Six measured periods of 238 ticks hold two edits and two movements each and alternate between normal and retried admission.
+$workLimits = @{ Movement = @{ worker = 1500; route = 3000; attempts = 3 }; FirstEdit = @{ worker = 1550; route = 3250; attempts = 2 } }
+$handoffLimit = 50; $workTicks = 1428; $workSamples = 6
+$workPhases = @{ 'admission' = 'admission'; 'worker' = 'worker'; 'setup-to-begin-tick' = 'route'; 'held-upload-release-to-ready' = 'upload'; 'authorized-receipt-to-begin-tick' = 'receipt' }
 # Inherited client settings such as terrain filtering would change the measured workload.
 $names = @('WYU_WP18_GATE', 'WYU_WP18_GATE_RECORDING', 'WYU_WP18_GATE_TICKS', 'WYU_WP18_GATE_SCENARIO', 'WYU_WP18_GATE_TERRAIN', 'WYU_WP18_GATE_PACING', 'WYU_WP18_PROJECTED_CONTACT') + @(Get-ChildItem Env: | Where-Object Name -Like 'WYU_*' | ForEach-Object Name) | Select-Object -Unique
 $prior = @{}
 foreach ($name in $names) { $prior[$name] = [Environment]::GetEnvironmentVariable($name) }
 
 # Shorter runs only check the harness. Another pacing is a diagnostic, because the game does not use it.
-$complete = $Pairs -ge 5 -and $Ticks -ge 10000 -and $Adapter -eq 'hardware' -and $Pacing -eq 'timer'
+# The protected scenario has too few ticks to judge physics and frames again; it judges the terrain work.
+$qualified = $Pairs -ge 5 -and $Adapter -eq 'hardware' -and $Pacing -eq 'timer'
+$complete = $qualified -and -not $protected -and $Ticks -ge 10000
+$workComplete = $qualified -and $protected -and $Ticks -ge $workTicks
 function Get-Percentiles([double[]]$Values) {
     [Array]::Sort($Values)
     [ordered]@{
@@ -64,6 +75,7 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
     $threads = [Collections.Generic.HashSet[int]]::new(); $probe = [Collections.Generic.List[double]]::new($Ticks)
     $byProcessor = [Collections.Generic.SortedDictionary[int, Collections.Generic.List[double]]]::new()
     $held = 0L; $allocated = 0L; $memory = $null; $allocatedTicks = [Collections.Generic.List[object]]::new(); $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null; $runMesh = $null; $paths = $null
+    $terrainWork = [Collections.Generic.List[object]]::new()
     $active = if ($Arm -eq 'live') { 128 } else { 0 }; $sleeping = if ($Arm -eq 'live') { 1024 } else { 0 }
     foreach ($line in [IO.File]::ReadLines($log)) {
         if ($line.StartsWith('WP18 GATE FRAME ', [StringComparison]::Ordinal)) {
@@ -107,6 +119,19 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
             }
             if ($f[12] -ne '1') { $uncommitted++ }
         }
+        elseif ($protected -and $line -cmatch '^WP18 GATE WORK (\d+) (Movement|FirstEdit) (Normal|Retry) ([01]) (\d+) (\d+) (\d+) ([0-9.]+)$') {
+            $terrainWork.Add([pscustomobject]@{
+                frame = [int]$Matches[1]; path = $Matches[2]; cohort = $Matches[3]; warmup = $Matches[4] -eq '1'
+                active = [int]$Matches[5]; sleeping = [int]$Matches[6]; held = [int]$Matches[7]; priorPhysicsUs = [double]::Parse($Matches[8], $culture)
+                attempts = 0; denials = 0; admissionMs = $null; workerMs = $null; routeMs = $null; uploadMs = $null; receiptMs = $null
+            })
+        }
+        elseif ($protected -and $line -cmatch '^WYU R09 (Movement|FirstEdit) ([a-z-]+) (\d+) (\d+) (\d+) (\d+) (\d+)$' -and $workPhases.ContainsKey($Matches[2])) {
+            $name = $workPhases[$Matches[2]] + 'Ms'
+            if (-not $terrainWork.Count -or $terrainWork[-1].path -cne $Matches[1] -or $null -ne $terrainWork[-1].$name) { throw "Pair $Pair $Arm has unexpected terrain timing: $line" }
+            $terrainWork[-1].$name = 1000 * ([long]$Matches[4] - [long]$Matches[3]) / [long]$Matches[5]
+            if ($name -eq 'admissionMs') { $terrainWork[-1].attempts = [int]$Matches[6]; $terrainWork[-1].denials = [int]$Matches[7] }
+        }
         elseif ($line.StartsWith('WP18 GATE ROUTE ', [StringComparison]::Ordinal)) { $route = $line }
         elseif ($line.StartsWith('WP18 GATE MESH ', [StringComparison]::Ordinal)) { $runMesh = $line.Substring(15) }
         elseif ($line.StartsWith('WP18 GATE MEMORY ', [StringComparison]::Ordinal)) { $memory = $line.Substring(17) }
@@ -126,9 +151,23 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
         if (-not $runMesh -or $runMesh -cne $script:mesh) { throw "Pair $Pair $Arm used another reference mesh: $runMesh" }
         # Short runs end before every rock arrives; a complete run must cross the seam both ways and reach the wall.
         if ($Arm -eq 'live' -and ($paths -cnotmatch '^toCoarse=(\d+) toFine=(\d+) .* wallTicks=(\d+) ' -or
-            $complete -and $Scenario -eq 'sustained' -and 0 -in [long]$Matches[1], [long]$Matches[2], [long]$Matches[3])) {
+            ($complete -and $Scenario -eq 'sustained' -or $workComplete) -and 0 -in [long]$Matches[1], [long]$Matches[2], [long]$Matches[3])) {
             throw "Pair $Pair $Arm did not use the seam and the wall: $paths"
         }
+    }
+    foreach ($item in $terrainWork) {
+        # Only a full set of rolling and sleeping rocks counts as saturated. Normal admission needs one attempt, a retry exactly two.
+        $expected = if ($item.cohort -eq 'Retry') { 2 } else { 1 }
+        if ($item.active -ne $active -or $item.sleeping -ne $sleeping -or $item.attempts -ne $expected -or $item.denials -ne $expected - 1 -or
+            $null -in $item.admissionMs, $item.workerMs, $item.routeMs, $item.uploadMs, $item.receiptMs) {
+            throw "Pair $Pair $Arm has incomplete terrain work: $($item | ConvertTo-Json -Compress)"
+        }
+    }
+    $samples = @($terrainWork | Where-Object { -not $_.warmup })
+    if ($workComplete) {
+        foreach ($name in $workLimits.Keys) { foreach ($cohort in 'Normal', 'Retry') {
+            if (@($samples | Where-Object { $_.path -ceq $name -and $_.cohort -ceq $cohort }).Count -lt $workSamples) { throw "Pair $Pair $Arm has too few $cohort $name samples." }
+        } }
     }
     if ($memory -cnotmatch '^peak=(\d+) limit=(\d+) ') { throw "Pair $Pair $Arm has no memory bound: $memory" }
     $memoryWithin = [long]$Matches[1] -le 8MB
@@ -142,6 +181,7 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
         processors = @(foreach ($entry in $byProcessor.GetEnumerator()) { [pscustomobject]@{ processor = $entry.Key; ticks = $entry.Value.Count; hostWorkUs = Get-Percentiles $entry.Value.ToArray() } })
     }
     if ($paths) { $result.activePaths = $paths }
+    if ($protected) { $result.terrainWork = $samples }
     if ($wakePhysics.Count) { $result.wakeTicks = $wakePhysics.Count; $result.wakePhysicsUs = Get-Percentiles $wakePhysics.ToArray(); $result.wakeHostWorkUs = Get-Percentiles $wakeWork.ToArray() }
     if ($lossPhysics.Count) { $result.lossTicks = $lossPhysics.Count; $result.lossPhysicsUs = Get-Percentiles $lossPhysics.ToArray(); $result.lossHostWorkUs = Get-Percentiles $lossWork.ToArray() }
     [pscustomobject]$result
@@ -194,28 +234,49 @@ $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
     }
     [pscustomobject]$row
 })
+# Every single sample must stay within the WP11 limits. Playback shows the same work without physics, for information only.
+$workSummary = @(if ($protected) {
+    foreach ($name in 'Movement', 'FirstEdit') { foreach ($cohort in 'Normal', 'Retry') { foreach ($arm in 'live', 'playback') {
+        $items = @($runs | Where-Object { $_.arm -eq $arm } | ForEach-Object { $_.terrainWork } | Where-Object { $_.path -ceq $name -and $_.cohort -ceq $cohort })
+        if (-not $items.Count) { continue }
+        $limit = $workLimits[$name]
+        $row = [ordered]@{ path = $name; cohort = $cohort; arm = $arm; samples = $items.Count }
+        foreach ($phase in 'worker', 'route', 'upload', 'receipt') {
+            $values = Get-Percentiles ([double[]]@($items | ForEach-Object { $_."${phase}Ms" }))
+            $row["${phase}P50Ms"] = $values.p50; $row["${phase}MaxMs"] = $values.max
+        }
+        $row.within = -not @($items | Where-Object {
+            $_.workerMs -ge $limit.worker -or $_.routeMs -gt $limit.route -or $_.attempts -gt $limit.attempts -or
+            $_.uploadMs -gt $handoffLimit -or $_.receiptMs -gt $handoffLimit }).Count
+        [pscustomobject]$row
+    } } }
+})
+$workVerdict = { param($Name) if (-not $workComplete) { 'NOT RUN' } elseif (@($workSummary | Where-Object { $_.path -ceq $Name -and $_.arm -eq 'live' -and -not $_.within }).Count) { 'FAILED' } else { 'PASSED' } }
 # Every pair must stay within the approved limits.
-$verdict = { param($Name) if (-not $complete) { 'NOT RUN' } elseif (@($comparison | Where-Object { -not $_.$Name }).Count) { 'FAILED' } else { 'PASSED' } }
+$verdict = { param($Name, $Judged = $complete) if (-not $Judged) { 'NOT RUN' } elseif (@($comparison | Where-Object { -not $_.$Name }).Count) { 'FAILED' } else { 'PASSED' } }
 $summary = [ordered]@{
-    schema = 'wyu.wp18-frame-gate.v8'; scenario = $Scenario; pacing = $Pacing; terrain = $Terrain; referenceMesh = $script:mesh; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
+    schema = 'wyu.wp18-frame-gate.v9'; scenario = $Scenario; pacing = $Pacing; terrain = $Terrain; referenceMesh = $script:mesh; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
     pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = if ($wake) { 0 } elseif ($coverage) { $falling } else { 128 }; sleepingRocks = if ($coverage) { 1024 - $falling } else { 1024 }; uncoveredRocks = if ($coverage) { $uncovered } else { 0 }; wokenRocksPerEdit = if ($wake) { 128 } else { 0 }
     clientSha256 = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
     recordingSha256 = (Get-FileHash -LiteralPath $recording -Algorithm SHA256).Hash
     physicsStep = & $verdict 'physicsWithin'; integratedCpuFrame = & $verdict 'hostWorkWithin'
     wakeProcessing = if ($wake -or $coverage) { & $verdict 'wakeWithin' } else { 'NOT RUN' }
-    uninterruptedMotion = if ($coverage) { 'NOT RUN' } else { & $verdict 'motionWithin' }
+    uninterruptedMotion = if ($coverage) { 'NOT RUN' } else { & $verdict 'motionWithin' ($complete -or $workComplete) }
     unavailableCoverage = if ($coverage) { & $verdict 'lossWithin' } else { 'NOT RUN' }
+    protectedMovement = & $workVerdict 'Movement'; protectedEdit = & $workVerdict 'FirstEdit'
     memoryPeak = if (@($runs | Where-Object { -not $_.memoryWithin }).Count) { 'FAILED' } else { 'PASSED' }
-    limits = 'Additional CPU memory at most 8 MiB, as an upper bound from admission limits. Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) at most 1 ms above playback at p95 and 2 ms at p99, in every pair. Physics in the four ticks after an edit, or in all ticks after coverage returns, p99 <= 2 ms. Physics without coverage p95 <= 1 ms and p99 <= 2 ms. No held body tick while the terrain is covered. The frame interval is informational.'
-    scope = if ($reference) { "Scenario $Scenario on the reference collision mesh only. No other scenario or protected work." }
+    limits = 'Additional CPU memory at most 8 MiB, as an upper bound from admission limits. Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) at most 1 ms above playback at p95 and 2 ms at p99, in every pair. Physics in the four ticks after an edit, or in all ticks after coverage returns, p99 <= 2 ms. Physics without coverage p95 <= 1 ms and p99 <= 2 ms. No held body tick while the terrain is covered. Every protected movement: worker < 1500 ms, route <= 3000 ms, at most 3 attempts. Every protected edit: worker < 1550 ms, route <= 3250 ms, at most 2 attempts. Both: upload release to native ready and authorized receipt to consuming tick <= 50 ms each. The frame interval is informational.'
+    scope = if ($protected) { 'Protected movement and edit work between two ticks with 128 rolling rocks on the reference collision mesh only. No verdict on physics or frame times.' }
+        elseif ($reference) { "Scenario $Scenario on the reference collision mesh only. No other scenario or protected work." }
         elseif ($wake) { 'Repeated terrain edits on the game terrain only. No sustained load, coverage loss, reference collision mesh or protected work.' }
         elseif ($coverage) { 'Lost and restored coverage on the game terrain only, in regions whose level of detail stays the same. No sustained load, edit wakes, reference collision mesh or protected work.' }
         else { 'Sustained load on the game terrain only. No edit wakes, coverage loss, reference collision mesh or protected work.' }
-    comparison = $comparison; runs = $runs
+    terrainWork = $workSummary; comparison = $comparison; runs = $runs
 }
 $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json') -Encoding utf8NoBOM
 $comparison | Format-Table pair, physicsP95Us, physicsP99Us, hostWorkP95AddedUs, hostWorkP99AddedUs, intervalP95Percent, intervalP99Percent
 if ($coverage) { $comparison | Format-Table pair, lossPhysicsP95Us, lossPhysicsP99Us, lossHostWorkP95AddedUs, lossHostWorkP99AddedUs }
 if ($wake -or $coverage) { $comparison | Format-Table pair, wakePhysicsP95Us, wakePhysicsP99Us, wakeHostWorkP95AddedUs, wakeHostWorkP99AddedUs }
-Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame). Wake processing: $($summary.wakeProcessing). Unavailable coverage: $($summary.unavailableCoverage). Uninterrupted motion: $($summary.uninterruptedMotion). Memory peak: $($summary.memoryPeak)."
+if ($protected) { $workSummary | Format-Table path, cohort, arm, samples, workerP50Ms, workerMaxMs, routeP50Ms, routeMaxMs, uploadMaxMs, receiptMaxMs, within }
+Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame). Wake processing: $($summary.wakeProcessing). Unavailable coverage: $($summary.unavailableCoverage). Uninterrupted motion: $($summary.uninterruptedMotion). Protected movement: $($summary.protectedMovement). Protected edit: $($summary.protectedEdit). Memory peak: $($summary.memoryPeak)."
 Write-Host "Evidence: $root"

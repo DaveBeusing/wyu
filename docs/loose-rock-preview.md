@@ -100,8 +100,8 @@ pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 deb
 off on this route. `Measure-LooseRocks.ps1` keeps it on in both of its arms.
 
 The default scenario covers sustained load on the game terrain. `-Terrain reference` selects the
-[reference collision mesh](#reference-collision-mesh). Protected movement and edit work need their
-own evidence.
+[reference collision mesh](#reference-collision-mesh). Movement and edits under load have
+[their own scenario](#protected-movement-and-edits).
 
 ### Memory peak
 
@@ -188,9 +188,40 @@ detail, the ground can shift by a few millimetres and rise into a resting rock. 
 terrain changed again. In a portable probe with 896 rocks in such a region, 322 were stuck with the
 previous package and none with the current one. This scenario does not cover that case.
 
+### Protected movement and edits
+
+`-Scenario protected -Terrain reference` checks that full rock physics leaves the approved WP11 limits
+for movement and edits intact. It has five pairs with six measured periods each. Expect about 30
+minutes. This scenario is **NOT RUN** on the reference machine.
+
+- **Load:** 128 rocks roll across the seam and into the wall while 1,024 sleep. The first window
+  movement also wakes all 1,024 sleepers. They have to wait, because every active place is taken.
+- **Work:** every ten seconds both arms remove a small piece of ground, move the terrain window up by
+  one brick, move it back and refill the ground. The movement is that of the WP11 measurement.
+- **Pressure:** as in WP11, one speculative job occupies a worker and a second one fills the queue. The
+  renderer holds each upload until both are confirmed. No terrain is prepared in advance, so every
+  worker builds the whole window.
+- **Attempts:** every second period first refuses each admission once, so retries are measured too.
+- **Judgement:** every single live sample must stay within its limit. Playback shows the same work
+  without physics, for information only. Physics and frame times get no verdict here.
+
+| Measure | Movement | Edit |
+| --- | --- | --- |
+| Publishing worker | under 1,500 ms | under 1,550 ms |
+| Whole route up to the tick that uses the new terrain | 3,000 ms | 3,250 ms |
+| Attempts | 3 | 2 |
+| Upload release to ready, and presentation receipt to that tick | 50 ms each | 50 ms each |
+
+Rock physics never runs at the same time as this work. The game changes terrain between two ticks, and
+the rocks wait. Physics can therefore delay it only through the tick before. The route starts at the
+beginning of that tick, as if the request had just missed it, and so includes one full physics step.
+
+After the four changes the rolling rocks are removed for 360 frames. All waiting sleepers must be
+rechecked and sleep again before the next period, or the run stops.
+
 ### Reference collision mesh
 
-`-Terrain reference` runs any of the three scenarios on the collision mesh that the WP18 contract
+`-Terrain reference` runs any scenario on the collision mesh that the WP18 contract
 asks for. Pairs, ticks, recording and limits stay the same. See the
 [current results](#reference-collision-mesh-with-triangle-lanes-2026-12-23) and the
 [earlier ones](#reference-result-on-the-reference-collision-mesh-2026-12-22).

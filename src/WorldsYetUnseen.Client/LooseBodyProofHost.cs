@@ -135,6 +135,7 @@ internal sealed class LooseBodyProofHost : IDisposable
     }
 
     /// <summary>Publishes unchanged terrain in another streaming window, as movement does.</summary>
+    internal LatticeBrick WindowMinimum => selection.Minimum;
     internal void MoveWindow(PlanetVector center)
     {
         selection = Select(selection.Descriptor, center);

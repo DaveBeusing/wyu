@@ -7,7 +7,8 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     /// <summary>WP18 integrated-frame comparison with 128 active and 1,024 sleeping rocks, with 128 of 1,024 sleeping rocks
-    /// woken by repeated terrain edits, or with 128 of 1,024 rocks losing their terrain coverage. Both arms keep the camera,
+    /// woken by repeated terrain edits, or with 128 of 1,024 rocks losing their terrain coverage. The protected scenario times terrain edits and window movements
+    /// between ticks with 128 active rocks. Both arms keep the camera,
     /// barriers, terrain changes, visible rocks and submission. The reference mesh adds a wall before both arms measure.
     /// Playback omits the physics read, proposal, staging and adoption.</summary>
     private async Task RunLooseBodyGateAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
@@ -76,15 +77,28 @@ internal sealed partial class VolumeExploration
             {
                 // Both arms change the terrain between two ticks, so neither the build nor the publication is part of a sample.
                 TerrainPublicationOutcome changed;
+                long? requested = null;
+                var prior = _published.Minimum;
+                if (schedule.Protected)
+                {
+                    // Worst arrival: the request just misses the start of the previous tick and waits for all of its physics.
+                    requested = measurement.TickStarted;
+                    (_timeProtectedWork, _retryProtectedWork) = (true, schedule.RetriesAdmission(frame));
+                    Console.WriteLine(FormattableString.Invariant(
+                        $"WP18 GATE WORK {frame} {(schedule.EditsTerrain(frame) ? "FirstEdit" : "Movement")} {(_retryProtectedWork ? "Retry" : "Normal")} {(frame < schedule.WarmupFrames ? 1 : 0)} {fleet.Statistics.Active} {fleet.Statistics.Sleeping} {fleet.Statistics.HeldBodies} {measurement.TickPhysics:F3}"));
+                }
                 if (schedule.EditsTerrain(frame))
                 {
                     var (center, operation, material) = scene.Edit(frame);
-                    changed = await EditAsync(terrain, renderHost.Active, player, center, operation, material, token).ConfigureAwait(false);
+                    changed = await EditAsync(terrain, renderHost.Active, player, center, operation, material, token, operationStarted: requested).ConfigureAwait(false);
                 }
                 else
                     changed = await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, terrain.View.Frame, token,
-                        coverageCenter: schedule.WindowAway(frame) ? scene.AwayCenter : null).ConfigureAwait(false);
+                        coverageCenter: schedule.WindowAway(frame) ? scene.AwayCenter : null, operationStarted: requested).ConfigureAwait(false);
+                (_timeProtectedWork, _retryProtectedWork) = (false, false);
                 if (changed != TerrainPublicationOutcome.Presented) throw new InvalidOperationException($"Gate terrain change at frame {frame}: {changed}.");
+                if (schedule.MovesWindow(frame) && _published.Minimum == prior)
+                    throw new InvalidOperationException($"The terrain window did not move at frame {frame}.");
                 Props?.Pump(); Drain(terrain);
                 measurement.ResumeInterval();
             }
@@ -134,7 +148,7 @@ internal sealed partial class VolumeExploration
         if (!playback && !verify) recording.Save(path);
         var presented = renderHost.Active.Read().LastPresentedSequence - firstPresented;
         Console.WriteLine(FormattableString.Invariant(
-            $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", _ => "sustained" }} terrain={(schedule.ReferenceMesh ? "reference" : "game")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
+            $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", LooseBodyGateScenario.Protected => "protected", _ => "sustained" }} terrain={(schedule.ReferenceMesh ? "reference" : "game")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
         Console.WriteLine($"WP18 GATE MEMORY {LooseBodyMemory.OnReferencePlanet(SelectTerrain(player.Position, player.Heading))}");
         if (!playback && paths is not null) Console.WriteLine($"WP18 GATE PATHS {paths}");
         measurement.Write(Console.Out);

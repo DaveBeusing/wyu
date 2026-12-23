@@ -17,7 +17,7 @@ internal sealed partial class VolumeExploration
         VolumeStreamingCoordinator terrain, TerrainAdmissionRequest request, long started, CancellationToken token, R09Timing? timing = null)
     {
         var exhaust = ExhaustTerrainRetry == request.Path && request.Revision != 0 && _retryProbes.Add(request.Path);
-        var probe = exhaust || VerifyTerrainRetries && request.Revision != 0 && _retryProbes.Add(request.Path);
+        var probe = exhaust || _retryProtectedWork && timing is not null || VerifyTerrainRetries && request.Revision != 0 && _retryProbes.Add(request.Path);
         var baseline = exhaust ? terrain.Statistics : default;
         // The edit head owns FirstEdit. A probe may charge recovery beside it without consuming the sealed edit.
         var canUseRetiringLookahead = !exhaust && timing?.Path == VolumeWorkClass.FirstEdit &&
