@@ -1,0 +1,54 @@
+# Restricted ordinary terrain Oracle successors
+
+Refs #114. These exact renderer identities may use the existing
+`ReviewedFrameTerrain` source-triangle alternative:
+
+- `0.1.0+d74aae08c4d83840aebc87bc1b9578eb8ac0948c`
+- `0.1.0+dd17b9083ed68344b7880bbf9bd2d6c45ddd6ba5` (the package pinned by current WYU master)
+
+This renews a restricted source contract, not native visibility, a whole binary,
+SceneColor, installed qualification or a default rendering decision.
+
+## Checked source boundary
+
+The predecessor is renderer `35ef5e8f90dc97e04108117b0225d25844d73c58`.
+At d74, the complete Cube shader, Pipeline/WVP/input/root definitions, mesh
+packing and compiler declarations are identical to that predecessor:
+
+| Source | Git blob at 35ef and d74 |
+| --- | --- |
+| Cube.hlsl | `24c6b914b2d67c3be9b05aa2b91bcffd52e89d73` |
+| GpuPipeline.cs | `8debda3a160dc79a8f775783d8b78b2049d17b5a` |
+| GpuMeshGeometry.cs | `913d33f1cb76f319fe8e3244595d978c52b3d907` |
+| Shader compiler declarations | `2724244a529785ae5f70250e2f7416bbea014c43` |
+
+At current master a1, Cube and Pipeline have other changes. Its Rendering and
+Rendering.D3D12 subtrees are unchanged from the pinned dd17 source. The selected ordinary `VSMain` /
+`VSNormals` source, vertex selection, frame-terrain preparation and WVP/root
+constant upload remain identical. POSITION is float3 at offset 0; color and
+normal fields, input stride, root b0 and 40 constants are unchanged. Mesh packing
+retains the same blob. The selected vs_6_0 compiler jobs and common flags are
+unchanged. This is selected-source equivalence, not complete shader or DXIL
+identity. The changed filtered material helpers do not participate in this path.
+
+## Unchanged restrictions
+
+The Oracle still requires explicit false textured/shadowed/material flags,
+nonfused rendering, zero geometry translation, valid finite captured matrices,
+complete native recording and the existing arithmetic uncertainty/work limits.
+The legacy profile and all unknown-identity handling remain unchanged.
+
+SceneColor is excluded. Its HDR intermediate and fullscreen output processing
+are separate from the ordinary path, and the renderer's existing
+`MarkUnsupportedComposition` guard remains authoritative. Adding an exact
+version never makes an incomplete, optical or SceneColor capture complete.
+
+## Evidence use
+
+The retained d74 C-Horizon captures contain 72 Unknown frames per run. These
+aliases permit an independently checked offline replay; they do not assert that
+the frames become Known. Preserve original reports, raw bytes and all other
+verification fields. A replay may receive only retained-certificate credit.
+New dd17 captures need their own provenance and checks. Full phase, timing,
+memory, uploads, movement, quality and display gates remain separate; #226 stays
+NO-GO and the approved numeric limits are unchanged.

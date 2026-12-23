@@ -72,6 +72,9 @@ internal static class NativeOrbitCaptureVerifierProbe
         NativeOrbitOracleProbe.VerifyReviewedTerrainTransform();
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer);
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedFrameTerrainRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedNativeReadinessRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedPrefixTerrainRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedOrdinaryTerrainRenderer);
     }
 
     private static void VerifyRestrictedRenderer(string reviewedRenderer)
@@ -105,7 +108,8 @@ internal static class NativeOrbitCaptureVerifierProbe
                 reviewedRenderer[..11], reviewedRenderer.ToUpperInvariant(),
                 reviewedRenderer + "-dirty",
                 reviewedRenderer + " ",
-                reviewedRenderer[..^1] + "8", "0.1.0-dev.50696072816.1", "0.1.0-dev.50745919371.1",
+                reviewedRenderer[..^1] + (reviewedRenderer[^1] == '8' ? "9" : "8"),
+                "0.1.0-dev.50696072816.1", "0.1.0-dev.50745919371.1",
             })
             {
                 Reset(); fixture.Manifest["renderer"] = renderer; fixture.Flush(); Unknown();
