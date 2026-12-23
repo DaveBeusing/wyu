@@ -191,8 +191,8 @@ previous package and none with the current one. This scenario does not cover tha
 ### Protected movement and edits
 
 `-Scenario protected -Terrain reference` checks that full rock physics leaves the approved WP11 limits
-for movement and edits intact. It has five pairs with six measured periods each. Expect about 30
-minutes. This scenario is **NOT RUN** on the reference machine.
+for movement and edits intact. It has five pairs with six measured periods each. Expect about 15
+minutes. The [reference result](#reference-result-for-protected-movement-and-edits-2026-12-23) is below.
 
 - **Load:** 128 rocks roll across the seam and into the wall while 1,024 sleep. The first window
   movement also wakes all 1,024 sleepers. They have to wait, because every active place is taken.
@@ -243,6 +243,33 @@ Every scenario also reports `uninterruptedMotion`. It is `FAILED` when a rock is
 terrain is covered. A held rock costs almost nothing and would otherwise improve the timing. The
 default contact path holds rolling rocks on these slopes, so use projected contact here. It needs
 Groundwork `0.1.0-dev.51175492557.1` or newer; before, projected contact held them as well.
+
+### Reference result for protected movement and edits, 2026-12-23
+
+The protected scenario **PASSED** with projected contact on L-KOLDBEUSING at WYU `3a8678e` with
+Groundwork `0.1.0-dev.51400892054.1`. Mesh and power settings are those of the other runs on the
+reference mesh. All 120 live samples stayed within every limit, 30 for each row. The table shows
+median and maximum.
+
+| Work | Admission | Worker | Route | Route in playback |
+| --- | --- | --- | --- | --- |
+| Movement | first attempt | 168 / 274 ms | 196 / 308 ms | 187 / 243 ms |
+| Movement | after one refusal | 170 / 247 ms | 195 / 280 ms | 193 / 256 ms |
+| Edit | first attempt | 167 / 257 ms | 193 / 295 ms | 196 / 278 ms |
+| Edit | after one refusal | 168 / 285 ms | 196 / 316 ms | 190 / 275 ms |
+
+- The limits are 1,500 ms and 3,000 ms for movement and 1,550 ms and 3,250 ms for edits. The slowest
+  live route took a tenth of its limit.
+- Upload release to ready took at most 7.6 ms and the receipt to the next tick at most 0.25 ms, both
+  with a limit of 50 ms. Every refused admission succeeded at the second attempt.
+- The physics step before the work took up to 0.86 ms. The live maxima are 18 to 66 ms above playback,
+  which this step does not explain. The cause was not examined.
+- No rock was held, physics allocated nothing, and every later live run reproduced the recording exactly.
+- Task Manager was open. The window was unlocked and fully visible in all three samples, taken every
+  five minutes.
+- `summary.json` SHA-256: `7EC3F062E6AAEFDC0E830D3E0D17B36F3880A1696E775A360DAEE9C96BDB2578`.
+
+The default contact path is NOT RUN in this scenario.
 
 ### Reference collision mesh with triangle lanes, 2026-12-23
 
