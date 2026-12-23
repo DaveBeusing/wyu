@@ -8,7 +8,7 @@ internal sealed partial class VolumeExploration
 {
     /// <summary>WP18 integrated-frame comparison with 128 active and 1,024 sleeping rocks, with 128 of 1,024 sleeping rocks
     /// woken by repeated terrain edits, or with 128 of 1,024 rocks losing their terrain coverage. The protected scenario times terrain edits and window movements
-    /// between ticks with 128 active rocks. Both arms keep the camera,
+    /// between ticks with 128 active rocks. The rebase scenario moves the rendering origin between ticks. Both arms keep the camera,
     /// barriers, terrain changes, visible rocks and submission. The reference mesh adds a wall before both arms measure.
     /// Playback omits the physics read, proposal, staging and adoption.</summary>
     private async Task RunLooseBodyGateAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
@@ -70,15 +70,16 @@ internal sealed partial class VolumeExploration
         // Settling, recording storage and file loading differ between the arms; neither may leave garbage for the samples.
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         ulong firstPresented = 0;
-        int skippedUpdates = 0;
+        int skippedUpdates = 0, rebases = 0;
         for (int frame = 0; frame < recording.Frames; frame++)
         {
-            if (schedule.EditsTerrain(frame) || schedule.MovesWindow(frame))
+            if (schedule.EditsTerrain(frame) || schedule.MovesWindow(frame) || schedule.MovesOrigin(frame))
             {
                 // Both arms change the terrain between two ticks, so neither the build nor the publication is part of a sample.
                 TerrainPublicationOutcome changed;
                 long? requested = null;
                 var prior = _published.Minimum;
+                var origin = terrain.View.Frame.Origin;
                 if (schedule.Protected)
                 {
                     // Worst arrival: the request just misses the start of the previous tick and waits for all of its physics.
@@ -93,12 +94,19 @@ internal sealed partial class VolumeExploration
                     changed = await EditAsync(terrain, renderHost.Active, player, center, operation, material, token, operationStarted: requested).ConfigureAwait(false);
                 }
                 else
-                    changed = await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, terrain.View.Frame, token,
+                    changed = await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading,
+                        schedule.MovesOrigin(frame) ? scene.Origin(frame) : terrain.View.Frame, token,
                         coverageCenter: schedule.WindowAway(frame) ? scene.AwayCenter : null, operationStarted: requested).ConfigureAwait(false);
                 (_timeProtectedWork, _retryProtectedWork) = (false, false);
                 if (changed != TerrainPublicationOutcome.Presented) throw new InvalidOperationException($"Gate terrain change at frame {frame}: {changed}.");
                 if (schedule.MovesWindow(frame) && _published.Minimum == prior)
                     throw new InvalidOperationException($"The terrain window did not move at frame {frame}.");
+                if (schedule.MovesOrigin(frame))
+                {
+                    if (terrain.View.Frame.Origin == origin || _published.Minimum != prior)
+                        throw new InvalidOperationException($"The rendering origin did not move alone at frame {frame}.");
+                    if (schedule.Measured(frame)) rebases++;
+                }
                 Props?.Pump(); Drain(terrain);
                 measurement.ResumeInterval();
             }
@@ -148,8 +156,9 @@ internal sealed partial class VolumeExploration
         if (!playback && !verify) recording.Save(path);
         var presented = renderHost.Active.Read().LastPresentedSequence - firstPresented;
         Console.WriteLine(FormattableString.Invariant(
-            $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", LooseBodyGateScenario.Protected => "protected", _ => "sustained" }} terrain={(schedule.ReferenceMesh ? "reference" : "game")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
+            $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", LooseBodyGateScenario.Protected => "protected", LooseBodyGateScenario.Rebase => "rebase", _ => "sustained" }} terrain={(schedule.ReferenceMesh ? "reference" : "game")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
         Console.WriteLine($"WP18 GATE MEMORY {LooseBodyMemory.OnReferencePlanet(SelectTerrain(player.Position, player.Heading))}");
+        if (schedule.Rebase) Console.WriteLine($"WP18 GATE REBASES {rebases}");
         if (!playback && paths is not null) Console.WriteLine($"WP18 GATE PATHS {paths}");
         measurement.Write(Console.Out);
     }

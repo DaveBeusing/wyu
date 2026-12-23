@@ -39,6 +39,7 @@ internal static class LooseBodyGateProof
         TerrainChanges(Wake with { ReferenceMesh = true });
         TerrainChanges(Coverage with { ReferenceMesh = true });
         TerrainChanges(Protected);
+        OriginChanges();
         Console.WriteLine("PASS: WP18 gate route holds 128 active and 1024 sleeping rocks and replays them exactly, also while terrain edits wake 128 of them or 128 lose their coverage, on the game terrain and on the reference collision mesh, within 8 MiB of additional memory.");
     }
 
@@ -140,6 +141,33 @@ internal static class LooseBodyGateProof
                 }
                 if (verify || schedule.ReferenceMesh) Console.WriteLine($"WP18 gate {schedule.Scenario} scenario on the {(schedule.ReferenceMesh ? "reference mesh" : "game terrain")}: {scene.LevelPlaces} safe and {scene.WakeablePlaces} affected level places, {changes} terrain changes, {held} held body ticks.");
             }
+        }
+    }
+
+    /// <summary>Moving the rendering origin changes nothing: every rock keeps the exact committed state that it has without the
+    /// moves, including status, sleep counter and wake debt.</summary>
+    private static void OriginChanges()
+    {
+        var schedule = new LooseBodyGateSchedule(Ticks, LooseBodyGateScenario.Rebase, ReferenceMesh: true);
+        var (moved, movedScene, _) = OpenGameTerrain(schedule);
+        var (still, stillScene, _) = OpenGameTerrain(schedule with { Scenario = LooseBodyGateScenario.Sustained });
+        using (moved) using (still)
+        {
+            int moves = 0;
+            for (int frame = 0; frame < schedule.Frames; frame++)
+            {
+                if (schedule.MovesOrigin(frame))
+                {
+                    moved.RebaseInspection(movedScene.Origin(frame));
+                    Check(moved.Terrain.View.Frame.Origin != still.Terrain.View.Frame.Origin == schedule.OriginAway(frame), $"Wrong rendering origin at frame {frame}");
+                    moves++;
+                }
+                Step(moved, movedScene, frame);
+                Step(still, stillScene, frame);
+                Check(movedScene.Snapshots.AsSpan(0, movedScene.Count).SequenceEqual(stillScene.Snapshots.AsSpan(0, stillScene.Count)),
+                    $"The rendering origin changed a rock at frame {frame}");
+            }
+            Console.WriteLine($"WP18 gate Rebase scenario on the reference mesh: {moves} moves of the rendering origin, no rock changed.");
         }
     }
 
