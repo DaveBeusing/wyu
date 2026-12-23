@@ -20,7 +20,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     AlphaOverlay? overlay, PrototypeMouseLook? mouse, VolumeWorldSlot? slot, AlphaDiagnostics? diagnostics,
     bool freeTestWorld = false, bool orbitDemo = false, VolumeAuroraOptions? volumeAurora = null)
 {
-    private long MeshBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 10 * 1024 * 1024 : 32 * 1024 * 1024;
+    /// <summary>Admitted mesh payload of one terrain generation on the reference planet.</summary>
+    internal const long ReferenceMeshBytes = 10 * 1024 * 1024;
+    private long MeshBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? ReferenceMeshBytes : 32 * 1024 * 1024;
     private long NativeBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 8 * 1024 * 1024 : 32 * 1024 * 1024;
     private long PackingBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
     private const int RouteSteps = 480;
@@ -63,6 +65,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     internal VolumeStreamingCoordinator CreateTerrain(bool restore = true)
     {
         var unit = Charge(SelectTerrain(cave is null ? new(16, ReferencePlanet.RadiusMeters, 16) : CavePlanet.SurfaceProbe, East));
+        // These six generation credits also bound the memory of loose rocks, see LooseBodyMemory.
         var baseline = unit.Retained + unit.Retained;
         baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16, CpuBytes = baseline.CpuBytes + 32L * OverlayLimit };
         var movement = diagnostics?.LimitPlanetStreaming == true ? unit with { CpuBytes = unit.CpuBytes - 1 } : unit;

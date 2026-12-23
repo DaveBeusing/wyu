@@ -100,8 +100,48 @@ pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 deb
 off on this route. `Measure-LooseRocks.ps1` keeps it on in both of its arms.
 
 The default scenario covers sustained load on the game terrain. `-Terrain reference` selects the
-[reference collision mesh](#reference-collision-mesh). The memory peak and protected movement and
-edit work need their own evidence.
+[reference collision mesh](#reference-collision-mesh). Protected movement and edit work need their
+own evidence.
+
+### Memory peak
+
+Loose rocks may add at most 8 MiB of CPU memory. Every run reports an upper bound, `memoryPeak` in
+the summary judges it, and `--loose-body-proof` fails above the limit. The bound is computed and not
+sampled, so it is the same on every machine and for every terrain within the mesh budget:
+
+| Part | Bytes |
+| --- | --- |
+| Collision data of six terrain generations, each with its full 10 MiB mesh budget | 5,044,176 |
+| Fleet with bodies, commands, wake index and caches | 2,101,512 |
+| Two copies of the full snapshot | 350,272 |
+| Stack for building the collision data and for queries | 131,072 |
+| Core publication values | 6,040 |
+| **Total** of 8,388,608 allowed | **7,633,072** |
+
+Six is the most that the streaming budget admits: two retained generations and one for each of its
+four work classes. Groundwork's `--memory-overlap-no-gc-controls` builds six real generations and
+confirms the parts. The bound leaves out the recording and the samples of this measurement, which the
+game does not have.
+
+**Cave worlds are not covered.** This bound and the WP18 measurements use the reference planet. The
+playable `--loose-body-demo` can also open Ember Caves and Ember Ridges, whose mesh budget is 32 MiB.
+Their admission limits alone allow 18,643,120 bytes, more than the limit. The meshes are smaller in
+practice: seven places in each world had at most 134,700 triangles, which gives about 8.3 million
+bytes for six such generations. That is just within the limit, but a sample is no guarantee.
+
+### Allocations
+
+Physics may not allocate after the warm-up. The summary lists every tick with a nonzero counter in
+`allocatedTicks`. The counter can move without an allocation: a background garbage collection pauses
+the process a second time, and that pause returns the unused rest of the thread's 8 KiB block. Such a
+tick has a collector pause inside the physics step and less than 8,192 bytes, and
+`matchesCollectorPause` marks it. Bytes without such a pause have another cause. All bytes stay in
+`physicsAllocatedBytes`, and a match alone does not prove that the step allocated nothing.
+
+`scripts/Wp16AllocationCounterProbe` shows the effect without any physics. A longer variant ran
+40,000 windows without an allocation (Linux, .NET 10.0.16). A new collection paused 1,317 of them, and
+the counter stayed at zero. A later pause hit 1,217 others, and all of these were nonzero, up to
+8,120 bytes. No window without a pause was. With background collection off, all 20,000 were zero.
 
 ### Edit wakes
 
@@ -201,7 +241,8 @@ collision mesh, each in all five pairs. Machine, mesh, power settings and protoc
   the same motion. `scripts/Wp16AllocationCounterProbe` shows such values, 456 to 8,120 bytes, in
   windows without any allocation while a background garbage collection runs, and none with background
   collection off (Linux, .NET 10.0.16). That is the likely cause, but it was not observed in this
-  run. The script reports allocations and does not judge them.
+  run. Later runs record what is needed to [recognize it](#allocations). The script reports
+  allocations and does not judge them.
 - Performance cores started 95 % of the live ticks under sustained load and 84 % in the two other
   scenarios. Under sustained load the clock probe varied between 6.2 and 16.1 µs on them (p5 to p95).
 - Single physics ticks took up to 3.18 ms. The limits apply to p95 and p99 only.
