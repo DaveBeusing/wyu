@@ -195,10 +195,33 @@ and Groundwork `0.1.0-dev.51358927729.1`.
   phase, 46 to 66 % of their ticks were slow in every run. Physics p95 was 645–681 µs in the fast
   ticks and 1,111–1,169 µs in the slow ones. The other CPU work slowed down with it.
 - The processor changed between two ticks in 66 % of all cases, and ticks after a change were slower.
-  A lower clock after the wait between ticks is a likely further cause, but was not measured.
+  The [pacing comparison](#pacing-comparison-2026-12-23) below traces most of this to the clock.
 - Task Manager was open and used about 15 % of one core. The window was unlocked and fully visible in
   all six samples.
 - `summary.json` SHA-256: `55DE10FF568EA942B152830FEA8DB9A608879832C740E89D5E5D4364A75DBBC6`.
+
+### Pacing comparison, 2026-12-23
+
+One pair of sustained runs per `-Pacing` value on the same machine and mesh, with WYU `c9ee45d` and
+Groundwork `0.1.0-dev.51358927729.1`. This is a diagnostic, not a gate run. It asked whether another
+wait between ticks makes physics at least 15 % faster.
+
+| Physics step | Timer | Fixed thread | Fixed thread, 1 ms spin |
+| --- | --- | --- | --- |
+| p50 | 635 µs | 798 µs | 799 µs |
+| p95 | 1,079 µs | 1,221 µs | 1,191 µs |
+| p99 | 1,339 µs | 1,431 µs | 1,400 µs |
+
+- Neither alternative helped, so the answer is **NO-GO** and the game keeps its timer.
+- The clock probe before each tick took between 6.2 µs (p5) and 16.1 µs (p95) on performance cores,
+  so their clock varied by more than a factor of two. With the timer it explains most of the slow
+  ticks: its rank correlation with their slowness is 0.89. A change of core cost only 4 to 7 %.
+- Scaled to the full clock, physics p95 on performance cores would be about 492 µs. This is an
+  extrapolation, not a measurement. No power setting was changed.
+- `summary.json` SHA-256: timer
+  `F6AE0633BC6D96EBED24D95A2E50565F135C465DB51BF04079B921E007747C57`, fixed thread
+  `11542F43726D570D2128577AABF1A984B5E56A4A9768B7ED2D94563E5C224EE5`, spin
+  `742C3596684510AD2DC3D3371C775FC5F9537E801D12EE8F42787D81DAACCCA2`.
 
 ### Reference result on the reference collision mesh, 2026-12-22
 
