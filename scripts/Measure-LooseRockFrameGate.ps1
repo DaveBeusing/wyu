@@ -10,7 +10,7 @@ param(
     [ValidateRange(1, 10000)][int]$Ticks = $(if ($Scenario -eq 'protected') { 1428 } else { 10000 }),
     [ValidateSet('sustained', 'wake', 'coverage', 'protected')][string]$Scenario = 'sustained',
     [ValidateSet('game', 'reference')][string]$Terrain = 'game',
-    [ValidateSet('projected', 'default')][string]$Contact = 'projected',
+    [ValidateSet('projected', 'original')][string]$Contact = 'projected',
     [ValidateSet('timer', 'thread', 'spin')][string]$Pacing = 'timer',
     [ValidateSet('hardware', 'warp')][string]$Adapter = 'hardware',
     [string]$MachineLabel = 'local-workstation'

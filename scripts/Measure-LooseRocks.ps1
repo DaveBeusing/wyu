@@ -1,4 +1,4 @@
-# Compares default and projected WP18 contact in the scripted 32-rock route. Diagnostic only; it applies no gate.
+# Compares original and projected WP18 contact in the scripted 32-rock route. Diagnostic only; it applies no gate.
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$Assembly = (Join-Path $PSScriptRoot '../artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'),
@@ -26,7 +26,7 @@ function Measure-Arm([int]$Pair, [string]$Arm) {
     $fixture = (New-Item -ItemType Directory -Path (Join-Path $root "$Pair-$Arm-world")).FullName
     New-Item -ItemType File -Path (Join-Path $fixture 'wyu-volume-smoke.fixture') | Out-Null
     $log = Join-Path $root "$Pair-$Arm.log"
-    $env:WYU_WP18_PROJECTED_CONTACT = if ($Arm -eq 'projected') { '1' } else { $null }
+    $env:WYU_WP18_PROJECTED_CONTACT = if ($Arm -eq 'projected') { '1' } else { '0' }
     dotnet $client --loose-body-smoke $fixture $Adapter *> $log
     if ($LASTEXITCODE -ne 0) { throw "Pair $Pair $Arm failed. See $log." }
     $lines = Get-Content -LiteralPath $log
@@ -56,7 +56,7 @@ function Measure-Arm([int]$Pair, [string]$Arm) {
 try {
     $env:WYU_WP18_MEASURE = '1'
     $runs = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
-        $order = if ($pair % 2) { 'default', 'projected' } else { 'projected', 'default' }
+        $order = if ($pair % 2) { 'original', 'projected' } else { 'projected', 'original' }
         foreach ($arm in $order) { Measure-Arm $pair $arm }
     })
 } finally {
