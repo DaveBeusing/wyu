@@ -72,6 +72,9 @@ internal static class NativeOrbitCaptureVerifierProbe
         NativeOrbitOracleProbe.VerifyReviewedTerrainTransform();
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedReviewedTerrainRenderer);
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedFrameTerrainRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedNativeReadinessRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedPrefixTerrainRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.CapturedOrdinaryTerrainRenderer);
     }
 
     private static void VerifyRestrictedRenderer(string reviewedRenderer)
