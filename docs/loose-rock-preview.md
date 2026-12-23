@@ -50,11 +50,18 @@ support removal before terrain restoration. It creates no renderer or game windo
 `--loose-body-smoke <fixture-root> hardware|warp` is a bounded native correctness
 route requiring a fresh isolated directory with a `wyu-volume-smoke.fixture` marker.
 
-## Projected contact preview
+## Projected contact
 
-`WYU_WP18_PROJECTED_CONTACT=1` selects the engine's unqualified projected contact for
-this scene. It is off by default. Rock trajectories differ from the default path, so a
-continued save can settle differently.
+This scene uses the engine's projected contact. It passed the WP18 frame gate below in all four
+scenarios with the pinned package. `WYU_WP18_PROJECTED_CONTACT=0` selects the original contact for
+comparisons. Results below call the original contact "default", because it was the default then.
+
+A save does not record the contact path, and its format is unchanged, so older demo worlds open as
+before. Their rocks continue with projected contact. In 60 sampled saves at 20 start places on four
+planets, 1,918 of 1,920 rocks ended within 0.5 mm of the original path after 20 seconds. The other two
+ended up to 9 cm away in one save, where the original contact had held rocks in place. Resting rocks
+settle by up to 3 mm, as with the original contact. `--loose-body-proof` repeats three of these saves.
+Only the demo's own worlds contain loose rocks.
 
 `scripts/Measure-LooseRocks.ps1 -OutputDirectory <new directory>` compares both paths in
 five alternating pairs of the scripted route. Each run drops 32 rocks every 90 frames and
@@ -67,7 +74,7 @@ and does not evaluate the WP18 gate.
 
 `scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory <new directory>` compares live
 physics with recorded playback on the reference machine. It runs five pairs of 10,000
-measured ticks at 60 Hz with projected contact; `-Contact default` selects the default path.
+measured ticks at 60 Hz with projected contact; `-Contact original` selects the original path.
 Expect about 35 minutes per contact path. Keep the game window visible and the machine idle.
 The script clears inherited `WYU_*` settings for its runs and restores them afterwards.
 

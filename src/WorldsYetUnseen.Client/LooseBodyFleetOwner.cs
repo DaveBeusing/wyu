@@ -10,8 +10,8 @@ internal sealed class LooseBodyFleetOwner : IDisposable
 {
     private readonly VolumeStreamingCoordinator terrain;
     private bool disposed;
-    /// <summary>Unqualified WP18 contact preview, default off. Trajectories differ from the default path.</summary>
-    internal static bool ProjectedContactRequested { get; } = Environment.GetEnvironmentVariable("WYU_WP18_PROJECTED_CONTACT") == "1";
+    /// <summary>Projected contact is the default. WYU_WP18_PROJECTED_CONTACT=0 selects the original path for comparisons; its trajectories differ.</summary>
+    internal static bool ProjectedContactRequested { get; } = Environment.GetEnvironmentVariable("WYU_WP18_PROJECTED_CONTACT") != "0";
     internal LooseBodyFleet Fleet { get; }
     internal LooseBodyFleetOwner(VolumeStreamingCoordinator terrain, bool projectedContact)
     {
