@@ -22,7 +22,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 {
     /// <summary>Admitted mesh payload of one terrain generation on the reference planet.</summary>
     internal const long ReferenceMeshBytes = 10 * 1024 * 1024;
-    private long MeshBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? ReferenceMeshBytes : 32 * 1024 * 1024;
+    /// <summary>Loose rocks add collision data to every terrain generation, so their sessions admit less terrain in cave worlds.</summary>
+    internal bool LooseBodySession { get; init; }
+    private long MeshBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? ReferenceMeshBytes :
+        LooseBodySession ? LooseBodyMemory.CaveMeshBytes : 32 * 1024 * 1024;
     private long NativeBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 8 * 1024 * 1024 : 32 * 1024 * 1024;
     private long PackingBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
     private const int RouteSteps = 480;
@@ -55,7 +58,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private VolumePublicationInfo _published;
     private int _transitions, _views, _windows, _fineBricks;
 
-    private CavePlanet? cave => slot?.Cave;
+    /// <summary>A cave world without a save slot, for checks that run without Windows storage.</summary>
+    private CavePlanet? UnsavedCave { get; init; }
+    private CavePlanet? cave => slot?.Cave ?? UnsavedCave;
     private bool Connected => cave?.Descriptor.GeneratorVersion == PlanetGeologyField.ConnectedGeneratorVersion;
     private ReferencePlanet planet => reference ?? throw new InvalidOperationException("This world uses cave geology.");
     private PlanetDescriptor Descriptor => cave?.Descriptor ?? planet.Descriptor;
