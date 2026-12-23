@@ -2,30 +2,39 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.51358927729.1`, with package-content lockfile hashes.
+at `0.1.0-dev.51400892054.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[51358927729, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51358927729/attempts/1),
-source `8f1bbac01c26ffe5299271ecb95705dd4aa49bc0` (Groundwork #422 and #423).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51358927729.1-immutable-complete)
+[51400892054, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51400892054/attempts/1),
+source `dd17b9083ed68344b7880bbf9bd2d6c45ddd6ba5` (Groundwork #424).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51400892054.1-immutable-complete)
 retains fifteen assets with verified published digests.
-Original manifest SHA-256: `034565CFBF65F55AE33C980120079D9D6ADAD28D6A7F7CDFE390489B6AB53E63`;
-archive record `165F8FEECAF798070567257343004768EF9A53752B7727658254FF5460A5B90D`;
-original artifact ZIP `5297C67F154722219635BAB75AD9D8AB8C8B23543CF664E3BA7E469E91ECDCFE`.
+Original manifest SHA-256: `DDB8082F38925C1E94F4FF9FF7C22C40EE647635078C9D03167CD08B719891E6`;
+archive record `4EBF1E1144B0429B6DD911E56F0350B2F1A384FAF050F0C248157417FC16AD70`;
+original artifact ZIP `9B1AE2CD972B3D2A6E19307C6BA7DE18ED42B07765F9F9B48E1373FEF022C067`.
 The LICENSE digest remains unchanged.
 
-This cut makes the sweeps of rolling loose bodies cheaper with unchanged motion. It also contains
-the opt-in linear scene color output of Groundwork #422, which WYU does not enable yet. On the
-[reference collision mesh](loose-rock-preview.md#sustained-load-with-cheaper-sweeps-2026-12-23)
-the WP18 frame gate still failed with it for sustained load. The other scenarios are NOT RUN with it.
+This cut makes the sweeps of rolling loose bodies cheaper again, with bit-identical motion. The WP18
+frame gate is NOT RUN with it.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
 Affected builds, proofs and required consumer CI bind this new package cohort;
 packaging transfers no visual, manual, installed or performance qualification.
 
-The preceding rolling-motion pin used regular producer `51175492557`, source
+The preceding cheaper-sweeps pin used regular producer `51358927729`, source
+`8f1bbac01c26ffe5299271ecb95705dd4aa49bc0` (Groundwork #422 and #423), with immutable tag
+`archive-groundwork-0.1.0-dev.51358927729.1-immutable-complete`.
+Its original manifest was `034565CFBF65F55AE33C980120079D9D6ADAD28D6A7F7CDFE390489B6AB53E63`,
+archive record `165F8FEECAF798070567257343004768EF9A53752B7727658254FF5460A5B90D`,
+and original ZIP `5297C67F154722219635BAB75AD9D8AB8C8B23543CF664E3BA7E469E91ECDCFE`.
+That cut made the sweeps of rolling loose bodies cheaper with unchanged motion and added the opt-in
+linear scene color output. On the
+[reference collision mesh](loose-rock-preview.md#sustained-load-with-cheaper-sweeps-2026-12-23)
+the WP18 frame gate still failed with it for sustained load. The other scenarios were NOT RUN.
+
+The earlier rolling-motion pin used regular producer `51175492557`, source
 `31abb7eeda404fd9d91a2ef8d34bc26542e09c29` (Groundwork #420), with immutable tag
 `archive-groundwork-0.1.0-dev.51175492557.1-immutable-complete`.
 Its original manifest was `ECA36B6B1F5822A9FAEC3E9FDB63925AE49D4FA8EF0D8D3281AC6DA446F39091`,
