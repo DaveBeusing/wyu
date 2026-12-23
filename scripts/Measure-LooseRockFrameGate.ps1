@@ -63,17 +63,25 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
     $lossPhysics = [Collections.Generic.List[double]]::new(); $lossWork = [Collections.Generic.List[double]]::new()
     $threads = [Collections.Generic.HashSet[int]]::new(); $probe = [Collections.Generic.List[double]]::new($Ticks)
     $byProcessor = [Collections.Generic.SortedDictionary[int, Collections.Generic.List[double]]]::new()
-    $held = 0L; $allocated = 0L; $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null; $runMesh = $null; $paths = $null
+    $held = 0L; $allocated = 0L; $memory = $null; $allocatedTicks = [Collections.Generic.List[object]]::new(); $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null; $runMesh = $null; $paths = $null
     $active = if ($Arm -eq 'live') { 128 } else { 0 }; $sleeping = if ($Arm -eq 'live') { 1024 } else { 0 }
     foreach ($line in [IO.File]::ReadLines($log)) {
         if ($line.StartsWith('WP18 GATE FRAME ', [StringComparison]::Ordinal)) {
             $f = $line.Split(' ')
-            if ($f.Length -ne 18 -or [int]$f[3] -ne $work.Count) { throw "Pair $Pair $Arm has a malformed frame: $line" }
+            if ($f.Length -ne 20 -or [int]$f[3] -ne $work.Count) { throw "Pair $Pair $Arm has a malformed frame: $line" }
             $phase = $work.Count % $cycleTicks
             $physics.Add([double]::Parse($f[4], $culture)); $work.Add([double]::Parse($f[5], $culture)); $interval.Add([double]::Parse($f[6], $culture))
             $processor = [int]$f[15]; [void]$threads.Add([int]$f[16]); $probe.Add([double]::Parse($f[17], $culture))
             if (-not $byProcessor.ContainsKey($processor)) { $byProcessor[$processor] = [Collections.Generic.List[double]]::new() }
             $byProcessor[$processor].Add($work[-1])
+            if ([long]$f[7] -ne 0) {
+                # The second pause of a background collection returns the rest of the thread's 8 KiB allocation block, which the
+                # counter reports as allocated. Without a pause inside the physics step, the bytes have another cause.
+                $allocatedTicks.Add([pscustomobject]@{
+                    tick = [int]$f[3]; bytes = [long]$f[7]; pauseUs = [double]::Parse($f[18], $culture); collectionsStarted = [int]$f[19]
+                    matchesCollectorPause = [double]::Parse($f[18], $culture) -gt 0 -and [long]$f[7] -gt 0 -and [long]$f[7] -lt 8192
+                })
+            }
             $allocated += [long]$f[7]; $sweeps += [long]$f[10]; $held += [long]$f[11]
             if ($coverage) {
                 $frame = $work.Count - 1; $frame = $frame % ($periodFrames - $gapFrames) + $gapFrames
@@ -101,6 +109,7 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
         }
         elseif ($line.StartsWith('WP18 GATE ROUTE ', [StringComparison]::Ordinal)) { $route = $line }
         elseif ($line.StartsWith('WP18 GATE MESH ', [StringComparison]::Ordinal)) { $runMesh = $line.Substring(15) }
+        elseif ($line.StartsWith('WP18 GATE MEMORY ', [StringComparison]::Ordinal)) { $memory = $line.Substring(17) }
         elseif ($line.StartsWith('WP18 GATE PATHS ', [StringComparison]::Ordinal)) { $paths = $line.Substring(16) }
         elseif ($line.StartsWith('WP18 GATE GC ', [StringComparison]::Ordinal)) { $gc = $line.Substring(13) }
     }
@@ -121,11 +130,13 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
             throw "Pair $Pair $Arm did not use the seam and the wall: $paths"
         }
     }
+    if ($memory -cnotmatch '^peak=(\d+) limit=(\d+) ') { throw "Pair $Pair $Arm has no memory bound: $memory" }
+    $memoryWithin = [long]$Matches[1] -le 8MB
     Write-Host "Collected pair $Pair of $Pairs, $Arm."
     $result = [ordered]@{
         pair = $Pair; arm = $Arm; order = $Order; verifiedAgainstRecording = [bool]$verified
         physicsUs = Get-Percentiles $physics.ToArray(); hostWorkUs = Get-Percentiles $work.ToArray(); frameIntervalUs = Get-Percentiles $interval.ToArray()
-        sweeps = $sweeps; heldBodyTicks = $held; physicsAllocatedBytes = $allocated; presentedFrames = $presented; collections = $gc
+        sweeps = $sweeps; heldBodyTicks = $held; physicsAllocatedBytes = $allocated; allocatedTicks = $allocatedTicks.ToArray(); memoryBound = $memory; memoryWithin = $memoryWithin; presentedFrames = $presented; collections = $gc
         # Information only: threads that ran ticks, a fixed core-bound loop after each tick, and host work per logical processor.
         tickThreads = $threads.Count; clockProbeUs = Get-Percentiles $probe.ToArray()
         processors = @(foreach ($entry in $byProcessor.GetEnumerator()) { [pscustomobject]@{ processor = $entry.Key; ticks = $entry.Value.Count; hostWorkUs = Get-Percentiles $entry.Value.ToArray() } })
@@ -186,7 +197,7 @@ $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
 # Every pair must stay within the approved limits.
 $verdict = { param($Name) if (-not $complete) { 'NOT RUN' } elseif (@($comparison | Where-Object { -not $_.$Name }).Count) { 'FAILED' } else { 'PASSED' } }
 $summary = [ordered]@{
-    schema = 'wyu.wp18-frame-gate.v7'; scenario = $Scenario; pacing = $Pacing; terrain = $Terrain; referenceMesh = $script:mesh; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
+    schema = 'wyu.wp18-frame-gate.v8'; scenario = $Scenario; pacing = $Pacing; terrain = $Terrain; referenceMesh = $script:mesh; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
     pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = if ($wake) { 0 } elseif ($coverage) { $falling } else { 128 }; sleepingRocks = if ($coverage) { 1024 - $falling } else { 1024 }; uncoveredRocks = if ($coverage) { $uncovered } else { 0 }; wokenRocksPerEdit = if ($wake) { 128 } else { 0 }
     clientSha256 = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
     recordingSha256 = (Get-FileHash -LiteralPath $recording -Algorithm SHA256).Hash
@@ -194,16 +205,17 @@ $summary = [ordered]@{
     wakeProcessing = if ($wake -or $coverage) { & $verdict 'wakeWithin' } else { 'NOT RUN' }
     uninterruptedMotion = if ($coverage) { 'NOT RUN' } else { & $verdict 'motionWithin' }
     unavailableCoverage = if ($coverage) { & $verdict 'lossWithin' } else { 'NOT RUN' }
-    limits = 'Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) at most 1 ms above playback at p95 and 2 ms at p99, in every pair. Physics in the four ticks after an edit, or in all ticks after coverage returns, p99 <= 2 ms. Physics without coverage p95 <= 1 ms and p99 <= 2 ms. No held body tick while the terrain is covered. The frame interval is informational.'
-    scope = if ($reference) { "Scenario $Scenario on the reference collision mesh only. No other scenario, memory peak or protected work." }
-        elseif ($wake) { 'Repeated terrain edits on the game terrain only. No sustained load, coverage loss, reference collision mesh, memory peak or protected work.' }
-        elseif ($coverage) { 'Lost and restored coverage on the game terrain only, in regions whose level of detail stays the same. No sustained load, edit wakes, reference collision mesh, memory peak or protected work.' }
-        else { 'Sustained load on the game terrain only. No edit wakes, coverage loss, reference collision mesh, memory peak or protected work.' }
+    memoryPeak = if (@($runs | Where-Object { -not $_.memoryWithin }).Count) { 'FAILED' } else { 'PASSED' }
+    limits = 'Additional CPU memory at most 8 MiB, as an upper bound from admission limits. Physics p95 <= 1 ms and p99 <= 2 ms. CPU frame (host work per tick) at most 1 ms above playback at p95 and 2 ms at p99, in every pair. Physics in the four ticks after an edit, or in all ticks after coverage returns, p99 <= 2 ms. Physics without coverage p95 <= 1 ms and p99 <= 2 ms. No held body tick while the terrain is covered. The frame interval is informational.'
+    scope = if ($reference) { "Scenario $Scenario on the reference collision mesh only. No other scenario or protected work." }
+        elseif ($wake) { 'Repeated terrain edits on the game terrain only. No sustained load, coverage loss, reference collision mesh or protected work.' }
+        elseif ($coverage) { 'Lost and restored coverage on the game terrain only, in regions whose level of detail stays the same. No sustained load, edit wakes, reference collision mesh or protected work.' }
+        else { 'Sustained load on the game terrain only. No edit wakes, coverage loss, reference collision mesh or protected work.' }
     comparison = $comparison; runs = $runs
 }
 $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json') -Encoding utf8NoBOM
 $comparison | Format-Table pair, physicsP95Us, physicsP99Us, hostWorkP95AddedUs, hostWorkP99AddedUs, intervalP95Percent, intervalP99Percent
 if ($coverage) { $comparison | Format-Table pair, lossPhysicsP95Us, lossPhysicsP99Us, lossHostWorkP95AddedUs, lossHostWorkP99AddedUs }
 if ($wake -or $coverage) { $comparison | Format-Table pair, wakePhysicsP95Us, wakePhysicsP99Us, wakeHostWorkP95AddedUs, wakeHostWorkP99AddedUs }
-Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame). Wake processing: $($summary.wakeProcessing). Unavailable coverage: $($summary.unavailableCoverage). Uninterrupted motion: $($summary.uninterruptedMotion)."
+Write-Host "Physics step: $($summary.physicsStep). Integrated CPU frame: $($summary.integratedCpuFrame). Wake processing: $($summary.wakeProcessing). Unavailable coverage: $($summary.unavailableCoverage). Uninterrupted motion: $($summary.uninterruptedMotion). Memory peak: $($summary.memoryPeak)."
 Write-Host "Evidence: $root"

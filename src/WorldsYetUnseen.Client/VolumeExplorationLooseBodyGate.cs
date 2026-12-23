@@ -135,6 +135,7 @@ internal sealed partial class VolumeExploration
         var presented = renderHost.Active.Read().LastPresentedSequence - firstPresented;
         Console.WriteLine(FormattableString.Invariant(
             $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", _ => "sustained" }} terrain={(schedule.ReferenceMesh ? "reference" : "game")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
+        Console.WriteLine($"WP18 GATE MEMORY {LooseBodyMemory.OnReferencePlanet(SelectTerrain(player.Position, player.Heading))}");
         if (!playback && paths is not null) Console.WriteLine($"WP18 GATE PATHS {paths}");
         measurement.Write(Console.Out);
     }

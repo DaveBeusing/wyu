@@ -19,7 +19,7 @@ internal static partial class GameHost
     private static readonly ResourceQuota RuntimeQuota = new(1, 32,
         new JobQuota(8, 2, 8, 8, 4, 8, 16, 65536, 65536, 65536),
         new DiagnosticQuota(8, 65536, 24, 65536, 16, 4, 64, 1024));
-    private static readonly ResourceQuota WorldQuota = RuntimeQuota with
+    internal static readonly ResourceQuota WorldQuota = RuntimeQuota with
     {
         Diagnostics = RuntimeQuota.Diagnostics with { EmergencyRecords = 21, EmergencyBytes = 61440 },
     };

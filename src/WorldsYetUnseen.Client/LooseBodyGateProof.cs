@@ -14,6 +14,7 @@ internal static class LooseBodyGateProof
     internal static void Run()
     {
         ScheduleContract();
+        MemoryLimit();
         var path = Path.Combine(Path.GetTempPath(), $"wyu-wp18-{Guid.NewGuid():N}.bin");
         try
         {
@@ -36,7 +37,7 @@ internal static class LooseBodyGateProof
         ReferenceMesh();
         TerrainChanges(Wake with { ReferenceMesh = true });
         TerrainChanges(Coverage with { ReferenceMesh = true });
-        Console.WriteLine("PASS: WP18 gate route holds 128 active and 1024 sleeping rocks and replays them exactly, also while terrain edits wake 128 of them or 128 lose their coverage, on the game terrain and on the reference collision mesh.");
+        Console.WriteLine("PASS: WP18 gate route holds 128 active and 1024 sleeping rocks and replays them exactly, also while terrain edits wake 128 of them or 128 lose their coverage, on the game terrain and on the reference collision mesh, within 8 MiB of additional memory.");
     }
 
     /// <summary>The scripted route's own planet and first confirmed spawn, which slopes in most places.</summary>
@@ -207,6 +208,19 @@ internal static class LooseBodyGateProof
                 Check(!recording.Matches(frame, bodies), "Changed trajectory accepted");
                 bodies[^1] = moved;
             }
+        }
+    }
+
+    /// <summary>The peak must stay within 8 MiB even if every admitted generation fills its whole mesh payload.</summary>
+    private static void MemoryLimit()
+    {
+        var game = new ReferencePlanet(Guid.NewGuid(), 0);
+        var window = VolumeStreamingSelection.Select(game.Descriptor, new(16, ReferencePlanet.RadiusMeters, 16), new(1, 0, 0), supportCells: 8);
+        foreach (var selection in new[] { window, LooseBodyReferenceMesh.Select(window) })
+        {
+            var memory = LooseBodyMemory.OnReferencePlanet(selection);
+            Check(memory.PeakBytes <= LooseBodyMemory.LimitBytes, $"Loose rocks can need more than 8 MiB: {memory}");
+            Console.WriteLine($"WP18 memory bound: {memory}");
         }
     }
 
