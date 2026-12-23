@@ -39,7 +39,7 @@ internal sealed class LooseBodyProofHost : IDisposable
     }
     public ulong GlobalTick => tick;
 
-    public LooseBodyProofHost(bool projectedContact = false, ReferencePlanet? planet = null, PlanetVector focus = default, bool referenceMesh = false)
+    public LooseBodyProofHost(bool projectedContact = true, ReferencePlanet? planet = null, PlanetVector focus = default, bool referenceMesh = false)
     {
         // The default is a small flat fixture; a reference planet publishes the game's own terrain around the focus.
         this.planet = planet; this.referenceMesh = referenceMesh;

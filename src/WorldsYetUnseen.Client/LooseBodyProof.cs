@@ -20,8 +20,9 @@ internal static class LooseBodyProof
             InventoryCheckpointVerification.Run();
             var a = Replay(false); var b = Replay(true);
             Check(a == b, "Rebase/recreation changed deterministic committed replay");
-            var projected = Replay(false, projectedContact: true);
-            Check(projected == Replay(true, projectedContact: true), "Rebase/recreation changed projected contact replay");
+            var original = Replay(false, projectedContact: false);
+            Check(original == Replay(true, projectedContact: false), "Rebase/recreation changed original contact replay");
+            LooseBodyContactSwitchProof.Run();
             Console.WriteLine($"PASS: loose body Core/terrain holds, canceled-stage rejection, stale/session proposal, capacity, checkpoint and deterministic replay {a}");
             LooseBodyGateProof.Run();
             Console.WriteLine("PASS: serial loose-body publication, held-state, checkpoint and replay contracts.");
@@ -29,7 +30,7 @@ internal static class LooseBodyProof
         }
         catch (Exception failure) { Console.Error.WriteLine(failure); return 1; }
     }
-    private static string Replay(bool recreate, bool projectedContact = false)
+    private static string Replay(bool recreate, bool projectedContact = true)
     {
         using var host = new LooseBodyProofHost(projectedContact);
         Check(host.Fleet.ProjectedContact == projectedContact, "Contact path selection");
