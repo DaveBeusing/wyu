@@ -7,10 +7,18 @@ The default route writes linear light to the screen without the sRGB encode, so 
 ```powershell
 $env:WYU_SCENE_COLOR = '1'
 $env:WYU_SCENE_EXPOSURE = '0.8' # optional, above 0 and at most 64, default 1
+$env:WYU_SCENE_SMOOTH_EDGES = '1' # optional, 0 or 1, default 1
 WorldsYetUnseen.Client.exe --new-world
 ```
 
 Use **render output** in the console to see the active setting. A change needs a restart.
+
+For an edge-filter comparison, keep scene color enabled and change only
+`WYU_SCENE_SMOOTH_EDGES` between `0` and `1`. Use the same seed, position,
+camera, clock and exposure in both runs. This isolates the existing spatial
+filter while retaining the same exposure, tone curve and sRGB encode. The
+console reports both exposure and the edge setting. This option is ignored
+when scene color is off; it is not saved and does not change the default route.
 
 - Biome, fog and material colors were tuned for the darker route and look brighter. Adjust the exposure before changing content.
 - Clouds, aurora and ground fog that use optical composition are not drawn. The renderer reports its existing fallback.
@@ -25,4 +33,30 @@ Use **render output** in the console to see the active setting. A change needs a
 scripts/Measure-SceneColor.ps1 -OutputDirectory D:\evidence\scene-color -MachineLabel REFERENCE
 ```
 
-The hardware comparison and the visual acceptance are NOT RUN.
+### Retained hardware comparison — 23 December 2026
+
+The retained `scene-color-82dc138` cohort contains five alternating pairs with
+400 measured frames per phase and route (12,000 measured GPU samples total).
+An independent offline audit matched all samples, phase identities, native
+output-route observations and nearest-rank percentiles against the raw logs.
+The selected adapter was NVIDIA RTX PRO 5000 Blackwell Laptop, driver
+32.0.15.9653. Both arms used direct sky, exposure 1, seed 42 and 1920 × 1080.
+
+| Phase | GPU p50 off → on (ms) | GPU p95 off → on (ms) | GPU p99 off → on (ms) |
+| --- | --- | --- | --- |
+| Surface | 0.1330 → 0.1927 | 0.1365 → 0.1958 | 0.1537 → 0.2074 |
+| Ascent | 0.2850 → 0.3359 | 0.3715 → 0.3825 | 0.4850 → 0.4307 |
+| Orbit | 0.0989 → 0.1757 | 0.1169 → 0.1834 | 0.1691 → 0.2085 |
+
+The native scene-color target was absent in every OFF phase and charged
+17,694,720 bytes in every ON phase. The measured GPU interval includes scene
+output but excludes uploads and DXGI Present. All five pairs have higher p50
+with the preview; variable Ascent tails do not establish an overall speedup.
+
+This evidence belongs to client `82dc138c37b9ded746e972aa0a8c9f9cc6239c6b`
+and engine package `0.1.0-dev.51358927729.1` (source `8f1bbac01c26ffe5299271ecb95705dd4aa49bc0`).
+It does not qualify another binary, textured PBR/props, optical composition,
+installed execution or a default change. The original summary's `NOT RUN`
+verdict is an unconditional script label; it remains unchanged. No acceptance
+limit was enforced. Actual CLR and external process-cleanup custody were not
+recorded by that script. General WYU visual acceptance remains open.

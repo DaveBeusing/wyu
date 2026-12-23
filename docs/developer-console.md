@@ -14,6 +14,10 @@ where available. **help 2** opens the second command page. **status** shows the 
 presentation settings. **reset** restores the default field of view, live time
 and automatic fog where available. Use **fov** to adjust the vertical field of view, **stats** to
 toggle F1 diagnostics, and **time** and **fog** where the world supports weather.
+Use **time day**, **time sunset**, or **time night** to hold the presentation lighting.
+**time sunset** holds reference tick 18,000 at the evening downcrossing; the sun's
+local elevation depends on your position. This is a lighting preview, not a
+guarantee of a visible sunset from every location.
 Use **time live** to return to the world clock. Console overrides apply during
 the current exploration session and are left out of the save.
 
@@ -38,6 +42,8 @@ preview it from the clipboard, or enter **preset import <data>** with the copy
 text. Use **preset import confirm** to store it under its original name, or
 **preset import cancel** to discard the preview. Load it separately to apply
 the imported settings. Fog and time overrides require a world that supports them.
+Portable `wyu1` presets also support `sunset`; older clients reject that new value.
+Existing `live`, `day`, and `night` values keep their meanings.
 **undo** restores the presentation before the last
 console edit, including a reset or preset load.
 
