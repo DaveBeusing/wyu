@@ -233,6 +233,19 @@ beginning of that tick, as if the request had just missed it, and so includes on
 After the four changes the rolling rocks are removed for 360 frames. All waiting sleepers must be
 rechecked and sleep again before the next period, or the run stops.
 
+### Moved rendering origin
+
+`-Scenario rebase` repeats the sustained load while the rendering origin moves. Pairs, ticks, recording and
+limits stay the same. Expect about 40 minutes. The reference result is NOT RUN.
+
+- **Moves:** every 60 frames both arms move the origin 24 m to the side or back, as the `B` key of the demo
+  does. The game reloads the same terrain window for the new origin between two ticks, outside a sample.
+- **Required motion:** the ground stays the same, so no sleeper may be rechecked and no rock held. Any
+  other result stops the run. `--loose-body-proof` compares every committed rock state with a run
+  without moves, and they are identical.
+- **Times:** all ticks count for the limits. The first tick after each move is also reported on its own, for
+  information only.
+
 ### Reference collision mesh
 
 `-Terrain reference` runs any scenario on the collision mesh that the WP18 contract
