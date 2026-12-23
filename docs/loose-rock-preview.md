@@ -152,8 +152,8 @@ previous package and none with the current one. This scenario does not cover tha
 
 `-Terrain reference` runs any of the three scenarios on the collision mesh that the WP18 contract
 asks for. Pairs, ticks, recording and limits stay the same. See the
-[current sustained result](#sustained-load-with-triangle-lanes-2026-12-23) and the
-[earlier results](#reference-result-on-the-reference-collision-mesh-2026-12-22).
+[current results](#reference-collision-mesh-with-triangle-lanes-2026-12-23) and the
+[earlier ones](#reference-result-on-the-reference-collision-mesh-2026-12-22).
 
 - **Mesh:** the game's own terrain at the scripted start, in one window of 4 x 4 x 4 bricks. The
   first two X columns use full detail and the other two half detail, so a 2:1 seam runs along X =
@@ -173,32 +173,47 @@ terrain is covered. A held rock costs almost nothing and would otherwise improve
 default contact path holds rolling rocks on these slopes, so use projected contact here. It needs
 Groundwork `0.1.0-dev.51175492557.1` or newer; before, projected contact held them as well.
 
-### Sustained load with triangle lanes, 2026-12-23
+### Reference collision mesh with triangle lanes, 2026-12-23
 
-Sustained load on the reference collision mesh **PASSED** with projected contact in all five pairs.
-Machine, mesh, power settings and protocol are those of the
-[first run on this mesh](#reference-result-on-the-reference-collision-mesh-2026-12-22), with WYU
-`21c9bcc` and Groundwork `0.1.0-dev.51400892054.1`.
+With projected contact, sustained load, edit wakes and coverage loss all **PASSED** on the reference
+collision mesh, each in all five pairs. Machine, mesh, power settings and protocol are those of the
+[first runs on this mesh](#reference-result-on-the-reference-collision-mesh-2026-12-22), with WYU
+`21c9bcc` and Groundwork `0.1.0-dev.51400892054.1`. The table shows the lowest and highest pair.
 
-| Measure | Limit | Previous package | This package |
-| --- | --- | --- | --- |
-| Physics step p95 | 1,000 µs | 1,052–1,241 µs, FAILED | 710–731 µs |
-| Physics step p99 | 2,000 µs | 1,268–1,523 µs | 870–920 µs |
-| CPU frame p95 added to playback | 1,000 µs | 1,037–1,295 µs, FAILED | 711–747 µs |
-| CPU frame p99 added to playback | 2,000 µs | 1,046–1,380 µs | 695–771 µs |
-| Frame interval p95, information only | none | | −0.3 to +0.1 % |
+| Measure | Limit | Sustained | Coverage loss | Edit wakes |
+| --- | --- | --- | --- | --- |
+| Physics step p95, all ticks | 1,000 µs | 710–731 µs | 456–539 µs | 501–537 µs |
+| Physics step p99, all ticks | 2,000 µs | 870–920 µs | 762–840 µs | 632–693 µs |
+| CPU frame p95 added to playback | 1,000 µs | 711–747 µs | 499–646 µs | 484–608 µs |
+| CPU frame p99 added to playback | 2,000 µs | 695–771 µs | 540–753 µs | 261–360 µs |
+| Physics p95 without coverage | 1,000 µs | | 337–401 µs | |
+| Physics p99 without coverage | 2,000 µs | | 660–729 µs | |
+| Physics p99 after the return or an edit | 2,000 µs | | 825–947 µs | 745–858 µs |
+| Frame interval p95, information only | none | −0.3 to +0.1 % | −0.1 to +0.2 % | 0.0 to +0.1 % |
 
-- The smallest margin is 253 µs, for the CPU frame p95.
-- The recording has the same hash as with both previous packages, so motion is unchanged. No rock
-  was held and physics allocated nothing.
-- Performance cores started 95 % of the live ticks, against 84 % in the previous run. On performance
-  cores alone, physics p95 fell from 1,053 to 715 µs.
-- The clock probe still varied between 6.2 and 16.1 µs on performance cores (p5 to p95).
+- The smallest margin is 253 µs, for the CPU frame p95 under sustained load. With the previous
+  package this value was 1,037–1,295 µs and physics p95 was 1,052–1,241 µs.
+- All three recordings have the same hash as with the earlier packages, so motion is unchanged. No
+  rock was held under sustained load and edit wakes. During coverage loss only the uncovered rocks
+  were held, 464,768 body ticks in every live run.
+- Physics allocated nothing in 149,999 of 150,000 live ticks. One coverage tick, 133 frames after the
+  terrain returned, reported 6,616 bytes. The four other live runs reported 0 for the same tick and
+  the same motion. `scripts/Wp16AllocationCounterProbe` shows such values, 456 to 8,120 bytes, in
+  windows without any allocation while a background garbage collection runs, and none with background
+  collection off (Linux, .NET 10.0.16). That is the likely cause, but it was not observed in this
+  run. The script reports allocations and does not judge them.
+- Performance cores started 95 % of the live ticks under sustained load and 84 % in the two other
+  scenarios. Under sustained load the clock probe varied between 6.2 and 16.1 µs on them (p5 to p95).
 - Single physics ticks took up to 3.18 ms. The limits apply to p95 and p99 only.
-- Task Manager was open. The window was unlocked and fully visible in all six samples.
-- `summary.json` SHA-256: `FE5AE0C1A57F73A4986475EADEF48D4F6BF87394341E744CE12C398DD337F8CF`.
+- A background download overlapped the last playback run of the edit wakes, which can make the added
+  CPU frame time of that pair slightly too small. It overlapped no live run.
+- Task Manager was open. The window was unlocked and fully visible in every sample.
+- `summary.json` SHA-256: sustained
+  `FE5AE0C1A57F73A4986475EADEF48D4F6BF87394341E744CE12C398DD337F8CF`, coverage loss
+  `25EBA02F4993F63A3DFD202B5C857289404C37BF034EE30AF9753EB0A4BE0BC8`, edit wakes
+  `91048B173F0C931D0165EADB61950EA32D636B701BC5D3ED70217EC8DEF933E9`.
 
-Edit wakes and coverage loss on this mesh are NOT RUN with this package.
+The default contact path is NOT RUN on this mesh.
 
 ### Sustained load with cheaper sweeps, 2026-12-23
 
