@@ -107,7 +107,8 @@ The default scenario covers sustained load on the game terrain. `-Terrain refere
 
 Loose rocks may add at most 8 MiB of CPU memory. Every run reports an upper bound, `memoryPeak` in
 the summary judges it, and `--loose-body-proof` fails above the limit. The bound is computed and not
-sampled, so it is the same on every machine and for every terrain within the mesh budget:
+sampled, so it is the same on every machine and for every terrain within the mesh budget. For the
+reference planet:
 
 | Part | Bytes |
 | --- | --- |
@@ -118,16 +119,22 @@ sampled, so it is the same on every machine and for every terrain within the mes
 | Core publication values | 6,040 |
 | **Total** of 8,388,608 allowed | **7,633,072** |
 
-Six is the most that the streaming budget admits: two retained generations and one for each of its
+There, six is the most that the streaming budget admits: two retained generations and one for each of its
 four work classes. Groundwork's `--memory-overlap-no-gc-controls` builds six real generations and
 confirms the parts. The bound leaves out the recording and the samples of this measurement, which the
 game does not have.
 
-**Cave worlds are not covered.** This bound and the WP18 measurements use the reference planet. The
-playable `--loose-body-demo` can also open Ember Caves and Ember Ridges, whose mesh budget is 32 MiB.
-Their admission limits alone allow 18,643,120 bytes, more than the limit. The meshes are smaller in
-practice: seven places in each world had at most 134,700 triangles, which gives about 8.3 million
-bytes for six such generations. That is just within the limit, but a sample is no guarantee.
+**Cave worlds** have denser meshes and an ordinary budget of 32 MiB for each generation. Six such
+generations could need 18,643,120 bytes. The rocks of `--loose-body-demo` therefore run there with less
+terrain at once. At most three generations are admitted, two retained and one new, with 22 MiB of mesh
+each. This lowers the bound to **8,114,152 bytes**. `--loose-body-proof` checks it, loads both cave
+worlds and confirms that a fourth generation waits for a release.
+
+- The host changes terrain one step at a time, so three generations are enough and nothing waits in play.
+- The budget holds 262,144 triangles. The densest of 71 sampled windows, on the surface and in the depth
+  of both worlds, had 156,787. The densest one at the start place had 126,026. A sample is no guarantee:
+  a window above the budget is refused, as it already is above 32 MiB without rocks.
+- Cave worlds without loose rocks keep their budget. Timing in cave worlds is NOT RUN.
 
 ### Allocations
 

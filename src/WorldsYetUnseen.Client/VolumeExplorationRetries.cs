@@ -33,6 +33,8 @@ internal sealed partial class VolumeExploration
             if (probe && candidate.Edit is not null &&
                 (retryUsesRetiringLookahead || occupant is { IsCancellationRequested: false }))
                 return TerrainHostAdmissionResult.Busy; // Pre-admission injection. The sealed head stays pending.
+            if (LooseBodySession && cave is not null && terrain.Statistics.Generations >= LooseBodyMemory.CaveGenerations)
+                return TerrainHostAdmission.Classify(result = VolumeAdmission.Backpressure); // Keeps the memory bound of loose rocks.
             result = candidate.Edit is { } brush
                 ? terrain.TryStageEdit(brush.Tick, brush.Id, candidate.Selection, MeshBytes, Charge(candidate.Selection), out work)
                 : terrain.TryStage(candidate.Path, candidate.Selection, candidate.Revision, candidate.TargetRevision,

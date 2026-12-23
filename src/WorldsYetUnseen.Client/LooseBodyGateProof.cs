@@ -226,6 +226,7 @@ internal static class LooseBodyGateProof
             Check(memory.PeakBytes <= LooseBodyMemory.LimitBytes, $"Loose rocks can need more than 8 MiB: {memory}");
             Console.WriteLine($"WP18 memory bound: {memory}");
         }
+        GameHost.VerifyLooseBodyCaveBudget();
     }
 
     private static void Refuses(Action action, string message)
