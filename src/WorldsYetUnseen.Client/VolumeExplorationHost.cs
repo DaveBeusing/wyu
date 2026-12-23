@@ -74,8 +74,8 @@ internal static partial class GameHost
         Task<bool> watchClose = Task.FromResult(false);
         D3D12Renderer? renderer = null;
         var measure = measureSunlight || scripted && (BiomeMeasurements.Enabled || SkyMeasurements.Enabled || looseBodies && LooseBodyGate.Enabled);
-        var measureR09 = scripted && flightSmoke && saveSmoke == "flight" &&
-            Environment.GetEnvironmentVariable("WYU_R09_LATENCY") == "1";
+        var measureR09 = scripted && (flightSmoke && saveSmoke == "flight" &&
+            Environment.GetEnvironmentVariable("WYU_R09_LATENCY") == "1" || looseBodies && LooseBodyGate.TimesTerrainWork);
         var orbitPressure = measureR09 && R09IndependentTexturePressure.OrbitRequested;
         using var renderHost = new ProceduralRenderHost(window, useWarp, timing, runtimeQuota, measure, measureR09, volumeAurora: volumeAurora is not null,
             propMipTailPreview: volumeAurora?.PreviewPropMips == true, groundFogPreview: volumeAurora?.RequiresForegroundOptics == true)

@@ -32,6 +32,9 @@ internal sealed partial class LooseBodyGateMeasurement(int ticks)
         _processor = GetCurrentProcessorNumber();
         _thread = Environment.CurrentManagedThreadId;
     }
+    /// <summary>Start of the latest tick, and the physics time of its step.</summary>
+    internal long TickStarted => _started;
+    internal double TickPhysics => _physics;
     /// <summary>Keeps work between two ticks, such as a terrain edit, out of the next frame interval.</summary>
     internal void ResumeInterval() => _previous = Stopwatch.GetTimestamp();
     internal LooseBodyFleetStep Prepare(LooseBodyFleetOwner owner, Groundwork.Core.BarrierStamp stamp)

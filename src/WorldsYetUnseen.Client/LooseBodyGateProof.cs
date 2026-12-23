@@ -9,7 +9,8 @@ internal static class LooseBodyGateProof
     private const int Ticks = 300;
     private static readonly LooseBodyGateSchedule Sustained = new(Ticks),
         Wake = new(LooseBodyGateSchedule.WakeCycles * LooseBodyGateSchedule.WakeFrames, LooseBodyGateScenario.Wake),
-        Coverage = new(LooseBodyGateSchedule.CoverageFrames - LooseBodyGateSchedule.RespawnGap, LooseBodyGateScenario.Coverage);
+        Coverage = new(LooseBodyGateSchedule.CoverageFrames - LooseBodyGateSchedule.RespawnGap, LooseBodyGateScenario.Coverage),
+        Protected = new(LooseBodyGateSchedule.RespawnFrames - LooseBodyGateSchedule.RespawnGap, LooseBodyGateScenario.Protected, ReferenceMesh: true);
 
     internal static void Run()
     {
@@ -37,6 +38,7 @@ internal static class LooseBodyGateProof
         ReferenceMesh();
         TerrainChanges(Wake with { ReferenceMesh = true });
         TerrainChanges(Coverage with { ReferenceMesh = true });
+        TerrainChanges(Protected);
         Console.WriteLine("PASS: WP18 gate route holds 128 active and 1024 sleeping rocks and replays them exactly, also while terrain edits wake 128 of them or 128 lose their coverage, on the game terrain and on the reference collision mesh, within 8 MiB of additional memory.");
     }
 
@@ -122,7 +124,9 @@ internal static class LooseBodyGateProof
                     }
                     else if (schedule.MovesWindow(frame))
                     {
+                        var before = host.WindowMinimum;
                         host.MoveWindow(schedule.WindowAway(frame) ? scene.AwayCenter : scene.HomeCenter);
+                        Check(host.WindowMinimum != before, $"The terrain window did not move at frame {frame}");
                         changes++;
                     }
                     held += Step(host, scene, frame).HeldBodies;

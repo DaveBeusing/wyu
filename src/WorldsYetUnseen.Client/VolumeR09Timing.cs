@@ -13,9 +13,12 @@ internal sealed partial class VolumeExploration
     private bool MeasureR09 => R09RenderHost is not null;
     private bool _measureCoverage;
     private readonly HashSet<VolumeWorkClass> _r09Paths = [];
+    // The WP18 gate times every terrain change of its route, not only the first one of each path.
+    private bool _timeProtectedWork, _retryProtectedWork;
 
     private R09Timing? StartR09(VolumeWorkClass path, long started, bool recoveryAtHandoff = false) =>
-        MeasureR09 && (path != VolumeWorkClass.Movement || _measureCoverage) && _r09Paths.Add(path)
+        MeasureR09 && (LooseBodyGate.TimesTerrainWork ? _timeProtectedWork
+            : (path != VolumeWorkClass.Movement || _measureCoverage) && _r09Paths.Add(path))
             ? new(path, started, recoveryAtHandoff) : null;
 
     private sealed record R09Timing(VolumeWorkClass Path, long Started, bool RecoveryAtHandoff)

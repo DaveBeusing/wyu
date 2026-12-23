@@ -5,8 +5,9 @@ using static WorldsYetUnseen.Client.FlightVector;
 namespace WorldsYetUnseen.Client;
 
 /// <summary><c>Sustained</c> keeps 128 rocks active. <c>Wake</c> edits the mesh region that holds 128 of the 1,024 resting rocks.
-/// <c>Coverage</c> moves the terrain window away from 64 resting and 64 falling rocks and back again.</summary>
-internal enum LooseBodyGateScenario { Sustained, Wake, Coverage }
+/// <c>Coverage</c> moves the terrain window away from 64 resting and 64 falling rocks and back again.
+/// <c>Protected</c> times terrain edits and window movements while 128 rocks roll on the reference mesh.</summary>
+internal enum LooseBodyGateScenario { Sustained, Wake, Coverage, Protected }
 
 /// <summary>Opt-in WP18 frame-gate selection. Live physics and recorded playback share one route.</summary>
 internal static class LooseBodyGate
@@ -30,10 +31,16 @@ internal static class LooseBodyGate
             null or "" or "sustained" => LooseBodyGateScenario.Sustained,
             "wake" => LooseBodyGateScenario.Wake,
             "coverage" => LooseBodyGateScenario.Coverage,
-            _ => throw new ArgumentException("WYU_WP18_GATE_SCENARIO must be sustained, wake or coverage.")
+            "protected" => LooseBodyGateScenario.Protected,
+            _ => throw new ArgumentException("WYU_WP18_GATE_SCENARIO must be sustained, wake, coverage or protected.")
         };
+        if (scenario == LooseBodyGateScenario.Protected && !ReferenceMesh)
+            throw new ArgumentException("The protected scenario needs WYU_WP18_GATE_TERRAIN=reference.");
         return (Arm == "playback", Path.GetFullPath(recording), new(ticks, scenario, ReferenceMesh));
     }
+
+    /// <summary>Terrain work is timed with the WP11 measurement, which needs its own renderer hook and job policy.</summary>
+    internal static bool TimesTerrainWork => Enabled && Environment.GetEnvironmentVariable("WYU_WP18_GATE_SCENARIO") == "protected";
 
     /// <summary>The reference collision mesh replaces the level-of-detail map of the game's terrain and adds a wall.</summary>
     internal static bool ReferenceMesh => Environment.GetEnvironmentVariable("WYU_WP18_GATE_TERRAIN") switch
@@ -48,23 +55,37 @@ internal static class LooseBodyGate
 /// Sustained: frictionless active bodies drift downhill and return to their start. Wake: every cycle starts with one terrain edit
 /// and lasts until the woken bodies sleep again; waking lets them creep, so one unmeasured cycle puts them back. Coverage: the
 /// terrain window moves away while the respawned bodies still fall, and returns after every covered sleeper was rechecked.
-/// On the reference mesh the sustained bodies instead start beside the seam or the wall and roll towards it.</summary>
+/// On the reference mesh the sustained bodies instead start beside the seam or the wall and roll towards it. Protected: the same
+/// rolling bodies, with one edit, a window movement and its return, and the opposite edit in each period. The changes wake
+/// sleepers that find no free active place, so the period ends with unmeasured frames without rolling bodies in which every
+/// sleeper is rechecked.</summary>
 internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateScenario Scenario = LooseBodyGateScenario.Sustained, bool ReferenceMesh = false)
 {
     internal const int RespawnFrames = 240, RespawnGap = 2, WakeFrames = 40, WakeCycles = 8;
     internal const int CoverageLost = 12, CoverageRestored = 540, CoverageFrames = 900;
+    internal const int ProtectedFrames = 600, ProtectedWorkGap = 48;
     internal const int WakeTicks = LooseBodyFleet.MaximumActive / LooseBodyFleet.WakeRechecksPerTick;
     /// <summary>Sleepers at places that no edit or window movement can take away.</summary>
     internal const int SafeSleepers = LooseBodyFleet.MaximumSleeping - LooseBodyFleet.MaximumActive;
     internal bool Wake => Scenario == LooseBodyGateScenario.Wake;
     internal bool Coverage => Scenario == LooseBodyGateScenario.Coverage;
+    internal bool Protected => Scenario == LooseBodyGateScenario.Protected;
+    /// <summary>1,024 sleepers and 128 bodies that never sleep.</summary>
+    internal bool Rolls => Scenario is LooseBodyGateScenario.Sustained or LooseBodyGateScenario.Protected;
     internal int Period => Scenario switch
     {
         LooseBodyGateScenario.Wake => WakeCycles * WakeFrames,
         LooseBodyGateScenario.Coverage => CoverageFrames,
+        LooseBodyGateScenario.Protected => ProtectedFrames,
         _ => RespawnFrames
     };
-    internal int WarmupFrames => Scenario == LooseBodyGateScenario.Sustained ? 256 : Period;
+    internal int WarmupFrames => Scenario switch
+    {
+        LooseBodyGateScenario.Sustained => 256,
+        // One period per admission cohort.
+        LooseBodyGateScenario.Protected => 2 * Period,
+        _ => Period
+    };
     internal int Frames
     {
         get
@@ -77,16 +98,25 @@ internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateSc
     }
     /// <summary>Bodies that are removed and added again at the start of every period. They occupy the last slots.</summary>
     internal int RespawnedBodies => Coverage ? LooseBodyFleet.MaximumActive / 2 : LooseBodyFleet.MaximumActive;
-    internal int KeptBodies => (Scenario == LooseBodyGateScenario.Sustained ? LooseBodyFleet.Capacity : LooseBodyFleet.MaximumSleeping) - RespawnedBodies;
-    internal bool EditsTerrain(int frame) => Wake && frame % WakeFrames == 0 && frame % Period != 0;
+    internal int KeptBodies => (Rolls ? LooseBodyFleet.Capacity : LooseBodyFleet.MaximumSleeping) - RespawnedBodies;
+    internal bool EditsTerrain(int frame) => Wake && frame % WakeFrames == 0 && frame % Period != 0 ||
+        Protected && frame % Period is ProtectedWorkGap or 4 * ProtectedWorkGap;
+    /// <summary>Every second period of the protected scenario starts each terrain change with one refused admission.</summary>
+    internal bool RetriesAdmission(int frame) => Protected && frame / Period % 2 == 1;
     /// <summary>Counts the edits before this one, so removal and refill always alternate.</summary>
-    internal static int EditIndex(int frame) => frame / (WakeCycles * WakeFrames) * (WakeCycles - 1) + frame % (WakeCycles * WakeFrames) / WakeFrames - 1;
-    internal bool MovesWindow(int frame) => Coverage && frame % Period is CoverageLost or CoverageRestored;
-    internal bool WindowAway(int frame) => Coverage && frame % Period is >= CoverageLost and < CoverageRestored;
-    internal bool Removes(int frame) => frame % Period == 0;
+    internal int EditIndex(int frame) => Protected
+        ? frame / Period * 2 + (frame % Period == ProtectedWorkGap ? 0 : 1)
+        : frame / (WakeCycles * WakeFrames) * (WakeCycles - 1) + frame % (WakeCycles * WakeFrames) / WakeFrames - 1;
+    internal bool MovesWindow(int frame) => Coverage && frame % Period is CoverageLost or CoverageRestored ||
+        Protected && frame % Period is 2 * ProtectedWorkGap or 3 * ProtectedWorkGap;
+    internal bool WindowAway(int frame) => Coverage && frame % Period is >= CoverageLost and < CoverageRestored ||
+        Protected && frame % Period is >= 2 * ProtectedWorkGap and < 3 * ProtectedWorkGap;
+    internal bool Removes(int frame) => frame % Period == (Protected ? RespawnFrames : 0);
     internal bool Adds(int frame) => frame % Period == 1;
-    internal bool Measured(int frame) => frame >= WarmupFrames && frame % Period >= (Wake ? WakeFrames : RespawnGap);
-    internal int BodiesAfter(int frame) => KeptBodies + (Removes(frame) ? 0 : RespawnedBodies);
+    internal bool Measured(int frame) => frame >= WarmupFrames && frame % Period >= (Wake ? WakeFrames : RespawnGap) &&
+        (!Protected || frame % Period < RespawnFrames);
+    internal int BodiesAfter(int frame) => KeptBodies +
+        ((Protected ? frame % Period is >= 1 and < RespawnFrames : !Removes(frame)) ? RespawnedBodies : 0);
 
     /// <summary>Every frame must recheck exactly the expected sleepers; a woken rock must sleep again before the next change.</summary>
     internal bool Accepts(int frame, in LooseBodyFleetStatistics statistics)
@@ -95,6 +125,18 @@ internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateSc
         int phase = frame % Period;
         if (Scenario == LooseBodyGateScenario.Sustained)
             return statistics.Sleeping == LooseBodyFleet.MaximumSleeping;
+        if (Protected)
+            return phase switch
+            {
+                // Woken sleepers wait, because the rolling bodies occupy every active place.
+                >= 1 and < RespawnFrames => statistics.Sleeping == LooseBodyFleet.MaximumSleeping &&
+                    statistics.Active == LooseBodyFleet.MaximumActive && statistics.WakeRechecks == 0 &&
+                    // The first edit reaches only the sleepers in its mesh region. A moved window reaches all of them.
+                    (phase >= ProtectedWorkGap || statistics.WakeDebt == 0) &&
+                    (phase < 2 * ProtectedWorkGap || statistics.WakeDebt == LooseBodyFleet.MaximumSleeping),
+                ProtectedFrames - 1 => statistics is { WakeDebt: 0, HeldBodies: 0, Active: 0 },
+                _ => statistics.HeldBodies == 0
+            };
         if (Coverage)
         {
             // Uncovered bodies stay held: the falling ones as active bodies, the sleeping ones as wake debt.
@@ -127,7 +169,7 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
     private const int SettleTicks = 300, WakeableSettleTicks = 60, MaximumRounds = 64;
     private const double Radius = 0.18, SettledDrop = 0.3, ProbeReach = 12, LevelReach = 0.3;
     // Sleepers this close to the edited region could be woken by its two-cell halo.
-    private const double RegionGap = 4, EditClearance = 6;
+    private const double RegionGap = 4, EditClearance = 6, AwayRise = 26, PathClearance = 24;
     // Ground resistance only holds a rolling rock below about 3 degrees; steeper ground keeps it creeping.
     private static readonly double LevelCosine = Math.Cos(2 * Math.PI / 180);
     private readonly PlanetVector _up = Unit(center);
@@ -154,15 +196,15 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
         var forward = Unit(Subtract(heading, Scale(up, Dot(heading, up))));
         return new(fleet, terrain, FlightVector.Add(foot, Scale(forward, schedule.Coverage ? 48 : 21.5)), Unit(CraftPose.Cross(up, forward)), forward,
             spacing: schedule.Scenario switch { LooseBodyGateScenario.Wake => 0.8, LooseBodyGateScenario.Coverage => 1.2, _ => schedule.ReferenceMesh ? 0.8 : 0.25 },
-            columns: schedule is { Scenario: LooseBodyGateScenario.Sustained, ReferenceMesh: false } ? 160 : 80, schedule) { _foot = foot };
+            columns: schedule is { Rolls: true, ReferenceMesh: false } ? 160 : 80, schedule) { _foot = foot };
     }
 
     /// <summary>Drops batches onto level ground and keeps only bodies that really come to rest. Once level places run out,
     /// proven resting places are reused with a small offset; loose bodies do not collide with each other.</summary>
     internal async ValueTask SettleAsync(Func<ValueTask<bool>> step)
     {
-        if (schedule.Scenario == LooseBodyGateScenario.Sustained)
-            await SettleGroupAsync(_level, 0, LooseBodyFleet.MaximumSleeping, SettleTicks, step).ConfigureAwait(false);
+        if (schedule.Rolls)
+            await SettleGroupAsync(_level, 0, LooseBodyFleet.MaximumSleeping, schedule.Protected ? WakeableSettleTicks : SettleTicks, step).ConfigureAwait(false);
         else
         {
             // Moving the window changes every mesh region, so then the safe sleepers wake as well.
@@ -203,7 +245,7 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
     /// <summary>Alternates removal and refill of the same small brush. The ground below every rock stays unchanged,
     /// so woken rocks recheck real new geometry and come to rest again.</summary>
     internal (LatticeCoordinate Center, VolumeBrushOperation Operation, ushort Material) Edit(int frame) =>
-        LooseBodyGateSchedule.EditIndex(frame) % 2 == 0
+        schedule.EditIndex(frame) % 2 == 0
             ? (_editCenter, VolumeBrushOperation.Remove, (ushort)0)
             : (_editCenter, VolumeBrushOperation.Add, _editMaterial);
 
@@ -219,7 +261,7 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
             for (int i = 0; i < schedule.RespawnedBodies; i++)
             {
                 if (_paths.Count != 0) Add(_paths[i].Position, _up, new(Radius, 0, 0), _paths[i].Velocity);
-                else if (schedule.Scenario == LooseBodyGateScenario.Sustained)
+                else if (schedule.Rolls)
                     Add(Add3(_settled[i * _settled.Count / LooseBodyFleet.MaximumActive], _up, SettledDrop), _up, new(Radius, 0, 0));
                 else if (schedule.Wake) Add(_settled[i], default, new(Radius, 1, 0));
                 else Add(Add3(_settled[schedule.KeptBodies - LooseBodyGateSchedule.SafeSleepers + i], _up, SettledDrop), default, new(Radius, 1, 0));
@@ -261,7 +303,7 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
     internal void FindPlaces()
     {
         using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Loose-body gate terrain is not published.");
-        bool sustained = schedule.Scenario == LooseBodyGateScenario.Sustained;
+        bool sustained = schedule.Rolls;
         int limit = sustained && !schedule.ReferenceMesh ? LooseBodyFleet.MaximumSleeping : columns * columns;
         var levels = new List<double>();
         var levelCells = LevelCells(lease);
@@ -294,6 +336,10 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
         }
         if (_level.Count > LooseBodyFleet.MaximumActive) _level.RemoveRange(LooseBodyFleet.MaximumActive, _level.Count - LooseBodyFleet.MaximumActive);
         FindReferencePaths(lease);
+        if (!schedule.Protected) return;
+        // The same movement as in the WP11 measurement: upwards by almost one brick, so the ground stays covered.
+        AwayCenter = Add3(_foot, _up, AwayRise);
+        ChooseProtectedEdit(lease);
     }
 
     /// <summary>Starts 48 rocks on each side of the seam and rolls them across it, and rolls 32 into the wall.</summary>
@@ -354,7 +400,23 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
         long Side(LatticeBrick region) => region.X * step.X + region.Y * step.Y + region.Z * step.Z;
     }
 
+    /// <summary>Edits refine their bricks, so the edit stays in the detailed half and out of reach of the rolling rocks.</summary>
+    private void ChooseProtectedEdit(VolumeStreamingLease lease)
+    {
+        var minimum = lease.Info.Minimum;
+        var player = Region(_foot, minimum);
+        for (int z = 0; z < 2; z++)
+            if (TryChooseEdit(lease, new(0, player.Y, z), minimum)) return;
+        throw new InvalidOperationException("The reference mesh has no place for an edit away from the rocks.");
+    }
+
     private void ChooseEdit(VolumeStreamingLease lease, LatticeBrick edited, LatticeBrick minimum)
+    {
+        if (!TryChooseEdit(lease, edited, minimum))
+            throw new InvalidOperationException("The gate terrain has no place for an edit away from the sleeping rocks.");
+    }
+
+    private bool TryChooseEdit(VolumeStreamingLease lease, LatticeBrick edited, LatticeBrick minimum)
     {
         const int Reach = 7;
         const double Step = 8;
@@ -367,10 +429,12 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
             if (!VolumeStreamingCoordinator.TryGetEditDependencies(brush, out var bricks) ||
                 Region(bricks.Minimum, minimum) != edited || Region(bricks.Maximum, minimum) != edited) continue;
             if (_wakeable.Any(place => Length(Subtract(place, hit.Position)) < EditClearance)) continue;
+            if (schedule.Protected && (_level.Any(place => Length(Subtract(place, hit.Position)) < EditClearance) ||
+                _paths.Any(path => Length(Subtract(path.Position, hit.Position)) < PathClearance))) continue;
             (_editCenter, _editMaterial) = (ground, hit.Material);
-            return;
+            return true;
         }
-        throw new InvalidOperationException("The gate terrain has no place for an edit away from the sleeping rocks.");
+        return false;
     }
 
     // A collision mesh covers 2 x 2 x 2 bricks, counted from the published window's lowest brick.

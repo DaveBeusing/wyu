@@ -242,15 +242,15 @@ internal sealed partial class VolumeExploration
 
     private Task<TerrainPublicationOutcome> EditAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState state,
         LatticeCoordinate center, VolumeBrushOperation operation, ushort material, CancellationToken token,
-        R09EarlyPrebuild? earlyPrebuild = null, OrePreview? approvedOre = null, ulong? expectedRevision = null) =>
+        R09EarlyPrebuild? earlyPrebuild = null, OrePreview? approvedOre = null, ulong? expectedRevision = null, long? operationStarted = null) =>
         EditAsync(terrain, renderer, state, new(center.X - 1, center.Y - 1, center.Z - 1), new(center.X + 1, center.Y + 1, center.Z + 1),
-            operation, material, token, earlyPrebuild, approvedOre, expectedRevision);
+            operation, material, token, earlyPrebuild, approvedOre, expectedRevision, operationStarted);
 
     private async Task<TerrainPublicationOutcome> EditAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState state,
         LatticeCoordinate minimum, LatticeCoordinate maximum, VolumeBrushOperation operation, ushort material, CancellationToken token,
-        R09EarlyPrebuild? earlyPrebuild = null, OrePreview? approvedOre = null, ulong? expectedRevision = null)
+        R09EarlyPrebuild? earlyPrebuild = null, OrePreview? approvedOre = null, ulong? expectedRevision = null, long? operationStarted = null)
     {
-        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var started = operationStarted ?? System.Diagnostics.Stopwatch.GetTimestamp();
         var begin = await BeginAsync(token).ConfigureAwait(false);
         terrain.BeginTick(begin);
         var edit = new VolumeBrushIntent(begin.Tick, 1, expectedRevision ?? _published.TerrainRevision,
