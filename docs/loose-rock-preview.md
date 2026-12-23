@@ -152,8 +152,8 @@ previous package and none with the current one. This scenario does not cover tha
 
 `-Terrain reference` runs any of the three scenarios on the collision mesh that the WP18 contract
 asks for. Pairs, ticks, recording and limits stay the same. See the
-results of [23 December](#sustained-load-with-cheaper-sweeps-2026-12-23) and
-[22 December](#reference-result-on-the-reference-collision-mesh-2026-12-22).
+[current sustained result](#sustained-load-with-triangle-lanes-2026-12-23) and the
+[earlier results](#reference-result-on-the-reference-collision-mesh-2026-12-22).
 
 - **Mesh:** the game's own terrain at the scripted start, in one window of 4 x 4 x 4 bricks. The
   first two X columns use full detail and the other two half detail, so a 2:1 seam runs along X =
@@ -172,6 +172,33 @@ Every scenario also reports `uninterruptedMotion`. It is `FAILED` when a rock is
 terrain is covered. A held rock costs almost nothing and would otherwise improve the timing. The
 default contact path holds rolling rocks on these slopes, so use projected contact here. It needs
 Groundwork `0.1.0-dev.51175492557.1` or newer; before, projected contact held them as well.
+
+### Sustained load with triangle lanes, 2026-12-23
+
+Sustained load on the reference collision mesh **PASSED** with projected contact in all five pairs.
+Machine, mesh, power settings and protocol are those of the
+[first run on this mesh](#reference-result-on-the-reference-collision-mesh-2026-12-22), with WYU
+`21c9bcc` and Groundwork `0.1.0-dev.51400892054.1`.
+
+| Measure | Limit | Previous package | This package |
+| --- | --- | --- | --- |
+| Physics step p95 | 1,000 µs | 1,052–1,241 µs, FAILED | 710–731 µs |
+| Physics step p99 | 2,000 µs | 1,268–1,523 µs | 870–920 µs |
+| CPU frame p95 added to playback | 1,000 µs | 1,037–1,295 µs, FAILED | 711–747 µs |
+| CPU frame p99 added to playback | 2,000 µs | 1,046–1,380 µs | 695–771 µs |
+| Frame interval p95, information only | none | | −0.3 to +0.1 % |
+
+- The smallest margin is 253 µs, for the CPU frame p95.
+- The recording has the same hash as with both previous packages, so motion is unchanged. No rock
+  was held and physics allocated nothing.
+- Performance cores started 95 % of the live ticks, against 84 % in the previous run. On performance
+  cores alone, physics p95 fell from 1,053 to 715 µs.
+- The clock probe still varied between 6.2 and 16.1 µs on performance cores (p5 to p95).
+- Single physics ticks took up to 3.18 ms. The limits apply to p95 and p99 only.
+- Task Manager was open. The window was unlocked and fully visible in all six samples.
+- `summary.json` SHA-256: `FE5AE0C1A57F73A4986475EADEF48D4F6BF87394341E744CE12C398DD337F8CF`.
+
+Edit wakes and coverage loss on this mesh are NOT RUN with this package.
 
 ### Sustained load with cheaper sweeps, 2026-12-23
 

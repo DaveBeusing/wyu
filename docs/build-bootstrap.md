@@ -15,8 +15,9 @@ archive record `4EBF1E1144B0429B6DD911E56F0350B2F1A384FAF050F0C248157417FC16AD70
 original artifact ZIP `9B1AE2CD972B3D2A6E19307C6BA7DE18ED42B07765F9F9B48E1373FEF022C067`.
 The LICENSE digest remains unchanged.
 
-This cut makes the sweeps of rolling loose bodies cheaper again, with bit-identical motion. The WP18
-frame gate is NOT RUN with it.
+This cut makes the sweeps of rolling loose bodies cheaper again, with bit-identical motion. On the
+[reference collision mesh](loose-rock-preview.md#sustained-load-with-triangle-lanes-2026-12-23)
+the WP18 frame gate passed with it for sustained load. The other scenarios are NOT RUN with it.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
