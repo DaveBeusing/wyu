@@ -47,6 +47,7 @@ $environment = @{
     WYU_WP16_SMOKE='1'; WYU_ORBIT_CAPTURE=$null; WYU_WP15_PROBE=$null
     WYU_WP15_FLIP=$null; WYU_R09_LATENCY=$null; WYU_LANDED_AFTER_PUBLISH=$null
     WYU_ORBIT_PBR=$null; WYU_ORBIT_BOULDER=$null; WYU_TERRAIN_FILTERING=$null
+    WYU_SCENE_COLOR=$null; WYU_SCENE_EXPOSURE=$null
 }
 $previous = @{}
 foreach ($name in $environment.Keys) {

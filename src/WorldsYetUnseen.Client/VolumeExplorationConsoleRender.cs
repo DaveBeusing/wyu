@@ -2,13 +2,13 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    private const string RenderUsage = "Usage: render [sky|textures|clouds]";
-    private static readonly string[] RenderFeatures = ["sky", "textures", "clouds"];
+    private const string RenderUsage = "Usage: render [sky|textures|clouds|output]";
+    private static readonly string[] RenderFeatures = ["sky", "textures", "clouds", "output"];
     private bool? _renderSkyOverride;
 
     private bool RenderSkyEnabled => reference is not null && (_renderSkyOverride ?? ReferenceSky.Enabled);
 
-    private string ReadRenderOptions() => $"{ReadRenderSky()}\n{ReadTerrainTextures()}\n{VolumeCloudProfile.FormatConsoleStatus(volumeAurora, RenderSkyEnabled)}";
+    private string ReadRenderOptions() => $"{ReadRenderSky()}\n{ReadTerrainTextures()}\n{VolumeCloudProfile.FormatConsoleStatus(volumeAurora, RenderSkyEnabled)}\n{ReferenceSceneColor.Status}";
 
     private string[] CompleteRenderOption(string value)
     {
@@ -48,6 +48,7 @@ internal sealed partial class VolumeExploration
             "sky" => SetRenderSky(value, measuring),
             "textures" => SetRenderTextures(value, measuring),
             "clouds" => VolumeCloudProfile.FormatConsoleStatus(volumeAurora, RenderSkyEnabled, value),
+            "output" => ReferenceSceneColor.Status,
             _ => RenderUsage,
         };
     }

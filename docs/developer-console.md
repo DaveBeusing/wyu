@@ -21,7 +21,8 @@ Use **render** to see which rendering features are active. **render sky off**
 skips the sky pass, **render sky on** enables it, and **render sky auto**
 restores the startup setting. **render textures off** uses untextured terrain
 materials in Orbit sessions with PBR enabled. **render textures on** resumes
-texture streaming. **render clouds** reports availability. The render overrides
+texture streaming. **render clouds** reports availability. **render output**
+shows whether the [scene color preview](scene-color-preview.md) is on. The render overrides
 apply to the current exploration session.
 
 **preset save <name>** stores the three presentation settings for this session.

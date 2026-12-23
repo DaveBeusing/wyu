@@ -55,7 +55,7 @@ internal sealed partial class VolumeExploration
         {
             CurrentValue = ReadRenderOptions,
             CompleteValue = CompleteRenderOption,
-            UsageDetails = "render sky [auto|on|off]\nrender textures [on|off]\nrender clouds",
+            UsageDetails = "render sky [auto|on|off]\nrender textures [on|off]\nrender clouds\nrender output",
             Example = "render sky off",
         });
         if (_weather is not null)

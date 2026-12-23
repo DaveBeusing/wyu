@@ -10,7 +10,8 @@ $ErrorActionPreference = 'Stop'
 $client = (Resolve-Path -LiteralPath $Assembly).Path
 $names = 'GROUNDWORK_TWILIGHT_PREVIEW', 'GROUNDWORK_SKY_LOOKUP_PROTOTYPE', 'GROUNDWORK_SKY_LOOKUP_REUSE_RESOURCES',
     'WYU_DAWN_SMOKE', 'WYU_DAWN_CAPTURE_DIR', 'WYU_PACKAGE_E', 'WYU_PACKAGE_G', 'WYU_WP15',
-    'WYU_WP16_SMOKE', 'WYU_ORBIT_DEMO_SMOKE', 'WYU_ORBIT_PBR', 'WYU_ORBIT_BOULDER', 'WYU_ORBIT_PBR_MEASURE', 'WYU_TERRAIN_FILTERING'
+    'WYU_WP16_SMOKE', 'WYU_ORBIT_DEMO_SMOKE', 'WYU_ORBIT_PBR', 'WYU_ORBIT_BOULDER', 'WYU_ORBIT_PBR_MEASURE', 'WYU_TERRAIN_FILTERING',
+    'WYU_SCENE_COLOR', 'WYU_SCENE_EXPOSURE'
 $prior = @{}
 foreach ($name in $names) { $prior[$name] = [Environment]::GetEnvironmentVariable($name) }
 try {
@@ -22,6 +23,7 @@ try {
     $env:WYU_WP16_SMOKE = '0'
     $env:WYU_ORBIT_DEMO_SMOKE = if ($Composition -eq 'orbit-combined') { '1' } else { $null }
     $env:WYU_ORBIT_PBR, $env:WYU_ORBIT_BOULDER, $env:WYU_ORBIT_PBR_MEASURE, $env:WYU_TERRAIN_FILTERING = 'on', 'on', $null, $null
+    $env:WYU_SCENE_COLOR, $env:WYU_SCENE_EXPOSURE = $null, $null
     $env:WYU_DAWN_CAPTURE_DIR = if ($OutputDirectory) {
         (New-Item -ItemType Directory -Path $OutputDirectory -Force).FullName
     } else { $null }
