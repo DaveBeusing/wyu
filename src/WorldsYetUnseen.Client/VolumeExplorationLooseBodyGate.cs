@@ -56,6 +56,7 @@ internal sealed partial class VolumeExploration
         }
 
         var measurement = new LooseBodyGateMeasurement(schedule.Ticks);
+        var pacing = new LooseBodyGatePacing();
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
         // Show every rock before the warm-up, so its first upload is not part of either arm.
         while (RequireHealthyRenderer(renderHost.Active.Read()).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
@@ -87,7 +88,7 @@ internal sealed partial class VolumeExploration
                 Props?.Pump(); Drain(terrain);
                 measurement.ResumeInterval();
             }
-            await cadence.WaitForNextTickAsync(token).ConfigureAwait(false);
+            await pacing.WaitAsync(cadence, token).ConfigureAwait(false);
             bool measured = schedule.Measured(frame);
             if (!playback) scene.Queue(frame);
             measurement.BeginFrame();

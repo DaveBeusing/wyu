@@ -16,8 +16,9 @@ original artifact ZIP `5297C67F154722219635BAB75AD9D8AB8C8B23543CF664E3BA7E469E9
 The LICENSE digest remains unchanged.
 
 This cut makes the sweeps of rolling loose bodies cheaper with unchanged motion. It also contains
-the opt-in linear scene color output of Groundwork #422, which WYU does not enable yet. The WP18
-frame gate is NOT RUN with it.
+the opt-in linear scene color output of Groundwork #422, which WYU does not enable yet. On the
+[reference collision mesh](loose-rock-preview.md#sustained-load-with-cheaper-sweeps-2026-12-23)
+the WP18 frame gate still failed with it for sustained load. The other scenarios are NOT RUN with it.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.

@@ -87,6 +87,13 @@ recording. Every later live run must reproduce it exactly or the script stops.
   includes the wait for 60 Hz, which can hide extra work.
 - **Processors:** ticks and CPU frame time per logical processor at the start of the tick, for
   information only. Performance and efficiency cores run the same work at different speeds.
+- **Clock probe:** a fixed loop without memory access runs after every timed tick. Its duration
+  follows the clock of the core, for information only.
+
+`-Pacing` changes the wait between two ticks, only to find the cause of slow ticks. `timer` is the
+default and matches the game: a timer resumes the tick on any thread of the pool. `thread` blocks,
+so the ticks stay on one thread. `spin` also stays busy for 1 ms before each tick. The game does
+not use the last two, so their runs always report `NOT RUN`.
 
 A result is `PASSED` or `FAILED` only for five pairs of 10,000 ticks on hardware, and every
 pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 debug layer is
@@ -145,7 +152,8 @@ previous package and none with the current one. This scenario does not cover tha
 
 `-Terrain reference` runs any of the three scenarios on the collision mesh that the WP18 contract
 asks for. Pairs, ticks, recording and limits stay the same. See the
-[reference result](#reference-result-on-the-reference-collision-mesh-2026-12-22).
+results of [23 December](#sustained-load-with-cheaper-sweeps-2026-12-23) and
+[22 December](#reference-result-on-the-reference-collision-mesh-2026-12-22).
 
 - **Mesh:** the game's own terrain at the scripted start, in one window of 4 x 4 x 4 bricks. The
   first two X columns use full detail and the other two half detail, so a 2:1 seam runs along X =
@@ -164,6 +172,33 @@ Every scenario also reports `uninterruptedMotion`. It is `FAILED` when a rock is
 terrain is covered. A held rock costs almost nothing and would otherwise improve the timing. The
 default contact path holds rolling rocks on these slopes, so use projected contact here. It needs
 Groundwork `0.1.0-dev.51175492557.1` or newer; before, projected contact held them as well.
+
+### Sustained load with cheaper sweeps, 2026-12-23
+
+Sustained load on the reference collision mesh still **FAILED** with projected contact, now only at
+p95. Machine, mesh, power settings and protocol are those of the
+[previous run](#reference-result-on-the-reference-collision-mesh-2026-12-22), with WYU `14edfbb`
+and Groundwork `0.1.0-dev.51358927729.1`.
+
+| Measure | Limit | Previous package | This package |
+| --- | --- | --- | --- |
+| Physics step p95 | 1,000 µs | 1,239–1,344 µs, FAILED | 1,052–1,241 µs, FAILED |
+| Physics step p99 | 2,000 µs | 1,592–2,031 µs, FAILED (1 of 5 pairs) | 1,268–1,523 µs, within |
+| CPU frame p95 added to playback | 1,000 µs | 1,275–1,412 µs, FAILED | 1,037–1,295 µs, FAILED |
+| CPU frame p99 added to playback | 2,000 µs | 1,481–2,031 µs, FAILED (1 of 5 pairs) | 1,046–1,380 µs, within |
+
+- The recording has the same hash as with the previous package, so motion is unchanged. No rock was
+  held and physics allocated nothing.
+- Efficiency cores started 16 % of the live ticks. Physics p95 was 1,374 µs there and 1,053 µs on
+  performance cores, so avoiding them would not be enough.
+- Performance cores also ran the same work at two speeds. Split at 1.9 times the fastest run of each
+  phase, 46 to 66 % of their ticks were slow in every run. Physics p95 was 645–681 µs in the fast
+  ticks and 1,111–1,169 µs in the slow ones. The other CPU work slowed down with it.
+- The processor changed between two ticks in 66 % of all cases, and ticks after a change were slower.
+  A lower clock after the wait between ticks is a likely further cause, but was not measured.
+- Task Manager was open and used about 15 % of one core. The window was unlocked and fully visible in
+  all six samples.
+- `summary.json` SHA-256: `55DE10FF568EA942B152830FEA8DB9A608879832C740E89D5E5D4364A75DBBC6`.
 
 ### Reference result on the reference collision mesh, 2026-12-22
 
