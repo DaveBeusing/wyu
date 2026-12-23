@@ -4,7 +4,8 @@ using Groundwork.Voxels;
 namespace WorldsYetUnseen.Client;
 
 /// <summary>Upper bound of all additional CPU memory that loose rocks can need at once, for the WP18 limit of 8 MiB.
-/// It follows from admission limits and data layouts, so it holds for every terrain and does not depend on the machine.</summary>
+/// It follows from admission limits and data layouts, so it holds for every terrain within the given mesh budget on every machine.
+/// Cave worlds have a larger mesh budget, whose bound exceeds the limit.</summary>
 internal readonly record struct LooseBodyMemory(long CollisionBytesPerGeneration, long FleetBytes, long PublicationBytes, long SnapshotBytes)
 {
     internal const long LimitBytes = 8 * 1024 * 1024;

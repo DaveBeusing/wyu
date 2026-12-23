@@ -120,8 +120,14 @@ sampled, so it is the same on every machine and for every terrain within the mes
 
 Six is the most that the streaming budget admits: two retained generations and one for each of its
 four work classes. Groundwork's `--memory-overlap-no-gc-controls` builds six real generations and
-confirms the parts. The bound covers the reference planet, the only one with loose rocks. It leaves
-out the recording and the samples of this measurement, which the game does not have.
+confirms the parts. The bound leaves out the recording and the samples of this measurement, which the
+game does not have.
+
+**Cave worlds are not covered.** This bound and the WP18 measurements use the reference planet. The
+playable `--loose-body-demo` can also open Ember Caves and Ember Ridges, whose mesh budget is 32 MiB.
+Their admission limits alone allow 18,643,120 bytes, more than the limit. The meshes are smaller in
+practice: seven places in each world had at most 134,700 triangles, which gives about 8.3 million
+bytes for six such generations. That is just within the limit, but a sample is no guarantee.
 
 ### Allocations
 
