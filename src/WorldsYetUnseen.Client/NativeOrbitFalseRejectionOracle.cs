@@ -29,6 +29,10 @@ internal static class NativeOrbitFalseRejectionOracle
     internal const string CapturedReviewedTerrainRenderer = "0.1.0+25f93b594fd95331d38c835a6e975836ef2c82f7";
     internal const string CapturedFrameTerrainRenderer = "0.1.0+3a61e59846fa55a598e09c95e4ba4ac0e96b61cb";
     internal const string CapturedNativeReadinessRenderer = "0.1.0+35ef5e8f90dc97e04108117b0225d25844d73c58";
+    // Exact ordinary-path successors only. SceneColor/optical composition still
+    // fails the independent native capture completeness guard; see the a1e1116 contract.
+    internal const string CapturedPrefixTerrainRenderer = "0.1.0+d74aae08c4d83840aebc87bc1b9578eb8ac0948c";
+    internal const string CapturedOrdinaryTerrainRenderer = "0.1.0+dd17b9083ed68344b7880bbf9bd2d6c45ddd6ba5";
 
     // Classify once from the actual assembly identity (or the provenance-bound inventory).
     // Legacy eligibility is deliberately unchanged; the reviewed successor is path-restricted.
@@ -37,7 +41,9 @@ internal static class NativeOrbitFalseRejectionOracle
         string.Equals(renderer, CapturedReviewedTerrainRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedTerrain25 :
         string.Equals(renderer, CapturedFrameTerrainRenderer, StringComparison.Ordinal) ||
-        string.Equals(renderer, CapturedNativeReadinessRenderer, StringComparison.Ordinal) ?
+        string.Equals(renderer, CapturedNativeReadinessRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, CapturedPrefixTerrainRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, CapturedOrdinaryTerrainRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain : NativeOrbitVertexTransformProfile.Unsupported;
 
     internal static bool SupportsCapturedVertexTransformPath(NativeOrbitVertexTransformProfile profile,

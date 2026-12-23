@@ -6,8 +6,9 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary><c>Sustained</c> keeps 128 rocks active. <c>Wake</c> edits the mesh region that holds 128 of the 1,024 resting rocks.
 /// <c>Coverage</c> moves the terrain window away from 64 resting and 64 falling rocks and back again.
-/// <c>Protected</c> times terrain edits and window movements while 128 rocks roll on the reference mesh.</summary>
-internal enum LooseBodyGateScenario { Sustained, Wake, Coverage, Protected }
+/// <c>Protected</c> times terrain edits and window movements while 128 rocks roll on the reference mesh.
+/// <c>Rebase</c> is the sustained load while the rendering origin moves away and back.</summary>
+internal enum LooseBodyGateScenario { Sustained, Wake, Coverage, Protected, Rebase }
 
 /// <summary>Opt-in WP18 frame-gate selection. Live physics and recorded playback share one route.</summary>
 internal static class LooseBodyGate
@@ -32,7 +33,8 @@ internal static class LooseBodyGate
             "wake" => LooseBodyGateScenario.Wake,
             "coverage" => LooseBodyGateScenario.Coverage,
             "protected" => LooseBodyGateScenario.Protected,
-            _ => throw new ArgumentException("WYU_WP18_GATE_SCENARIO must be sustained, wake, coverage or protected.")
+            "rebase" => LooseBodyGateScenario.Rebase,
+            _ => throw new ArgumentException("WYU_WP18_GATE_SCENARIO must be sustained, wake, coverage, protected or rebase.")
         };
         if (scenario == LooseBodyGateScenario.Protected && !ReferenceMesh)
             throw new ArgumentException("The protected scenario needs WYU_WP18_GATE_TERRAIN=reference.");
@@ -58,12 +60,15 @@ internal static class LooseBodyGate
 /// On the reference mesh the sustained bodies instead start beside the seam or the wall and roll towards it. Protected: the same
 /// rolling bodies, with one edit, a window movement and its return, and the opposite edit in each period. The changes wake
 /// sleepers that find no free active place, so the period ends with unmeasured frames without rolling bodies in which every
-/// sleeper is rechecked.</summary>
+/// sleeper is rechecked. Rebase: the sustained schedule with four moves of the rendering origin in each period, so its
+/// rocks must move exactly as without them.</summary>
 internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateScenario Scenario = LooseBodyGateScenario.Sustained, bool ReferenceMesh = false)
 {
     internal const int RespawnFrames = 240, RespawnGap = 2, WakeFrames = 40, WakeCycles = 8;
     internal const int CoverageLost = 12, CoverageRestored = 540, CoverageFrames = 900;
     internal const int ProtectedFrames = 600, ProtectedWorkGap = 48;
+    internal const int RebaseFrames = 60, RebasePhase = 30;
+    internal const double RebaseMeters = 24;
     internal const int WakeTicks = LooseBodyFleet.MaximumActive / LooseBodyFleet.WakeRechecksPerTick;
     /// <summary>Sleepers at places that no edit or window movement can take away.</summary>
     internal const int SafeSleepers = LooseBodyFleet.MaximumSleeping - LooseBodyFleet.MaximumActive;
@@ -71,7 +76,8 @@ internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateSc
     internal bool Coverage => Scenario == LooseBodyGateScenario.Coverage;
     internal bool Protected => Scenario == LooseBodyGateScenario.Protected;
     /// <summary>1,024 sleepers and 128 bodies that never sleep.</summary>
-    internal bool Rolls => Scenario is LooseBodyGateScenario.Sustained or LooseBodyGateScenario.Protected;
+    internal bool Rolls => Scenario is LooseBodyGateScenario.Sustained or LooseBodyGateScenario.Protected or LooseBodyGateScenario.Rebase;
+    internal bool Rebase => Scenario == LooseBodyGateScenario.Rebase;
     internal int Period => Scenario switch
     {
         LooseBodyGateScenario.Wake => WakeCycles * WakeFrames,
@@ -81,7 +87,7 @@ internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateSc
     };
     internal int WarmupFrames => Scenario switch
     {
-        LooseBodyGateScenario.Sustained => 256,
+        LooseBodyGateScenario.Sustained or LooseBodyGateScenario.Rebase => 256,
         // One period per admission cohort.
         LooseBodyGateScenario.Protected => 2 * Period,
         _ => Period
@@ -111,6 +117,8 @@ internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateSc
         Protected && frame % Period is 2 * ProtectedWorkGap or 3 * ProtectedWorkGap;
     internal bool WindowAway(int frame) => Coverage && frame % Period is >= CoverageLost and < CoverageRestored ||
         Protected && frame % Period is >= 2 * ProtectedWorkGap and < 3 * ProtectedWorkGap;
+    internal bool MovesOrigin(int frame) => Rebase && frame % RebaseFrames == RebasePhase;
+    internal bool OriginAway(int frame) => Rebase && frame % (2 * RebaseFrames) is >= RebasePhase and < RebaseFrames + RebasePhase;
     internal bool Removes(int frame) => frame % Period == (Protected ? RespawnFrames : 0);
     internal bool Adds(int frame) => frame % Period == 1;
     internal bool Measured(int frame) => frame >= WarmupFrames && frame % Period >= (Wake ? WakeFrames : RespawnGap) &&
@@ -125,6 +133,9 @@ internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateSc
         int phase = frame % Period;
         if (Scenario == LooseBodyGateScenario.Sustained)
             return statistics.Sleeping == LooseBodyFleet.MaximumSleeping;
+        // The ground does not change, so a moved origin may not wake or hold any rock.
+        if (Rebase)
+            return statistics is { Sleeping: LooseBodyFleet.MaximumSleeping, WakeDebt: 0, WakeRechecks: 0, HeldBodies: 0 };
         if (Protected)
             return phase switch
             {
@@ -182,6 +193,11 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
     /// <summary>Center of a terrain window that covers the safe sleepers but not the others.</summary>
     internal PlanetVector AwayCenter { get; private set; }
     internal PlanetVector HomeCenter => _foot;
+    private readonly PlanetVector _homeOrigin = terrain.View.Frame.Origin;
+    /// <summary>The next rendering origin: 24 m to the side of the first one, or that one again.</summary>
+    internal PlanetLocalFrame Origin(int frame) => terrain.View.Frame.TryRebase(
+        schedule.OriginAway(frame) ? Add3(_homeOrigin, right, LooseBodyGateSchedule.RebaseMeters) : _homeOrigin, out var next)
+        ? next : throw new InvalidOperationException($"The rendering origin did not move at frame {frame}.");
     internal LooseBodySnapshot[] Snapshots { get; } = new LooseBodySnapshot[LooseBodyFleet.Capacity];
     internal int Count { get; private set; }
     internal int LevelPlaces => _level.Count;

@@ -240,6 +240,7 @@ jobs:
           ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate-wake') -Scenario wake -Pairs 1 -Ticks 64 -Adapter warp
           ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate-coverage') -Scenario coverage -Pairs 1 -Ticks 64 -Adapter warp
           ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate-reference') -Terrain reference -Pairs 1 -Ticks 64 -Adapter warp
+          ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate-rebase') -Scenario rebase -Pairs 1 -Ticks 64 -Adapter warp
 
       - name: Verify typed player action feedback without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
