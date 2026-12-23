@@ -7,6 +7,7 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     private const float DefaultFieldOfView = 1f;
+    private const ulong EveningPreviewTick = ReferenceWeather.InitialTick + 9_000;
     private const int PresetLimit = 16;
     private const int PresetsPerPage = 7; // Leave room for the command and page heading in the smallest console.
     private const string PresetUsage = "save / load <name>\nlist [page] / delete <name>\nshow / copy <name>\ndiff <a|live> <b>\ndiff saved <a> <b>\nimport [data|confirm|cancel]\npin / unpin <name>";
@@ -60,7 +61,7 @@ internal sealed partial class VolumeExploration
         });
         if (_weather is not null)
         {
-            commands.Add(new("time", "time [day|night|live]", "Preview the sky and lighting", value => TrackPresentation(value, SetTimePreview), "day", "night", "live")
+            commands.Add(new("time", "time [day|sunset|night|live]", "Preview the sky and lighting", value => TrackPresentation(value, SetTimePreview), "day", "sunset", "night", "live")
                 { CurrentValue = () => $"Time: {TimeMode}", Example = "time night" });
             commands.Add(new("fog", "fog [auto|on|off]", "Terrain fog", value => TrackPresentation(value, SetFog), "auto", "on", "off")
                 { CurrentValue = () => $"Fog: {FogMode}", Example = "fog off" });
@@ -491,18 +492,57 @@ internal sealed partial class VolumeExploration
         if (fields.Length != 5 || fields[0] != "wyu1" || !ValidPresetName(fields[1]) ||
             !float.TryParse(fields[2], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var fov) ||
             fov is not (>= 50 * (MathF.PI / 180) and <= 100 * (MathF.PI / 180)) ||
-            fields[3] is not ("auto" or "on" or "off") || fields[4] is not ("live" or "day" or "night"))
+            fields[3] is not ("auto" or "on" or "off") || fields[4] is not ("live" or "day" or "sunset" or "night"))
             return false;
 
         bool? fog = fields[3] == "auto" ? null : fields[3] == "on";
         ulong? time = fields[4] switch
         {
             "day" => ReferenceWeather.InitialTick,
+            "sunset" => EveningPreviewTick,
             "night" => ReferenceWeather.InitialTick + 18_000,
             _ => null,
         };
         imported = (fields[1], new(fov, fog, time));
         return true;
+    }
+
+    // Exercises the production preset codec and labels without creating a world or changing its clock.
+    internal static void VerifyPresentationTimeContract()
+    {
+        (string Token, ulong? Tick)[] modes = [("live", null), ("day", ReferenceWeather.InitialTick),
+            ("sunset", EveningPreviewTick), ("night", ReferenceWeather.InitialTick + 18_000)];
+        foreach (var (token, tick) in modes)
+        {
+            var preset = new PresentationPreset(DefaultFieldOfView, null, tick);
+            var encoded = EncodePreset("time-proof", preset);
+            Require(FormatTimeMode(tick) == token && encoded == $"wyu1 time-proof 1 auto {token}",
+                "Time token mapping changed.");
+            Require(TryDecodePreset(encoded, out var decoded) && decoded.Name == "time-proof" && decoded.Preset == preset,
+                "Time preset did not round-trip.");
+            Require(ReadPinnedPresetName(encoded) == "time-proof", "Pinned time preset lost canonical identity.");
+        }
+        foreach (var invalid in new string?[] { null, "", "wyu1 time-proof 1 auto dawn",
+            "wyu1 time-proof 1 auto 18000", "wyu1 time-proof 1 auto Sunset", "wyu1 time-proof 1 auto sunset extra",
+            "wyu1 time-proof 1 auto sunset\n", "wyu2 time-proof 1 auto sunset", "wyu1 time-proof NaN auto sunset" })
+            Require(!TryDecodePreset(invalid, out _), "Unknown or malformed time preset was accepted.");
+        foreach (var invalidTick in new ulong[] { 0, EveningPreviewTick - 1, EveningPreviewTick + 1, ulong.MaxValue })
+        {
+            Require(FormatTimeMode(invalidTick) == "invalid", "Unsupported tick was mislabeled as night.");
+            Require(!TryDecodePreset(EncodePreset("time-proof", new(DefaultFieldOfView, null, invalidTick)), out _),
+                "Unsupported held tick was serialized as a supported time.");
+        }
+        // At global +Y the existing reference sun crosses downward at 18,000; local surface normals differ.
+        Require(EveningPreviewTick == 18_000 &&
+            ReferenceWeather.SunDirection(EveningPreviewTick - 1).Y > 0 &&
+            Math.Abs(ReferenceWeather.SunDirection(EveningPreviewTick).Y) < 1e-6f &&
+            ReferenceWeather.SunDirection(EveningPreviewTick + 1).Y < 0,
+            "Sunset no longer selects the existing evening downcrossing.");
+
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException(message);
+        }
     }
 
     private static bool ValidPresetName(string name) => name.Length is >= 1 and <= 24 &&
@@ -565,7 +605,9 @@ internal sealed partial class VolumeExploration
     {
         null => "live",
         ReferenceWeather.InitialTick => "day",
-        _ => "night",
+        EveningPreviewTick => "sunset",
+        ReferenceWeather.InitialTick + 18_000 => "night",
+        _ => "invalid",
     };
 
     private string ReadConsoleStatus(PlanetVector position)
@@ -596,7 +638,9 @@ internal sealed partial class VolumeExploration
     {
         null => "Lighting follows the world clock.",
         ReferenceWeather.InitialTick => "Day lighting preview.",
-        _ => "Night lighting preview.",
+        EveningPreviewTick => "Sunset lighting preview (local elevation varies).",
+        ReferenceWeather.InitialTick + 18_000 => "Night lighting preview.",
+        _ => "Unsupported lighting preview tick.",
     };
 
     private string ReadFog() => _testFog switch
@@ -637,10 +681,11 @@ internal sealed partial class VolumeExploration
         switch (value)
         {
             case "day": _previewTime = ReferenceWeather.InitialTick; break;
+            case "sunset": _previewTime = EveningPreviewTick; break;
             case "night": _previewTime = ReferenceWeather.InitialTick + 18_000; break;
             case "live": _previewTime = null; break;
             case "": break;
-            default: return "Usage: time [day|night|live]";
+            default: return "Usage: time [day|sunset|night|live]";
         }
         return ReadTimePreview();
     }
