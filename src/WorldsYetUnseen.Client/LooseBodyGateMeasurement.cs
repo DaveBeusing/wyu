@@ -1,18 +1,20 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Client;
 
 /// <summary>Preallocated WP18 gate samples. Host work and frame interval are separate; output follows the run.</summary>
-internal sealed class LooseBodyGateMeasurement(int ticks)
+internal sealed partial class LooseBodyGateMeasurement(int ticks)
 {
     private readonly Sample[] _samples = new Sample[ticks];
     private int _count, _gen0, _gen1, _gen2;
     private long _started, _previous, _allocated;
     private double _physics, _interval;
+    private uint _processor;
 
     private readonly record struct Sample(double Physics, double Work, double Interval, long Allocated, int Active, int Sleeping,
-        int Sweeps, int Held, bool Committed, int Rechecks, int Debt);
+        int Sweeps, int Held, bool Committed, int Rechecks, int Debt, uint Processor);
 
     internal void BeginFrame()
     {
@@ -21,6 +23,8 @@ internal sealed class LooseBodyGateMeasurement(int ticks)
         _previous = _started;
         _physics = 0;
         _allocated = 0;
+        // Performance and efficiency cores differ in speed, so the timings need the processor that ran them.
+        _processor = GetCurrentProcessorNumber();
     }
     /// <summary>Keeps work between two ticks, such as a terrain edit, out of the next frame interval.</summary>
     internal void ResumeInterval() => _previous = Stopwatch.GetTimestamp();
@@ -37,8 +41,10 @@ internal sealed class LooseBodyGateMeasurement(int ticks)
     {
         if (_count == 0) (_gen0, _gen1, _gen2) = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
         _samples[_count++] = new(_physics, work, _interval, _allocated, statistics.Active, statistics.Sleeping,
-            statistics.Sweeps, statistics.HeldBodies, committed, statistics.WakeRechecks, statistics.WakeDebt);
+            statistics.Sweeps, statistics.HeldBodies, committed, statistics.WakeRechecks, statistics.WakeDebt, _processor);
     }
+    // Thread.GetCurrentProcessorId may return a cached, older processor.
+    [LibraryImport("kernel32.dll")] private static partial uint GetCurrentProcessorNumber();
     internal void Write(TextWriter output)
     {
         if (_count != _samples.Length) throw new InvalidOperationException("Loose-body gate measurement is incomplete.");
@@ -47,7 +53,7 @@ internal sealed class LooseBodyGateMeasurement(int ticks)
         {
             var s = _samples[i];
             output.WriteLine(FormattableString.Invariant(
-                $"WP18 GATE FRAME {i} {s.Physics:F3} {s.Work:F3} {s.Interval:F3} {s.Allocated} {s.Active} {s.Sleeping} {s.Sweeps} {s.Held} {(s.Committed ? 1 : 0)} {s.Rechecks} {s.Debt}"));
+                $"WP18 GATE FRAME {i} {s.Physics:F3} {s.Work:F3} {s.Interval:F3} {s.Allocated} {s.Active} {s.Sleeping} {s.Sweeps} {s.Held} {(s.Committed ? 1 : 0)} {s.Rechecks} {s.Debt} {s.Processor}"));
         }
     }
 }

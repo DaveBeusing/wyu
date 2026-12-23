@@ -2,31 +2,40 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.51175492557.1`, with package-content lockfile hashes.
+at `0.1.0-dev.51358927729.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[51175492557, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51175492557/attempts/1),
-source `31abb7eeda404fd9d91a2ef8d34bc26542e09c29` (Groundwork #420).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51175492557.1-immutable-complete)
+[51358927729, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51358927729/attempts/1),
+source `8f1bbac01c26ffe5299271ecb95705dd4aa49bc0` (Groundwork #422 and #423).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51358927729.1-immutable-complete)
 retains fifteen assets with verified published digests.
-Original manifest SHA-256: `ECA36B6B1F5822A9FAEC3E9FDB63925AE49D4FA8EF0D8D3281AC6DA446F39091`;
-archive record `F56D25F7ABAF1CFBCB02A4823DCF3A2FC4D45F47F1E1127ADC07874BA4434E3F`;
-original artifact ZIP `BF8B1BE91205C496CEEC23490B0F1614E62BC5DB4A6A093D8C62631466021E77`.
+Original manifest SHA-256: `034565CFBF65F55AE33C980120079D9D6ADAD28D6A7F7CDFE390489B6AB53E63`;
+archive record `165F8FEECAF798070567257343004768EF9A53752B7727658254FF5460A5B90D`;
+original artifact ZIP `5297C67F154722219635BAB75AD9D8AB8C8B23543CF664E3BA7E469E91ECDCFE`.
 The LICENSE digest remains unchanged.
 
-This cut keeps rolling loose bodies moving on slopes with the opt-in projected contact. Before,
-they could stay held there. Their motion therefore differs from older packages, so gate
-recordings must be made with this one. The default contact path is unchanged and still holds
-them. The WP18 frame gate, including the
-[reference collision mesh](loose-rock-preview.md#reference-collision-mesh), is NOT RUN with it.
+This cut makes the sweeps of rolling loose bodies cheaper with unchanged motion. It also contains
+the opt-in linear scene color output of Groundwork #422, which WYU does not enable yet. The WP18
+frame gate is NOT RUN with it.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
 Affected builds, proofs and required consumer CI bind this new package cohort;
 packaging transfers no visual, manual, installed or performance qualification.
 
-The preceding raised-terrain pin used regular producer `51133305401.1`, source
+The preceding rolling-motion pin used regular producer `51175492557`, source
+`31abb7eeda404fd9d91a2ef8d34bc26542e09c29` (Groundwork #420), with immutable tag
+`archive-groundwork-0.1.0-dev.51175492557.1-immutable-complete`.
+Its original manifest was `ECA36B6B1F5822A9FAEC3E9FDB63925AE49D4FA8EF0D8D3281AC6DA446F39091`,
+archive record `F56D25F7ABAF1CFBCB02A4823DCF3A2FC4D45F47F1E1127ADC07874BA4434E3F`,
+and original ZIP `BF8B1BE91205C496CEEC23490B0F1614E62BC5DB4A6A093D8C62631466021E77`.
+That cut keeps rolling loose bodies moving on slopes with the opt-in projected contact, so gate
+recordings made with older packages do not match. The default contact path still holds them. On the
+[reference collision mesh](loose-rock-preview.md#reference-result-on-the-reference-collision-mesh-2026-12-22)
+the WP18 frame gate passed with it for coverage loss and edit wakes and failed for sustained load.
+
+The earlier raised-terrain pin used regular producer `51133305401.1`, source
 `8859befd7d921bea2927c85437933a57701962bf` (Groundwork #418 and #419), with immutable tag
 `archive-groundwork-0.1.0-dev.51133305401.1-immutable-complete`.
 Its original manifest was `05A52CDD6A3376D001B485F71CFDBEECDDD33500CD2BC41B9D9BDA983D02ADD7`,
