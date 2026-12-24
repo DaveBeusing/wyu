@@ -108,6 +108,9 @@ A result is `PASSED` or `FAILED` only for five pairs of 10,000 ticks on hardware
 pair must stay within the limits. Other settings report `NOT RUN`. The D3D12 debug layer is
 off on this route. `Measure-LooseRocks.ps1` keeps it on in both of its arms.
 
+`overall` is `FAILED` when any verdict is. The script then still writes `summary.json` and stops with an
+error. A verdict that the scenario cannot give stays `NOT RUN` and does not change `overall`.
+
 The default scenario covers sustained load on the game terrain. `-Terrain reference` selects the
 [reference collision mesh](#reference-collision-mesh). Movement and edits under load have
 [their own scenario](#protected-movement-and-edits).
@@ -152,12 +155,23 @@ Physics may not allocate after the warm-up. The summary lists every tick with a 
 the process a second time, and that pause returns the unused rest of the thread's 8 KiB block. Such a
 tick has a collector pause inside the physics step and less than 8,192 bytes, and
 `matchesCollectorPause` marks it. Bytes without such a pause have another cause. All bytes stay in
-`physicsAllocatedBytes`, and a match alone does not prove that the step allocated nothing.
+`physicsAllocatedBytes`, and a match alone does not prove that the step allocated nothing. The verdict
+`physicsAllocation` is therefore `FAILED` for every nonzero counter, whatever its cause.
 
 `scripts/Wp16AllocationCounterProbe` shows the effect without any physics. A longer variant ran
 40,000 windows without an allocation (Linux, .NET 10.0.16). A new collection paused 1,317 of them, and
 the counter stayed at zero. A later pause hit 1,217 others, and all of these were nonzero, up to
 8,120 bytes. No window without a pause was. With background collection off, all 20,000 were zero.
+
+### Contact sweeps
+
+Each rock that a tick services may use at most two contact sweeps, and sleeping rocks outside the wake
+queue none. `contactSweeps` judges this for every live tick. Serviced are the rocks that were active when
+the tick started, the rechecked sleepers and the sleepers whose recheck failed. `sweepExcessTicks` counts
+the ticks above the limit, and `maximumSweepsPerServicedRock` is the highest ratio of any tick.
+
+The log does not count failed rechecks on their own. The smaller of held rocks and wake queue stands in for
+them. It can only be too high while rocks are held, so during coverage loss the check is less strict.
 
 ### Edit wakes
 
@@ -330,6 +344,11 @@ The protected scenario judges single samples, 30 for each row. The table shows t
 - The smallest margin is 178 µs, for the CPU frame p95 with a moved origin.
 - Physics allocated nothing in any run. No rock was held except the uncovered ones during coverage loss,
   464,768 body ticks in every live run. Every later live run reproduced its recording exactly.
+- No tick used more than two contact sweeps per serviced rock. Each live run made 2,519,552 sweeps under
+  sustained load and with a moved origin, 1,920,000 with edit wakes, 1,762,906 with coverage loss and
+  359,790 in the protected scenario.
+- The runs used summary format v11, which did not judge allocations and sweeps. Both verdicts come from
+  the stored logs, evaluated again with format v12. All other results stayed identical.
 - The computed memory bound is 7,633,072 of 8,388,608 bytes in every run.
 - The longest single physics step took 6.62 ms, in the fourth live run of coverage loss. A tick just before
   it needed 18.6 ms of host work. There was no garbage collection pause. A volume shadow copy and other
@@ -347,7 +366,15 @@ The protected scenario judges single samples, 30 for each row. The table shows t
   `49851DDC759AE8485B325A1A55DABCF5137916601CE122EF0C9AEC3BE6C827A0`, protected
   `C3EC26FC3814938DBF8F4B227E3AA4817DCD236428C134167BA9C9118644F1B0`.
 
+- The owner keeps all 50 logs with the five summaries and the installer manifest in one archive, SHA-256
+  `0C455EB5852B2C34C3AB52B2130BCB5F38E3D39B43A7082208814BB8D2C1919C`. The recordings are not in it.
+
 The original contact path and the cave worlds are NOT RUN with the installed game.
+
+An independent review of WP18 on 2026-12-24 found no error in the contact code. It asked for the verdicts
+on allocations and sweeps above. On the same day the owner confirmed the limits of 1 ms at p95 and 2 ms at
+p99 for the added CPU frame time, which replace the +5 % and +10 % of the original issues. These results
+apply to Groundwork `0.1.0-dev.51400892054.1`. A new package needs its own evidence.
 
 ### Reference result for a moved rendering origin, 2026-12-24
 
