@@ -11,6 +11,15 @@ $env:WYU_SCENE_SMOOTH_EDGES = '1' # optional, 0 or 1, default 1
 WorldsYetUnseen.Client.exe --new-world
 ```
 
+To see the effects with the preview, add the existing [aurora](volume-aurora-preview.md) and [weather](cloud-weather-preview.md) options:
+
+```powershell
+$env:WYU_SCENE_COLOR = '1'
+WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-clouds --preview-ground-fog --preview-activity 1
+```
+
+Add `--preview-night --sky-view` for the aurora at night. Leave `WYU_SCENE_COLOR` unset for the default route.
+
 Use **render output** in the console to see the active setting. A change needs a restart.
 
 For an edge-filter comparison, keep scene color enabled and change only
@@ -21,7 +30,7 @@ console reports both exposure and the edge setting. This option is ignored
 when scene color is off; it is not saved and does not change the default route.
 
 - Biome, fog and material colors were tuned for the darker route and look brighter. Adjust the exposure before changing content.
-- Clouds, aurora and ground fog that use optical composition are not drawn. The renderer reports its existing fallback.
+- Clouds, aurora and ground fog are drawn before the tone curve. They were tuned for the darker route as well and look brighter. Their owner acceptance is open.
 - The option uses the direct sky shaders. The precomputed sky routes stay off.
 - R09 receipts and native orbit captures ignore the option.
 
@@ -32,6 +41,8 @@ when scene color is off; it is not saved and does not change the default route.
 ```powershell
 scripts/Measure-SceneColor.ps1 -OutputDirectory D:\evidence\scene-color -MachineLabel REFERENCE
 ```
+
+`-Effects` adds clouds, full aurora activity and ground fog to both arms. The surface view must draw them in both arms. The result lists the renderer's status for every view, because higher views may use the existing fallback. A comparison with effects on hardware is NOT RUN.
 
 ### Retained hardware comparison — 23 December 2026
 

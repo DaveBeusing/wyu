@@ -5,7 +5,9 @@ param(
     [ValidateSet('hardware', 'warp')][string]$Adapter = 'hardware',
     [ValidateRange(1, 20)][int]$Pairs = 5,
     [string]$MachineLabel = 'unspecified',
-    [switch]$Smoke
+    [switch]$Smoke,
+    # Adds clouds, aurora and ground fog to both arms.
+    [switch]$Effects
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,6 +25,7 @@ $deadline = 660000
 $prefix = 'PACKAGE G MEASURE '
 $samples = [Collections.Generic.List[object]]::new()
 $memory = [Collections.Generic.List[object]]::new()
+$optical = [Collections.Generic.List[object]]::new()
 $identities = @{}
 $startedUtc = [DateTime]::UtcNow.ToString('O')
 
@@ -48,6 +51,7 @@ function Invoke-Arm([int]$Pair, [string]$Mode) {
         WYU_PACKAGE_G_MEASURE='on'; WYU_SKY_MEASURE_PHASES='1'
     }
     if ($Smoke) { $options['WYU_SKY_MEASURE_SMOKE'] = '1' }
+    if ($Effects) { $options['WYU_SKY_MEASURE_EFFECTS'] = '1' }
     if ($Mode -ceq 'on') { $options['WYU_SCENE_COLOR'] = '1' }
     foreach ($option in $options.GetEnumerator()) { $start.Environment[$option.Key] = $option.Value }
 
@@ -88,6 +92,18 @@ function Invoke-Arm([int]$Pair, [string]$Mode) {
         if ($target.Count -ne 1) { throw 'The renderer does not report the scene color target. Use a package that contains Groundwork #422.' }
         if ([int]$target[0].Live -ne [int]($Mode -ceq 'on')) { throw "Arm $key drew the $phase phase on the wrong output route." }
         $memory.Add([pscustomobject]@{ Pair=$Pair; Mode=$Mode; Phase=$phase; SceneColorBytes=[long]$target[0].LiveBytes })
+
+        if ($Effects) {
+            $state = @($rows | Where-Object { $_.kind -ceq 'optical' -and $_.phase -ceq $phase })
+            if ($state.Count -ne 1 -or -not $state[0].effects) { throw "Arm $key did not request the effects in $phase." }
+            # The surface shows all three effects. Higher views may leave the supported range.
+            if ($phase -ceq 'surface' -and $state[0].status -cne 'ReadyRasterForeground') {
+                throw "Arm $key did not draw the effects: $($state[0].status), $($state[0].reason)."
+            }
+            $other = @($optical | Where-Object { $_.Phase -ceq $phase -and $_.Status -cne $state[0].status })
+            if ($other.Count) { throw "The $phase phase draws the effects in only one arm." }
+            $optical.Add([pscustomobject]@{ Pair=$Pair; Mode=$Mode; Phase=$phase; Status=$state[0].status; Reason=$state[0].reason })
+        }
 
         $gpu = @($rows | Where-Object { $_.kind -ceq 'gpu' -and $_.phase -ceq $phase -and $_.owner -eq $window.owner })
         if (@($gpu | ForEach-Object sequence | Sort-Object -Unique).Count -ne $count) { throw "Arm $key misses GPU samples in $phase." }
@@ -131,11 +147,11 @@ $adapters = try { @(Get-CimInstance Win32_VideoController | Select-Object Name, 
 [ordered]@{
     Schema=1; Verdict='NOT RUN'; Note='Diagnostic comparison without limits. It does not qualify a default change.'
     MachineLabel=$MachineLabel; Adapter=$Adapter; Adapters=$adapters; OS=[Environment]::OSVersion.VersionString
-    Smoke=[bool]$Smoke; Pairs=$Pairs; SamplesPerPhasePerArm=$count; Seed=42
+    Smoke=[bool]$Smoke; Effects=[bool]$Effects; Pairs=$Pairs; SamplesPerPhasePerArm=$count; Seed=42
     ClientSha256=$clientHash; RendererSha256=$rendererHash; StartedUtc=$startedUtc; FinishedUtc=[DateTime]::UtcNow.ToString('O')
     GpuInterval='Clear through the last draw pass, including the scene output pass. Uploads and Present are excluded.'
     Baseline='Default display output with the direct sky shaders in both arms.'
-    PhaseIdentities=$identities; SceneColorMemory=$memory; Summary=$summary
+    PhaseIdentities=$identities; SceneColorMemory=$memory; OpticalStatus=$optical; Summary=$summary
 } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json')
 $summary | Where-Object Pair -CEQ 'all' |
     Format-Table Phase, SamplesPerArm, OffP50Ms, OnP50Ms, OffP95Ms, OnP95Ms, DeltaP95Ms -AutoSize | Out-String -Width 160 | Write-Host

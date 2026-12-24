@@ -53,8 +53,8 @@ route requiring a fresh isolated directory with a `wyu-volume-smoke.fixture` mar
 ## Projected contact
 
 This scene uses the engine's projected contact. It passed the WP18 frame gate below in all five
-scenarios with the pinned package. `WYU_WP18_PROJECTED_CONTACT=0` selects the original contact for
-comparisons. Results below call the original contact "default", because it was the default then.
+scenarios with package `0.1.0-dev.51400892054.1`, but is NOT RUN with the pinned one.
+`WYU_WP18_PROJECTED_CONTACT=0` selects the original contact for comparisons. Results below call the original contact "default", because it was the default then.
 
 A save does not record the contact path, and its format is unchanged, so older demo worlds open as
 before. Their rocks continue with projected contact. In 60 sampled saves at 20 start places on four

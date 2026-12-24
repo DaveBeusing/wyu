@@ -209,6 +209,10 @@ internal sealed partial class SkyMeasurements
     internal static bool Enabled => ReferenceDaylight.PreviewEnabled && (Mode is "off" or "on");
     internal static bool Smoke => Environment.GetEnvironmentVariable("WYU_SKY_MEASURE_SMOKE") == "1";
     internal static bool CollectPhases => Enabled && Environment.GetEnvironmentVariable("WYU_SKY_MEASURE_PHASES") == "1";
+    /// <summary>Measures the scripted flight with clouds, aurora and ground fog instead of the bare sky.</summary>
+    internal static VolumeAuroraOptions? Effects => Enabled && !OrbitCombined &&
+        Environment.GetEnvironmentVariable("WYU_SKY_MEASURE_EFFECTS") == "1"
+            ? new(PreviewActivity: 1, PreviewClouds: true, PreviewGroundFog: true) : null;
     internal static int Warmup => Smoke ? 4 : 40;
     internal static int Samples => Smoke ? 8 : 400;
     internal static string Composition => Environment.GetEnvironmentVariable("WYU_SKY_MEASURE_COMPOSITION") ?? "far-horizon";
@@ -630,6 +634,8 @@ internal sealed partial class VolumeExploration
         var textureSnapshot = renderer.ReadTextureDiagnostics();
         SkyMeasurements.Write(new { kind = "textures", phase, composition = SkyMeasurements.Composition,
             textureSnapshot.UploadedBytes, textureSnapshot.NativeHighWaterBytes });
+        SkyMeasurements.Write(new { kind = "optical", phase, effects = volumeAurora is not null,
+            status = resources.OpticalStatus.ToString(), reason = resources.VolumeOpticalReason.ToString() });
         foreach (var owner in Enum.GetValues<D3D12ResourceOwner>())
         {
             var balance = resources.GetBalance(owner);

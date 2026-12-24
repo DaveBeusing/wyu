@@ -414,6 +414,8 @@ internal static class Program
     {
         var saveSmoke = args[0] == "--volume-save-smoke";
         var flightSmoke = args[0] == "--volume-flight-smoke";
+        if (args is ["--volume-flight-smoke", "flight", ..])
+            volumeAurora ??= SkyMeasurements.Effects;
         var constructionMotion = args[0] == "--construction-motion-proof";
         var constructionMeasure = args[0] == "--construction-measure-proof";
         var constructionContinue = args[0] == "--construction-continue-proof" || constructionMotion || constructionMeasure;
