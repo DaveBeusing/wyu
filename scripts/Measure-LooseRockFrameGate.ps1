@@ -4,9 +4,15 @@
 # protected: terrain edits and window movements while 128 rocks roll, against the approved WP11 limits. Reference terrain only.
 # rebase: the sustained load while the rendering origin moves 24 m away or back every 60 frames.
 # reference terrain: a fixed level-of-detail map with a 2:1 seam and a wall; the active rocks cross the seam or hit the wall.
+# Without installer parameters the runs use a built checkout. With them they use the registered installation, whose files,
+# registration, versions and bundled runtime must match the approved installer manifest before and after the runs.
+[CmdletBinding(DefaultParameterSetName = 'Checkout')]
 param(
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [string]$Assembly = (Join-Path $PSScriptRoot '../artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'),
+    [Parameter(Mandatory, ParameterSetName = 'Installed')][string]$InstalledExecutable,
+    [Parameter(Mandatory, ParameterSetName = 'Installed')][string]$InstallerManifest,
+    [Parameter(Mandatory, ParameterSetName = 'Installed')][ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedInstallerManifestSha256,
+    [Parameter(ParameterSetName = 'Checkout')][string]$Assembly = (Join-Path $PSScriptRoot '../artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'),
     [ValidateRange(1, 20)][int]$Pairs = 5,
     [ValidateRange(1, 10000)][int]$Ticks = $(if ($Scenario -eq 'protected') { 1428 } else { 10000 }),
     [ValidateSet('sustained', 'wake', 'coverage', 'protected', 'rebase')][string]$Scenario = 'sustained',
@@ -18,8 +24,16 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$client = (Resolve-Path -LiteralPath $Assembly).Path
 if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a new output directory.' }
+$installed = $null
+if ($PSCmdlet.ParameterSetName -eq 'Installed') {
+    . (Join-Path $PSScriptRoot 'Read-NativeOrbitInstalledProvenance.ps1')
+    $installed = Read-SmokeInstalledConsumer $InstalledExecutable $InstallerManifest $ExpectedInstallerManifestSha256
+    if ([IO.Path]::GetFullPath($OutputDirectory, (Get-Location).ProviderPath).StartsWith($installed.Directory + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Keep the output outside the installation.'
+    }
+}
+$client = if ($installed) { $installed.ClientAssembly } else { (Resolve-Path -LiteralPath $Assembly).Path }
 $root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $recording = Join-Path $root 'recording.bin'
 $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -30,7 +44,7 @@ $protected = $Scenario -eq 'protected'
 $rebase = $Scenario -eq 'rebase'
 $reference = $Terrain -eq 'reference'
 if ($protected -and -not $reference) { throw 'The protected scenario needs -Terrain reference.' }
-$script:mesh = $null
+$script:mesh = $null; $script:consumerHost = $null
 # Every measured wake cycle has 40 ticks. Its first four ticks recheck 32 rocks each.
 $cycleTicks = 40; $wakeTicks = 4; $rechecks = 32
 # Every coverage period has 900 frames; the first two replace the falling rocks and are not measured.
@@ -45,6 +59,8 @@ $handoffLimit = 50; $workTicks = 1428; $workSamples = 6
 $workPhases = @{ 'admission' = 'admission'; 'worker' = 'worker'; 'setup-to-begin-tick' = 'route'; 'held-upload-release-to-ready' = 'upload'; 'authorized-receipt-to-begin-tick' = 'receipt' }
 # Inherited client settings such as terrain filtering would change the measured workload.
 $names = @('WYU_WP18_GATE', 'WYU_WP18_GATE_RECORDING', 'WYU_WP18_GATE_TICKS', 'WYU_WP18_GATE_SCENARIO', 'WYU_WP18_GATE_TERRAIN', 'WYU_WP18_GATE_PACING', 'WYU_WP18_PROJECTED_CONTACT') + @(Get-ChildItem Env: | Where-Object Name -Like 'WYU_*' | ForEach-Object Name) | Select-Object -Unique
+# Runtime and engine settings of the shell must not reach the installed game either.
+if ($installed) { $names += @(Get-ChildItem Env: | Where-Object Name -Match '^(DOTNET|COMPlus|CORECLR|COR|GROUNDWORK)_' | ForEach-Object Name) }
 $prior = @{}
 foreach ($name in $names) { $prior[$name] = [Environment]::GetEnvironmentVariable($name) }
 
@@ -62,15 +78,34 @@ function Get-Percentiles([double[]]$Values) {
         max = $Values[-1]
     }
 }
+# The installed client is a Windows application, so its output and exit code need an explicit process.
+function Invoke-Installed([string]$Fixture, [string]$Log) {
+    $start = [Diagnostics.ProcessStartInfo]::new($installed.Executable)
+    $start.WorkingDirectory = $installed.Directory
+    $start.UseShellExecute = $false; $start.RedirectStandardOutput = $true; $start.RedirectStandardError = $true
+    foreach ($argument in '--loose-body-smoke', $Fixture, $Adapter) { $start.ArgumentList.Add($argument) }
+    $output = [IO.File]::Create($Log); $errors = [IO.File]::Create("$Log.stderr"); $process = $null
+    try {
+        $process = [Diagnostics.Process]::Start($start)
+        $copies = [Threading.Tasks.Task[]]@($process.StandardOutput.BaseStream.CopyToAsync($output), $process.StandardError.BaseStream.CopyToAsync($errors))
+        # The client stops itself after ten minutes.
+        if (-not $process.WaitForExit(660000)) { throw "The installed client did not stop. See $Log." }
+        [Threading.Tasks.Task]::WaitAll($copies)
+        $process.ExitCode
+    } finally {
+        if ($process) { if (-not $process.HasExited) { $process.Kill($true); $process.WaitForExit() }; $process.Dispose() }
+        $output.Dispose(); $errors.Dispose()
+    }
+}
 function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
     $fixture = (New-Item -ItemType Directory -Path (Join-Path $root "$Pair-$Arm-world")).FullName
     New-Item -ItemType File -Path (Join-Path $fixture 'wyu-volume-smoke.fixture') | Out-Null
     $log = Join-Path $root "$Pair-$Arm.log"
     $verified = if ($Arm -eq 'live' -and (Test-Path -LiteralPath $recording)) { 1 } else { 0 }
     $env:WYU_WP18_GATE = $Arm
-    dotnet $client --loose-body-smoke $fixture $Adapter *> $log
-    if ($LASTEXITCODE -ne 0) {
-        Get-Content -LiteralPath $log -Tail 20 | ForEach-Object { Write-Host $_ }
+    if ($installed) { $exit = Invoke-Installed $fixture $log } else { dotnet $client --loose-body-smoke $fixture $Adapter *> $log; $exit = $LASTEXITCODE }
+    if ($exit -ne 0) {
+        foreach ($file in $log, "$log.stderr") { if (Test-Path -LiteralPath $file) { Get-Content -LiteralPath $file -Tail 20 | ForEach-Object { Write-Host $_ } } }
         throw "Pair $Pair $Arm failed. See $log."
     }
     $physics = [Collections.Generic.List[double]]::new($Ticks); $work = [Collections.Generic.List[double]]::new($Ticks)
@@ -79,7 +114,7 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
     $lossPhysics = [Collections.Generic.List[double]]::new(); $lossWork = [Collections.Generic.List[double]]::new()
     $threads = [Collections.Generic.HashSet[int]]::new(); $probe = [Collections.Generic.List[double]]::new($Ticks)
     $byProcessor = [Collections.Generic.SortedDictionary[int, Collections.Generic.List[double]]]::new()
-    $held = 0L; $allocated = 0L; $memory = $null; $allocatedTicks = [Collections.Generic.List[object]]::new(); $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null; $runMesh = $null; $paths = $null; $rebases = $null
+    $held = 0L; $allocated = 0L; $memory = $null; $allocatedTicks = [Collections.Generic.List[object]]::new(); $sweeps = 0L; $wrongPopulation = 0; $uncommitted = 0; $route = $null; $gc = $null; $runMesh = $null; $paths = $null; $rebases = $null; $runHost = $null
     $rebasePhysics = [Collections.Generic.List[double]]::new(); $rebaseWork = [Collections.Generic.List[double]]::new(); $rebaseFrame = $rebaseWarmup - 1
     $terrainWork = [Collections.Generic.List[object]]::new()
     $active = if ($Arm -eq 'live') { 128 } else { 0 }; $sleeping = if ($Arm -eq 'live') { 1024 } else { 0 }
@@ -149,6 +184,7 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
         elseif ($line.StartsWith('WP18 GATE MEMORY ', [StringComparison]::Ordinal)) { $memory = $line.Substring(17) }
         elseif ($line.StartsWith('WP18 GATE PATHS ', [StringComparison]::Ordinal)) { $paths = $line.Substring(16) }
         elseif ($line.StartsWith('WP18 GATE REBASES ', [StringComparison]::Ordinal)) { $rebases = [int]$line.Substring(18) }
+        elseif ($line.StartsWith('WP18 GATE HOST ', [StringComparison]::Ordinal)) { $runHost = $line.Substring(15) }
         elseif ($line.StartsWith('WP18 GATE GC ', [StringComparison]::Ordinal)) { $gc = $line.Substring(13) }
     }
     if ($work.Count -ne $Ticks) { throw "Pair $Pair $Arm has $($work.Count) of $Ticks frames." }
@@ -156,6 +192,14 @@ function Measure-Arm([int]$Pair, [string]$Arm, [int]$Order) {
         throw "Pair $Pair $Arm did not run the requested route: $route"
     }
     $presented = [long]$Matches[1]; $skipped = [int]$Matches[2]
+    if (-not $script:consumerHost) { $script:consumerHost = $runHost }
+    if (-not $runHost -or $runHost -cne $script:consumerHost) { throw "Pair $Pair $Arm ran another client or runtime: $runHost" }
+    # Reported by the running process: the versions it loaded and where its runtime came from.
+    if ($installed -and ($runHost -cnotmatch '^client=(\S+) engine=(\S+) runtime=(\S+) core=(.+)$' -or
+        $Matches[1] -cne $installed.ClientInformationalVersion -or $Matches[2] -cne $installed.RendererInformationalVersion -or
+        $Matches[3] -cne $installed.ExpectedBundledRuntime -or [IO.Path]::GetDirectoryName($Matches[4]) -ine $installed.Directory)) {
+        throw "Pair $Pair $Arm did not run the installed client with its bundled runtime: $runHost"
+    }
     if ($wrongPopulation -or $uncommitted -or $skipped) {
         throw "Pair $Pair $Arm lost its workload: $wrongPopulation frames without the scheduled rocks, $uncommitted uncommitted, $skipped without visible rocks."
     }
@@ -221,6 +265,7 @@ try {
 } finally {
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $prior[$name] ?? [NullString]::Value) }
 }
+if ($installed) { [void](Read-SmokeInstalledConsumer $InstalledExecutable $InstallerManifest $ExpectedInstallerManifestSha256) }
 $comparison = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
     $live = $runs | Where-Object { $_.pair -eq $pair -and $_.arm -eq 'live' }
     $playback = $runs | Where-Object { $_.pair -eq $pair -and $_.arm -eq 'playback' }
@@ -271,8 +316,10 @@ $workVerdict = { param($Name) if (-not $workComplete) { 'NOT RUN' } elseif (@($w
 # Every pair must stay within the approved limits.
 $verdict = { param($Name, $Judged = $complete) if (-not $Judged) { 'NOT RUN' } elseif (@($comparison | Where-Object { -not $_.$Name }).Count) { 'FAILED' } else { 'PASSED' } }
 $summary = [ordered]@{
-    schema = 'wyu.wp18-frame-gate.v10'; scenario = $Scenario; pacing = $Pacing; terrain = $Terrain; referenceMesh = $script:mesh; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
+    schema = 'wyu.wp18-frame-gate.v11'; scenario = $Scenario; pacing = $Pacing; terrain = $Terrain; referenceMesh = $script:mesh; machineLabel = $MachineLabel; adapter = $Adapter; contact = $Contact
     pairs = $Pairs; ticksPerRun = $Ticks; activeRocks = if ($wake) { 0 } elseif ($coverage) { $falling } else { 128 }; sleepingRocks = if ($coverage) { 1024 - $falling } else { 1024 }; uncoveredRocks = if ($coverage) { $uncovered } else { 0 }; wokenRocksPerEdit = if ($wake) { 128 } else { 0 }
+    consumer = if ($installed) { 'installed' } else { 'checkout' }; consumerHost = $script:consumerHost
+    installation = if ($installed) { $installed | Select-Object Executable, ManifestSha256, WyuCommit, WyuVersion, GroundworkCommit, GroundworkVersion, GroundworkManifestSha256, ExpectedBundledRuntime, RuntimePackageSha256 }
     clientSha256 = (Get-FileHash -LiteralPath $client -Algorithm SHA256).Hash
     recordingSha256 = (Get-FileHash -LiteralPath $recording -Algorithm SHA256).Hash
     physicsStep = & $verdict 'physicsWithin'; integratedCpuFrame = & $verdict 'hostWorkWithin'

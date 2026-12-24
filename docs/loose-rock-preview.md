@@ -249,6 +249,35 @@ limits stay the same. Expect about 35 minutes. The
 - **Times:** all ticks count for the limits. The first tick after each move is also reported on its own, for
   information only.
 
+### Installed game
+
+WYU #46 asks for these runs with the exact package and installer. By default the script runs a built
+checkout. With the three installer parameters it runs the registered installation instead. Everything else
+stays the same. The reference result is NOT RUN.
+
+- **Identity:** the script first checks every installed file, the per-user registration and the client and
+  renderer versions against the approved installer manifest. It repeats this check after the last run.
+- **Runtime:** in every run the client prints the versions it has loaded and the path of its runtime. The run
+  stops unless they match the manifest and the runtime comes from the installation.
+- **Environment:** inherited `WYU_*`, `GROUNDWORK_*` and .NET runtime settings are cleared for the runs and
+  restored afterwards.
+
+Build the standard installer from a clean checkout as described in
+[offline alpha installer rehearsal](build-bootstrap.md#offline-alpha-installer-rehearsal). It replaces an
+existing WYU Alpha installation of the same user, so check for one first. Install it and measure each
+scenario on its own. The first four take about 35 minutes each and the protected one about 15:
+
+```powershell
+$installation = @{
+  InstalledExecutable = "$env:LOCALAPPDATA\Programs\Worlds Yet Unseen Alpha\WorldsYetUnseen.Client.exe"
+  InstallerManifest = '<installer directory>\installer-manifest.json'; ExpectedInstallerManifestSha256 = '<sha256>' }
+foreach ($scenario in 'sustained', 'wake', 'coverage', 'rebase', 'protected') {
+  ./scripts/Measure-LooseRockFrameGate.ps1 @installation -OutputDirectory "<new directory>\$scenario" -Scenario $scenario -Terrain reference
+}
+```
+
+Add `-Pairs 1 -Ticks 64` for a short check of the installation first. It reports `NOT RUN`.
+
 ### Reference collision mesh
 
 `-Terrain reference` runs any scenario on the collision mesh that the WP18 contract
