@@ -253,7 +253,7 @@ limits stay the same. Expect about 35 minutes. The
 
 WYU #46 asks for these runs with the exact package and installer. By default the script runs a built
 checkout. With the three installer parameters it runs the registered installation instead. Everything else
-stays the same. The reference result is NOT RUN.
+stays the same. The [reference result](#reference-result-with-the-installed-game-2026-12-24) is below.
 
 - **Identity:** the script first checks every installed file, the per-user registration and the client and
   renderer versions against the approved installer manifest. It repeats this check after the last run.
@@ -265,7 +265,7 @@ stays the same. The reference result is NOT RUN.
 Build the standard installer from a clean checkout as described in
 [offline alpha installer rehearsal](build-bootstrap.md#offline-alpha-installer-rehearsal). It replaces an
 existing WYU Alpha installation of the same user, so check for one first. Install it and measure each
-scenario on its own. The first four take about 35 minutes each and the protected one about 15:
+scenario on its own. The first four take 30 to 40 minutes each and the protected one about 15:
 
 ```powershell
 $installation = @{
@@ -302,6 +302,52 @@ Every scenario also reports `uninterruptedMotion`. It is `FAILED` when a rock is
 terrain is covered. A held rock costs almost nothing and would otherwise improve the timing. The
 default contact path holds rolling rocks on these slopes, so use projected contact here. It needs
 Groundwork `0.1.0-dev.51175492557.1` or newer; before, projected contact held them as well.
+
+### Reference result with the installed game, 2026-12-24
+
+All five scenarios **PASSED** on L-KOLDBEUSING with the installed game, in every one of the five pairs. The
+standard installer was built from WYU `32b8fc3` with Groundwork `0.1.0-dev.51400892054.1` and the bundled
+runtime 10.0.14. Projected contact, mesh and power settings are those of the other runs on the reference
+mesh. Each scenario ran once. The table shows the lowest and highest pair.
+
+| Measure | Limit | Sustained | Edit wakes | Coverage loss | Moved origin |
+| --- | --- | --- | --- | --- | --- |
+| Physics step p95 | 1,000 µs | 674–749 µs | 510–542 µs | 404–516 µs | 756–784 µs |
+| Physics step p99 | 2,000 µs | 823–905 µs | 642–715 µs | 710–869 µs | 1,078–1,141 µs |
+| CPU frame p95 added to playback | 1,000 µs | 692–803 µs | 508–591 µs | 390–585 µs | 675–822 µs |
+| CPU frame p99 added to playback | 2,000 µs | 632–749 µs | 260–335 µs | 438–645 µs | 528–594 µs |
+| Physics p95 without coverage | 1,000 µs | | | 320–388 µs | |
+| Physics p99 without coverage | 2,000 µs | | | 621–727 µs | |
+| Physics p99 after the return or an edit | 2,000 µs | | 711–856 µs | 801–1,009 µs | |
+
+The protected scenario judges single samples, 30 for each row. The table shows the live maximum:
+
+| Work | Worker | Route | Upload release to ready | Receipt to tick |
+| --- | --- | --- | --- | --- |
+| Movement | 253 ms of 1,500 ms | 279 ms of 3,000 ms | 14.4 ms of 50 ms | 0.23 ms of 50 ms |
+| Edit | 261 ms of 1,550 ms | 291 ms of 3,250 ms | 7.8 ms of 50 ms | 0.27 ms of 50 ms |
+
+- The smallest margin is 178 µs, for the CPU frame p95 with a moved origin.
+- Physics allocated nothing in any run. No rock was held except the uncovered ones during coverage loss,
+  464,768 body ticks in every live run. Every later live run reproduced its recording exactly.
+- The computed memory bound is 7,633,072 of 8,388,608 bytes in every run.
+- The longest single physics step took 6.62 ms, in the fourth live run of coverage loss. A tick just before
+  it needed 18.6 ms of host work. There was no garbage collection pause. A volume shadow copy and other
+  background services had run less than a minute earlier, which may be the cause but is not proven. The
+  limits apply to p95 and p99 only.
+- Several desktop apps were open. The window was unlocked in all 30 samples, taken every five minutes.
+- The installed files matched the manifest before and after the runs. The player's own game data was
+  unchanged.
+- Installer SHA-256 `90B5962FC4244195DF9AD0F5077C2B62FC579A55F9A9635FAED84DED240BC701`, manifest
+  `94290DBA44FC563BE0AD6B1313109CBDF49472B08816EB9DD229B34801242634`.
+- `summary.json` SHA-256: sustained
+  `36C14F5BEA802F61BAA2A8FDBA3B4DC3A4BD98FBCADE78E49DC0F8B401FB1F04`, edit wakes
+  `BAFF66E559E08467E45FACC9FEB69F372407AEB05BEA5C1901F26220FC536CC1`, coverage loss
+  `D5D4D4CFDB154A6E6E329BD79CF295CFDB5314784137F40C9613EC7B3F3211B3`, moved origin
+  `49851DDC759AE8485B325A1A55DABCF5137916601CE122EF0C9AEC3BE6C827A0`, protected
+  `C3EC26FC3814938DBF8F4B227E3AA4817DCD236428C134167BA9C9118644F1B0`.
+
+The original contact path and the cave worlds are NOT RUN with the installed game.
 
 ### Reference result for a moved rendering origin, 2026-12-24
 
