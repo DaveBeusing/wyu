@@ -52,7 +52,7 @@ route requiring a fresh isolated directory with a `wyu-volume-smoke.fixture` mar
 
 ## Projected contact
 
-This scene uses the engine's projected contact. It passed the WP18 frame gate below in all four
+This scene uses the engine's projected contact. It passed the WP18 frame gate below in all five
 scenarios with the pinned package. `WYU_WP18_PROJECTED_CONTACT=0` selects the original contact for
 comparisons. Results below call the original contact "default", because it was the default then.
 
@@ -89,7 +89,9 @@ recording. Every later live run must reproduce it exactly or the script stops.
 - **Physics time:** the synchronous read and proposal. Limits are p95 1 ms and p99 2 ms.
 - **CPU frame time:** host work from the start of the tick to the submitted camera. Live
   physics may add at most 1 ms at p95 and 2 ms at p99 to playback. This is the contract's
-  "integrated CPU frame time". It excludes GPU time and the render thread.
+  "integrated CPU frame time". It excludes GPU time and the render thread. The added time is the live
+  percentile minus the playback percentile, not a percentile of per-tick differences. The added p99
+  can therefore be smaller than the added p95.
 - **Frame interval:** the time from one tick start to the next, for information only. It
   includes the wait for 60 Hz, which can hide extra work.
 - **Processors:** ticks and CPU frame time per logical processor at the start of the tick, for
@@ -236,7 +238,8 @@ rechecked and sleep again before the next period, or the run stops.
 ### Moved rendering origin
 
 `-Scenario rebase` repeats the sustained load while the rendering origin moves. Pairs, ticks, recording and
-limits stay the same. Expect about 40 minutes. The reference result is NOT RUN.
+limits stay the same. Expect about 35 minutes. The
+[reference result](#reference-result-for-a-moved-rendering-origin-2026-12-24) is below.
 
 - **Moves:** every 60 frames both arms move the origin 24 m to the side or back, as the `B` key of the demo
   does. The game reloads the same terrain window for the new origin between two ticks, outside a sample.
@@ -270,6 +273,35 @@ Every scenario also reports `uninterruptedMotion`. It is `FAILED` when a rock is
 terrain is covered. A held rock costs almost nothing and would otherwise improve the timing. The
 default contact path holds rolling rocks on these slopes, so use projected contact here. It needs
 Groundwork `0.1.0-dev.51175492557.1` or newer; before, projected contact held them as well.
+
+### Reference result for a moved rendering origin, 2026-12-24
+
+The rebase scenario **PASSED** with projected contact on L-KOLDBEUSING in all five pairs, at WYU `e44cf72`
+with Groundwork `0.1.0-dev.51400892054.1` and no contact switch set. Mesh and power settings are those of
+the other runs on the reference mesh. The table shows the lowest and highest pair. The last column repeats
+the [sustained load without moves](#reference-collision-mesh-with-triangle-lanes-2026-12-23).
+
+| Measure | Limit | Moved origin | Without moves |
+| --- | --- | --- | --- |
+| Physics step p95 | 1,000 µs | 707–738 µs | 710–731 µs |
+| Physics step p99 | 2,000 µs | 1,068–1,152 µs | 870–920 µs |
+| CPU frame p95 added to playback | 1,000 µs | 648–761 µs | 711–747 µs |
+| CPU frame p99 added to playback | 2,000 µs | 536–750 µs | 695–771 µs |
+| First physics step after a move, p50, information only | none | 1,080–1,122 µs | |
+| First physics step after a move, p99, information only | none | 1,413–1,967 µs | |
+
+- Each of the ten runs moved the origin 168 times. No sleeper was rechecked, no rock was held, and every
+  later live run reproduced the recording exactly.
+- The first physics step after a move takes about 1.1 ms instead of the usual 0.38 ms. These steps are 1.7 %
+  of all ticks, enough to raise p99 but not p95. What makes them slower was not examined.
+- 23 of 50,000 live physics steps took more than 2 ms, the longest 5.68 ms. The limits apply to p95 and p99
+  only. The cause was not examined.
+- Physics allocated nothing in all 50,000 live ticks.
+- Task Manager and two desktop apps were open. The window was unlocked and present in all seven samples,
+  taken every five minutes.
+- `summary.json` SHA-256: `0C7FFF7F242C8C5344F1835689FEE612E92F9A51EF52686B766B4F63CD4A6152`.
+
+The original contact path is NOT RUN in this scenario.
 
 ### Reference result for protected movement and edits, 2026-12-23
 
