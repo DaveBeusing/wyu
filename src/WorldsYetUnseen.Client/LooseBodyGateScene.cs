@@ -131,8 +131,9 @@ internal readonly record struct LooseBodyGateSchedule(int Ticks, LooseBodyGateSc
     {
         if (statistics.Bodies != BodiesAfter(frame)) return false;
         int phase = frame % Period;
+        // The ground does not change, so no sleeper may be rechecked. The original contact path may hold rocks; the script judges that.
         if (Scenario == LooseBodyGateScenario.Sustained)
-            return statistics.Sleeping == LooseBodyFleet.MaximumSleeping;
+            return statistics is { Sleeping: LooseBodyFleet.MaximumSleeping, WakeDebt: 0, WakeRechecks: 0 };
         // The ground does not change, so a moved origin may not wake or hold any rock.
         if (Rebase)
             return statistics is { Sleeping: LooseBodyFleet.MaximumSleeping, WakeDebt: 0, WakeRechecks: 0, HeldBodies: 0 };
