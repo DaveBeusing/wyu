@@ -1,6 +1,8 @@
 using Groundwork.Core;
 using Groundwork.Platform.Windows;
+using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
+using System.Reflection;
 
 namespace WorldsYetUnseen.Client;
 
@@ -158,9 +160,17 @@ internal sealed partial class VolumeExploration
         Console.WriteLine(FormattableString.Invariant(
             $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", LooseBodyGateScenario.Protected => "protected", LooseBodyGateScenario.Rebase => "rebase", _ => "sustained" }} terrain={(schedule.ReferenceMesh ? "reference" : "game")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
         Console.WriteLine($"WP18 GATE MEMORY {LooseBodyMemory.OnReferencePlanet(SelectTerrain(player.Position, player.Heading))}");
+        Console.WriteLine($"WP18 GATE HOST {DescribeHost()}");
         if (schedule.Rebase) Console.WriteLine($"WP18 GATE REBASES {rebases}");
         if (!playback && paths is not null) Console.WriteLine($"WP18 GATE PATHS {paths}");
         measurement.Write(Console.Out);
+    }
+
+    /// <summary>The loaded client and engine versions and the runtime that executes them, so an installed run can prove its identity.</summary>
+    private static string DescribeHost()
+    {
+        static string Version(Assembly assembly) => assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+        return $"client={Version(typeof(VolumeExploration).Assembly)} engine={Version(typeof(D3D12Renderer).Assembly)} runtime={Environment.Version} core={typeof(object).Assembly.Location}";
     }
 
     /// <summary>The same tick and value barriers as a live step, without a fleet participant.</summary>
