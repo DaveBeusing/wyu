@@ -1,0 +1,145 @@
+using Groundwork.Voxels;
+using static WorldsYetUnseen.Client.FlightVector;
+
+namespace WorldsYetUnseen.Client;
+
+/// <summary>Terrain windows, start position and walking steps of the cave worlds. No renderer or window is needed.</summary>
+internal static class CaveTerrain
+{
+    internal static readonly VolumeQueryLimits Queries = new(16_000_000, 256);
+
+    /// <summary>Surface probes along the cave mouth, in the order in which a new world tries them.</summary>
+    internal static IEnumerable<PlanetVector> Probes()
+    {
+        foreach (var offset in new[] { 0, -2, 2, -4, 4, -6, 6 })
+            yield return CavePlanet.SurfaceProbe with { Z = CavePlanet.SurfaceProbe.Z + offset };
+    }
+
+    internal static VolumeCapsule Body(PlanetVector foot)
+    {
+        var up = Unit(foot);
+        const double radius = PlanetSurfaceWalker.BodyRadius;
+        return new(Add(foot, Scale(up, radius)),
+            Add(foot, Scale(up, PlanetSurfaceWalker.BodyHeight - radius)), radius);
+    }
+
+    internal static VolumeStreamingSelection Select(PlanetDescriptor planet, PlanetVector position, PlanetVector heading,
+        VolumeEditDependencies? footprint = null, int supportCells = 12)
+    {
+        var up = Unit(position);
+        var forward = Unit(Subtract(heading, Scale(up, Dot(heading, up))));
+        return VolumeStreamingSelection.SelectCave(planet, position, forward, Body(position),
+            Scale(forward, 18), footprint, supportCells: Math.Max(supportCells, 12));
+    }
+
+    internal static PlanetWalkState? TryConfirm(VolumeStreamingLease lease, PlanetVector probe)
+    {
+        var up = Unit(probe);
+        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
+        var floor = lease.Raycast(probe with { X = probe.X + 4 }, probe with { X = probe.X - 12 }, hits, Queries);
+        if (floor.Status != VolumeQueryStatus.Contact || Dot(hits[0].Normal, up) <= 0)
+            return null;
+        var foot = hits[0].Position with { X = hits[0].Position.X + 0.055 };
+        if (lease.Sweep(Body(foot), default, Queries).Status != VolumeQueryStatus.Clear)
+            return null;
+        if (lease.Sweep(Body(foot), Scale(up, -0.1), Queries).Status != VolumeQueryStatus.Contact)
+            return null;
+        return new PlanetWalkState(foot, CavePlanet.Heading, default);
+    }
+
+    internal static VolumeMovementDraft? TryPlanMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
+        double forward, double right, out VolumeQueryStatus status,
+        Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult>? obstacles = null)
+    {
+        var draft = Plan(forward, right, out status);
+        for (var attempt = 0; attempt < 3 && draft is null && status == VolumeQueryStatus.BudgetExceeded &&
+            (forward != 0 || right != 0); attempt++)
+        {
+            // Use shorter motion along the same input if a near-tangent sweep runs out of iterations.
+            forward *= 0.5;
+            right *= 0.5;
+            draft = Plan(forward, right, out status);
+        }
+        return draft;
+
+        VolumeMovementDraft? Plan(double x, double z, out VolumeQueryStatus result) => obstacles is null
+            ? terrain.TryPlanMovement(state, x, z, out result, Queries)
+            : terrain.TryPlanMovementWithStaticObstacles(state, x, z, obstacles, out result, Queries);
+    }
+}
+
+/// <summary>Landing footprint and gear sweeps, answered by published collision.</summary>
+internal static class LandingFootprint
+{
+    internal const double OuterHeight = 72;
+    internal const int SupportCells = 32;
+    internal const double MinimumNormal = 0.87;
+    private const double GearRadius = 0.4;
+    private const double GearHeight = 1.25;
+    private static readonly VolumeQueryLimits Queries = new(8_000_000, 128);
+
+    internal static PlanetVector CoverageCenter(PlanetVector position) => Add(position, Scale(Unit(position), 26));
+
+    /// <summary>Pads five metres ahead, to the right, to the left and behind the player.</summary>
+    internal static PlanetVector[] Anchors(PlanetWalkState player)
+    {
+        var up = Unit(player.Position);
+        var forward = Scale(player.Heading, 5);
+        var right = Scale(new PlanetVector(player.Heading.Y * up.Z - player.Heading.Z * up.Y,
+            player.Heading.Z * up.X - player.Heading.X * up.Z,
+            player.Heading.X * up.Y - player.Heading.Y * up.X), 5);
+        return [Add(player.Position, forward), Add(player.Position, right),
+            Subtract(player.Position, right), Subtract(player.Position, forward)];
+    }
+
+    internal static VolumeCapsule GearBody(PlanetVector foot, PlanetVector up) =>
+        new(Add(foot, Scale(up, GearRadius)), Add(foot, Scale(up, GearHeight - GearRadius)), GearRadius);
+
+    internal static VolumeSweepResult SweepGear(VolumeStreamingLease lease, PlanetVector start, PlanetVector end) =>
+        lease.Sweep(GearBody(start, Unit(start)), Subtract(end, start), Queries);
+
+    internal static bool TryFindPad(VolumeStreamingLease lease, PlanetVector anchor, PlanetVector outer,
+        out PlanetVector pad, out string blocked)
+    {
+        pad = default;
+        var up = Unit(anchor);
+        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
+        var ray = lease.Raycast(outer, Scale(up, Length(anchor) - 7), hits, Queries);
+        blocked = $"pad ray {ray.Status}";
+        if (ray.Status != VolumeQueryStatus.Contact || ray.Count == 0 || Dot(hits[0].Normal, up) < MinimumNormal)
+            return false;
+        var start = Add(hits[0].Position, Scale(up, 2));
+        var end = Add(hits[0].Position, Scale(up, -1.5));
+        var support = SweepGear(lease, start, end);
+        blocked = $"landing footprint {support.Status}";
+        if (support.Status != VolumeQueryStatus.Contact || Dot(support.Normal, up) < MinimumNormal)
+            return false;
+        pad = Add(start, Scale(Subtract(end, start), support.Fraction));
+        return true;
+    }
+
+    /// <summary>Requires unreduced terrain in the four metres that enclose the local sweep and the gear.</summary>
+    internal static bool HasFineCoverage(PlanetDescriptor planet, VolumeStreamingSelection selection, PlanetVector pad)
+    {
+        var extent = new PlanetVector(4, 4, 4);
+        var lower = planet.SampleAt(Subtract(pad, extent)).Vertex.Locate().Brick;
+        var upper = planet.SampleAt(Add(pad, extent)).Vertex.Locate().Brick;
+        for (var z = lower.Z; z <= upper.Z; z++)
+        for (var y = lower.Y; y <= upper.Y; y++)
+        for (var x = lower.X; x <= upper.X; x++)
+            if (StrideAt(selection, new(x, y, z)) != 1)
+                return false;
+        return true;
+    }
+
+    internal static VolumeSweepResult SweepCorridor(VolumeStreamingLease lease, PlanetVector anchor, PlanetVector pad, PlanetVector outer) =>
+        SweepGear(lease, Add(pad, Scale(Unit(anchor), 0.04)), outer);
+
+    internal static int StrideAt(VolumeStreamingSelection selection, LatticeBrick brick)
+    {
+        foreach (var request in selection.Requests)
+            if (request.Brick == brick)
+                return request.Stride;
+        return 0;
+    }
+}

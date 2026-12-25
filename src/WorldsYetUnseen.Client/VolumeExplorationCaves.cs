@@ -10,7 +10,7 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    private static readonly VolumeQueryLimits CaveQueries = new(16_000_000, 256);
+    private static readonly VolumeQueryLimits CaveQueries = CaveTerrain.Queries;
     private const double QualificationDepth = 4.5;
     private int CaveOre => (_ports.Committed.Read().Root as VolumeWorldRoot)?.State is CaveInventory inventory
         ? inventory.Ore : 0;
@@ -24,31 +24,19 @@ internal sealed partial class VolumeExploration
             return volumeAurora is not null
                 ? VolumeAuroraProfile.Select(Descriptor, position, East, supportCells)
                 : VolumeStreamingSelection.Select(Descriptor, position, East, supportCells: supportCells);
-        var up = Unit(position);
-        var forward = Unit(Subtract(heading, Scale(up, Dot(heading, up))));
         VolumeEditDependencies? footprint = edit is { } brush &&
             VolumeStreamingCoordinator.TryGetEditDependencies(brush, out var dependencies) ? dependencies : null;
-        return VolumeStreamingSelection.SelectCave(Descriptor, position, forward, CaveBody(position),
-            Scale(forward, 18), footprint, supportCells: Math.Max(supportCells, 12));
+        return CaveTerrain.Select(Descriptor, position, heading, footprint, supportCells);
     }
 
-    private static VolumeCapsule CaveBody(PlanetVector foot)
-    {
-        var up = Unit(foot);
-        const double radius = PlanetSurfaceWalker.BodyRadius;
-        return new(Add(foot, Scale(up, radius)),
-            Add(foot, Scale(up, PlanetSurfaceWalker.BodyHeight - radius)), radius);
-    }
+    private static VolumeCapsule CaveBody(PlanetVector foot) => CaveTerrain.Body(foot);
 
     private async Task<PlanetWalkState> OpenCaveTerrainAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         CancellationToken token)
     {
-        foreach (var offset in new[] { 0, -2, 2, -4, 4, -6, 6 })
-        {
-            var probe = CavePlanet.SurfaceProbe with { Z = CavePlanet.SurfaceProbe.Z + offset };
+        foreach (var probe in CaveTerrain.Probes())
             if (await TryOpenCaveSpawnAsync(terrain, renderer, probe, token).ConfigureAwait(false) is { } spawn)
                 return spawn;
-        }
         throw new PlanetLoadException("No verified cave spawn for this seed. Reopen the world selector and try another seed.");
     }
 
@@ -58,17 +46,7 @@ internal sealed partial class VolumeExploration
         await LoadAsync(terrain, renderer, probe, CavePlanet.Heading, PlanetLocalFrame.Create(probe), token)
             .ConfigureAwait(false);
         using var lease = terrain.TryRead() ?? throw new PlanetLoadException("Cave entrance terrain is unavailable.");
-        var up = Unit(probe);
-        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
-        var floor = lease.Raycast(probe with { X = probe.X + 4 }, probe with { X = probe.X - 12 }, hits, CaveQueries);
-        if (floor.Status != VolumeQueryStatus.Contact || Dot(hits[0].Normal, up) <= 0)
-            return null;
-        var foot = hits[0].Position with { X = hits[0].Position.X + 0.055 };
-        if (lease.Sweep(CaveBody(foot), default, CaveQueries).Status != VolumeQueryStatus.Clear)
-            return null;
-        if (lease.Sweep(CaveBody(foot), Scale(up, -0.1), CaveQueries).Status != VolumeQueryStatus.Contact)
-            return null;
-        return new PlanetWalkState(foot, CavePlanet.Heading, default);
+        return CaveTerrain.TryConfirm(lease, probe);
     }
 
     private long _nextCaveAim;
@@ -102,23 +80,8 @@ internal sealed partial class VolumeExploration
         FormattableString.Invariant($"Exit rope {Length(Subtract(CaveExitAnchor, state.Position)):F1} m");
 
     private static VolumeMovementDraft? PlanCaveMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
-        double forward, double right, out VolumeQueryStatus status, ConstructionCollision? obstacles = null)
-    {
-        var draft = Plan(forward, right, out status);
-        for (var attempt = 0; attempt < 3 && draft is null && status == VolumeQueryStatus.BudgetExceeded &&
-            (forward != 0 || right != 0); attempt++)
-        {
-            // Use shorter motion along the same input if a near-tangent sweep runs out of iterations.
-            forward *= 0.5;
-            right *= 0.5;
-            draft = Plan(forward, right, out status);
-        }
-        return draft;
-
-        VolumeMovementDraft? Plan(double x, double z, out VolumeQueryStatus result) => obstacles is null
-            ? terrain.TryPlanMovement(state, x, z, out result, CaveQueries)
-            : terrain.TryPlanMovementWithStaticObstacles(state, x, z, obstacles.Query, out result, CaveQueries);
-    }
+        double forward, double right, out VolumeQueryStatus status, ConstructionCollision? obstacles = null) =>
+        CaveTerrain.TryPlanMovement(terrain, state, forward, right, out status, obstacles is null ? null : obstacles.Query);
 
     internal async Task RunCaveSmokeAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         string phase, CancellationToken token)

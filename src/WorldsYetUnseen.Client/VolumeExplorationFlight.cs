@@ -14,11 +14,6 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    private const double FlightOuterHeight = 72;
-    private const int FlightSupportCells = 32;
-    private const double GearRadius = 0.4;
-    private const double GearHeight = 1.25;
-    private static readonly VolumeQueryLimits FlightQueries = new(8_000_000, 128);
     private ProceduralRenderHost? _flightRenderHost;
 
     private VolumePublicationInfo? ReadCurrentOrbitalSource() =>
@@ -39,7 +34,7 @@ internal sealed partial class VolumeExploration
         ProceduralFlightPhase.Descent => "return", ProceduralFlightPhase.FinalApproach => "landing", _ => "diagnostic",
     };
 
-    private double FlightBoundary => Descriptor.RadiusMeters + FlightOuterHeight;
+    private double FlightBoundary => Descriptor.RadiusMeters + LandingFootprint.OuterHeight;
 
     private async Task<(PlanetWalkState Player, bool Quit)> FlyAsync(VolumeStreamingCoordinator terrain,
         ProceduralRenderHost renderHost, PlanetWalkState player, PlanetVector? scriptedAnchor, bool scripted,
@@ -61,10 +56,10 @@ internal sealed partial class VolumeExploration
         }
 
         diagnostics?.Write("flight-requested", $"revision={_published.TerrainRevision}");
-        var anchors = scriptedAnchor is { } requested ? [requested] : FlightAnchors(player);
-        var center = FlightCoverageCenter(player.Position);
+        var anchors = scriptedAnchor is { } requested ? [requested] : LandingFootprint.Anchors(player);
+        var center = LandingFootprint.CoverageCenter(player.Position);
         await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, terrain.View.Frame, token,
-            coverageCenter: center, supportCells: FlightSupportCells).ConfigureAwait(false);
+            coverageCenter: center, supportCells: LandingFootprint.SupportCells).ConfigureAwait(false);
         var anchor = default(PlanetVector);
         var pad = default(PlanetVector);
         var digest = "";
@@ -191,7 +186,7 @@ internal sealed partial class VolumeExploration
                         try
                         {
                             await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, prepared.View.Frame, token,
-                                coverageCenter: center, flightCamera: flight.State.Position, supportCells: FlightSupportCells,
+                                coverageCenter: center, flightCamera: flight.State.Position, supportCells: LandingFootprint.SupportCells,
                                 rendererReady: nearReady, returnTerrain: prepared,
                                 flightTick: checked(_environmentTick + (ulong)flight.Tick), handoffStarted: handoffStarted,
                                 warpReturn: warpReadback is null ? null : new(warpReadback, flight.Tick, digest, pad)).ConfigureAwait(false);
@@ -752,7 +747,7 @@ internal sealed partial class VolumeExploration
         var view = terrain.ChangeView(frame, rendererEpoch);
         if (view.RendererEpoch <= previous.RendererEpoch || !terrain.Statistics.MovementHeld)
             throw new InvalidOperationException("Could not reserve the held return view.");
-        var selection = SelectTerrain(center, player.Heading, supportCells: FlightSupportCells);
+        var selection = SelectTerrain(center, player.Heading, supportCells: LandingFootprint.SupportCells);
         var (work, admission) = await AdmitTerrainAsync(terrain,
             new(VolumeWorkClass.Recovery, view, revision, revision, selection, null), started, token, timing).ConfigureAwait(false);
         if (admission != VolumeAdmission.Accepted || work is null)
@@ -848,19 +843,6 @@ internal sealed partial class VolumeExploration
             lease.Sweep(CaveBody(foot), default, CaveQueries).Status == VolumeQueryStatus.Clear;
     }
 
-    private static PlanetVector FlightCoverageCenter(PlanetVector position) => Add(position, Scale(Unit(position), 26));
-
-    private static PlanetVector[] FlightAnchors(PlanetWalkState player)
-    {
-        var up = Unit(player.Position);
-        var forward = Scale(player.Heading, 5);
-        var right = Scale(new PlanetVector(player.Heading.Y * up.Z - player.Heading.Z * up.Y,
-            player.Heading.Z * up.X - player.Heading.X * up.Z,
-            player.Heading.X * up.Y - player.Heading.Y * up.X), 5);
-        return [Add(player.Position, forward), Add(player.Position, right),
-            Subtract(player.Position, right), Subtract(player.Position, forward)];
-    }
-
     private bool TryFlightPad(VolumeStreamingCoordinator terrain, PlanetVector anchor, out PlanetVector pad,
         out string digest, out string blocked)
     {
@@ -884,47 +866,22 @@ internal sealed partial class VolumeExploration
                 return false;
         }
 
-        var up = Unit(anchor);
-        var outer = Scale(up, FlightBoundary + 1);
-        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
-        var ray = lease.Raycast(outer, Scale(up, Length(anchor) - 7), hits, FlightQueries);
-        blocked = $"pad ray {ray.Status}";
-        if (ray.Status != VolumeQueryStatus.Contact || ray.Count == 0 || Dot(hits[0].Normal, up) < 0.87)
+        var outer = Scale(Unit(anchor), FlightBoundary + 1);
+        if (!LandingFootprint.TryFindPad(lease, anchor, outer, out pad, out blocked))
             return false;
-        var start = Add(hits[0].Position, Scale(up, 2));
-        var end = Add(hits[0].Position, Scale(up, -1.5));
-        var support = SweepGear(lease, start, end);
-        blocked = $"landing footprint {support.Status}";
-        if (support.Status != VolumeQueryStatus.Contact || Dot(support.Normal, up) < 0.87)
-            return false;
-        pad = Add(start, Scale(Subtract(end, start), support.Fraction));
         blocked = "landing footprint lacks full collision detail";
         if (!HasFineLandingCoverage(pad))
             return false;
-        var corridorStart = Add(pad, Scale(up, 0.04));
         blocked = "a constructed block intersects the landing footprint or flight corridor";
         if (!ConstructionGearClear(pad, outer))
             return false;
-        var clear = SweepGear(lease, corridorStart, outer);
+        var clear = LandingFootprint.SweepCorridor(lease, anchor, pad, outer);
         blocked = $"takeoff corridor {clear.Status}";
         return clear.Status == VolumeQueryStatus.Clear;
     }
 
-    private bool HasFineLandingCoverage(PlanetVector pad)
-    {
-        if (_selection is not { } selection)
-            return false;
-        // Four metres enclose the local sweep, gear and its radius on every axis.
-        var extent = new PlanetVector(4, 4, 4);
-        var lower = Descriptor.SampleAt(Subtract(pad, extent)).Vertex.Locate().Brick;
-        var upper = Descriptor.SampleAt(Add(pad, extent)).Vertex.Locate().Brick;
-        for (var z = lower.Z; z <= upper.Z; z++)
-        for (var y = lower.Y; y <= upper.Y; y++)
-        for (var x = lower.X; x <= upper.X; x++)
-            if (StrideAt(selection, new(x, y, z)) != 1)
-                return false;
-        return true;
-    }
+    private bool HasFineLandingCoverage(PlanetVector pad) =>
+        _selection is { } selection && LandingFootprint.HasFineCoverage(Descriptor, selection, pad);
 
     private PlanetFlightState ResolveTouchdown(VolumeStreamingCoordinator terrain, PlanetFlightState previous,
         PlanetFlightState next, PlanetVector pad, ulong revision)
@@ -948,21 +905,16 @@ internal sealed partial class VolumeExploration
         return next with { Position = contact, Velocity = default, Grounded = true };
     }
 
-    private static VolumeSweepResult SweepGear(VolumeStreamingLease lease, PlanetVector start, PlanetVector end)
-    {
-        return lease.Sweep(GearBody(start, Unit(start)), Subtract(end, start), FlightQueries);
-    }
+    private static VolumeSweepResult SweepGear(VolumeStreamingLease lease, PlanetVector start, PlanetVector end) =>
+        LandingFootprint.SweepGear(lease, start, end);
 
     private bool ConstructionGearClear(PlanetVector start, PlanetVector end)
     {
         if (ReadInventory()?.Construction is not { Blocks.IsEmpty: false } state)
             return true;
         var up = Unit(start);
-        return Collision(state).Sweep(GearBody(start, up), GearBody(end, up)).Status == VolumeQueryStatus.Clear;
+        return Collision(state).Sweep(LandingFootprint.GearBody(start, up), LandingFootprint.GearBody(end, up)).Status == VolumeQueryStatus.Clear;
     }
-
-    private static VolumeCapsule GearBody(PlanetVector foot, PlanetVector up) =>
-        new(Add(foot, Scale(up, GearRadius)), Add(foot, Scale(up, GearHeight - GearRadius)), GearRadius);
 
     private VolumeCamera FlightCamera(VolumeViewIdentity view, PlanetVector position, PlanetVector heading, ulong tick,
         double fraction = 0)

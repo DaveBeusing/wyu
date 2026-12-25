@@ -89,10 +89,10 @@ internal sealed partial class VolumeExploration
             }
             else
             {
-                var center = FlightCoverageCenter(player.Position);
+                var center = LandingFootprint.CoverageCenter(player.Position);
                 _measureCoverage = MeasureR09;
                 await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, terrain.View.Frame, token,
-                    coverageCenter: center, supportCells: FlightSupportCells, earlyPrebuild: _r09Lookahead?.Movement)
+                    coverageCenter: center, supportCells: LandingFootprint.SupportCells, earlyPrebuild: _r09Lookahead?.Movement)
                     .ConfigureAwait(false);
                 if (!TryFlightPad(terrain, anchor!.Value, out var before, out _, out var blocked))
                     throw new InvalidOperationException($"Unedited comparison pad unavailable ({blocked}).");
@@ -112,7 +112,7 @@ internal sealed partial class VolumeExploration
                 if (edited != TerrainPublicationOutcome.Presented)
                     throw new InvalidOperationException("The flight fixture could not edit its landing pad.");
                 await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, terrain.View.Frame, token,
-                    coverageCenter: center, supportCells: FlightSupportCells).ConfigureAwait(false);
+                    coverageCenter: center, supportCells: LandingFootprint.SupportCells).ConfigureAwait(false);
                 if (!TryFlightPad(terrain, anchor.Value, out var after, out _, out blocked) || Length(after) - Length(before) < 0.5)
                     throw new InvalidOperationException($"The landing footprint did not move with the terrain edit ({blocked}).");
                 Console.WriteLine(FormattableString.Invariant(

@@ -170,10 +170,10 @@ internal static class ReferencePlanetTests
         }
     }
 
-    private static async Task<CandidateSet> SealAsync(WorldSafetyPorts world, BarrierKind kind)
+    internal static async Task<CandidateSet> SealAsync(WorldSafetyPorts world, BarrierKind kind, ulong tick = 1)
     {
         var publication = world.Publication;
-        var request = new BarrierRequest(publication.Committed.Read().Stamp, 1, kind);
+        var request = new BarrierRequest(publication.Committed.Read().Stamp, tick, kind);
         Check(await publication.Borrow.CloseAndDrainAsync(request, world.CreateBorrowedDrainDeadline()) ==
             BorrowDrainStatus.Drained, "Borrow drain");
         return publication.Candidates.SealCandidates(request).Candidates ??
@@ -186,15 +186,15 @@ internal static class ReferencePlanetTests
             throw new InvalidOperationException(message);
     }
 
-    private sealed record Root(WorldId World) : IWorldStateRoot;
+    internal sealed record Root(WorldId World) : IWorldStateRoot;
 
-    private sealed class Supervisor : IBarrierSupervisorPolicy
+    internal sealed class Supervisor : IBarrierSupervisorPolicy
     {
         public ValueTask<SupervisorAction> DecideAsync(BarrierReviewRequest request, IFaultEvidenceReader evidence,
             CancellationToken cancellationToken) => ValueTask.FromResult(SupervisorAction.ContinueAtSafeBarrier);
     }
 
-    private sealed class NoJobs : IJobScopePolicy
+    internal sealed class NoJobs : IJobScopePolicy
     {
         public JobScopeAdmission ValidateAdmission(JobSubmission submission, in CommittedWorldView world) =>
             new(JobScopeStatus.InvalidAccess, null);
