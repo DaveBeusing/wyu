@@ -47,24 +47,19 @@ internal static class CaveTerrain
         return new PlanetWalkState(foot, CavePlanet.Heading, default);
     }
 
+    /// <summary>Plans one walking step. Close to several surfaces the ordinary sweep can use up its budget without an
+    /// answer. The exact time-of-impact step then decides the same input within the same limits.</summary>
     internal static VolumeMovementDraft? TryPlanMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
         double forward, double right, out VolumeQueryStatus status,
         Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult>? obstacles = null)
     {
-        var draft = Plan(forward, right, out status);
-        for (var attempt = 0; attempt < 3 && draft is null && status == VolumeQueryStatus.BudgetExceeded &&
-            (forward != 0 || right != 0); attempt++)
-        {
-            // Use shorter motion along the same input if a near-tangent sweep runs out of iterations.
-            forward *= 0.5;
-            right *= 0.5;
-            draft = Plan(forward, right, out status);
-        }
-        return draft;
+        var draft = Plan(VolumeWalkingPolicy.None, out status);
+        return draft is null && status == VolumeQueryStatus.BudgetExceeded
+            ? Plan(VolumeWalkingPolicy.ExactSlide, out status) : draft;
 
-        VolumeMovementDraft? Plan(double x, double z, out VolumeQueryStatus result) => obstacles is null
-            ? terrain.TryPlanMovement(state, x, z, out result, Queries)
-            : terrain.TryPlanMovementWithStaticObstacles(state, x, z, obstacles, out result, Queries);
+        VolumeMovementDraft? Plan(VolumeWalkingPolicy policy, out VolumeQueryStatus result) => obstacles is null
+            ? terrain.TryPlanMovement(state, forward, right, policy, out result, Queries)
+            : terrain.TryPlanMovementWithStaticObstacles(state, forward, right, obstacles, policy, out result, Queries);
     }
 }
 

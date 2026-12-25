@@ -33,15 +33,18 @@ internal static class ConnectedPlanetTests
 
     internal static void PublishedSpawnWalkAndLanding()
     {
+        var recovered = 0;
         foreach (var seed in Seeds)
-            VerifyAsync(seed).GetAwaiter().GetResult();
+            recovered += VerifyAsync(seed).GetAwaiter().GetResult();
+        Check(recovered > 0, "No step used up the ordinary sweep budget, so the walk did not cover the exact step.");
     }
 
-    private static async Task VerifyAsync(ulong seed)
+    private static async Task<int> VerifyAsync(ulong seed)
     {
         var planet = new CavePlanet(World, seed, connected: true);
         PlanetWalkState? confirmed = null;
         var probes = 0;
+        var recovered = 0;
         foreach (var probe in CaveTerrain.Probes())
         {
             probes++;
@@ -50,7 +53,7 @@ internal static class ConnectedPlanetTests
                 using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing start collision"))
                     confirmed = CaveTerrain.TryConfirm(lease, probe);
                 if (confirmed is { } start)
-                    VerifyWalk(terrain, seed, start);
+                    recovered = VerifyWalk(terrain, seed, start);
             });
             if (confirmed is not null)
                 break;
@@ -71,24 +74,40 @@ internal static class ConnectedPlanetTests
                     LandingFootprint.SweepCorridor(lease, anchor, pad, outer).Status != VolumeQueryStatus.Clear)
                     continue;
                 Console.WriteLine(FormattableString.Invariant(
-                    $"V3 seed {seed}: start after {probes} probes at {spawn.Position.X:F3},{spawn.Position.Y:F3},{spawn.Position.Z:F3}; pad {Length(Subtract(pad, spawn.Position)):F2} m away."));
+                    $"V3 seed {seed}: start after {probes} probes at {spawn.Position.X:F3},{spawn.Position.Y:F3},{spawn.Position.Z:F3}; pad {Length(Subtract(pad, spawn.Position)):F2} m away; {recovered} walking steps needed the exact sweep."));
                 return;
             }
             throw new InvalidOperationException($"Seed {seed}: no landing pad beside the start ({blocked}).");
         });
+        return recovered;
     }
 
-    private static void VerifyWalk(VolumeStreamingCoordinator terrain, ulong seed, PlanetWalkState start)
+    private static int VerifyWalk(VolumeStreamingCoordinator terrain, ulong seed, PlanetWalkState start)
     {
+        var recovered = 0;
         Check(Length(Subtract(Walk(0, 0).Position, start.Position)) < 0.1, $"Seed {seed}: a standing player drifted from the start.");
         Check(Length(Subtract(Walk(1, 0).Position, start.Position)) >= WalkedMetres, $"Seed {seed}: the route to the cave is blocked at the start.");
+        const double diagonal = 0.70710678118654752;
+        foreach (var (forward, right) in new[] { (-1, 0), (0, 1), (0, -1), (diagonal, diagonal), (diagonal, -diagonal), (-diagonal, diagonal), (-diagonal, -diagonal) })
+            Walk(forward, right);
+        return recovered;
 
+        // Two seconds in one direction. A step may be blocked by terrain, but it must always get an answer.
         PlanetWalkState Walk(double forward, double right)
         {
             var state = start;
-            for (var tick = 0; tick < 60; tick++)
-                state = (CaveTerrain.TryPlanMovement(terrain, state, forward, right, out var status)
-                    ?? throw new InvalidOperationException($"Seed {seed}: movement held at tick {tick} ({status}).")).Result.State;
+            for (var tick = 0; tick < 120; tick++)
+            {
+                if (terrain.TryPlanMovement(state, forward, right, out var ordinary, CaveTerrain.Queries) is null &&
+                    ordinary == VolumeQueryStatus.BudgetExceeded)
+                    recovered++;
+                var draft = CaveTerrain.TryPlanMovement(terrain, state, forward, right, out var status)
+                    ?? throw new InvalidOperationException($"Seed {seed}: walking {forward:F2},{right:F2} held at tick {tick} ({status}).");
+                state = draft.Result.State;
+            }
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing walk collision");
+            Check(lease.Sweep(CaveTerrain.Body(state.Position), default, CaveTerrain.Queries).Status == VolumeQueryStatus.Clear,
+                $"Seed {seed}: walking {forward:F2},{right:F2} ended inside terrain.");
             return state;
         }
     }
