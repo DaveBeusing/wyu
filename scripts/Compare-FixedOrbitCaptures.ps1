@@ -22,16 +22,10 @@ function Raw-File($File,[string]$Root) {
     Require ((Hash $bytes) -ieq $File.sha256) 'raw artifact hash mismatch'
     return ,$bytes
 }
-function Number([string]$Value,[bool]$Positive=$false) {
-    if([string]::IsNullOrWhiteSpace($Value)){return $null}
-    $n=0.0
-    Require ([double]::TryParse($Value,[Globalization.NumberStyles]::Float,[Globalization.CultureInfo]::InvariantCulture,[ref]$n) -and [double]::IsFinite($n) -and $n -ge 0 -and $n -le 1e15 -and (!$Positive -or $n -gt 0)) 'nonfinite, negative, zero duration or over-cap number'
-    return $n
-}
 function Quantiles($Values) {
     if($Values.Count -eq 0){return $null}
-    $sorted=@($Values | Sort-Object)
-    return [ordered]@{p50=$sorted[[int][Math]::Ceiling(.50*$sorted.Count)-1];p95=$sorted[[int][Math]::Ceiling(.95*$sorted.Count)-1];p99=$sorted[[int][Math]::Ceiling(.99*$sorted.Count)-1]}
+    $sorted=$Values.ToArray();[Array]::Sort($sorted)
+    return [ordered]@{p50=$sorted[[int][Math]::Ceiling(.50*$sorted.Length)-1];p95=$sorted[[int][Math]::Ceiling(.95*$sorted.Length)-1];p99=$sorted[[int][Math]::Ceiling(.99*$sorted.Length)-1]}
 }
 # Keep semantic validation and the hashed plan snapshot under the same read lock.
 $absolutePlan=[IO.Path]::GetFullPath($PlanPath)
@@ -59,6 +53,8 @@ $rawNames=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIg
 $unavailable=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 $failures=[Collections.Generic.List[string]]::new();$results=@()
 $header='frame,kind,cpuFrameNs,gpuFrameNs,submittedTriangles,visibleGroups,rejectedGroups,drawCalls,cpuVisibilityNs,cpuSubmissionNs,uploadedBytes,residentBytes,retainedBytes,movementHolds,falseRejections,visualRegressions'
+$columns=$header.Split(',');$holdsColumn=[Array]::IndexOf($columns,'movementHolds')
+$floatStyle=[Globalization.NumberStyles]::Float;$invariant=[Globalization.CultureInfo]::InvariantCulture
 foreach($attempt in $m.attempts){Require ($attempt.outcome -cin @('failed','excluded') -and ![string]::IsNullOrWhiteSpace($attempt.reason)) 'attempt outcome/reason';$null=Raw-File $attempt.raw $root}
 foreach($run in $m.runs) {
     Require ($run.fixture -ceq $m.fixture -and $run.phase -ceq $m.phase -and $run.seed -eq $m.seed -and $run.comparison -ceq $m.comparison) 'mixed run partition'
@@ -78,24 +74,33 @@ foreach($run in $m.runs) {
     $raw=Raw-File $run.raw $root;$text=Text $raw
     Require (($text -split "`n",2)[0].TrimEnd("`r") -ceq $header) 'CSV schema'
     Require (!$text.Contains('"') -and !$text.Contains([char]0)) 'quoted/multiline CSV fields are unsupported'
-    $reader=[IO.StringReader]::new($text);$lines=[Collections.Generic.List[string]]::new()
-    try{while($null-ne($line=$reader.ReadLine())){Require ($lines.Count-lt 4353 -and $line.Length-le 512 -and $line.Split(',').Length-eq 16) 'CSV row/field bounds';$lines.Add($line)}}finally{$reader.Dispose()}
-    $rows=@($lines | ConvertFrom-Csv)
+    $reader=[IO.StringReader]::new($text);$rows=[Collections.Generic.List[string[]]]::new()
+    try{while($null-ne($line=$reader.ReadLine())){$fields=$line.Split(',');if($rows.Count-ge 4353 -or $line.Length-gt 512 -or $fields.Length-ne 16){Require $false 'CSV row/field bounds'};$rows.Add($fields)}}finally{$reader.Dispose()}
+    $rows.RemoveAt(0)
     Require ($rows.Count -eq $run.warmupFrames+$run.measuredFrames -and $rows.Count -le 4352) 'CSV frame denominator'
-    $cpu=[Collections.Generic.List[double]]::new();$gpu=[Collections.Generic.List[double]]::new();$triangles=[Collections.Generic.List[double]]::new();$maxima=[ordered]@{};$totalHolds=0.0;$missingCounters=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    foreach($name in @('visibleGroups','rejectedGroups','drawCalls','cpuVisibilityNs','cpuSubmissionNs','uploadedBytes','residentBytes','retainedBytes','movementHolds','falseRejections','visualRegressions')){$maxima[$name]=0.0}
+    # Each comparison reads over 300,000 numbers. A function call per number would dominate its run time, so this loop has none.
+    $samples=@{};foreach($column in 2..4){$samples[$column]=[Collections.Generic.List[double]]::new($run.measuredFrames)}
+    $peaks=[double[]]::new(16);$missing=[bool[]]::new(16);$totalHolds=0.0;$n=0.0
     for($i=0;$i-lt $rows.Count;$i++){
-        $row=$rows[$i];Require ($row.frame -ceq [string]$i -and $row.kind -ceq $(if($i-lt 256){'warmup'}else{'measured'})) 'duplicate/out-of-order frame or mixed warmup'
-        $c=Number $row.cpuFrameNs $true;$g=Number $row.gpuFrameNs $true;$t=Number $row.submittedTriangles
-        foreach($name in @($maxima.Keys)){$n=Number $row.$name;if($i-lt 256){continue};if($null-eq$n){$null=$unavailable.Add($name);$null=$missingCounters.Add($name)}elseif($i-ge 256){$maxima[$name]=[Math]::Max($maxima[$name],$n);if($name-eq'movementHolds'){$totalHolds+=$n}}}
-        if($i-lt 256){continue}
-        if($null-eq$c){$null=$unavailable.Add('cpuFrameNs')}else{$cpu.Add($c)}
-        if($null-eq$g){$null=$unavailable.Add('gpuFrameNs')}else{$gpu.Add($g)}
-        if($null-eq$t){$null=$unavailable.Add('submittedTriangles')}else{$triangles.Add($t)}
+        $fields=$rows[$i];$measured=$i-ge 256
+        if($fields[0] -cne [string]$i -or $fields[1] -cne $(if($measured){'measured'}else{'warmup'})){Require $false 'duplicate/out-of-order frame or mixed warmup'}
+        for($column=2;$column-lt 16;$column++){
+            $value=$fields[$column]
+            if([string]::IsNullOrWhiteSpace($value)){if($measured){$missing[$column]=$true};continue}
+            # Columns 2 and 3 are the CPU and GPU durations, which must be positive.
+            if(![double]::TryParse($value,$floatStyle,$invariant,[ref]$n) -or ![double]::IsFinite($n) -or $n-lt 0 -or $n-gt 1e15 -or ($column-lt 4 -and $n-eq 0)){Require $false 'nonfinite, negative, zero duration or over-cap number'}
+            if(!$measured){continue}
+            if($column-lt 5){$samples[$column].Add($n);continue}
+            if($n-gt $peaks[$column]){$peaks[$column]=$n}
+            if($column-eq $holdsColumn){$totalHolds+=$n}
+        }
     }
+    $cpu=$samples[2];$gpu=$samples[3];$triangles=$samples[4]
+    $maxima=[ordered]@{};for($column=5;$column-lt 16;$column++){$maxima[$columns[$column]]=$peaks[$column]}
+    for($column=2;$column-lt 16;$column++){if($missing[$column]){$null=$unavailable.Add($columns[$column])}}
     # Observed failures remain failures even if another measured counter sample is missing.
     foreach($name in @('falseRejections','visualRegressions')){if($maxima[$name]-gt 0){$failures.Add("pair $($run.pair)/$($run.arm): $name")}}
-    foreach($name in $missingCounters){$maxima[$name]=$null};if($missingCounters.Contains('movementHolds')){$totalHolds=$null}
+    for($column=5;$column-lt 16;$column++){if($missing[$column]){$maxima[$columns[$column]]=$null}};if($missing[$holdsColumn]){$totalHolds=$null}
     foreach($endpoint in @('present','physicalDisplay')){
         if(!$run.endpoints.Contains($endpoint) -or $null-eq$run.endpoints[$endpoint]){$null=$unavailable.Add($endpoint);continue}
         Require ($run.endpoints[$endpoint].kind -ceq $(if($endpoint-eq'present'){'DXGI-Present'}else{'physical-display'})) 'conflated endpoints'
