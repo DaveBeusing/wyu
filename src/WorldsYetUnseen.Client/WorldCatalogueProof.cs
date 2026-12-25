@@ -212,17 +212,24 @@ internal static class WorldCatalogueProof
         var confirmed = incomplete with { Seed = 42, Profile = VolumeWorldSlot.WorldProfile.Reference, Tick = 2 };
         Check(GameHost.CatalogueMetadataCaption(confirmed).Replace(" ", "", StringComparison.Ordinal).Contains(operation.ToString("N"), StringComparison.Ordinal),
             "confirmed checkpoint identity disappeared from its caption");
+        var saved = new DateTimeOffset(2026, 12, 25, 21, 30, 0, TimeSpan.Zero);
+        Check(GameHost.CatalogueMetadataCaption(confirmed with { SavedAt = saved }).StartsWith($"Saved {SaveTime.Format(saved)}\n", StringComparison.Ordinal),
+            "confirmed checkpoint did not lead with its save time");
+        Check(GameHost.CatalogueMetadataCaption(confirmed).StartsWith("Saved unavailable\n", StringComparison.Ordinal) &&
+            GameHost.CatalogueMetadataCaption(incomplete with { SavedAt = saved }).StartsWith("Saved unavailable\n", StringComparison.Ordinal),
+            "missing or unconfirmed save time was presented as known");
     }
     private static void VerifyHealthy(string root)
     {
         var fixture = Create(root, "healthy");
         var saved = fixture.Write(2);
+        var savedAt = fixture.StampMembers();
         var before = Snapshot(fixture.Root);
         var metadata = VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id);
         Check(metadata.CheckpointStatus == VolumeSlotStatus.Mismatch, "comparison did not expose the engine's actual winning checkpoint");
         Check(metadata.Seed == fixture.Planet.Seed && metadata.Profile == VolumeWorldSlot.WorldProfile.Reference &&
             metadata.Generation == 2 && metadata.Tick == saved.Tick && metadata.TerrainRevision == saved.TerrainRevision &&
-            metadata.OperationNonce == saved.Operation.Nonce && metadata.Slot == fixture.Id,
+            metadata.OperationNonce == saved.Operation.Nonce && metadata.Slot == fixture.Id && metadata.SavedAt == savedAt.AddHours(2),
             "metadata projected the comparison value instead of the real committed checkpoint");
         Check(metadata.Notice.Length <= 384, "fixed metadata notice became unbounded");
         using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, fixture.Id, out var status))
@@ -246,10 +253,11 @@ internal static class WorldCatalogueProof
         var bytes = File.ReadAllBytes(fixture.Member(2));
         bytes[^1] ^= 1;
         File.WriteAllBytes(fixture.Member(2), bytes);
+        var savedAt = fixture.StampMembers();
         var before = Snapshot(fixture.Root);
         var metadata = VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id);
         Check(metadata.CheckpointStatus == VolumeSlotStatus.ReadOnlyRecovery && metadata.Generation == 1 &&
-            metadata.OperationNonce == first.Operation.Nonce, "damaged peer did not expose the verified surviving recovery cut");
+            metadata.OperationNonce == first.Operation.Nonce && metadata.SavedAt == savedAt.AddHours(1), "damaged peer did not expose the verified surviving recovery cut");
         using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, fixture.Id, out var status))
             Check(opened?.Checkpoint?.Operation.Nonce == first.Operation.Nonce && status == VolumeSlotStatus.ReadOnlyRecovery,
                 "catalogue open lost the validated recovery checkpoint");
@@ -466,6 +474,13 @@ internal static class WorldCatalogueProof
         internal string Directory => Path.Combine(Root, Id.ToString("N"));
         internal string Manifest => Path.Combine(Root, $"{Id:N}.wyu");
         internal string Member(ulong generation) => Path.Combine(Directory, generation % 2 == 1 ? "volume.a" : "volume.b");
+        internal DateTimeOffset StampMembers()
+        {
+            var start = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+            File.SetLastWriteTimeUtc(Member(1), start.AddHours(1).UtcDateTime);
+            File.SetLastWriteTimeUtc(Member(2), start.AddHours(2).UtcDateTime);
+            return start;
+        }
         internal VolumeCheckpoint Write(ulong generation)
         {
             VolumeCheckpoint? latest = null;
