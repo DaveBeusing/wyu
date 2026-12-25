@@ -64,7 +64,7 @@ jobs:
             $gameplay = '--aurora-only'
             if ($testOnly -and -not ($paths -match '^tests/WorldsYetUnseen\.Gameplay\.Tests/')) {
               $gameplay = 'none'
-            } elseif ($paths -match '^(src/WorldsYetUnseen\.Gameplay/|tests/WorldsYetUnseen\.Gameplay\.Tests/)') {
+            } elseif ($paths -match '^(src/WorldsYetUnseen\.Gameplay/|src/WorldsYetUnseen\.Client/(CavePlanet|FlightVector|SurfaceSites)\.cs$|tests/WorldsYetUnseen\.Gameplay\.Tests/)') {
               # The harness already provides deterministic feature-specific modes.
               # Mixed, shared or unknown gameplay changes run the complete portable harness.
               $gameplay = 'full'

@@ -938,13 +938,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         return count;
     }
 
-    private static int StrideAt(VolumeStreamingSelection selection, LatticeBrick brick)
-    {
-        foreach (var request in selection.Requests)
-            if (request.Brick == brick)
-                return request.Stride;
-        return 0;
-    }
+    private static int StrideAt(VolumeStreamingSelection selection, LatticeBrick brick) =>
+        LandingFootprint.StrideAt(selection, brick);
 
     private async Task VerifyWindowHoldAsync(D3D12Renderer renderer, CancellationToken token)
     {
