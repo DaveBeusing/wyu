@@ -1,0 +1,182 @@
+using Groundwork.Core;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Client;
+using static WorldsYetUnseen.Client.FlightVector;
+
+namespace WorldsYetUnseen.Gameplay.Tests;
+
+/// <summary>WP17 portable checks on the connected V3 relief: the client's own start and landing queries run
+/// against published collision of the same terrain windows that the game loads.</summary>
+internal static class ConnectedPlanetTests
+{
+    private static readonly Guid World = new("5d0f6d0a-0c7c-4a53-9a0e-5a1f6f7a4c11");
+    private const long MeshBytes = 32L * 1024 * 1024;
+    private const double WalkedMetres = 1;
+
+    // The menu seed, the second test seed, a seed whose first two probes overlap the ground, the largest seed
+    // and the steepest start found in a survey of 48 seeds.
+    private static readonly ulong[] Seeds = [42, 20261111, 1, ulong.MaxValue, 7594092294190458234];
+
+    internal static void RecipeIdentities()
+    {
+        var caves = new CavePlanet(World, CavePlanet.Seed).Descriptor;
+        var ridges = new CavePlanet(World, CavePlanet.Seed, connected: true).Descriptor;
+        var horizon = new ReferencePlanet(World, 42).Descriptor;
+        Check(horizon.GeneratorVersion == PlanetDensityField.GeneratorVersion &&
+            caves.GeneratorVersion == PlanetGeologyField.GeneratorVersion &&
+            ridges.GeneratorVersion == PlanetGeologyField.ConnectedGeneratorVersion &&
+            new[] { horizon.GeneratorVersion, caves.GeneratorVersion, ridges.GeneratorVersion }.Distinct().Count() == 3,
+            "The V1, V2 and V3 generators are no longer distinct.");
+        Check(caves.ParameterSha256 == "6bdb11c8c473f22ad2a7904981e10ddb481eded2c5c8fca3ff9c5dfafbabbac6", $"V2 recipe hash changed to {caves.ParameterSha256}.");
+        Check(ridges.ParameterSha256 == "5cce6d88258ad2859b581c1f7b98cb62ebc8bbb78e12f807aee109e5a1bcb12e", $"V3 recipe hash changed to {ridges.ParameterSha256}.");
+    }
+
+    internal static void PublishedSpawnWalkAndLanding()
+    {
+        var recovered = 0;
+        foreach (var seed in Seeds)
+            recovered += VerifyAsync(seed).GetAwaiter().GetResult();
+        Check(recovered > 0, "No step used up the ordinary sweep budget, so the walk did not cover the exact step.");
+    }
+
+    private static async Task<int> VerifyAsync(ulong seed)
+    {
+        var planet = new CavePlanet(World, seed, connected: true);
+        PlanetWalkState? confirmed = null;
+        var probes = 0;
+        var recovered = 0;
+        foreach (var probe in CaveTerrain.Probes())
+        {
+            probes++;
+            await PublishAsync(planet, CaveTerrain.Select(planet.Descriptor, probe, CavePlanet.Heading), terrain =>
+            {
+                using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing start collision"))
+                    confirmed = CaveTerrain.TryConfirm(lease, probe);
+                if (confirmed is { } start)
+                    recovered = VerifyWalk(terrain, seed, start);
+            });
+            if (confirmed is not null)
+                break;
+        }
+        var spawn = confirmed ?? throw new InvalidOperationException($"Seed {seed}: no confirmed start on V3 relief.");
+
+        var center = LandingFootprint.CoverageCenter(spawn.Position);
+        var selection = CaveTerrain.Select(planet.Descriptor, center, spawn.Heading, supportCells: LandingFootprint.SupportCells);
+        await PublishAsync(planet, selection, terrain =>
+        {
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing landing collision");
+            var blocked = "";
+            foreach (var anchor in LandingFootprint.Anchors(spawn))
+            {
+                var outer = Scale(Unit(anchor), planet.Descriptor.RadiusMeters + LandingFootprint.OuterHeight + 1);
+                if (!LandingFootprint.TryFindPad(lease, anchor, outer, out var pad, out blocked) ||
+                    !LandingFootprint.HasFineCoverage(planet.Descriptor, selection, pad) ||
+                    LandingFootprint.SweepCorridor(lease, anchor, pad, outer).Status != VolumeQueryStatus.Clear)
+                    continue;
+                Console.WriteLine(FormattableString.Invariant(
+                    $"V3 seed {seed}: start after {probes} probes at {spawn.Position.X:F3},{spawn.Position.Y:F3},{spawn.Position.Z:F3}; pad {Length(Subtract(pad, spawn.Position)):F2} m away; {recovered} walking steps needed the exact sweep."));
+                return;
+            }
+            throw new InvalidOperationException($"Seed {seed}: no landing pad beside the start ({blocked}).");
+        });
+        return recovered;
+    }
+
+    private static int VerifyWalk(VolumeStreamingCoordinator terrain, ulong seed, PlanetWalkState start)
+    {
+        var recovered = 0;
+        Check(Length(Subtract(Walk(0, 0).Position, start.Position)) < 0.1, $"Seed {seed}: a standing player drifted from the start.");
+        Check(Length(Subtract(Walk(1, 0).Position, start.Position)) >= WalkedMetres, $"Seed {seed}: the route to the cave is blocked at the start.");
+        const double diagonal = 0.70710678118654752;
+        foreach (var (forward, right) in new[] { (-1, 0), (0, 1), (0, -1), (diagonal, diagonal), (diagonal, -diagonal), (-diagonal, diagonal), (-diagonal, -diagonal) })
+            Walk(forward, right);
+        return recovered;
+
+        // Two seconds in one direction. A step may be blocked by terrain, but it must always get an answer.
+        PlanetWalkState Walk(double forward, double right)
+        {
+            var state = start;
+            for (var tick = 0; tick < 120; tick++)
+            {
+                if (terrain.TryPlanMovement(state, forward, right, out var ordinary, CaveTerrain.Queries) is null &&
+                    ordinary == VolumeQueryStatus.BudgetExceeded)
+                    recovered++;
+                var draft = CaveTerrain.TryPlanMovement(terrain, state, forward, right, out var status)
+                    ?? throw new InvalidOperationException($"Seed {seed}: walking {forward:F2},{right:F2} held at tick {tick} ({status}).");
+                state = draft.Result.State;
+            }
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing walk collision");
+            Check(lease.Sweep(CaveTerrain.Body(state.Position), default, CaveTerrain.Queries).Status == VolumeQueryStatus.Clear,
+                $"Seed {seed}: walking {forward:F2},{right:F2} ended inside terrain.");
+            return state;
+        }
+    }
+
+    /// <summary>Loads one terrain window through the engine's admission, publication and frame gate.</summary>
+    private static async Task PublishAsync(CavePlanet planet, VolumeStreamingSelection selection, Action<VolumeStreamingCoordinator> verify)
+    {
+        var quota = new ResourceQuota(1, 16,
+            new JobQuota(8, 4, 16, 16, 4, 8, 16, 65536, 65536, 65536),
+            new DiagnosticQuota(1, 16384, 12, 32768, 4, 4, 64, 1024));
+        var budget = new ProcessResourceBudget(new ProcessResourceLimits(1, quota));
+        using var reservation = budget.TryReserveRuntime(quota) ?? throw new InvalidOperationException("Runtime quota");
+        var timeout = TimeSpan.FromSeconds(5);
+        var runtime = RuntimeSafetyAuthority.Create(TimeProvider.System, new(timeout, timeout, timeout), reservation);
+        Check(runtime.TryAllocateWorldId(out var id), "World allocation");
+        var world = runtime.OpenWorld(id, quota with
+        {
+            OutstandingOperations = 8,
+            Diagnostics = quota.Diagnostics with { EmergencyRecords = 9, EmergencyBytes = 28672 },
+        }, new ReferencePlanetTests.Supervisor(), new ReferencePlanetTests.Root(id), new ReferencePlanetTests.NoJobs());
+        var charge = new VolumeResources(VolumeStreamingCoordinator.RequiredCpuBytes(selection, MeshBytes),
+            100, 20, 100, 1, 1, 1, selection.Requests.Length, 1);
+        var baseline = charge.Retained + charge.Retained;
+        baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16 };
+        var terrain = new VolumeStreamingCoordinator(world, planet.Descriptor,
+            new(baseline + charge + charge + charge + charge, baseline, charge, charge, charge, charge, 16, 16, 1024));
+        try
+        {
+            Check(terrain.ConfirmMask(terrain.View), "Initial mask");
+            Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, 1, MeshBytes, charge, planet.Field,
+                out var work) == VolumeAdmission.Accepted, "Generation admission");
+            using var staged = work ?? throw new InvalidOperationException("Missing staged work");
+            Check(staged.Execute(), "V3 window meshing");
+            await BeginTickAsync(1);
+            var commit = await ReferencePlanetTests.SealAsync(world, BarrierKind.CommitResults);
+            var published = world.Publication.Finalization.TryFinalize(terrain.TryPreparePublication(staged.Generation, commit, [])
+                ?? throw new InvalidOperationException("Missing collision publication"));
+            Check(published.Status == BarrierStatus.Committed && published.Stamp is not null, "Collision commit");
+            Check(world.Publication.Observer.TryPublish(new ObserverPublicationDraft(published.Stamp!.Value,
+                world.State.Read().PendingFaultGeneration, new Observer(id))) == ObserverPublication.Published, "Observer");
+            using (var frame = terrain.TryRegisterFrame(staged.Generation, terrain.View, 1)
+                ?? throw new InvalidOperationException("Frame registration"))
+                Check(terrain.AcknowledgeFrame(frame), "Frame acknowledgment");
+            await BeginTickAsync(2);
+            Check(terrain.BeginTick(world.Publication.Committed.Read().Stamp), "Movement did not open");
+            verify(terrain);
+        }
+        finally
+        {
+            terrain.Stop();
+            runtime.StopControl.RequestStop(HostStopReason.ExternalCancellation);
+            runtime.SettleStop();
+        }
+
+        async Task BeginTickAsync(ulong tick)
+        {
+            var begin = await ReferencePlanetTests.SealAsync(world, BarrierKind.BeginTick, tick);
+            var empty = world.Publication.Preparation.TryPrepare(new BarrierPublicationDraft(begin,
+                world.Publication.Committed.Read().Root, world.State.Read().PendingFaultGeneration, [])).Publication
+                ?? throw new InvalidOperationException("BeginTick preparation");
+            Check(world.Publication.Finalization.TryFinalize(empty).Status == BarrierStatus.Unchanged, "BeginTick");
+        }
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+
+    private sealed record Observer(WorldId World) : IWorldObserverState;
+}

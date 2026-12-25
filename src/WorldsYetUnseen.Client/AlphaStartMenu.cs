@@ -6,7 +6,7 @@ using static WorldsYetUnseen.Client.PrototypeMenu;
 namespace WorldsYetUnseen.Client;
 
 internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<PrototypeSave>> loadMission, AlphaSettingsStore store,
-    AlphaOverlay overlay, AlphaPerformance performance)
+    AlphaOverlay overlay, AlphaPerformance performance, Func<int, DateTimeOffset?> missionSavedAt)
 {
     private static readonly string[] Guidance =
     [
@@ -33,12 +33,13 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
             AlphaWindowSize.TryApply(Settings.Size);
         }
 
+        var continueLabel = "Continue" + (missionSavedAt(0) is { } saved ? $" · {SaveTime.Format(saved)}" : "");
         var selected = 0;
         var visible = true;
         while (IsOpen)
         {
             overlay.Menu = visible
-                ? $"WYU | {Option(0, "Start test mission", MissionSave is null || CanStart())} | {Option(1, "Continue", MissionSave is null || MissionSave.Checkpoint is not null)} | " +
+                ? $"WYU | {Option(0, "Start test mission", MissionSave is null || CanStart())} | {Option(1, continueLabel, MissionSave is null || MissionSave.Checkpoint is not null)} | " +
                   $"{Option(2, "Settings")} | {Option(3, "Controls")} | {Option(4, "New World")} | {Option(5, "Free Test World")} | {Option(6, "Exit")} | {_notice ?? SlotStatus()} | Arrows / Enter"
                 : null;
             var input = await ReadAsync(cancellationToken).ConfigureAwait(false);
@@ -119,9 +120,11 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
     {
         var selected = 0;
         var options = new[] { "Planet worlds", "Open isolated rescue mission", "Rescue setup: three stone", "Rescue setup: built beacon", "Rescue setup: ready for flight" };
+        // Entry zero opens the planet worlds, which list their own save times.
+        var saves = options.Select((_, setup) => setup == 0 ? null : missionSavedAt(setup)).ToArray();
         while (IsOpen)
         {
-            overlay.Menu = $"Free Test World\n> {options[selected]}\nUp / Down / Enter | Esc to return";
+            overlay.Menu = $"Free Test World\n> {options[selected]}{(saves[selected] is { } saved ? $"\nSaved {SaveTime.Format(saved)}" : "")}\nUp / Down / Enter | Esc to return";
             var input = await ReadAsync(token).ConfigureAwait(false);
             if (Pressed(input, InputControl.Escape))
                 break;

@@ -27,7 +27,14 @@ internal static class Program
             (nameof(ModularCraftTests.CompletionStagesMotionAndDebitTogether), ModularCraftTests.CompletionStagesMotionAndDebitTogether),
             (nameof(ModularCraftTests.InvalidAndInsufficientReserveStayBounded), ModularCraftTests.InvalidAndInsufficientReserveStayBounded),
         ];
-        (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock)];
+        (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock),
+            (nameof(ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions), ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions),
+            (nameof(ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe), ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe)];
+        (string Name, Action Run)[] connected =
+        [
+            (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),
+            (nameof(ConnectedPlanetTests.PublishedSpawnWalkAndLanding), ConnectedPlanetTests.PublishedSpawnWalkAndLanding),
+        ];
         var previewOnly = args.Contains("--twilight-preview-only", StringComparer.Ordinal);
         (string Name, Action Run)[] twilight =
         [
@@ -53,6 +60,7 @@ internal static class Program
             (nameof(GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion), GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion),
         ];
         (string Name, Action Run)[] tests = args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
+            args.Contains("--connected-only", StringComparer.Ordinal) ? connected :
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
@@ -78,6 +86,7 @@ internal static class Program
             (nameof(ReferencePlanetTests.SeedAudit), ReferencePlanetTests.SeedAudit),
             (nameof(ReferencePlanetTests.ChartContinuity), ReferencePlanetTests.ChartContinuity),
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),
+            .. connected,
             .. inventory,
             .. construction,
             .. craft,

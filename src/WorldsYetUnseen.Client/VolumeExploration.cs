@@ -504,11 +504,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
                 draft = cave is not null
                     ? PlanCaveMovement(terrain, state, speed * x / divisor, speed * z / divisor, out status, obstacles)
-                    : obstacles is null
-                        ? terrain.TryPlanMovement(state, speed * x / divisor, speed * z / divisor,
-                            volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, out status)
-                        : terrain.TryPlanMovementWithStaticObstacles(state, speed * x / divisor, speed * z / divisor,
-                            obstacles.Query, volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, out status);
+                    : ReferenceWalking.TryPlanMovement(terrain, state, speed * x / divisor, speed * z / divisor, out status,
+                        volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, obstacles is null ? null : obstacles.Query);
             }
 
             ReportWalkingBudget(status, terrain, state, begin, forward, right, angle, speed, x, z, divisor);
@@ -938,13 +935,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         return count;
     }
 
-    private static int StrideAt(VolumeStreamingSelection selection, LatticeBrick brick)
-    {
-        foreach (var request in selection.Requests)
-            if (request.Brick == brick)
-                return request.Stride;
-        return 0;
-    }
+    private static int StrideAt(VolumeStreamingSelection selection, LatticeBrick brick) =>
+        LandingFootprint.StrideAt(selection, brick);
 
     private async Task VerifyWindowHoldAsync(D3D12Renderer renderer, CancellationToken token)
     {

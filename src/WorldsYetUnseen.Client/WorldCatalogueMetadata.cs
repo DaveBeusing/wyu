@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed record WorldCatalogueMetadata(Guid Slot, ulong? Seed, VolumeWorldSlot.WorldProfile? Profile,
     VolumeSlotStatus? CheckpointStatus, ulong? Generation, ulong? Tick, ulong? TerrainRevision,
-    Guid? OperationNonce, string Notice, DateTimeOffset CheckedAt);
+    Guid? OperationNonce, string Notice, DateTimeOffset CheckedAt, DateTimeOffset? SavedAt = null);
 
 internal sealed partial class VolumeWorldSlot
 {
@@ -21,7 +21,8 @@ internal sealed partial class VolumeWorldSlot
         using var described = inspection.Slot;
         if (described?.Checkpoint is { } checkpoint)
             return new(id, checkpoint.Planet.Seed, inspection.Profile, inspection.Status, checkpoint.Generation,
-                checkpoint.Tick, checkpoint.TerrainRevision, checkpoint.Operation.Nonce, inspection.Notice, DateTimeOffset.UtcNow);
+                checkpoint.Tick, checkpoint.TerrainRevision, checkpoint.Operation.Nonce, inspection.Notice, DateTimeOffset.UtcNow,
+                SaveTime.OfVolume(root, id, checkpoint.Generation));
         return new(id, inspection.Seed, inspection.Profile, inspection.Status, null, null, null, null,
             inspection.Notice, DateTimeOffset.UtcNow);
     }

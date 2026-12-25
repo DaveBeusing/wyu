@@ -28,6 +28,9 @@ internal static class Program
             (nameof(SaveRestartAndCompatibleCleanup), SaveRestartAndCompatibleCleanup),
             (nameof(SavePreservesActualRejectedOriginal), SavePreservesActualRejectedOriginal),
             (nameof(FailedReplacementPreservesOriginal), FailedReplacementPreservesOriginal),
+            (nameof(SaveTimeTests.MissionUsesNewestCommittedSave), SaveTimeTests.MissionUsesNewestCommittedSave),
+            (nameof(SaveTimeTests.VolumeUsesMemberOfGeneration), SaveTimeTests.VolumeUsesMemberOfGeneration),
+            (nameof(SaveTimeTests.FormatIsLocalAndCultureIndependent), SaveTimeTests.FormatIsLocalAndCultureIndependent),
         ];
         int failed = 0;
         foreach (var (name, run) in tests)

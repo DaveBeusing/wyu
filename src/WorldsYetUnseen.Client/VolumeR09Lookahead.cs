@@ -53,7 +53,7 @@ internal sealed partial class VolumeExploration
             // Use the ordinary support halo for the private forecast so the larger flight halo
             // does not delay brick availability. The publishing plan checks every mesh's actual LOD.
             Movement = Start(VolumeWorkClass.Recovery,
-                owner.SelectTerrain(FlightCoverageCenter(position), heading));
+                owner.SelectTerrain(LandingFootprint.CoverageCenter(position), heading));
             FirstEdit = Start(VolumeWorkClass.Speculative, owner.SelectTerrain(position, heading));
 
             R09EarlyPrebuild Start(VolumeWorkClass envelope, VolumeStreamingSelection selection)

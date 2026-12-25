@@ -176,9 +176,10 @@ internal static partial class GameHost
                     new PrototypeCaption().Update("WYU | Checking save slot");
                     var normalSave = saveDirectory;
                     string TestSave(int setup) => Path.Combine(FreeTestWorldRoot(), $"RescueMission-{setup}");
+                    string SaveFor(int setup) => setup == 0 ? normalSave : TestSave(setup);
                     async Task<PrototypeSave> LoadMission(int setup)
                     {
-                        var opened = await PrototypeSave.OpenAsync(setup == 0 ? normalSave : TestSave(setup),
+                        var opened = await PrototypeSave.OpenAsync(SaveFor(setup),
                             runtime.RuntimeOwnership, cancellationToken, beforeLoad: alphaDiagnostics?.BeforeSaveLoad)
                             .ConfigureAwait(false);
                         if (setup >= 2 && opened.InitialLoad.Status == SaveSlotStatus.Empty)
@@ -196,7 +197,7 @@ internal static partial class GameHost
                     new PrototypeCaption().Update("Worlds Yet Unseen");
                     alphaDiagnostics?.Enter("StartMenu");
                     var startMenu = new AlphaStartMenu(window, LoadMission, new AlphaSettingsStore(settingsDirectory!),
-                        overlay!, performance!);
+                        overlay!, performance!, setup => SaveTime.OfMission(SaveFor(setup)));
                     startGame = await startMenu.ChooseAsync(cancellationToken).ConfigureAwait(false);
                     prototypeSave = startMenu.MissionSave;
                     if (startMenu.TestMissionSetup != 0)
