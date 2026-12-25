@@ -236,12 +236,26 @@ jobs:
         # Two short runs per scenario prove the harness and exact playback. They never evaluate the gate.
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: |
-          ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate') -Pairs 1 -Ticks 64 -Adapter warp
-          ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate-wake') -Scenario wake -Pairs 1 -Ticks 64 -Adapter warp
-          ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate-coverage') -Scenario coverage -Pairs 1 -Ticks 64 -Adapter warp
-          ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate-reference') -Terrain reference -Pairs 1 -Ticks 64 -Adapter warp
-          ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate-rebase') -Scenario rebase -Pairs 1 -Ticks 64 -Adapter warp
-          ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp18-frame-gate-protected') -Scenario protected -Terrain reference -Pairs 1 -Ticks 64 -Adapter warp
+          # Each scenario has its own process, settings and output. Two at a time fit the runner, longest first.
+          $scenarios = [ordered]@{
+            protected = @('-Scenario', 'protected', '-Terrain', 'reference')
+            coverage = @('-Scenario', 'coverage')
+            wake = @('-Scenario', 'wake')
+            rebase = @('-Scenario', 'rebase')
+            active = @()
+            reference = @('-Terrain', 'reference')
+          }
+          $results = @($scenarios.GetEnumerator() | ForEach-Object -ThrottleLimit 2 -Parallel {
+            $output = Join-Path $env:RUNNER_TEMP "wp18-frame-gate-$($_.Key)"
+            $options = $_.Value
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            $lines = & pwsh -NoProfile -NonInteractive -File ./scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory $output @options -Pairs 1 -Ticks 64 -Adapter warp 2>&1
+            $exit = $LASTEXITCODE
+            Write-Host "::group::$($_.Key): exit $exit after $([int]$watch.Elapsed.TotalSeconds) s`n$($lines | Out-String)`n::endgroup::"
+            [pscustomobject]@{ Scenario = $_.Key; Exit = $exit }
+          })
+          $failed = @($results | Where-Object { $_.Exit -ne 0 })
+          if ($results.Count -ne $scenarios.Count -or $failed.Count -ne 0) { throw "Frame-gate scenarios failed: $($failed.Scenario -join ', ')" }
 
       - name: Verify typed player action feedback without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
