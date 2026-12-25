@@ -27,7 +27,9 @@ internal static class Program
             (nameof(ModularCraftTests.CompletionStagesMotionAndDebitTogether), ModularCraftTests.CompletionStagesMotionAndDebitTogether),
             (nameof(ModularCraftTests.InvalidAndInsufficientReserveStayBounded), ModularCraftTests.InvalidAndInsufficientReserveStayBounded),
         ];
-        (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock)];
+        (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock),
+            (nameof(ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions), ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions),
+            (nameof(ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe), ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe)];
         (string Name, Action Run)[] connected =
         [
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),
