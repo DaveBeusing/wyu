@@ -33,7 +33,9 @@ test mode does not certify Aurora or make unsupported flight optical profiles av
 For the explicit walking experiment, add `--preview-certified-walking` to a
 `--volume-aurora` launch. It selects the engine's bounded horizontal-block policy
 only for ordinary Aurora walking, including constructed static obstacles. Without
-this option, walking retains the existing policy. Other Aurora options never
+this option, walking keeps the existing policy. When that policy runs out of its
+query budget, the same step is decided once by `ExactSlide` within the same limits,
+so the player no longer stops with "budget exceeded" beside a slope or step. Other Aurora options never
 select it. Cave walking, climbing, landing and validation retain their existing
 paths. The option is startup-only and is not stored in a save.
 
@@ -42,8 +44,8 @@ paths. The option is startup-only and is not stored in a save.
 collide-and-slide passes, within the unchanged 2M/64 query limits. A blocked step
 slides along the contact instead of stopping. It cannot be combined with
 `--preview-certified-walking`. The isolated `--walking-preview <root>` launcher
-now uses this policy. Both are unqualified opt-in previews; the ordinary default
-policy is unchanged.
+now uses this policy. Both are unqualified opt-in previews of using a policy for
+every step; the ordinary default changes only the steps that got no answer.
 
 This preview pins engine `a2d9428f23e9f5272cb5c226b946d785e051ade7` / package
 `0.1.0-dev.49524031146.1` from the validated original regular master producer
