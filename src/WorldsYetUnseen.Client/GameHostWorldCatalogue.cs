@@ -264,12 +264,14 @@ internal static partial class GameHost
             return "Reading selected world information…";
         var seed = metadata.Seed is { } value ? value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "unavailable";
         var profile = metadata.Profile is { } known && Enum.IsDefined(known) ? VolumeWorldSlot.ProfileName(known) : "unavailable";
-        var checkpoint = (metadata.CheckpointStatus is VolumeSlotStatus.Verified or VolumeSlotStatus.Mismatch or VolumeSlotStatus.ReadOnlyRecovery) &&
-            metadata.Generation is { } generation && generation > 0 && metadata.Tick is > 0 && metadata.TerrainRevision is > 0 &&
-            metadata.OperationNonce is { } operation && operation != Guid.Empty
-            ? $"Checkpoint generation {generation}\nCheckpoint ID {CatalogueIdentity(operation)}"
+        var confirmed = (metadata.CheckpointStatus is VolumeSlotStatus.Verified or VolumeSlotStatus.Mismatch or VolumeSlotStatus.ReadOnlyRecovery) &&
+            metadata.Generation is > 0 && metadata.Tick is > 0 && metadata.TerrainRevision is > 0 &&
+            metadata.OperationNonce is { } operation && operation != Guid.Empty;
+        var saved = confirmed && metadata.SavedAt is { } time ? SaveTime.Format(time) : "unavailable";
+        var checkpoint = confirmed
+            ? $"Checkpoint generation {metadata.Generation}\nCheckpoint ID {CatalogueIdentity(metadata.OperationNonce!.Value)}"
             : "Checkpoint identity: unavailable";
-        return $"Seed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
+        return $"Saved {saved}\nSeed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
     }
 
     internal static string? CatalogueSlotHint(WorldCatalogueChoice choice, WorldCataloguePage page) =>

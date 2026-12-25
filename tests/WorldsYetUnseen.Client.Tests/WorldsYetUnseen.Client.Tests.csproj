@@ -7,5 +7,6 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/VolumeExplorationAudioConsole.cs" Link="VolumeExplorationAudioConsole.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/AlphaSettings.cs" Link="AlphaSettings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/ExplorationCancellation.cs" Link="ExplorationCancellation.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/SaveTime.cs" Link="SaveTime.cs" />
   </ItemGroup>
 </Project>

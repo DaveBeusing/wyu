@@ -7,7 +7,8 @@ or select **Continue** to open a committed world. The planet slots live in
 
 ## Choosing a world
 
-Existing entries show their seed, world profile, stable world identity and the
+Existing entries show the local date and time of their last save, their seed,
+world profile, stable world identity and the
 last validated checkpoint identity. Recovery checkpoints are explicitly marked
 read-only. Missing, incompatible or unreadable information stays unavailable;
 browsing does not repair saves or create a writer. Opening performs a fresh
@@ -27,6 +28,12 @@ this does not add rename, delete or import actions or change session exits.
 Checkpoint information is inspected only for the selected entry, with at most
 one outstanding read and no queued work for every row. Stale completions never
 replace another world's metadata or notice.
+
+The save time is the last write time of the committed checkpoint file. The save
+format does not store it, so existing worlds show it too. Copying a save with a
+tool that resets file times changes the shown time. The alpha menu shows the
+latest mission or flight save next to **Continue**, and the Free Test World menu
+shows it for each rescue mission.
 
 ## Editing and saving
 
