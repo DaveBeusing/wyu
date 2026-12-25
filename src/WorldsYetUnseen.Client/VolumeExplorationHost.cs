@@ -58,6 +58,8 @@ internal static partial class GameHost
             TerrainEditFeedbackMode.Keyboard => "Worlds Yet Unseen — Terrain feedback proof",
             TerrainEditFeedbackMode.OutcomesKeyboardE => "Worlds Yet Unseen — Terrain outcomes E",
             TerrainEditFeedbackMode.OutcomesKeyboardQ => "Worlds Yet Unseen — Terrain outcomes Q",
+            // The scripted shutdown finds its window by this title.
+            _ when measuredEffects => DesktopSmoke.WindowTitle,
             _ when treeMaterialPreview => TreeCutoutMaterials.Enabled
                 ? "Worlds Yet Unseen Tree Cutout Preview (Unqualified)"
                 : "Worlds Yet Unseen Tree Material Preview (Unqualified)",
