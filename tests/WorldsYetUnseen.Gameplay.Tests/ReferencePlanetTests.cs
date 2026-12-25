@@ -69,8 +69,10 @@ internal static class ReferencePlanetTests
 
     public static void PublishedSpawnAndLanding()
     {
+        var recovered = 0;
         foreach (var (seed, _, _) in Fixtures)
-            VerifySpawnAsync(seed).GetAwaiter().GetResult();
+            recovered += VerifySpawnAsync(seed).GetAwaiter().GetResult();
+        Check(recovered > 0, "No walking step needed the exact sweep, so its fallback was not tested");
     }
 
     private static string SampleHash(PlanetDensityField field, LatticeCoordinate center, int stride, bool parallel)
@@ -96,7 +98,7 @@ internal static class ReferencePlanetTests
         }
     }
 
-    private static async Task VerifySpawnAsync(ulong seed)
+    private static async Task<int> VerifySpawnAsync(ulong seed)
     {
         var planet = new ReferencePlanet(WorldId, seed);
         var candidate = planet.FindSpawnCandidates().First();
@@ -132,15 +134,12 @@ internal static class ReferencePlanetTests
             using var staged = work ?? throw new InvalidOperationException("Missing staged work");
             Check(staged.Execute(), "Reference region meshing");
             Check(!planet.TryConfirmSpawn(terrain, candidate, out _), "Unpublished geometry accepted for spawn");
-            var begin = await SealAsync(world, BarrierKind.BeginTick);
-            var empty = world.Publication.Preparation.TryPrepare(new BarrierPublicationDraft(begin,
-                world.Publication.Committed.Read().Root, world.State.Read().PendingFaultGeneration, [])).Publication
-                ?? throw new InvalidOperationException("BeginTick preparation");
-            Check(world.Publication.Finalization.TryFinalize(empty).Status == BarrierStatus.Unchanged, "BeginTick");
+            await BeginTickAsync(1);
             var commit = await SealAsync(world, BarrierKind.CommitResults);
             var prepared = terrain.TryPreparePublication(staged.Generation, commit, [])
                 ?? throw new InvalidOperationException("Missing collision publication");
-            Check(world.Publication.Finalization.TryFinalize(prepared).Status == BarrierStatus.Committed, "Collision commit");
+            var published = world.Publication.Finalization.TryFinalize(prepared);
+            Check(published.Status == BarrierStatus.Committed && published.Stamp is not null, "Collision commit");
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing collision coverage");
             var spawn = default(ReferenceSpawn);
             var confirmed = false;
@@ -161,6 +160,15 @@ internal static class ReferencePlanetTests
             Check(lease.Sweep(body with { A = body.A with { X = body.A.X + 2 },
                 B = body.B with { X = body.B.X + 2 } }, new(-2, 0, 0)).Status == VolumeQueryStatus.Clear, "Return clearance");
             Console.WriteLine(FormattableString.Invariant($"Seed {seed}: collision-confirmed foot {foot.X},{foot.Y:R},{foot.Z}"));
+
+            Check(world.Publication.Observer.TryPublish(new ObserverPublicationDraft(published.Stamp!.Value,
+                world.State.Read().PendingFaultGeneration, new Observer(id))) == ObserverPublication.Published, "Observer");
+            using (var frame = terrain.TryRegisterFrame(staged.Generation, terrain.View, 1)
+                ?? throw new InvalidOperationException("Frame registration"))
+                Check(terrain.AcknowledgeFrame(frame), "Frame acknowledgment");
+            await BeginTickAsync(2);
+            Check(terrain.BeginTick(world.Publication.Committed.Read().Stamp), "Movement did not open");
+            return VerifyWalk(terrain, lease, seed, new PlanetWalkState(foot, East, default));
         }
         finally
         {
@@ -168,12 +176,54 @@ internal static class ReferencePlanetTests
             runtime.StopControl.RequestStop(HostStopReason.ExternalCancellation);
             runtime.SettleStop();
         }
+
+        async Task BeginTickAsync(ulong tick)
+        {
+            var begin = await SealAsync(world, BarrierKind.BeginTick, tick);
+            var empty = world.Publication.Preparation.TryPrepare(new BarrierPublicationDraft(begin,
+                world.Publication.Committed.Read().Root, world.State.Read().PendingFaultGeneration, [])).Publication
+                ?? throw new InvalidOperationException("BeginTick preparation");
+            Check(world.Publication.Finalization.TryFinalize(empty).Status == BarrierStatus.Unchanged, "BeginTick");
+        }
     }
 
-    private static async Task<CandidateSet> SealAsync(WorldSafetyPorts world, BarrierKind kind)
+    /// <summary>Walks three seconds in 16 directions. Terrain may block a step, but every step must get an answer.</summary>
+    private static int VerifyWalk(VolumeStreamingCoordinator terrain, VolumeStreamingLease lease, ulong seed, PlanetWalkState start)
+    {
+        var recovered = 0;
+        for (var direction = 0; direction < 16; direction++)
+        {
+            var (right, forward) = Math.SinCos(direction * Math.Tau / 16);
+            var state = start;
+            for (var tick = 0; tick < 180; tick++)
+            {
+                if (terrain.TryPlanMovement(state, forward, right, VolumeWalkingPolicy.None, out var ordinary) is null &&
+                    ordinary == VolumeQueryStatus.BudgetExceeded)
+                    recovered++;
+                var draft = ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out var status)
+                    ?? throw new InvalidOperationException($"Seed {seed}: walking direction {direction} held at tick {tick} ({status}).");
+                state = draft.Result.State;
+            }
+            var foot = state.Position;
+            var length = Math.Sqrt(foot.X * foot.X + foot.Y * foot.Y + foot.Z * foot.Z);
+            var body = new VolumeCapsule(At(PlanetSurfaceWalker.BodyRadius),
+                At(PlanetSurfaceWalker.BodyHeight - PlanetSurfaceWalker.BodyRadius), PlanetSurfaceWalker.BodyRadius);
+            Check(lease.Sweep(body, default).Status == VolumeQueryStatus.Clear, $"Seed {seed}: walking direction {direction} ended inside terrain");
+
+            PlanetVector At(double height)
+            {
+                var scale = 1 + height / length;
+                return new(foot.X * scale, foot.Y * scale, foot.Z * scale);
+            }
+        }
+        Console.WriteLine($"Seed {seed}: 2880 walking steps answered, {recovered} by the exact sweep.");
+        return recovered;
+    }
+
+    internal static async Task<CandidateSet> SealAsync(WorldSafetyPorts world, BarrierKind kind, ulong tick = 1)
     {
         var publication = world.Publication;
-        var request = new BarrierRequest(publication.Committed.Read().Stamp, 1, kind);
+        var request = new BarrierRequest(publication.Committed.Read().Stamp, tick, kind);
         Check(await publication.Borrow.CloseAndDrainAsync(request, world.CreateBorrowedDrainDeadline()) ==
             BorrowDrainStatus.Drained, "Borrow drain");
         return publication.Candidates.SealCandidates(request).Candidates ??
@@ -187,6 +237,8 @@ internal static class ReferencePlanetTests
     }
 
     private sealed record Root(WorldId World) : IWorldStateRoot;
+
+    private sealed record Observer(WorldId World) : IWorldObserverState;
 
     private sealed class Supervisor : IBarrierSupervisorPolicy
     {
