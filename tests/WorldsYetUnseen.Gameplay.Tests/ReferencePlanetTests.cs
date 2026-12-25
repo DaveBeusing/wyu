@@ -187,6 +187,16 @@ internal static class ReferencePlanetTests
         }
     }
 
+    internal static async Task<CandidateSet> SealAsync(WorldSafetyPorts world, BarrierKind kind, ulong tick = 1)
+    {
+        var publication = world.Publication;
+        var request = new BarrierRequest(publication.Committed.Read().Stamp, tick, kind);
+        Check(await publication.Borrow.CloseAndDrainAsync(request, world.CreateBorrowedDrainDeadline()) ==
+            BorrowDrainStatus.Drained, "Borrow drain");
+        return publication.Candidates.SealCandidates(request).Candidates ??
+            throw new InvalidOperationException("No sealed candidates");
+    }
+
     /// <summary>Walks three seconds in 16 directions. Terrain may block a step, but every step must get an answer.</summary>
     private static int VerifyWalk(VolumeStreamingCoordinator terrain, VolumeStreamingLease lease, ulong seed, PlanetWalkState start)
     {
@@ -218,16 +228,6 @@ internal static class ReferencePlanetTests
         }
         Console.WriteLine($"Seed {seed}: 2880 walking steps answered, {recovered} by the exact sweep.");
         return recovered;
-    }
-
-    internal static async Task<CandidateSet> SealAsync(WorldSafetyPorts world, BarrierKind kind, ulong tick = 1)
-    {
-        var publication = world.Publication;
-        var request = new BarrierRequest(publication.Committed.Read().Stamp, tick, kind);
-        Check(await publication.Borrow.CloseAndDrainAsync(request, world.CreateBorrowedDrainDeadline()) ==
-            BorrowDrainStatus.Drained, "Borrow drain");
-        return publication.Candidates.SealCandidates(request).Candidates ??
-            throw new InvalidOperationException("No sealed candidates");
     }
 
     private static void Check(bool condition, string message)
