@@ -238,8 +238,6 @@ internal static class ReferencePlanetTests
 
     private sealed record Root(WorldId World) : IWorldStateRoot;
 
-    private sealed record Observer(WorldId World) : IWorldObserverState;
-
     private sealed class Supervisor : IBarrierSupervisorPolicy
     {
         public ValueTask<SupervisorAction> DecideAsync(BarrierReviewRequest request, IFaultEvidenceReader evidence,
@@ -255,4 +253,6 @@ internal static class ReferencePlanetTests
             in CommittedWorldView world) =>
             JobScopeOverlap.Independent;
     }
+
+    private sealed record Observer(WorldId World) : IWorldObserverState;
 }
