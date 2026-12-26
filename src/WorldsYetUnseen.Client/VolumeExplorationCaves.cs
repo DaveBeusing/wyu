@@ -138,7 +138,7 @@ internal sealed partial class VolumeExploration
         if (checkpoint.Generation != 1 || checkpoint.Player != state || checkpoint.TerrainRevision != _published.TerrainRevision ||
             CaveOre <= 0 || !HasCaveRoof(terrain, state))
             throw new InvalidOperationException("The saved cave inventory, revision or underground pose did not restore.");
-        if (Connected && IsConfirmedLaunchSurface(terrain, state.Position))
+        if (Connected && CheckLaunchSurface(terrain, state.Position) == TakeoffStatus.Ready)
             throw new InvalidOperationException("An underground V3 checkpoint was accepted for takeoff.");
         var eye = Camera(terrain.View, state.Position, state.Heading).Position;
         if (Length(eye) >= CavePlanet.Radius || !lease.TryReadDensity(Descriptor.SampleAt(eye), out var caveAir) || caveAir <= 0)

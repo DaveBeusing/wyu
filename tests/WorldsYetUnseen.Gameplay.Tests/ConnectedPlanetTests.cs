@@ -53,7 +53,10 @@ internal static class ConnectedPlanetTests
                 using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing start collision"))
                     confirmed = CaveTerrain.TryConfirm(lease, probe);
                 if (confirmed is { } start)
+                {
                     recovered = VerifyWalk(terrain, seed, start);
+                    VerifyLaunchSurface(terrain, planet.Descriptor, seed, start);
+                }
             });
             if (confirmed is not null)
                 break;
@@ -80,6 +83,30 @@ internal static class ConnectedPlanetTests
             throw new InvalidOperationException($"Seed {seed}: no landing pad beside the start ({blocked}).");
         });
         return recovered;
+    }
+
+    /// <summary>A new player can take off without walking first, but never from inside the cave or from the air.</summary>
+    private static void VerifyLaunchSurface(VolumeStreamingCoordinator terrain, PlanetDescriptor planet, ulong seed, PlanetWalkState start)
+    {
+        using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing launch collision");
+        var up = Unit(start.Position);
+        var launch = LaunchSurface.Check(lease, planet, start.Position);
+        Check(launch == TakeoffStatus.Ready, $"Seed {seed}: takeoff from the start is held ({launch}).");
+        var raised = LaunchSurface.Check(lease, planet, Add(start.Position, Scale(up, 1)));
+        Check(raised == TakeoffStatus.OffGround, $"Seed {seed}: takeoff one metre above the ground answered {raised}.");
+        var buried = LaunchSurface.Check(lease, planet, Add(start.Position, Scale(up, -3)));
+        Check(buried == TakeoffStatus.UnderRoof, $"Seed {seed}: takeoff three metres below the surface answered {buried}.");
+    }
+
+    internal static void TakeoffHoldsTellThePlayerWhatToDo()
+    {
+        var holds = Enum.GetValues<TakeoffStatus>().Where(status => status != TakeoffStatus.Ready).ToArray();
+        var texts = holds.Select(LaunchSurface.Describe).ToArray();
+        Check(texts.Distinct(StringComparer.Ordinal).Count() == holds.Length, "Two takeoff holds share one text.");
+        foreach (var text in texts)
+            Check(text.StartsWith("Takeoff blocked. ", StringComparison.Ordinal) && text.Length <= 110, $"Unexpected takeoff text: {text}");
+        Check(!LaunchSurface.Describe(TakeoffStatus.TerrainClosed).Contains("F6", StringComparison.Ordinal),
+            "A stopped terrain session offers another takeoff attempt.");
     }
 
     private static int VerifyWalk(VolumeStreamingCoordinator terrain, ulong seed, PlanetWalkState start)

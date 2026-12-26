@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Groundwork.Voxels;
 using static WorldsYetUnseen.Client.FlightVector;
 
@@ -137,4 +138,73 @@ internal static class LandingFootprint
                 return request.Stride;
         return 0;
     }
+}
+
+/// <summary>Why a takeoff request cannot start. Every value other than Ready has one player instruction.</summary>
+internal enum TakeoffStatus
+{
+    Ready,
+    TerrainPending,
+    TerrainClosed,
+    UnderRoof,
+    OffGround,
+    NoClearance,
+    NoLevelGround,
+    ConstructionInTheWay,
+    CorridorObstructed,
+    TerrainRaisedTooHigh,
+}
+
+/// <summary>The player's own position before a takeoff. The craft's pad is checked separately by <see cref="LandingFootprint"/>.</summary>
+internal static class LaunchSurface
+{
+    private const double FootTolerance = 0.25;
+
+    /// <summary>Requires that the first contact from exterior air is the ground at the player's feet, facing outward.
+    /// Its slope is not limited: the craft starts from its own level pad and never stands here.</summary>
+    internal static TakeoffStatus Check(VolumeStreamingLease lease, PlanetDescriptor planet, PlanetVector foot)
+    {
+        var up = Unit(foot);
+        var exterior = Math.Max(planet.RadiusMeters + CavePlanet.MaximumConnectedRelief, Length(foot));
+        // Terrain without an edit lineage has no edited samples.
+        var overlay = new byte[lease.EditLineage is null ? 0 : lease.EditOverlayBytes];
+        if (lease.EditLineage is not null && (!lease.TryWriteEditOverlay(overlay, out var written) || written != overlay.Length))
+            return TakeoffStatus.TerrainPending;
+        for (var offset = 8; offset < overlay.Length; offset += 32)
+        {
+            var row = overlay.AsSpan(offset, 24);
+            var vertex = new PlanetVector(BinaryPrimitives.ReadInt64LittleEndian(row),
+                BinaryPrimitives.ReadInt64LittleEndian(row[8..]), BinaryPrimitives.ReadInt64LittleEndian(row[16..]));
+            exterior = Math.Max(exterior, Length(Scale(vertex, planet.CellSizeMeters)));
+        }
+        // Start beyond the edited sample envelope. Require published air and complete query coverage.
+        var outer = Scale(up, exterior + 4 * planet.CellSizeMeters);
+        if (!lease.TryReadDensity(planet.SampleAt(outer), out var density) || density <= 0)
+            return TakeoffStatus.TerrainPending;
+        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
+        var ray = lease.Raycast(outer, Add(foot, Scale(up, -FootTolerance)), hits, CaveTerrain.Queries);
+        if (ray.Status == VolumeQueryStatus.Clear)
+            return TakeoffStatus.OffGround;
+        if (ray.Status != VolumeQueryStatus.Contact || ray.Count == 0)
+            return TakeoffStatus.TerrainPending;
+        if (Length(Subtract(hits[0].Position, foot)) > FootTolerance)
+            return TakeoffStatus.UnderRoof;
+        return Dot(hits[0].Normal, up) > 0 &&
+            lease.Sweep(CaveTerrain.Body(foot), default, CaveTerrain.Queries).Status == VolumeQueryStatus.Clear
+            ? TakeoffStatus.Ready : TakeoffStatus.NoClearance;
+    }
+
+    internal static string Describe(TakeoffStatus status) => status switch
+    {
+        TakeoffStatus.TerrainPending => "Takeoff blocked. Wait for terrain to finish loading, then press F6 again.",
+        TakeoffStatus.TerrainClosed => "Takeoff blocked. Terrain has stopped. Leave this world and reopen it.",
+        TakeoffStatus.UnderRoof => "Takeoff blocked. There is ground above you. Walk into the open, then press F6 again.",
+        TakeoffStatus.OffGround => "Takeoff blocked. Stand on solid ground, then press F6 again.",
+        TakeoffStatus.NoClearance => "Takeoff blocked. Step away from the terrain beside you, then press F6 again.",
+        TakeoffStatus.NoLevelGround => "Takeoff blocked. The craft needs level ground within 5 m. Walk to flatter ground, then press F6 again.",
+        TakeoffStatus.ConstructionInTheWay => "Takeoff blocked. A built block is in the way. Move away from it, then press F6 again.",
+        TakeoffStatus.CorridorObstructed => "Takeoff blocked. Terrain is in the way of the craft. Walk into the open, then press F6 again.",
+        TakeoffStatus.TerrainRaisedTooHigh => "Takeoff blocked. Raised terrain nearby is too high for the flight. Remove the highest part first.",
+        _ => throw new ArgumentOutOfRangeException(nameof(status)),
+    };
 }

@@ -47,11 +47,12 @@ internal sealed partial class VolumeExploration
             return (player, false);
         }
 
-        if (Connected && !IsConfirmedLaunchSurface(terrain, player.Position))
+        if (Connected && CheckLaunchSurface(terrain, player.Position) is not TakeoffStatus.Ready and var held)
         {
             if (scripted)
-                throw new InvalidOperationException("V3 takeoff requires a confirmed surface position.");
-            Notice("Takeoff requires a confirmed surface position.");
+                throw new InvalidOperationException($"V3 takeoff requires a confirmed surface position ({held}).");
+            diagnostics?.Write("flight-held", $"launch surface {held}");
+            Notice(LaunchSurface.Describe(held));
             return (player, false);
         }
 
@@ -64,9 +65,10 @@ internal sealed partial class VolumeExploration
         var pad = default(PlanetVector);
         var digest = "";
         var blocked = "";
+        var padStatus = TakeoffStatus.NoLevelGround;
         foreach (var candidate in anchors)
         {
-            if (!TryFlightPad(terrain, candidate, out pad, out digest, out blocked))
+            if (!TryFlightPad(terrain, candidate, out pad, out digest, out blocked, out padStatus))
                 continue;
             anchor = candidate;
             break;
@@ -76,7 +78,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"Takeoff blocked: {blocked}.");
             diagnostics?.Write("flight-held", blocked);
-            Notice($"Takeoff blocked: {blocked}");
+            Notice(LaunchSurface.Describe(padStatus));
             return (player, false);
         }
         var flightObserverEnabled = R09ReadinessObserver.FlightEnabled(
@@ -815,37 +817,22 @@ internal sealed partial class VolumeExploration
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }
 
-    private bool IsConfirmedLaunchSurface(VolumeStreamingCoordinator terrain, PlanetVector foot)
+    private TakeoffStatus CheckLaunchSurface(VolumeStreamingCoordinator terrain, PlanetVector foot)
     {
+        if (terrain.Statistics.Stopped)
+            return TakeoffStatus.TerrainClosed;
         using var lease = terrain.TryRead();
-        if (lease is null || lease.Info != _published || lease.Info.View != terrain.View)
-            return false;
-        var up = Unit(foot);
-        var exterior = Math.Max(Descriptor.RadiusMeters + CavePlanet.MaximumConnectedRelief, Length(foot));
-        var overlay = new byte[lease.EditOverlayBytes];
-        if (!lease.TryWriteEditOverlay(overlay, out var written) || written != overlay.Length)
-            return false;
-        for (var offset = 8; offset < overlay.Length; offset += 32)
-        {
-            var row = overlay.AsSpan(offset, 24);
-            var vertex = new PlanetVector(BinaryPrimitives.ReadInt64LittleEndian(row),
-                BinaryPrimitives.ReadInt64LittleEndian(row[8..]), BinaryPrimitives.ReadInt64LittleEndian(row[16..]));
-            exterior = Math.Max(exterior, Length(Scale(vertex, Descriptor.CellSizeMeters)));
-        }
-        // Start beyond the edited sample envelope. Require published air and complete query coverage.
-        var outer = Scale(up, exterior + 4 * Descriptor.CellSizeMeters);
-        if (!lease.TryReadDensity(Descriptor.SampleAt(outer), out var density) || density <= 0)
-            return false;
-        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
-        var ray = lease.Raycast(outer, Add(foot, Scale(up, -0.25)), hits, CaveQueries);
-        return ray.Status == VolumeQueryStatus.Contact && ray.Count > 0 &&
-            Length(Subtract(hits[0].Position, foot)) <= 0.25 && Dot(hits[0].Normal, up) >= 0.87 &&
-            lease.Sweep(CaveBody(foot), default, CaveQueries).Status == VolumeQueryStatus.Clear;
+        return lease is null || lease.Info != _published || lease.Info.View != terrain.View
+            ? TakeoffStatus.TerrainPending : LaunchSurface.Check(lease, Descriptor, foot);
     }
 
     private bool TryFlightPad(VolumeStreamingCoordinator terrain, PlanetVector anchor, out PlanetVector pad,
-        out string digest, out string blocked)
+        out string digest, out string blocked) => TryFlightPad(terrain, anchor, out pad, out digest, out blocked, out _);
+
+    private bool TryFlightPad(VolumeStreamingCoordinator terrain, PlanetVector anchor, out PlanetVector pad,
+        out string digest, out string blocked, out TakeoffStatus status)
     {
+        status = terrain.Statistics.Stopped ? TakeoffStatus.TerrainClosed : TakeoffStatus.TerrainPending;
         pad = default;
         digest = "";
         blocked = "terrain is not presented";
@@ -857,6 +844,7 @@ internal sealed partial class VolumeExploration
             return false;
         digest = Convert.ToHexStringLower(SHA256.HashData(overlayBytes));
         blocked = "terrain edits exceed the flight clearance envelope";
+        status = TakeoffStatus.TerrainRaisedTooHigh;
         for (var offset = 8; offset < overlayBytes.Length; offset += 32)
         {
             var row = overlayBytes.AsSpan(offset, 24);
@@ -867,16 +855,20 @@ internal sealed partial class VolumeExploration
         }
 
         var outer = Scale(Unit(anchor), FlightBoundary + 1);
+        status = TakeoffStatus.NoLevelGround;
         if (!LandingFootprint.TryFindPad(lease, anchor, outer, out pad, out blocked))
             return false;
         blocked = "landing footprint lacks full collision detail";
+        status = TakeoffStatus.TerrainPending;
         if (!HasFineLandingCoverage(pad))
             return false;
         blocked = "a constructed block intersects the landing footprint or flight corridor";
+        status = TakeoffStatus.ConstructionInTheWay;
         if (!ConstructionGearClear(pad, outer))
             return false;
         var clear = LandingFootprint.SweepCorridor(lease, anchor, pad, outer);
         blocked = $"takeoff corridor {clear.Status}";
+        status = clear.Status == VolumeQueryStatus.Clear ? TakeoffStatus.Ready : TakeoffStatus.CorridorObstructed;
         return clear.Status == VolumeQueryStatus.Clear;
     }
 
