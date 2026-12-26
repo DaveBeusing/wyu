@@ -90,7 +90,8 @@ at 1920 × 1080 with seed 42.
   B `73B1B404154757059A04A71A49999ADCB2D1D1F3A0FC910DF699F19D83EFBD8E`,
   C `350528E6DCF6AC82B217501CE5B094457F44EF9CB9E8A16B6BFD126795E2AF51`.
 
-This is a diagnostic without limits. Nobody has accepted the images yet.
+This is a diagnostic without limits. In the owner review of 26 December 2026 the detailed sky was better than the previous one.
+The same review found missing clouds and ground fog and a blocky aurora, so the effects are not accepted.
 
 ### Hardware comparison with effects, 25 December 2026
 
