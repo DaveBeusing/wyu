@@ -31,7 +31,7 @@ when scene color is off; it is not saved.
 - Biome, fog and material colors were tuned for the darker route and look brighter. Adjust the exposure before changing content.
 - Clouds, aurora and ground fog are drawn before the tone curve. The owner accepted their look, including the night sky, on 26 December 2026. That view used WYU `f30e55d` and Groundwork `0.1.0-dev.51974093493.1` on L-KOLDBEUSING. It covers the look of the effects only.
 - Scene color uses the direct sky shaders, as the game did before. Requesting a precomputed sky, for example with `--twilight-atlas-preview`, selects the display route unless `WYU_SCENE_COLOR=1` is set.
-- R09 receipts, native orbit captures and the exact WARP pixel readback always use the display route. The sky backend and Orbit PBR measurements select it, so their results stay comparable.
+- R09 receipts, native orbit captures and the exact WARP pixel readback always use the display route. The sky backend, sunlight, weather, biome and Orbit PBR measurements select it, so their results stay comparable.
 
 ## GPU comparison
 

@@ -25,8 +25,8 @@ cheaper and removed the hard edge it could leave above the horizon. That cut kee
 
 The latter admits clouds, aurora and ground fog wherever the drawn terrain allows them, so they also appear
 in Far Horizon worlds such as seed 42 that never showed them before. It adds an optional richer night sky
-that WYU selects by default. The cuts since the preceding pin also draw these effects with the opt-in
-[scene color preview](scene-color-preview.md) (Groundwork #429) and make projected contact the engine default
+that WYU selects by default. The cuts since the preceding pin also draw these effects with
+[scene color output](scene-color-preview.md), then opt-in (Groundwork #429) and make projected contact the engine default
 for loose bodies (#426). WYU already used projected contact and now names the original contact explicitly for
 comparisons. The WP18 frame gate is NOT RUN with it.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
