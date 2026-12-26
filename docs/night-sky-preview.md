@@ -20,7 +20,7 @@ Actual interactive images, sunrise/sunset scope and limitations: [WYU validation
 
 Profile v3 selects the engine's `BrightStarsJ2000V2` sky (Groundwork #431): star clouds, dust lanes, nebulae, the Magellanic Clouds, more faint stars and a glare around bright stars. Constellations keep their real positions. The aurora preview uses the same sky.
 
-Set `WYU_NIGHT_SKY_CATALOGUE=1` before the start to see the previous sky for a comparison. The sky was tuned for `WYU_SCENE_COLOR=1`; the default color output shows it darker. On the reference laptop it adds about 0.2 ms GPU time on the surface ([measurement](scene-color-preview.md#hardware-comparison-of-sky-and-effects-26-december-2026)). The visual acceptance is open. The images above show the previous sky.
+Set `WYU_NIGHT_SKY_CATALOGUE=1` before the start to see the previous sky for a comparison. The sky was tuned for `WYU_SCENE_COLOR=1`; the default color output shows it darker. On the reference laptop it adds about 0.2 ms GPU time on the surface ([measurement](scene-color-preview.md#hardware-comparison-of-sky-and-effects-26-december-2026)). In the owner review of 26 December 2026 it was better than the previous sky. The images above show the previous sky.
 
 `scripts/Measure-SceneColor.ps1 -NightSky` measures the GPU cost: alternating pairs of the previous (off) and the detailed sky (on), at night with scene color output. The surface camera looks at the galactic band 25 degrees above the horizon. Add `-Effects` for clouds, aurora and ground fog in both arms.
 
