@@ -2,24 +2,27 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.51974093493.1`, with package-content lockfile hashes.
+at `0.1.0-dev.52009197782.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[51974093493, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51974093493/attempts/1),
-source `f204eeafa390792d1f2c919d557e3fb09513ad4e` (Groundwork #435).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51974093493.1-immutable-complete)
+[52009197782, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/52009197782/attempts/1),
+source `708714d041c0b5c329ce566767fe7de76edc6b1d` (Groundwork #436).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.52009197782.1-immutable-complete)
 retains fifteen assets with verified published digests.
-Original manifest SHA-256: `ADDCC32B50BEF3DAB22696D13C6681F9A9696670CD14BA7032730F2B1003091D`;
-archive record `0045AB7D57D2CDB9F8E6EC87FCA8EDED487A02BF98386F437403102903482E15`;
-original artifact ZIP `5D48B8D376B485699DBAB1D4413EFEDB0784FC92155FEBDA9907D3F24A4BF118`.
+Original manifest SHA-256: `8968E9327F541181A31725AB3DF69252F314FD67FA77B5504339F48B69F83B27`;
+archive record `47B25250B2F13FE7F312617D3291AAEE50EDD2DA53752A5CF5E9E609CB0676C1`;
+original artifact ZIP `00B69EF34DB10EE61F2EC78576C1B165D8871608751713C590FD70E759739D88`.
 The LICENSE digest remains unchanged.
 
-This cut draws ground fog up to the horizon and away from the pole (Groundwork #435), and the aurora from
-folded ray sheets (Groundwork #434). It keeps the cut from producer `51950012386`, source
+This cut keeps D3D12 debug messages complete in worlds without a sky and makes the ground fog shader smaller with
+identical pixels (Groundwork #436). It keeps the cut from producer `51974093493`, source
+`f204eeafa390792d1f2c919d557e3fb09513ad4e` (#435), with immutable tag
+`archive-groundwork-0.1.0-dev.51974093493.1-immutable-complete`, which draws ground fog up to the horizon and away from the pole (Groundwork #435), and the aurora from
+folded ray sheets (Groundwork #434). That cut keeps the one from producer `51950012386`, source
 `a1ddb31e6673861aadd4907ee7ebc1815d3d8325` (#433), with immutable tag
 `archive-groundwork-0.1.0-dev.51950012386.1-immutable-complete`, which made ground fog with the opt-in effects
-cheaper and removed the hard edge it could leave above the horizon. That cut keeps the preceding one from producer `51865684852`, source
+cheaper and removed the hard edge it could leave above the horizon. It keeps the preceding one from producer `51865684852`, source
 `637e1a2fb630fb794bfbd8792bb879ef4bf4aacf` (#430 and #431), with immutable tag
 `archive-groundwork-0.1.0-dev.51865684852.1-immutable-complete`.
 
