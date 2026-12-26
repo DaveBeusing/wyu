@@ -121,8 +121,13 @@ internal sealed partial class VolumeExploration
             if (!readback)
                 RequireSmokeSave(await SaveAsync(terrain, token).ConfigureAwait(false), 1);
             if (SkyMeasurements.Enabled)
+            {
+                var (yaw, pitch) = (_yaw, _pitch);
+                if (ReferenceNightSky.Enabled) AimAtGalacticPlane(player);
                 await MeasureSkyPhaseAsync(terrain, renderHost.Active,
                     Camera(terrain.View, player.Position, player.Heading), "surface", false, _environmentTick, token).ConfigureAwait(false);
+                (_yaw, _pitch) = (yaw, pitch);
+            }
             var abort = phase == "abort";
             var flight = await FlyAsync(terrain, renderHost, player, anchor, true, token, abortAtFar: abort).ConfigureAwait(false);
             if (readback)

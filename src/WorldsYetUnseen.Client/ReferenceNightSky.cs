@@ -7,10 +7,18 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Earth-reference J2000 presentation for the fictional planet, not target-system astrometry.</summary>
 internal static class ReferenceNightSky
 {
-    internal const string ProfileId = "wyu.reference-night-sky.v2";
+    internal const string ProfileId = "wyu.reference-night-sky.v3";
     internal static readonly bool Enabled;
 
-    static ReferenceNightSky() => Enabled = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY") == "1";
+    /// <summary>The detailed Milky Way and star field. The original catalogue sky stays selectable for comparisons.</summary>
+    internal static readonly RenderCelestialCatalogue Catalogue;
+
+    static ReferenceNightSky()
+    {
+        Enabled = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY") == "1";
+        Catalogue = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY_CATALOGUE") == "1"
+            ? RenderCelestialCatalogue.BrightStarsJ2000V1 : RenderCelestialCatalogue.BrightStarsJ2000V2;
+    }
 
     internal static int WriteCredits()
     {
@@ -33,6 +41,24 @@ internal static class ReferenceNightSky
             ? visible : night with { StarRadiance = 0, BackgroundRadiance = 0 };
     }
 
+    /// <summary>Direction to the galactic plane at the given elevation, on the side that is closer to the galactic
+    /// centre. A plane that stays lower yields its highest point.</summary>
+    internal static Vector3 GalacticPlaneView(Vector3 up, ulong tick, float elevation)
+    {
+        var rotation = Create(tick, 0).CelestialToPlanet;
+        var pole = Vector3.Normalize(Vector3.Transform(new(-0.8676661f, 0.4559838f, 0.1980764f), rotation));
+        var centre = Vector3.Transform(new(-0.0548756f, -0.4838350f, 0.8734371f), rotation);
+        var rising = up - pole * Vector3.Dot(pole, up);
+        var height = rising.Length();
+        // The horizon can coincide with the plane. Every direction then has elevation zero.
+        if (height < 1e-4f) return Vector3.Normalize(centre - up * Vector3.Dot(up, centre));
+        var highest = rising / height;
+        var level = Vector3.Cross(pole, highest);
+        if (Vector3.Dot(level, centre) < 0) level = -level;
+        var share = MathF.Min(MathF.Sin(elevation) / height, 1);
+        return Vector3.Normalize(share * highest + MathF.Sqrt(1 - share * share) * level);
+    }
+
     internal static RenderCelestialSky Create(ulong tick, double fraction, bool orbitDemo = false)
     {
         if (!double.IsFinite(fraction) || fraction is < 0 or > 1)
@@ -48,6 +74,6 @@ internal static class ReferenceNightSky
             ? Quaternion.CreateFromAxisAngle(OrbitDemoPreset.SolarAxis, phase) *
                 OrbitDemoPreset.SolarAxisAlignment * fixedOrientation
             : Quaternion.CreateFromAxisAngle(Vector3.UnitX, -phase) * fixedOrientation;
-        return new(Quaternion.Normalize(orientation), 1f, 1f);
+        return new(Quaternion.Normalize(orientation), 1f, 1f, Catalogue);
     }
 }

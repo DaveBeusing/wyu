@@ -1,4 +1,4 @@
-# Paired GPU cost of the opt-in scene color output. Diagnostic evidence, never a qualification.
+# Paired GPU cost of the opt-in scene color output or of the detailed night sky. Diagnostic evidence, never a qualification.
 param(
     [string]$Assembly = (Join-Path $PSScriptRoot '../artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'),
     [Parameter(Mandatory)][string]$OutputDirectory,
@@ -7,7 +7,9 @@ param(
     [string]$MachineLabel = 'unspecified',
     [switch]$Smoke,
     # Adds clouds, aurora and ground fog to both arms.
-    [switch]$Effects
+    [switch]$Effects,
+    # Compares the previous catalogue sky (off) with the detailed one (on) at night. Both arms use scene color.
+    [switch]$NightSky
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,7 +46,7 @@ function Invoke-Arm([int]$Pair, [string]$Mode) {
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
     foreach ($argument in $client, '--volume-flight-smoke', 'flight', $world, $Adapter, '42') { $start.ArgumentList.Add($argument) }
-    # Only the listed options reach the client. Both arms draw the same sky, terrain and camera.
+    # Only the listed options reach the client. Both arms draw the same terrain from the same camera.
     foreach ($name in @($start.Environment.Keys | Where-Object { $_ -match '^(WYU|GROUNDWORK)_' })) { [void]$start.Environment.Remove($name) }
     $options = @{
         GROUNDWORK_TWILIGHT_PREVIEW='1'; WYU_PACKAGE_E='on'; WYU_PACKAGE_G='on'; WYU_WP13_MEASURE='on'
@@ -52,7 +54,12 @@ function Invoke-Arm([int]$Pair, [string]$Mode) {
     }
     if ($Smoke) { $options['WYU_SKY_MEASURE_SMOKE'] = '1' }
     if ($Effects) { $options['WYU_SKY_MEASURE_EFFECTS'] = '1' }
-    if ($Mode -ceq 'on') { $options['WYU_SCENE_COLOR'] = '1' }
+    if ($NightSky) {
+        $options['WYU_NIGHT_SKY'] = '1'
+        if ($Mode -ceq 'off') { $options['WYU_NIGHT_SKY_CATALOGUE'] = '1' }
+    }
+    $sceneColor = $NightSky -or $Mode -ceq 'on'
+    if ($sceneColor) { $options['WYU_SCENE_COLOR'] = '1' }
     foreach ($option in $options.GetEnumerator()) { $start.Environment[$option.Key] = $option.Value }
 
     $process = [Diagnostics.Process]::Start($start)
@@ -90,8 +97,15 @@ function Invoke-Arm([int]$Pair, [string]$Mode) {
         # The engine reports its own targets, so the arm is proven by native state and not by the requested option.
         $target = @($rows | Where-Object { $_.kind -ceq 'resource' -and $_.phase -ceq $phase -and $_.resourceOwner -ceq 'SceneColor' })
         if ($target.Count -ne 1) { throw 'The renderer does not report the scene color target. Use a package that contains Groundwork #422.' }
-        if ([int]$target[0].Live -ne [int]($Mode -ceq 'on')) { throw "Arm $key drew the $phase phase on the wrong output route." }
+        if ([int]$target[0].Live -ne [int]$sceneColor) { throw "Arm $key drew the $phase phase on the wrong output route." }
         $memory.Add([pscustomobject]@{ Pair=$Pair; Mode=$Mode; Phase=$phase; SceneColorBytes=[long]$target[0].LiveBytes })
+
+        if ($NightSky) {
+            $catalogue = if ($Mode -ceq 'on') { 'BrightStarsJ2000V2' } else { 'BrightStarsJ2000V1' }
+            $sky = @($rows | Where-Object { $_.kind -ceq 'celestial' -and $_.phase -ceq $phase })
+            if ($sky.Count -ne 1 -or $sky[0].catalogue -cne $catalogue) { throw "Arm $key drew the wrong night sky in $phase." }
+            if ($phase -ceq 'surface' -and -not ($sky[0].starRadiance -gt 0)) { throw "Arm $key shows no stars on the surface." }
+        }
 
         if ($Effects) {
             $state = @($rows | Where-Object { $_.kind -ceq 'optical' -and $_.phase -ceq $phase })
@@ -147,10 +161,10 @@ $adapters = try { @(Get-CimInstance Win32_VideoController | Select-Object Name, 
 [ordered]@{
     Schema=1; Verdict='NOT RUN'; Note='Diagnostic comparison without limits. It does not qualify a default change.'
     MachineLabel=$MachineLabel; Adapter=$Adapter; Adapters=$adapters; OS=[Environment]::OSVersion.VersionString
-    Smoke=[bool]$Smoke; Effects=[bool]$Effects; Pairs=$Pairs; SamplesPerPhasePerArm=$count; Seed=42
+    Smoke=[bool]$Smoke; Effects=[bool]$Effects; NightSky=[bool]$NightSky; Pairs=$Pairs; SamplesPerPhasePerArm=$count; Seed=42
     ClientSha256=$clientHash; RendererSha256=$rendererHash; StartedUtc=$startedUtc; FinishedUtc=[DateTime]::UtcNow.ToString('O')
     GpuInterval='Clear through the last draw pass, including the scene output pass. Uploads and Present are excluded.'
-    Baseline='Default display output with the direct sky shaders in both arms.'
+    Baseline=$(if ($NightSky) { 'Scene color output at night with the previous catalogue sky.' } else { 'Default display output with the direct sky shaders in both arms.' })
     PhaseIdentities=$identities; SceneColorMemory=$memory; OpticalStatus=$optical; Summary=$summary
 } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json')
 $summary | Where-Object Pair -CEQ 'all' |

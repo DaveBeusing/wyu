@@ -44,6 +44,55 @@ scripts/Measure-SceneColor.ps1 -OutputDirectory D:\evidence\scene-color -Machine
 
 `-Effects` adds clouds, full aurora activity and ground fog to both arms. The surface view must draw them in both arms. The result lists the renderer's status for every view, because higher views may use the existing fallback.
 
+### Hardware comparison of sky and effects, 26 December 2026
+
+400 frames per phase and arm on L-KOLDBEUSING, with WYU `db2fc4d` and Groundwork
+`0.1.0-dev.51865684852.1`. The adapter was an NVIDIA RTX PRO 5000 Blackwell Laptop, driver 32.0.15.9653,
+at 1920 × 1080 with seed 42.
+
+**A: night sky without effects**, five pairs, `-NightSky`, previous → detailed sky:
+
+| Phase | GPU p50 (ms) | GPU p95 (ms) | GPU p99 (ms) |
+| --- | --- | --- | --- |
+| Surface | 0.2110 → 0.4085 | 0.2481 → 0.4210 | 0.2839 → 0.4284 |
+| Ascent | 0.1601 → 0.3323 | 0.2440 → 0.3642 | 0.3431 → 0.4672 |
+| Orbit | 0.1449 → 0.1980 | 0.1815 → 0.2068 | 0.2792 → 0.2435 |
+
+**B: night sky with effects**, five pairs, `-NightSky -Effects`, previous → detailed sky:
+
+| Phase | GPU p50 (ms) | GPU p95 (ms) | GPU p99 (ms) |
+| --- | --- | --- | --- |
+| Surface | 22.5312 → 22.7925 | 24.1858 → 24.1313 | 25.4914 → 25.3772 |
+| Ascent | 10.2129 → 10.3960 | 10.5334 → 10.7877 | 10.8338 → 11.1145 |
+| Orbit | 0.1447 → 0.1975 | 0.1544 → 0.2062 | 0.3134 → 0.2130 |
+
+**C: day with effects**, three pairs, `-Effects`, scene color off → on:
+
+| Phase | GPU p50 (ms) | GPU p95 (ms) | GPU p99 (ms) |
+| --- | --- | --- | --- |
+| Surface | 33.0110 → 33.2531 | 35.2428 → 35.9326 | 37.3852 → 38.2740 |
+| Ascent | 11.7101 → 11.7655 | 11.9740 → 12.0715 | 12.1754 → 12.6529 |
+| Orbit | 0.0898 → 0.1615 | 0.0953 → 0.1683 | 0.2307 → 0.1999 |
+
+- The detailed sky adds about 0.20 ms at p50 on the surface with the galactic band in view (0.20 to
+  0.29 ms per pair). With effects the surface difference changes its sign between pairs (−0.04 to +0.60 ms).
+- In C, scene color adds 0.15 to 0.38 ms at p50 per pair on the surface.
+- The effects still dominate the frame. The surface took longer in C than in the comparison of
+  25 December (33.0 against 26.3 ms without scene color), and the ascent about twice as long (11.7 against
+  5.7 ms). The WYU build and the engine package differ, and the cause was not examined.
+- In B and C every surface and ascent phase reported `ReadyRasterForeground`. Orbit reported
+  `UnsupportedCoverage` in both arms, so those rows show no effects.
+- Five medians of single runs were clearly lower than the others: in A pair 3 off on the surface and in ascent,
+  pair 4 off in ascent, and one orbit run each in A pair 5 and B pair 1. A change of the GPU clock is a
+  possible cause, but was not recorded.
+- The scene color target used 17,694,720 bytes in every phase with scene color and was absent in the off arm of C.
+- `summary.json` SHA-256: A `C1D294DAEDC03E933F1B931F9E020155E787E959190A2FFD40AB8136B36666A4`,
+  B `73B1B404154757059A04A71A49999ADCB2D1D1F3A0FC910DF699F19D83EFBD8E`,
+  C `350528E6DCF6AC82B217501CE5B094457F44EF9CB9E8A16B6BFD126795E2AF51`.
+
+This is a diagnostic without limits. In the owner review of 26 December 2026 the detailed sky was better than the previous one.
+The same review found missing clouds and ground fog and a blocky aurora, so the effects are not accepted.
+
 ### Hardware comparison with effects, 25 December 2026
 
 Five pairs with 400 frames per phase and route on L-KOLDBEUSING, with WYU `2fecb1f` and Groundwork

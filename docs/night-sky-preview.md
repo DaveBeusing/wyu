@@ -4,7 +4,7 @@ Refs #79 and DaveBeusing/Groundwork#189. Opt-in preview; production and installe
 
 Launch `WorldsYetUnseen.Client.exe --night-sky-preview`. It uses a separate `NightSkyPreview` world/settings directory under local application data and the existing twilight setup. Select the Far Horizon world and look upward. It starts with the existing night-lighting presentation override; the world clock remains authoritative and saves are unaffected. Open F3 and use `time night` / `time day` / `time live`. `render sky` reports the catalogue preview; `render sky off` provides the disabled comparison. Existing supported saves need no schema change: the celestial profile is presentation-only and derives its phase from the saved reference clock.
 
-The profile `wyu.reference-night-sky.v2` deliberately uses an Earth-reference J2000 sky on a fictional planet. It is not target-system astrometry at the colony destination. The reference celestial axes are +X at right ascension zero, +Y north and +Z at eighteen hours. A declared fictional 23-degree celestial-pole tilt and one turn per 36,000 reference ticks relate the catalogue to each preset's existing solar rotation: negative rotation about +X in Far Horizon, the existing solar-axis/phase in Orbit Demo. Both preserve star/sun angular separation over a reference day; this is not an annual astrometry model. Camera position/rebase and renderer frame rate cannot randomize it. Groundwork owns catalogue data, relative stellar magnitudes, colour and the oriented extended background; WYU owns this observer approximation and clock mapping.
+The profile `wyu.reference-night-sky.v3` deliberately uses an Earth-reference J2000 sky on a fictional planet. It is not target-system astrometry at the colony destination. The reference celestial axes are +X at right ascension zero, +Y north and +Z at eighteen hours. A declared fictional 23-degree celestial-pole tilt and one turn per 36,000 reference ticks relate the catalogue to each preset's existing solar rotation: negative rotation about +X in Far Horizon, the existing solar-axis/phase in Orbit Demo. Both preserve star/sun angular separation over a reference day; this is not an annual astrometry model. Camera position/rebase and renderer frame rate cannot randomize it. Groundwork owns catalogue data, relative stellar magnitudes, colour and the oriented extended background; WYU owns this observer approximation and clock mapping.
 
 Celestial radiance controls do not change terrain ambient light or global exposure. The existing daylight profile still controls lower night terrain illumination. The catalogue enters the existing atmosphere's radiance/transmittance calculation before its single sky tone map. The celestial policy adds no new HDR target or optical pipeline; current-world cloud/fog/Aurora composition retains its existing admission and depth guards. The default game sky remains unchanged without this command or `WYU_NIGHT_SKY=1`.
 
@@ -16,9 +16,18 @@ The original catalogue delivery used Groundwork `0.1.0-dev.47927513680.1`, origi
 
 Actual interactive images, sunrise/sunset scope and limitations: [WYU validation record](validation/night-sky-preview-20261207/README.md).
 
+## Detailed Milky Way
+
+Profile v3 selects the engine's `BrightStarsJ2000V2` sky (Groundwork #431): star clouds, dust lanes, nebulae, the Magellanic Clouds, more faint stars and a glare around bright stars. Constellations keep their real positions. The aurora preview uses the same sky.
+
+Set `WYU_NIGHT_SKY_CATALOGUE=1` before the start to see the previous sky for a comparison. The sky was tuned for `WYU_SCENE_COLOR=1`; the default color output shows it darker. On the reference laptop it adds about 0.2 ms GPU time on the surface ([measurement](scene-color-preview.md#hardware-comparison-of-sky-and-effects-26-december-2026)). In the owner review of 26 December 2026 it was better than the previous sky. The images above show the previous sky.
+
+`scripts/Measure-SceneColor.ps1 -NightSky` measures the GPU cost: alternating pairs of the previous (off) and the detailed sky (on), at night with scene color output. The surface camera looks at the galactic band 25 degrees above the horizon. Add `-Effects` for clouds, aurora and ground fog in both arms.
+
+
 ## Continuous twilight visibility
 
-The v2 presentation policy uses Groundwork `CelestialTwilight.Astronomical` on
+The presentation policy uses Groundwork `CelestialTwilight.Astronomical` on
 fresh full-night radiances: both catalogue stars and the galactic background fade
 from zero at solar elevation -6 degrees to full radiance at -18 degrees. Their
 relative brightness and existing J2000 orientation remain unchanged. The actual
