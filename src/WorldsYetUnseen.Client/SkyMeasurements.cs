@@ -221,6 +221,10 @@ internal sealed partial class SkyMeasurements
     internal static VolumeCamera Submit(VolumeCamera camera) => Enabled && Mode == "off" ? camera with { Sky = null } : camera;
     internal static RenderFrame Submit(RenderFrame frame) => Enabled && Mode == "off" ? frame with { Sky = null } : frame;
 
+    // Paired arms may compare two catalogues. The phase event names the catalogue, so the camera identity leaves it out.
+    internal static RenderSky? ComparableSky(RenderSky? sky) => sky is { Celestial: { } celestial } value
+        ? value with { Celestial = celestial with { Catalogue = RenderCelestialCatalogue.BrightStarsJ2000V1 } } : sky;
+
     internal static void RequirePreviewRenderer()
     {
         var device = typeof(D3D12Renderer).Assembly.GetType("Groundwork.Rendering.D3D12.GpuDevice");
@@ -488,6 +492,17 @@ internal sealed partial class SkyMeasurements
 internal sealed partial class VolumeExploration
 {
     private static readonly JsonSerializerOptions SkyMeasurementJson = new() { IncludeFields = true };
+    // A low view keeps terrain, fog and the galactic band in one measured frame.
+    private void AimAtGalacticPlane(PlanetWalkState player)
+    {
+        (_yaw, _pitch) = (0, 0);
+        var (tangent, up) = WalkingView(player.Position, player.Heading);
+        var target = ReferenceNightSky.GalacticPlaneView(up, _previewTime ?? _environmentTick, 0.44f);
+        _yaw = MathF.Atan2(System.Numerics.Vector3.Dot(target, System.Numerics.Vector3.Cross(tangent, up)),
+            System.Numerics.Vector3.Dot(target, tangent));
+        _pitch = MathF.Asin(Math.Clamp(System.Numerics.Vector3.Dot(target, up), -1, 1));
+    }
+
     private async Task MeasureSkyPhaseAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         VolumeCamera camera, string phase, bool far, ulong tick, CancellationToken token, bool texturedOrbit = false)
     {
@@ -519,7 +534,8 @@ internal sealed partial class VolumeExploration
         var warmup = referenceOrbit ? 256 : SkyMeasurements.Warmup;
         var samples = referenceOrbit ? 2000 : SkyMeasurements.Samples;
         var supplied = camera;
-        var suppliedNear = supplied.Sunlight.HasValue ? supplied : ApplySunlight(supplied, tick, 0);
+        var suppliedNear = supplied.Sunlight.HasValue ? supplied :
+            ApplySunlight(supplied, FlightPresentationClock((tick, 0), _previewTime).Tick, 0);
         var expected = !far || texturedOrbit ? suppliedNear : orbitDemo && suppliedNear.Sunlight is { } suppliedSun
             ? supplied with { Tint = ReferenceSunlight.GlobeTint(supplied.Position, suppliedSun) } : supplied;
         // Production cameras start with neutral environment fields. Preserve the
@@ -537,7 +553,7 @@ internal sealed partial class VolumeExploration
         var canonicalScene = far ? ProceduralGlobe.Frame(1, camera).Scene : null;
         var canonical = new { seed = Descriptor.Seed, tick, camera.Position, camera.Forward, camera.Up,
             camera.FieldOfView, camera.NearPlane, camera.FarPlane, camera.Tint, camera.ClearColor, camera.Fog,
-            camera.Sunlight, camera.Sky, camera.TerrainShadows, camera.View.Frame, scene = canonicalScene,
+            camera.Sunlight, Sky = SkyMeasurements.ComparableSky(camera.Sky), camera.TerrainShadows, camera.View.Frame, scene = canonicalScene,
             revision = _published.TerrainRevision, profile = ReferenceSky.Profile,
             composition = SkyMeasurements.Composition, orbitDemo, texturedOrbit,
             pbr = SkyMeasurements.OrbitCombined && OrbitDemoPreset.PbrEnabled,
@@ -636,6 +652,8 @@ internal sealed partial class VolumeExploration
             textureSnapshot.UploadedBytes, textureSnapshot.NativeHighWaterBytes });
         SkyMeasurements.Write(new { kind = "optical", phase, effects = volumeAurora is not null,
             status = resources.OpticalStatus.ToString(), reason = resources.VolumeOpticalReason.ToString() });
+        SkyMeasurements.Write(new { kind = "celestial", phase, catalogue = camera.Sky?.Celestial?.Catalogue.ToString(),
+            starRadiance = camera.Sky?.Celestial?.StarRadiance });
         foreach (var owner in Enum.GetValues<D3D12ResourceOwner>())
         {
             var balance = resources.GetBalance(owner);
@@ -667,9 +685,11 @@ internal sealed partial class VolumeExploration
 
         VolumeCamera PrepareCamera()
         {
-            var weather = Atmosphere(baseCamera.Position, sampleTick);
-            var environment = ApplySky(ApplyAtmosphere(baseCamera, weather), sampleTick, 0, weather);
-            var nearCamera = ApplySunlight(environment, sampleTick, 0);
+            // A presentation override moves the sun and the stars, not the clock of the world.
+            var visualTick = FlightPresentationClock((sampleTick, 0), _previewTime).Tick;
+            var weather = Atmosphere(baseCamera.Position, visualTick);
+            var environment = ApplySky(ApplyAtmosphere(baseCamera, weather), visualTick, 0, weather, (sampleTick, 0));
+            var nearCamera = ApplySunlight(environment, visualTick, 0);
             return !far || texturedOrbit ? nearCamera : orbitDemo && nearCamera.Sunlight is { } sun
                 ? environment with { Tint = ReferenceSunlight.GlobeTint(environment.Position, sun) } : environment;
         }

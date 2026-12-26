@@ -22,6 +22,8 @@ Profile v3 selects the engine's `BrightStarsJ2000V2` sky (Groundwork #431): star
 
 Set `WYU_NIGHT_SKY_CATALOGUE=1` before the start to see the previous sky for a comparison. The sky was tuned for `WYU_SCENE_COLOR=1`; the default color output shows it darker. Its GPU time on hardware and the visual acceptance are open. The images above show the previous sky.
 
+`scripts/Measure-SceneColor.ps1 -NightSky` measures the GPU cost: alternating pairs of the previous (off) and the detailed sky (on), at night with scene color output. The surface camera looks at the galactic band 25 degrees above the horizon. Add `-Effects` for clouds, aurora and ground fog in both arms.
+
 ## Continuous twilight visibility
 
 The presentation policy uses Groundwork `CelestialTwilight.Astronomical` on
