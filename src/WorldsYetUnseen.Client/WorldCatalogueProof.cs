@@ -21,6 +21,7 @@ internal static class WorldCatalogueProof
             ("caption rejects unconfirmed identity", VerifyCaptions),
             ("existing slots remain discoverable from new-world choice", VerifySlotHint),
             ("verified actual checkpoint projection", () => VerifyHealthy(root)),
+            ("biomes after Save and Continue", () => GameHost.VerifyBiomeContinue(root)),
             ("verified read-only recovery", () => VerifyRecovery(root)),
             ("retained and unresolved intents", () => VerifyIntents(root)),
             ("existing lock and observed contention", () => VerifyLocks(root)),

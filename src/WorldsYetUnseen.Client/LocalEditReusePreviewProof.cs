@@ -78,7 +78,7 @@ internal static partial class GameHost
     }
 
     // One real Core world per arm, settled even when the proof fails.
-    private static T RunEditProofWorld<T>(Func<WorldSafetyPorts, Task<T>> verify)
+    private static T RunEditProofWorld<T>(Func<WorldSafetyPorts, Task<T>> verify, ulong completedTick = 0)
     {
         var clock = new AuroraAdmissionClock();
         var timeout = TimeSpan.FromSeconds(2);
@@ -93,7 +93,7 @@ internal static partial class GameHost
             Check(runtime.TryAllocateWorldId(out var id), "Edit preview proof world ID.");
             var world = runtime.OpenWorld(id, WorldQuota,
                 new BarrierSupervisorPolicy(WorldQuota.Diagnostics.RequiredEvidenceRecords),
-                new CaveInventory(id, InventoryState.Starter), new ExplorationJobScope());
+                new CaveInventory(id, InventoryState.Starter), new ExplorationJobScope(), completedTick);
             result = verify(world).GetAwaiter().GetResult();
         }
         finally
