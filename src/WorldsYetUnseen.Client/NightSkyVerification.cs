@@ -1,4 +1,5 @@
 using System.Numerics;
+using Groundwork.Rendering;
 
 namespace WorldsYetUnseen.Client;
 
@@ -7,6 +8,9 @@ internal static class NightSkyVerification
     internal static int Run()
     {
         var first = ReferenceNightSky.Create(0, 0);
+        Require(first.Catalogue == (Environment.GetEnvironmentVariable("WYU_NIGHT_SKY_CATALOGUE") == "1"
+            ? RenderCelestialCatalogue.BrightStarsJ2000V1 : RenderCelestialCatalogue.BrightStarsJ2000V2),
+            "The night sky did not select the declared catalogue.");
         Require(first == ReferenceNightSky.Create(36_000, 0), "A reference day changed the catalogue orientation.");
         Require(ReferenceNightSky.Create(ulong.MaxValue, .25) ==
             ReferenceNightSky.Create(ulong.MaxValue % 36_000, .25), "Large saved ticks lost celestial phase.");

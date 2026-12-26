@@ -30,7 +30,7 @@ internal static class VolumeAuroraProof
             var inputSky = ReferenceSky.Create(eye, Vector3.UnitZ, Vector3.UnitY, 1, 42, tick, fraction, 0) with { Celestial = null };
             var sky = VolumeAuroraProfile.SelectBackground(inputSky, tick, fraction);
             Require(sky.Celestial == ReferenceNightSky.CreateVisible(inputSky, tick, fraction) &&
-                sky.Celestial is { StarRadiance: > 0, BackgroundRadiance: > 0, Catalogue: RenderCelestialCatalogue.BrightStarsJ2000V1 },
+                sky.Celestial is { StarRadiance: > 0, BackgroundRadiance: > 0 } && sky.Celestial.Value.Catalogue == ReferenceNightSky.Catalogue,
                 "Aurora preview did not select the real existing nonzero catalogue/background recipe.");
             Require((sky with { Celestial = null }) == inputSky,
                 "Catalogue selection changed the actual eye, sun or other sky inputs.");

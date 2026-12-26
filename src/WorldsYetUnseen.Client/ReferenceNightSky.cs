@@ -7,10 +7,18 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Earth-reference J2000 presentation for the fictional planet, not target-system astrometry.</summary>
 internal static class ReferenceNightSky
 {
-    internal const string ProfileId = "wyu.reference-night-sky.v2";
+    internal const string ProfileId = "wyu.reference-night-sky.v3";
     internal static readonly bool Enabled;
 
-    static ReferenceNightSky() => Enabled = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY") == "1";
+    /// <summary>The detailed Milky Way and star field. The original catalogue sky stays selectable for comparisons.</summary>
+    internal static readonly RenderCelestialCatalogue Catalogue;
+
+    static ReferenceNightSky()
+    {
+        Enabled = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY") == "1";
+        Catalogue = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY_CATALOGUE") == "1"
+            ? RenderCelestialCatalogue.BrightStarsJ2000V1 : RenderCelestialCatalogue.BrightStarsJ2000V2;
+    }
 
     internal static int WriteCredits()
     {
@@ -48,6 +56,6 @@ internal static class ReferenceNightSky
             ? Quaternion.CreateFromAxisAngle(OrbitDemoPreset.SolarAxis, phase) *
                 OrbitDemoPreset.SolarAxisAlignment * fixedOrientation
             : Quaternion.CreateFromAxisAngle(Vector3.UnitX, -phase) * fixedOrientation;
-        return new(Quaternion.Normalize(orientation), 1f, 1f);
+        return new(Quaternion.Normalize(orientation), 1f, 1f, Catalogue);
     }
 }
