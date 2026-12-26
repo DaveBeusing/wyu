@@ -155,6 +155,8 @@ internal static class VolumeCloudProof
             CloudLightDensityQuality.Full, out var after), "Decoded saved-clock cloud recipe rejected.");
         Require(before.Clouds == after.Clouds && before.CloudLighting == after.CloudLighting,
             "Decoded checkpoint clock/seed changed cloud recipe or canonical phase.");
+        // Local fog derives its recipe from the same saved world identity and clock.
+        VolumeGroundFogProof.VerifyRestoredClock(original, restored, originalTick, restoredTick, fraction);
     }
 
     private static void Require(bool condition, string message)
