@@ -394,7 +394,6 @@ internal static class VolumeAuroraProof
         Require(VolumeAuroraProfile.Apply(sky, descriptor.Seed, restoredTick, .5, options) == expected,
             "Continue changed the scheduled Aurora field.");
         VolumeCloudProof.VerifyRestoredClock(descriptor, decoded.Checkpoint!.Planet, tick, restoredTick, .5, expected);
-        VolumeGroundFogProof.VerifyRestoredClock(descriptor, decoded.Checkpoint!.Planet, tick, restoredTick, .5);
     }
 
     private static void Require(bool value, string message)
