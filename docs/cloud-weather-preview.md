@@ -73,6 +73,11 @@ options. Valley mist or mountain haze uses the existing regional weather, biome
 blend and actual saved clock. The local terrain proxy is an upper geometric
 envelope, not exact ground height or a conservative density bound.
 
+The field reaches about 36 m to each side of the walker and fades out over its outer
+quarter. Ordinary weather gives visible haze, and the console command `fog on` gives dense fog. At night
+the fog and the clouds receive their own weak, bluish light. It is far brighter than real
+starlight, because otherwise both would be black in front of a black sky.
+
 Only terrain staging prepares one bounded north-chart request on the private
 candidate. Camera/weather updates issue no terrain requests and do not rebuild
 meshes. Unsupported chart positions, missing height cells and exhausted optional
