@@ -59,8 +59,9 @@ about 0.501. This is not a collision-confirmed spawn or raster certificate: norm
 startup must still confirm the published-terrain footprint, and the actual optical
 HUD must report certified sky tiles before rendered clouds can be claimed.
 
-Seed 42 can conservatively fall back because its selected fine box ends below the
-authenticated outer support plane. No planner, halo, numeric admission threshold,
+Seed 42 used to fall back in every view: its fine box ends at 4160 m, below the 4162 m
+that the planet's highest possible mountain could reach. Groundwork #430 bounds the drawn
+terrain instead, so seed 42 can show the effects too. No planner, halo, numeric admission threshold,
 Walking policy or source envelope is relaxed to display the fixture. General
 weather, movement, flight and save-continuity qualification remains separate.
 
