@@ -56,6 +56,8 @@ internal static class VolumeCloudProof
         var night = sky with { SunDirection = -sky.SunDirection };
         Require(VolumeCloudProfile.TryApply(night, 42, tick, fraction, cloudiness, biome, CloudLightDensityQuality.ShapeOnly, out var dark) &&
             dark.Clouds == a.Clouds && dark.CloudLighting != a.CloudLighting, "Lighting replaced cloud identity/phase.");
+        Require(dark.CloudLighting is { } starlit && starlit.SunRadiance == Vector3.Zero && starlit.SkyRadiance.X >= 1 &&
+            starlit.SkyRadiance.Z > starlit.SkyRadiance.X, "Clouds without sunlight need their own visible, bluish light.");
         Require(VolumeCloudProfile.TryApply(sky, 42, tick, fraction, 0, biome, CloudLightDensityQuality.Full, out var zero) &&
             zero.Clouds is { Coverage: 0 }, "Zero weather must retain requested cloud transport.");
         Require(!VolumeCloudProfile.TryApply(sky, 42, tick, double.NaN, cloudiness, biome, CloudLightDensityQuality.Full, out _) &&

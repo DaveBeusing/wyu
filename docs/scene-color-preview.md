@@ -30,7 +30,7 @@ console reports both exposure and the edge setting. This option is ignored
 when scene color is off; it is not saved and does not change the default route.
 
 - Biome, fog and material colors were tuned for the darker route and look brighter. Adjust the exposure before changing content.
-- Clouds, aurora and ground fog are drawn before the tone curve. They were tuned for the darker route as well and look brighter. Their owner acceptance is open.
+- Clouds, aurora and ground fog are drawn before the tone curve. The owner accepted their look, including the night sky, on 26 December 2026. That view used WYU `f30e55d` and Groundwork `0.1.0-dev.51974093493.1` on L-KOLDBEUSING. It covers the look only, not performance or a default change.
 - The option uses the direct sky shaders. The precomputed sky routes stay off.
 - R09 receipts and native orbit captures ignore the option.
 
@@ -43,6 +43,25 @@ scripts/Measure-SceneColor.ps1 -OutputDirectory D:\evidence\scene-color -Machine
 ```
 
 `-Effects` adds clouds, full aurora activity and ground fog to both arms. The surface view must draw them in both arms. The result lists the renderer's status for every view, because higher views may use the existing fallback.
+
+### Visible ground fog and new aurora, 26 December 2026
+
+Three pairs with 400 frames per phase and route on L-KOLDBEUSING, with WYU `f30e55d` and Groundwork
+`0.1.0-dev.51974093493.1`, compared with the package of the next section. Adapter, driver, resolution and seed match.
+
+| View with all effects | Compared route | GPU p50 earlier package (ms) | GPU p50 this package (ms) |
+| --- | --- | --- | --- |
+| Day, surface | scene color off → on | 9.87 → 9.94 | 11.75 → 12.18 |
+| Day, ascent | scene color off → on | 3.23 → 3.27 | 3.22 → 3.30 |
+| Night, surface | night sky V1 → V2 | 12.45 → 12.22 | 12.64 → 12.63 |
+| Night, ascent | night sky V1 → V2 | 1.94 → 2.12 | 1.95 → 2.14 |
+
+- The GPU clock was not fixed and read higher than before: about 1155 to 1215 MHz by day and 1440 to 1575 MHz at
+  night on the surface. The real increase is therefore larger than the times show.
+- Aurora and ground fog were measured together. Their shares are unknown.
+- The effects were drawn in the surface and ascent views of every run. Orbit reported `UnsupportedCoverage`.
+- `summary.json` SHA-256: day `C2873E63D2D05C74CB14A057E07ABB13F11B05CDECFF637055A65041F399536A`,
+  night `0B811D712B884F99CA8E2B0803928C53BBA33B2C2DBAFE4A585F4BF6617A8FCE`.
 
 ### Faster ground fog, 26 December 2026
 
