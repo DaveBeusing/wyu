@@ -70,7 +70,7 @@ internal sealed partial class VolumeExploration
         BarrierStamp begin;
         using (var work = staged!)
         {
-            Check(await exploration.ExecuteTerrainAsync(work, token).ConfigureAwait(false), "Biome checkpoint terrain did not build.");
+            Check(await ExecuteTerrainAsync(work, token).ConfigureAwait(false), "Biome checkpoint terrain did not build.");
             begin = await exploration.PublishLocalEditCpuWork(terrain, work, view, token).ConfigureAwait(false);
         }
 
