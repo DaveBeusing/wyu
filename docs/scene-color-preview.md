@@ -44,6 +44,31 @@ scripts/Measure-SceneColor.ps1 -OutputDirectory D:\evidence\scene-color -Machine
 
 `-Effects` adds clouds, full aurora activity and ground fog to both arms. The surface view must draw them in both arms. The result lists the renderer's status for every view, because higher views may use the existing fallback.
 
+### Faster ground fog, 26 December 2026
+
+Three pairs with 400 frames per phase and route on L-KOLDBEUSING, with WYU `2be9f35` and Groundwork
+`0.1.0-dev.51950012386.1`. Adapter, driver, resolution, exposure and seed match the comparison made earlier
+that day with `0.1.0-dev.51865684852.1`. Camera, clock and terrain have the same identities.
+
+| View with all effects | Compared route | GPU p50 earlier package (ms) | GPU p50 this package (ms) | GPU p95 this package (ms) |
+| --- | --- | --- | --- | --- |
+| Day, surface | scene color off → on | 33.0110 → 33.2531 | 9.873 → 9.941 | 9.940 → 10.006 |
+| Day, ascent | scene color off → on | 11.7101 → 11.7655 | 3.229 → 3.272 | 3.309 → 3.336 |
+| Day, orbit | scene color off → on | 0.0898 → 0.1615 | 0.091 → 0.163 | 0.097 → 0.171 |
+| Night, surface | night sky V1 → V2 | 22.5312 → 22.7925 | 12.455 → 12.224 | 12.671 → 12.783 |
+| Night, ascent | night sky V1 → V2 | 10.2129 → 10.3960 | 1.942 → 2.116 | 2.282 → 2.177 |
+| Night, orbit | night sky V1 → V2 | 0.1447 → 0.1975 | 0.145 → 0.199 | 0.153 → 0.208 |
+
+- The effects were drawn in the surface and ascent views of every run. Orbit reported `UnsupportedCoverage`.
+- The GPU clock was not fixed. It read about 1020 to 1035 MHz by day and 1125 to 1372 MHz by night, and it was
+  not recorded for the earlier package. The exact factor between the packages is therefore uncertain.
+- The V2 run of night pair 3 was faster throughout (surface 8.60 ms). Only pairs 1 and 2 compare the night skies.
+  Their surface p50 differs by -0.06 ms, their ascent p50 by +0.19 ms.
+- `summary.json` SHA-256: day `BACFEE0484BE4965A155DA93C8C97177570ED56279FE34887C446E1563904894`,
+  night `0B112E4D969D89ED4992CF202D7C04A02CE8AD0528AA98B52CBF881C65FA833B`.
+
+This is a diagnostic without limits. It qualifies neither the effects nor a default change.
+
 ### Hardware comparison of sky and effects, 26 December 2026
 
 400 frames per phase and arm on L-KOLDBEUSING, with WYU `db2fc4d` and Groundwork

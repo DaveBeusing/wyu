@@ -2,22 +2,27 @@
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
-at `0.1.0-dev.51865684852.1`, with package-content lockfile hashes.
+at `0.1.0-dev.51950012386.1`, with package-content lockfile hashes.
 The renderer requires Windows x64 and a D3D12 hardware adapter.
 
 The current pin uses successful regular master push producer
-[51865684852, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51865684852/attempts/1),
-source `637e1a2fb630fb794bfbd8792bb879ef4bf4aacf` (Groundwork #430 and #431).
-Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51865684852.1-immutable-complete)
+[51950012386, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/51950012386/attempts/1),
+source `a1ddb31e6673861aadd4907ee7ebc1815d3d8325` (Groundwork #433).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.51950012386.1-immutable-complete)
 retains fifteen assets with verified published digests.
-Original manifest SHA-256: `113E070B227FBA84268F8C351E7C5651308770F35908C66B3DFF7F45EC33A283`;
-archive record `B0A3BFA18823A1257EEF5A9F8A302F9EAA3BAFFC278427D4EE119DE20DB9BEE5`;
-original artifact ZIP `D038CEE801654A24459A93A7FCFF98E14EE632D211C3CBBEAA89D208EA7F0ECA`.
+Original manifest SHA-256: `9C238AA6E97883C68F2E7A80BB2E7F9D7B3E32AAC4BE3A2313FAAC41D7A12724`;
+archive record `DB971F849E981EC8B6694315C2D0814AB986C8BAF66189E7E8513B7212BE2EB5`;
+original artifact ZIP `CA70465B794540A347B163BB582E97C817183F9E4FB3494701C8AF7213774E26`.
 The LICENSE digest remains unchanged.
 
-This cut admits clouds, aurora and ground fog wherever the drawn terrain allows them, so they also appear
+This cut makes ground fog with the opt-in effects cheaper and removes the hard edge it could leave above
+the horizon (Groundwork #433). It keeps the preceding cut from producer `51865684852`, source
+`637e1a2fb630fb794bfbd8792bb879ef4bf4aacf` (#430 and #431), with immutable tag
+`archive-groundwork-0.1.0-dev.51865684852.1-immutable-complete`.
+
+That cut admits clouds, aurora and ground fog wherever the drawn terrain allows them, so they also appear
 in Far Horizon worlds such as seed 42 that never showed them before. It adds an optional richer night sky
-that WYU does not select yet. The cuts since the preceding pin also draw these effects with the opt-in
+that WYU selects by default. The cuts since the preceding pin also draw these effects with the opt-in
 [scene color preview](scene-color-preview.md) (Groundwork #429) and make projected contact the engine default
 for loose bodies (#426). WYU already used projected contact and now names the original contact explicitly for
 comparisons. The WP18 frame gate is NOT RUN with it.
