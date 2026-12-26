@@ -26,6 +26,17 @@ internal static class VolumeGroundFogProof
         Require(VolumeGroundFogProfile.TryFootprint(new(16, 4137, 16), 4096, out var request), "North request unavailable.");
         Require((double)(float)request.MinimumU == request.MinimumU && (double)(float)request.MaximumV == request.MaximumV,
             "Chart endpoints must be exactly representable.");
+        foreach (var walker in new PlanetVector[] { new(16, 4137, 16), new(20.2, 4137, -36.4), new(-1484, 3780, 716) })
+        {
+            Require(VolumeGroundFogProfile.TryFootprint(walker, 4096, out var field), "Walker has no fog field.");
+            double u = walker.X / walker.Y, v = walker.Z / walker.Y;
+            Require(Math.Min(u - field.MinimumU, field.MaximumU - u) * walker.Y >= 28 &&
+                Math.Min(v - field.MinimumV, field.MaximumV - v) * walker.Y >= 28, "Fog must surround the walker.");
+            for (int side = 0; side <= 16; side++)
+                Require(field.MinimumU + (field.MaximumU - field.MinimumU) * side / 16 != 0 &&
+                    field.MinimumV + (field.MaximumV - field.MinimumV) * side / 16 != 0,
+                    "A cell side on the mesh seam removes the cells next to it.");
+        }
         Require(!VolumeGroundFogProfile.TryFootprint(new(4096, 0, 0), 4096, out _) &&
             !VolumeGroundFogProfile.TryFootprint(new(double.NaN, 4096, 0), 4096, out _), "Unsupported chart must remain missing.");
         var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), 42);
@@ -48,6 +59,9 @@ internal static class VolumeGroundFogProof
             "Presentation-only sunlight must change local lighting while retaining the same regional weather density.");
         Require(VolumeGroundFogProfile.TryApply(sky, position, tick, 0, weather, out var regional) &&
             regional.GroundFog is not null, "Automatic fog must use the existing regional recipe.");
+        // Ordinary weather must show: over 30 m of ground-level fog, at least a quarter of the view is haze.
+        Require(regional.GroundFog is { } haze && 1 - Math.Exp(-haze.Density * haze.ExtinctionPerMeter.X * 30) >= .25,
+            "Automatic fog is too thin to see.");
         foreach (var samplePosition in new PlanetVector[] { new(16, 4137, 16), new(4097, 0, 0), new(0, 0, -4097) })
         {
             var sampleSky = ReferenceSky.Create(samplePosition, Vector3.UnitZ, Vector3.UnitY, 1, 42, tick, 0, 0);

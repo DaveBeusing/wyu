@@ -40,6 +40,10 @@ internal static class VolumeCloudProfile
         return true;
     }
 
+    // Starlight and airglow, far brighter than in nature. Only this light shows clouds at night:
+    // the clouds reach about a hundredth of the white level, so stars and aurora stay brighter.
+    private static readonly Vector3 NightAmbient = new(1.1f, 1.5f, 2);
+
     internal static bool TryApply(RenderSky sky, ulong seed, ulong actualTick, double actualFraction,
         float cloudiness, ReferenceBiomeBlend biome, CloudLightDensityQuality quality, out RenderSky result)
     {
@@ -63,7 +67,7 @@ internal static class VolumeCloudProfile
         var daylight = Math.Clamp((elevation + .12f) / .3f, 0, 1);
         daylight *= daylight * (3 - 2 * daylight);
         var lighting = new CloudIllumination(Vector3.Normalize(sky.SunDirection),
-            new(sky.SunRadiance * daylight), new(.015f + .25f * daylight), .95f,
+            new(sky.SunRadiance * daylight), Vector3.Lerp(NightAmbient, new(.265f), daylight), .95f,
             sky.PlanetRadiusMeters, 4) { LightDensityQuality = quality };
         var candidate = sky with { Clouds = cloud, CloudLighting = lighting };
         if (!ValidSky(candidate)) return false;
