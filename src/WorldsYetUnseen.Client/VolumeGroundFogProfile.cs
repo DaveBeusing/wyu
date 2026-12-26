@@ -10,6 +10,10 @@ namespace WorldsYetUnseen.Client;
 // coverage; the request never expands the terrain plan or requests terrain.
 internal static class VolumeGroundFogProfile
 {
+    // The lowest ground in the field may lie this far below the walker.
+    private const double GroundBelowMeters = 24;
+    private const float ExtinctionPerMeter = .04f;
+
     internal static bool TryFootprint(PlanetVector position, double radius, out NorthGroundFogFootprint footprint)
     {
         footprint = default;
@@ -17,11 +21,14 @@ internal static class VolumeGroundFogProfile
         double u = position.X / position.Y, v = position.Z / position.Y;
         // Binary endpoints remain exact in the native constant codec. The field
         // follows the staged local interest, not subsequent weather/camera updates.
-        double cu = Math.Floor(u * 1024) / 1024, cv = Math.Floor(v * 1024) / 1024;
-        const double half = 2d / 1024;
+        // The eighth keeps every cell side off u = 0 and v = 0. The mesh seams there lie exactly
+        // on such a side, and the engine then has to reject both neighbouring cells.
+        double cu = (Math.Floor(u * 1024) + .125) / 1024, cv = (Math.Floor(v * 1024) + .125) / 1024;
+        // About 36 m to each side. The 128 m terrain box around the walker still encloses it.
+        const double half = 9d / 1024;
         if (cu - half < -1 || cu + half > 1 || cv - half < -1 || cv + half > 1) return false;
         double radial = Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z);
-        footprint = new(cu - half, cu + half, cv - half, cv + half, Math.Max(1, radial - 8));
+        footprint = new(cu - half, cu + half, cv - half, cv + half, Math.Max(1, radial - GroundBelowMeters));
         return true;
     }
 
@@ -48,8 +55,11 @@ internal static class VolumeGroundFogProfile
         // Native heights are upper geometric proxies, not exact terrain heights
         // or a conservative bound on physical fog density.
         var fog = new GroundFogProfile(GroundFogShape.ValleyMist,
-            -24, 96, 12 + 20 * highland, fogOverride == true ? .9f : cloudiness * (.25f + .5f * biome.Meadow / 255f),
-            new Vector3(.012f), new Vector3(.001f + .012f * daylight, .002f + .014f * daylight, .004f + .018f * daylight))
+            -24, 96, 12 + 20 * highland, fogOverride == true ? .9f :
+                (.35f + .65f * cloudiness) * (.6f + .4f * biome.Meadow / 255f),
+            new Vector3(ExtinctionPerMeter),
+            // Dense fog reaches the radiance in brackets. It stays darker than a lit cloud at night.
+            ExtinctionPerMeter * Vector3.Lerp(new(.02f, .028f, .042f), new(.9f, 1.03f, 1.24f), daylight))
         { MountainHazeBlend = highland };
         if (!fog.IsValid(sky.PlanetRadiusMeters)) return false;
         result = sky with { GroundFog = fog };

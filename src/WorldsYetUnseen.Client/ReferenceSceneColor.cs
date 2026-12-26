@@ -3,24 +3,35 @@ using Groundwork.Rendering.D3D12;
 
 namespace WorldsYetUnseen.Client;
 
-// Unqualified startup preview of the engine's linear scene color output. Never saved.
+// Startup selection of the engine's linear scene color output. On by default and never saved.
 internal static class ReferenceSceneColor
 {
     private const float MaximumExposure = 64;
     private static readonly Lazy<D3D12SceneColorOutput?> Selected = new(() => Parse(
         Environment.GetEnvironmentVariable("WYU_SCENE_COLOR"), Environment.GetEnvironmentVariable("WYU_SCENE_EXPOSURE"),
-        Environment.GetEnvironmentVariable("WYU_SCENE_SMOOTH_EDGES")));
+        Environment.GetEnvironmentVariable("WYU_SCENE_SMOOTH_EDGES"),
+        Environment.GetEnvironmentVariable("GROUNDWORK_SKY_LOOKUP_PROTOTYPE") == "1" ||
+            Environment.GetEnvironmentVariable("GROUNDWORK_SKY_SCATTERING_ATLAS") == "1"));
 
     internal static D3D12SceneColorOutput? Requested => Selected.Value;
 
     internal static string Status => Requested is { } output
         ? string.Create(CultureInfo.InvariantCulture,
-            $"Scene color: on (preview, exposure {output.Exposure:0.###}, edges {(output.SmoothEdges ? "on" : "off")}).")
+            $"Scene color: on (exposure {output.Exposure:0.###}, edges {(output.SmoothEdges ? "on" : "off")}).")
         : "Scene color: off.";
 
-    internal static D3D12SceneColorOutput? Parse(string? request, string? exposure, string? smoothEdges = null)
+    // The precomputed sky routes write display values, so asking for one keeps the display route unless scene color is explicit.
+    internal static D3D12SceneColorOutput? Parse(string? request, string? exposure, string? smoothEdges = null,
+        bool precomputedSky = false)
     {
-        if (request != "1")
+        var enabled = request switch
+        {
+            null or "" => !precomputedSky,
+            "1" => true,
+            "0" => false,
+            _ => throw new InvalidOperationException("WYU_SCENE_COLOR must be 0 or 1."),
+        };
+        if (!enabled)
             return null;
         var filter = smoothEdges switch
         {
@@ -38,8 +49,14 @@ internal static class ReferenceSceneColor
 
     internal static void Verify()
     {
-        Require(Parse(null, null) is null && Parse("", "2") is null && Parse("on", null) is null && Parse("0", null) is null,
-            "Scene color output must stay an explicit startup selection.");
+        Require(Parse(null, null) == new D3D12SceneColorOutput() && Parse("", "2") == new D3D12SceneColorOutput(2) &&
+            Parse(null, null, "0") == new D3D12SceneColorOutput(1, false),
+            "Scene color output must be the default and keep its exposure and edge settings.");
+        Require(Parse("0", null) is null && Parse("0", "invalid", "invalid") is null && Parse("0", null, "1") is null,
+            "WYU_SCENE_COLOR=0 must select the display route regardless of the other settings.");
+        Require(Parse(null, null, null, true) is null && Parse("", null, null, true) is null && Parse("0", null, null, true) is null &&
+            Parse("1", null, null, true) == new D3D12SceneColorOutput(),
+            "A precomputed sky must keep the display route unless scene color is explicit.");
         Require(Parse("1", null) == new D3D12SceneColorOutput() && Parse("1", "0.8") == new D3D12SceneColorOutput(0.8f) &&
             Parse("1", "64")?.Exposure == MaximumExposure, "Scene color output lost its requested exposure.");
         Require(Parse("1", null, "0") == new D3D12SceneColorOutput(1, false) &&
@@ -47,8 +64,12 @@ internal static class ReferenceSceneColor
             Parse("1", "0.8", "1") == Parse("1", "0.8", "") &&
             Parse("1", "0.8", "1") == Parse("1", "0.8"),
             "Edge filtering must be independently selectable without changing exposure or its default.");
-        Require(Parse(null, "invalid", "invalid") is null && Parse("0", null, "1") is null,
-            "Edge filtering must not enable the scene color preview by itself.");
+        foreach (var request in new[] { "on", "off", "2", "true", " 1", "0 " })
+        {
+            try { _ = Parse(request, null); }
+            catch (InvalidOperationException) { continue; }
+            throw new InvalidOperationException($"Scene color output accepted the invalid request {request}.");
+        }
         foreach (var filter in new[] { "on", "off", "2", "-1", "true", " 0", "0 " })
         {
             try { _ = Parse("1", null, filter); }

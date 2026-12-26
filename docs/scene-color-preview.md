@@ -1,24 +1,23 @@
-# Scene color preview
+# Scene color output
 
-Refs #67 and DaveBeusing/Groundwork#162. Unqualified startup preview, off by default and not saved.
+Refs #67 and DaveBeusing/Groundwork#162. The default output since the owner decision of 26 December 2026. The choice is made at startup and not saved.
 
-The default route writes linear light to the screen without the sRGB encode, so terrain looks too dark and edges are not filtered. The preview draws the world into a linear color target. One output pass then applies the exposure, a tone curve, the sRGB encode and an edge filter. See the [engine contract](https://github.com/DaveBeusing/Groundwork/blob/master/docs/architecture/scene-color-output.md).
+The previous display route wrote linear light to the screen without the sRGB encode, so terrain looked too dark and edges were not filtered. Scene color output draws the world into a linear color target. One output pass then applies the exposure, a tone curve, the sRGB encode and an edge filter. See the [engine contract](https://github.com/DaveBeusing/Groundwork/blob/master/docs/architecture/scene-color-output.md).
 
 ```powershell
-$env:WYU_SCENE_COLOR = '1'
+$env:WYU_SCENE_COLOR = '0' # optional, 0 selects the previous display route, default 1
 $env:WYU_SCENE_EXPOSURE = '0.8' # optional, above 0 and at most 64, default 1
 $env:WYU_SCENE_SMOOTH_EDGES = '1' # optional, 0 or 1, default 1
 WorldsYetUnseen.Client.exe --new-world
 ```
 
-To see the effects with the preview, add the existing [aurora](volume-aurora-preview.md) and [weather](cloud-weather-preview.md) options:
+To see the effects, add the existing [aurora](volume-aurora-preview.md) and [weather](cloud-weather-preview.md) options:
 
 ```powershell
-$env:WYU_SCENE_COLOR = '1'
 WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-clouds --preview-ground-fog --preview-activity 1
 ```
 
-Add `--preview-night --sky-view` for the aurora at night. Leave `WYU_SCENE_COLOR` unset for the default route.
+Add `--preview-night --sky-view` for the aurora at night. Clouds, aurora and ground fog stay opt-in.
 
 Use **render output** in the console to see the active setting. A change needs a restart.
 
@@ -27,12 +26,12 @@ For an edge-filter comparison, keep scene color enabled and change only
 camera, clock and exposure in both runs. This isolates the existing spatial
 filter while retaining the same exposure, tone curve and sRGB encode. The
 console reports both exposure and the edge setting. This option is ignored
-when scene color is off; it is not saved and does not change the default route.
+when scene color is off; it is not saved.
 
 - Biome, fog and material colors were tuned for the darker route and look brighter. Adjust the exposure before changing content.
-- Clouds, aurora and ground fog are drawn before the tone curve. They were tuned for the darker route as well and look brighter. Their owner acceptance is open.
-- The option uses the direct sky shaders. The precomputed sky routes stay off.
-- R09 receipts and native orbit captures ignore the option.
+- Clouds, aurora and ground fog are drawn before the tone curve. The owner accepted their look, including the night sky, on 26 December 2026. That view used WYU `f30e55d` and Groundwork `0.1.0-dev.51974093493.1` on L-KOLDBEUSING. It covers the look of the effects only.
+- Scene color uses the direct sky shaders, as the game did before. Requesting a precomputed sky, for example with `--twilight-atlas-preview`, selects the display route unless `WYU_SCENE_COLOR=1` is set.
+- R09 receipts, native orbit captures and the exact WARP pixel readback always use the display route. The sky backend, sunlight, weather, biome and Orbit PBR measurements select it, so their results stay comparable.
 
 ## GPU comparison
 
@@ -43,6 +42,25 @@ scripts/Measure-SceneColor.ps1 -OutputDirectory D:\evidence\scene-color -Machine
 ```
 
 `-Effects` adds clouds, full aurora activity and ground fog to both arms. The surface view must draw them in both arms. The result lists the renderer's status for every view, because higher views may use the existing fallback.
+
+### Visible ground fog and new aurora, 26 December 2026
+
+Three pairs with 400 frames per phase and route on L-KOLDBEUSING, with WYU `f30e55d` and Groundwork
+`0.1.0-dev.51974093493.1`, compared with the package of the next section. Adapter, driver, resolution and seed match.
+
+| View with all effects | Compared route | GPU p50 earlier package (ms) | GPU p50 this package (ms) |
+| --- | --- | --- | --- |
+| Day, surface | scene color off → on | 9.87 → 9.94 | 11.75 → 12.18 |
+| Day, ascent | scene color off → on | 3.23 → 3.27 | 3.22 → 3.30 |
+| Night, surface | night sky V1 → V2 | 12.45 → 12.22 | 12.64 → 12.63 |
+| Night, ascent | night sky V1 → V2 | 1.94 → 2.12 | 1.95 → 2.14 |
+
+- The GPU clock was not fixed and read higher than before: about 1155 to 1215 MHz by day and 1440 to 1575 MHz at
+  night on the surface. The real increase is therefore larger than the times show.
+- Aurora and ground fog were measured together. Their shares are unknown.
+- The effects were drawn in the surface and ascent views of every run. Orbit reported `UnsupportedCoverage`.
+- `summary.json` SHA-256: day `C2873E63D2D05C74CB14A057E07ABB13F11B05CDECFF637055A65041F399536A`,
+  night `0B811D712B884F99CA8E2B0803928C53BBA33B2C2DBAFE4A585F4BF6617A8FCE`.
 
 ### Faster ground fog, 26 December 2026
 

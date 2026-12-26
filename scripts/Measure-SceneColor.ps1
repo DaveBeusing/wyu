@@ -1,4 +1,4 @@
-# Paired GPU cost of the opt-in scene color output or of the detailed night sky. Diagnostic evidence, never a qualification.
+# Paired GPU cost of the scene color output (off: the previous display route) or of the detailed night sky. Diagnostic evidence, never a qualification.
 param(
     [string]$Assembly = (Join-Path $PSScriptRoot '../artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'),
     [Parameter(Mandatory)][string]$OutputDirectory,
@@ -59,7 +59,7 @@ function Invoke-Arm([int]$Pair, [string]$Mode) {
         if ($Mode -ceq 'off') { $options['WYU_NIGHT_SKY_CATALOGUE'] = '1' }
     }
     $sceneColor = $NightSky -or $Mode -ceq 'on'
-    if ($sceneColor) { $options['WYU_SCENE_COLOR'] = '1' }
+    $options['WYU_SCENE_COLOR'] = if ($sceneColor) { '1' } else { '0' }
     foreach ($option in $options.GetEnumerator()) { $start.Environment[$option.Key] = $option.Value }
 
     $process = [Diagnostics.Process]::Start($start)
@@ -164,7 +164,7 @@ $adapters = try { @(Get-CimInstance Win32_VideoController | Select-Object Name, 
     Smoke=[bool]$Smoke; Effects=[bool]$Effects; NightSky=[bool]$NightSky; Pairs=$Pairs; SamplesPerPhasePerArm=$count; Seed=42
     ClientSha256=$clientHash; RendererSha256=$rendererHash; StartedUtc=$startedUtc; FinishedUtc=[DateTime]::UtcNow.ToString('O')
     GpuInterval='Clear through the last draw pass, including the scene output pass. Uploads and Present are excluded.'
-    Baseline=$(if ($NightSky) { 'Scene color output at night with the previous catalogue sky.' } else { 'Default display output with the direct sky shaders in both arms.' })
+    Baseline=$(if ($NightSky) { 'Scene color output at night with the previous catalogue sky.' } else { 'Previous display output with the direct sky shaders in both arms.' })
     PhaseIdentities=$identities; SceneColorMemory=$memory; OpticalStatus=$optical; Summary=$summary
 } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'summary.json')
 $summary | Where-Object Pair -CEQ 'all' |
