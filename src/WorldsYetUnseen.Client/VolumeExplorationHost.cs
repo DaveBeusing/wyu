@@ -29,7 +29,9 @@ internal static partial class GameHost
         if (treeMaterialPreview && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
             !freeTestWorld || !twilightPreview || saveRoot is null || !TreeUvMaterials.Enabled))
             throw new InvalidOperationException("Tree preview requires its isolated interactive Orbit profile and complete material selection.");
-        if (volumeAurora is not null && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
+        var measuredEffects = volumeAurora is not null && flightSmoke && saveSmoke == "flight" &&
+            volumeAurora == SkyMeasurements.Effects;
+        if (volumeAurora is not null && !measuredEffects && (smokeSeed.HasValue || saveSmoke is not null || caveSmoke is not null ||
             treeMaterialPreview || modularCraft || twilightPreview || (saveRoot is not null && walkingPreview is null) || constructionContinue ||
             constructionMotion || constructionMeasure || terrainEditProof != TerrainEditFeedbackMode.None))
             throw new InvalidOperationException("Playable Aurora requires its interactive Far Horizon world selector.");
@@ -56,6 +58,8 @@ internal static partial class GameHost
             TerrainEditFeedbackMode.Keyboard => "Worlds Yet Unseen — Terrain feedback proof",
             TerrainEditFeedbackMode.OutcomesKeyboardE => "Worlds Yet Unseen — Terrain outcomes E",
             TerrainEditFeedbackMode.OutcomesKeyboardQ => "Worlds Yet Unseen — Terrain outcomes Q",
+            // The scripted shutdown finds its window by this title.
+            _ when measuredEffects => DesktopSmoke.WindowTitle,
             _ when treeMaterialPreview => TreeCutoutMaterials.Enabled
                 ? "Worlds Yet Unseen Tree Cutout Preview (Unqualified)"
                 : "Worlds Yet Unseen Tree Material Preview (Unqualified)",

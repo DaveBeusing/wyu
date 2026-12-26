@@ -16,7 +16,7 @@ internal sealed class LooseBodyFleetOwner : IDisposable
     internal LooseBodyFleetOwner(VolumeStreamingCoordinator terrain, bool projectedContact)
     {
         this.terrain = terrain;
-        Fleet = projectedContact ? LooseBodyFleet.CreateWithProjectedContact() : new();
+        Fleet = projectedContact ? LooseBodyFleet.CreateWithProjectedContact() : LooseBodyFleet.CreateWithOriginalContact();
         if (!Fleet.TryBindPublicationValues(terrain))
             throw new InvalidOperationException("Loose body value participant must bind before the first BeginTick.");
     }
