@@ -1,4 +1,5 @@
 using Groundwork.Voxels;
+using Groundwork.Rendering.Optics;
 using System.Numerics;
 using WorldsYetUnseen.Gameplay;
 
@@ -64,6 +65,36 @@ internal static class VolumeGroundFogProof
             reset == regional, "Fog auto must restore regional weather after an explicit override.");
         Console.WriteLine("PASS: explicit fog option, shared combinations, finite binary north request and unchanged walking policy.");
     }
+
+    internal static void VerifyRestoredClock(PlanetDescriptor original, PlanetDescriptor restored,
+        ulong tick, ulong restoredTick, double fraction)
+    {
+        var weather = new ReferenceWeather(new ReferencePlanet(original.WorldId, original.Seed));
+        var resumedWeather = new ReferenceWeather(new ReferencePlanet(restored.WorldId, restored.Seed));
+        var radius = original.RadiusMeters + 1;
+        PlanetVector[] sites = [new(16, radius, 16), new(radius, 0, 0), new(-radius, 0, 0),
+            new(0, 0, radius), new(0, 0, -radius)];
+        var expected = sites.Select(site => Sample(weather, site, original.Seed, tick)).ToArray();
+        Require(expected.Select(fog => fog.MountainHazeBlend).Distinct().Count() > 1,
+            "The restore fixture must include distinct mountain haze blends.");
+
+        for (var index = sites.Length - 1; index >= 0; index--)
+            Require(Sample(resumedWeather, sites[index], restored.Seed, restoredTick) == expected[index],
+                $"Continue changed the local fog recipe at site {index}.");
+        Require(Sample(resumedWeather, sites[^1], restored.Seed, restoredTick) == expected[^1],
+            "Revisiting a site changed its fog at the same saved clock.");
+
+        GroundFogProfile Sample(ReferenceWeather source, PlanetVector site, ulong seed, ulong time)
+        {
+            var sky = ReferenceSky.Create(site, Vector3.UnitZ, Vector3.UnitY, 1, seed, time, fraction, 0);
+            sky = VolumeAuroraProfile.Apply(sky, seed, time, fraction, new(PreviewGroundFog: true));
+            if (!VolumeGroundFogProfile.TryApply(sky, site, time, fraction, source, out var applied) ||
+                applied.GroundFog is not { Shape: GroundFogShape.ValleyMist } fog)
+                throw new InvalidOperationException("The saved weather did not derive the Valley Mist profile.");
+            return fog;
+        }
+    }
+
     private static void Require(bool value, string message)
     {
         if (!value) throw new InvalidOperationException(message);
