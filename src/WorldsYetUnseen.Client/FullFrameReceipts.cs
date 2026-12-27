@@ -228,7 +228,8 @@ internal sealed class FullFrameReceipts
                     ? "RETAINED" : "INCOMPLETE",
                 complete = false, coverage = "REQUIRES_OFFLINE_NATIVE_PRESENT_JOIN",
             });
-            output.Flush();
+            // The read-only hash handle must not overlap the inventory's write handle on Windows.
+            output.Dispose();
             ExportVolumeHosts(directory, stopped);
 
             void Append<T>(T row)
