@@ -14,7 +14,7 @@ param(
     [Parameter(ParameterSetName='Source')][switch]$RawGpuTiming,
     [switch]$FullFrameTiming,
     [switch]$ReferenceOrbitSamples,
-    [ValidateSet('surface','ascent','orbit')][string]$ReferencePhase,
+    [ValidateSet('surface','ascent','orbit','return','landing')][string]$ReferencePhase,
     [ValidateSet('A-B','A-C')][string]$ReferencePair,
     [switch]$EditedPadRoute,
     # Opt-in normal-cone rejection in the Horizon arm (Groundwork #212); the other arms are unchanged.
@@ -25,7 +25,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 function Get-SmokeFullFrameFlags([bool]$Full,[bool]$Raw,[bool]$Reference,[bool]$SelectedC,[bool]$Extent,[bool]$Edited,[string]$Pair='',[string]$Phase='') {
     if ($Full -and $Raw) { throw 'Asynchronous full-frame and serialized legacy timing are separate cohorts.' }
-    if ($Phase -and ($Reference -or $Phase -cnotin @('surface','ascent','orbit'))) {
+    if ($Phase -and ($Reference -or $Phase -cnotin @('surface','ascent','orbit','return','landing'))) {
         throw 'Select exactly one reference phase, or the legacy ReferenceOrbitSamples option.'
     }
     $referenceRequested=$Reference -or [bool]$Phase
@@ -64,7 +64,7 @@ function Assert-SmokeFullFrameReport($Report,[bool]$Reference,[string]$Phase='or
     }
 }
 function Assert-SmokeVolumeFrameReport($Report,[string]$Phase) {
-    if ($Phase -cnotin @('surface','ascent') -or $Report.ObservationIntegrity -cne 'VALIDATED' -or
+    if ($Phase -cnotin @('surface','ascent','landing') -or $Report.ObservationIntegrity -cne 'VALIDATED' -or
         $Report.CaptureCoverage -cne 'COMPLETE' -or $Report.Qualification -cne 'UNQUALIFIED' -or
         $Report.PhysicalDisplay -cne 'UNAVAILABLE' -or $Report.ObservationScope -cne 'volume-camera-host-gpu-present' -or
         $Report.LostOrFailedReceipts -ne 0) { throw 'Volume reference raw observation integrity or scope failed.' }
@@ -338,7 +338,7 @@ function Assert-SmokeEditedCapture($Report,[string]$Capture,$Evidence,[int]$Expe
 }
 $fullFrameFlags=Get-SmokeFullFrameFlags $FullFrameTiming.IsPresent $RawGpuTiming.IsPresent $ReferenceOrbitSamples.IsPresent $RootSelectC.IsPresent $ReferenceExtent.IsPresent $EditedPadRoute.IsPresent $ReferencePair $ReferencePhase
 $referenceSamplePhase=$fullFrameFlags['WYU_ORBIT_FULL_FRAME_REFERENCE']
-$volumeReference=$referenceSamplePhase -cin @('surface','ascent')
+$volumeReference=$referenceSamplePhase -cin @('surface','ascent','landing')
 $arms=@(Get-SmokeArms $RootSelectC.IsPresent $ReferencePair)
 $absoluteDeadline=Read-SmokeDeadline $DeadlineUtc ([DateTimeOffset]::UtcNow)
 Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count * (Get-SmokeChildrenPerArm $FullFrameTiming.IsPresent $volumeReference))

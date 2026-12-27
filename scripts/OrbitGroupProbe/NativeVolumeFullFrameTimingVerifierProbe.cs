@@ -157,7 +157,7 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
         var select=type.GetMethod("ReferenceSamplesFor",flags)!;
         var valid=type.GetMethod("ValidReferenceRequest",flags)!;
         var previous=Environment.GetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE");
-        string[] phases=["surface","ascent","orbit"];
+        string[] phases=["surface","ascent","orbit","return","landing"];
         try
         {
             foreach(var phase in phases)
@@ -171,7 +171,7 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
                     (bool)valid.Invoke(null,[phase,"1",false])!)
                     throw new InvalidOperationException("Reference phase lost its explicit timing/collection guards.");
             }
-            foreach(var invalid in new string?[]{null,"","all","return","landing","Surface","orbit ","surface,orbit"})
+            foreach(var invalid in new string?[]{null,"","all","Surface","orbit ","surface,orbit"})
             {
                 Environment.SetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE",invalid);
                 if((bool)valid.Invoke(null,[invalid,"1",true])! ||
