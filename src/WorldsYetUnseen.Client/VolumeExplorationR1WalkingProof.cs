@@ -78,17 +78,46 @@ internal sealed partial class VolumeExploration
         }
         CheckConstructionProof(frame.ToLocal(state.Position).X>start.X,"wall approach must include actual travel");
         var comparisonBegin=await BeginAsync(token).ConfigureAwait(false);terrain.BeginTick(comparisonBegin);
-        var comparisonBefore=_ports.Committed.Read();
-        var comparison=terrain.TryPlanMovementWithStaticObstacles(state,1,0,collision.Query,
-            VolumeWalkingPolicy.ExactSlide,out var comparisonStatus,VolumeQueryLimits.Default);
-        Console.WriteLine("R1-REBASE-COMPARISON "+JsonSerializer.Serialize(new{phase="before",input=state,
-            status=comparisonStatus.ToString(),result=comparison?.Result,limits=VolumeQueryLimits.Default}));
-        var comparisonAfter=_ports.Committed.Read();
-        CheckConstructionProof(ReferenceEquals(comparisonBefore.Root,comparisonAfter.Root) && comparisonBefore.Stamp==comparisonAfter.Stamp &&
-            comparisonStatus==VolumeQueryStatus.Clear && comparison is not null,"pre-rebase comparison requires an authoritative clear plan");
-        VerifyR1DiagnosticClearance(terrain,collision,frame,comparison!.Result.State,"before-rebase");
-        var expectedRebaseResult=comparison!.Result;
-        Finish(await SealAsync(BarrierKind.CommitResults,token).ConfigureAwait(false));
+        PlanetWalkResult expectedRebaseResult;
+        VolumeQueryStatus comparisonStatus;
+        var comparisonTickOpen=true;
+        try
+        {
+            var comparisonBefore=_ports.Committed.Read();
+            var comparison=terrain.TryPlanMovementWithStaticObstacles(state,1,0,collision.Query,
+                VolumeWalkingPolicy.ExactSlide,out comparisonStatus,VolumeQueryLimits.Default);
+            Console.WriteLine("R1-REBASE-COMPARISON "+JsonSerializer.Serialize(new{phase="before",input=state,
+                status=comparisonStatus.ToString(),result=comparison?.Result,limits=VolumeQueryLimits.Default}));
+            var comparisonAfter=_ports.Committed.Read();
+            CheckConstructionProof(ReferenceEquals(comparisonBefore.Root,comparisonAfter.Root) && comparisonBefore.Stamp==comparisonAfter.Stamp &&
+                comparisonStatus==VolumeQueryStatus.Clear && comparison is not null,"pre-rebase comparison requires an authoritative clear plan");
+            VerifyR1DiagnosticClearance(terrain,collision,frame,comparison!.Result.State,"before-rebase");
+            expectedRebaseResult=comparison!.Result;
+            // Once sealing starts, never attempt to seal this cut a second time on failure.
+            comparisonTickOpen=false;
+            Finish(await SealAsync(BarrierKind.CommitResults,token).ConfigureAwait(false));
+        }
+        catch(Exception originalFailure)
+        {
+            if(comparisonTickOpen)
+            {
+                try
+                {
+                    if(_ports.Committed.Read().Stamp==comparisonBegin)
+                    {
+                        comparisonTickOpen=false;
+                        Finish(await SealAsync(BarrierKind.CommitResults,token).ConfigureAwait(false));
+                    }
+                }
+                catch(Exception cleanupFailure)
+                {
+                    try { Console.Error.WriteLine("R1 comparison tick cleanup also failed; preserving original failure: "+
+                        originalFailure+"; cleanup: "+cleanupFailure); }
+                    catch { /* Diagnostic output must not replace the original failure. */ }
+                }
+            }
+            throw;
+        }
         var prior=terrain.View.Frame;
         CheckConstructionProof(prior.TryRebase(Add(state.Position,Scale(frame.XAxis,24)),out var rebased),"R1 must force rebase");
         CheckConstructionProof(await LoadAsync(terrain,renderHost.Active,state.Position,state.Heading,rebased,token).ConfigureAwait(false)
@@ -141,7 +170,10 @@ internal sealed partial class VolumeExploration
 
 internal static partial class GameHost
 {
-    internal static int RunR1WalkingCpuProof(string fixture)
+    internal static int RunR1WalkingCpuProof(string fixture)=>RunR1WalkingCpuProofCore(fixture,false);
+    internal static int RunR1WalkingContactCpuProof(string fixture)=>RunR1WalkingCpuProofCore(fixture,true);
+
+    private static int RunR1WalkingCpuProofCore(string fixture,bool contact)
     {
         if(!Path.IsPathFullyQualified(fixture) || fixture.Length<3 || !char.IsAsciiLetter(fixture[0]) ||
             fixture[1]!=':' || fixture[2] is not ('\\' or '/'))
@@ -164,7 +196,7 @@ internal static partial class GameHost
             items is null || construction is null || construction.Anchors.Length!=1 || construction.Blocks.Length!=2)
             throw new InvalidOperationException("CPU R1 game payload refused.");
         using var cancel=new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        return RunEditProofWorld(world=>VolumeExploration.RunR1WalkingCpu(world,slot,construction,cancel.Token),
+        return RunEditProofWorld(world=>VolumeExploration.RunR1WalkingCpu(world,slot,construction,cancel.Token,contact),
             checkpoint.Tick,world=>new CaveInventory(world,items,landing){Construction=construction});
     }
 }
@@ -218,7 +250,7 @@ internal sealed partial class VolumeExploration
             "R1 pose must independently clear terrain and static collision and retain the wall boundary");
     }
 
-    internal static async Task<int> RunR1WalkingCpu(WorldSafetyPorts world,VolumeWorldSlot slot,ConstructionState construction,CancellationToken token)
+    internal static async Task<int> RunR1WalkingCpu(WorldSafetyPorts world,VolumeWorldSlot slot,ConstructionState construction,CancellationToken token,bool contact=false)
     {
         var checkpoint=slot.Checkpoint!;
         var state=checkpoint.Player!.Value;
@@ -247,7 +279,9 @@ internal sealed partial class VolumeExploration
             construction.Blocks.Count(b=>b is {Type:ConstructionBlockType.Long,X:0,Y:0,Z:0,Orientation:0})==1 &&
             construction.Blocks.Count(b=>b is {Type:ConstructionBlockType.Cube,X:2,Y:1,Z:0,Orientation:0})==1,
             "CPU R1 requires exact native floor/wall geometry and start pose");
-        for(var step=0;step<3;step++)
+        // Separate fixed trajectory coverage; the original CPU entry remains exactly three attempts.
+        var attempts=contact?14:3;
+        for(var step=0;step<attempts;step++)
         {
             token.ThrowIfCancellationRequested();
             if(step>0){var begin=await exploration.BeginAsync(token).ConfigureAwait(false);terrain.BeginTick(begin);CheckConstructionProof(!terrain.Statistics.MovementHeld,"CPU R1 movement remains held after BeginTick");}
@@ -258,8 +292,16 @@ internal sealed partial class VolumeExploration
                     new(-.03375011725183619,-.0004475902157061943,3.9998575868068285));
                 CheckConstructionProof(SameState(state,expected),"CPU R1 step2 is not bit-identical to last native committed pose");
             }
+            if(contact && step==13)
+            {
+                var expectedContact=new PlanetWalkState(new(4149.99160655877,55.16128143194483,35.273089258679114),
+                    new(-.008497751868230995,-.00011269711912300379,.9999638871042021),
+                    new(-4.929858240544909E-08,-1.560089685270995E-07,6.044107927870546E-06));
+                CheckConstructionProof(SameState(state,expectedContact),"CPU R1 contact input must match native e8 attempt13 bit-exactly");
+            }
             var before=world.Publication.Committed.Read();
-            var(production,productionStatus,exact,exactStatus)=PlanR1WalkingAttempt(terrain,state,collision,step,"cpu-ack-NOT-native");
+            var(production,productionStatus,exact,exactStatus)=PlanR1WalkingAttempt(terrain,state,collision,step,
+                contact?"cpu-contact14-ack-NOT-native":"cpu-ack-NOT-native");
             var after=world.Publication.Committed.Read();
             CheckConstructionProof(ReferenceEquals(before.Root,after.Root) && before.Stamp==after.Stamp,"CPU R1 planning changed authority");
             if(productionStatus!=VolumeQueryStatus.Clear || production is null || exactStatus!=VolumeQueryStatus.Clear || exact is null ||
@@ -273,7 +315,8 @@ internal sealed partial class VolumeExploration
             exploration.VerifyR1DiagnosticClearance(terrain,collision,anchor,exact.Result.State,$"cpu-step-{step}");
             state=(await exploration.CommitConstructionMotionAsync(terrain,exact,token).ConfigureAwait(false)).State;
         }
-        Console.WriteLine("R1 CPU three-step diagnostic PASSED; native walking acceptance remains OPEN.");
+        Console.WriteLine(contact?"R1 CPU fourteen-attempt contact diagnostic PASSED; native walking acceptance remains OPEN.":
+            "R1 CPU three-step diagnostic PASSED; native walking acceptance remains OPEN.");
         return 0;
     }
 }
