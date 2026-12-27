@@ -1,0 +1,264 @@
+using System.Diagnostics;
+using Groundwork.Core;
+using Groundwork.Persistence;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
+
+namespace WorldsYetUnseen.Client;
+
+internal sealed record EditedCheckpointWitness(VolumeCheckpoint Checkpoint, LatticeCoordinate Center,
+    long[] Density, VolumeRayHit[] Hits, int Ore);
+
+internal static partial class GameHost
+{
+    internal static void VerifyEditedCheckpoints(string fixtureRoot)
+    {
+        foreach (var profile in new[] { VolumeWorldSlot.WorldProfile.Reference, VolumeWorldSlot.WorldProfile.Connected })
+        {
+            var root = Path.Combine(fixtureRoot, "edited-continue", profile.ToString(), "v2");
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+            EditedCheckpointWitness saved;
+            Guid id;
+            ReferenceBiomeBlend[]? biomes;
+            using (var slot = VolumeWorldSlot.Create(root, 42, profile))
+            {
+                id = VolumeWorldSlot.List(root).Single();
+                biomes = Biomes(slot.Planet);
+                saved = RunEditProofWorld(world => VolumeExploration.ProveEditedCheckpoint(world, slot, null, cancel.Token));
+            }
+            // Two fresh hosts: the first continues editing; the second verifies its new save.
+            for (var generation = 1; generation <= 2; generation++)
+            {
+                using var slot = VolumeWorldSlot.Open(root, id, out var status);
+                if (status != VolumeSlotStatus.Loaded || slot?.Checkpoint is not { } checkpoint)
+                    throw new InvalidOperationException($"Edited Continue failed ({profile}, {status}).");
+                Check(checkpoint.Planet == saved.Checkpoint.Planet && checkpoint.Player == saved.Checkpoint.Player &&
+                    checkpoint.Operation == saved.Checkpoint.Operation && checkpoint.Tick == saved.Checkpoint.Tick &&
+                    checkpoint.TerrainRevision == saved.Checkpoint.TerrainRevision &&
+                    checkpoint.Overlay.SequenceEqual(saved.Checkpoint.Overlay) && checkpoint.Game.SequenceEqual(saved.Checkpoint.Game),
+                    "Edited Continue changed identity, pose, revision, overlay or resources.");
+                Check(biomes is null || biomes.SequenceEqual(Biomes(slot.Planet)!), "Editing/Continue changed canonical biomes.");
+                var previous = saved;
+                saved = RunEditProofWorld(world => VolumeExploration.ProveEditedCheckpoint(world, slot, previous, cancel.Token,
+                    editAgain: generation == 1), checkpoint.Tick, worldId => RestoreInventory(worldId, checkpoint));
+            }
+            Console.WriteLine($"PASS: edited {profile} checkpoint restored twice; density/materials, identity, pose and resources match; post-Continue edits saved.");
+        }
+
+        static CaveInventory RestoreInventory(WorldId world, VolumeCheckpoint checkpoint)
+        {
+            Check(InventoryCheckpoint.Read(checkpoint, out var items, out var construction, out var landing, out _, out var craft) ==
+                SaveGameValidation.Valid && items is not null && construction is not null, "Edited inventory decode failed.");
+            return new(world, items!, landing) { Construction = construction!, Craft = craft };
+        }
+
+        static ReferenceBiomeBlend[]? Biomes(ReferencePlanet? planet)
+        {
+            if (planet is null) return null;
+            var biomes = new ReferenceBiomes(planet);
+            var radius = planet.Descriptor.RadiusMeters;
+            return [biomes.Evaluate(new(16, radius, 16)), biomes.Evaluate(new(radius, 0, 0)),
+                biomes.Evaluate(new(-radius, 0, 0)), biomes.Evaluate(new(0, 0, radius)), biomes.Evaluate(new(0, 0, -radius))];
+        }
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    internal static async Task<EditedCheckpointWitness> ProveEditedCheckpoint(WorldSafetyPorts world, VolumeWorldSlot slot,
+        EditedCheckpointWitness? previous, CancellationToken token, bool editAgain = true)
+    {
+        using var exploration = new VolumeExploration(world, slot.Planet, null!, null, null, slot, null);
+        using var terrain = exploration.CreateTerrain();
+        var position = slot.Planet?.FindSpawnCandidates().First() ?? CavePlanet.SurfaceProbe;
+        var heading = slot.Cave is null ? East : CavePlanet.Heading;
+        var selection = exploration.SelectTerrain(position, heading);
+        Check(terrain.View.Frame.TryRebase(position, out var frame), "Edited fixture frame refused.");
+        var view = terrain.ChangeView(frame, 1);
+        Check(terrain.ConfirmMask(view), "Edited fixture mask refused.");
+        var revision = slot.Checkpoint?.TerrainRevision ?? 1;
+        Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, revision, exploration.MeshBytes,
+            exploration.Charge(selection), exploration.Field, out var staged) == VolumeAdmission.Accepted && staged is not null,
+            "Edited fixture terrain refused.");
+        using (var work = staged!)
+        {
+            Check(await ExecuteTerrainAsync(work, token).ConfigureAwait(false), "Edited fixture terrain did not build.");
+            await exploration.PublishLocalEditCpuWork(terrain, work, view, token).ConfigureAwait(false);
+        }
+
+        if (previous is null)
+        {
+            PlanetWalkState player;
+            if (slot.Planet is { } planet)
+            {
+                Check(planet.TryConfirmSpawn(terrain, position, out var spawn), "Edited fixture spawn failed.");
+                player = new(spawn.Foot, heading, default);
+            }
+            else
+            {
+                using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Edited fixture read refused.");
+                player = CaveTerrain.TryConfirm(lease, position) ?? throw new InvalidOperationException("V3 checkpoint spawn failed.");
+            }
+            var movement = slot.Cave is null ? terrain.TryPlanMovement(player, 0, 0, out _) :
+                CaveTerrain.TryPlanMovement(terrain, player, 0, 0, out _);
+            Check(movement is not null, "Edited fixture standing player refused.");
+            var cut = await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
+            var prepared = terrain.TryPrepareMovement(movement!, cut, [])
+                ?? throw new InvalidOperationException("Edited fixture pose publication refused.");
+            Check(exploration.Finish(cut, prepared).Status == BarrierStatus.Committed, "Edited fixture pose did not commit.");
+        }
+        else
+        {
+            Check(world.Publication.Committed.Read().Root is VolumeWorldRoot { Player: { } actor } && actor == previous.Checkpoint.Player,
+                "Continued edited pose was not published.");
+            exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        }
+
+        var center = previous?.Center ?? FindCenter();
+        var before = Observe();
+        if (previous is not null)
+        {
+            Check(before.Density.SequenceEqual(previous.Density) && before.Hits.SequenceEqual(previous.Hits) && before.Ore == previous.Ore,
+                "Continue changed published density, material-bearing rays or live ore inventory.");
+            if (slot.Cave is not null) Check(CountOre() == 0, "Continue resurrected a mined ore deposit.");
+            if (!editAgain) return new(slot.Checkpoint!, center, before.Density, before.Hits, before.Ore);
+        }
+
+        var oldOverlay = Overlay();
+        var oldRevision = exploration._published.TerrainRevision;
+        var oreBefore = exploration.CaveOre;
+        if (slot.Cave is not null && previous is null)
+        {
+            var deposits = CountOre();
+            Check(deposits > 0, "V3 fixture has no natural ore to deplete.");
+            await Edit(VolumeBrushOperation.Remove, 0).ConfigureAwait(false);
+            Check(exploration.CaveOre == oreBefore + deposits && CountOre() == 0, "V3 mining did not award/deplete ore atomically.");
+        }
+        else if (slot.Cave is null && previous is not null)
+        {
+            await Edit(VolumeBrushOperation.Remove, 0).ConfigureAwait(false);
+        }
+        else
+        {
+            await Edit(VolumeBrushOperation.Add, slot.Cave is null ? (ushort)2 : CavePlanet.MiddleRock).ConfigureAwait(false);
+            Check(Observe().Hits.Any(hit => hit.Material == (slot.Cave is null ? 2 : CavePlanet.MiddleRock)),
+                "The edited local material was not present in published collision.");
+            if (slot.Cave is not null)
+            {
+                Check(CountOre() == 0, "Filling a continued deposit reset depletion.");
+                await Edit(VolumeBrushOperation.Remove, 0).ConfigureAwait(false);
+                Check(exploration.CaveOre == oreBefore && CountOre() == 0, "Remining after Continue awarded duplicate ore.");
+            }
+        }
+        Check(exploration._published.TerrainRevision > oldRevision && !Overlay().SequenceEqual(oldOverlay),
+            "Edited checkpoint fixture did not change actual overlay data.");
+        var after = Observe();
+        Check(!after.Density.SequenceEqual(before.Density) || !after.Hits.SequenceEqual(before.Hits),
+            "Edited checkpoint fixture did not change local geometry/materials.");
+        var result = await exploration.SaveAsync(terrain, token).ConfigureAwait(false);
+        if (result.Status != VolumeSlotStatus.Committed || result.Checkpoint is not { Player: not null } saved)
+            throw new InvalidOperationException($"Edited Save did not commit ({result.Status}).");
+        Check(saved.Generation == (previous?.Checkpoint.Generation ?? 0) + 1 && saved.TerrainRevision == exploration._published.TerrainRevision &&
+            saved.Overlay.SequenceEqual(Overlay()) && saved.Planet == exploration.Descriptor, "Save missed the edited authoritative state.");
+        return new(saved, center, after.Density, after.Hits, after.Ore);
+
+        LatticeCoordinate FindCenter()
+        {
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Edited center read refused.");
+            if (slot.Cave is { } cave)
+            {
+                var origin = cave.Descriptor.SampleAt(position).Vertex;
+                for (var x = -12; x <= -2; x++)
+                for (var y = -18; y <= 8; y++)
+                for (var z = -10; z <= 10; z++)
+                {
+                    var target = new LatticeCoordinate(origin.X + x, origin.Y + y, origin.Z + z);
+                    if (cave.Field.SampleMaterial(target) == CavePlanet.Ore &&
+                        lease.TryReadDensity(new(cave.Descriptor.WorldId, cave.Descriptor.PlanetId, target), out var density) && density < 0 &&
+                        (cave.Field.SampleDensity(target with { X = target.X + 1 }) > 0 ||
+                         cave.Field.SampleDensity(target with { X = target.X - 1 }) > 0 ||
+                         cave.Field.SampleDensity(target with { Y = target.Y + 1 }) > 0 ||
+                         cave.Field.SampleDensity(target with { Y = target.Y - 1 }) > 0 ||
+                         cave.Field.SampleDensity(target with { Z = target.Z + 1 }) > 0 ||
+                         cave.Field.SampleDensity(target with { Z = target.Z - 1 }) > 0) &&
+                        InventoryOrePreview.TryCount(lease, cave.Field, target, out var count) && count > 0)
+                        return target;
+                }
+                throw new InvalidOperationException("No bounded natural V3 ore witness in the published entrance window.");
+            }
+            var hits = new VolumeRayHit[8];
+            var start = position with { X = position.X + 6, Y = position.Y + 8, Z = position.Z + 6 };
+            var ray = lease.Raycast(start, start with { Y = position.Y - 10 }, hits);
+            Check(ray.Status == VolumeQueryStatus.Contact && ray.Count > 0, "Edited reference ray missed.");
+            var hit = hits[0];
+            return exploration.Descriptor.SampleAt(new(hit.Position.X + .75 * hit.Normal.X,
+                hit.Position.Y + .75 * hit.Normal.Y, hit.Position.Z + .75 * hit.Normal.Z)).Vertex;
+        }
+
+        int CountOre()
+        {
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Ore preview read refused.");
+            Check(InventoryOrePreview.TryCount(lease, slot.Cave!.Field, center, out var count), "Ore preview failed.");
+            return count;
+        }
+
+        byte[] Overlay()
+        {
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Overlay read refused.");
+            var bytes = new byte[lease.EditOverlayBytes];
+            Check(lease.TryWriteEditOverlay(bytes, out var written) && written == bytes.Length, "Overlay capture failed.");
+            return bytes;
+        }
+
+        (long[] Density, VolumeRayHit[] Hits, int Ore) Observe()
+        {
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Edited witness read refused.");
+            var density = new long[125];
+            var index = 0;
+            for (var x = -2; x <= 2; x++)
+            for (var y = -2; y <= 2; y++)
+            for (var z = -2; z <= 2; z++)
+                Check(lease.TryReadDensity(new(exploration.Descriptor.WorldId, exploration.Descriptor.PlanetId,
+                    new(center.X + x, center.Y + y, center.Z + z)), out density[index++]), "Edited density sample unavailable.");
+            var point = new PlanetVector(center.X, center.Y, center.Z);
+            var observed = new List<VolumeRayHit>();
+            foreach (var axis in new[] { new PlanetVector(5, 0, 0), new PlanetVector(0, 5, 0), new PlanetVector(0, 0, 5) })
+            {
+                var hits = new VolumeRayHit[8];
+                var start = new PlanetVector(point.X + axis.X, point.Y + axis.Y, point.Z + axis.Z);
+                var end = new PlanetVector(point.X - axis.X, point.Y - axis.Y, point.Z - axis.Z);
+                var ray = lease.Raycast(start, end, hits, CaveQueries);
+                Check(ray.Status is VolumeQueryStatus.Contact or VolumeQueryStatus.Clear, "Edited material ray was not answered.");
+                observed.AddRange(hits[..ray.Count]);
+            }
+            return (density, observed.ToArray(), exploration.CaveOre);
+        }
+
+        async Task Edit(VolumeBrushOperation operation, ushort material)
+        {
+            var begin = await exploration.BeginAsync(token).ConfigureAwait(false);
+            _ = terrain.BeginTick(begin);
+            var old = exploration._published;
+            var brush = new VolumeBrushIntent(begin.Tick, 1, old.TerrainRevision,
+                new(center.X - 1, center.Y - 1, center.Z - 1), new(center.X + 1, center.Y + 1, center.Z + 1), operation, material);
+            Check(terrain.SealEditTick(begin.Tick, exploration.Descriptor, [brush]) == VolumeAdmission.Accepted, "Edited seal refused.");
+            exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+            var changedView = terrain.ChangeView(old.View.Frame, old.View.RendererEpoch);
+            Check(terrain.ConfirmMask(changedView), "Edited mask refused.");
+            var selected = exploration.SelectTerrain(position, heading, brush);
+            var (work, admission) = await exploration.AdmitTerrainAsync(terrain,
+                new(VolumeWorkClass.FirstEdit, changedView, old.TerrainRevision, old.TerrainRevision + 1, selected, brush),
+                Stopwatch.GetTimestamp(), token).ConfigureAwait(false);
+            Check(admission == VolumeAdmission.Accepted && work is not null, "Edited work refused.");
+            using (work)
+            {
+                Check(await ExecuteTerrainAsync(work!, token).ConfigureAwait(false), "Edited CPU work failed.");
+                await exploration.PublishLocalEditCpuWork(terrain, work!, changedView, token).ConfigureAwait(false);
+            }
+            Check(terrain.TryReadEdit(brush.Tick, brush.Id, out var status, out var receipt) &&
+                status == VolumeEditStatus.Committed && receipt is not null, "Edited commit receipt missing.");
+            exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        }
+    }
+}

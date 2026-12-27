@@ -22,6 +22,7 @@ internal static class WorldCatalogueProof
             ("existing slots remain discoverable from new-world choice", VerifySlotHint),
             ("verified actual checkpoint projection", () => VerifyHealthy(root)),
             ("biomes after Save and Continue", () => GameHost.VerifyBiomeContinue(root)),
+            ("edited biome and V3 checkpoints", () => GameHost.VerifyEditedCheckpoints(root)),
             ("verified read-only recovery", () => VerifyRecovery(root)),
             ("retained and unresolved intents", () => VerifyIntents(root)),
             ("existing lock and observed contention", () => VerifyLocks(root)),
