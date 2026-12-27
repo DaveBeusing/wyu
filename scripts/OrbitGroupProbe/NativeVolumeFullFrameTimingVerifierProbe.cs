@@ -17,6 +17,44 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
             Accept("complete-near", _ => { }, r => r.CaptureCoverage == "COMPLETE" && r.JoinedFrames == 3 &&
                 r.Phases[0].HostP99 is > 0 && r.Qualification == "UNQUALIFIED" && r.PhysicalDisplay == "UNAVAILABLE" &&
                 r.ObservationScope == "volume-camera-host-gpu-present");
+            Accept("zero-native-orbital-fields", f => {
+                foreach (var row in f.Native.Rows.Skip(2)) {
+                    row["present"]!["RenderOwnerLifetime"]=0L; row["present"]!["RenderFrameSequence"]=0UL;
+                    row["present"]!["RenderQueueFence"]=0UL;
+                }
+            }, r => r.CaptureCoverage=="COMPLETE" && r.Samples.All(s=>s.NativePresentCallOrdinal>0 && s.NativePresentFence>0));
+            Accept("absent-bridge-no-retroactive-rescue", f => f.OmitBridges=true, Incomplete);
+            Accept("missing-bridge", f => f.Bridges.RemoveAt(1), Incomplete);
+            Accept("duplicate-bridge", f => f.Bridges.Add(f.Bridges[1].DeepClone().AsObject()), Incomplete);
+            Accept("bridge-wrong-draw", f => f.Bridges[1]["bridge"]!["drawFence"]=999UL, Incomplete);
+            Accept("bridge-nearby-present-fence", f => f.Bridges[1]["bridge"]!["presentFence"]=104UL, Incomplete);
+            Accept("bridge-nearby-present-qpc", f => f.Bridges[1]["bridge"]!["afterQpc"]=331L, Incomplete);
+            Accept("bridge-loss", f => f.BridgeInventory["lost"]=1UL, Incomplete);
+            Accept("renderer-registration-owner-contradiction", f => {
+                f.BridgeInventory["rendererRegistrations"]=2;
+                f.Bridges[1]["bridge"]!["rendererRegistration"]=2;
+            }, Incomplete);
+            Accept("two-renderer-owners-one-actual-present-call", f => {
+                f.BridgeInventory["rendererRegistrations"]=2;
+                // Distinct source sequences, registrations and GPU owners satisfy
+                // every source/draw/callback guard but claim the SAME native call.
+                f.Bridges[1]["bridge"]!["rendererRegistration"]=2;
+                f.Bridges[1]["bridge"]!["presentFence"]=102UL;
+                f.Bridges[1]["bridge"]!["afterQpc"]=230L;
+                var gpu=f.Gpus[1]["gpu"]!; gpu["ownerLifetime"]=78L;
+                gpu["ownerBeginQpc"]=170L; gpu["recordBeginQpc"]=190L;
+                gpu["submitEndQpc"]=215L; gpu["receiptQpc"]=250L;
+                var host=f.Hosts[1]["host"]!; host["hostBeginQpc"]=180L;
+                host["submitEnterQpc"]=185L; host["submitReturnQpc"]=200L;
+                foreach(var row in f.Native.Rows.Skip(2)) {
+                    row["present"]!["RenderOwnerLifetime"]=0L; row["present"]!["RenderFrameSequence"]=0UL;
+                    row["present"]!["RenderQueueFence"]=0UL;
+                }
+            }, r => Incomplete(r) && r.DuplicateOrAmbiguousRecords>0 && r.JoinedFrames==2 &&
+                r.Samples.Select(s=>(s.SwapChain,s.NativePresentCallOrdinal)).Distinct().Count()==2);
+            Reject("bridge-wrong-process", f => f.Bridges[1]["bridge"]!["processId"]=999);
+            Reject("bridge-incoherent-sequence", f => f.Bridges[1]["bridge"]!["presentedSequence"]=999UL);
+            Reject("bridge-unsafe-page", f => f.BridgeUnsafePage="../bridge.jsonl");
             Accept("owner-before-host", f => f.Hosts[1]["host"]!["submitReturnQpc"] = 319L,
                 r => r.CaptureCoverage == "COMPLETE" && r.Samples[1].SubmissionLatencyNs == r.Samples[1].HostNs);
             Accept("missing-host", f => f.Hosts.RemoveAt(1), Incomplete);
@@ -74,6 +112,8 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
             Reject("negative-host-clock", f => f.Hosts[1]["host"]!["hostBeginQpc"] = -1L);
             var stale=Fixture.Create(root,"stale-shared-hash"); stale.Flush();
             stale.Inventory["fullFrameInventorySha256"]=new string('F',64); stale.WriteInventory(); MustReject(stale);
+            var staleBridge=Fixture.Create(root,"stale-bridge-hash"); staleBridge.Flush();
+            staleBridge.BridgeInventory["volumeHostInventorySha256"]=new string('F',64); staleBridge.WriteBridgeInventory(); MustReject(staleBridge);
             var counters=Fixture.Create(root,"contradictory-counters"); counters.Flush();
             counters.Inventory["faultedSubmissions"]=1UL; counters.WriteInventory(); MustReject(counters);
             Console.WriteLine($"PASS: {count} volume host/GPU/Present scope, denominator and failure controls; no native evidence.");
@@ -106,6 +146,7 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
     {
         var type=client.GetType("WorldsYetUnseen.Client.FullFrameReceipts",true)!;
         VerifyReferenceRequests(type);
+        VerifyPresentBridgeCollector(type);
         const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
         var instance=Activator.CreateInstance(type,nonPublic:true)!;
         var root=Path.Combine(Path.GetTempPath(),"wyu-volume-collector-proof-"+Guid.NewGuid().ToString("N"));
@@ -183,11 +224,72 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
         finally { Environment.SetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE",previous); }
     }
 
+    private static void VerifyPresentBridgeCollector(Type type)
+    {
+        const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
+        var instance=Activator.CreateInstance(type,nonPublic:true)!;
+        var record=type.GetMethod("RecordPresentBridge",flags)!;
+        var parameters=record.GetParameters();
+        // Identity token only: no constructor, native device, worker or renderer
+        // method is run. The same producer validator/storage/export is exercised.
+        var renderer=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(parameters[0].ParameterType);
+        type.GetMethod("Register",flags)!.Invoke(instance,[renderer]);
+        var snapshot=Activator.CreateInstance(parameters[2].ParameterType)!;
+        void Set(string name,object value)=>parameters[2].ParameterType.GetProperty(name)!.SetValue(snapshot,value);
+        Set("FrameSequence",7UL); Set("PresentedSequence",7UL); Set("DrawFence",11UL);
+        Set("PresentFence",13UL); Set("PresentTimestamp",100L);
+        // Retirement is deliberately left at zero: the callback does not promise
+        // prior completion. Actual completion comes from the later GPU receipt.
+        record.Invoke(instance,[renderer,true,snapshot,13UL,100L]);
+        record.Invoke(instance,[renderer,true,snapshot,13UL,101L]);
+        record.Invoke(instance,[renderer,false,snapshot,13UL,100L]);
+        Set("PresentedSequence",8UL); record.Invoke(instance,[renderer,true,snapshot,13UL,100L]);
+        Set("PresentedSequence",7UL);
+        if((int)type.GetField("_presentBridgeCount",flags)!.GetValue(instance)! !=1 ||
+            (long)type.GetField("_presentBridgeMissing",flags)!.GetValue(instance)! !=3)
+            throw new InvalidOperationException("Actual Present bridge producer accepted an incoherent callback/snapshot.");
+        var root=Path.Combine(Path.GetTempPath(),"wyu-present-bridge-producer-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            foreach(var file in new[]{"manifest.json","full-frame-timing-inventory.json","volume-frame-hosts-inventory.json"})
+                File.WriteAllText(Path.Combine(root,file),"{}");
+            type.GetMethod("ExportPresentBridges",flags)!.Invoke(instance,[root,false]);
+            using var inventory=JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root,"full-frame-present-bridges-inventory.json")));
+            var value=inventory.RootElement;
+            var page=value.GetProperty("pages")[0];
+            var bytes=File.ReadAllBytes(Path.Combine(root,page.GetProperty("name").GetString()!));
+            using var row=JsonDocument.Parse(bytes);
+            var bridge=row.RootElement.GetProperty("bridge");
+            if(value.GetProperty("rows").GetInt32()!=1 || value.GetProperty("missingSnapshots").GetInt32()!=3 ||
+                value.GetProperty("retainedCpuUpperBoundBytes").GetInt64()!=1_572_992 ||
+                page.GetProperty("sha256").GetString()!=Hash(bytes) ||
+                value.GetProperty("volumeHostInventorySha256").GetString()!=Hash(File.ReadAllBytes(Path.Combine(root,"volume-frame-hosts-inventory.json"))) ||
+                bridge.GetProperty("rendererRegistration").GetInt32()!=1 || bridge.GetProperty("sourceFrameSequence").GetUInt64()!=7 ||
+                bridge.GetProperty("presentedSequence").GetUInt64()!=7 || bridge.GetProperty("drawFence").GetUInt64()!=11 ||
+                bridge.GetProperty("presentFence").GetUInt64()!=13 || bridge.GetProperty("afterQpc").GetInt64()!=100)
+                throw new InvalidOperationException("Actual Present bridge export lost identity, hash or storage accounting.");
+            type.GetField("_presentBridgeCount",flags)!.SetValue(instance,32768);
+            record.Invoke(instance,[renderer,true,snapshot,13UL,100L]);
+            type.GetField("_sealed",flags)!.SetValue(instance,true);
+            record.Invoke(instance,[renderer,true,snapshot,13UL,100L]);
+            if((long)type.GetField("_presentBridgeLost",flags)!.GetValue(instance)! !=1 ||
+                (long)type.GetField("_presentBridgeLate",flags)!.GetValue(instance)! !=1)
+                throw new InvalidOperationException("Actual Present bridge overflow/late callback did not fail closed.");
+            Console.WriteLine("PASS: actual Present bridge snapshot validation, fixed storage, hash export, zero-retirement admission and overflow/late accounting; no renderer constructed.");
+        }
+        finally { Directory.Delete(root,true); }
+    }
+
     private sealed class Fixture
     {
         internal required NativeOrbitCaptureVerifierProbe.Fixture Native;
         internal required JsonObject Full;
         internal required JsonObject Inventory;
+        internal required JsonObject BridgeInventory;
+        internal List<JsonObject> Bridges {get;}=[];
+        internal bool OmitBridges;
+        internal string? BridgeUnsafePage;
         internal List<JsonObject> Hosts {get;}=[];
         internal List<JsonObject> Gpus {get;}=[];
         internal JsonArray? OverridePages;
@@ -215,7 +317,14 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
                 hostRows=3,hostLost=0UL,invalidHostRows=0UL,lateRows=0UL,replacedSubmissions=0UL,rejectedSubmissions=0UL,faultedSubmissions=0UL,
                 complete=false,coverage="REQUIRES_OFFLINE_VOLUME_JOIN",pages=Array.Empty<object>()})!.AsObject();
             inventory["phaseplans"]=phases.DeepClone();
-            var f=new Fixture{Native=n,Full=full,Inventory=inventory};
+            var bridgeInventory=JsonSerializer.SerializeToNode(new{
+                schema="wyu.full-frame-present-bridges.v1",nativeManifestSha256=new string('A',64),fullFrameInventorySha256=new string('A',64),
+                volumeHostInventorySha256=new string('A',64),clientSha256=new string('B',64),rendererSha256=new string('C',64),
+                processId=10,qpcFrequency=10_000_000UL,capacity=32768,rendererCapacity=8,rendererRegistrations=1,collectionSealed=true,stopped=true,
+                qualification="UNQUALIFIED",physicalDisplay="UNAVAILABLE",geometryAuthority="NONE",scheduling="asynchronous-fence-retirement",
+                observationScope="successful-native-present-call-bridge",rows=3,lost=0UL,missingSnapshots=0UL,lateCallbacks=0UL,startupPresents=0UL,
+                pages=Array.Empty<object>()})!.AsObject();
+            var f=new Fixture{Native=n,Full=full,Inventory=inventory,BridgeInventory=bridgeInventory};
             for(var i=0;i<3;i++)
             {
                 var sequence=(ulong)i+2; var offset=(i+1)*100L;
@@ -230,6 +339,9 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
                 p["RenderOwnerLifetime"]=77L; p["RenderFrameSequence"]=sequence; p["RenderQueueFence"]=sequence;
                 p["CallOrdinal"]=sequence; p["QueueFence"]=100UL+sequence; p["BeforeQpc"]=120L+offset; p["AfterQpc"]=130L+offset;
                 n.Rows.Add(present);
+                f.Bridges.Add(JsonSerializer.SerializeToNode(new{schema="wyu.full-frame-present-bridge-row.v1",bridge=new{
+                    attachmentId=1,rendererRegistration=1,processId=10,sourceFrameSequence=sequence,presentedSequence=sequence,
+                    drawFence=sequence,presentFence=100UL+sequence,afterQpc=130L+offset}})!.AsObject());
             }
             return f;
         }
@@ -250,7 +362,18 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
             Inventory["faultedSubmissions"]=Hosts.Count(h=>Result(h)=="Faulted");
             Inventory["rejectedSubmissions"]=Hosts.Count(h=>Result(h) is "InvalidFrame" or "StaleSequence" or "NotRunning" or "Closed");
             WriteInventory();
+            if(!OmitBridges) {
+                var bridgeBytes=Rows(Bridges); File.WriteAllBytes(Path.Combine(Root,"full-frame-present-bridges-000.jsonl"),bridgeBytes);
+                BridgeInventory["pages"]=Bridges.Count==0?new JsonArray():Pages(BridgeUnsafePage??"full-frame-present-bridges-000.jsonl",bridgeBytes,Bridges.Count);
+                BridgeInventory["rows"]=Bridges.Count;
+                BridgeInventory["nativeManifestSha256"]=Inventory["nativeManifestSha256"]!.DeepClone();
+                BridgeInventory["fullFrameInventorySha256"]=Inventory["fullFrameInventorySha256"]!.DeepClone();
+                BridgeInventory["volumeHostInventorySha256"]=Hash(File.ReadAllBytes(Path.Combine(Root,"volume-frame-hosts-inventory.json")));
+                BridgeInventory["stopped"]=Inventory["stopped"]!.DeepClone();
+                WriteBridgeInventory();
+            }
         }
+        internal void WriteBridgeInventory()=>File.WriteAllText(Path.Combine(Root,"full-frame-present-bridges-inventory.json"),BridgeInventory.ToJsonString());
         internal void WriteInventory()=>File.WriteAllText(Path.Combine(Root,"volume-frame-hosts-inventory.json"),Inventory.ToJsonString());
         private static string Result(JsonObject row)=>row["host"]!["submissionResult"]!.GetValue<string>();
         private static byte[] Rows(List<JsonObject> rows)=>Encoding.UTF8.GetBytes(string.Join('\n',rows.Select(r=>r.ToJsonString()))+"\n");

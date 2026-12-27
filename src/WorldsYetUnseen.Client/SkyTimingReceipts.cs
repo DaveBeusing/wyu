@@ -193,6 +193,8 @@ internal sealed partial class SkyMeasurements
 
     private void CaptureTimingPresent(ulong fence, long timestamp)
     {
+        // Full-frame collection stays asynchronous and independent of legacy timing.
+        FullFrameReceipts.Current?.CapturePresentBridge(_renderer, fence, timestamp);
         if (_nativeTiming is not { } timing) return;
         if (!_renderer.TryReadResourceDiagnostics(out var snapshot) || snapshot.PresentFence != fence ||
             snapshot.PresentTimestamp != timestamp)

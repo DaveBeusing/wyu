@@ -298,7 +298,17 @@ native Present exports remain the shared evidence for an independent join.
 
 Use the probe's `--volume-frame-timing <capture-directory>` entry point to inspect
 this timing-only population. It joins unique host sequences to unbound GPU
-receipts and actual Present owner/sequence/fence/swapchain identities. Missing,
+receipts and the separate `full-frame-present-bridges-inventory.json` sidecar.
+The successful callback's coherent source/presented sequence and draw fence bind
+the GPU receipt; its exact Present fence and AfterQpc bind an actual native
+Present **call** by swapchain lifetime, PID, successful result and call ordinal.
+Opaque local renderer registrations never become native-owner identities. Raw
+zero orbital linkage fields stay unchanged; available nonzero linkage must agree.
+The sidecar hashes the native, full-frame and volume inputs plus binary identities.
+Historical captures without a bridge remain incomplete and gain no retroactive
+credit. Storage adds 1,572,992 bytes of fixed diagnostic-owned receipt storage,
+charged in the full-frame retained upper bound; existing row, owner, phase and
+page limits are unchanged. Physical display remains `UNAVAILABLE`. Missing,
 duplicate, failed, dropped, readback or incomplete phase populations receive no
 complete-phase timing credit. Host, owner-attempt, submission-latency enclosure
 and command-list GPU durations remain distinct; none is consumed CPU time or

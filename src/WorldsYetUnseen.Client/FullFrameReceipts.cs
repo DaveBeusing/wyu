@@ -11,7 +11,7 @@ namespace WorldsYetUnseen.Client;
 
 // Separate raw observations. Numeric storage is fixed; only post-settlement export performs IO.
 // Attachment 1 is this capture's shared device trace, never a native-owner identity.
-internal sealed class FullFrameReceipts
+internal sealed partial class FullFrameReceipts
 {
     internal const int Capacity = 32768, OwnerCapacity = 8, PhaseCapacity = 64;
     private const int PageBytes = 4 * 1024 * 1024;
@@ -35,7 +35,7 @@ internal sealed class FullFrameReceipts
         (long)Capacity * (Unsafe.SizeOf<HostReceipt>() + Unsafe.SizeOf<VolumeHostReceipt>() + Unsafe.SizeOf<D3D12FrameMeasurement>()) +
         PhaseCapacity + 2 * 64L +
         OwnerCapacity * (long)IntPtr.Size + PhaseCapacity * (long)Unsafe.SizeOf<PhasePlan>() +
-        PhaseCapacity * (2L * (64 + 64) + 2 * 64L) + Trace.RetainedCpuUpperBoundBytes);
+        PhaseCapacity * (2L * (64 + 64) + 2 * 64L) + Trace.RetainedCpuUpperBoundBytes + PresentBridgeUpperBoundBytes);
     internal static FullFrameReceipts? Current => Volatile.Read(ref _active);
     internal static long Begin() => Current is null ? 0 : Stopwatch.GetTimestamp();
     internal static bool ReferenceOrbitRequested =>
@@ -236,6 +236,7 @@ internal sealed class FullFrameReceipts
             // The read-only hash handle must not overlap the inventory's write handle on Windows.
             output.Dispose();
             ExportVolumeHosts(directory, stopped);
+            ExportPresentBridges(directory, stopped);
 
             void Append<T>(T row)
             {
