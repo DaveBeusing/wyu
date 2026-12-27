@@ -24,7 +24,7 @@ internal sealed partial class VolumeExploration
             Dot(state.Heading,frame.XAxis)>.999 && floor is { X:0,Y:0,Z:0,Orientation:0 } &&
             wall is { X:2,Y:1,Z:0,Orientation:0 }, "R1 fixture pose and geometry must match the existing motion control");
         var collision = Collision(building);
-        var present = await PresentConstructionProofAsync(terrain,renderHost,state,token).ConfigureAwait(false);
+        var present = await PresentR1WalkingPoseAsync(terrain,renderHost,state,token).ConfigureAwait(false);
 
         // Obtain genuine geometry-query refusals without publishing an overlapping/uncovered player.
         // Replaying them at the static callback boundary tests authority refusal, not pose admission.
@@ -66,7 +66,7 @@ internal sealed partial class VolumeExploration
             state=(await CommitConstructionMotionAsync(terrain,exact!,token).ConfigureAwait(false)).State;
             CheckConstructionProof(frame.ToLocal(state.Position).X+PlanetSurfaceWalker.BodyRadius<=.50001,
                 "exact movement must not penetrate the wall");
-            present=await PresentConstructionProofAsync(terrain,renderHost,state,token).ConfigureAwait(false);
+            present=await PresentR1WalkingPoseAsync(terrain,renderHost,state,token).ConfigureAwait(false);
             Write(step==0?"floor":"wall",previous,state,status,present,true);
         }
         CheckConstructionProof(frame.ToLocal(state.Position).X>start.X,"wall approach must include actual travel");
@@ -74,21 +74,41 @@ internal sealed partial class VolumeExploration
         CheckConstructionProof(prior.TryRebase(Add(state.Position,Scale(frame.XAxis,24)),out var rebased),"R1 must force rebase");
         CheckConstructionProof(await LoadAsync(terrain,renderHost.Active,state.Position,state.Heading,rebased,token).ConfigureAwait(false)
             ==TerrainPublicationOutcome.Presented && terrain.View.Frame.Origin!=prior.Origin,"rebased terrain must be presented");
-        present=await PresentConstructionProofAsync(terrain,renderHost,state,token).ConfigureAwait(false);
+        present=await PresentR1WalkingPoseAsync(terrain,renderHost,state,token).ConfigureAwait(false);
         var rebaseBegin=await BeginAsync(token).ConfigureAwait(false);terrain.BeginTick(rebaseBegin);
         var repeated=terrain.TryPlanMovementWithStaticObstacles(state,1,0,collision.Query,
             VolumeWalkingPolicy.ExactSlide,out var repeatedStatus,VolumeQueryLimits.Default);
         CheckConstructionProof(repeatedStatus==VolumeQueryStatus.Clear && repeated is { Result.Grounded:true } &&
             repeated.Result.State.Position==state.Position,"rebased wall must retain the blocked pose");
-        _=await CommitConstructionMotionAsync(terrain,repeated!,token).ConfigureAwait(false);
-        Write("rebase",state,repeated!.Result.State,repeatedStatus,present,true);
+        var beforeRebaseStep=state;
+        state=(await CommitConstructionMotionAsync(terrain,repeated!,token).ConfigureAwait(false)).State;
+        present=await PresentR1WalkingPoseAsync(terrain,renderHost,state,token).ConfigureAwait(false);
+        Write("rebase",beforeRebaseStep,state,repeatedStatus,present,true);
         Console.WriteLine("PASS R1 walking bounded WARP floor/wall/rebase and callback-refusal; terrain-density edit, forced production fallback, physical display and performance NOT RUN.");
 
         void Write(string stage,PlanetWalkState before,PlanetWalkState after,VolumeQueryStatus status,ulong sequence,bool committed)
         {
             Console.WriteLine("R1-WALKING "+JsonSerializer.Serialize(new{stage,before,after,status=status.ToString(),committed,
-                present=sequence,terrain=_published,view=terrain.View,buildingRevision=building.Revision,
+                requestedPresent=sequence,observedPresent=renderHost.Active.Read().LastPresentedSequence,terrain=_published,view=terrain.View,buildingRevision=building.Revision,
                 limits=VolumeQueryLimits.Default,policy="ExactSlide",adapter="cave-production-control",nativeAdapter="warp"}));
         }
+    }
+
+    private async Task<ulong> PresentR1WalkingPoseAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
+        PlanetWalkState state, CancellationToken token)
+    {
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        await PresentConstructionProofAsync(terrain,renderHost,state,deadline.Token).ConfigureAwait(false);
+        deadline.Token.ThrowIfCancellationRequested();
+        var renderer=renderHost.Active;
+        RequireHealthyRenderer(renderer.Read());
+        var requested=++_sequence;
+        RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation,requested,
+            Camera(terrain.View,state.Position,state.Heading)));
+        await WaitAsync(renderer,()=>renderer.Read().LastPresentedSequence>=requested,deadline.Token).ConfigureAwait(false);
+        CheckConstructionProof(ReadHealthyRenderer(renderer).LastPresentedSequence>=requested,
+            "R1 committed pose requires its own acknowledged camera frame");
+        return requested;
     }
 }
