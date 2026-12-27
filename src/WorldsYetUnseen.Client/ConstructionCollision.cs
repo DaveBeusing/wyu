@@ -158,7 +158,10 @@ internal sealed class ConstructionCollision
                 return Result(VolumeQueryStatus.Clear, 1);
             if (separation <= Tolerance)
                 return Result(VolumeQueryStatus.Contact, time, normal);
-            time += (separation - Tolerance / 2) / speed;
+            var nextTime = time + (separation - Tolerance / 2) / speed;
+            if (iteration == 1 && TryPlaneAdvance(box, start, end, normal, time, nextTime, out var certifiedTime))
+                nextTime = certifiedTime;
+            time = nextTime;
             if (time > 1)
                 return Result(VolumeQueryStatus.Clear, 1);
         }
@@ -173,6 +176,141 @@ internal sealed class ConstructionCollision
             var margin = extent + start.Radius - Tolerance;
             return Math.Min(Math.Min(a, b), Math.Min(c, d)) >= margin ||
                 Math.Max(Math.Max(a, b), Math.Max(c, d)) <= -margin;
+        }
+    }
+
+    // Independent geometric skip proof, attempted once. No computed Distance value is evidence here.
+    // Interval operations enclose real arithmetic at EVERY operation; any overflow/uncertainty refuses.
+    // RN error <= one largest spacing in the bounded result range, including subnormal operations.
+    // True endpoint velocity is E-S; WorldError also encloses the rounded stored delta, multiply and add.
+    // LocalError encloses Subtract then the three multiplies/two adds of FlightVector.Dot uniformly
+    // for the WHOLE [0,1] path. No assumption about orthogonality or feature/Distance branch identity.
+    private static bool TryPlaneAdvance(ConstructionBox box, VolumeCapsule start, VolumeCapsule end,
+        PlanetVector direction, double time, double ordinaryTime, out double nextTime)
+    {
+        nextTime = ordinaryTime;
+        try
+        {
+            if (!(start.Radius > 0) || start.Radius != end.Radius ||
+                box.HalfExtent.X < 0 || box.HalfExtent.Y < 0 || box.HalfExtent.Z < 0) return false;
+            var nl = new PlanetVector(Dot(box.XAxis,direction),Dot(box.YAxis,direction),Dot(box.ZAxis,direction));
+            var n = PlaneVector.Point(nl);
+            var nw = PlaneVector.Add(PlaneVector.Scale(PlaneVector.Point(box.XAxis),PlaneBound.Point(nl.X)),
+                PlaneVector.Add(PlaneVector.Scale(PlaneVector.Point(box.YAxis),PlaneBound.Point(nl.Y)),
+                    PlaneVector.Scale(PlaneVector.Point(box.ZAxis),PlaneBound.Point(nl.Z))));
+            var norm = Math.Max(n.NormUpper(),nw.NormUpper());
+            if (!(norm > 0)) return false;
+            var localSupport = PlaneBound.Add(PlaneBound.Mul(PlaneBound.Point(box.HalfExtent.X),PlaneBound.Abs(n.X)),
+                PlaneBound.Add(PlaneBound.Mul(PlaneBound.Point(box.HalfExtent.Y),PlaneBound.Abs(n.Y)),
+                    PlaneBound.Mul(PlaneBound.Point(box.HalfExtent.Z),PlaneBound.Abs(n.Z))));
+            var physicalSupport = PlaneBound.Add(PlaneBound.Mul(PlaneBound.Point(box.HalfExtent.X),PlaneBound.Abs(PlaneVector.Point(box.XAxis).Dot(nw))),
+                PlaneBound.Add(PlaneBound.Mul(PlaneBound.Point(box.HalfExtent.Y),PlaneBound.Abs(PlaneVector.Point(box.YAxis).Dot(nw))),
+                    PlaneBound.Mul(PlaneBound.Point(box.HalfExtent.Z),PlaneBound.Abs(PlaneVector.Point(box.ZAxis).Dot(nw)))));
+            var support = Math.Max(localSupport.Hi,physicalSupport.Hi);
+            var a = Endpoint(start.A,end.A); var b = Endpoint(start.B,end.B);
+            var radius = PlaneBound.Mul(PlaneBound.Point(start.Radius),PlaneBound.Point(norm));
+            var gap = PlaneBound.Sub(PlaneBound.Sub(new(Math.Min(a.Gap.Lo,b.Gap.Lo),Math.Min(a.Gap.Hi,b.Gap.Hi)),
+                PlaneBound.Point(support)),radius);
+            var closing = Math.Max(0,Math.Max(-a.Velocity.Lo,-b.Velocity.Lo));
+            var target = PlaneBound.Mul(PlaneBound.Mul(PlaneBound.Point(Tolerance),PlaneBound.Point(.5)),PlaneBound.Point(norm));
+            var numerator = PlaneBound.Sub(gap,target);
+            if (!(numerator.Lo > 0) || !(closing > 0)) return false;
+            var advance = PlaneBound.Down(numerator.Lo/closing);
+            // Downward addition and clamping cannot extend the certified prefix.
+            var candidate = Math.Min(1,PlaneBound.Down(time+advance));
+            if (!(candidate > time) || !(candidate > ordinaryTime)) return false;
+            nextTime = candidate;
+            return true;
+
+            (PlaneBound Gap,PlaneBound Velocity) Endpoint(PlanetVector from,PlanetVector to)
+            {
+                var velocity = PlaneVector.Sub(PlaneVector.Point(to),PlaneVector.Point(from));
+                var worldError = new PlanetVector(WorldError(from.X,to.X),WorldError(from.Y,to.Y),WorldError(from.Z,to.Z));
+                var localError = new PlanetVector(LocalError(box.XAxis),LocalError(box.YAxis),LocalError(box.ZAxis));
+                var physicalError = nw.AbsDotUpper(worldError);
+                var computedLocalError = n.AbsDotUpper(localError);
+                var error = Math.Max(physicalError,computedLocalError);
+                var projection = PlaneBound.Add(PlaneVector.Sub(PlaneVector.Point(from),PlaneVector.Point(box.Center)).Dot(nw),
+                    PlaneBound.Mul(velocity.Dot(nw),PlaneBound.Point(time)));
+                return (PlaneBound.Sub(projection,PlaneBound.Point(error)),velocity.Dot(nw));
+
+                double LocalError(PlanetVector axis)
+                {
+                    var range = PlaneVector.Add(PlaneVector.Point(from),PlaneVector.Scale(velocity,new(0,1)));
+                    var relative = PlaneVector.Sub(range,PlaneVector.Point(box.Center));
+                    var ex = PlaneBound.Add(PlaneBound.Point(worldError.X),PlaneBound.Point(PlaneBound.RoundError(Expand(relative.X,worldError.X)))).Hi;
+                    var ey = PlaneBound.Add(PlaneBound.Point(worldError.Y),PlaneBound.Point(PlaneBound.RoundError(Expand(relative.Y,worldError.Y)))).Hi;
+                    var ez = PlaneBound.Add(PlaneBound.Point(worldError.Z),PlaneBound.Point(PlaneBound.RoundError(Expand(relative.Z,worldError.Z)))).Hi;
+                    var x = PlaneBound.Mul(Expand(relative.X,ex),PlaneBound.Point(axis.X));
+                    var y = PlaneBound.Mul(Expand(relative.Y,ey),PlaneBound.Point(axis.Y));
+                    var z = PlaneBound.Mul(Expand(relative.Z,ez),PlaneBound.Point(axis.Z));
+                    var rx = PlaneBound.RoundError(x);var ry = PlaneBound.RoundError(y);var rz = PlaneBound.RoundError(z);
+                    // Sum-of-absolute-terms bounds ANY two-add association and fused subsets,
+                    // without relying on a compiler/JIT promise about multiply-add contraction.
+                    var sumAbs = PlaneBound.Add(PlaneBound.Add(PlaneBound.Abs(Expand(x,rx)),PlaneBound.Abs(Expand(y,ry))),
+                        PlaneBound.Abs(Expand(z,rz))).Hi;
+                    var rxy = PlaneBound.RoundError(new(0,sumAbs));
+                    var rxyz = PlaneBound.RoundError(new(0,PlaneBound.Add(PlaneBound.Point(sumAbs),PlaneBound.Point(rxy)).Hi));
+                    var inputError = PlaneVector.Point(axis).AbsDotUpper(new(ex,ey,ez));
+                    return PlaneBound.Add(PlaneBound.Point(inputError),PlaneBound.Add(PlaneBound.Point(rx),
+                        PlaneBound.Add(PlaneBound.Point(ry),PlaneBound.Add(PlaneBound.Point(rz),
+                            PlaneBound.Add(PlaneBound.Point(rxy),PlaneBound.Point(rxyz)))))).Hi;
+                }
+            }
+        }
+        catch (ArithmeticException) { return false; }
+
+        static PlaneBound Expand(PlaneBound value,double error) => PlaneBound.Add(value,new(-error,error));
+        static double WorldError(double from,double to)
+        {
+            var delta = to-from;
+            var trueDelta = PlaneBound.Sub(PlaneBound.Point(to),PlaneBound.Point(from));
+            var deltaError = PlaneBound.Abs(PlaneBound.Sub(trueDelta,PlaneBound.Point(delta))).Hi;
+            var product = PlaneBound.Mul(PlaneBound.Point(delta),new(0,1));
+            var productError = PlaneBound.RoundError(product);
+            var sum = PlaneBound.Add(PlaneBound.Point(from),Expand(product,productError));
+            return PlaneBound.Add(PlaneBound.Point(deltaError),PlaneBound.Add(PlaneBound.Point(productError),
+                PlaneBound.Point(PlaneBound.RoundError(sum)))).Hi;
+        }
+    }
+
+    private readonly record struct PlaneVector(PlaneBound X,PlaneBound Y,PlaneBound Z)
+    {
+        public static PlaneVector Point(PlanetVector p)=>new(PlaneBound.Point(p.X),PlaneBound.Point(p.Y),PlaneBound.Point(p.Z));
+        public static PlaneVector Add(PlaneVector a,PlaneVector b)=>new(PlaneBound.Add(a.X,b.X),PlaneBound.Add(a.Y,b.Y),PlaneBound.Add(a.Z,b.Z));
+        public static PlaneVector Sub(PlaneVector a,PlaneVector b)=>new(PlaneBound.Sub(a.X,b.X),PlaneBound.Sub(a.Y,b.Y),PlaneBound.Sub(a.Z,b.Z));
+        public static PlaneVector Scale(PlaneVector a,PlaneBound b)=>new(PlaneBound.Mul(a.X,b),PlaneBound.Mul(a.Y,b),PlaneBound.Mul(a.Z,b));
+        public PlaneBound Dot(PlaneVector b)=>PlaneBound.Add(PlaneBound.Add(PlaneBound.Mul(X,b.X),PlaneBound.Mul(Y,b.Y)),PlaneBound.Mul(Z,b.Z));
+        public double AbsDotUpper(PlanetVector e)=>PlaneBound.Add(PlaneBound.Add(PlaneBound.Mul(PlaneBound.Abs(X),PlaneBound.Point(e.X)),
+            PlaneBound.Mul(PlaneBound.Abs(Y),PlaneBound.Point(e.Y))),PlaneBound.Mul(PlaneBound.Abs(Z),PlaneBound.Point(e.Z))).Hi;
+        public double NormUpper()=>PlaneBound.Up(Math.Sqrt(Math.Max(0,PlaneBound.Add(PlaneBound.Add(PlaneBound.Mul(X,X),PlaneBound.Mul(Y,Y)),PlaneBound.Mul(Z,Z)).Hi)));
+    }
+
+    private readonly record struct PlaneBound
+    {
+        public double Lo { get; }
+        public double Hi { get; }
+        public PlaneBound(double lo,double hi)
+        {
+            if(!double.IsFinite(lo)||!double.IsFinite(hi)||lo>hi)throw new ArithmeticException("Unproved plane interval.");
+            Lo=lo;Hi=hi;
+        }
+        public static PlaneBound Point(double x)=>new(x,x);
+        public static double Down(double x)=>Checked(Math.BitDecrement(Checked(x)));
+        public static double Up(double x)=>Checked(Math.BitIncrement(Checked(x)));
+        private static double Checked(double x)=>double.IsFinite(x)?x:throw new ArithmeticException("Unbounded plane operation.");
+        public static PlaneBound Add(PlaneBound a,PlaneBound b)=>new(Down(a.Lo+b.Lo),Up(a.Hi+b.Hi));
+        public static PlaneBound Sub(PlaneBound a,PlaneBound b)=>new(Down(a.Lo-b.Hi),Up(a.Hi-b.Lo));
+        public static PlaneBound Mul(PlaneBound a,PlaneBound b)
+        {
+            var x=a.Lo*b.Lo;var y=a.Lo*b.Hi;var z=a.Hi*b.Lo;var w=a.Hi*b.Hi;
+            return new(Down(Math.Min(Math.Min(x,y),Math.Min(z,w))),Up(Math.Max(Math.Max(x,y),Math.Max(z,w))));
+        }
+        public static PlaneBound Abs(PlaneBound a)=>new(a.Lo<=0&&a.Hi>=0?0:Math.Min(Math.Abs(a.Lo),Math.Abs(a.Hi)),Math.Max(Math.Abs(a.Lo),Math.Abs(a.Hi)));
+        public static double RoundError(PlaneBound a)
+        {
+            var max=Abs(a).Hi;
+            return Up(Up(max)-max);
         }
     }
 

@@ -1,3 +1,5 @@
+using System.Reflection;
+using static WorldsYetUnseen.Client.FlightVector;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 
@@ -19,6 +21,10 @@ internal static class ConstructionCollisionVerification
             (nameof(NearestRayAndRebase), NearestRayAndRebase),
             (nameof(CrossAnchorOverlap), CrossAnchorOverlap),
             (nameof(InventoryContainerClearance), InventoryContainerClearance),
+            (nameof(CapturedShallowWallSupport), CapturedShallowWallSupport),
+            (nameof(DifferentEndpointWallCrossing), DifferentEndpointWallCrossing),
+            (nameof(PlaneCertificateRefusesUncertainCoordinatesAndSkewOverlap), PlaneCertificateRefusesUncertainCoordinatesAndSkewOverlap),
+            (nameof(PlaneBoundsRejectNonFiniteAndOverflow), PlaneBoundsRejectNonFiniteAndOverflow),
         ];
 
         var failures = 0;
@@ -130,6 +136,101 @@ internal static class ConstructionCollisionVerification
             "the existing #75 container footprint rejects either placement order");
         Verify(!scene.Intersects(clear) && !ConstructionCollision.Intersects(Cube.Box(Anchor), clear),
             "an adjacent free location remains available to the safe-drop search");
+    }
+
+    // Bound to the ee1d8d0 callback/private-SweepBox crosschecked trace. The predecessor
+    // exhausted 32 iterations on box 2; constants below retain the original binary64 inputs.
+    private static void CapturedShallowWallSupport()
+    {
+        ConstructionBox[] boxes =
+        [
+            new(new(4149.866217600394,55.1596185526855,35.27204588319761),new(-0.008437529328813222,-0.00011189664703555956,0.9999643971552016),new(0.9998764744957678,0.013260140567896483,0.00843827127047958),new(-0.013260612683431781,0.9999120742101579,0.0),new(0.25,0.125,0.125)),
+            new(new(4150.11302264552,55.16289162658484,35.649142099948435),new(-0.008437529328813222,-0.00011189664703555956,0.9999643971552016),new(0.9998764744957678,0.013260140567896483,0.00843827127047958),new(-0.013260612683431781,0.9999120742101579,0.0),new(0.125,0.125,0.125))
+        ];
+        var start=new VolumeCapsule(new(4150.241679239763,55.164605370247564,35.275214927272934),new(4151.441529917364,55.18055366778027,35.28541312627054),.25);
+        var end=new VolumeCapsule(new(4150.221681728469,55.16433956528867,35.27504495729042),new(4151.421532406071,55.18028786282138,35.285243156288026),.25);
+        var hit=QueryBox(boxes[1],start,end);
+        Verify(hit.Status==VolumeQueryStatus.Contact && double.IsFinite(hit.Fraction) && hit.Fraction is >0 and <1,
+            "captured shallow wall probe must answer Contact under the unchanged 32-iteration allowance");
+        var stopped=new VolumeCapsule(Add(start.A,Scale(Subtract(end.A,start.A),hit.Fraction)),
+            Add(start.B,Scale(Subtract(end.B,start.B),hit.Fraction)),start.Radius);
+        foreach(var actualBox in boxes)
+            RequireClear(QueryBox(actualBox,stopped,stopped),"captured prefix capsule remains clear of both actual boxes");
+        // Separating withdrawal is a distinct miss control, never a substitute for the captured input.
+        RequireClear(QueryBox(boxes[1],start,new(Add(start.A,Scale(boxes[1].XAxis,-.01)),
+            Add(start.B,Scale(boxes[1].XAxis,-.01)),start.Radius)),"captured wall withdrawal remains clear");
+    }
+
+    private static void DifferentEndpointWallCrossing()
+    {
+        var start=Capsule(-.30,.03,.125,.08);
+        var end=Capsule(.70,.03,.125,.08);
+        end=end with { B=Add(end.B,new(0,.05,0)) };
+        RequireContact(Scene(Cube).Sweep(start,end),VolumeQueryStatus.Contact,.22,new(-1,0,0),
+            "unequal endpoint motions retain the earlier lower-cap wall crossing");
+    }
+
+    private static void PlaneCertificateRefusesUncertainCoordinatesAndSkewOverlap()
+    {
+        var far=new PlanetVector(1e12,1e12,1e12);
+        var box=new ConstructionBox(far,new(1,0,0),new(0,1,0),new(0,0,1),new(1,1,1));
+        var start=new VolumeCapsule(Add(far,new(1.1001,0,0)),Add(far,new(1.1001,.25,0)),.1);
+        RequireClear(QueryBox(box,start,start),"large-coordinate control must begin outside the computed box");
+        var end=start with { A=Add(start.A,new(-.01,0,0)),B=Add(start.B,new(-.01,0,0)) };
+        Verify(!Certifies(box,start,end,new(1,0,0)),"large-coordinate rounding uncertainty must retain the original fallback");
+        // A non-orthogonal physical box extends farther in Y than a local-AABB-only argument.
+        var skew=new ConstructionBox(default,new(1,.1,0),new(0,1,0),new(0,0,1),new(1,1,1));
+        var overlapping=new VolumeCapsule(new(.9,1.15,0),new(.9,1.15,.25),.1);
+        RequireClear(QueryBox(skew,overlapping,overlapping),"skew control must be locally clear despite its physical overlap");
+        Verify(!Certifies(skew,overlapping,overlapping with { A=new(.9,1.14,0),B=new(.9,1.14,.25) },new(0,1,0)),
+            "a local metric cannot certify skipping a physical skew-box overlap");
+    }
+
+    private static void PlaneBoundsRejectNonFiniteAndOverflow()
+    {
+        var boundType=typeof(ConstructionCollision).GetNestedType("PlaneBound",BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("Missing plane bound type.");
+        object Bound(string operation,params object[] values)=>boundType.GetMethod(operation,BindingFlags.Static|BindingFlags.Public)!
+            .Invoke(null,values) ?? throw new InvalidOperationException("Missing bound result.");
+        void Refuses(string operation,params object[] values)
+        {
+            try { _=Bound(operation,values); }
+            catch(TargetInvocationException error) when(error.InnerException is ArithmeticException) { return; }
+            throw new InvalidOperationException($"{operation} must reject nonfinite/overflow bounds.");
+        }
+        foreach(var value in new[]{double.PositiveInfinity,double.NegativeInfinity,double.NaN})
+        {
+            Refuses("Down",value);
+            Refuses("Up",value);
+            Refuses("Point",value);
+        }
+        var huge=Bound("Point",double.MaxValue);
+        var negativeHuge=Bound("Point",-double.MaxValue);
+        Refuses("Add",huge,huge);
+        Refuses("Sub",negativeHuge,huge);
+        Refuses("Mul",huge,Bound("Point",2d));
+        Refuses("Up",double.MaxValue);
+        Refuses("Down",-double.MaxValue);
+        Verify(double.IsFinite((double)Bound("Down",double.MaxValue)) &&
+            double.IsFinite((double)Bound("Up",-double.MaxValue)),"inward finite neighbours remain available");
+        Verify((double)Bound("Down",0d)==-double.Epsilon && (double)Bound("Up",0d)==double.Epsilon,
+            "zero bounds include the adjacent subnormal values");
+        Verify((double)Bound("Down",double.Epsilon)==0 && (double)Bound("Up",-double.Epsilon)==0 &&
+            (double)Bound("Up",double.Epsilon)==2*double.Epsilon &&
+            (double)Bound("Down",-double.Epsilon)==-2*double.Epsilon,"subnormal boundary steps remain outward");
+        var zeroError=(double)Bound("RoundError",Bound("Point",0d));
+        Verify(double.IsFinite(zeroError) && zeroError>=double.Epsilon,"RN envelope retains subnormal spacing");
+    }
+
+    private static VolumeSweepResult QueryBox(ConstructionBox box,VolumeCapsule start,VolumeCapsule end) =>
+        (VolumeSweepResult)(typeof(ConstructionCollision).GetMethod("SweepBox",BindingFlags.Static|BindingFlags.NonPublic)!
+            .Invoke(null,[box,start,end]) ?? throw new InvalidOperationException("Missing private caster result."));
+
+    private static bool Certifies(ConstructionBox box,VolumeCapsule start,VolumeCapsule end,PlanetVector normal)
+    {
+        object[] arguments=[box,start,end,normal,0d,.000001d,0d];
+        return (bool)(typeof(ConstructionCollision).GetMethod("TryPlaneAdvance",BindingFlags.Static|BindingFlags.NonPublic)!
+            .Invoke(null,arguments) ?? throw new InvalidOperationException("Missing plane certificate."));
     }
 
     private static ConstructionCollision Scene(params ConstructionBlock[] blocks) =>

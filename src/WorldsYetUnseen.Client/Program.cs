@@ -5,8 +5,27 @@ namespace WorldsYetUnseen.Client;
 
 internal static class Program
 {
+    internal static bool R1WalkingProofRequested { get; private set; }
+
     private static async Task<int> Main(string[] args)
     {
+        if (args.Contains("--r1-walking-contact-cpu-proof", StringComparer.Ordinal))
+        {
+            if (args is not ["--r1-walking-contact-cpu-proof", _]) return 2;
+            return GameHost.RunR1WalkingContactCpuProof(args[1]);
+        }
+        if (args.Contains("--r1-walking-cpu-proof", StringComparer.Ordinal))
+        {
+            if (args is not ["--r1-walking-cpu-proof", _]) return 2;
+            return GameHost.RunR1WalkingCpuProof(args[1]);
+        }
+        if (args.Contains("--r1-walking-proof", StringComparer.Ordinal))
+        {
+            if (args is not ["--r1-walking-proof", _]) return 2;
+            R1WalkingProofRequested = true;
+            try { return await Main(["--construction-motion-proof", args[1]]).ConfigureAwait(false); }
+            finally { R1WalkingProofRequested = false; }
+        }
         if (args.Contains("--retained-exact-slide-proof", StringComparer.Ordinal))
         {
             if (args.Length != 2 || args[0] != "--retained-exact-slide-proof")
