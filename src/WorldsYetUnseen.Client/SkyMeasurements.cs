@@ -594,7 +594,7 @@ internal sealed partial class VolumeExploration
                 settled.UploadedBytes, settled.StagingBytes });
         }
         var first = _sequence + 1;
-        FullFrameReceipts.Current?.DeclarePhase(phase, first, warmup, samples, 1, identity);
+        FullFrameReceipts.Current?.DeclarePhase(phase, first, warmup, samples, 1, identity, volumeCamera: !far);
         SkyMeasurements.BeginPhase(renderer, phase, first + (ulong)warmup,
             first + (ulong)count - 1, identity, bytes);
         var heldTextures = renderer.ReadTextureDiagnostics();
@@ -677,7 +677,22 @@ internal sealed partial class VolumeExploration
             else
             {
                 Props?.Pump();
-                RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(prepared)));
+                if (FullFrameReceipts.Current is { } full)
+                {
+                    RenderSubmissionResult? submitted = null;
+                    var entered = Stopwatch.GetTimestamp();
+                    try
+                    {
+                        submitted = renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(prepared));
+                        RequireFrame(submitted.Value);
+                    }
+                    finally
+                    {
+                        full.VolumeHost(sequence, hostBeginQpc, entered, Stopwatch.GetTimestamp(), submitted);
+                    }
+                }
+                else
+                    RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, sequence, SkyMeasurements.Submit(prepared)));
             }
             await SkyMeasurements.WaitForPresentedAsync(renderer, sequence, token).ConfigureAwait(false);
             Drain(terrain);

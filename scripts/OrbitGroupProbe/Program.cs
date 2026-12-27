@@ -5,6 +5,28 @@ using Groundwork.Rendering;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Client;
 
+if (args is ["--volume-frame-timing-proof"])
+{
+    NativeVolumeFullFrameTimingVerifierProbe.Verify();
+    return;
+}
+if (args is ["--volume-frame-collector-proof", var volumeClient])
+{
+    NativeVolumeFullFrameTimingVerifierProbe.VerifyCollector(Assembly.LoadFrom(Path.GetFullPath(volumeClient)));
+    return;
+}
+if (args is ["--volume-frame-timing", var volumeDirectory])
+{
+    try { Console.WriteLine(JsonSerializer.Serialize(NativeOrbitCaptureVerifier.VerifyVolumeFullFrameTiming(volumeDirectory))); }
+    catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or
+        JsonException or ArgumentException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException or NotSupportedException)
+    {
+        Console.Error.WriteLine("Invalid volume frame timing: " + exception.Message);
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+
 if (args is ["--flight-presentation-wait-proof"])
 {
     await FlightPresentationWaitProof.VerifyAsync();
@@ -92,6 +114,7 @@ NativeOrbitOracleProbe.Verify();
 NativeOrbitCaptureVerifierProbe.Verify();
 NativeOrbitTimingVerifierProbe.Verify();
 NativeOrbitFullFrameTimingVerifierProbe.Verify();
+NativeVolumeFullFrameTimingVerifierProbe.Verify();
 
 if (args is ["--client", var clientAssembly])
 {
@@ -99,7 +122,7 @@ if (args is ["--client", var clientAssembly])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, --native-capture <capture directory>, --native-reasons <capture directory>, --native-reasons-proof, --native-timing <capture directory>, --full-frame-timing <capture directory>, or --full-frame-timing-proof.");
+    throw new ArgumentException("Expected no arguments, --client <built WYU client assembly>, --native-capture <capture directory>, --native-reasons <capture directory>, --native-reasons-proof, --native-timing <capture directory>, --full-frame-timing <capture directory>, --full-frame-timing-proof, --volume-frame-timing <capture directory>, --volume-frame-timing-proof, or --volume-frame-collector-proof <built WYU client assembly>.");
 
 var charts = Enum.GetValues<PlanetFace>();
 var pair = new RenderMeshPair(BuildHalf(charts.AsSpan(0, 3), marker: false),
@@ -130,6 +153,7 @@ static void VerifyProduction(string clientAssembly)
     const BindingFlags Internal = BindingFlags.Static | BindingFlags.NonPublic;
     var clientPath = Path.GetFullPath(clientAssembly);
     var client = Assembly.LoadFrom(clientPath);
+    NativeVolumeFullFrameTimingVerifierProbe.VerifyCollector(client);
     var gameplay = Assembly.LoadFrom(Path.Combine(Path.GetDirectoryName(clientPath)!, "WorldsYetUnseen.Gameplay.dll"));
     var planetType = gameplay.GetType("WorldsYetUnseen.Gameplay.ReferencePlanet", throwOnError: true)!;
     var planet = Activator.CreateInstance(planetType, new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), 42UL)!;
