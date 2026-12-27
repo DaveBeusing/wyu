@@ -34,6 +34,24 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
                 f.BridgeInventory["rendererRegistrations"]=2;
                 f.Bridges[1]["bridge"]!["rendererRegistration"]=2;
             }, Incomplete);
+            Accept("two-renderer-owners-one-actual-present-call", f => {
+                f.BridgeInventory["rendererRegistrations"]=2;
+                // Distinct source sequences, registrations and GPU owners satisfy
+                // every source/draw/callback guard but claim the SAME native call.
+                f.Bridges[1]["bridge"]!["rendererRegistration"]=2;
+                f.Bridges[1]["bridge"]!["presentFence"]=102UL;
+                f.Bridges[1]["bridge"]!["afterQpc"]=230L;
+                var gpu=f.Gpus[1]["gpu"]!; gpu["ownerLifetime"]=78L;
+                gpu["ownerBeginQpc"]=170L; gpu["recordBeginQpc"]=190L;
+                gpu["submitEndQpc"]=215L; gpu["receiptQpc"]=250L;
+                var host=f.Hosts[1]["host"]!; host["hostBeginQpc"]=180L;
+                host["submitEnterQpc"]=185L; host["submitReturnQpc"]=200L;
+                foreach(var row in f.Native.Rows.Skip(2)) {
+                    row["present"]!["RenderOwnerLifetime"]=0L; row["present"]!["RenderFrameSequence"]=0UL;
+                    row["present"]!["RenderQueueFence"]=0UL;
+                }
+            }, r => Incomplete(r) && r.DuplicateOrAmbiguousRecords>0 && r.JoinedFrames==2 &&
+                r.Samples.Select(s=>(s.SwapChain,s.NativePresentCallOrdinal)).Distinct().Count()==2);
             Reject("bridge-wrong-process", f => f.Bridges[1]["bridge"]!["processId"]=999);
             Reject("bridge-incoherent-sequence", f => f.Bridges[1]["bridge"]!["presentedSequence"]=999UL);
             Reject("bridge-unsafe-page", f => f.BridgeUnsafePage="../bridge.jsonl");

@@ -154,6 +154,7 @@ internal static partial class NativeOrbitCaptureVerifier
                 else { registrationOwners[b.Registration] = gpu.Owner; ownerRegistrations[gpu.Owner] = b.Registration; }
             }
         var usedGpus = new HashSet<FullGpu>();
+        var usedActualPresents = new HashSet<(int Process, long Lifetime, ulong Ordinal)>();
         foreach (var host in hosts)
         {
             if (hostGroups[host.Sequence].Length != 1 || orbitalHostSequences.Contains(host.Sequence)) { ambiguous++; continue; }
@@ -176,8 +177,11 @@ internal static partial class NativeOrbitCaptureVerifier
             if ((p.RenderOwner != 0 || p.RenderSequence != 0 || p.RenderFence != 0) &&
                 (p.RenderOwner != g.Owner || p.RenderSequence != host.Sequence || p.RenderFence != g.Fence))
             { ambiguous++; continue; }
-            if (p.Process != process || p.After != bridge.After || p.Result != 0 ||
-                p.Before < g.Submit || !usedGpus.Add(g)) continue;
+            if (p.Process != process || p.After != bridge.After || p.Result != 0 || p.Before < g.Submit) continue;
+            // A native call is unique independently of local renderer registration,
+            // GPU owner or source sequence. Two bridges cannot spend it twice.
+            if (!usedActualPresents.Add((p.Process, p.Lifetime, p.Ordinal))) { ambiguous++; continue; }
+            if (!usedGpus.Add(g)) continue;
             decimal Ns(long ticks) => ticks * 1_000_000_000m / capture.QpcFrequency;
             var hostNs = Ns(host.End - host.Begin); var ownerNs = Ns(g.Submit - g.Begin);
             var latency = Ns(Math.Max(host.End, g.Submit) - host.Begin);
