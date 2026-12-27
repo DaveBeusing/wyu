@@ -165,7 +165,7 @@ internal sealed partial class VolumeExploration
         Console.WriteLine("R1-WALKING-ATTEMPT "+JsonSerializer.Serialize(new{step,admission,state,forward=step==0?0:1,right=0,
             productionStatus=productionStatus.ToString(),production=production?.Result,productionLimits=CaveQueries,
             exactStatus=exactStatus.ToString(),exact=exact?.Result,exactLimits=VolumeQueryLimits.Default,
-            statistics=terrain.Statistics,view=terrain.View,callbackSeen,callbackStored=callbacks.Count,callbackSkipped,callbacks}));
+            movementHeld=terrain.Statistics.MovementHeld,view=terrain.View,callbackSeen,callbackStored=callbacks.Count,callbackSkipped,callbacks}));
         return(production,productionStatus,exact,exactStatus);
     }
 
