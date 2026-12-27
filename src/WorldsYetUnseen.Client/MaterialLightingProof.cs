@@ -62,7 +62,7 @@ internal static partial class GameHost
             var boulder = new D3D12PropAsset(new(OrbitDemoPreset.BoulderModel, PropUvMaterials.MaterialKey, 1.35f, 128, 18, 23),
                 near.Mesh, far.Mesh) { NearAttributes = near.Attributes, FarAttributes = far.Attributes };
             var tree = TreeUvMaterials.Asset();
-            props = new(new(1, 2, 2, 2, 4), 2, 42, 1, [tree, boulder]);
+            props = new(new(1, 1, 2, 2, 4), 2, 42, 1, [tree, boulder]);
             var materials = OrbitTerrainMaterials.LoadWithPropMaterials(true, true);
             if (materials.Targets.Length != 12) throw new InvalidOperationException("Expected exactly twelve existing map targets.");
             textures = materials.CreateStream();
@@ -93,16 +93,28 @@ internal static partial class GameHost
         {
             var cleanup = new
             {
+                created = new { props = props is not null, textures = textures is not null,
+                    terrain = terrain is not null, renderer = renderer is not null },
                 props = props?.ReadStatistics(), textures = textures?.ReadUsage(),
                 terrain = terrain is null ? null : new { terrain.Statistics.Readers, terrain.Statistics.Generations,
                     usedIsZero = terrain.Statistics.Used == default, terrain.Statistics.Used.CpuBytes, terrain.Statistics.Used.NativeBytes },
             };
             await File.WriteAllTextAsync(Path.Combine(output, "cleanup.json"), JsonSerializer.Serialize(cleanup, MaterialLightingJson), CancellationToken.None).ConfigureAwait(false);
-            if (renderer is null || props is null || props.ReadStatistics().NativeBytes != 0 || textures is null ||
-                textures.ReadUsage() != default(D3D12TextureUsage) || terrain?.Statistics is not { Readers: 0, Generations: 0 } settled || settled.Used != default)
+            if (renderer is null)
+                await File.WriteAllTextAsync(Path.Combine(output, "shutdown.json"), JsonSerializer.Serialize(new
+                { status = "NOT CREATED", gpuShutdownVerified = false, reason = "Renderer construction was not reached." }, MaterialLightingJson),
+                    CancellationToken.None).ConfigureAwait(false);
+            else
+            {
+                DesktopSmoke.VerifyShutdown(renderer, requireDebugLayer: true, requireNvidia: !warp, useWarp: warp);
+                await File.WriteAllTextAsync(Path.Combine(output, "shutdown.json"), JsonSerializer.Serialize(renderer.ReadDiagnostics(), MaterialLightingJson), CancellationToken.None).ConfigureAwait(false);
+            }
+            if (props is not null && props.ReadStatistics().NativeBytes != 0 ||
+                textures is not null && textures.ReadUsage() != default(D3D12TextureUsage) ||
+                terrain is not null && (terrain.Statistics.Readers != 0 || terrain.Statistics.Generations != 0 || terrain.Statistics.Used != default))
                 throw new InvalidOperationException("The lighting proof retained resources or credits: " + JsonSerializer.Serialize(cleanup));
-            DesktopSmoke.VerifyShutdown(renderer, requireDebugLayer: true, requireNvidia: !warp, useWarp: warp);
-            await File.WriteAllTextAsync(Path.Combine(output, "shutdown.json"), JsonSerializer.Serialize(renderer.ReadDiagnostics(), MaterialLightingJson), CancellationToken.None).ConfigureAwait(false);
+            if (failure is null && (renderer is null || props is null || textures is null || terrain is null))
+                throw new InvalidOperationException("The lighting proof did not construct all required components.");
         }
         catch (Exception cleanup) { failure = failure is null ? cleanup : new AggregateException(failure, cleanup); }
         if (failure is not null) { Console.Error.WriteLine(failure); return 1; }
