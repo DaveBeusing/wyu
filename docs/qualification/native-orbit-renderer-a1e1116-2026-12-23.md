@@ -6,6 +6,7 @@ Refs #114. These exact renderer identities may use the existing
 - `0.1.0+d74aae08c4d83840aebc87bc1b9578eb8ac0948c`
 - `0.1.0+dd17b9083ed68344b7880bbf9bd2d6c45ddd6ba5` (the package pinned at the original checkpoint)
 - `0.1.0+708714d041c0b5c329ce566767fe7de76edc6b1d` (27 December selected-source renewal)
+- `0.1.0+1b49504c41f6d3b96fc114c391ae811e51e35786` (27 December audio-recovery package handoff)
 
 This renews a restricted source contract, not native visibility, a whole binary,
 SceneColor, installed qualification or a default rendering decision.
@@ -52,6 +53,19 @@ the version string alone is not authenticity. Existing exact-identity, altered
 identity, path-flag, fused/translated, uncertainty and bounded-work probe cases
 also cover this successor. No retained capture replay is needed for this
 unchanged transform/Oracle arithmetic contract.
+
+At 1b49504 the complete Rendering, Rendering.D3D12, Voxels, Core, Physics.Bepu
+and Simulation source trees are identical to 708714, as are the SDK/build and
+shader compiler inputs. Production changes are restricted to WindowsAudio
+device notifications/reopening/callback lifetime. This permits the same exact,
+restricted transform source profile; it does not transfer timing, resource,
+Audio lifecycle, installed or whole-binary qualification to the new package.
+The verified producer is master run 52150003095 attempt 1, package
+`0.1.0-dev.52150003095.1`, manifest SHA256
+`84DA3C519D08E0F0ACFBBEE4498EF2861A8643AFB0D04E52B67162B0F709EF4D`.
+All twelve package/DLL identities are bound to source 1b49504; preserve the
+immutable-archive handoff gate before downstream integration. The retained
+57-seed and triangle-transform proofs need no unchanged-input repetition.
 
 ## Unchanged restrictions
 
