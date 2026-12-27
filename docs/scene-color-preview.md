@@ -43,6 +43,33 @@ scripts/Measure-SceneColor.ps1 -OutputDirectory D:\evidence\scene-color -Machine
 
 `-Effects` adds clouds, full aurora activity and ground fog to both arms. The surface view must draw them in both arms. The result lists the renderer's status for every view, because higher views may use the existing fallback.
 
+### Default change, 27 December 2026
+
+WYU `7b926d9` with Groundwork `0.1.0-dev.52009197782.1` on L-KOLDBEUSING, seed 42, 1920 x 1080, 400 frames per phase
+and run. Off is the previous display route, on is scene color. The night rows use scene color in both arms and compare
+the night sky V1 with V2.
+
+| View | Pairs | GPU p50 (ms) | GPU p95 (ms) |
+| --- | --- | --- | --- |
+| Surface, no effects | 5 | 0.123 → 0.179 | 0.128 → 0.190 |
+| Ascent, no effects | 5 | 0.261 → 0.313 | 0.277 → 0.331 |
+| Orbit, no effects | 5 | 0.095 → 0.164 | 0.098 → 0.174 |
+| Day surface, all effects | 3 | 8.068 → 8.133 | 8.122 → 8.187 |
+| Day ascent, all effects | 3 | 3.208 → 3.253 | 3.285 → 3.308 |
+| Night surface, all effects | 3 | 12.541 → 12.650 | 12.650 → 12.822 |
+| Night ascent, all effects | 3 | 1.919 → 2.112 | 1.974 → 2.177 |
+
+- Scene color costs 0.05 to 0.07 ms at p50 in every view.
+- The day surface took 12.18 ms with the preceding package. The smaller ground fog shader is one possible reason. The
+  GPU clock was not fixed and ranged from 180 to 1597 MHz, so the gain is not proven.
+- In orbit without effects, the off arm took 0.048 ms in two pairs and 0.096 ms in the others.
+- PASSED on hardware with the default: `Test-ConnectedRelief`, `Test-VolumeExploration`, `Test-ProceduralFlight`,
+  `Test-ReferenceSky` and `Test-ReferenceTwilight`. The cave world without a sky reports as many debug warnings as with
+  `WYU_SCENE_COLOR=0`.
+- `summary.json` SHA-256: no effects `584145F205D5CFA7252861923F132BB85790C5E85283FC84A283EA3310A7A912`,
+  day `3B232E14AA6D83E079320966518F930FF85216BD287DF18E92D21BFD13C112D4`,
+  night `D9C1BB3D835007A60E8FB3F27FF8D16662271388F2B0A53762BCEE18FD39C698`.
+
 ### Visible ground fog and new aurora, 26 December 2026
 
 Three pairs with 400 frames per phase and route on L-KOLDBEUSING, with WYU `f30e55d` and Groundwork
