@@ -4,7 +4,8 @@ Refs #114. These exact renderer identities may use the existing
 `ReviewedFrameTerrain` source-triangle alternative:
 
 - `0.1.0+d74aae08c4d83840aebc87bc1b9578eb8ac0948c`
-- `0.1.0+dd17b9083ed68344b7880bbf9bd2d6c45ddd6ba5` (the package pinned by current WYU master)
+- `0.1.0+dd17b9083ed68344b7880bbf9bd2d6c45ddd6ba5` (the package pinned at the original checkpoint)
+- `0.1.0+708714d041c0b5c329ce566767fe7de76edc6b1d` (27 December selected-source renewal)
 
 This renews a restricted source contract, not native visibility, a whole binary,
 SceneColor, installed qualification or a default rendering decision.
@@ -30,6 +31,27 @@ normal fields, input stride, root b0 and 40 constants are unchanged. Mesh packin
 retains the same blob. The selected vs_6_0 compiler jobs and common flags are
 unchanged. This is selected-source equivalence, not complete shader or DXIL
 identity. The changed filtered material helpers do not participate in this path.
+
+At 708714, relative to dd17, the complete `Cube.hlsl` is identical (blob
+`14e3753d59b87abadb63a14d74bd55ae1b2507dd`), as is `GpuMeshGeometry.cs`
+(`913d33f1cb76f319fe8e3244595d978c52b3d907`). The selected VSMain/VSNormals,
+POSITION layout, root b0/40 constants, WVP upload and zero-translation packing
+remain unchanged. Shader compilation adds only three SceneColor optical pixel
+jobs; the selected `vs_6_0` jobs and `-HV 2021 -O3 -WX -Zpr` flags are unchanged.
+Pipeline differences concern optical/SceneColor output and blend/target/clear
+behavior, outside this restricted transform. This does not claim DXIL-byte
+identity or qualify those changed composition paths. The existing native-capture
+host explicitly sets SceneColorOutput to null; the engine's independent
+unsupported-composition guard remains intact.
+
+The verified `0.1.0-dev.52009197782.1` Rendering.D3D12 package binds source 708714:
+NUPKG SHA256 `EED27A14DD27E17451C3C34583FEC18018DEBC4F85DEB3E471DC7AE6621D69A4`,
+DLL SHA256 `712B3CFE3C56B0F14315B266D5BEAEE9DC77C83007E8515093FE9AADCF65DE0C`,
+MVID `30eedd1a-3e2f-4210-90e8-ba96ea89b67f`. These identify the reviewed payload;
+the version string alone is not authenticity. Existing exact-identity, altered
+identity, path-flag, fused/translated, uncertainty and bounded-work probe cases
+also cover this successor. No retained capture replay is needed for this
+unchanged transform/Oracle arithmetic contract.
 
 ## Unchanged restrictions
 
