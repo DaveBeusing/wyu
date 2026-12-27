@@ -10,6 +10,24 @@ After the ordinary verified consumer build, start the apphost with `--tree-uv-pr
 
 `WYU_TREE_UV_MATERIALS=1` remains rejected outside the supported tree modes and the explicit `--volume-aurora --preview-tree-cutouts` world route, including old R09/pressure modes. Existing six/nine-map receipts are not relabelled for this twelve-map preview.
 
+## Material lighting fixture
+
+For the scoped R3 material image proof, set process-local `WYU_MATERIAL_LIGHTING_PROOF=1` when invoking the existing `--tree-uv-lod-proof warp|hardware <empty-output-directory>` command. With the variable absent or `0`, the existing LOD fixture is unchanged. Other values are rejected. The lighting mode requires opaque Pine Bark; cutout and alternate brown-bark selectors are rejected. It does not run the LOD route or create ordinary saved worlds.
+
+```powershell
+$lightingBefore = $env:WYU_MATERIAL_LIGHTING_PROOF
+try {
+    $env:WYU_MATERIAL_LIGHTING_PROOF = '1'
+    dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --tree-uv-lod-proof warp ./artifacts/material-lighting-warp
+} finally {
+    $env:WYU_MATERIAL_LIGHTING_PROOF = $lightingBefore
+}
+```
+
+The bounded authored scene uses the existing Pine Bark tree, Rock01 Boulder and RocksGround05 on a separate horizontal fixture floor. It holds geometry and camera fixed across Day, LowSun (5 degrees) and Night, uses the existing linear scene-color output with exposure1 and edge smoothing off, and captures selected-material texture controls plus exact restored-image comparisons. It records asset/material/mip identities, host/native/capture extents, retired Present/resource observations and shutdown accounting. Hardware runs require the shared exclusive window. Capture requires stable focus, revision and extent and conservatively rejects intersecting visible windows above the owned client before and after the RGB copy. These checks are not atomic against transient overlays. The existing managed tree-material contract proof also checks the obstruction-rectangle predicate, including an interior overlay missed by the older five-point check.
+
+`inputs.json`, `samples.json`, BMPs, `proof.json`, `cleanup.json` and `shutdown.json` retain the measured scope. This is a requested960x540 **RGB-only correctness fixture** with actual extents recorded. It supplies neither native depth readback nor the original1080p, performance, installed or full Groundwork#162 qualification. It changes no production recipe, assets, package pins or resource limits.
+
 ## Content and limits
 
 The embedded 128 by 128 atlas now places Poly Haven Pine Bark in the existing left bark chart and retains the original authored foliage in the right half. The three maps remain sRGB base colour, linear DX tangent normal and linear scalar roughness, with eight mips and no new material or texture slots. Pine Bark was chosen after viewing both prepared candidates: its reddish-gray flaky plates suit the conifer trunks and differ from the old authored stripes; Bark Brown02 remains an offline alternative. [Pine Bark](https://polyhaven.com/a/pine_bark), by Dimitrios Savva, is [CC0](https://polyhaven.com/license). Source/candidate/cooked SHA-256 hashes, package/tool identity and transformations are recorded in the embedded manifest; original downloaded/cooked candidate details remain in `docs/validation/bark-material-candidates-20261215.json`.
