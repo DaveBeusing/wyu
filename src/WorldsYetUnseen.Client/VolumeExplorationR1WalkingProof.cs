@@ -201,7 +201,7 @@ internal sealed partial class VolumeExploration
         for(var step=0;step<3;step++)
         {
             token.ThrowIfCancellationRequested();
-            if(step>0){var begin=await exploration.BeginAsync(token).ConfigureAwait(false);CheckConstructionProof(terrain.BeginTick(begin),"CPU R1 BeginTick refused");}
+            if(step>0){var begin=await exploration.BeginAsync(token).ConfigureAwait(false);terrain.BeginTick(begin);CheckConstructionProof(!terrain.Statistics.MovementHeld,"CPU R1 movement remains held after BeginTick");}
             if(step==2)
             {
                 var expected=new PlanetWalkState(new(4149.991744342894,55.16128326050951,35.21476983249033),
