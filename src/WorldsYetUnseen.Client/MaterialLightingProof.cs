@@ -17,6 +17,26 @@ namespace WorldsYetUnseen.Client;
 internal static partial class GameHost
 {
     private static readonly JsonSerializerOptions MaterialLightingJson = new() { IncludeFields = true, WriteIndented = true };
+
+    // Execute the real managed admission constructors before any native fixture attempt.
+    // No world, window, GPU attachment or selector mutation is involved.
+    internal static void VerifyMaterialLightingFixtureContract()
+    {
+        var fixture = CreateMaterialLightingProps();
+        if (fixture.Props.ReadStatistics().NativeBytes != 0)
+            throw new InvalidOperationException("The managed lighting fixture constructor allocated native backing.");
+    }
+
+    private static (D3D12PropCells Props, D3D12PropAsset Tree, D3D12PropAsset Boulder) CreateMaterialLightingProps()
+    {
+        var near = PropUvMaterials.Boulder(0);
+        var far = PropUvMaterials.Boulder(1);
+        var boulder = new D3D12PropAsset(new(OrbitDemoPreset.BoulderModel, PropUvMaterials.MaterialKey, 1.35f, 128, 18, 23),
+            near.Mesh, far.Mesh) { NearAttributes = near.Attributes, FarAttributes = far.Attributes };
+        var tree = TreeUvMaterials.Asset();
+        return (new(new(1, 1, 2, 2, 4), 2, 42, 1, [tree, boulder]), tree, boulder);
+    }
+
     // Explicit diagnostic fixture only. It neither changes the world recipe nor qualifies performance.
     internal static async Task<int> RunMaterialLightingProofAsync(bool warp, string outputDirectory)
     {
@@ -57,12 +77,10 @@ internal static partial class GameHost
             using var exploration = new VolumeExploration(world, null, window, null, null, null, null);
             var floor = new MaterialLightingFloor();
             terrain = exploration.CreateMaterialLightingTerrain(floor);
-            var near = PropUvMaterials.Boulder(0);
-            var far = PropUvMaterials.Boulder(1);
-            var boulder = new D3D12PropAsset(new(OrbitDemoPreset.BoulderModel, PropUvMaterials.MaterialKey, 1.35f, 128, 18, 23),
-                near.Mesh, far.Mesh) { NearAttributes = near.Attributes, FarAttributes = far.Attributes };
-            var tree = TreeUvMaterials.Asset();
-            props = new(new(1, 1, 2, 2, 4), 2, 42, 1, [tree, boulder]);
+            var fixture = CreateMaterialLightingProps();
+            props = fixture.Props;
+            var tree = fixture.Tree;
+            var boulder = fixture.Boulder;
             var materials = OrbitTerrainMaterials.LoadWithPropMaterials(true, true);
             if (materials.Targets.Length != 12) throw new InvalidOperationException("Expected exactly twelve existing map targets.");
             textures = materials.CreateStream();
