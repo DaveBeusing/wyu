@@ -394,6 +394,55 @@ internal static class VolumeAuroraProof
         Require(VolumeAuroraProfile.Apply(sky, descriptor.Seed, restoredTick, .5, options) == expected,
             "Continue changed the scheduled Aurora field.");
         VolumeCloudProof.VerifyRestoredClock(descriptor, decoded.Checkpoint!.Planet, tick, restoredTick, .5, expected);
+        VerifySavedCalendar(descriptor.WorldId, sky, options);
+    }
+
+    private static void VerifySavedCalendar(Guid worldId, RenderSky sky, VolumeAuroraOptions options)
+    {
+        var slot = new Guid("b2b1dd1c-40d2-48bd-92a1-bdbeb0a6be5c");
+        var lineage = new Guid("877f5dd0-902d-46ad-b46c-88a56c460bb4");
+        var player = new PlanetWalkState(new(16, 4096, 16), new(1, 0, 0), default);
+        var game = new byte[VolumeCheckpoint.MaximumGameBytes];
+        foreach (ulong seed in new ulong[] { 42, 20261111 })
+        {
+            var descriptor = new ReferencePlanet(worldId, seed).Descriptor;
+            // Reverse visits also jump over intervening phases: rendering must
+            // derive the requested instant, without advancing an event calendar.
+            for (ulong remaining = 183; remaining > 0; remaining--)
+            {
+                ulong day = remaining - 1;
+                ulong tick = day * AuroraSchedule.TicksPerDay + 27_000;
+                int length = InventoryCheckpoint.Write(InventoryState.Starter, ConstructionState.Empty,
+                    null, player, 7, tick, game);
+                Require(length > 0, "Calendar checkpoint write failed.");
+                var checkpoint = new VolumeCheckpoint(new(slot, 0, new Guid("f26c7d31-b318-4771-80bd-afc31463c793")),
+                    lineage, descriptor, 10, 7, new byte[8], game.AsSpan(0, length), player: player);
+                var bytes = VolumeCheckpointCodec.Encode(checkpoint);
+                var decoded = VolumeCheckpointCodec.Decode(bytes, slot, lineage, descriptor);
+                Require(decoded.Status == VolumeCheckpointStatus.Valid && decoded.Checkpoint is not null,
+                    "Calendar checkpoint rejected.");
+                var restored = decoded.Checkpoint!;
+                Require(InventoryCheckpoint.Read(restored, out var inventory, out _, out _, out var restoredTick) == SaveGameValidation.Valid &&
+                    inventory is not null && restoredTick == tick, "Calendar Continue changed saved clock or game state.");
+                var before = VolumeAuroraProfile.Apply(sky, seed, tick, .5, options).Aurora;
+                foreach (var quality in new[] { RenderOpticalQuality.FullResolution64, RenderOpticalQuality.FullResolution128 })
+                {
+                    var presentation = sky with { Optical = new(1, quality) { VolumeSky = true } };
+                    var continued = VolumeAuroraProfile.Apply(presentation, restored.Planet.Seed, restoredTick, .5, options);
+                    Require(continued.Aurora == before,
+                        $"Quality or Continue changed the Aurora field at seed {seed}, day {day}.");
+                    // A later presentation query followed by a revisit must not
+                    // consume a warning, advance the save, or replay an event.
+                    _ = VolumeAuroraProfile.Apply(presentation, seed, restoredTick + 11 * AuroraSchedule.TicksPerDay, .5, options);
+                    Require(VolumeAuroraProfile.Apply(presentation, seed, restoredTick, .5, options).Aurora == before,
+                        "Time skip changed the revisited saved Aurora field.");
+                }
+                Require(bytes.AsSpan().SequenceEqual(VolumeCheckpointCodec.Encode(restored)) &&
+                    restored.Player == player && restored.Planet == descriptor,
+                    "Aurora presentation changed authoritative checkpoint bytes, pose or world identity.");
+            }
+        }
+        Console.WriteLine("PASS: Aurora calendar Save/Continue for every day 0-182, two seeds, time skips and both optical quality inputs; authoritative checkpoint bytes unchanged.");
     }
 
     private static void Require(bool value, string message)
