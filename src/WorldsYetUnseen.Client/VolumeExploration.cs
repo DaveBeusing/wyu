@@ -298,6 +298,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
         while (await cadence.WaitForNextTickAsync(token).ConfigureAwait(false))
         {
+            using var audioIteration = _audioEvidence?.MeasureIteration();
             var input = window.Capture();
             var renderer = renderHost.Active;
             var windowState = window.Read();
@@ -485,6 +486,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var z = Math.Sin(angle) * forward + Math.Cos(angle) * right;
             var divisor = Math.Max(1, Math.Sqrt(x * x + z * z));
             var nextEnvironmentTick = cave is null ? checked(_environmentTick + 1) : _environmentTick;
+            var audioCoreTick = _audioEvidence?.BeginCoreTick(_tick) ?? default;
             var begin = await BeginAsync(token).ConfigureAwait(false);
             terrain.BeginTick(begin);
             VolumeQueryStatus status;
@@ -520,6 +522,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
                 if (!consoleInput) ObserveWalkingAudio(terrain, state, draft!.Result);
+            }
+            _audioEvidence?.EndCoreTick(audioCoreTick, _tick, outcome.Status == BarrierStatus.Committed);
+            if (prepared is not null && outcome.Status == BarrierStatus.Committed)
+            {
                 state = draft!.Result.State;
                 _environmentTick = nextEnvironmentTick;
                 steps++;

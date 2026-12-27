@@ -15,6 +15,10 @@ internal static class Program
     {
         (string Name, Action Run)[] tests =
         [
+            (nameof(AudioEvidenceTests.DisabledAndInvalidPathsDoNotCreateOutput), AudioEvidenceTests.DisabledAndInvalidPathsDoNotCreateOutput),
+            (nameof(AudioEvidenceTests.StoppedEvidenceSeparatesIntentTimingAndAdmissions), AudioEvidenceTests.StoppedEvidenceSeparatesIntentTimingAndAdmissions),
+            (nameof(AudioEvidenceTests.FixedBoundsAndEmptySamplesRemainExplicit), AudioEvidenceTests.FixedBoundsAndEmptySamplesRemainExplicit),
+            (nameof(AudioEvidenceTests.UnstoppedOutputAndExistingReportCannotBecomeSuccess), AudioEvidenceTests.UnstoppedOutputAndExistingReportCannotBecomeSuccess),
             (nameof(CancellationSourceStatesRemainDistinct), CancellationSourceStatesRemainDistinct),
             (nameof(CancellationDiagnosticIsCultureIndependent), CancellationDiagnosticIsCultureIndependent),
             (nameof(AudioConsoleGuardTests.MeasuredStatesKeepDiskAndLiveSettings), AudioConsoleGuardTests.MeasuredStatesKeepDiskAndLiveSettings),

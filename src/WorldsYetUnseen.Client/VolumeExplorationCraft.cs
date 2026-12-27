@@ -55,6 +55,7 @@ internal sealed partial class VolumeExploration
         await using var session = new ExplorationSessionMenu(token);
         while (await cadence.WaitForNextTickAsync(token).ConfigureAwait(false))
         {
+            using var audioIteration = _audioEvidence?.MeasureIteration();
             var input = window.Capture(); var renderer = renderHost.Active; var surface = window.Read();
             bool focused = surface.Focused && !input.TransitionLoss;
             if (!focused || session.Menu.IsOpen || PrototypeMenu.Pressed(input, InputControl.Escape) ||
@@ -91,6 +92,8 @@ internal sealed partial class VolumeExploration
                     if (!ModularCraftOperations.TryPlan(state, command, out plan))
                         throw new InvalidDataException("Invalid committed craft state.");
                 }
+                ulong audioTickBefore = _tick;
+                var audioCoreTick = _audioEvidence?.BeginCoreTick(audioTickBefore) ?? default;
                 var begin = await BeginAsync(token).ConfigureAwait(false); terrain.BeginTick(begin);
                 var step = await owner.SolveAsync(terrain, begin, state, plan.Wrench,
                     Scale(Unit(AggregateDynamics.GetCenterOfMass(ModularCraftFixture.Definition, state.Body)), -PlanetSurfaceWalker.GravityStrength)).ConfigureAwait(false);
@@ -115,6 +118,7 @@ internal sealed partial class VolumeExploration
                     else { SuspendAudio(); status = "Publication rejected; state and charge held"; }
                 }
                 else { SuspendAudio(); Finish(cut); status = $"Held: {step.Status}"; }
+                _audioEvidence?.EndCoreTick(audioCoreTick, _tick, _tick > audioTickBefore);
             }
             else { SuspendAudio(); status = "Paused"; }
             var current = ReadInventory()!.Craft!.Value;

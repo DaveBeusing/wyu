@@ -39,6 +39,8 @@ internal sealed partial class VolumeExploration
                 ? terrain.TryStageEdit(brush.Tick, brush.Id, candidate.Selection, MeshBytes, Charge(candidate.Selection), out work)
                 : terrain.TryStage(candidate.Path, candidate.Selection, candidate.Revision, candidate.TargetRevision,
                     MeshBytes, Charge(candidate.Selection), Field, out work);
+            if (result == VolumeAdmission.Accepted)
+                _audioEvidence?.ObserveAcceptedTerrainRequests(candidate.Selection.Requests.Length);
             return TerrainHostAdmission.Classify(result);
         }, startedTimestamp: started);
 
