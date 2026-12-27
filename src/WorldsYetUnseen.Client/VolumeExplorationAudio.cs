@@ -10,6 +10,7 @@ internal sealed partial class VolumeExploration : IDisposable
 {
     internal static bool SpatialAudioPreviewRequested { get; set; }
     private GameplayAudioRuntime? _audio;
+    private GameplayAudioEvidence? _audioEvidence;
     internal AlphaSettings AudioSettings { get; private set; } = AlphaSettings.Defaults;
     internal AlphaSettingsStore? AudioSettingsStore { get; set; }
     internal string AudioStatus => _audio?.Status ?? "Audio preview disabled";
@@ -23,42 +24,54 @@ internal sealed partial class VolumeExploration : IDisposable
     {
         ApplyAudioSettings(value);
         if (!SpatialAudioPreviewRequested) return;
-        _audio = new GameplayAudioRuntime(); ApplyAudioSettings(value);
+        string? evidenceRoot = Environment.GetEnvironmentVariable(GameplayAudioEvidence.OutputVariable);
+        _audioEvidence = string.IsNullOrEmpty(evidenceRoot) ? null : GameplayAudioEvidence.CreateIfRequested(evidenceRoot, () => _tick);
+        _audio = new GameplayAudioRuntime(evidence: _audioEvidence); ApplyAudioSettings(value);
     }
     // A timed-out output stop retains its owner so Dispose can be retried safely.
-    internal void StopAudioPreview() { _audio?.Dispose(); _audio = null; }
+    internal void StopAudioPreview() { _audio?.Dispose(); _audio = null; _audioEvidence = null; }
     public void Dispose() => DisposeWithWalkingBudgetSummary(StopAudioPreview);
     private void SuspendAudio() => _audio?.Suspend();
     private void ObserveWalkingAudio(VolumeStreamingCoordinator terrain, PlanetWalkState before, PlanetWalkResult result)
     {
         if (_audio is not { } audio) return;
-        var after = result.State;
-        var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
-        audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
-        // Connected relief cannot infer underground enclosure from radius.
-        audio.Ambience(cave is not null && !Connected ? (float)Math.Clamp((CavePlanet.Radius-Length(after.Position)-.5)/2,0,1) : 0);
-        if (!audio.AdvanceStride(before.Position,after.Position,result.Grounded && result.Status==PlanetWalkStatus.Moved)) return;
-        if (ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings)
+        var audioObservation = _audioEvidence?.BeginAudioUpdate() ?? default;
+        try
         {
-            var up = Unit(after.Position);
-            var below = after with { Position = Subtract(after.Position, Scale(up,.04)) };
-            // Any static contact or uncertainty owns support conservatively; do not
-            // label a construction contact with the terrain below it.
-            if (Collision(buildings).Sweep(ConstructionCollision.Body(after),ConstructionCollision.Body(below)).Status != VolumeQueryStatus.Clear) return;
+            var after = result.State;
+            var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
+            audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
+            // Connected relief cannot infer underground enclosure from radius.
+            audio.Ambience(cave is not null && !Connected ? (float)Math.Clamp((CavePlanet.Radius-Length(after.Position)-.5)/2,0,1) : 0);
+            if (!audio.AdvanceStride(before.Position,after.Position,result.Grounded && result.Status==PlanetWalkStatus.Moved)) return;
+            if (ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings)
+            {
+                var up = Unit(after.Position);
+                var below = after with { Position = Subtract(after.Position, Scale(up,.04)) };
+                // Any static contact or uncertainty owns support conservatively; do not
+                // label a construction contact with the terrain below it.
+                if (Collision(buildings).Sweep(ConstructionCollision.Body(after),ConstructionCollision.Body(below)).Status != VolumeQueryStatus.Clear) return;
+            }
+            if (PublishedFootstepMaterial.TryRead(terrain, _ports, _published, after.Position, after, out var material) &&
+                GameplayAudioRecipes.TryFootstep(material, out var sound)) audio.Footstep(sound, after.Position);
         }
-        if (PublishedFootstepMaterial.TryRead(terrain, _ports, _published, after.Position, after, out var material) &&
-            GameplayAudioRecipes.TryFootstep(material, out var sound)) audio.Footstep(sound, after.Position);
+        finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }
+
     private void ObserveCraftAudio(PlanetWalkState player,ModularCraftState craft,bool active)
     {
         var (direction, up) = WalkingView(player.Position, player.Heading);
-        _audio?.ObserveCommittedCraft(player, craft, active, Vector3.Cross(direction, up));
+        if (_audio is not { } audio) return;
+        var audioObservation = _audioEvidence?.BeginAudioUpdate() ?? default;
+        try { audio.ObserveCommittedCraft(player, craft, active, Vector3.Cross(direction, up)); }
+        finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }
 }
 internal sealed class GameplayAudioRuntime : IDisposable
 {
     private readonly SpatialAudioMixer mixer;
     private readonly WindowsAudioOutput? output;
+    private readonly GameplayAudioEvidence? evidence;
     private AudioVoiceId machine, exterior, cave;
     private bool suspended=true, muted, settingsDirty, silencePending;
     private float master=1,effects=1,environment=1;
@@ -66,8 +79,9 @@ internal sealed class GameplayAudioRuntime : IDisposable
     private bool observed;
     private PlanetVector lastFoot;
     private Vector3 listener;
-    internal GameplayAudioRuntime(bool openDevice = true)
+    internal GameplayAudioRuntime(bool openDevice = true, GameplayAudioEvidence? evidence = null)
     {
+        this.evidence = evidence;
         var clips=Enum.GetValues<GameplaySound>().Select(s=>new PcmClip(GameplayAudioRecipes.CreatePcm(s,48_000),48_000)).ToArray();
         mixer=new SpatialAudioMixer(new(32,48_000,256,256,4),clips);
         mixer.SetOutputSilenced(true);
@@ -79,6 +93,7 @@ internal sealed class GameplayAudioRuntime : IDisposable
         master=masterVolume; effects=effectsVolume; environment=environmentVolume; muted=mute; settingsDirty=true;
         mixer.SetOutputSilenced(suspended || muted);
         RetrySettings();
+        ObserveOutput();
     }
     private void RetrySettings()
     {
@@ -88,6 +103,8 @@ internal sealed class GameplayAudioRuntime : IDisposable
         admitted=mixer.TrySetBusGain(0,effects) && admitted;
         admitted=mixer.TrySetBusGain(1,effects) && admitted;
         settingsDirty=!admitted;
+        evidence?.Observe(AudioCommandKind.Levels, admitted, x: muted ? 1 : 0,
+            y: suspended ? 1 : 0, first: suspended ? 0 : master, second: effects, third: environment);
     }
     internal void ObserveListener(PlanetWalkState player, Vector3? listenerRight = null)
     {
@@ -96,12 +113,15 @@ internal sealed class GameplayAudioRuntime : IDisposable
         listener=ToVector(player.Position);
         var right=listenerRight ?? Vector3.Cross(ToVector(player.Heading),Vector3.Normalize(listener));
         if(right.LengthSquared()<.000001f) right=Vector3.UnitX;
-        mixer.TrySetListener(listener,right);
+        bool listenerAdmitted = mixer.TrySetListener(listener,right);
+        evidence?.Observe(AudioCommandKind.Listener, listenerAdmitted, x: player.Position.X,
+            y: player.Position.Y, z: player.Position.Z, first: right.X, second: right.Y, third: right.Z);
         if(suspended) { suspended=false; settingsDirty=true; }
         RetrySettings();
         // The retained Stop and settings precede release. Render acquires this gate
         // before its FIFO prefix, so an older prefix cannot resume the old machine.
         mixer.SetOutputSilenced(muted);
+        ObserveOutput();
     }
     internal bool AdvanceStride(PlanetVector before,PlanetVector after,bool moved)
     {
@@ -116,7 +136,11 @@ internal sealed class GameplayAudioRuntime : IDisposable
     }
     internal void Footstep(GameplaySound sound,PlanetVector p)
     {
-        if (!suspended) mixer.TryPlay((int)sound,ToVector(p),12,1,0,128,false,out _);
+        if (!suspended)
+        {
+            bool admitted = mixer.TryPlay((int)sound,ToVector(p),12,1,0,128,false,out _);
+            evidence?.Observe(AudioCommandKind.Footstep, admitted, (int)sound, p.X, p.Y, p.Z);
+        }
     }
     internal void Ambience(float amount)
     {
@@ -125,20 +149,42 @@ internal sealed class GameplayAudioRuntime : IDisposable
         if(cave.Value==0) mixer.TryPlay((int)GameplaySound.CaveAir,listener,100,1,3,32,true,out cave);
         mixer.TrySetPosition(exterior,listener); mixer.TrySetPosition(cave,listener);
         var gains=GameplayAudioRecipes.CaveGains(amount);
-        mixer.TrySetBusGain(2,gains.Exterior*environment); mixer.TrySetBusGain(3,gains.Cave*environment);
+        bool exteriorAdmitted = mixer.TrySetBusGain(2,gains.Exterior*environment);
+        bool caveAdmitted = mixer.TrySetBusGain(3,gains.Cave*environment);
+        evidence?.Observe(AudioCommandKind.Ambience, exteriorAdmitted && caveAdmitted,
+            first: gains.Exterior*environment, second: gains.Cave*environment);
     }
     internal void Machine(PlanetVector p,bool active)
     {
-        if(!active) { if(machine.Value!=0 && mixer.TryStop(machine)) machine=default; return; }
+        if(!active)
+        {
+            if(machine.Value!=0)
+            {
+                bool admitted = mixer.TryStop(machine);
+                if (admitted) machine=default;
+                evidence?.Observe(AudioCommandKind.MachineStop, admitted);
+            }
+            return;
+        }
         if (suspended) return;
-        if(machine.Value==0) mixer.TryPlay((int)GameplaySound.CraftThruster,ToVector(p),30,1,1,192,true,out machine);
-        else mixer.TrySetPosition(machine,ToVector(p));
+        if(machine.Value==0)
+        {
+            bool admitted = mixer.TryPlay((int)GameplaySound.CraftThruster,ToVector(p),30,1,1,192,true,out machine);
+            evidence?.Observe(AudioCommandKind.MachineStart, admitted, (int)GameplaySound.CraftThruster, p.X, p.Y, p.Z);
+        }
+        else
+        {
+            bool admitted = mixer.TrySetPosition(machine,ToVector(p));
+            evidence?.Observe(AudioCommandKind.MachinePosition, admitted, x: p.X, y: p.Y, z: p.Z);
+        }
     }
     internal void Suspend()
     {
         mixer.SetOutputSilenced(true);
         suspended=true; silencePending=true;
         RetrySuspension(); stride=0; observed=false;
+        evidence?.Observe(AudioCommandKind.Suspend, true);
+        ObserveOutput();
     }
     // Shared queue control: admission is retried once per host call, never waited on.
     // The persistent gate silences the next render without a producer retry.
@@ -170,7 +216,25 @@ internal sealed class GameplayAudioRuntime : IDisposable
         if (output is not null) throw new InvalidOperationException("Live audio has its own render consumer.");
         mixer.Render(samples);
     }
-    public void Dispose()=>output?.Dispose();
+    private void ObserveOutput()
+    {
+        if (output is not null) evidence?.ObserveOutputState((int)output.State, output.LastError, mixer.QueueRefusals);
+    }
+    public void Dispose()
+    {
+        output?.Dispose();
+        if (evidence is null) return;
+        // Timing belongs to the audio owner until its successful stop. A timeout above
+        // leaves this instance retained and exports no final timing or mixer voices.
+        var timing = output?.Timing ?? default;
+        if (!evidence.Complete(new(output is not null, output?.State.ToString() ?? "Stopped",
+            output?.LastError ?? 0, mixer.QueueRefusals, timing.Callbacks, timing.PeriodMicroseconds,
+            timing.FillP50, timing.FillP99, timing.FillMaximum, timing.WakeIntervalP50,
+            timing.WakeIntervalP99, timing.WakeIntervalMaximum, timing.EmptyBufferWakes, timing.MultimediaPriority),
+            typeof(GameplayAudioRuntime).Assembly, typeof(GameplayAudioRecipes).Assembly,
+            typeof(SpatialAudioMixer).Assembly, typeof(WindowsAudioOutput).Assembly))
+            Console.Error.WriteLine($"Audio evidence could not be published: {evidence.PublicationError}");
+    }
     private static Vector3 ToVector(PlanetVector p)=>new((float)p.X,(float)p.Y,(float)p.Z);
 }
 
