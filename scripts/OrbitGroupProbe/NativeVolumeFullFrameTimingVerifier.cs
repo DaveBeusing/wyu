@@ -5,7 +5,12 @@ using System.Text.RegularExpressions;
 internal static partial class NativeOrbitCaptureVerifier
 {
     internal sealed record VolumeFrameSample(ulong Sequence, long Owner, ulong Fence, long SwapChain,
-        string Phase, string Kind, int Index, decimal HostNs, decimal OwnerNs, decimal SubmissionLatencyNs, decimal GpuNs);
+        string Phase, string Kind, int Index, decimal HostNs, decimal OwnerNs, decimal SubmissionLatencyNs, decimal GpuNs)
+    {
+        public ulong NativePresentCallOrdinal { get; init; }
+        public ulong NativePresentFence { get; init; }
+        public long NativePresentAfterQpc { get; init; }
+    }
     internal sealed record VolumeFramePhase(string Phase, int Warmup, int Measured, int Retirement,
         string Identity, string Coverage, decimal? HostP95, decimal? HostP99, decimal? OwnerP95, decimal? OwnerP99,
         decimal? SubmissionLatencyP95, decimal? SubmissionLatencyP99, decimal? GpuP95, decimal? GpuP99);
@@ -123,10 +128,31 @@ internal static partial class NativeOrbitCaptureVerifier
         var hostGroups = hosts.GroupBy(h => h.Sequence).ToDictionary(g => g.Key, g => g.ToArray());
         var gpuGroups = gpus.GroupBy(g => (g.Attachment, g.Sequence)).ToDictionary(g => g.Key, g => g.ToArray());
         var fences = gpus.GroupBy(g => (g.Owner, g.Fence)).ToDictionary(g => g.Key, g => g.Count());
-        var presents = capture.Presents.GroupBy(p => (p.RenderOwner, p.RenderFence)).ToDictionary(g => g.Key, g => g.ToArray());
+        var bridges = ReadVolumePresentBridges(root, inventory, full, capture.ManifestSha256, process,
+            capture.QpcFrequency, stopped, out var bridgeLost);
+        lost = checked(lost + bridgeLost);
+        var bridgeGroups = bridges.GroupBy(b => b.Sequence).ToDictionary(g => g.Key, g => g.ToArray());
+        var presents = capture.Presents.GroupBy(p => (p.Lifetime, p.Fence)).ToDictionary(g => g.Key, g => g.ToArray());
+        var bridgeNativeKeys = bridges.GroupBy(b => (b.Registration, b.PresentFence, b.After)).ToDictionary(g => g.Key, g => g.Count());
         var nativeKeys = capture.Frames.Select(f => (f.Owner, f.Fence)).ToHashSet();
         var samples = new List<VolumeFrameSample>();
-        var ambiguous = hostGroups.Values.Sum(g => Math.Max(0, g.Length - 1));
+        var ambiguous = hostGroups.Values.Sum(g => Math.Max(0, g.Length - 1)) +
+            bridgeGroups.Values.Sum(g => Math.Max(0, g.Length - 1)) +
+            bridgeNativeKeys.Values.Sum(n => Math.Max(0, n - 1));
+        // A registration is only local renderer identity. Bind it to actual GPU
+        // owners through unique sequence/draw receipts, never by its numeric value.
+        var registrationOwners = new Dictionary<int, long>();
+        var ownerRegistrations = new Dictionary<long, int>();
+        foreach (var b in bridges)
+            if (gpuGroups.TryGetValue((1, b.Sequence), out var candidates) && candidates.Length == 1)
+            {
+                var gpu = candidates[0];
+                if (gpu.Owner <= 0 || gpu.Fence != b.DrawFence) continue;
+                if (registrationOwners.TryGetValue(b.Registration, out var owner) && owner != gpu.Owner ||
+                    ownerRegistrations.TryGetValue(gpu.Owner, out var registration) && registration != b.Registration)
+                    ambiguous++;
+                else { registrationOwners[b.Registration] = gpu.Owner; ownerRegistrations[gpu.Owner] = b.Registration; }
+            }
         var usedGpus = new HashSet<FullGpu>();
         foreach (var host in hosts)
         {
@@ -137,10 +163,20 @@ internal static partial class NativeOrbitCaptureVerifier
             if (fences[(g.Owner, g.Fence)] != 1) { ambiguous++; continue; }
             if (g.OrbitalBound || nativeKeys.Contains((g.Owner, g.Fence)) || g.Status != "Retired" ||
                 g.Mode != "AsynchronousCommandList" || g.Dropped != 0 || g.Readback || host.Result != "Accepted" ||
-                host.Enter > g.Record || !presents.TryGetValue((g.Owner, g.Fence), out var ps)) continue;
+                host.Enter > g.Record || !bridgeGroups.TryGetValue(host.Sequence, out var bs)) continue;
+            if (bs.Length != 1) { ambiguous++; continue; }
+            var bridge = bs[0];
+            if (bridge.DrawFence != g.Fence || bridge.Sequence != g.Sequence ||
+                !presents.TryGetValue((g.SwapChain, bridge.PresentFence), out var ps)) continue;
             if (ps.Length != 1) { ambiguous++; continue; }
             var p = ps[0];
-            if (p.Process != process || p.RenderSequence != host.Sequence || p.Lifetime != g.SwapChain || p.Result != 0 ||
+            // Zero orbital fields are preserved. Available native render linkage
+            // must agree completely; a partially populated or contradictory link
+            // cannot be replaced by the bridge.
+            if ((p.RenderOwner != 0 || p.RenderSequence != 0 || p.RenderFence != 0) &&
+                (p.RenderOwner != g.Owner || p.RenderSequence != host.Sequence || p.RenderFence != g.Fence))
+            { ambiguous++; continue; }
+            if (p.Process != process || p.After != bridge.After || p.Result != 0 ||
                 p.Before < g.Submit || !usedGpus.Add(g)) continue;
             decimal Ns(long ticks) => ticks * 1_000_000_000m / capture.QpcFrequency;
             var hostNs = Ns(host.End - host.Begin); var ownerNs = Ns(g.Submit - g.Begin);
@@ -150,7 +186,8 @@ internal static partial class NativeOrbitCaptureVerifier
                 latency is > 0 and <= 1_000_000_000_000_000m && gpuNs is > 0 and <= 1_000_000_000_000_000m,
                 "Invalid volume elapsed interval.");
             samples.Add(new(host.Sequence, g.Owner, g.Fence, g.SwapChain, host.Phase, host.Kind, host.Index,
-                hostNs, ownerNs, latency, gpuNs));
+                hostNs, ownerNs, latency, gpuNs) { NativePresentCallOrdinal = p.Ordinal,
+                    NativePresentFence = p.Fence, NativePresentAfterQpc = p.After });
         }
 
         var storage = stopped && lost == 0 && ambiguous == 0 && gpus.All(g => g.Dropped == 0);
