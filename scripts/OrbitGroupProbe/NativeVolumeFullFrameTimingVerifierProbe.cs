@@ -105,6 +105,7 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
     internal static void VerifyCollector(Assembly client)
     {
         var type=client.GetType("WorldsYetUnseen.Client.FullFrameReceipts",true)!;
+        VerifyReferenceRequests(type);
         const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
         var instance=Activator.CreateInstance(type,nonPublic:true)!;
         var root=Path.Combine(Path.GetTempPath(),"wyu-volume-collector-proof-"+Guid.NewGuid().ToString("N"));
@@ -148,6 +149,38 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
             Console.WriteLine("PASS: actual client volume storage/export, accepted/replaced/faulted, phase kinds, late rows and unchanged orbital binding guard; no renderer created.");
         }
         finally { Directory.Delete(root,true); }
+    }
+
+    private static void VerifyReferenceRequests(Type type)
+    {
+        const BindingFlags flags=BindingFlags.Static|BindingFlags.NonPublic;
+        var select=type.GetMethod("ReferenceSamplesFor",flags)!;
+        var valid=type.GetMethod("ValidReferenceRequest",flags)!;
+        var previous=Environment.GetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE");
+        string[] phases=["surface","ascent","orbit"];
+        try
+        {
+            foreach(var phase in phases)
+            {
+                Environment.SetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE",phase);
+                foreach(var candidate in phases)
+                    if((bool)select.Invoke(null,[candidate])! != (candidate==phase))
+                        throw new InvalidOperationException("Reference population crossed phase boundaries.");
+                if(!(bool)valid.Invoke(null,[phase,"1",true])! ||
+                    (bool)valid.Invoke(null,[phase,"0",true])! ||
+                    (bool)valid.Invoke(null,[phase,"1",false])!)
+                    throw new InvalidOperationException("Reference phase lost its explicit timing/collection guards.");
+            }
+            foreach(var invalid in new string?[]{null,"","all","return","landing","Surface","orbit ","surface,orbit"})
+            {
+                Environment.SetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE",invalid);
+                if((bool)valid.Invoke(null,[invalid,"1",true])! ||
+                    phases.Any(p=>(bool)select.Invoke(null,[p])!))
+                    throw new InvalidOperationException("Invalid or multiple reference phase admitted.");
+            }
+            Console.WriteLine("PASS: actual client single-phase selection and explicit timing/collection request guards; no renderer created.");
+        }
+        finally { Environment.SetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE",previous); }
     }
 
     private sealed class Fixture

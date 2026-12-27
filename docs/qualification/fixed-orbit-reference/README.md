@@ -308,6 +308,29 @@ and timestamp resolve. Geometry and camera authority are explicitly absent.
 `--volume-frame-timing-proof` exercises synthetic positive/negative controls;
 `--volume-frame-collector-proof <built-client-assembly>` checks the actual managed
 collector export without starting a renderer. Both are offline protocol proofs,
-not native measurements. Near capture remains **UNQUALIFIED**. This implementation
-does not add Return/Landing triggers or enlarge the existing diagnostic near-phase
-counts, and does not establish a complete full-route reference matrix.
+not native measurements. Near capture remains **UNQUALIFIED** and does not
+establish a complete full-route reference matrix.
+
+## One reference phase per invocation
+
+`-ReferencePhase surface`, `-ReferencePhase ascent` or `-ReferencePhase orbit`
+selects exactly one existing held phase for 256 warmups, 2,000 measured frames
+and one retirement frame. Keep `-FullFrameTiming -ReferenceExtent` and either
+`-RootSelectC` or `-ReferencePair A-B` / `-ReferencePair A-C`. The legacy
+`-ReferenceOrbitSamples` option remains Orbit-only and cannot be combined with
+`-ReferencePhase`. Other held phases retain their original diagnostic counts.
+
+Near reference phases require the separate volume verifier in addition to the
+original native and Orbit full-frame verifiers. Each arm therefore reserves four
+unchanged 210-second child allowances plus cleanup, or 1,800 seconds per pair;
+the 31-minute default covers that reservation. Internal flight cancellation and
+all per-child/work/storage limits remain unchanged. No `all` selector is admitted.
+Return and Landing are rejected until their own held triggers are implemented
+and reviewed; a phase name alone cannot supply absent observations.
+
+The selected phase must contain all 256/2,000/1 rows; raw observation integrity
+and diagnostic counts in other phases do not substitute for this denominator.
+Near phase identities include the selected phase and a separate protocol label;
+the existing Orbit canonical identity is unchanged. This supplies per-phase
+collection, not paired native acceptance, route completion, equality of rendered
+pixels, installed provenance or physical display evidence.

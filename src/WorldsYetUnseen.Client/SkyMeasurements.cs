@@ -530,9 +530,9 @@ internal sealed partial class VolumeExploration
             return;
         if (SkyMeasurements.OrbitCombined && (!orbitDemo || OrbitMaterialHost is null || !far && Props is null || far && !texturedOrbit))
             throw new InvalidOperationException("Orbit-combined measurement requires the production Orbit material/prop route, without a base-color fallback.");
-        var referenceOrbit = phase == "orbit" && FullFrameReceipts.ReferenceOrbitRequested;
-        var warmup = referenceOrbit ? 256 : SkyMeasurements.Warmup;
-        var samples = referenceOrbit ? 2000 : SkyMeasurements.Samples;
+        var referencePhase = FullFrameReceipts.ReferenceSamplesFor(phase);
+        var warmup = referencePhase ? 256 : SkyMeasurements.Warmup;
+        var samples = referencePhase ? 2000 : SkyMeasurements.Samples;
         var supplied = camera;
         var suppliedNear = supplied.Sunlight.HasValue ? supplied :
             ApplySunlight(supplied, FlightPresentationClock((tick, 0), _previewTime).Tick, 0);
@@ -560,9 +560,11 @@ internal sealed partial class VolumeExploration
             boulder = SkyMeasurements.OrbitCombined && OrbitDemoPreset.BoulderEnabled,
             wp15 = ReferenceSunlight.Enabled, props = Props is not null, movingCamera, dynamicInputs,
             motionPolicy = "radial-4m-tick1-yaw0005-v1" };
-        var bytes = referenceOrbit
+        var bytes = referencePhase && phase == "orbit"
             ? JsonSerializer.SerializeToUtf8Bytes(new { canonical, protocol = "full-frame-reference-orbit-v1", warmup, samples, retirement = 1 }, SkyMeasurementJson)
-            : JsonSerializer.SerializeToUtf8Bytes(canonical, SkyMeasurementJson);
+            : referencePhase
+                ? JsonSerializer.SerializeToUtf8Bytes(new { canonical, protocol = "full-frame-reference-phase-v1", phase, warmup, samples, retirement = 1 }, SkyMeasurementJson)
+                : JsonSerializer.SerializeToUtf8Bytes(canonical, SkyMeasurementJson);
         var identity = Convert.ToHexString(SHA256.HashData(bytes));
         var count = checked(warmup + samples);
         if (SkyMeasurements.OrbitCombined)
