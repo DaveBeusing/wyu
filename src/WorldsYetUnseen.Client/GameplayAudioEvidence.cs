@@ -8,6 +8,7 @@ namespace WorldsYetUnseen.Client;
 // Opt-in host-thread observations. Nothing here runs on the render callback.
 internal sealed class GameplayAudioEvidence
 {
+    private static readonly JsonSerializerOptions ReportJson = new() { WriteIndented = true };
     internal const string OutputVariable = "WYU_AUDIO_ACCEPTANCE_OUTPUT";
     internal const int EventCapacity = 4_096;
     internal const int SampleCapacity = 65_536;
@@ -207,7 +208,7 @@ internal sealed class GameplayAudioEvidence
             string temporary = Path.Combine(Directory, "report.tmp");
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
             {
-                JsonSerializer.Serialize(stream, report, new JsonSerializerOptions { WriteIndented = true });
+                JsonSerializer.Serialize(stream, report, ReportJson);
                 stream.Flush(true);
             }
             File.Move(temporary, Path.Combine(Directory, "report.json"));
