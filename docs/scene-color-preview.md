@@ -66,6 +66,12 @@ the night sky V1 with V2.
 - PASSED on hardware with the default: `Test-ConnectedRelief`, `Test-VolumeExploration`, `Test-ProceduralFlight`,
   `Test-ReferenceSky` and `Test-ReferenceTwilight`. The cave world without a sky reports as many debug warnings as with
   `WYU_SCENE_COLOR=0`.
+- PASSED: all WP18 frame gate scenarios with the default: sustained, edit wakes, coverage loss, moved origin, protected
+  and sustained on the reference mesh, five pairs each. The highest physics p95 was 0.733 ms (limit 1 ms), the highest
+  added CPU frame p95 0.778 ms (limit 1 ms), both on the reference mesh.
+- Another program ran at times during the first sustained scenario. A first run of the edit wakes was cancelled after
+  33 s in pair 3, probably because its window was closed. The complete repetition passed without foreign load;
+  its `summary.json` SHA-256 is `5644C85C61AF10332CCB5DB95C8A1D46636E38BE523A594F1C9379BE37C628FF`.
 - `summary.json` SHA-256: no effects `584145F205D5CFA7252861923F132BB85790C5E85283FC84A283EA3310A7A912`,
   day `3B232E14AA6D83E079320966518F930FF85216BD287DF18E92D21BFD13C112D4`,
   night `D9C1BB3D835007A60E8FB3F27FF8D16662271388F2B0A53762BCEE18FD39C698`.

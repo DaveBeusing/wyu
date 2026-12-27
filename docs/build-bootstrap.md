@@ -31,7 +31,8 @@ in Far Horizon worlds such as seed 42 that never showed them before. It adds an 
 that WYU selects by default. The cuts since the preceding pin also draw these effects with
 [scene color output](scene-color-preview.md), then opt-in (Groundwork #429) and make projected contact the engine default
 for loose bodies (#426). WYU already used projected contact and now names the original contact explicitly for
-comparisons. The WP18 frame gate is NOT RUN with it.
+comparisons. All WP18 frame gate scenarios [passed](scene-color-preview.md#default-change-27-december-2026) with the
+current package.
 The 2M/64 walking limits, collider dimensions, publication authority and conservative
 fallbacks remain required. Actual Orbit capture with this new renderer remains
 unsupported/Unknown under the existing exact-version admission policy.
