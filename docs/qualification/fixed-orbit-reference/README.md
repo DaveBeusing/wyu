@@ -288,3 +288,26 @@ reviews, required CI, exact payload/runtime/collector binding and both resource 
 be ready before requesting a fresh approximately25-minute desktop window. Do not start a
 capture from this runbook alone. Native execution and the original source qualification,
 R09, installed, resource, quality and production/default gates remain separate.
+
+## Separate near-volume timing observations
+
+Full-frame capture also retains a separate bounded near-volume host inventory,
+`volume-frame-hosts-inventory.json`. Near submissions do not receive an orbital
+binding or enter the original Orbit host population. The original raw GPU and
+native Present exports remain the shared evidence for an independent join.
+
+Use the probe's `--volume-frame-timing <capture-directory>` entry point to inspect
+this timing-only population. It joins unique host sequences to unbound GPU
+receipts and actual Present owner/sequence/fence/swapchain identities. Missing,
+duplicate, failed, dropped, readback or incomplete phase populations receive no
+complete-phase timing credit. Host, owner-attempt, submission-latency enclosure
+and command-list GPU durations remain distinct; none is consumed CPU time or
+physical display latency. GPU scope still excludes Present, other command lists
+and timestamp resolve. Geometry and camera authority are explicitly absent.
+
+`--volume-frame-timing-proof` exercises synthetic positive/negative controls;
+`--volume-frame-collector-proof <built-client-assembly>` checks the actual managed
+collector export without starting a renderer. Both are offline protocol proofs,
+not native measurements. Near capture remains **UNQUALIFIED**. This implementation
+does not add Return/Landing triggers or enlarge the existing diagnostic near-phase
+counts, and does not establish a complete full-route reference matrix.
