@@ -247,8 +247,7 @@ internal sealed partial class VolumeExploration
             treeManifest = ReadMaterialLightingManifest(TreeAtlas.Prefix + "manifest.json"),
             selectors = new { PropUvMaterials.Enabled, treeUv = TreeUvMaterials.Enabled, cutout = TreeCutoutMaterials.Enabled, brown = TreeBarkSelection.Brown }, rows,
         };
-        await File.WriteAllTextAsync(Path.Combine(output, "proof.json"), JsonSerializer.Serialize(proof,
-            new JsonSerializerOptions { IncludeFields = true, WriteIndented = true }), token).ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(output, "proof.json"), JsonSerializer.Serialize(proof, json), token).ConfigureAwait(false);
 
         D3D12TextureView Cut() => new(terrain.WorldIdentity, _published.View, _published.TerrainRevision, _published.Generation);
         VolumeCamera CameraFor(MaterialLightingPose pose) => new(_published.View, MaterialLightingEye, MaterialLightingForward,
