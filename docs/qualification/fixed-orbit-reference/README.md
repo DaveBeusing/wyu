@@ -313,7 +313,7 @@ establish a complete full-route reference matrix.
 
 ## One reference phase per invocation
 
-`-ReferencePhase surface`, `-ReferencePhase ascent` or `-ReferencePhase orbit`
+`-ReferencePhase surface`, `ascent`, `orbit`, `return` or `landing`
 selects exactly one existing held phase for 256 warmups, 2,000 measured frames
 and one retirement frame. Keep `-FullFrameTiming -ReferenceExtent` and either
 `-RootSelectC` or `-ReferencePair A-B` / `-ReferencePair A-C`. The legacy
@@ -325,8 +325,13 @@ original native and Orbit full-frame verifiers. Each arm therefore reserves four
 unchanged 210-second child allowances plus cleanup, or 1,800 seconds per pair;
 the 31-minute default covers that reservation. Internal flight cancellation and
 all per-child/work/storage limits remain unchanged. No `all` selector is admitted.
-Return and Landing are rejected until their own held triggers are implemented
-and reviewed; a phase name alone cannot supply absent observations.
+Return uses the first accepted, presented far Descent frame, before the normal
+return handoff. Landing follows successful `PublishLandingAsync` and uses the
+committed player pose with the already-advanced environment tick. These two
+holds are enabled only for the explicitly selected active capture; the normal
+route and other reference-phase captures do not add them. Return holds occur
+after the preceding frame receipt and outside the subsequent handoff/recovery
+interval. Landing cannot receive credit before touchdown publication.
 
 The selected phase must contain all 256/2,000/1 rows; raw observation integrity
 and diagnostic counts in other phases do not substitute for this denominator.

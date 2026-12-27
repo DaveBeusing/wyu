@@ -50,7 +50,7 @@ foreach ($pair in 'A-B','A-C') {
 Reject { Get-SmokeFullFrameFlags $true $false $true $false $true $false 'A-D' } 'unknown pair'
 Reject { Get-SmokeArms $false 'A-D' } 'unknown pair arms'
 if ($fullFlags.ContainsKey('WYU_SCENE_COLOR')) { throw 'Default scene output was silently changed.' }
-foreach ($phase in 'surface','ascent','orbit') {
+foreach ($phase in 'surface','ascent','orbit','return','landing') {
     $phaseFlags=Get-SmokeFullFrameFlags $true $false $false $false $true $false 'A-C' $phase
     if ($phaseFlags.WYU_ORBIT_FULL_FRAME_REFERENCE -cne $phase -or $phaseFlags.WYU_SKY_MOVING_CAMERA -cne '1' -or
         $phaseFlags.WYU_SKY_DYNAMIC_INPUTS -cne '1') { throw 'Single-phase reference selection changed.' }
@@ -60,9 +60,6 @@ foreach ($phase in 'surface','ascent','orbit') {
     Reject { Get-SmokeFullFrameFlags $true $false $false $false $true $true 'A-C' $phase } 'edited route as reference phase'
 }
 Reject { Get-SmokeFullFrameFlags $true $false $false $true $true $false '' 'all' } 'unbounded all-phase population'
-foreach ($unsupported in 'return','landing') {
-    Reject { Get-SmokeFullFrameFlags $true $false $false $true $true $false '' $unsupported } 'phase without an implemented held trigger'
-}
 Reject { Get-SmokeChildrenPerArm $false $true } 'volume verifier without full-frame capture'
 if ((Get-SmokeChildrenPerArm $true $true) -ne 4) { throw 'Volume verifier child lost its allowance.' }
 Assert-SmokeBudget (Read-SmokeDeadline '' ([DateTimeOffset]::UtcNow)) ([DateTimeOffset]::UtcNow) (2 * (Get-SmokeChildrenPerArm $true $true))
@@ -72,6 +69,13 @@ $volumeReport=[pscustomobject]@{ObservationIntegrity='VALIDATED';CaptureCoverage
     Phases=@([pscustomobject]@{Phase='surface';Coverage='COMPLETE';Warmup=256;Measured=2000;Retirement=1});
     Samples=@(1..2000 | ForEach-Object {[pscustomobject]@{Phase='surface';Kind='measured'}})}
 Assert-SmokeVolumeFrameReport $volumeReport 'surface'
+foreach ($phase in 'ascent','landing') {
+    $volumeReport.Phases[0].Phase=$phase
+    foreach($sample in $volumeReport.Samples){$sample.Phase=$phase}
+    Assert-SmokeVolumeFrameReport $volumeReport $phase
+}
+$volumeReport.Phases[0].Phase='surface'
+foreach($sample in $volumeReport.Samples){$sample.Phase='surface'}
 Reject { Assert-SmokeVolumeFrameReport $volumeReport 'orbit' } 'Orbital phase promoted from volume observations'
 $volumeReport.Phases[0].Measured=1999
 Reject { Assert-SmokeVolumeFrameReport $volumeReport 'surface' } 'partial volume reference denominator'
@@ -89,6 +93,11 @@ $fullReport=[pscustomobject]@{ ObservationIntegrity='VALIDATED';Qualification='B
     Phases=@([pscustomobject]@{Phase='orbit';Coverage='COMPLETE';Warmup=256;Measured=2000;Retirement=1});
     Samples=@(1..2000 | ForEach-Object { [pscustomobject]@{Phase='orbit';Kind='measured';ReadbackRecorded=$false} }) }
 Assert-SmokeFullFrameReport $fullReport $true
+$fullReport.Phases[0].Phase='return'
+foreach($sample in $fullReport.Samples){$sample.Phase='return'}
+Assert-SmokeFullFrameReport $fullReport $true 'return'
+$fullReport.Phases[0].Phase='orbit'
+foreach($sample in $fullReport.Samples){$sample.Phase='orbit'}
 $fullReport.Phases[0].Measured=1999
 Reject { Assert-SmokeFullFrameReport $fullReport $true } 'partial reference denominator'
 $fullReport.Phases[0].Measured=2000; $fullReport.Samples[0].ReadbackRecorded=$true

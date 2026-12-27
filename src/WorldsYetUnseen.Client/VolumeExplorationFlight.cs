@@ -121,6 +121,7 @@ internal sealed partial class VolumeExploration
         var recoveryAtHandoff = MeasureR09 && scripted &&
             Environment.GetEnvironmentVariable("WYU_R09_RECOVERY_AT_HANDOFF") == "1";
         var orbitSkyChecked = false;
+        var returnSkyChecked = false;
         var orbitPressurePrepared = false;
         var previousPhase = flight.Phase;
         using var returnCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -428,6 +429,21 @@ internal sealed partial class VolumeExploration
                     orbitSkyChecked = true;
                     await MeasureSkyPhaseAsync(terrain, renderer, camera, "orbit", true, presentationTick, token, texturedOrbit).ConfigureAwait(false);
                 }
+                // Sample the accepted, presented descent before the ordinary return handoff.
+                // This hold is outside the completed frame and the later handoff/recovery clocks.
+                if (far && !returnSkyChecked && flight.Phase == ProceduralFlightPhase.Descent &&
+                    FullFrameReceipts.Current is not null && FullFrameReceipts.ReferenceSamplesFor("return"))
+                {
+                    // Interactive captures do not perform the scripted frame wait above.
+                    if (!scripted)
+                        await FlightPresentationWait.WaitAsync(
+                            waitToken => renderer.WaitForPresentedAsync(sequence, waitToken).AsTask(),
+                            () => renderer.Read().LastPresentedSequence >= sequence,
+                            () => RequireHealthyRenderer(renderer.Read()),
+                            () => window.Read().Phase == HostWindowPhase.Minimized, token).ConfigureAwait(false);
+                    returnSkyChecked = true;
+                    await MeasureSkyPhaseAsync(terrain, renderer, camera, "return", true, presentationTick, token, texturedOrbit).ConfigureAwait(false);
+                }
                 if (sampleOrbit)
                 {
                     await warpReadback!.CompleteAsync(renderer, terrain, _published,
@@ -505,6 +521,11 @@ internal sealed partial class VolumeExploration
         var landing = new ProceduralLanding(flight.State.Position, revision, flight.Tick);
         var position = await PublishLandingAsync(terrain, player, landing, token).ConfigureAwait(false);
         _environmentTick = checked(_environmentTick + (ulong)flight.Tick);
+        // Only a committed touchdown may declare the landing reference population.
+        if (FullFrameReceipts.Current is not null && FullFrameReceipts.ReferenceSamplesFor("landing"))
+            await MeasureSkyPhaseAsync(terrain, renderHost.Active,
+                FlightCamera(terrain.View, position.Position, position.Heading, _environmentTick),
+                "landing", false, _environmentTick, token).ConfigureAwait(false);
         diagnostics?.Write("touchdown", FormattableString.Invariant(
             $"tick={landing.FlightTick} revision={revision} overlay={digest}"));
         Notice("Touchdown confirmed. F5 saves this landing.");

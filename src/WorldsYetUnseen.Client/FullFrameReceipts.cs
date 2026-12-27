@@ -41,10 +41,10 @@ internal sealed class FullFrameReceipts
     internal static bool ReferenceOrbitRequested =>
         ReferenceSamplesFor("orbit");
     internal static bool ReferenceSamplesFor(string phase) =>
-        (phase is "surface" or "ascent" or "orbit") &&
+        (phase is "surface" or "ascent" or "orbit" or "return" or "landing") &&
         Environment.GetEnvironmentVariable("WYU_ORBIT_FULL_FRAME_REFERENCE") == phase;
     internal static bool ValidReferenceRequest(string? reference, string? timing, bool collectPhases) =>
-        (reference is "surface" or "ascent" or "orbit") && timing == "1" && collectPhases;
+        (reference is "surface" or "ascent" or "orbit" or "return" or "landing") && timing == "1" && collectPhases;
 
     internal static void ValidateRequest(bool captureRequested)
     {
