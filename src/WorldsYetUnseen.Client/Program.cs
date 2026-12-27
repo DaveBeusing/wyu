@@ -13,7 +13,7 @@ internal static class Program
         {
             if (args is not ["--r1-walking-proof", _]) return 2;
             R1WalkingProofRequested = true;
-            try { return await RunExplorationAsync(["--construction-motion-proof", args[1]], null).ConfigureAwait(false); }
+            try { return await Main(["--construction-motion-proof", args[1]]).ConfigureAwait(false); }
             finally { R1WalkingProofRequested = false; }
         }
         if (args.Contains("--retained-exact-slide-proof", StringComparer.Ordinal))
