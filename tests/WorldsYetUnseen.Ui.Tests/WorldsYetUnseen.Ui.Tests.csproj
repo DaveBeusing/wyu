@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/WorldsYetUnseen.Client/WorldsYetUnseen.Client.csproj" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/MenuInput.cs" Link="MenuInput.cs" />
+  </ItemGroup>
+</Project>
