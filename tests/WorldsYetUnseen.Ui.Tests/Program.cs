@@ -1,0 +1,103 @@
+using System.Reflection;
+using WorldsYetUnseen.Client.Ui.Tests;
+
+MenuInputTests.Run();
+var assembly = Assembly.Load("WorldsYetUnseen.Client");
+var overlay = assembly.GetType("WorldsYetUnseen.Client.AlphaOverlay", throwOnError: true)!;
+var sizeType = overlay.GetNestedType("Size", BindingFlags.NonPublic)!;
+var measure = overlay.GetMethod("MeasurePanelHeight", BindingFlags.NonPublic | BindingFlags.Static)!;
+var layout = overlay.GetMethod("LayoutPanel", BindingFlags.NonPublic | BindingFlags.Static)!;
+var scaleMethod = overlay.GetMethod("Scale", BindingFlags.NonPublic | BindingFlags.Static)!;
+var fontMethod = overlay.GetMethod("CreateFont", BindingFlags.NonPublic | BindingFlags.Static)!;
+var delete = overlay.GetMethod("DeleteObject", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+// Real menu wording, with a failed-open notice and full checkpoint identity.
+// This checks presentation only; it makes no persistence/outcome-authority claim.
+var catalogue = "WYU · Free Test World\n> Continue world (1/1 on this page)\n0123456789abcdef 0123456789abcdef\n" +
+    "Saved 2026-12-27 12:34\nSeed 18446744073709551615\nProfile Far Horizon\nCheckpoint generation 18446744073709551615\n" +
+    "Checkpoint ID 0123456789abcdef 0123456789abcdef\n" +
+    "This world has damaged checkpoint data. Its files were kept.\nStatus is from the last check; F5 checks again.\n\n" +
+    "This world could not be opened while busy or recovering. Try again.\nChoose a new world for a separate slot.\n\n" +
+    "Up / Down to choose · Enter to open\nF5 refreshes this list · Esc exits";
+var terminal = "WYU paused\n> Resume\nSave\nLeave\nSave and Leave\n" +
+    "The terrain session is closed. Return to the menu and reopen this world. " +
+    "Saving is unavailable. You can leave without saving.";
+var longReason = "Save failed. The checkpoint could not be confirmed at " + new string('W', 160) +
+    ". The previous checkpoint was kept. Return to the menu and check storage access.\nEsc returns to the menu.";
+var samples = new[] { catalogue, terminal, longReason, "Terrain edit held. Wait for coverage, then try again." };
+var cases = 0;
+var oldOverflow = 0;
+foreach (var scale in new[] { 100, 125, 150, 200 })
+foreach (var (logicalWidth, logicalHeight) in new[] { (960, 540), (1280, 720), (1600, 900) })
+{
+    // Presets are client coordinates: Windows scales the DPI-unaware client as a
+    // whole. Also exercise the equivalent native geometry with scaled fonts.
+    var dpi = (uint)(96 * scale / 100);
+    int Scale(int value) => (int)scaleMethod.Invoke(null, [value, dpi])!;
+    var width = Scale(logicalWidth);
+    var height = Scale(logicalHeight);
+    var top = Scale(18);
+    var font = (nint)fontMethod.Invoke(null, [-Scale(18), 0, 0, 0, 400, (uint)0, (uint)0, (uint)0,
+        (uint)1, (uint)0, (uint)0, (uint)4, (uint)0, "Segoe UI"])!;
+    if (font == 0) throw new InvalidOperationException("Cannot create the native UI font.");
+    try
+    {
+        foreach (var text in samples)
+        {
+            var available = Activator.CreateInstance(sizeType, width, height)!;
+            var fitted = layout.Invoke(null, [text, available, top, font, Scale(340)])!;
+            var measured = (int)measure.Invoke(null, [text, fitted, top, font])!;
+            var fittedWidth = (int)sizeType.GetProperty("Width")!.GetValue(fitted)!;
+            if (measured <= 0 || measured > height || fittedWidth > width)
+                throw new InvalidOperationException($"Text does not fit: {logicalWidth}x{logicalHeight} {scale}% needs {measured}/{height} pixels.");
+            var narrow = Activator.CreateInstance(sizeType, Scale(340), height)!;
+            if ((int)measure.Invoke(null, [text, narrow, top, font])! > height) oldOverflow++;
+            var dc = (nint)overlay.GetMethod("GetDC", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [(nint)0])!;
+            var select = overlay.GetMethod("SelectObject", BindingFlags.NonPublic | BindingFlags.Static)!;
+            var previous = (nint)select.Invoke(null, [dc, font])!;
+            try
+            {
+                var rect = overlay.GetMethod("PanelTextBounds", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [fittedWidth, top, top])!;
+                var wrapped = (string)overlay.GetMethod("BreakLongWords", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [dc, text, fittedWidth - 28])!;
+                if (wrapped.Replace("\n", "", StringComparison.Ordinal) != text.Replace("\n", "", StringComparison.Ordinal)) throw new InvalidOperationException("Wrapping discarded reason text.");
+                object?[] drawArguments = [dc, wrapped, wrapped.Length, rect, (uint)0xC10];
+                overlay.GetMethod("DrawText", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, drawArguments);
+                var right = (int)rect.GetType().GetField("Right", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(drawArguments[3])!;
+                if (right > fittedWidth - 12) throw new InvalidOperationException("An unbroken reason extends past the panel.");
+            }
+            finally
+            {
+                select.Invoke(null, [dc, previous]);
+                overlay.GetMethod("ReleaseDC", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [(nint)0, dc]);
+            }
+            cases++;
+        }
+        Console.WriteLine($"PASS: {logicalWidth}x{logicalHeight} at {scale}% equivalent native geometry ({width}x{height}).");
+    }
+    finally { delete.Invoke(null, [font]); }
+}
+Console.WriteLine($"PASSED: {cases} native text layout cases. Synthetic DPI geometry; actual OS-DPI interaction is a separate check.");
+
+if (oldOverflow == 0) throw new InvalidOperationException("The fixtures did not exercise the original clipping regression.");
+Console.WriteLine($"PASS: {oldOverflow} original narrow layouts overflow; responsive layouts fit.");
+
+if (args.Contains("--preview", StringComparer.Ordinal))
+{
+    using var owner = new Form { Text = "WYU UI validation · Space next · Esc close", ClientSize = new(960, 540),
+        BackColor = System.Drawing.Color.FromArgb(30, 40, 50), KeyPreview = true };
+    owner.Show();
+    Application.DoEvents();
+    using var panels = (IDisposable)Activator.CreateInstance(overlay, BindingFlags.Instance | BindingFlags.NonPublic,
+        null, [true], null)!;
+    var menu = overlay.GetProperty("Menu", BindingFlags.Instance | BindingFlags.NonPublic)!;
+    overlay.GetProperty("Performance", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(panels,
+        "Optional diagnostics\nFrame and memory statistics");
+    var index = 0;
+    menu.SetValue(panels, samples[index]);
+    owner.KeyDown += (_, e) =>
+    {
+        if (e.KeyCode == Keys.Escape) owner.Close();
+        if (e.KeyCode == Keys.Space) menu.SetValue(panels, samples[index = (index + 1) % samples.Length]);
+    };
+    Application.Run(owner);
+}

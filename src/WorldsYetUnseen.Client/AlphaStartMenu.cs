@@ -1,7 +1,7 @@
 using Groundwork.Core;
 using Groundwork.Persistence;
 using Groundwork.Platform.Windows;
-using static WorldsYetUnseen.Client.PrototypeMenu;
+using static WorldsYetUnseen.Client.MenuInput;
 
 namespace WorldsYetUnseen.Client;
 
@@ -50,8 +50,9 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
             }
             if (!visible)
                 continue;
-            selected = Navigate(input, selected, 7);
-            if (!Pressed(input, InputControl.Enter))
+            if (TryNavigate(input, ref selected, 7))
+                continue;
+            if (!ConfirmPressed(input))
                 continue;
 
             switch (selected)
@@ -128,8 +129,9 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
             var input = await ReadAsync(token).ConfigureAwait(false);
             if (Pressed(input, InputControl.Escape))
                 break;
-            selected = Navigate(input, selected, options.Length);
-            if (Pressed(input, InputControl.Enter))
+            if (TryNavigate(input, ref selected, options.Length))
+                continue;
+            if (ConfirmPressed(input))
                 return selected;
         }
         return -1;
@@ -154,7 +156,7 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
             var input = await ReadAsync(cancellationToken).ConfigureAwait(false);
             if (Pressed(input, InputControl.Escape))
                 return;
-            if (Pressed(input, InputControl.Enter))
+            if (ConfirmPressed(input))
                 page++;
         }
     }
@@ -180,7 +182,8 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
             var input = await ReadAsync(cancellationToken).ConfigureAwait(false);
             if (Pressed(input, InputControl.Escape))
                 return;
-            row = Navigate(input, row, labels.Length);
+            if (TryNavigate(input, ref row, labels.Length))
+                continue;
             var direction = Pressed(input, InputControl.Left) ? -1 : Pressed(input, InputControl.Right) ? 1 : 0;
             if (direction != 0)
             {
@@ -195,8 +198,9 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
                     6 => draft with { Muted = !draft.Muted },
                     _ => draft
                 };
+                continue;
             }
-            if (!Pressed(input, InputControl.Enter))
+            if (!ConfirmPressed(input))
                 continue;
             if (row == 8)
                 return;
@@ -244,8 +248,4 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
         }
         return settings;
     }
-
-    private static int Navigate(InputSnapshot input, int selected, int count) =>
-        Pressed(input, InputControl.Up) ? (selected + count - 1) % count
-        : Pressed(input, InputControl.Down) ? (selected + 1) % count : selected;
 }

@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace WorldsYetUnseen.Client;
 
@@ -111,9 +113,11 @@ internal sealed partial class AlphaOverlay : IDisposable
                 }
                 console.Hide();
 
-                var offset = metrics.Update(_performance, origin, new Size(Math.Min(540, bounds.Right), bounds.Bottom), 10);
-                menu.Update(_menu, new Point(origin.X, origin.Y + offset),
-                    new Size(Math.Min(340, bounds.Right), bounds.Bottom - offset), 18);
+                var dpi = GetDpiForWindow(owner);
+                // Recovery and navigation take precedence over optional diagnostics.
+                var offset = menu.Update(_menu, origin, new Size(bounds.Right, bounds.Bottom), 18, 340, dpi);
+                metrics.Update(_performance, new Point(origin.X, origin.Y + offset),
+                    new Size(bounds.Right, bounds.Bottom - offset), 10, 540, dpi);
 
                 if (!_reticle || bounds.Right < ReticleSize || bounds.Bottom < ReticleSize)
                 {
@@ -158,9 +162,9 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
     }
 
-    private sealed class Panel(nint handle, string label, int fontSize, bool fitHeight = false)
+    private sealed class Panel(nint handle, string label, int fontSize, bool fitHeight = true)
     {
-        private (string Text, Point Origin, Size Available, int Top)? _drawn;
+        private (string Text, Point Origin, Size Available, int Top, int Width, uint Dpi)? _drawn;
         private int _height;
 
         internal void Hide()
@@ -172,18 +176,18 @@ internal sealed partial class AlphaOverlay : IDisposable
             _height = 0;
         }
 
-        internal int Update(string? text, Point origin, Size available, int top)
+        internal int Update(string? text, Point origin, Size available, int top, int preferredWidth, uint dpi)
         {
             if (text is null || available.Width <= PanelLeft + PanelRight || available.Height <= top)
             {
                 Hide();
                 return 0;
             }
-            var layout = (text, origin, available, top);
+            var layout = (text, origin, available, top, preferredWidth, dpi);
             if (_drawn == layout)
                 return _height;
             var height = DrawPanel(handle, text.Replace(" | ", Environment.NewLine, StringComparison.Ordinal),
-                origin, available, top, fontSize, fitHeight);
+                origin, available, Scale(top, dpi), Scale(fontSize, dpi), fitHeight, Scale(preferredWidth, dpi));
             if (height == 0)
                 return _height;
             SetWindowText(handle, label + " | " + text);
@@ -195,17 +199,21 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
     }
 
-    private static int DrawPanel(nint window, string text, Point origin, Size available, int top, int fontSize, bool fitHeight)
+    private static int Scale(int value, uint dpi) => (int)Math.Round(value * (dpi == 0 ? 96 : dpi) / 96d);
+
+    private static int DrawPanel(nint window, string text, Point origin, Size available, int top, int fontSize, bool fitHeight,
+        int preferredWidth)
     {
         var font = CreateFont(-fontSize, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
         if (font == 0)
             return 0;
         try
         {
-            var height = fitHeight ? MeasurePanelHeight(text, available, top, font) : available.Height;
+            var size = LayoutPanel(text, available, top, font, preferredWidth);
+            var height = fitHeight ? Math.Min(available.Height, MeasurePanelHeight(text, size, top, font)) : available.Height;
             if (height == 0)
                 return 0;
-            var size = available with { Height = height };
+            size = size with { Height = height };
             return DrawLayer(window, origin, size, PanelOpacity, 2, dc =>
             {
                 if (SetBkMode(dc, 1) == 0 || SetTextColor(dc, 0x00FFFFFF) == uint.MaxValue)
@@ -216,7 +224,8 @@ internal sealed partial class AlphaOverlay : IDisposable
                 try
                 {
                     var rect = PanelTextBounds(size.Width, top, height);
-                    return DrawText(dc, text, text.Length, ref rect, PanelText) != 0;
+                    var wrapped = BreakLongWords(dc, text, rect.Right - rect.Left);
+                    return DrawText(dc, wrapped, wrapped.Length, ref rect, PanelText) != 0;
                 }
                 finally
                 {
@@ -230,6 +239,16 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
     }
 
+    // Keep the familiar sidebar width when it fits. Expand only when wrapping would
+    // hide the recovery instructions or navigation at the bottom of the client.
+    private static Size LayoutPanel(string text, Size available, int top, nint font, int preferredWidth)
+    {
+        var width = Math.Min(preferredWidth, available.Width);
+        while (width < available.Width && MeasurePanelHeight(text, available with { Width = width }, top, font) > available.Height)
+            width = Math.Min(available.Width, width + 64);
+        return available with { Width = width };
+    }
+
     private static int MeasurePanelHeight(string text, Size available, int top, nint font)
     {
         var dc = GetDC(0);
@@ -241,14 +260,60 @@ internal sealed partial class AlphaOverlay : IDisposable
             if (oldFont == 0)
                 return 0;
             var rect = PanelTextBounds(available.Width, top, top);
-            var measured = DrawText(dc, text, text.Length, ref rect, PanelText | CalculateText);
-            return measured == 0 ? 0 : Math.Min(available.Height, top + measured + PanelBottom);
+            var wrapped = BreakLongWords(dc, text, rect.Right - rect.Left);
+            var measured = DrawText(dc, wrapped, wrapped.Length, ref rect, PanelText | CalculateText);
+            return measured == 0 ? 0 : top + measured + PanelBottom;
         }
         finally
         {
             if (oldFont != 0)
                 _ = SelectObject(dc, oldFont);
             _ = ReleaseDC(0, dc);
+        }
+    }
+
+    // DrawText wraps at spaces but lets an overlong path/identifier extend past
+    // the rectangle. Insert breaks only in those tokens, preserving text elements.
+    private static string BreakLongWords(nint dc, string text, int width)
+    {
+        var result = new StringBuilder(text.Length);
+        for (var start = 0; start < text.Length;)
+        {
+            if (char.IsWhiteSpace(text[start]))
+            {
+                result.Append(text[start++]);
+                continue;
+            }
+            var end = start + 1;
+            while (end < text.Length && !char.IsWhiteSpace(text[end]))
+                end++;
+            var word = text[start..end];
+            if (TextWidth(word) <= width)
+                result.Append(word);
+            else
+            {
+                var elements = StringInfo.ParseCombiningCharacters(word);
+                var chunk = 0;
+                for (var i = 1; i < elements.Length; i++)
+                {
+                    var next = i + 1 < elements.Length ? elements[i + 1] : word.Length;
+                    if (TextWidth(word[chunk..next]) <= width)
+                        continue;
+                    result.Append(word.AsSpan(chunk, elements[i] - chunk));
+                    result.Append('\n');
+                    chunk = elements[i];
+                }
+                result.Append(word.AsSpan(chunk));
+            }
+            start = end;
+        }
+        return result.ToString();
+
+        int TextWidth(string value)
+        {
+            var bounds = new Rect();
+            _ = DrawText(dc, value, value.Length, ref bounds, CalculateText | 0x820); // Single line, no mnemonics.
+            return bounds.Right - bounds.Left;
         }
     }
 
@@ -346,6 +411,8 @@ internal sealed partial class AlphaOverlay : IDisposable
     private static partial int IsIconic(nint window);
     [LibraryImport("user32.dll")]
     private static partial int GetClientRect(nint window, out Rect bounds);
+    [LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint window);
     [LibraryImport("user32.dll")]
     private static partial int ClientToScreen(nint window, ref Point point);
     [LibraryImport("user32.dll", EntryPoint = "PeekMessageW")]
