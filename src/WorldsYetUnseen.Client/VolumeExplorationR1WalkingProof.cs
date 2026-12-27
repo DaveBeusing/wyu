@@ -117,10 +117,10 @@ internal static partial class GameHost
 {
     internal static int RunR1WalkingCpuProof(string fixture)
     {
+        if(!Path.IsPathFullyQualified(fixture) || fixture.Length<3 || !char.IsAsciiLetter(fixture[0]) ||
+            fixture[1]!=':' || fixture[2] is not ('\\' or '/'))
+            throw new InvalidOperationException("CPU R1 requires a fully qualified local fixture; UNC and device paths are refused.");
         var root=Path.GetFullPath(fixture);
-        var artifacts=Path.GetFullPath(@"D:\ChatGPT\GroundworkEngine\artifacts");
-        if(!Path.IsPathFullyQualified(fixture) || !root.StartsWith(artifacts+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("CPU R1 requires an isolated artifact fixture.");
         for(var cursor=new DirectoryInfo(root);cursor is not null;cursor=cursor.Parent)
             if((cursor.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidOperationException("Reparse fixture refused.");
         if(!File.Exists(Path.Combine(root,"wyu-planet-playtest.fixture")) ||
@@ -148,12 +148,15 @@ internal sealed partial class VolumeExploration
     private static (VolumeMovementDraft? Production,VolumeQueryStatus ProductionStatus,VolumeMovementDraft? Exact,VolumeQueryStatus ExactStatus)
         PlanR1WalkingAttempt(VolumeStreamingCoordinator terrain,PlanetWalkState state,ConstructionCollision collision,int step,string admission)
     {
-        var callbacks=new List<object>();
+        var callbacks=new List<object>(64);
+        long callbackSeen=0,callbackSkipped=0;
         Func<VolumeCapsule,VolumeCapsule,VolumeSweepResult> Observe(string planner)=>(start,end)=>
         {
-            if(callbacks.Count==64)throw new InvalidOperationException("R1 diagnostic callback bound exceeded.");
             var result=collision.Query(start,end);
-            callbacks.Add(new{planner,start,end,status=result.Status.ToString(),result.Fraction,result.Normal});
+            callbackSeen++;
+            if(callbacks.Count<64)
+                callbacks.Add(new{planner,start,end,status=result.Status.ToString(),result.Fraction,result.Normal});
+            else callbackSkipped++;
             return result;
         };
         var production=CaveTerrain.TryPlanMovement(terrain,state,step==0?0:1,0,out var productionStatus,Observe("production"));
@@ -162,7 +165,7 @@ internal sealed partial class VolumeExploration
         Console.WriteLine("R1-WALKING-ATTEMPT "+JsonSerializer.Serialize(new{step,admission,state,forward=step==0?0:1,right=0,
             productionStatus=productionStatus.ToString(),production=production?.Result,productionLimits=CaveQueries,
             exactStatus=exactStatus.ToString(),exact=exact?.Result,exactLimits=VolumeQueryLimits.Default,
-            statistics=terrain.Statistics,view=terrain.View,callbacks}));
+            statistics=terrain.Statistics,view=terrain.View,callbackSeen,callbackStored=callbacks.Count,callbackSkipped,callbacks}));
         return(production,productionStatus,exact,exactStatus);
     }
 
