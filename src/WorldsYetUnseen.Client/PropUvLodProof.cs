@@ -20,11 +20,18 @@ internal static partial class GameHost
         var lightingProof = Environment.GetEnvironmentVariable("WYU_MATERIAL_LIGHTING_PROOF");
         if (lightingProof == "1")
         {
-            if (!tree) throw new InvalidOperationException("The material lighting proof requires the isolated opaque tree proof mode.");
+            if (!tree)
+            {
+                Console.Error.WriteLine("The material lighting proof requires the isolated opaque tree proof mode.");
+                return 2;
+            }
             return await RunMaterialLightingProofAsync(warp, outputDirectory).ConfigureAwait(false);
         }
         if (lightingProof is not (null or "" or "0"))
-            throw new InvalidOperationException("WYU_MATERIAL_LIGHTING_PROOF must be 0 or 1.");
+        {
+            Console.Error.WriteLine("WYU_MATERIAL_LIGHTING_PROOF must be 0 or 1.");
+            return 2;
+        }
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         var output = Path.GetFullPath(outputDirectory);
         if (output.Length > 1024 || output.Any(char.IsControl))
