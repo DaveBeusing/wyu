@@ -135,7 +135,8 @@ normal verified package setup. It checks the three supported client presets
 same-snapshot navigation protection. Add `-- --preview` for an interactive
 render of the actual overlay with synthetic catalogue and terminal messages
 (Space cycles examples; Esc closes). Recovery/navigation panels take space
-before optional diagnostics, widen only when required to fit, and wrap long
+before optional diagnostics (hidden when their complete panel cannot fit),
+widen only when required to fit, and wrap long
 paths without discarding text. DPI geometry tests are not evidence of actual
 OS scale transitions, real save outcomes, or complete #74 acceptance in the
 running game. No reference workstation is needed for these UI checks.

@@ -75,7 +75,7 @@ internal sealed partial class AlphaOverlay : IDisposable
                 throw new Win32Exception(Marshal.GetLastPInvokeError());
 
             var menu = new Panel(sidebar, "WYU sidebar", 18);
-            var metrics = new Panel(telemetry, "WYU performance", 16, fitHeight: true);
+            var metrics = new Panel(telemetry, "WYU performance", 16, requireFit: true);
             var console = new ConsolePanel(terminal);
             ready.SetResult();
             do
@@ -162,7 +162,7 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
     }
 
-    private sealed class Panel(nint handle, string label, int fontSize, bool fitHeight = true)
+    private sealed class Panel(nint handle, string label, int fontSize, bool fitHeight = true, bool requireFit = false)
     {
         private (string Text, Point Origin, Size Available, int Top, int Width, uint Dpi)? _drawn;
         private int _height;
@@ -187,7 +187,12 @@ internal sealed partial class AlphaOverlay : IDisposable
             if (_drawn == layout)
                 return _height;
             var height = DrawPanel(handle, text.Replace(" | ", Environment.NewLine, StringComparison.Ordinal),
-                origin, available, Scale(top, dpi), Scale(fontSize, dpi), fitHeight, Scale(preferredWidth, dpi));
+                origin, available, Scale(top, dpi), Scale(fontSize, dpi), fitHeight, Scale(preferredWidth, dpi), requireFit);
+            if (height < 0)
+            {
+                Hide();
+                return 0;
+            }
             if (height == 0)
                 return _height;
             SetWindowText(handle, label + " | " + text);
@@ -202,7 +207,7 @@ internal sealed partial class AlphaOverlay : IDisposable
     private static int Scale(int value, uint dpi) => (int)Math.Round(value * (dpi == 0 ? 96 : dpi) / 96d);
 
     private static int DrawPanel(nint window, string text, Point origin, Size available, int top, int fontSize, bool fitHeight,
-        int preferredWidth)
+        int preferredWidth, bool requireFit)
     {
         var font = CreateFont(-fontSize, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
         if (font == 0)
@@ -210,7 +215,10 @@ internal sealed partial class AlphaOverlay : IDisposable
         try
         {
             var size = LayoutPanel(text, available, top, font, preferredWidth);
-            var height = fitHeight ? Math.Min(available.Height, MeasurePanelHeight(text, size, top, font)) : available.Height;
+            var measured = MeasurePanelHeight(text, size, top, font);
+            if (requireFit && measured > available.Height)
+                return -1;
+            var height = fitHeight ? Math.Min(available.Height, measured) : available.Height;
             if (height == 0)
                 return 0;
             size = size with { Height = height };
