@@ -174,13 +174,15 @@ internal static class ConstructionCollisionVerification
     {
         var far=new PlanetVector(1e12,1e12,1e12);
         var box=new ConstructionBox(far,new(1,0,0),new(0,1,0),new(0,0,1),new(1,1,1));
-        var start=new VolumeCapsule(Add(far,new(1.1000002,0,0)),Add(far,new(1.1000002,.25,0)),.1);
+        var start=new VolumeCapsule(Add(far,new(1.1001,0,0)),Add(far,new(1.1001,.25,0)),.1);
+        RequireClear(QueryBox(box,start,start),"large-coordinate control must begin outside the computed box");
         var end=start with { A=Add(start.A,new(-.01,0,0)),B=Add(start.B,new(-.01,0,0)) };
         Verify(!Certifies(box,start,end,new(1,0,0)),"large-coordinate rounding uncertainty must retain the original fallback");
         // A non-orthogonal physical box extends farther in Y than a local-AABB-only argument.
         var skew=new ConstructionBox(default,new(1,.1,0),new(0,1,0),new(0,0,1),new(1,1,1));
-        var overlapping=new VolumeCapsule(new(0,1.05,0),new(0,1.05,.25),.1);
-        Verify(!Certifies(skew,overlapping,overlapping with { A=new(0,1.04,0),B=new(0,1.04,.25) },new(0,1,0)),
+        var overlapping=new VolumeCapsule(new(.9,1.15,0),new(.9,1.15,.25),.1);
+        RequireClear(QueryBox(skew,overlapping,overlapping),"skew control must be locally clear despite its physical overlap");
+        Verify(!Certifies(skew,overlapping,overlapping with { A=new(.9,1.14,0),B=new(.9,1.14,.25) },new(0,1,0)),
             "a local metric cannot certify skipping a physical skew-box overlap");
     }
 
