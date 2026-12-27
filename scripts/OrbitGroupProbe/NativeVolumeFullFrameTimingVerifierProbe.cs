@@ -39,7 +39,7 @@ internal static class NativeVolumeFullFrameTimingVerifierProbe
             Accept("wrong-sequence", f => f.Native.Rows[2]["present"]!["RenderFrameSequence"] = 999UL, Incomplete);
             Accept("wrong-swapchain", f => f.Gpus[1]["gpu"]!["swapChainLifetime"] = 2L, Incomplete);
             Accept("failed-present", f => f.Native.Rows[2]["present"]!["HResult"] = -1, Incomplete);
-            Accept("early-present", f => f.Native.Rows[2]["present"]!["BeforeQpc"] = 300L, Incomplete);
+            Accept("early-present", f => f.Native.Rows[2]["present"]!["BeforeQpc"] = 200L, Incomplete);
             Accept("late-host-enter", f => { f.Hosts[1]["host"]!["submitEnterQpc"] = 291L; f.Hosts[1]["host"]!["submitReturnQpc"] = 300L; }, Incomplete);
             Accept("readback", f => f.Gpus[1]["gpu"]!["readbackRecorded"] = true, Incomplete);
             Accept("orbital-scope", f => f.Gpus[1]["gpu"]!["orbitalCaptureBound"] = true, Incomplete);
