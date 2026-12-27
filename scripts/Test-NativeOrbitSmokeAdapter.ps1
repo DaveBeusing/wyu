@@ -6,7 +6,7 @@ $tokens=$null; $parseErrors=$null
 $ast=[Management.Automation.Language.Parser]::ParseFile(
     (Join-Path $PSScriptRoot 'Capture-NativeOrbitSmoke.ps1'),[ref]$tokens,[ref]$parseErrors)
 if ($parseErrors.Count) { throw ($parseErrors -join "`n") }
-foreach ($name in 'Get-SmokeFullFrameFlags','Get-SmokeChildrenPerArm','Assert-SmokeFullFrameReport','Invoke-SmokeFullFrameVerifier','Get-SmokeArms','Read-SmokeDeadline','Assert-SmokeBudget','Assert-FunctionalCoverage',
+foreach ($name in 'Get-SmokeFullFrameFlags','Get-SmokeChildrenPerArm','Assert-SmokeFullFrameReport','Assert-SmokeVolumeFrameReport','Invoke-SmokeFullFrameVerifier','Get-SmokeArms','Read-SmokeDeadline','Assert-SmokeBudget','Assert-FunctionalCoverage',
     'Get-SmokeWorkerScript','Invoke-BoundedChild','Get-SmokeClientInvocation','Read-SmokeChildReceipt',
     'Get-SmokePackageGSmoke','Assert-SmokeEditedPadMode','Read-SmokeEditedFile','Convert-SmokeEditedJson',
     'Read-SmokeEditedPadEvidence','Assert-SmokeEditedCapture') {
@@ -50,6 +50,37 @@ foreach ($pair in 'A-B','A-C') {
 Reject { Get-SmokeFullFrameFlags $true $false $true $false $true $false 'A-D' } 'unknown pair'
 Reject { Get-SmokeArms $false 'A-D' } 'unknown pair arms'
 if ($fullFlags.ContainsKey('WYU_SCENE_COLOR')) { throw 'Default scene output was silently changed.' }
+foreach ($phase in 'surface','ascent','orbit') {
+    $phaseFlags=Get-SmokeFullFrameFlags $true $false $false $false $true $false 'A-C' $phase
+    if ($phaseFlags.WYU_ORBIT_FULL_FRAME_REFERENCE -cne $phase -or $phaseFlags.WYU_SKY_MOVING_CAMERA -cne '1' -or
+        $phaseFlags.WYU_SKY_DYNAMIC_INPUTS -cne '1') { throw 'Single-phase reference selection changed.' }
+    Reject { Get-SmokeFullFrameFlags $true $false $true $false $true $false 'A-C' $phase } 'two simultaneous reference phase selections'
+    Reject { Get-SmokeFullFrameFlags $false $false $false $false $true $false 'A-C' $phase } 'phase without full-frame timing'
+    Reject { Get-SmokeFullFrameFlags $true $false $false $false $false $false 'A-C' $phase } 'phase without reference extent'
+    Reject { Get-SmokeFullFrameFlags $true $false $false $false $true $true 'A-C' $phase } 'edited route as reference phase'
+}
+Reject { Get-SmokeFullFrameFlags $true $false $false $true $true $false '' 'all' } 'unbounded all-phase population'
+foreach ($unsupported in 'return','landing') {
+    Reject { Get-SmokeFullFrameFlags $true $false $false $true $true $false '' $unsupported } 'phase without an implemented held trigger'
+}
+Reject { Get-SmokeChildrenPerArm $false $true } 'volume verifier without full-frame capture'
+if ((Get-SmokeChildrenPerArm $true $true) -ne 4) { throw 'Volume verifier child lost its allowance.' }
+Assert-SmokeBudget (Read-SmokeDeadline '' ([DateTimeOffset]::UtcNow)) ([DateTimeOffset]::UtcNow) (2 * (Get-SmokeChildrenPerArm $true $true))
+Reject { Assert-SmokeBudget ([DateTimeOffset]::UtcNow.AddSeconds(1799)) ([DateTimeOffset]::UtcNow) 8 } 'missing volume verifier pair reserve'
+$volumeReport=[pscustomobject]@{ObservationIntegrity='VALIDATED';CaptureCoverage='COMPLETE';Qualification='UNQUALIFIED';
+    PhysicalDisplay='UNAVAILABLE';ObservationScope='volume-camera-host-gpu-present';LostOrFailedReceipts=0;
+    Phases=@([pscustomobject]@{Phase='surface';Coverage='COMPLETE';Warmup=256;Measured=2000;Retirement=1});
+    Samples=@(1..2000 | ForEach-Object {[pscustomobject]@{Phase='surface';Kind='measured'}})}
+Assert-SmokeVolumeFrameReport $volumeReport 'surface'
+Reject { Assert-SmokeVolumeFrameReport $volumeReport 'orbit' } 'Orbital phase promoted from volume observations'
+$volumeReport.Phases[0].Measured=1999
+Reject { Assert-SmokeVolumeFrameReport $volumeReport 'surface' } 'partial volume reference denominator'
+$volumeReport.Phases[0].Measured=2000; $volumeReport.LostOrFailedReceipts=1
+Reject { Assert-SmokeVolumeFrameReport $volumeReport 'surface' } 'lost volume receipt'
+$volumeReport.LostOrFailedReceipts=0; $volumeReport.CaptureCoverage='INCOMPLETE'
+Reject { Assert-SmokeVolumeFrameReport $volumeReport 'surface' } 'incomplete volume capture'
+$volumeReport.CaptureCoverage='COMPLETE'; $volumeReport.Qualification='PASSED'
+Reject { Assert-SmokeVolumeFrameReport $volumeReport 'surface' } 'raw volume report promoted to qualification'
 if ((Get-SmokeChildrenPerArm $false) -ne 2 -or (Get-SmokeChildrenPerArm $true) -ne 3) { throw 'New verifier child lost its full reserve.' }
 Assert-SmokeBudget ([DateTimeOffset]::UtcNow.AddSeconds(680)) ([DateTimeOffset]::UtcNow) (Get-SmokeChildrenPerArm $true)
 Assert-SmokeBudget (Read-SmokeDeadline '' ([DateTimeOffset]::UtcNow)) ([DateTimeOffset]::UtcNow) (2 * (Get-SmokeChildrenPerArm $true))

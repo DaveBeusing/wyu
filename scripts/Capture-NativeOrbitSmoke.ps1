@@ -14,6 +14,7 @@ param(
     [Parameter(ParameterSetName='Source')][switch]$RawGpuTiming,
     [switch]$FullFrameTiming,
     [switch]$ReferenceOrbitSamples,
+    [ValidateSet('surface','ascent','orbit')][string]$ReferencePhase,
     [ValidateSet('A-B','A-C')][string]$ReferencePair,
     [switch]$EditedPadRoute,
     # Opt-in normal-cone rejection in the Horizon arm (Groundwork #212); the other arms are unchanged.
@@ -22,37 +23,56 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-function Get-SmokeFullFrameFlags([bool]$Full,[bool]$Raw,[bool]$Reference,[bool]$SelectedC,[bool]$Extent,[bool]$Edited,[string]$Pair='') {
+function Get-SmokeFullFrameFlags([bool]$Full,[bool]$Raw,[bool]$Reference,[bool]$SelectedC,[bool]$Extent,[bool]$Edited,[string]$Pair='',[string]$Phase='') {
     if ($Full -and $Raw) { throw 'Asynchronous full-frame and serialized legacy timing are separate cohorts.' }
-    if ($Pair -and ($Pair -cnotin @('A-B','A-C') -or !$Reference -or $SelectedC)) {
+    if ($Phase -and ($Reference -or $Phase -cnotin @('surface','ascent','orbit'))) {
+        throw 'Select exactly one reference phase, or the legacy ReferenceOrbitSamples option.'
+    }
+    $referenceRequested=$Reference -or [bool]$Phase
+    if ($Pair -and ($Pair -cnotin @('A-B','A-C') -or !$referenceRequested -or $SelectedC)) {
         throw 'ReferencePair requires reference Orbit samples and excludes C-only selection.'
     }
-    if ($Reference -and (!$Full -or (!$SelectedC -and !$Pair) -or !$Extent -or $Edited)) {
+    if ($referenceRequested -and (!$Full -or (!$SelectedC -and !$Pair) -or !$Extent -or $Edited)) {
         throw 'Reference Orbit samples require full-frame timing, explicit C-only or reference-pair selection and reference extent, without edited-pad mode.'
     }
     $flags=@{}
     if ($Full) { $flags.WYU_ORBIT_FULL_FRAME_TIMING='1' }
-    if ($Reference) {
-        $flags.WYU_ORBIT_FULL_FRAME_REFERENCE='orbit'
+    if ($referenceRequested) {
+        $flags.WYU_ORBIT_FULL_FRAME_REFERENCE=if($Reference){'orbit'}else{$Phase}
         $flags.WYU_SKY_MOVING_CAMERA='1'
         $flags.WYU_SKY_DYNAMIC_INPUTS='1'
     }
     return $flags
 }
-function Get-SmokeChildrenPerArm([bool]$Full) { if ($Full) { return 3 }; return 2 }
-function Assert-SmokeFullFrameReport($Report,[bool]$Reference) {
+function Get-SmokeChildrenPerArm([bool]$Full,[bool]$Volume=$false) {
+    if ($Volume -and !$Full) { throw 'A volume verifier requires full-frame capture.' }
+    if ($Full) { return 3 + [int]$Volume }; return 2
+}
+function Assert-SmokeFullFrameReport($Report,[bool]$Reference,[string]$Phase='orbit') {
     if ($Report.ObservationIntegrity -cne 'VALIDATED' -or $Report.Qualification -cne 'BLOCKED' -or
         $Report.PhysicalDisplay -cne 'UNAVAILABLE' -or $Report.Scheduling -cne 'asynchronous-fence-retirement') {
         throw 'Full-frame raw observation integrity or qualification declaration failed.'
     }
     if ($Reference) {
-        $orbit=@($Report.Phases | Where-Object Phase -CEQ 'orbit')
-        $samples=@($Report.Samples | Where-Object { $_.Phase -ceq 'orbit' -and $_.Kind -ceq 'measured' })
+        $orbit=@($Report.Phases | Where-Object Phase -CEQ $Phase)
+        $samples=@($Report.Samples | Where-Object { $_.Phase -ceq $Phase -and $_.Kind -ceq 'measured' })
         if ($orbit.Count -ne 1 -or $orbit[0].Coverage -cne 'COMPLETE' -or $orbit[0].Warmup -ne 256 -or
             $orbit[0].Measured -ne 2000 -or $orbit[0].Retirement -ne 1 -or $samples.Count -ne 2000 -or
             @($samples | Where-Object ReadbackRecorded -NE $false).Count) {
             throw 'Orbit reference requires all 256/2000/1 rows and no diagnostic readback; partial-population timing receives no credit.'
         }
+    }
+}
+function Assert-SmokeVolumeFrameReport($Report,[string]$Phase) {
+    if ($Phase -cnotin @('surface','ascent') -or $Report.ObservationIntegrity -cne 'VALIDATED' -or
+        $Report.CaptureCoverage -cne 'COMPLETE' -or $Report.Qualification -cne 'UNQUALIFIED' -or
+        $Report.PhysicalDisplay -cne 'UNAVAILABLE' -or $Report.ObservationScope -cne 'volume-camera-host-gpu-present' -or
+        $Report.LostOrFailedReceipts -ne 0) { throw 'Volume reference raw observation integrity or scope failed.' }
+    $phases=@($Report.Phases | Where-Object Phase -CEQ $Phase)
+    $samples=@($Report.Samples | Where-Object { $_.Phase -ceq $Phase -and $_.Kind -ceq 'measured' })
+    if ($phases.Count -ne 1 -or $phases[0].Coverage -cne 'COMPLETE' -or $phases[0].Warmup -ne 256 -or
+        $phases[0].Measured -ne 2000 -or $phases[0].Retirement -ne 1 -or $samples.Count -ne 2000) {
+        throw 'Volume reference requires the complete 256/2000/1 population; partial phases receive no credit.'
     }
 }
 function Invoke-SmokeFullFrameVerifier([string]$Verifier,[string]$Capture,[string]$Prefix) {
@@ -316,10 +336,12 @@ function Assert-SmokeEditedCapture($Report,[string]$Capture,$Evidence,[int]$Expe
         DestinationEpochScope='Hash-bound sidecar destination epoch; not inferred from source epoch or native OwnerLifetime';
         GeometryScope='Base far proxy plus marker, not exact edited-world meshing'}
 }
-$fullFrameFlags=Get-SmokeFullFrameFlags $FullFrameTiming.IsPresent $RawGpuTiming.IsPresent $ReferenceOrbitSamples.IsPresent $RootSelectC.IsPresent $ReferenceExtent.IsPresent $EditedPadRoute.IsPresent $ReferencePair
+$fullFrameFlags=Get-SmokeFullFrameFlags $FullFrameTiming.IsPresent $RawGpuTiming.IsPresent $ReferenceOrbitSamples.IsPresent $RootSelectC.IsPresent $ReferenceExtent.IsPresent $EditedPadRoute.IsPresent $ReferencePair $ReferencePhase
+$referenceSamplePhase=$fullFrameFlags['WYU_ORBIT_FULL_FRAME_REFERENCE']
+$volumeReference=$referenceSamplePhase -cin @('surface','ascent')
 $arms=@(Get-SmokeArms $RootSelectC.IsPresent $ReferencePair)
 $absoluteDeadline=Read-SmokeDeadline $DeadlineUtc ([DateTimeOffset]::UtcNow)
-Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count * (Get-SmokeChildrenPerArm $FullFrameTiming.IsPresent))
+Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count * (Get-SmokeChildrenPerArm $FullFrameTiming.IsPresent $volumeReference))
 $isInstalled=$PSCmdlet.ParameterSetName -ceq 'Installed'
 $installedConsumer=$null
 $installedHelper=Join-Path $PSScriptRoot 'Read-NativeOrbitInstalledProvenance.ps1'
@@ -591,7 +613,7 @@ try {
         $capture=Join-Path $root ($name+'-capture')
         $attempt=[pscustomobject]@{Name=$name;Mode=$arm.Mode;ExpectedContext=$arm.Context;ExpectedGroups=$arm.Groups;
             Seed=42;Capture=$capture;Client=$null;Verifier=$null;Coverage=$null;Report=$null;RuntimeObservation=$null;
-            EditedPadRoute=$EditedPadRoute.IsPresent;NormalCone=($NormalCone.IsPresent -and $arm.Mode -ceq 'horizon');ObservedEditEvidence=$null;RawGpuTiming=$RawGpuTiming.IsPresent;FullFrameTiming=$FullFrameTiming.IsPresent;ReferenceOrbitSamples=$ReferenceOrbitSamples.IsPresent;FullFrameVerifier=$null;FullFrameReport=$null;Passed=$false}
+            EditedPadRoute=$EditedPadRoute.IsPresent;NormalCone=($NormalCone.IsPresent -and $arm.Mode -ceq 'horizon');ObservedEditEvidence=$null;RawGpuTiming=$RawGpuTiming.IsPresent;FullFrameTiming=$FullFrameTiming.IsPresent;ReferenceOrbitSamples=$ReferenceOrbitSamples.IsPresent;ReferenceSamplePhase=$referenceSamplePhase;FullFrameVerifier=$null;FullFrameReport=$null;VolumeFrameVerifier=$null;VolumeFrameReport=$null;Passed=$false}
         $attempts.Add($attempt)
         $flags=@{
             WYU_PACKAGE_G_MEASURE='on';WYU_SKY_MEASURE_SMOKE='1';WYU_SKY_MEASURE_PHASES='1'
@@ -627,7 +649,12 @@ try {
         if ($FullFrameTiming) {
             $attempt.FullFrameVerifier=Invoke-SmokeFullFrameVerifier $verifier $capture (Join-Path $root ($name+'-full-frame-verifier'))
             $attempt.FullFrameReport=Get-Content -LiteralPath $attempt.FullFrameVerifier.Stdout -Raw | ConvertFrom-Json
-            Assert-SmokeFullFrameReport $attempt.FullFrameReport $ReferenceOrbitSamples.IsPresent
+            Assert-SmokeFullFrameReport $attempt.FullFrameReport ([bool]$referenceSamplePhase -and !$volumeReference) $referenceSamplePhase
+            if ($volumeReference) {
+                $attempt.VolumeFrameVerifier=Invoke-BoundedChild @($verifier,'--volume-frame-timing',$capture) @{} (Join-Path $root ($name+'-volume-frame-verifier'))
+                $attempt.VolumeFrameReport=Get-Content -LiteralPath $attempt.VolumeFrameVerifier.Stdout -Raw | ConvertFrom-Json
+                Assert-SmokeVolumeFrameReport $attempt.VolumeFrameReport $referenceSamplePhase
+            }
         }
         $attempt.Passed=$true
     }
@@ -639,10 +666,10 @@ finally {
         Adapter=$Adapter;Material=$Material;Assembly=$client;VerifierAssembly=$verifier;InstalledConsumer=$installedConsumer;Hashes=$hashes;Attempts=@($attempts.ToArray());
         PresentEndpoint='See per-arm verified native Present call counts; physical display remains unavailable';
         PhysicalDisplay=$null;FullPhaseCpuGpu=$null;Installed=$isInstalled;InstalledQualification='BLOCKED';InstalledLifecycleQualified=$false;
-        FullFrameTiming=$FullFrameTiming.IsPresent;ReferenceOrbitSamples=$ReferenceOrbitSamples.IsPresent;FullFrameQualification="BLOCKED";
+        FullFrameTiming=$FullFrameTiming.IsPresent;ReferenceOrbitSamples=$ReferenceOrbitSamples.IsPresent;ReferenceSamplePhase=$referenceSamplePhase;FullFrameQualification="BLOCKED";
         RawGpuTiming=$RawGpuTiming.IsPresent;RawGpuTimingVerification=$(if($RawGpuTiming){'SEPARATE_OFFLINE_REQUIRED'}else{'NOT_REQUESTED'});
         ConsumerMode=if($isInstalled){'RegisteredInstalledExe'}else{'SourceDll'};
-        Limitations=@('Only the explicitly requested Orbit reference population has full sample counts; other phases remain reduced-count diagnostics','Historical R09 failures unresolved','No timing or equal-quality visual acceptance',
+        Limitations=@('Only the explicitly requested reference phase has full sample counts; other phases remain reduced-count diagnostics','Historical R09 failures unresolved','No timing or equal-quality visual acceptance',
         'Unknown and missing oracle/timing samples remain explicit','No complete destructive-edit/camera-cut matrix',
         'No physical-display evidence','No installer lifecycle repeated')} |
         ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $root 'smoke.json') -Encoding utf8
