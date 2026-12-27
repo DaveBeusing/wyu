@@ -1,24 +1,23 @@
-# Scene color preview
+# Scene color output
 
-Refs #67 and DaveBeusing/Groundwork#162. Unqualified startup preview, off by default and not saved.
+Refs #67 and DaveBeusing/Groundwork#162. The default output since the owner decision of 26 December 2026. The choice is made at startup and not saved.
 
-The default route writes linear light to the screen without the sRGB encode, so terrain looks too dark and edges are not filtered. The preview draws the world into a linear color target. One output pass then applies the exposure, a tone curve, the sRGB encode and an edge filter. See the [engine contract](https://github.com/DaveBeusing/Groundwork/blob/master/docs/architecture/scene-color-output.md).
+The previous display route wrote linear light to the screen without the sRGB encode, so terrain looked too dark and edges were not filtered. Scene color output draws the world into a linear color target. One output pass then applies the exposure, a tone curve, the sRGB encode and an edge filter. See the [engine contract](https://github.com/DaveBeusing/Groundwork/blob/master/docs/architecture/scene-color-output.md).
 
 ```powershell
-$env:WYU_SCENE_COLOR = '1'
+$env:WYU_SCENE_COLOR = '0' # optional, 0 selects the previous display route, default 1
 $env:WYU_SCENE_EXPOSURE = '0.8' # optional, above 0 and at most 64, default 1
 $env:WYU_SCENE_SMOOTH_EDGES = '1' # optional, 0 or 1, default 1
 WorldsYetUnseen.Client.exe --new-world
 ```
 
-To see the effects with the preview, add the existing [aurora](volume-aurora-preview.md) and [weather](cloud-weather-preview.md) options:
+To see the effects, add the existing [aurora](volume-aurora-preview.md) and [weather](cloud-weather-preview.md) options:
 
 ```powershell
-$env:WYU_SCENE_COLOR = '1'
 WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-clouds --preview-ground-fog --preview-activity 1
 ```
 
-Add `--preview-night --sky-view` for the aurora at night. Leave `WYU_SCENE_COLOR` unset for the default route.
+Add `--preview-night --sky-view` for the aurora at night. Clouds, aurora and ground fog stay opt-in.
 
 Use **render output** in the console to see the active setting. A change needs a restart.
 
@@ -27,12 +26,12 @@ For an edge-filter comparison, keep scene color enabled and change only
 camera, clock and exposure in both runs. This isolates the existing spatial
 filter while retaining the same exposure, tone curve and sRGB encode. The
 console reports both exposure and the edge setting. This option is ignored
-when scene color is off; it is not saved and does not change the default route.
+when scene color is off; it is not saved.
 
 - Biome, fog and material colors were tuned for the darker route and look brighter. Adjust the exposure before changing content.
-- Clouds, aurora and ground fog are drawn before the tone curve. The owner accepted their look, including the night sky, on 26 December 2026. That view used WYU `f30e55d` and Groundwork `0.1.0-dev.51974093493.1` on L-KOLDBEUSING. It covers the look only, not performance or a default change.
-- The option uses the direct sky shaders. The precomputed sky routes stay off.
-- R09 receipts and native orbit captures ignore the option.
+- Clouds, aurora and ground fog are drawn before the tone curve. The owner accepted their look, including the night sky, on 26 December 2026. That view used WYU `f30e55d` and Groundwork `0.1.0-dev.51974093493.1` on L-KOLDBEUSING. It covers the look of the effects only. On 27 December 2026 the owner accepted the new colors of the normal world as the default, with WYU `7b926d9` and Groundwork `0.1.0-dev.52009197782.1`.
+- Scene color uses the direct sky shaders, as the game did before. Requesting a precomputed sky, for example with `--twilight-atlas-preview`, selects the display route unless `WYU_SCENE_COLOR=1` is set.
+- R09 receipts, native orbit captures and the exact WARP pixel readback always use the display route. The sky backend, sunlight, weather, biome and Orbit PBR measurements select it, so their results stay comparable.
 
 ## GPU comparison
 
@@ -43,6 +42,39 @@ scripts/Measure-SceneColor.ps1 -OutputDirectory D:\evidence\scene-color -Machine
 ```
 
 `-Effects` adds clouds, full aurora activity and ground fog to both arms. The surface view must draw them in both arms. The result lists the renderer's status for every view, because higher views may use the existing fallback.
+
+### Default change, 27 December 2026
+
+WYU `7b926d9` with Groundwork `0.1.0-dev.52009197782.1` on L-KOLDBEUSING, seed 42, 1920 x 1080, 400 frames per phase
+and run. Off is the previous display route, on is scene color. The night rows use scene color in both arms and compare
+the night sky V1 with V2.
+
+| View | Pairs | GPU p50 (ms) | GPU p95 (ms) |
+| --- | --- | --- | --- |
+| Surface, no effects | 5 | 0.123 → 0.179 | 0.128 → 0.190 |
+| Ascent, no effects | 5 | 0.261 → 0.313 | 0.277 → 0.331 |
+| Orbit, no effects | 5 | 0.095 → 0.164 | 0.098 → 0.174 |
+| Day surface, all effects | 3 | 8.068 → 8.133 | 8.122 → 8.187 |
+| Day ascent, all effects | 3 | 3.208 → 3.253 | 3.285 → 3.308 |
+| Night surface, all effects | 3 | 12.541 → 12.650 | 12.650 → 12.822 |
+| Night ascent, all effects | 3 | 1.919 → 2.112 | 1.974 → 2.177 |
+
+- Scene color costs 0.05 to 0.07 ms at p50 in every view.
+- The day surface took 12.18 ms with the preceding package. The smaller ground fog shader is one possible reason. The
+  GPU clock was not fixed and ranged from 180 to 1597 MHz, so the gain is not proven.
+- In orbit without effects, the off arm took 0.048 ms in two pairs and 0.096 ms in the others.
+- PASSED on hardware with the default: `Test-ConnectedRelief`, `Test-VolumeExploration`, `Test-ProceduralFlight`,
+  `Test-ReferenceSky` and `Test-ReferenceTwilight`. The cave world without a sky reports as many debug warnings as with
+  `WYU_SCENE_COLOR=0`.
+- PASSED: all WP18 frame gate scenarios with the default: sustained, edit wakes, coverage loss, moved origin, protected
+  and sustained on the reference mesh, five pairs each. The highest physics p95 was 0.733 ms (limit 1 ms), the highest
+  added CPU frame p95 0.778 ms (limit 1 ms), both on the reference mesh.
+- Another program ran at times during the first sustained scenario. A first run of the edit wakes was cancelled after
+  33 s in pair 3, probably because its window was closed. The complete repetition passed without foreign load;
+  its `summary.json` SHA-256 is `5644C85C61AF10332CCB5DB95C8A1D46636E38BE523A594F1C9379BE37C628FF`.
+- `summary.json` SHA-256: no effects `584145F205D5CFA7252861923F132BB85790C5E85283FC84A283EA3310A7A912`,
+  day `3B232E14AA6D83E079320966518F930FF85216BD287DF18E92D21BFD13C112D4`,
+  night `D9C1BB3D835007A60E8FB3F27FF8D16662271388F2B0A53762BCEE18FD39C698`.
 
 ### Visible ground fog and new aurora, 26 December 2026
 

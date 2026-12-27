@@ -7,13 +7,15 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $client = (Resolve-Path -LiteralPath $Assembly).Path
 $output = New-Item -ItemType Directory -Path $OutputDirectory
-$old = $env:WYU_WP15_PROBE, $env:WYU_WP15, $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_G, $env:WYU_WP13_MEASURE
+$old = $env:WYU_WP15_PROBE, $env:WYU_WP15, $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_G, $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 $phases = 'midday', 'low', 'turn'
 $columns = 'Sequence', 'Frame', 'Shadow', 'Terrain', 'Cpu', 'Allocated', 'ShadowBytes', 'Draws', 'GeometryBuilds'
 $samples = [Collections.Generic.List[object]]::new()
 
 try {
+    # The limits were set on the display route. The scene output pass would add the same time to both arms and dilute them.
+    $env:WYU_SCENE_COLOR = '0'
     $env:WYU_WP15_PROBE, $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_G, $env:WYU_WP13_MEASURE = 'measure', 'on', 'on', 'on'
     for ($pair = 1; $pair -le 5; $pair++) {
         $modes = if ($pair % 2) { 'off', 'on' } else { 'on', 'off' }
@@ -60,7 +62,7 @@ try {
         }
     }
 } finally {
-    $env:WYU_WP15_PROBE, $env:WYU_WP15, $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_G, $env:WYU_WP13_MEASURE = $old
+    $env:WYU_WP15_PROBE, $env:WYU_WP15, $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_G, $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR = $old
 }
 
 function Percentile($values, [double]$p) {

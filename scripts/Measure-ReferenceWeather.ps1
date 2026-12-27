@@ -10,10 +10,12 @@ $capture = (Resolve-Path -LiteralPath $PresentMon).Path
 $root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $session = 'WyuPackageE-' + [guid]::NewGuid().ToString('N')
 $raw = Join-Path $root 'presentmon.csv'
-$before = $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_E_MEASURE, $env:WYU_WP13_MEASURE
+$before = $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_E_MEASURE, $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR
 $windows = [Collections.Generic.List[object]]::new()
 
 function Invoke-Replay([int]$Pair, [string]$Mode) {
+    # The limits were set on the display route. The scene output pass would add the same time to both arms and dilute them.
+    $env:WYU_SCENE_COLOR = '0'
     $env:WYU_PACKAGE_E = $Mode
     $log = Join-Path $root "$Pair-$Mode.log"
     & dotnet $client --volume-smoke 42 hardware > $log 2>&1
@@ -46,7 +48,7 @@ try {
         foreach ($mode in $modes) { Invoke-Replay $pair $mode }
     }
 } finally {
-    $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_E_MEASURE, $env:WYU_WP13_MEASURE = $before
+    $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_E_MEASURE, $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR = $before
     if ($process -and -not $process.HasExited) {
         & $capture --session_name $session --terminate_existing_session
         if (-not $process.WaitForExit(10000)) { throw "PresentMon did not finish. See $root." }

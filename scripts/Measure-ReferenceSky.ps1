@@ -742,6 +742,8 @@ try {
     $env:WYU_SKY_DIAGNOSTICS = if ($Diagnostics) { '1' } else { '0' }
     $env:WYU_NATIVE_PRESENT_TRACE = if ($NativePresentTrace) { '1' } else { $null }
     $env:GROUNDWORK_TWILIGHT_PREVIEW = '1'
+    # The precomputed skies and their Direct comparison arm draw on the display route.
+    $env:WYU_SCENE_COLOR = '0'
     $env:GROUNDWORK_SKY_LOOKUP_PROTOTYPE = if ($LookupPrototype) { '1' } else { $null }
     $env:GROUNDWORK_SKY_LOOKUP_REUSE_RESOURCES = if ($ReuseLookupResources) { '1' } else { $null }
     $env:GROUNDWORK_SKY_SCATTERING_ATLAS = if ($selectedSkyBackend -ceq 'ScatteringAtlas') { '1' } else { $null }

@@ -5,12 +5,14 @@ param(
 $ErrorActionPreference = 'Stop'
 $client = (Resolve-Path -LiteralPath $Assembly).Path
 $root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
-$prior = $env:WYU_WP13_MEASURE
+$prior = $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR
 $limits = @{ground = @(3, 5); orbit = @(3, 5); 'near-pack' = @(10); 'globe-build' = @(10); 'to-orbit' = @(10); 'to-ground' = @(10)}
 $failures = [Collections.Generic.List[string]]::new()
 $results = [Collections.Generic.List[object]]::new()
 function Replay([string]$Mode, [int]$Pair, [string]$Kind) {
     $file = Join-Path $root "$Pair-$Mode-$Kind.log"
+    # The limits were set on the display route. The scene output pass would add the same time to both arms and dilute them.
+    $env:WYU_SCENE_COLOR = '0'
     $env:WYU_WP13_MEASURE = $Mode
     if ($Kind -eq 'ground') {
         & dotnet $client --volume-smoke 42 hardware > $file 2>&1
@@ -50,7 +52,7 @@ try {
         }
     }
 } finally {
-    $env:WYU_WP13_MEASURE = $prior
+    $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR = $prior
 }
 $results | Export-Csv -LiteralPath (Join-Path $root 'samples.csv') -NoTypeInformation
 $summary = foreach ($phase in ($limits.Keys | Sort-Object)) {
