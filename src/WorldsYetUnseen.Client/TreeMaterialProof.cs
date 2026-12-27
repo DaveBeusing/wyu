@@ -9,6 +9,7 @@ public static class TreeMaterialProof
 {
     public static void Run()
     {
+        SkyPixels.VerifyMaterialCaptureGeometry();
         Require(!TreeUvMaterials.Select(null, true) && !TreeUvMaterials.Select("on", true) &&
             !TreeUvMaterials.Select("1", false) && TreeUvMaterials.Select("1", true), "Tree opt-in admission changed.");
         for (int lod = 0; lod < 2; lod++)
