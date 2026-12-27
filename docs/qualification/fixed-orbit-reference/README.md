@@ -252,7 +252,7 @@ This collector support is not native execution admission, five-pair acceptance o
 full-phase implementation. An incomplete second arm fails the entire invocation.
 
 The existing host explicitly disables SceneColor when native Orbit capture is active
-(`ProceduralFlightRendering.CreateRenderer`), preserving its defined display route.
+(`ProceduralFlightRendering.Device`), preserving its defined display route.
 SceneColor composition remains unsupported by the native Orbit oracle; do not remove
 that guard or infer default qualification from these observations. The pinned engine's exact renderer
 identity must also have independent oracle admission before any new native capture.
