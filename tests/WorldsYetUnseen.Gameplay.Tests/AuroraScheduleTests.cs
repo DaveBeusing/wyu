@@ -16,25 +16,58 @@ internal static class AuroraScheduleTests
 
     internal static void CadenceAndStrength()
     {
-        foreach (var (stormDay, strength) in new (ulong, AuroraStormStrength)[]
+        (ulong Day, AuroraStormStrength Strength)[] storms =
         {
             (30, AuroraStormStrength.Weak), (60, AuroraStormStrength.Medium),
             (90, AuroraStormStrength.Extreme), (120, AuroraStormStrength.Weak),
             (150, AuroraStormStrength.Medium), (180, AuroraStormStrength.Extreme),
-        })
+        };
+        foreach (ulong seed in new ulong[] { 42, 20261111 })
         {
-            Require(AtDay(stormDay - 2).Phase == AuroraVisualPhase.FirstWarningNight &&
-                AtDay(stormDay - 1).Phase == AuroraVisualPhase.SecondWarningNight,
-                "The two preceding warning nights moved.");
-            Require(AtDay(stormDay).Phase == AuroraVisualPhase.Storm &&
-                AtDay(stormDay + 1).Phase == AuroraVisualPhase.Decay &&
-                AtDay(stormDay + 2).Phase == AuroraVisualPhase.Ambient,
-                "Storm/decay exceeded their declared one-day phases.");
-            foreach (var day in new[] { stormDay - 2, stormDay - 1, stormDay, stormDay + 1 })
-                Require(AtDay(day).Strength == strength, "The visual strength disagrees with the incoming/current occurrence.");
+            var warningNights = 0;
+            var stormDays = 0;
+            // Include the final storm's decay and return to ambient. Check every
+            // intervening day too, so additional storms or warnings cannot hide.
+            for (ulong day = 0; day <= 182; day++)
+            {
+                var phase = AuroraVisualPhase.Ambient;
+                var strength = AuroraStormStrength.None;
+                foreach (var storm in storms)
+                {
+                    if (day < storm.Day - 2 || day > storm.Day + 1) continue;
+                    strength = storm.Strength;
+                    phase = day == storm.Day - 2 ? AuroraVisualPhase.FirstWarningNight :
+                        day == storm.Day - 1 ? AuroraVisualPhase.SecondWarningNight :
+                        day == storm.Day ? AuroraVisualPhase.Storm : AuroraVisualPhase.Decay;
+                }
+                var tick = day * AuroraSchedule.TicksPerDay + 27_000;
+                var state = AuroraSchedule.Evaluate(seed, tick, 0, -1);
+                Require(state.ElapsedDay == day && state.Phase == phase && state.Strength == strength,
+                    $"Calendar changed at seed {seed}, day {day}: {state.Phase}/{state.Strength}.");
+                if (state.IsVisibleWarning) warningNights++;
+                if (state.Phase == AuroraVisualPhase.Storm) stormDays++;
+
+                // One second around each daily sample, using integer frame/tick
+                // ratios. Every fifth 30-Hz frame is every 24th 144-Hz frame.
+                var shared = new Dictionary<ulong, AuroraVisualState>();
+                for (ulong frame = 0; frame <= 30; frame++)
+                {
+                    var sampleTick = tick + frame * 2;
+                    var value = AuroraSchedule.Evaluate(seed, sampleTick, 0, -1);
+                    if (frame % 5 == 0) shared.Add(sampleTick, value);
+                }
+                for (ulong frame = 0; frame <= 144; frame++)
+                {
+                    var twelfths = frame * 5;
+                    var sampleTick = tick + twelfths / 12;
+                    var value = AuroraSchedule.Evaluate(seed, sampleTick, (twelfths % 12) / 12d, -1);
+                    if (frame % 24 == 0)
+                        Require(value == shared[sampleTick], "30/144-Hz pacing changed the calendar or animation clock.");
+                }
+            }
+            Require(warningNights == 12 && stormDays == 6,
+                "The complete calendar must contain six storms and exactly twelve warning nights.");
         }
-        Require(AtDay(0).Phase == AuroraVisualPhase.Ambient && AtDay(1).Phase == AuroraVisualPhase.Ambient,
-            "The opening acquired a fictitious prior superstorm or decay.");
     }
 
     internal static void SkippedFramesAndClockBoundaries()
