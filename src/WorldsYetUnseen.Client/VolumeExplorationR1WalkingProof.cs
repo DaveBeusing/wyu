@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Groundwork.Core;
+using Groundwork.Persistence;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 using static WorldsYetUnseen.Client.FlightVector;
@@ -56,9 +58,7 @@ internal sealed partial class VolumeExploration
         {
             var previous=state;
             var begin=await BeginAsync(token).ConfigureAwait(false);terrain.BeginTick(begin);
-            var production=CaveTerrain.TryPlanMovement(terrain,state,step==0?0:1,0,out var productionStatus,collision.Query);
-            var exact=terrain.TryPlanMovementWithStaticObstacles(state,step==0?0:1,0,collision.Query,
-                VolumeWalkingPolicy.ExactSlide,out var status,VolumeQueryLimits.Default);
+            var (production,productionStatus,exact,status)=PlanR1WalkingAttempt(terrain,state,collision,step,"native-warp");
             CheckConstructionProof(productionStatus==VolumeQueryStatus.Clear && production is not null &&
                 status==VolumeQueryStatus.Clear && exact is { Result.Grounded:true },"both planners require confirmed support and coverage");
             Console.WriteLine("R1-WALKING-CONTROL "+JsonSerializer.Serialize(new{step,productionStatus=productionStatus.ToString(),
@@ -110,5 +110,115 @@ internal sealed partial class VolumeExploration
         CheckConstructionProof(ReadHealthyRenderer(renderer).LastPresentedSequence>=requested,
             "R1 committed pose requires its own acknowledged camera frame");
         return requested;
+    }
+}
+
+internal static partial class GameHost
+{
+    internal static int RunR1WalkingCpuProof(string fixture)
+    {
+        var root=Path.GetFullPath(fixture);
+        var artifacts=Path.GetFullPath(@"D:\ChatGPT\GroundworkEngine\artifacts");
+        if(!Path.IsPathFullyQualified(fixture) || !root.StartsWith(artifacts+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("CPU R1 requires an isolated artifact fixture.");
+        for(var cursor=new DirectoryInfo(root);cursor is not null;cursor=cursor.Parent)
+            if((cursor.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidOperationException("Reparse fixture refused.");
+        if(!File.Exists(Path.Combine(root,"wyu-planet-playtest.fixture")) ||
+            !File.Exists(Path.Combine(root,"wyu76-construction-motion.fixture")))
+            throw new InvalidOperationException("Both construction fixture markers are required.");
+        var v2=Path.Combine(root,"test-worlds","v2");
+        var id=VolumeWorldSlot.List(v2).Single();
+        using var slot=VolumeWorldSlot.Open(v2,id,out var status);
+        if(status!=VolumeSlotStatus.Loaded || slot is null || slot.NeedsInventoryImport ||
+            slot.Checkpoint is not { Player:not null } checkpoint || slot.Cave is not { } cave ||
+            cave.Descriptor.Seed!=8 || cave.Descriptor.GeneratorVersion!=PlanetGeologyField.ConnectedGeneratorVersion ||
+            checkpoint.Planet!=cave.Descriptor)
+            throw new InvalidOperationException("CPU R1 requires the exact loaded seed8 connected fixture.");
+        if(InventoryCheckpoint.Read(checkpoint,out var items,out var construction,out var landing,out _)!=SaveGameValidation.Valid ||
+            items is null || construction is null || construction.Anchors.Length!=1 || construction.Blocks.Length!=2)
+            throw new InvalidOperationException("CPU R1 game payload refused.");
+        using var cancel=new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        return RunEditProofWorld(world=>VolumeExploration.RunR1WalkingCpu(world,slot,construction,cancel.Token),
+            checkpoint.Tick,world=>new CaveInventory(world,items,landing){Construction=construction});
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    private static (VolumeMovementDraft? Production,VolumeQueryStatus ProductionStatus,VolumeMovementDraft? Exact,VolumeQueryStatus ExactStatus)
+        PlanR1WalkingAttempt(VolumeStreamingCoordinator terrain,PlanetWalkState state,ConstructionCollision collision,int step,string admission)
+    {
+        var callbacks=new List<object>();
+        Func<VolumeCapsule,VolumeCapsule,VolumeSweepResult> Observe(string planner)=>(start,end)=>
+        {
+            if(callbacks.Count==64)throw new InvalidOperationException("R1 diagnostic callback bound exceeded.");
+            var result=collision.Query(start,end);
+            callbacks.Add(new{planner,start,end,status=result.Status.ToString(),result.Fraction,result.Normal});
+            return result;
+        };
+        var production=CaveTerrain.TryPlanMovement(terrain,state,step==0?0:1,0,out var productionStatus,Observe("production"));
+        var exact=terrain.TryPlanMovementWithStaticObstacles(state,step==0?0:1,0,Observe("exact"),
+            VolumeWalkingPolicy.ExactSlide,out var exactStatus,VolumeQueryLimits.Default);
+        Console.WriteLine("R1-WALKING-ATTEMPT "+JsonSerializer.Serialize(new{step,admission,state,forward=step==0?0:1,right=0,
+            productionStatus=productionStatus.ToString(),production=production?.Result,productionLimits=CaveQueries,
+            exactStatus=exactStatus.ToString(),exact=exact?.Result,exactLimits=VolumeQueryLimits.Default,
+            statistics=terrain.Statistics,view=terrain.View,callbacks}));
+        return(production,productionStatus,exact,exactStatus);
+    }
+
+    internal static async Task<int> RunR1WalkingCpu(WorldSafetyPorts world,VolumeWorldSlot slot,ConstructionState construction,CancellationToken token)
+    {
+        var checkpoint=slot.Checkpoint!;
+        var state=checkpoint.Player!.Value;
+        using var exploration=new VolumeExploration(world,null,null!,null,null,slot,null,freeTestWorld:true){_tick=checkpoint.Tick};
+        using var terrain=exploration.CreateTerrain();
+        var selection=exploration.SelectTerrain(state.Position,state.Heading);
+        CheckConstructionProof(selection.Minimum==new LatticeBrick(127,-1,-1) && selection.Width==4,"CPU R1 native selection mismatch");
+        CheckConstructionProof(terrain.View.Frame.TryRebase(state.Position,out var frame) &&
+            frame.Origin==new PlanetVector(4152,56,32) && frame.Revision==2,"CPU R1 native frame mismatch");
+        var view=terrain.ChangeView(frame,1);
+        CheckConstructionProof(view.View==2 && view.RendererEpoch==1 && terrain.ConfirmMask(view),"CPU R1 native view mismatch");
+        CheckConstructionProof(terrain.TryStage(VolumeWorkClass.Movement,selection,0,1,exploration.MeshBytes,
+            exploration.Charge(selection),exploration.Field,out var work)==VolumeAdmission.Accepted && work is not null,"CPU R1 terrain admission refused");
+        using var owned=work!;
+        CheckConstructionProof(owned.Execute(token),"CPU R1 terrain generation refused");
+        _=await exploration.PublishLocalEditCpuWork(terrain,owned,view,token).ConfigureAwait(false);
+        CheckConstructionProof(exploration._published.Generation==1 && exploration._published.TerrainRevision==1 &&
+            exploration._published.PlanIdentity=="44a30ca6bdac78fa1db689c788deb38b1304e4d57a9a07c832a02dec4536c6f2",
+            "CPU R1 must match the native plan identity");
+        Console.WriteLine("R1 CPU setup PASSED; CPU registration acknowledgements only, no native presentation.");
+        var collision=exploration.Collision(construction);
+        var anchor=construction.Anchors[0].Frame;
+        var local=anchor.ToLocal(state.Position);
+        CheckConstructionProof(Within(local.X,.125) && Within(local.Y,.25) && Within(local.Z,.125) &&
+            Dot(state.Heading,anchor.XAxis)>.999 &&
+            construction.Blocks.Count(b=>b is {Type:ConstructionBlockType.Long,X:0,Y:0,Z:0,Orientation:0})==1 &&
+            construction.Blocks.Count(b=>b is {Type:ConstructionBlockType.Cube,X:2,Y:1,Z:0,Orientation:0})==1,
+            "CPU R1 requires exact native floor/wall geometry and start pose");
+        for(var step=0;step<3;step++)
+        {
+            token.ThrowIfCancellationRequested();
+            if(step>0){var begin=await exploration.BeginAsync(token).ConfigureAwait(false);CheckConstructionProof(terrain.BeginTick(begin),"CPU R1 BeginTick refused");}
+            if(step==2)
+            {
+                var expected=new PlanetWalkState(new(4149.991744342894,55.16128326050951,35.21476983249033),
+                    new(-.008483702686367996,-.00011251037877551225,.999964006417303),
+                    new(-.03375011725183619,-.0004475902157061943,3.9998575868068285));
+                CheckConstructionProof(SameState(state,expected),"CPU R1 step2 is not bit-identical to last native committed pose");
+            }
+            var before=world.Publication.Committed.Read();
+            var(production,productionStatus,exact,exactStatus)=PlanR1WalkingAttempt(terrain,state,collision,step,"cpu-ack-NOT-native");
+            var after=world.Publication.Committed.Read();
+            CheckConstructionProof(ReferenceEquals(before.Root,after.Root) && before.Stamp==after.Stamp,"CPU R1 planning changed authority");
+            if(productionStatus!=VolumeQueryStatus.Clear || production is null || exactStatus!=VolumeQueryStatus.Clear || exact is not {Result.Grounded:true})
+            {
+                exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults,token).ConfigureAwait(false));
+                Console.WriteLine("R1 walking acceptance CHANGES REQUIRED; diagnostic retained; no native qualification.");
+                return 1;
+            }
+            state=(await exploration.CommitConstructionMotionAsync(terrain,exact,token).ConfigureAwait(false)).State;
+        }
+        Console.WriteLine("R1 CPU three-step diagnostic PASSED; native walking acceptance remains OPEN.");
+        return 0;
     }
 }

@@ -9,6 +9,11 @@ internal static class Program
 
     private static async Task<int> Main(string[] args)
     {
+        if (args.Contains("--r1-walking-cpu-proof", StringComparer.Ordinal))
+        {
+            if (args is not ["--r1-walking-cpu-proof", _]) return 2;
+            return GameHost.RunR1WalkingCpuProof(args[1]);
+        }
         if (args.Contains("--r1-walking-proof", StringComparer.Ordinal))
         {
             if (args is not ["--r1-walking-proof", _]) return 2;
