@@ -242,6 +242,23 @@ only with a freshly verified consumer containing the frame-trace API. This is se
 mode reuses the bounded asynchronous query ring and exports a separate raw timing inventory.
 Legacy scalar fields and qualification labels remain unchanged.
 
+For a complete Orbit population in both comparison arms, replace `-RootSelectC` with
+`-ReferencePair A-B` (two-mesh baseline / grouped unculled) or `-ReferencePair A-C`
+(two-mesh baseline / Horizon). Keep `-ReferenceExtent -FullFrameTiming -ReferenceOrbitSamples`.
+Each invocation selects exactly two arms and reserves all six existing child allowances;
+the 31-minute default deadline covers their 1,350-second minimum. Contradictory C-only,
+edited-route, legacy timing or missing reference selections fail before execution.
+This collector support is not native execution admission, five-pair acceptance or a
+full-phase implementation. An incomplete second arm fails the entire invocation.
+
+The existing host explicitly disables SceneColor when native Orbit capture is active
+(`ProceduralFlightRendering.Device`), preserving its defined display route.
+SceneColor composition remains unsupported by the native Orbit oracle; do not remove
+that guard or infer default qualification from these observations. The pinned engine's exact renderer
+identity must also have independent oracle admission before any new native capture.
+The five retained captures / 19,245 Known frames from #250 are not rerun by these tests
+and do not certify another renderer identity or SceneColor.
+
 The explicit Orbit phase declares 256 warmups, 2,000 measured frames and one retirement
 frame. Other route phases retain their original diagnostic counts. A canonical moving
 camera/radial/tick trajectory is identical across arms. The verifier reports elapsed host

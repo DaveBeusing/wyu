@@ -14,6 +14,7 @@ param(
     [Parameter(ParameterSetName='Source')][switch]$RawGpuTiming,
     [switch]$FullFrameTiming,
     [switch]$ReferenceOrbitSamples,
+    [ValidateSet('A-B','A-C')][string]$ReferencePair,
     [switch]$EditedPadRoute,
     # Opt-in normal-cone rejection in the Horizon arm (Groundwork #212); the other arms are unchanged.
     [switch]$NormalCone,
@@ -21,10 +22,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-function Get-SmokeFullFrameFlags([bool]$Full,[bool]$Raw,[bool]$Reference,[bool]$SelectedC,[bool]$Extent,[bool]$Edited) {
+function Get-SmokeFullFrameFlags([bool]$Full,[bool]$Raw,[bool]$Reference,[bool]$SelectedC,[bool]$Extent,[bool]$Edited,[string]$Pair='') {
     if ($Full -and $Raw) { throw 'Asynchronous full-frame and serialized legacy timing are separate cohorts.' }
-    if ($Reference -and (!$Full -or !$SelectedC -or !$Extent -or $Edited)) {
-        throw 'Reference Orbit samples require full-frame timing, explicit C-only selection and reference extent, without edited-pad mode.'
+    if ($Pair -and ($Pair -cnotin @('A-B','A-C') -or !$Reference -or $SelectedC)) {
+        throw 'ReferencePair requires reference Orbit samples and excludes C-only selection.'
+    }
+    if ($Reference -and (!$Full -or (!$SelectedC -and !$Pair) -or !$Extent -or $Edited)) {
+        throw 'Reference Orbit samples require full-frame timing, explicit C-only or reference-pair selection and reference extent, without edited-pad mode.'
     }
     $flags=@{}
     if ($Full) { $flags.WYU_ORBIT_FULL_FRAME_TIMING='1' }
@@ -54,7 +58,13 @@ function Assert-SmokeFullFrameReport($Report,[bool]$Reference) {
 function Invoke-SmokeFullFrameVerifier([string]$Verifier,[string]$Capture,[string]$Prefix) {
     Invoke-BoundedChild @($Verifier,'--full-frame-timing',$Capture) @{} $Prefix
 }
-function Get-SmokeArms([bool]$SelectC) {
+function Get-SmokeArms([bool]$SelectC,[string]$Pair='') {
+    if ($Pair) {
+        if ($SelectC -or $Pair -cnotin @('A-B','A-C')) { throw 'Invalid reference-pair arm selection.' }
+        $candidate=if($Pair -ceq 'A-B') { @{Mode='grouped-unculled';Context='GroupedUnculled';Groups=97} }
+            else { @{Mode='horizon';Context='Horizon';Groups=97} }
+        return @(@{Mode='baseline';Context='Baseline';Groups=2},$candidate)
+    }
     if ($SelectC) { return @{Mode='horizon';Context='Horizon';Groups=97} }
     return @(@{Mode='baseline';Context='Baseline';Groups=2},@{Mode='grouped-unculled';Context='GroupedUnculled';Groups=97},
         @{Mode='baseline';Context='Baseline';Groups=2},@{Mode='horizon';Context='Horizon';Groups=97})
@@ -306,8 +316,8 @@ function Assert-SmokeEditedCapture($Report,[string]$Capture,$Evidence,[int]$Expe
         DestinationEpochScope='Hash-bound sidecar destination epoch; not inferred from source epoch or native OwnerLifetime';
         GeometryScope='Base far proxy plus marker, not exact edited-world meshing'}
 }
-$fullFrameFlags=Get-SmokeFullFrameFlags $FullFrameTiming.IsPresent $RawGpuTiming.IsPresent $ReferenceOrbitSamples.IsPresent $RootSelectC.IsPresent $ReferenceExtent.IsPresent $EditedPadRoute.IsPresent
-$arms=@(Get-SmokeArms $RootSelectC.IsPresent)
+$fullFrameFlags=Get-SmokeFullFrameFlags $FullFrameTiming.IsPresent $RawGpuTiming.IsPresent $ReferenceOrbitSamples.IsPresent $RootSelectC.IsPresent $ReferenceExtent.IsPresent $EditedPadRoute.IsPresent $ReferencePair
+$arms=@(Get-SmokeArms $RootSelectC.IsPresent $ReferencePair)
 $absoluteDeadline=Read-SmokeDeadline $DeadlineUtc ([DateTimeOffset]::UtcNow)
 Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count * (Get-SmokeChildrenPerArm $FullFrameTiming.IsPresent))
 $isInstalled=$PSCmdlet.ParameterSetName -ceq 'Installed'
@@ -625,14 +635,14 @@ try {
 finally {
     [pscustomobject]@{Schema='wyu.native-orbit-smoke.v1';Qualification='BLOCKED';RuntimeImplementation226='NO-GO';
         FunctionalSmokePassed=($null -eq $failure -and $attempts.Count -eq $arms.Count);Failure=$failure;
-        RootSelectC=$RootSelectC.IsPresent;ReferenceExtent=$ReferenceExtent.IsPresent;RouteTrace=$RouteTrace.IsPresent;EditedPadRoute=$EditedPadRoute.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
+        RootSelectC=$RootSelectC.IsPresent;ReferencePair=$ReferencePair;ReferenceExtent=$ReferenceExtent.IsPresent;RouteTrace=$RouteTrace.IsPresent;EditedPadRoute=$EditedPadRoute.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
         Adapter=$Adapter;Material=$Material;Assembly=$client;VerifierAssembly=$verifier;InstalledConsumer=$installedConsumer;Hashes=$hashes;Attempts=@($attempts.ToArray());
         PresentEndpoint='See per-arm verified native Present call counts; physical display remains unavailable';
         PhysicalDisplay=$null;FullPhaseCpuGpu=$null;Installed=$isInstalled;InstalledQualification='BLOCKED';InstalledLifecycleQualified=$false;
         FullFrameTiming=$FullFrameTiming.IsPresent;ReferenceOrbitSamples=$ReferenceOrbitSamples.IsPresent;FullFrameQualification="BLOCKED";
         RawGpuTiming=$RawGpuTiming.IsPresent;RawGpuTimingVerification=$(if($RawGpuTiming){'SEPARATE_OFFLINE_REQUIRED'}else{'NOT_REQUESTED'});
         ConsumerMode=if($isInstalled){'RegisteredInstalledExe'}else{'SourceDll'};
-        Limitations=@('Reduced-count diagnostic only','Historical R09 failures unresolved','No timing or equal-quality visual acceptance',
+        Limitations=@('Only the explicitly requested Orbit reference population has full sample counts; other phases remain reduced-count diagnostics','Historical R09 failures unresolved','No timing or equal-quality visual acceptance',
         'Unknown and missing oracle/timing samples remain explicit','No complete destructive-edit/camera-cut matrix',
         'No physical-display evidence','No installer lifecycle repeated')} |
         ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $root 'smoke.json') -Encoding utf8
