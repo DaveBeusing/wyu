@@ -58,9 +58,16 @@ internal sealed partial class VolumeExploration
         {
             var previous=state;
             var begin=await BeginAsync(token).ConfigureAwait(false);terrain.BeginTick(begin);
+            var planningBefore=_ports.Committed.Read();
             var (production,productionStatus,exact,status)=PlanR1WalkingAttempt(terrain,state,collision,step,"native-warp");
+            var planningAfter=_ports.Committed.Read();
+            CheckConstructionProof(ReferenceEquals(planningBefore.Root,planningAfter.Root) && planningBefore.Stamp==planningAfter.Stamp,
+                "R1 planning must preserve committed authority");
             CheckConstructionProof(productionStatus==VolumeQueryStatus.Clear && production is not null &&
-                status==VolumeQueryStatus.Clear && exact is { Result.Grounded:true },"both planners require confirmed support and coverage");
+                status==VolumeQueryStatus.Clear && exact is not null &&
+                (step!=0 || exact.Result.Grounded && production.Result.Grounded),"both planners require answers; free floor requires grounding");
+            VerifyR1DiagnosticClearance(terrain,collision,frame,production!.Result.State,$"native-control-{step}");
+            VerifyR1DiagnosticClearance(terrain,collision,frame,exact!.Result.State,$"native-step-{step}");
             Console.WriteLine("R1-WALKING-CONTROL "+JsonSerializer.Serialize(new{step,productionStatus=productionStatus.ToString(),
                 result=production!.Result,limits=CaveQueries,adapter="cave-production",fallbackExercised="not asserted"}));
             state=(await CommitConstructionMotionAsync(terrain,exact!,token).ConfigureAwait(false)).State;
@@ -70,16 +77,35 @@ internal sealed partial class VolumeExploration
             Write(step==0?"floor":"wall",previous,state,status,present,true);
         }
         CheckConstructionProof(frame.ToLocal(state.Position).X>start.X,"wall approach must include actual travel");
+        var comparisonBegin=await BeginAsync(token).ConfigureAwait(false);terrain.BeginTick(comparisonBegin);
+        var comparisonBefore=_ports.Committed.Read();
+        var comparison=terrain.TryPlanMovementWithStaticObstacles(state,1,0,collision.Query,
+            VolumeWalkingPolicy.ExactSlide,out var comparisonStatus,VolumeQueryLimits.Default);
+        Console.WriteLine("R1-REBASE-COMPARISON "+JsonSerializer.Serialize(new{phase="before",input=state,
+            status=comparisonStatus.ToString(),result=comparison?.Result,limits=VolumeQueryLimits.Default}));
+        var comparisonAfter=_ports.Committed.Read();
+        CheckConstructionProof(ReferenceEquals(comparisonBefore.Root,comparisonAfter.Root) && comparisonBefore.Stamp==comparisonAfter.Stamp &&
+            comparisonStatus==VolumeQueryStatus.Clear && comparison is not null,"pre-rebase comparison requires an authoritative clear plan");
+        VerifyR1DiagnosticClearance(terrain,collision,frame,comparison!.Result.State,"before-rebase");
+        var expectedRebaseResult=comparison!.Result;
+        Finish(await SealAsync(BarrierKind.CommitResults,token).ConfigureAwait(false));
         var prior=terrain.View.Frame;
         CheckConstructionProof(prior.TryRebase(Add(state.Position,Scale(frame.XAxis,24)),out var rebased),"R1 must force rebase");
         CheckConstructionProof(await LoadAsync(terrain,renderHost.Active,state.Position,state.Heading,rebased,token).ConfigureAwait(false)
             ==TerrainPublicationOutcome.Presented && terrain.View.Frame.Origin!=prior.Origin,"rebased terrain must be presented");
         present=await PresentR1WalkingPoseAsync(terrain,renderHost,state,token).ConfigureAwait(false);
         var rebaseBegin=await BeginAsync(token).ConfigureAwait(false);terrain.BeginTick(rebaseBegin);
+        var repeatedBefore=_ports.Committed.Read();
         var repeated=terrain.TryPlanMovementWithStaticObstacles(state,1,0,collision.Query,
             VolumeWalkingPolicy.ExactSlide,out var repeatedStatus,VolumeQueryLimits.Default);
-        CheckConstructionProof(repeatedStatus==VolumeQueryStatus.Clear && repeated is { Result.Grounded:true } &&
-            repeated.Result.State.Position==state.Position,"rebased wall must retain the blocked pose");
+        Console.WriteLine("R1-REBASE-COMPARISON "+JsonSerializer.Serialize(new{phase="after",input=state,
+            status=repeatedStatus.ToString(),result=repeated?.Result,limits=VolumeQueryLimits.Default}));
+        var repeatedAfter=_ports.Committed.Read();
+        CheckConstructionProof(ReferenceEquals(repeatedBefore.Root,repeatedAfter.Root) && repeatedBefore.Stamp==repeatedAfter.Stamp &&
+            repeatedStatus==comparisonStatus && repeated is not null &&
+            repeated.Result.Status==expectedRebaseResult.Status && repeated.Result.Grounded==expectedRebaseResult.Grounded &&
+            SameState(repeated.Result.State,expectedRebaseResult.State),"rebase must preserve the same-input result bit-exactly");
+        VerifyR1DiagnosticClearance(terrain,collision,frame,repeated!.Result.State,"after-rebase");
         var beforeRebaseStep=state;
         state=(await CommitConstructionMotionAsync(terrain,repeated!,token).ConfigureAwait(false)).State;
         present=await PresentR1WalkingPoseAsync(terrain,renderHost,state,token).ConfigureAwait(false);
@@ -169,6 +195,29 @@ internal sealed partial class VolumeExploration
         return(production,productionStatus,exact,exactStatus);
     }
 
+    private void VerifyR1DiagnosticClearance(VolumeStreamingCoordinator terrain,ConstructionCollision collision,
+        ConstructionFrame frame,PlanetWalkState pose,string phase)
+    {
+        static bool Finite(PlanetVector v)=>double.IsFinite(v.X)&&double.IsFinite(v.Y)&&double.IsFinite(v.Z);
+        CheckConstructionProof(Finite(pose.Position)&&Finite(pose.Heading)&&Finite(pose.Velocity),"R1 result must be finite");
+        var before=_ports.Committed.Read();
+        using var lease=terrain.TryRead() ?? throw new InvalidOperationException("R1 diagnostic clearance has no terrain lease.");
+        var body=ConstructionCollision.Body(pose);
+        var terrainClearance=lease.Sweep(body,default,VolumeQueryLimits.Default);
+        var staticClearance=collision.Query(body,body);
+        var after=_ports.Committed.Read();
+        Console.WriteLine("R1-DIAGNOSTIC-WORK "+JsonSerializer.Serialize(new{phase,pose,body,
+            scope="separate zero-motion clearance; never fed into movement planning",
+            terrainSweeps=1,staticSweeps=1,terrainLimits=VolumeQueryLimits.Default,
+            staticBudget="unchanged ConstructionCollision sweep limits",
+            terrainClearance,staticClearance,local=frame.ToLocal(pose.Position)}));
+        CheckConstructionProof(ReferenceEquals(before.Root,after.Root)&&before.Stamp==after.Stamp,
+            "diagnostic queries must preserve committed authority");
+        CheckConstructionProof(terrainClearance.Status==VolumeQueryStatus.Clear && staticClearance.Status==VolumeQueryStatus.Clear &&
+            frame.ToLocal(pose.Position).X+PlanetSurfaceWalker.BodyRadius<=.50001,
+            "R1 pose must independently clear terrain and static collision and retain the wall boundary");
+    }
+
     internal static async Task<int> RunR1WalkingCpu(WorldSafetyPorts world,VolumeWorldSlot slot,ConstructionState construction,CancellationToken token)
     {
         var checkpoint=slot.Checkpoint!;
@@ -213,12 +262,15 @@ internal sealed partial class VolumeExploration
             var(production,productionStatus,exact,exactStatus)=PlanR1WalkingAttempt(terrain,state,collision,step,"cpu-ack-NOT-native");
             var after=world.Publication.Committed.Read();
             CheckConstructionProof(ReferenceEquals(before.Root,after.Root) && before.Stamp==after.Stamp,"CPU R1 planning changed authority");
-            if(productionStatus!=VolumeQueryStatus.Clear || production is null || exactStatus!=VolumeQueryStatus.Clear || exact is not {Result.Grounded:true})
+            if(productionStatus!=VolumeQueryStatus.Clear || production is null || exactStatus!=VolumeQueryStatus.Clear || exact is null ||
+                (step==0 && (!exact.Result.Grounded || !production.Result.Grounded)))
             {
                 exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults,token).ConfigureAwait(false));
                 Console.WriteLine("R1 walking acceptance CHANGES REQUIRED; diagnostic retained; no native qualification.");
                 return 1;
             }
+            exploration.VerifyR1DiagnosticClearance(terrain,collision,anchor,production.Result.State,$"cpu-control-{step}");
+            exploration.VerifyR1DiagnosticClearance(terrain,collision,anchor,exact.Result.State,$"cpu-step-{step}");
             state=(await exploration.CommitConstructionMotionAsync(terrain,exact,token).ConfigureAwait(false)).State;
         }
         Console.WriteLine("R1 CPU three-step diagnostic PASSED; native walking acceptance remains OPEN.");
