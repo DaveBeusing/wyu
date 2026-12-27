@@ -32,10 +32,10 @@ $fullFlags=Get-SmokeFullFrameFlags $true $false $true $true $true $false
 if ($fullFlags.WYU_ORBIT_FULL_FRAME_TIMING -cne '1' -or $fullFlags.WYU_ORBIT_FULL_FRAME_REFERENCE -cne 'orbit' -or
     $fullFlags.WYU_SKY_MOVING_CAMERA -cne '1' -or $fullFlags.WYU_SKY_DYNAMIC_INPUTS -cne '1') { throw 'Full-frame reference flags changed.' }
 foreach ($pair in 'A-B','A-C') {
-    $pairFlags=Get-SmokeFullFrameFlags $true $false $true $false $true $false $pair $true
-    if ($pairFlags.WYU_ORBIT_FULL_FRAME_REFERENCE -cne 'orbit' -or $pairFlags.WYU_SCENE_COLOR -cne '0' -or
+    $pairFlags=Get-SmokeFullFrameFlags $true $false $true $false $true $false $pair
+    if ($pairFlags.WYU_ORBIT_FULL_FRAME_REFERENCE -cne 'orbit' -or
         $pairFlags.WYU_ORBIT_FULL_FRAME_TIMING -cne '1' -or $pairFlags.WYU_SKY_MOVING_CAMERA -cne '1' -or
-        $pairFlags.WYU_SKY_DYNAMIC_INPUTS -cne '1') { throw 'Pair lost its reference population or explicit display cohort.' }
+        $pairFlags.WYU_SKY_DYNAMIC_INPUTS -cne '1') { throw 'Pair lost its reference population.' }
     $pairArms=@(Get-SmokeArms $false $pair)
     $candidate=if($pair -ceq 'A-B'){'grouped-unculled'}else{'horizon'}
     if ($pairArms.Count -ne 2 -or $pairArms[0].Mode -cne 'baseline' -or $pairArms[0].Groups -ne 2 -or
@@ -50,8 +50,6 @@ foreach ($pair in 'A-B','A-C') {
 Reject { Get-SmokeFullFrameFlags $true $false $true $false $true $false 'A-D' } 'unknown pair'
 Reject { Get-SmokeArms $false 'A-D' } 'unknown pair arms'
 if ($fullFlags.ContainsKey('WYU_SCENE_COLOR')) { throw 'Default scene output was silently changed.' }
-$displayFlags=Get-SmokeFullFrameFlags $false $false $false $false $false $false '' $true
-if ($displayFlags.Count -ne 1 -or $displayFlags.WYU_SCENE_COLOR -cne '0') { throw 'Explicit display selection enabled unrelated instrumentation.' }
 if ((Get-SmokeChildrenPerArm $false) -ne 2 -or (Get-SmokeChildrenPerArm $true) -ne 3) { throw 'New verifier child lost its full reserve.' }
 Assert-SmokeBudget ([DateTimeOffset]::UtcNow.AddSeconds(680)) ([DateTimeOffset]::UtcNow) (Get-SmokeChildrenPerArm $true)
 Assert-SmokeBudget (Read-SmokeDeadline '' ([DateTimeOffset]::UtcNow)) ([DateTimeOffset]::UtcNow) (2 * (Get-SmokeChildrenPerArm $true))

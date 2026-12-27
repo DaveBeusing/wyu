@@ -251,10 +251,10 @@ edited-route, legacy timing or missing reference selections fail before executio
 This collector support is not native execution admission, five-pair acceptance or a
 full-phase implementation. An incomplete second arm fails the entire invocation.
 
-`-DisplayRoute` explicitly selects `WYU_SCENE_COLOR=0` for an ordinary-display diagnostic
-cohort. Without it, scene output selection is unchanged. Current SceneColor composition
-remains unsupported by the native Orbit oracle; do not remove that guard or infer default
-qualification from ordinary-display observations. The pinned engine's exact renderer
+The existing host explicitly disables SceneColor when native Orbit capture is active
+(`ProceduralFlightRendering.CreateRenderer`), preserving its defined display route.
+SceneColor composition remains unsupported by the native Orbit oracle; do not remove
+that guard or infer default qualification from these observations. The pinned engine's exact renderer
 identity must also have independent oracle admission before any new native capture.
 The five retained captures / 19,245 Known frames from #250 are not rerun by these tests
 and do not certify another renderer identity or SceneColor.
