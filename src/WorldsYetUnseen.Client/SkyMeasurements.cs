@@ -484,6 +484,18 @@ internal sealed partial class SkyMeasurements
     }
 
     internal static void Write(object value) => Console.WriteLine("PACKAGE G MEASURE " + JsonSerializer.Serialize(value));
+
+    internal static void WriteMeshUploadObservation(D3D12Renderer renderer,in D3D12ResourceSnapshot resources,
+        string phase,long captureQpc)
+    {
+        // BeginPhase/WaitForPresented require this CWT observer already. Never manufacture a GPU owner
+        // or throw a new ordinary-flow exception if the optional observer is absent; absence is not zero.
+        if(!Enabled||!Owners.TryGetValue(renderer,out var observer)||observer._owner<=0)return;
+        var mesh=MeshUploadObservationCapture.FromSnapshot(in resources,true,phase+"/retired-resource-export",
+            "sky-measurement-observer",(ulong)observer._owner,captureQpc);
+        Console.WriteLine(System.Text.Encoding.UTF8.GetString(MeshUploadObservationContract.WriteSky(mesh)));
+    }
+
     private static InvalidOperationException Mismatch() => new("The pinned Groundwork engine does not expose the expected sky measurement hook schema.");
     private sealed record MeasurementWindow(string Phase, ulong First, ulong Last);
     private sealed record Handoff(string Direction, long Start);
@@ -663,6 +675,8 @@ internal sealed partial class VolumeExploration
                 balance.Live, balance.LiveBytes, balance.Retained, balance.RetainedBytes,
                 resources.LedgerHasUnknownSizes, resources.LedgerOverflowed });
         }
+        // Reuse the exact retired snapshot after the timed window, without another read or wait.
+        SkyMeasurements.WriteMeshUploadObservation(renderer,in resources,phase,Stopwatch.GetTimestamp());
 
         async Task PresentHeldAsync(VolumeCamera prepared, bool measurePreparation, double preparationMicroseconds = 0,
             long preparationAllocatedBytes = 0, long hostBeginQpc = 0)

@@ -57,6 +57,10 @@ internal sealed partial class VolumeExploration
                 Console.WriteLine(FormattableString.Invariant(
                     $"WYU R09 GPU {path} {sample} {owner} {balance.Live} {balance.LiveBytes} {balance.Retained} {balance.RetainedBytes} {balance.Released} {balance.ReleasedBytes}"));
             }
+            // Separate versioned family; legacy RESOURCE/GPU rows above remain byte-for-byte unchanged.
+            var mesh=MeshUploadObservationCapture.FromSnapshot(Gpu,true,path+"/"+sample,
+                "r09-renderer-epoch",RendererEpoch,Timestamp);
+            Console.WriteLine(System.Text.Encoding.UTF8.GetString(MeshUploadObservationContract.WriteR09(mesh)));
         }
     }
 }

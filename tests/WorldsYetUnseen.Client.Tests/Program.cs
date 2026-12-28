@@ -15,6 +15,10 @@ internal static class Program
     {
         (string Name, Action Run)[] tests =
         [
+            (nameof(MeshUploadObservationTests.ScalarRoundtripIsLosslessAndCultureIndependent), MeshUploadObservationTests.ScalarRoundtripIsLosslessAndCultureIndependent),
+            (nameof(MeshUploadObservationTests.StrictSchemaRejectsMissingDuplicateUnknownAndNumericCoercion), MeshUploadObservationTests.StrictSchemaRejectsMissingDuplicateUnknownAndNumericCoercion),
+            (nameof(MeshUploadObservationTests.UnknownIsNotZeroAndOverflowIsNotUsable), MeshUploadObservationTests.UnknownIsNotZeroAndOverflowIsNotUsable),
+            (nameof(MeshUploadObservationTests.OwnersRemainSeparateAndReaderIsBounded), MeshUploadObservationTests.OwnersRemainSeparateAndReaderIsBounded),
             (nameof(AudioEvidenceTests.DisabledAndInvalidPathsDoNotCreateOutput), AudioEvidenceTests.DisabledAndInvalidPathsDoNotCreateOutput),
             (nameof(AudioEvidenceTests.StoppedEvidenceSeparatesIntentTimingAndAdmissions), AudioEvidenceTests.StoppedEvidenceSeparatesIntentTimingAndAdmissions),
             (nameof(AudioEvidenceTests.FixedBoundsAndEmptySamplesRemainExplicit), AudioEvidenceTests.FixedBoundsAndEmptySamplesRemainExplicit),

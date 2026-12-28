@@ -191,3 +191,15 @@ acceptance, the complete edit/camera-cut/relief/rebase matrix and material/resid
 acceptance remain open. Stress capture above 128 groups and non-flat PBR/VRS/fused/
 retained qualification remain unsupported or unproven. Existing valid package and
 installer lifecycle evidence is reused; no installer campaign was repeated.
+
+## Mesh upload observations
+
+`OrbitGroupProbe --read-mesh-upload-observation <path>` reads a dedicated new-family-only stream:
+`WYU MESH OBSERVATION 1 {json}` or `PACKAGE G MEASURE {json}` with kind `mesh-upload-observation`.
+It strictly rejects unrelated raw-log lines, including old Sky `resource` records. Existing RESOURCE/GPU
+parsers and field counts are unchanged. Output is `DIAGNOSTIC_ONLY`: cumulative owner-lifetime counters,
+not per-frame writes, copies, GPU completion, phase peaks or WDDM usage. R09 renderer epochs and Sky
+measurement-observer IDs are separate domains; neither identifies a native GPU owner. The decoder
+never merges owners or computes deltas. Unavailable reads have null values; overflow/custody/unknown
+ledger flags make the record unusable. Producer integration requires the exact verified package handoff;
+source preparation alone does not establish execution or qualification.
