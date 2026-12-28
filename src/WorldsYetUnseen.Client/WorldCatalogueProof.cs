@@ -23,6 +23,8 @@ internal static class WorldCatalogueProof
             ("verified actual checkpoint projection", () => VerifyHealthy(root)),
             ("biomes after Save and Continue", () => GameHost.VerifyBiomeContinue(root)),
             ("edited biome and V3 checkpoints", () => GameHost.VerifyEditedCheckpoints(root)),
+            ("props after support edits and LOD changes", GameHost.VerifyReferencePropEdits),
+            ("props after Save and Continue", () => GameHost.VerifyReferencePropContinue(root)),
             ("verified read-only recovery", () => VerifyRecovery(root)),
             ("retained and unresolved intents", () => VerifyIntents(root)),
             ("existing lock and observed contention", () => VerifyLocks(root)),

@@ -8,7 +8,9 @@ Rocks, scree and trees have a 128 m render cutoff and separate LOD enter and exi
 
 Run the guarded NVIDIA route after the verified consumer build with `pwsh -File scripts/Test-ReferenceProps.ps1`. The smoke holds placement while 12 movement ticks commit, rejects reuse under shifted coverage or changed LOD, and checks native draws from mixed LODs, cell staging and retirement, and zero payload uploads during the camera sweep. It also validates the NVIDIA adapter, Debug Layer, DRED and native shutdown.
 
-The full WP16 acceptance in WYU #44 includes save/reload parity, dedicated edit and hysteresis cases, the dense stress fixture and reference-class performance budgets. Those remain open. The [reference measurement policy](reference-measurement-policy.md) keeps the applicable functional and safety checks binding for merge and preview and the reference-class budgets binding for production qualification.
+`--world-catalogue-proof` runs in Windows CI without a renderer and covers three placement cases. After the ground under a tree is removed, reused and resampled cells must equal a complete resample. Saving that edit and opening it in a new world must reproduce every prop ID, model, transform and tint. One sampled prop of each model crosses its game LOD distances, including cell replacement and unload. These cases check placement and selection, not native uploads, drawn images or timing.
+
+The full WP16 acceptance in WYU #44 also includes the dense stress fixture, native edit and hysteresis evidence, and reference-class performance budgets. Those remain open. The [reference measurement policy](reference-measurement-policy.md) keeps the applicable functional and safety checks binding for merge and preview and the reference-class budgets binding for production qualification.
 
 ## Workstation evidence
 
