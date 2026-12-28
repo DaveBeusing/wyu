@@ -1,3 +1,4 @@
+using Groundwork.Rendering;
 using Groundwork.Voxels;
 using Groundwork.Rendering.Optics;
 using System.Numerics;
@@ -70,6 +71,7 @@ internal static class VolumeGroundFogProof
                 blended.GroundFog is { } fog && fog.MountainHazeBlend == weather.EvaluateCloudBiome(samplePosition).Highland / 255f,
                 "Fog must consume the canonical biome blend instead of replacing its provider at a midpoint.");
         }
+        VerifyDawn(sky, position, weather);
         Require(VolumeGroundFogProfile.TryApply(sky, position, tick, 0, weather, out var dense, fogOverride: true) &&
             dense.GroundFog is { Density: .9f }, "Dense fog override did not reach the native medium.");
         Require(VolumeGroundFogProfile.TryApply(dense, position, tick, 0, weather, out var cleared, fogOverride: false) &&
@@ -78,6 +80,38 @@ internal static class VolumeGroundFogProof
         Require(VolumeGroundFogProfile.TryApply(cleared, position, tick, 0, weather, out var reset) &&
             reset == regional, "Fog auto must restore regional weather after an explicit override.");
         Console.WriteLine("PASS: explicit fog option, shared combinations, finite binary north request and unchanged walking policy.");
+    }
+
+    // The saved clock brings the mist at sunrise. The presented sun only lights it.
+    private static void VerifyDawn(RenderSky sky, PlanetVector position, ReferenceWeather weather)
+    {
+        foreach (var orbitDemo in new[] { false, true })
+        {
+            // The reference is the same weather and biome without a morning.
+            var up = Vector3.Normalize(sky.EyeMeters);
+            float Mist(ulong tick, RenderSky presented)
+            {
+                Require(VolumeGroundFogProfile.TryApply(presented, position, tick, 0, weather, out var applied, orbitDemo: orbitDemo) &&
+                    applied.GroundFog is { }, "Dawn fog unavailable.");
+                return applied.GroundFog!.Value.Density;
+            }
+            float Dawn(ulong tick)
+            {
+                Vector3 Sun(ulong at) => orbitDemo ? OrbitDemoPreset.SunDirection(at, 0) : ReferenceWeather.SunDirection(at);
+                return ReferenceGroundMist.DawnShare(Vector3.Dot(up, Sun(tick)), Vector3.Dot(up, Sun(tick + 9_000)));
+            }
+            var gained = 0f;
+            for (ulong tick = 0; tick < 36_000; tick += 600)
+            {
+                var expected = ReferenceGroundMist.TryEvaluate(-1, 0, (float)ReferenceCloudWeather.EvaluateCloudiness(
+                    weather, position, tick, 0), weather.EvaluateCloudBiome(position), out var still) ? still.Density : float.NaN;
+                var density = Mist(tick, sky);
+                Require(Dawn(tick) == 0 ? density == expected : density >= expected, $"Ground fog at tick {tick} does not follow the morning.");
+                Require(density == Mist(tick, sky with { SunDirection = -sky.SunDirection }), "A lighting preview changed the fog density.");
+                gained = Math.Max(gained, density - expected);
+            }
+            Require(gained > .05f, "No morning gathered mist.");
+        }
     }
 
     internal static void VerifyRestoredClock(PlanetDescriptor original, PlanetDescriptor restored,
