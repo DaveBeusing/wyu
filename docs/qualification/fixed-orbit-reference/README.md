@@ -248,6 +248,12 @@ For a complete Orbit population in both comparison arms, replace `-RootSelectC` 
 Each invocation selects exactly two arms and reserves all six existing child allowances;
 the 31-minute default deadline covers their 1,350-second minimum. Contradictory C-only,
 edited-route, legacy timing or missing reference selections fail before execution.
+Add `-ReverseReferencePair` for candidate-first order (`B,A` or `C,A`). Omit it
+for baseline-first order. This implements the existing plan's alternating order:
+pairs 1, 3 and 5 use the default; pairs 2 and 4 use the switch. Reversal requires
+an explicit reference pair and is recorded in `smoke.json`; attempt names retain
+the actual execution order. It changes no phase population, timing endpoint,
+deadline, native guard, package or qualification criterion.
 This collector support is not native execution admission, five-pair acceptance or a
 full-phase implementation. An incomplete second arm fails the entire invocation.
 

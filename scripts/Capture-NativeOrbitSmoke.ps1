@@ -17,6 +17,7 @@ param(
     [switch]$ReferenceOrbitSamples,
     [ValidateSet('surface','ascent','orbit','return','landing')][string]$ReferencePhase,
     [ValidateSet('A-B','A-C')][string]$ReferencePair,
+    [switch]$ReverseReferencePair,
     [switch]$EditedPadRoute,
     # Opt-in normal-cone rejection in the Horizon arm (Groundwork #212); the other arms are unchanged.
     [switch]$NormalCone,
@@ -79,12 +80,15 @@ function Assert-SmokeVolumeFrameReport($Report,[string]$Phase) {
 function Invoke-SmokeFullFrameVerifier([string]$Verifier,[string]$Capture,[string]$Prefix) {
     Invoke-BoundedChild @($Verifier,'--full-frame-timing',$Capture) @{} $Prefix
 }
-function Get-SmokeArms([bool]$SelectC,[string]$Pair='') {
+function Get-SmokeArms([bool]$SelectC,[string]$Pair='',[bool]$Reverse=$false) {
+    if ($Reverse -and !$Pair) { throw 'ReverseReferencePair requires an explicit reference pair.' }
     if ($Pair) {
         if ($SelectC -or $Pair -cnotin @('A-B','A-C')) { throw 'Invalid reference-pair arm selection.' }
         $candidate=if($Pair -ceq 'A-B') { @{Mode='grouped-unculled';Context='GroupedUnculled';Groups=97} }
             else { @{Mode='horizon';Context='Horizon';Groups=97} }
-        return @(@{Mode='baseline';Context='Baseline';Groups=2},$candidate)
+        $baseline=@{Mode='baseline';Context='Baseline';Groups=2}
+        if ($Reverse) { return @($candidate,$baseline) }
+        return @($baseline,$candidate)
     }
     if ($SelectC) { return @{Mode='horizon';Context='Horizon';Groups=97} }
     return @(@{Mode='baseline';Context='Baseline';Groups=2},@{Mode='grouped-unculled';Context='GroupedUnculled';Groups=97},
@@ -341,7 +345,7 @@ function Assert-SmokeEditedCapture($Report,[string]$Capture,$Evidence,[int]$Expe
 $fullFrameFlags=Get-SmokeFullFrameFlags $FullFrameTiming.IsPresent $RawGpuTiming.IsPresent $ReferenceOrbitSamples.IsPresent $RootSelectC.IsPresent $ReferenceExtent.IsPresent $EditedPadRoute.IsPresent $ReferencePair $ReferencePhase
 $referenceSamplePhase=$fullFrameFlags['WYU_ORBIT_FULL_FRAME_REFERENCE']
 $volumeReference=$referenceSamplePhase -cin @('surface','ascent','landing')
-$arms=@(Get-SmokeArms $RootSelectC.IsPresent $ReferencePair)
+$arms=@(Get-SmokeArms $RootSelectC.IsPresent $ReferencePair $ReverseReferencePair.IsPresent)
 $absoluteDeadline=Read-SmokeDeadline $DeadlineUtc ([DateTimeOffset]::UtcNow)
 Assert-SmokeBudget $absoluteDeadline ([DateTimeOffset]::UtcNow) ($arms.Count * (Get-SmokeChildrenPerArm $FullFrameTiming.IsPresent $volumeReference))
 $isInstalled=$PSCmdlet.ParameterSetName -ceq 'Installed'
@@ -670,7 +674,7 @@ try {
 finally {
     [pscustomobject]@{Schema='wyu.native-orbit-smoke.v1';Qualification='BLOCKED';RuntimeImplementation226='NO-GO';
         FunctionalSmokePassed=($null -eq $failure -and $attempts.Count -eq $arms.Count);Failure=$failure;
-        RootSelectC=$RootSelectC.IsPresent;ReferencePair=$ReferencePair;ReferenceExtent=$ReferenceExtent.IsPresent;RouteTrace=$RouteTrace.IsPresent;EditedPadRoute=$EditedPadRoute.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
+        RootSelectC=$RootSelectC.IsPresent;ReferencePair=$ReferencePair;ReverseReferencePair=$ReverseReferencePair.IsPresent;ReferenceExtent=$ReferenceExtent.IsPresent;RouteTrace=$RouteTrace.IsPresent;EditedPadRoute=$EditedPadRoute.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
         Adapter=$Adapter;Material=$Material;Seed=[ulong]$Seed;Assembly=$client;VerifierAssembly=$verifier;InstalledConsumer=$installedConsumer;Hashes=$hashes;Attempts=@($attempts.ToArray());
         PresentEndpoint='See per-arm verified native Present call counts; physical display remains unavailable';
         PhysicalDisplay=$null;FullPhaseCpuGpu=$null;Installed=$isInstalled;InstalledQualification='BLOCKED';InstalledLifecycleQualified=$false;
