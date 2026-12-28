@@ -9,33 +9,49 @@ internal sealed partial class AlphaOverlay
 
     internal ConsoleView? Console { set => _console = value; }
 
-    private sealed class ConsolePanel(nint handle)
+    private readonly record struct ConsoleLayout(ConsoleView View, Point Origin, Size Size);
+
+    private sealed class ConsolePanel
     {
-        private (ConsoleView View, Point Origin, Size Size)? _drawn;
+        private readonly nint _handle;
+        private readonly ConsolePublication<ConsoleLayout> _publication;
+
+        internal ConsolePanel(nint handle)
+        {
+            _handle = handle;
+            _publication = new(Draw, PublishText, Marshal.GetLastPInvokeError,
+                () => { _ = ShowWindow(_handle, 4); },
+                error => System.Diagnostics.Trace.TraceWarning("Console text publication failed (native error {0}); retrying on the next overlay tick.", error));
+        }
 
         internal void Hide()
         {
-            if (_drawn is null)
+            if (!_publication.IsVisible)
                 return;
-            _ = ShowWindow(handle, 0);
-            _ = SetWindowText(handle, ConsoleTitle);
-            _drawn = null;
+            _ = ShowWindow(_handle, 0);
+            _ = SetWindowText(_handle, ConsoleTitle);
+            _publication.Reset();
         }
 
         internal void Update(ConsoleView view, Point origin, Size size)
         {
-            var layout = (view, origin, size);
-            if (_drawn == layout)
-                return;
-            var geometry = LayoutConsole(view, size.Height);
-            var rows = VisibleConsoleRows(view, size.Height, geometry);
-            if (!DrawConsole(handle, view, rows, origin, size, geometry))
-                return;
+            _publication.Update(new(view, origin, size));
+        }
+
+        private bool Draw(ConsoleLayout layout)
+        {
+            var geometry = LayoutConsole(layout.View, layout.Size.Height);
+            var rows = VisibleConsoleRows(layout.View, layout.Size.Height, geometry);
+            return DrawConsole(_handle, layout.View, rows, layout.Origin, layout.Size, geometry);
+        }
+
+        private int PublishText(ConsoleLayout layout)
+        {
+            var view = layout.View;
+            var geometry = LayoutConsole(view, layout.Size.Height);
+            var rows = VisibleConsoleRows(view, layout.Size.Height, geometry);
             var prompt = view.SearchingHistory ? $"History search: {view.Prompt} | {view.Suggestions}" : $"> {view.Prompt}";
-            SetWindowText(handle, $"{ConsoleTitle} | {string.Join(" | ", rows.AsSpan())} | {prompt}");
-            if (_drawn is null)
-                _ = ShowWindow(handle, 4);
-            _drawn = layout;
+            return SetWindowText(_handle, $"{ConsoleTitle} | {string.Join(" | ", rows.AsSpan())} | {prompt}");
         }
     }
 

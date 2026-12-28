@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/WorldsYetUnseen.Client/WorldsYetUnseen.Client.csproj" />
     <Compile Include="../../src/WorldsYetUnseen.Client/MenuInput.cs" Link="MenuInput.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/ConsolePublication.cs" Link="ConsolePublication.cs" />
   </ItemGroup>
 </Project>
