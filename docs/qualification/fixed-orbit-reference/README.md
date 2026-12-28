@@ -323,6 +323,13 @@ establish a complete full-route reference matrix.
 
 ## One reference phase per invocation
 
+`-Seed 42` (the unchanged default) or `-Seed 20261111` selects one of the two
+existing qualification-plan cohorts. The adapter forwards that seed to either
+source or installed consumers, records it in the attempt/summary and checks the
+actual referenced context descriptor seed. This selects an input; it does not
+establish a completed second-seed measurement or camera/quality equivalence.
+The historical `-EditedPadRoute` cohort remains restricted to seed 42.
+
 `-ReferencePhase surface`, `ascent`, `orbit`, `return` or `landing`
 selects exactly one existing held phase for 256 warmups, 2,000 measured frames
 and one retirement frame. Keep `-FullFrameTiming -ReferenceExtent` and either
