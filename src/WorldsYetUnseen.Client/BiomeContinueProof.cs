@@ -112,7 +112,19 @@ internal sealed partial class VolumeExploration
             return (existing, Probe());
         }
 
-        Check(planet.TryConfirmSpawn(terrain, candidate, out var spawn), "Biome checkpoint spawn could not be confirmed.");
+        // Use the existing bounded search, as the published-spawn gameplay fixture does.
+        var spawn = default(ReferenceSpawn);
+        var confirmed = false;
+        foreach (var site in planet.FindSpawnCandidates())
+        {
+            if (!planet.TryConfirmSpawn(terrain, site, out spawn))
+                continue;
+            confirmed = true;
+            break;
+        }
+        Check(confirmed, "Biome checkpoint has no collision-confirmed candidate in the published coverage.");
+        using (var read = terrain.TryRead())
+            Check(read is not null && spawn.Terrain == read.Info, "Biome spawn lost the committed terrain identity.");
         var player = new PlanetWalkState(spawn.Foot, East, default);
         var movement = terrain.TryPlanMovement(player, 0, 0, out var movementStatus)
             ?? throw new InvalidOperationException($"Biome checkpoint could not commit a standing player ({movementStatus}, tick {begin.Tick}).");
