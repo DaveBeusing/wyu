@@ -7,9 +7,25 @@ internal static class Program
 {
     internal static bool R1WalkingProofRequested { get; private set; }
     internal static string? R1EditWalkingFixture { get; private set; }
+    internal static string? R1SavedOverlapFixture { get; private set; }
 
     private static async Task<int> Main(string[] args)
     {
+        if (args.Contains("--r1-walking-overlap-fixture", StringComparer.Ordinal))
+        {
+            if (args is not ["--r1-walking-overlap-fixture", _, _]) return 2;
+            return R1SavedOverlapInputs.Create(args[1], args[2]);
+        }
+        if (args.Contains("--r1-walking-overlap-proof", StringComparer.Ordinal))
+        {
+            if (args is not ["--r1-walking-overlap-proof", _]) return 2;
+            var fixture = R1SavedOverlapInputs.CheckRoot(args[1]);
+            R1SavedOverlapInputs.RequireMarker(fixture);
+            _ = R1SavedOverlapInputs.Hashes(fixture);
+            R1SavedOverlapFixture = fixture;
+            try { return await Main(["--r1-walking-proof", fixture]).ConfigureAwait(false); }
+            finally { R1SavedOverlapFixture = null; }
+        }
         if (args.Contains("--r1-walking-edit-proof", StringComparer.Ordinal))
         {
             if (args is not ["--r1-walking-edit-proof", _]) return 2;
