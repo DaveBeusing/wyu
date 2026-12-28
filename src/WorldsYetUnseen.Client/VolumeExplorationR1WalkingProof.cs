@@ -13,6 +13,11 @@ internal sealed partial class VolumeExploration
     private async Task RunR1WalkingProofAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         PlanetWalkState state, CancellationToken token)
     {
+        if (Program.R1SavedOverlapFixture is not null)
+        {
+            await RunR1SavedOverlapProofAsync(terrain,renderHost,state,token).ConfigureAwait(false);
+            return;
+        }
         if (Program.R1EditWalkingFixture is not null)
         {
             await RunR1EditWalkingProofAsync(terrain,renderHost,state,token).ConfigureAwait(false);
