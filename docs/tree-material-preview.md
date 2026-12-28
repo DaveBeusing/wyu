@@ -12,7 +12,7 @@ After the ordinary verified consumer build, start the apphost with `--tree-uv-pr
 
 ## Material lighting fixture
 
-For the scoped R3 material image proof, set process-local `WYU_MATERIAL_LIGHTING_PROOF=1` when invoking the existing `--tree-uv-lod-proof warp|hardware <empty-output-directory>` command. With the variable absent or `0`, the existing LOD fixture is unchanged. Other values are rejected. The lighting mode requires opaque Pine Bark; cutout and alternate brown-bark selectors are rejected. It does not run the LOD route or create ordinary saved worlds.
+For the scoped R3 material image proof, set process-local `WYU_MATERIAL_LIGHTING_PROOF=1` when invoking the existing `--tree-uv-lod-proof warp|hardware <empty-output-directory>` command. With the variable absent or `0`, the existing LOD fixture is unchanged. The separate `1080p` mode is described below; all other values are rejected. The lighting mode requires opaque Pine Bark; cutout and alternate brown-bark selectors are rejected. It does not run the LOD route or create ordinary saved worlds.
 
 ```powershell
 $lightingBefore = $env:WYU_MATERIAL_LIGHTING_PROOF
@@ -27,6 +27,10 @@ try {
 The bounded authored scene uses the existing Pine Bark tree, Rock01 Boulder and RocksGround05 on a separate horizontal fixture floor. It holds geometry and camera fixed across Day, LowSun (5 degrees) and Night, uses the existing linear scene-color output with exposure1 and edge smoothing off, and captures selected-material texture controls plus exact restored-image comparisons. It records asset/material/mip identities, host/native/capture extents, retired Present/resource observations and shutdown accounting. Hardware runs require the shared exclusive window. Capture requires stable focus, revision and extent and conservatively rejects intersecting visible windows above the owned client before and after the RGB copy. These checks are not atomic against transient overlays. The existing managed tree-material contract proof also checks the obstruction-rectangle predicate, including an interior overlay missed by the older five-point check.
 
 `inputs.json`, `samples.json`, BMPs, `proof.json`, `cleanup.json` and `shutdown.json` retain the measured scope. This is a requested960x540 **RGB-only correctness fixture** with actual extents recorded. It supplies neither native depth readback nor the original1080p, performance, installed or full Groundwork#162 qualification. It changes no production recipe, assets, package pins or resource limits.
+
+For the missing 1080p material-image evidence, set `WYU_MATERIAL_LIGHTING_PROOF=1080p` with the same `--tree-uv-lod-proof` command and a fresh output directory. This explicit mode uses the existing reference-window placement and requires both the native render surface and every actual desktop RGB capture to be exactly 1920×1080. It rejects insufficient monitor work area, scaled captures, resize, lost focus and the existing obstruction conditions. It changes no system DPI, display, power or GPU settings. The managed tree-material contract checks rejection of mismatched native/capture extents, including the earlier 944×501 native / 1416×750 capture case.
+
+Mode `1` preserves the earlier fixture and its version-bound 42 captures. The new mode changes the resolution input and therefore needs its own coordinated WARP/NVIDIA execution and image review. A successful `nativeAndCapture1080pVerified` result proves only the exact RGB extent and existing contribution/restore controls. Depth readback, stored visual references with an approved perceptual tolerance, combined mixed-load limits, installed-route acceptance and full reference qualification remain separate requirements; `original1080pQualification` stays false.
 
 ## Content and limits
 

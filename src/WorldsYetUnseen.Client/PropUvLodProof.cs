@@ -18,18 +18,18 @@ internal static partial class GameHost
     internal static async Task<int> RunPropUvLodProofAsync(bool warp, string outputDirectory, bool tree = false)
     {
         var lightingProof = Environment.GetEnvironmentVariable("WYU_MATERIAL_LIGHTING_PROOF");
-        if (lightingProof == "1")
+        if (lightingProof is "1" or "1080p")
         {
             if (!tree)
             {
                 Console.Error.WriteLine("The material lighting proof requires the isolated opaque tree proof mode.");
                 return 2;
             }
-            return await RunMaterialLightingProofAsync(warp, outputDirectory).ConfigureAwait(false);
+            return await RunMaterialLightingProofAsync(warp, outputDirectory, reference1080p: lightingProof == "1080p").ConfigureAwait(false);
         }
         if (lightingProof is not (null or "" or "0"))
         {
-            Console.Error.WriteLine("WYU_MATERIAL_LIGHTING_PROOF must be 0 or 1.");
+            Console.Error.WriteLine("WYU_MATERIAL_LIGHTING_PROOF must be 0, 1 or 1080p.");
             return 2;
         }
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);

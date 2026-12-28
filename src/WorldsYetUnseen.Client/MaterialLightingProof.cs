@@ -25,7 +25,17 @@ internal static partial class GameHost
         var fixture = CreateMaterialLightingProps();
         if (fixture.Props.ReadStatistics().NativeBytes != 0)
             throw new InvalidOperationException("The managed lighting fixture constructor allocated native backing.");
+        if (!MaterialReferenceExtentMatches(1920, 1080, 1920, 1080))
+            throw new InvalidOperationException("The exact material reference extent was rejected.");
+        foreach (var size in new[] { (1919, 1080, 1920, 1080), (1920, 1079, 1920, 1080),
+            (1920, 1080, 1919, 1080), (1920, 1080, 1920, 1079), (1920, 1080, 2880, 1620),
+            (944, 501, 1416, 750), (0, 0, 0, 0) })
+            if (MaterialReferenceExtentMatches(size.Item1, size.Item2, size.Item3, size.Item4))
+                throw new InvalidOperationException("A scaled or incomplete material reference extent was accepted.");
     }
+
+    internal static bool MaterialReferenceExtentMatches(int nativeWidth, int nativeHeight, int captureWidth, int captureHeight) =>
+        nativeWidth == 1920 && nativeHeight == 1080 && captureWidth == 1920 && captureHeight == 1080;
 
     private static (D3D12PropCells Props, D3D12PropAsset Tree, D3D12PropAsset Boulder) CreateMaterialLightingProps()
     {
@@ -38,7 +48,7 @@ internal static partial class GameHost
     }
 
     // Explicit diagnostic fixture only. It neither changes the world recipe nor qualifies performance.
-    internal static async Task<int> RunMaterialLightingProofAsync(bool warp, string outputDirectory)
+    internal static async Task<int> RunMaterialLightingProofAsync(bool warp, string outputDirectory, bool reference1080p = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         var output = Path.GetFullPath(outputDirectory);
@@ -70,6 +80,8 @@ internal static partial class GameHost
         {
             await window.InitializeAsync(context, token).ConfigureAwait(false);
             await window.StartAsync(token).ConfigureAwait(false);
+            if (reference1080p && !AlphaWindowSize.TryApplyReference((1920, 1080)))
+                throw new InvalidOperationException("The material reference requires an unobstructed 1920x1080 client area.");
             if (!runtime.TryAllocateWorldId(out var id)) throw new InvalidOperationException("Could not allocate the lighting proof world.");
             var world = runtime.OpenWorld(id, WorldQuota,
                 new BarrierSupervisorPolicy(WorldQuota.Diagnostics.RequiredEvidenceRecords),
@@ -93,7 +105,7 @@ internal static partial class GameHost
             await renderer.InitializeAsync(context, token).ConfigureAwait(false);
             await renderer.StartAsync(token).ConfigureAwait(false);
             await exploration.RunMaterialLightingSceneAsync(terrain, renderer, props, textures, materials, floor,
-                tree, boulder, output, token).ConfigureAwait(false);
+                tree, boulder, output, reference1080p, token).ConfigureAwait(false);
         }
         catch (Exception error) { failure = error; }
         finally
@@ -171,8 +183,11 @@ internal sealed partial class VolumeExploration
 
     internal async Task RunMaterialLightingSceneAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         D3D12PropCells props, D3D12TextureHandoff textures, OrbitTerrainMaterials materials, MaterialLightingFloor floor,
-        D3D12PropAsset tree, D3D12PropAsset boulder, string output, CancellationToken token)
+        D3D12PropAsset tree, D3D12PropAsset boulder, string output, bool reference1080p, CancellationToken token)
     {
+        if (reference1080p)
+            await WaitAsync(renderer, () => renderer.Read() is { AppliedWidth: 1920, AppliedHeight: 1080 } &&
+                window.Read() is { ClientWidth: 1920, ClientHeight: 1080 }, token).ConfigureAwait(false);
         if (!terrain.View.Frame.TryRebase(MaterialLightingEye, out var frame))
             throw new InvalidOperationException("The authored lighting origin could not advance.");
         var view = terrain.ChangeView(frame, terrain.View.RendererEpoch);
@@ -220,6 +235,8 @@ internal sealed partial class VolumeExploration
         var inputs = new
         {
             scope = "authored-fixture-opaque-RGB-only-not-original-1080p-qualification", floorRecipe = MaterialLightingFloor.Recipe,
+            captureMode = reference1080p ? "exact-1080p" : "legacy-requested-960x540",
+            requestedClientExtent = reference1080p ? new { width = 1920, height = 1080 } : new { width = 960, height = 540 },
             sceneColorOutput = new D3D12SceneColorOutput(1, SmoothEdges: false),
             captureObstructionCheck = "bounded-pre-post-visible-Z-order-client-rectangle-intersection;not-atomic-against-transient-overlays",
             floorDescriptor = floor.Descriptor, poses = new[] { Pose(0), Pose(1), Pose(2) }, camera = CameraFor(Pose(0)),
@@ -259,7 +276,9 @@ internal sealed partial class VolumeExploration
         {
             scope = "bounded-native-opaque-material-RGB-correctness-only", depthWitness = "NOT AVAILABLE: public consumer uses actual desktop RGB capture",
             captureObstructionCheck = "bounded-pre-post-visible-Z-order-client-rectangle-intersection;not-atomic-against-transient-overlays",
-            performanceQualification = false, original1080pQualification = false, requestedClientExtent = new { width = 960, height = 540 },
+            performanceQualification = false, original1080pQualification = false,
+            nativeAndCapture1080pVerified = reference1080p,
+            requestedClientExtent = reference1080p ? new { width = 1920, height = 1080 } : new { width = 960, height = 540 },
             sceneColorOutput = new D3D12SceneColorOutput(1, SmoothEdges: false),
             authoredFixture = true, floorRecipe = MaterialLightingFloor.Recipe,
             floorDescriptor = floor.Descriptor, floorMaterial = (ushort)ReferenceTerrainMaterial.OchreStone,
@@ -327,6 +346,7 @@ internal sealed partial class VolumeExploration
             {
                 if (hostBefore.Phase != HostWindowPhase.Open || !hostBefore.Focused ||
                     hostBefore.ClientWidth <= 0 || hostBefore.ClientHeight <= 0 ||
+                    reference1080p && (hostBefore.ClientWidth != 1920 || hostBefore.ClientHeight != 1080) ||
                     stableWindow is { } held && hostBefore != held)
                     throw new InvalidOperationException("The lighting capture window lost focus, extent or its held revision.");
             }
@@ -357,6 +377,8 @@ internal sealed partial class VolumeExploration
             var guardedAfter = SkyPixels.RequireMaterialClientUnobstructed(size.AppliedWidth, size.AppliedHeight);
             capture.RequireUnobstructed(size.AppliedWidth, size.AppliedHeight);
             var after = renderer.Read();
+            if (reference1080p && !GameHost.MaterialReferenceExtentMatches(size.AppliedWidth, size.AppliedHeight, pixels.Width, pixels.Height))
+                throw new InvalidOperationException("The material reference requires native and captured 1920x1080 pixels without desktop scaling.");
             if (guardedAfter != guardedClient || pixels.Width != guardedClient.Rectangle.Right - guardedClient.Rectangle.Left ||
                 pixels.Height != guardedClient.Rectangle.Bottom - guardedClient.Rectangle.Top ||
                 window.Read() != hostBefore || after.AppliedWidth != size.AppliedWidth || after.AppliedHeight != size.AppliedHeight ||
