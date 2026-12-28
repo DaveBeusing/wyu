@@ -48,6 +48,7 @@ internal static class VolumeCloudProof
         var biome = weather.EvaluateCloudBiome(point);
         VerifyPresentationClockEndpoint(sky, weather, point, biome);
         VerifyNaturalCloudFixture();
+        VerifyTransitionsKeepCloudsInPlace(sky, tick, fraction);
         Require(VolumeCloudProfile.TryApply(sky, 42, tick, fraction, cloudiness, biome, CloudLightDensityQuality.Full, out var a), "Valid cloud adapter rejected.");
         Require(VolumeCloudProfile.ValidSky(a) && a.Clouds is { FormationWeights: not null, AdvectionOffsetCells: not null } &&
             a.Aurora == sky.Aurora && a.Optical is { VolumeSky: true, ReferenceBody: false }, "Clouds changed Aurora or admission profile.");
@@ -73,6 +74,31 @@ internal static class VolumeCloudProof
             Require(rejected, "Unbounded canonical cloud biome position accepted.");
         }
     }
+    // While the weather changes, the noise above the starting face must only drift with the wind.
+    private static void VerifyTransitionsKeepCloudsInPlace(RenderSky sky, ulong tick, double fraction)
+    {
+        Require(ReferenceCloudWeather.TryAdvectionOffsetCells(42, tick, fraction, out var drift), "Cloud drift unavailable.");
+        var highland = new ReferenceBiomeBlend(ReferenceBiome.Highland, 0, 0, 255);
+        double feature = 0, leastCirrus = 1, mostCirrus = 0;
+        for (var step = 0; step <= 100; step++)
+        {
+            Require(VolumeCloudProfile.TryApply(sky, 42, tick, fraction, step / 100f, highland, CloudLightDensityQuality.Full, out var applied) &&
+                applied.Clouds is { FormationWeights: not null, AdvectionOffsetCells: not null }, "Transition cloud rejected.");
+            var cloud = applied.Clouds!.Value;
+            var cirrus = cloud.FormationWeights!.Value.Z;
+            (leastCirrus, mostCirrus) = (Math.Min(leastCirrus, cirrus), Math.Max(mostCirrus, cirrus));
+            if (step == 0) feature = cloud.FeatureSizeMeters;
+            Require(Math.Abs(cloud.FeatureSizeMeters - feature) < .01, "The noise scale follows the weather.");
+            var offset = cloud.AdvectionOffsetCells!.Value;
+            Require(offset.X == drift.X && offset.Z == drift.Z, "Weather changed the wind drift.");
+            // The engine multiplies Y by one plus the cirrus weight before it subtracts the offset.
+            double height = ((double)sky.PlanetRadiusMeters + cloud.BaseAltitudeMeters) / cloud.FeatureSizeMeters;
+            double moved = height * (1 + cirrus) - offset.Y - (height - drift.Y);
+            Require(Math.Abs(moved - 64 * Math.Round(moved / 64)) < .001, $"Clouds moved {moved} cells at cloudiness {step / 100f}.");
+        }
+        Require(leastCirrus < .01 && mostCirrus > .9, "The transition did not cover cirrus.");
+    }
+
     private static void VerifyNaturalCloudFixture()
     {
         // A reproducible first-candidate screen, not collision or raster authority.

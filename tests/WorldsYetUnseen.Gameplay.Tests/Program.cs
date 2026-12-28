@@ -30,6 +30,7 @@ internal static class Program
         (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock),
             (nameof(ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions), ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions),
             (nameof(ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe), ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe),
+            (nameof(ReferenceCloudWeatherTests.EachFormationLeadsInItsWeather), ReferenceCloudWeatherTests.EachFormationLeadsInItsWeather),
             (nameof(ReferenceGroundMistTests.DawnMistInMoistLowlandOnly), ReferenceGroundMistTests.DawnMistInMoistLowlandOnly),
             (nameof(ReferenceGroundMistTests.ComparisonWorldsKeepTheirProfiles), ReferenceGroundMistTests.ComparisonWorldsKeepTheirProfiles),
             (nameof(ReferenceGroundMistTests.OpticalWeatherChangesSlowlyAndRestores), ReferenceGroundMistTests.OpticalWeatherChangesSlowlyAndRestores),
