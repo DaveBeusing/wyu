@@ -380,8 +380,6 @@ internal sealed partial class VolumeExploration
                 snapshot.RetiredPresentSequence == sequence, token).ConfigureAwait(false);
             Drain(terrain);
             if (!capturePixels) return null;
-            var nativeReadback = depthCapture is null ? null :
-                await depthCapture.WriteAsync(renderer, sequence, output, name, token).ConfigureAwait(false);
             var statistics = props.ReadStatistics();
             if (statistics is not { Instances: 2, Draws: 2, PayloadBytes: 0 } || statistics.UploadBytes != statistics.MetadataBytes)
                 throw new InvalidOperationException("The fixed subjects were not stably drawn.");
@@ -405,6 +403,8 @@ internal sealed partial class VolumeExploration
                 window.Read() != hostBefore || after.AppliedWidth != size.AppliedWidth || after.AppliedHeight != size.AppliedHeight ||
                 after.LastPresentedSequence != sequence)
                 throw new InvalidOperationException("The lighting capture window or presentation changed during capture.");
+            var nativeReadback = depthCapture is null ? null :
+                await depthCapture.WriteAsync(renderer, sequence, output, name, guardedClient.Window, token).ConfigureAwait(false);
             stableWindow ??= hostBefore;
             pixels.SaveBmp(Path.Combine(output, name + ".bmp"));
             var residency = materials.Targets.ToArray().Select(target => new

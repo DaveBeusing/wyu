@@ -42,7 +42,7 @@ internal sealed class MaterialDepthCapture(D3D12NativePresentTrace presentTrace)
     }
 
     internal async Task<object> WriteAsync(D3D12Renderer renderer, ulong sequence, string directory,
-        string name, CancellationToken token)
+        string name, nint capturedWindow, CancellationToken token)
     {
         var pending = Volatile.Read(ref _pending) ?? throw new InvalidOperationException("No material depth request.");
         var frame = await pending.Result.Task.WaitAsync(token).ConfigureAwait(false);
@@ -60,7 +60,8 @@ internal sealed class MaterialDepthCapture(D3D12NativePresentTrace presentTrace)
         var calls = presentTrace.Read(out var dropped);
         if (dropped != 0) throw new InvalidDataException("The material Present trace overflowed.");
         var call = calls.Single(item => item.SwapChainLifetime == frame.SwapChainLifetime && item.QueueFence == frame.PresentFence);
-        if (call.HResult != 0 || call.ProcessId != Environment.ProcessId || call.WindowHandle == 0 ||
+        if (call.HResult != 0 || call.ProcessId != Environment.ProcessId || capturedWindow == 0 ||
+            call.WindowHandle != (ulong)(nuint)capturedWindow ||
             call.SwapChainAddress == 0 || call.BeforeQpc <= 0 || call.AfterQpc < call.BeforeQpc)
             throw new InvalidDataException("Material depth lacks its successful native Present call.");
         var depthBytes = EncodeDepth(frame.Depth.Span, out var covered);
