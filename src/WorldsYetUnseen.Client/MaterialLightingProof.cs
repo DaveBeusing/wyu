@@ -60,6 +60,8 @@ internal static partial class GameHost
         if (!PropUvMaterials.Enabled || !TreeUvMaterials.Enabled || TreeCutoutMaterials.Enabled || TreeBarkSelection.Brown)
             throw new InvalidOperationException("The lighting proof requires prop UV, opaque Pine Bark tree UV, cutout off and brown bark off at startup.");
         TreeAtlas.VerifySourceHashes();
+        if (reference1080p)
+            MaterialReferenceDpi.RequirePhysicalPixels();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(180));
         var token = deadline.Token;
         var clock = TimeProvider.System;
@@ -378,7 +380,7 @@ internal sealed partial class VolumeExploration
             capture.RequireUnobstructed(size.AppliedWidth, size.AppliedHeight);
             var after = renderer.Read();
             if (reference1080p && !GameHost.MaterialReferenceExtentMatches(size.AppliedWidth, size.AppliedHeight, pixels.Width, pixels.Height))
-                throw new InvalidOperationException("The material reference requires native and captured 1920x1080 pixels without desktop scaling.");
+                throw new InvalidOperationException($"The material reference requires native and captured 1920x1080 pixels without desktop scaling: native={size.AppliedWidth}x{size.AppliedHeight}, capture={pixels.Width}x{pixels.Height}.");
             if (guardedAfter != guardedClient || pixels.Width != guardedClient.Rectangle.Right - guardedClient.Rectangle.Left ||
                 pixels.Height != guardedClient.Rectangle.Bottom - guardedClient.Rectangle.Top ||
                 window.Read() != hostBefore || after.AppliedWidth != size.AppliedWidth || after.AppliedHeight != size.AppliedHeight ||
