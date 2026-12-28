@@ -101,7 +101,7 @@ internal static class VolumeCloudProof
         var length = Math.Sqrt(nominalFoot.X * nominalFoot.X + nominalFoot.Y * nominalFoot.Y + nominalFoot.Z * nominalFoot.Z);
         var eye = new PlanetVector(nominalFoot.X * (1 + 1.65 / length),
             nominalFoot.Y * (1 + 1.65 / length), nominalFoot.Z * (1 + 1.65 / length));
-        var density = new ReferenceWeather(planet).EvaluateCloudiness(eye, ReferenceWeather.InitialTick);
+        var density = ReferenceCloudWeather.EvaluateCloudiness(new(planet), eye, ReferenceWeather.InitialTick, 0);
         Require(density is > .45 and <= 1, "Natural cloud fixture lost its nonzero initial weather field.");
     }
 
@@ -148,10 +148,10 @@ internal static class VolumeCloudProof
         var reconstructed = new PlanetVector(origin.X + local.X, origin.Y + local.Y, origin.Z + local.Z);
         Require(reconstructed == point, "Canonical cloud footprint changed during coordinate reconstruction.");
         Require(VolumeCloudProfile.TryApply(sky, original.Seed, originalTick, fraction,
-            (float)originalWeather.EvaluateCloudiness(point, originalTick, fraction), originalWeather.EvaluateCloudBiome(point),
+            (float)ReferenceCloudWeather.EvaluateCloudiness(originalWeather, point, originalTick, fraction), originalWeather.EvaluateCloudBiome(point),
             CloudLightDensityQuality.Full, out var before), "Original saved-clock cloud recipe rejected.");
         Require(VolumeCloudProfile.TryApply(sky, restored.Seed, restoredTick, fraction,
-            (float)restoredWeather.EvaluateCloudiness(reconstructed, restoredTick, fraction), restoredWeather.EvaluateCloudBiome(reconstructed),
+            (float)ReferenceCloudWeather.EvaluateCloudiness(restoredWeather, reconstructed, restoredTick, fraction), restoredWeather.EvaluateCloudBiome(reconstructed),
             CloudLightDensityQuality.Full, out var after), "Decoded saved-clock cloud recipe rejected.");
         Require(before.Clouds == after.Clouds && before.CloudLighting == after.CloudLighting,
             "Decoded checkpoint clock/seed changed cloud recipe or canonical phase.");

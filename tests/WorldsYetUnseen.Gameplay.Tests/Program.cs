@@ -29,7 +29,12 @@ internal static class Program
         ];
         (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock),
             (nameof(ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions), ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions),
-            (nameof(ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe), ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe)];
+            (nameof(ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe), ReferenceCloudWeatherContinuityTests.PacingRestoreAndRevisitKeepTheRecipe),
+            (nameof(ReferenceGroundMistTests.DawnMistInMoistLowlandOnly), ReferenceGroundMistTests.DawnMistInMoistLowlandOnly),
+            (nameof(ReferenceGroundMistTests.ComparisonWorldsKeepTheirProfiles), ReferenceGroundMistTests.ComparisonWorldsKeepTheirProfiles),
+            (nameof(ReferenceGroundMistTests.OpticalWeatherChangesSlowlyAndRestores), ReferenceGroundMistTests.OpticalWeatherChangesSlowlyAndRestores),
+            (nameof(ReferenceGroundMistTests.MistChangesWithoutJumps), ReferenceGroundMistTests.MistChangesWithoutJumps),
+            (nameof(ReferenceGroundMistTests.InvalidInputsAreRejected), ReferenceGroundMistTests.InvalidInputsAreRejected)];
         (string Name, Action Run)[] connected =
         [
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),

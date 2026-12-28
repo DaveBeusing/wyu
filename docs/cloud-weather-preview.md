@@ -78,6 +78,33 @@ quarter. Ordinary weather gives visible haze, and the console command `fog on` g
 the fog and the clouds receive their own weak, bluish light. It is far brighter than real
 starlight, because otherwise both would be black in front of a black sky.
 
+### Dawn mist and slower weather
+
+The recipe `wyu.ground-mist.v2` adds a morning peak. Moist lowland gathers mist from about one minute before
+sunrise, reaches density 0.9 just after sunrise and is back at its daytime value about one minute later (a day
+lasts ten minutes). Cloudiness and the meadow share set the moisture. Steppe and highland gather little or none.
+Daytime density is 70 % of the previous recipe. The time of day comes from the saved clock, so `time day`
+or `time night` change the light but not the fog.
+
+The regional weather picks a new target every second. Clouds and ground fog now follow the same function 60
+times slower (`wyu.cloud-weather.v2`): a change takes at least a minute. New worlds and old saves without a clock
+start with the same weather as before. Nothing new is saved. The slower clock has its own cache of 16
+regions and requests no terrain. The distance fog keeps its own clock.
+
+To compare a moist valley with dry ground, start the game once per seed, create a New Far Horizon World with the seed, press F2
+and choose `Dawn`, later `Daylight`. `Dawn` moves the clock of the separate test world to sunrise.
+
+```powershell
+WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-ground-fog --preview-clouds
+```
+
+| Seed | Start place | Density at `Dawn` | Density at `Daylight` |
+| --- | --- | ---: | ---: |
+| 33 | meadow lowland, 7 m below the reference radius | 0.89 | 0.44 |
+| 30 | dry steppe | 0.20 | 0.16 |
+
+These are recipe values at the first start candidate. How it looks still needs an owner review.
+
 Only terrain staging prepares one bounded north-chart request on the private
 candidate. Camera/weather updates issue no terrain requests and do not rebuild
 meshes. Unsupported chart positions, missing height cells and exhausted optional

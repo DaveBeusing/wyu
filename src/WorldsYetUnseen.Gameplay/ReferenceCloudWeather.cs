@@ -1,4 +1,5 @@
 using System.Numerics;
+using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Gameplay;
 
@@ -18,9 +19,27 @@ public readonly record struct CloudWeatherRecipe(uint Seed, ulong Tick, double T
 /// No renderer admission, terrain access, persistence or weather simulation is introduced.</summary>
 public static class ReferenceCloudWeather
 {
-    public const string RecipeId = "wyu.cloud-weather.v1";
+    public const string RecipeId = "wyu.cloud-weather.v2";
     public const ulong AdvectionPeriodTicks = 4096 * 60;
     // Tick/fraction remain exact; the seconds convenience value loses sub-tick precision at very large clocks.
+
+    /// <summary>The regional weather picks a new target every 60 ticks. Clouds and ground fog follow it this many
+    /// times slower, so a formation takes a minute to change instead of a second.</summary>
+    public const ulong WeatherSlowdown = 60;
+
+    /// <summary>Cloudiness for clouds and ground fog from the canonical regional weather. A new world and an old
+    /// save without a clock both start at <see cref="ReferenceWeather.InitialTick"/>, where the slow and the
+    /// regional clock agree. Give this its own <see cref="ReferenceWeather"/>: sharing one with the regional
+    /// clock would replace its 16 cached regions on every call.</summary>
+    public static double EvaluateCloudiness(ReferenceWeather weather, PlanetVector position, ulong tick, double fraction)
+    {
+        ArgumentNullException.ThrowIfNull(weather);
+        if (!double.IsFinite(fraction) || fraction is < 0 or >= 1) throw new ArgumentOutOfRangeException(nameof(fraction));
+        const ulong offset = ReferenceWeather.InitialTick - ReferenceWeather.InitialTick / WeatherSlowdown;
+        // The largest fraction can round up to one, which the regional clock rejects.
+        return weather.EvaluateCloudiness(position, tick / WeatherSlowdown + offset,
+            Math.Min((tick % WeatherSlowdown + fraction) / WeatherSlowdown, Math.BitDecrement(1d)));
+    }
 
     public static bool TryEvaluate(ulong planetSeed, float planetRadiusMeters, ulong tick, double fraction,
         float cloudiness, ReferenceBiomeBlend biome, out CloudWeatherRecipe recipe)

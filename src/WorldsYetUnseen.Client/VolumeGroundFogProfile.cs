@@ -33,7 +33,7 @@ internal static class VolumeGroundFogProfile
     }
 
     internal static bool TryApply(RenderSky sky, PlanetVector position, ulong tick, double fraction,
-        ReferenceWeather weather, out RenderSky result, bool? fogOverride = null)
+        ReferenceWeather weather, out RenderSky result, bool? fogOverride = null, bool orbitDemo = false)
     {
         result = sky;
         if (!VolumeCloudProfile.ValidSky(sky) || !ValidPosition(position, sky.PlanetRadiusMeters) ||
@@ -45,25 +45,34 @@ internal static class VolumeGroundFogProfile
             return true;
         }
         var biome = weather.EvaluateCloudBiome(position);
-        float cloudiness = (float)weather.EvaluateCloudiness(position, weatherTick, weatherFraction);
-        float highland = biome.Highland / 255f;
+        float cloudiness = (float)ReferenceCloudWeather.EvaluateCloudiness(weather, position, weatherTick, weatherFraction);
+        var up = Vector3.Normalize(sky.EyeMeters);
+        // Dawn mist belongs to the saved clock, like the weather. A lighting preview cannot summon it.
+        if (!ReferenceGroundMist.TryEvaluate(Elevation(0), Elevation(ReferenceGroundMist.QuarterDayTicks),
+                cloudiness, biome, out var mist)) return false;
         // Match the actual presented lighting, including a presentation-only
         // night override, while regional weather keeps the saved-world clock.
         var sun = Vector3.Normalize(sky.SunDirection);
-        float daylight = Math.Clamp(Vector3.Dot(Vector3.Normalize(sky.EyeMeters), sun) * 2 + .3f, 0, 1);
+        float daylight = Math.Clamp(Vector3.Dot(up, sun) * 2 + .3f, 0, 1);
         // Existing regional weather/biome and saved clock supply the recipe.
         // Native heights are upper geometric proxies, not exact terrain heights
         // or a conservative bound on physical fog density.
         var fog = new GroundFogProfile(GroundFogShape.ValleyMist,
-            -24, 96, 12 + 20 * highland, fogOverride == true ? .9f :
-                (.35f + .65f * cloudiness) * (.6f + .4f * biome.Meadow / 255f),
+            -24, 96, mist.MaximumHeightMeters, fogOverride == true ? ReferenceGroundMist.MaximumDensity : mist.Density,
             new Vector3(ExtinctionPerMeter),
             // Dense fog reaches the radiance in brackets. It stays darker than a lit cloud at night.
             ExtinctionPerMeter * Vector3.Lerp(new(.02f, .028f, .042f), new(.9f, 1.03f, 1.24f), daylight))
-        { MountainHazeBlend = highland };
+        { MountainHazeBlend = mist.MountainHazeBlend };
         if (!fog.IsValid(sky.PlanetRadiusMeters)) return false;
         result = sky with { GroundFog = fog };
         return true;
+
+        float Elevation(ulong later)
+        {
+            var clock = weatherTick % 36_000 + later;
+            return Vector3.Dot(up, orbitDemo ? OrbitDemoPreset.SunDirection(clock, weatherFraction)
+                : ReferenceWeather.SunDirection(clock, weatherFraction));
+        }
     }
 
     private static bool ValidPosition(PlanetVector p, double radius) => double.IsFinite(radius) && radius is >= 1 and <= 1e9 &&

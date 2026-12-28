@@ -37,6 +37,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private ulong _environmentTick = ReadEnvironmentTick(slot?.Checkpoint);
     private readonly ReferenceWeather? _weather = reference is null ||
         Environment.GetEnvironmentVariable("WYU_PACKAGE_E") == "off" ? null : new(reference);
+    // Clouds and ground fog read the weather at a slower clock. Their own 16-entry cache keeps both clocks warm.
+    private readonly ReferenceWeather? _opticalWeather = reference is null ||
+        Environment.GetEnvironmentVariable("WYU_PACKAGE_E") == "off" ? null : new(reference);
     internal ReferenceProps? Props { get; set; }
     internal string? ConsolePresetDirectory { get; init; }
     internal ProceduralRenderHost? OrbitMaterialHost { get; init; }
@@ -1085,7 +1088,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             sky = VolumeAuroraProfile.Apply(sky, Descriptor.Seed, actualClock.Item1, actualClock.Item2, volumeAurora);
             // Reuse the current canonical weather footprint and actual saved clock. The engine alone
             // decides whether this below-layer sky request has current terrain/actor coverage.
-            if (volumeAurora.PreviewClouds && _weather is not null &&
+            if (volumeAurora.PreviewClouds && _opticalWeather is not null &&
                 VolumeCloudProfile.TryNormalizePresentationClock(actualClock.Item1, actualClock.Item2,
                     out var cloudTick, out var cloudFraction) &&
                 Math.Abs(camera.Position.X) <= 2d * sky.PlanetRadiusMeters &&
@@ -1093,14 +1096,14 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 Math.Abs(camera.Position.Z) <= 2d * sky.PlanetRadiusMeters &&
                 (camera.Position.X != 0 || camera.Position.Y != 0 || camera.Position.Z != 0) &&
                 VolumeCloudProfile.TryApply(sky, Descriptor.Seed, cloudTick, cloudFraction,
-                    (float)_weather.EvaluateCloudiness(camera.Position, cloudTick, cloudFraction),
-                    _weather.EvaluateCloudBiome(camera.Position),
+                    (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather, camera.Position, cloudTick, cloudFraction),
+                    _opticalWeather.EvaluateCloudBiome(camera.Position),
                     volumeAurora.PreviewCloudShapeOnly ? Groundwork.Rendering.Optics.CloudLightDensityQuality.ShapeOnly :
                         Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var cloudSky))
                 sky = cloudSky;
-            if (volumeAurora.PreviewGroundFog && _weather is not null &&
-                VolumeGroundFogProfile.TryApply(sky, camera.Position, actualClock.Item1, actualClock.Item2, _weather,
-                    out var fogSky, fogOverride: _testFog))
+            if (volumeAurora.PreviewGroundFog && _opticalWeather is not null &&
+                VolumeGroundFogProfile.TryApply(sky, camera.Position, actualClock.Item1, actualClock.Item2, _opticalWeather,
+                    out var fogSky, fogOverride: _testFog, orbitDemo))
                 sky = fogSky;
         }
         return camera with { Sky = sky };
@@ -1384,8 +1387,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private sealed record ExplorationObserver(WorldId World) : IWorldObserverState;
 
+    // The first sunrise after a new world starts, on the face where walking begins.
+    private const ulong SunriseTick = 36_000;
     private static readonly string[] WeatherTestActions =
-        ["Daylight", "Night", "Clear weather", "Dense fog", "Regional weather"];
+        ["Daylight", "Night", "Clear weather", "Dense fog", "Regional weather", "Dawn"];
     private static readonly string[] OrbitTestActions =
         ["Sunset", "Night", "Clear weather", "Dense fog", "Regional weather"];
     private static readonly string[] CaveTestActions = ["Grant 16 Ember ore"];
@@ -1438,6 +1443,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 case 2: _testFog = false; break;
                 case 3: _testFog = true; break;
                 case 4: _testFog = null; break;
+                case 5: _environmentTick = SunriseTick; break;
             }
             return;
         }

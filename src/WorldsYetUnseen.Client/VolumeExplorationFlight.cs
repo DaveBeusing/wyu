@@ -971,7 +971,7 @@ internal sealed partial class VolumeExploration
         // Controlled suns replace the derived lighting as well as the celestial gain.
         for (var index = 1; index < views.Length; index++)
             views[index] = views[index] with { Sky = PrepareFlightCaptureSky(views[index].Sky!.Value,
-                camera.Position, Descriptor.Seed, visualClock, (tick, 0), _weather, volumeAurora, _testFog, orbitDemo) };
+                camera.Position, Descriptor.Seed, visualClock, (tick, 0), _opticalWeather, volumeAurora, _testFog, orbitDemo) };
         var captures = new SkyPixels[views.Length];
         for (var index = 0; index < views.Length; index++)
         {
@@ -1011,12 +1011,12 @@ internal sealed partial class VolumeExploration
             Math.Abs(eye.X) <= 2d * sky.PlanetRadiusMeters && Math.Abs(eye.Y) <= 2d * sky.PlanetRadiusMeters &&
             Math.Abs(eye.Z) <= 2d * sky.PlanetRadiusMeters && (eye.X != 0 || eye.Y != 0 || eye.Z != 0) &&
             VolumeCloudProfile.TryApply(candidate, seed, cloudTick, cloudFraction,
-                (float)weather.EvaluateCloudiness(eye, cloudTick, cloudFraction), weather.EvaluateCloudBiome(eye),
+                (float)ReferenceCloudWeather.EvaluateCloudiness(weather, eye, cloudTick, cloudFraction), weather.EvaluateCloudBiome(eye),
                 options.PreviewCloudShapeOnly ? Groundwork.Rendering.Optics.CloudLightDensityQuality.ShapeOnly :
                     Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var clouds))
             candidate = clouds;
         if (options.PreviewGroundFog && VolumeGroundFogProfile.TryApply(candidate, eye,
-                actualClock.Tick, actualClock.Fraction, weather, out var fog, fogOverride))
+                actualClock.Tick, actualClock.Fraction, weather, out var fog, fogOverride, orbitDemo))
             candidate = fog;
         return candidate;
     }
