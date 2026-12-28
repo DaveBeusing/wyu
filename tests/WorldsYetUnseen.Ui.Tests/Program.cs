@@ -1,6 +1,12 @@
 using System.Reflection;
 using WorldsYetUnseen.Client.Ui.Tests;
 
+if (args.Contains("--console-publication-only", StringComparer.Ordinal) && args is not ["--console-publication-only"])
+    throw new ArgumentException("--console-publication-only does not accept additional arguments.", nameof(args));
+ConsolePublicationTests.Run();
+if (args is ["--console-publication-only"])
+    return;
+
 MenuInputTests.Run();
 var assembly = Assembly.Load("WorldsYetUnseen.Client");
 var overlay = assembly.GetType("WorldsYetUnseen.Client.AlphaOverlay", throwOnError: true)!;

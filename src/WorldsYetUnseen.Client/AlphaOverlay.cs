@@ -428,7 +428,7 @@ internal sealed partial class AlphaOverlay : IDisposable
     private static partial bool PeekMessage(out Message message, nint window, uint min, uint max, uint remove);
     [LibraryImport("user32.dll", EntryPoint = "DispatchMessageW")]
     private static partial nint DispatchMessage(ref Message message);
-    [LibraryImport("user32.dll", EntryPoint = "SetWindowTextW", StringMarshalling = StringMarshalling.Utf16)]
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowTextW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     private static partial int SetWindowText(nint window, string text);
     [LibraryImport("user32.dll")]
     private static partial nint GetDC(nint window);
