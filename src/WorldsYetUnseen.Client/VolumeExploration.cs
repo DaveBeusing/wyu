@@ -1098,8 +1098,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 VolumeCloudProfile.TryApply(sky, Descriptor.Seed, cloudTick, cloudFraction,
                     (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather, camera.Position, cloudTick, cloudFraction),
                     _opticalWeather.EvaluateCloudBiome(camera.Position),
-                    volumeAurora.PreviewCloudShapeOnly ? Groundwork.Rendering.Optics.CloudLightDensityQuality.ShapeOnly :
-                        Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var cloudSky))
+                    volumeAurora, out var cloudSky))
                 sky = cloudSky;
             if (volumeAurora.PreviewGroundFog && _opticalWeather is not null &&
                 VolumeGroundFogProfile.TryApply(sky, camera.Position, actualClock.Item1, actualClock.Item2, _opticalWeather,

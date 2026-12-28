@@ -19,6 +19,9 @@ Without a valid name the program lists all views and exits.
 | `clouds-fair` | separate cumulus clouds | 486 | 48,000 | 0 / 0.45 |
 | `clouds-overcast` | closed stratus deck | 351 | 9,000 | 0 / 0.45 |
 | `clouds-storm` | cumulonimbus with a dark base | 704 | 9,000 | 0 / 0.45 |
+| `layers-fair` | separate cumulus below thin cirrus | 486 | 48,000 | 0 / 0.45 |
+| `layers-rain` | closed rain deck | 351 | 9,000 | 0 / 0.45 |
+| `layers-storm` | cumulonimbus with anvils | 704 | 9,000 | 0 / 0.45 |
 | `sky-noon` | sky at noon, no clouds or aurora | 42 | 9,000 | 2.92 / 0.60 |
 | `sky-dusk` | same camera, sun 8 degrees below the horizon | 42 | 18,800 | 2.92 / 0.60 |
 | `sky-night` | same camera at midnight | 42 | 27,000 | 2.92 / 0.60 |
@@ -27,6 +30,9 @@ Without a valid name the program lists all views and exits.
 
 `banner`, `detail` and `relief` are the three viewpoints for #67. The exact options of each view are in
 `src/WorldsYetUnseen.Client/SceneView.cs`.
+
+The three `layers-` views use the places and cameras of the `clouds-` views with `--preview-cloud-layers`. A flight to
+orbit from there passes through the clouds.
 
 - The clock runs on from the given tick. Take a picture soon after the start; the light changes visibly within half a minute.
 - Every start creates a new free test world under `%LOCALAPPDATA%\WorldsYetUnseen\SceneViews`. Other saves are never opened. The folder can be deleted at any time.

@@ -40,11 +40,23 @@ one feature size, and the noise above the starting face is held in place while c
 would race sideways during each change. Far from the starting face a cirrus change can still move the pattern.
 Night light, quality options and the saved clock are unchanged.
 
-### Real cloud types in layers (prepared, not drawn yet)
+### Real cloud types in layers
 
-`ReferenceCloudLayers` (`wyu.cloud-layers.v1`) turns the same regional weather into up to three simultaneous layers. Their
-values come from nature. The renderer does not read them yet: that needs an engine package with the cloud layers from
-DaveBeusing/Groundwork#450 and with clouds in the flight view. Until then the recipe above stays in use.
+```powershell
+WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-clouds --preview-cloud-layers
+```
+
+`--preview-cloud-layers` replaces the single layer with up to three simultaneous ones from `ReferenceCloudLayers`
+(`wyu.cloud-layers.v1`). They follow the same regional weather, and their values come from nature. The clouds are real
+volumes: they stay visible on the flight to orbit, inside a cloud and from above. The option is separate, startup-only
+and not saved. Without it the recipe above stays in use.
+
+- It needs the default scene color output. With `WYU_SCENE_COLOR=0` the sky has no clouds.
+- `--preview-cloud-shape-only` has no effect on layers.
+- The GPU cost is not measured yet. In orbit almost every pixel crosses clouds.
+- The clouds do not shade the ground, and there is no rain.
+
+The [scene views](scene-views.md) `layers-fair`, `layers-rain` and `layers-storm` show three kinds of weather.
 
 | Genus | Real height | Height in the game | Optical depth | Weather |
 | --- | --- | --- | ---: | --- |
