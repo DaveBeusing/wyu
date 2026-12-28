@@ -4,6 +4,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/WorldsYetUnseen.Client/MeshUploadObservationContract.cs" Link="MeshUploadObservationContract.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/VolumeExplorationAudioConsole.cs" Link="VolumeExplorationAudioConsole.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/GameplayAudioEvidence.cs" Link="GameplayAudioEvidence.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/AlphaSettings.cs" Link="AlphaSettings.cs" />

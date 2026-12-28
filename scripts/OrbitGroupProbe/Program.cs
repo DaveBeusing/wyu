@@ -5,6 +5,23 @@ using Groundwork.Rendering;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Client;
 
+if (args is ["--read-mesh-upload-observation", var meshObservationPath])
+{
+    try
+    {
+        using var input=File.OpenRead(Path.GetFullPath(meshObservationPath));
+        var records=new MeshUploadObservationReader().Read(input);
+        foreach(var observation in records)
+            Console.WriteLine(JsonSerializer.Serialize(new{status=MeshUploadObservationContract.DiagnosticStatus,observation}));
+    }
+    catch(Exception exception) when(exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+    {
+        Console.Error.WriteLine("Invalid mesh observation: "+exception.Message);
+        Environment.ExitCode=1;
+    }
+    return;
+}
+
 if (args is ["--volume-frame-timing-proof"])
 {
     NativeVolumeFullFrameTimingVerifierProbe.Verify();
