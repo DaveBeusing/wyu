@@ -236,4 +236,104 @@ if ($PayloadLease) {
     [IO.File]::WriteAllBytes($target,$original)
     Write-Host "PASS: installed payload write/replace/path-rename exclusion, unrelated-write/inventory control and released failure handles; synthetic files only; source $leaseSourceSha"
 }
+# R7 installed-entry negative controls use data-only payloads. An accidental
+# source fallback resolves to an invalid DLL in this copied script namespace.
+$r7Scope=Join-Path $root 'r7-negative-integration'
+$r7Scripts=Join-Path $r7Scope 'scripts'
+$r7Payload=Join-Path $r7Scope 'payload'
+$r7Fallback=Join-Path $r7Scope 'artifacts/bin/WorldsYetUnseen.Client/release'
+foreach ($directory in $r7Scripts,$r7Payload,$r7Fallback) { [void][IO.Directory]::CreateDirectory($directory) }
+foreach ($name in 'Test-ConnectedRelief.ps1','Read-NativeOrbitInstalledProvenance.ps1','NativeOrbitPayloadLease.cs') {
+    [IO.File]::Copy((Join-Path $PSScriptRoot $name),(Join-Path $r7Scripts $name))
+}
+[IO.File]::WriteAllText((Join-Path $r7Fallback 'WorldsYetUnseen.Client.dll'),'invalid DLL, never a WYU executable')
+foreach ($name in $names) { [IO.File]::WriteAllText((Join-Path $r7Payload $name),'synthetic fixture only: '+$name) }
+$r7Manifest=Join-Path $r7Scope 'installer-manifest.json'
+[IO.File]::WriteAllText($r7Manifest,'{}')
+function Reject-R7InstalledRoute([string]$Hash,[string]$Expected) {
+    $shellName=if($IsWindows){'pwsh.exe'}else{'pwsh'}
+    $start=[Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME $shellName))
+    $start.UseShellExecute=$false;$start.CreateNoWindow=$true
+    $start.RedirectStandardOutput=$true;$start.RedirectStandardError=$true
+    foreach ($argument in @('-NoLogo','-NoProfile','-NonInteractive','-File',
+        (Join-Path $r7Scripts 'Test-ConnectedRelief.ps1'),'-InstalledExecutable',
+        (Join-Path $r7Payload 'WorldsYetUnseen.Client.exe'),'-InstallerManifest',$r7Manifest,
+        '-ExpectedInstallerManifestSha256',$Hash)) { $start.ArgumentList.Add($argument) }
+    $process=[Diagnostics.Process]::Start($start)
+    if ($null -eq $process) { throw 'R7 negative-control process did not start.' }
+    try {
+        $stdout=$process.StandardOutput.ReadToEndAsync();$stderr=$process.StandardError.ReadToEndAsync()
+        if (!$process.WaitForExit(15000)) { $process.Kill($true);throw 'R7 rejection exceeded its bound.' }
+        if (![Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdout,$stderr),2000)) {
+            throw 'R7 rejection pipes did not settle.'
+        }
+        $errorText=$stderr.GetAwaiter().GetResult()
+        if ($process.ExitCode -eq 0 -or $errorText -notmatch $Expected -or
+            $stdout.GetAwaiter().GetResult() -match 'WP17 fixture:|WP12 descent|PASS: WYU') {
+            throw 'R7 installed rejection accepted or fell through to a route.'
+        }
+        $script:negativeControls++
+    } finally {
+        if (!$process.HasExited) { $process.Kill($true);[void]$process.WaitForExit(5000) }
+        $process.Dispose()
+    }
+}
+Reject-R7InstalledRoute ('0'*64) 'Installer manifest SHA256 mismatch'
+Reject-R7InstalledRoute (Get-FileHash -LiteralPath $r7Manifest).Hash 'Missing or invalid installer manifest string'
+[IO.File]::WriteAllText($r7Manifest,$template)
+[IO.File]::WriteAllText((Join-Path $r7Payload 'WorldsYetUnseen.Client.dll'),'tampered synthetic payload')
+Reject-R7InstalledRoute (Get-FileHash -LiteralPath $r7Manifest).Hash 'Installed payload hash mismatch'
+# Import only the path guard, never the main script or any route.
+$r7Tokens=$null;$r7Errors=$null
+$r7Ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $r7Scripts 'Test-ConnectedRelief.ps1'),[ref]$r7Tokens,[ref]$r7Errors)
+if($r7Errors.Count){throw 'R7 source does not parse.'}
+$r7Guard=@($r7Ast.FindAll({param($node)$node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq 'Assert-ConnectedFixtureRoot'},$true))
+if($r7Guard.Count -ne 1){throw 'Expected one R7 fixture guard.'}
+$r7GuardCalls=@($r7Ast.FindAll({param($node)$node -is [Management.Automation.Language.CommandAst] -and
+    $node.GetCommandName() -ceq 'Assert-ConnectedFixtureRoot'},$true) | Sort-Object { $_.Extent.StartOffset })
+$r7Creates=@($r7Ast.FindAll({param($node)$node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and
+    $node.Member.Extent.Text -ceq 'CreateTempSubdirectory'},$true))
+if($r7GuardCalls.Count -lt 2 -or $r7Creates.Count -ne 1 -or
+    $r7GuardCalls[0].Extent.StartOffset -ge $r7Creates[0].Extent.StartOffset) {
+    throw 'R7 must validate the configured temporary root before creating a fixture.'
+}
+. ([scriptblock]::Create($r7Guard[0].Extent.Text))
+Reject-InstalledProof { Assert-ConnectedFixtureRoot $r7Payload $r7Payload } 'Keep route fixtures outside'
+$r7Inside=Join-Path $r7Payload 'existing-temp';[void][IO.Directory]::CreateDirectory($r7Inside)
+Reject-InstalledProof { Assert-ConnectedFixtureRoot $r7Inside $r7Payload } 'Keep route fixtures outside'
+Assert-ConnectedFixtureRoot $r7Fallback $r7Payload
+# Execute the actual finalization block with inert observations to retain an
+# original route failure, a final verification failure and a cleanup failure.
+$r7Finalizers=@($r7Ast.FindAll({param($node)$node -is [Management.Automation.Language.TryStatementAst] -and
+    $null -ne $node.Finally -and $node.Finally.Extent.Text.Contains('$payloadLease.Dispose()')},$true))
+if($r7Finalizers.Count -ne 1){throw 'Expected one R7 finalizer.'}
+$r7FinalText=$r7Finalizers[0].Finally.Extent.Text.Trim()
+$r7FinalBlock=[scriptblock]::Create($r7FinalText.Substring(1,$r7FinalText.Length-2))
+foreach ($r7Stage in 'inventory','source') {
+    & {
+        $events=[Collections.Generic.List[string]]::new()
+        $failures=[Collections.Generic.List[Exception]]::new()
+        $failures.Add([InvalidOperationException]::new('original route fixture failure'))
+        $consumer=[pscustomobject]@{Directory='inert';ManifestPayload=@()}
+        [object]$payloadLease=[pscustomobject]@{Events=$events}
+        $payloadLease | Add-Member ScriptMethod Dispose { $this.Events.Add('payload') }
+        $member=[pscustomobject]@{Events=$events}
+        $member | Add-Member ScriptMethod Dispose { $this.Events.Add('member');throw 'member fixture failure' }
+        $memberLeases=@($member)
+        function Assert-SmokeInstalledPayload($Directory,$Manifest,[switch]$InventoryOnly) {
+            if ($r7Stage -ceq 'inventory') { throw 'final inventory fixture failure' }
+        }
+        function Read-SmokeInstalledConsumer($Executable,$ManifestPath,$ExpectedSha256) { throw 'final source fixture failure' }
+        $InstalledExecutable='inert';$InstallerManifest='inert';$ExpectedInstallerManifestSha256='inert'
+        . $r7FinalBlock
+        if ($failures.Count -ne 3 -or $failures[0].Message -cne 'original route fixture failure' -or
+            $failures[1].Message -notmatch ('final '+$r7Stage+' fixture failure') -or
+            $failures[2].Message -notmatch 'member fixture failure' -or
+            ($events -join ',') -cne 'member,payload') {
+            throw 'R7 finalization lost a failure or skipped payload release.'
+        }
+    }
+    $script:negativeControls++
+}
+Write-Host 'PASS: R7 rejects unapproved hash, malformed manifest, tampered payload and installed temp roots before a route.'
 Write-Host "PASS: synthetic installed consumer guards ($negativeControls negative controls); no installer lifecycle, registry write or runtime qualification. Evidence $root"
