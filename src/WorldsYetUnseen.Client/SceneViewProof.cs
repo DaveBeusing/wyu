@@ -1,0 +1,83 @@
+using System.Numerics;
+using Groundwork.Rendering;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+
+namespace WorldsYetUnseen.Client;
+
+/// <summary>Checks without a GPU that every scene view shows the weather, light and aurora its text promises.</summary>
+internal static class SceneViewProof
+{
+    internal static void Run()
+    {
+        Require(SceneView.All.Select(view => view.Name).Distinct(StringComparer.Ordinal).Count() == SceneView.All.Length, "View names repeat.");
+        Require(SceneView.Find("unknown") is null && SceneView.Usage.Contains("banner", StringComparison.Ordinal), "Unknown names need the list.");
+        foreach (var view in SceneView.All)
+        {
+            var options = VolumeAuroraOptions.Parse(view.Arguments[1..]);
+            options.RequireHostMode(true);
+            Require(options.ContinueSlot is null && !options.PreviewNight && !options.SkyView, $"{view.Name} changes its own clock or camera.");
+            Require(float.Abs(view.Yaw) <= MathF.PI && float.Abs(view.Pitch) < 1.5f, $"{view.Name} has an invalid camera.");
+        }
+
+        var dawn = Sample("valley-dawn").GroundFog!.Value.Density;
+        Require(dawn >= .85f && Sample("valley-noon").GroundFog!.Value.Density <= .5f && Sample("dry-dawn").GroundFog!.Value.Density <= .25f,
+            "The mist views lost their contrast.");
+        // Weights are ordered cumulus, stratus, cirrus, cumulonimbus.
+        Require(Sample("clouds-fair").Clouds!.Value.FormationWeights!.Value.X > .75f &&
+            Sample("clouds-overcast").Clouds!.Value.FormationWeights!.Value.Y > .75f &&
+            Sample("clouds-storm").Clouds!.Value.FormationWeights!.Value.W > .75f, "A cloud view shows another formation.");
+
+        Require(SameCamera("valley-dawn", "valley-noon") && SameCamera("sky-noon", "sky-dusk") && SameCamera("sky-noon", "sky-night"),
+            "Views that compare times must share seed, camera and options.");
+        var (noon, dusk, night) = (Sample("sky-noon"), Sample("sky-dusk"), Sample("sky-night"));
+        Require(Elevation(noon) > .9f && Elevation(dusk) is > -.2f and < -.1f && Elevation(night) < -.9f, "The sky views have the wrong sun.");
+        Require(noon.Celestial!.Value.StarRadiance == 0 && dusk.Celestial!.Value.StarRadiance is > 0 and < .5f &&
+            night.Celestial!.Value.StarRadiance == 1, "Stars must appear from noon through dusk to night.");
+        Require(noon.Aurora!.Value.Activity == 0 && night.Aurora!.Value.Activity == 0, "Aurora covers the star comparison.");
+
+        var clear = Sample("aurora-warning");
+        var overcast = Sample("aurora-warning-overcast");
+        Require(Phase("aurora-warning") == AuroraVisualPhase.FirstWarningNight && Phase("aurora-warning-overcast") == AuroraVisualPhase.FirstWarningNight &&
+            clear.Aurora!.Value.Activity > .3f && clear.Aurora!.Value.Activity == overcast.Aurora!.Value.Activity,
+            "Clouds must not weaken the scheduled warning itself.");
+        Require(clear.Clouds!.Value.Coverage < .05f && overcast.Clouds!.Value.Coverage > .5f, "The warning views need a clear and a covered sky.");
+        Console.WriteLine($"PASS: {SceneView.All.Length} repeatable scene views, their options, weather, light and aurora phase.");
+    }
+
+    private static RenderSky Sample(string name)
+    {
+        var view = SceneView.Find(name)!;
+        var options = VolumeAuroraOptions.Parse(view.Arguments[1..]);
+        var (weather, eye) = Start(view);
+        var sky = ReferenceSky.Create(eye, Vector3.UnitX, Vector3.UnitY, 1, view.Seed, view.Tick, 0, 0) with { Celestial = null };
+        sky = VolumeAuroraProfile.Apply(VolumeAuroraProfile.SelectBackground(sky, view.Tick, 0), view.Seed, view.Tick, 0, options);
+        return VolumeExploration.PrepareFlightCaptureSky(sky, eye, view.Seed, (view.Tick, 0), (view.Tick, 0), weather, options, null);
+    }
+
+    private static (ReferenceWeather Weather, PlanetVector Eye) Start(SceneView view)
+    {
+        var planet = new ReferencePlanet(new Guid("9d4db206-c923-47d3-b9e3-1c341c244f02"), view.Seed);
+        var foot = planet.FindSpawnCandidates().First();
+        return (new(planet), new(foot.X, foot.Y + 1.65, foot.Z));
+    }
+
+    private static AuroraVisualPhase Phase(string name)
+    {
+        var view = SceneView.Find(name)!;
+        return AuroraSchedule.Evaluate(view.Seed, view.Tick, 0, -1).Phase;
+    }
+
+    private static bool SameCamera(string first, string second)
+    {
+        var (a, b) = (SceneView.Find(first)!, SceneView.Find(second)!);
+        return a.Seed == b.Seed && a.Yaw == b.Yaw && a.Pitch == b.Pitch && a.Options.SequenceEqual(b.Options);
+    }
+
+    private static float Elevation(RenderSky sky) => Vector3.Dot(Vector3.Normalize(sky.EyeMeters), sky.SunDirection);
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

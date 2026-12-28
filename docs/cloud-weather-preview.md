@@ -107,7 +107,7 @@ times slower (`wyu.cloud-weather.v2`): a change takes at least a minute. New wor
 start with the same weather as before. Nothing new is saved. The slower clock has its own cache of 16
 regions and requests no terrain. The distance fog keeps its own clock.
 
-To compare a moist valley with dry ground, start the game once per seed, create a New Far Horizon World with the seed, press F2
+The [scene views](scene-views.md) `valley-dawn`, `valley-noon` and `dry-dawn` show this directly. By hand, start the game once per seed, create a New Far Horizon World with the seed, press F2
 and choose `Dawn`, later `Daylight`. `Dawn` moves the clock of the separate test world to sunrise.
 
 ```powershell
