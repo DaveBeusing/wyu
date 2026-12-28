@@ -1,5 +1,8 @@
 using Groundwork.Core;
 using Groundwork.Voxels;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using WorldsYetUnseen.Client;
 using static WorldsYetUnseen.Client.FlightVector;
 
@@ -37,6 +40,109 @@ internal static class ConnectedPlanetTests
         foreach (var seed in Seeds)
             recovered += VerifyAsync(seed).GetAwaiter().GetResult();
         Check(recovered > 0, "No step used up the ordinary sweep budget, so the walk did not cover the exact step.");
+    }
+
+    /// <summary>Extracts one portable production fallback witness; this does not establish native acceptance.</summary>
+    internal static void CaveFallbackFirstWitness() => FirstWitnessAsync().GetAwaiter().GetResult();
+
+    private static async Task FirstWitnessAsync()
+    {
+        Check(CaveTerrain.Queries.TriangleTests == 16_000_000 && CaveTerrain.Queries.Iterations == 256,
+            "The witness requires the unchanged production Cave limits.");
+        var planet = new CavePlanet(World, 42, connected: true);
+        const double diagonal = 0.70710678118654752;
+        var inputs = new (double Forward, double Right)[]
+        {
+            (0, 0), (1, 0), (-1, 0), (0, 1), (0, -1),
+            (diagonal, diagonal), (diagonal, -diagonal), (-diagonal, diagonal), (-diagonal, -diagonal),
+        };
+        var probeIndex = 0;
+        foreach (var probe in CaveTerrain.Probes())
+        {
+            probeIndex++;
+            var selection = CaveTerrain.Select(planet.Descriptor, probe, CavePlanet.Heading);
+            PublishedWindow? publication = null;
+            var found = false;
+            var confirmed = false;
+            await PublishAsync(planet, selection, terrain =>
+            {
+                using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing witness collision");
+                if (CaveTerrain.TryConfirm(lease, probe) is not { } start)
+                    return;
+                confirmed = true;
+                for (var inputIndex = 0; inputIndex < inputs.Length; inputIndex++)
+                {
+                    var (forward, right) = inputs[inputIndex];
+                    var state = start;
+                    for (var tick = 0; tick < 120; tick++)
+                    {
+                        var ordinary = terrain.TryPlanMovement(state, forward, right, VolumeWalkingPolicy.None,
+                            out var ordinaryStatus, CaveTerrain.Queries);
+                        var production = CaveTerrain.TryPlanMovement(terrain, state, forward, right, out var productionStatus)
+                            ?? throw new InvalidOperationException($"Witness path held at input {inputIndex}, tick {tick} ({productionStatus}).");
+                        if (ordinary is null && ordinaryStatus == VolumeQueryStatus.BudgetExceeded)
+                        {
+                            var exact = terrain.TryPlanMovement(state, forward, right, VolumeWalkingPolicy.ExactSlide,
+                                out var exactStatus, CaveTerrain.Queries)
+                                ?? throw new InvalidOperationException($"Direct exact witness held ({exactStatus}).");
+                            var active = publication ?? throw new InvalidOperationException("Missing witness publication");
+                            Check(productionStatus == VolumeQueryStatus.Clear && exactStatus == VolumeQueryStatus.Clear &&
+                                production.Result == exact.Result,
+                                "Production fallback and direct exact results differ.");
+                            Check(production.Terrain == active.Terrain && exact.Terrain == active.Terrain &&
+                                terrain.View == active.Terrain.View, "Witness terrain identity changed.");
+                            var before = lease.Sweep(CaveTerrain.Body(state.Position), default, CaveTerrain.Queries);
+                            var after = lease.Sweep(CaveTerrain.Body(production.Result.State.Position), default, CaveTerrain.Queries);
+                            Check(before.Status == VolumeQueryStatus.Clear && after.Status == VolumeQueryStatus.Clear,
+                                "Witness input or result overlaps terrain.");
+                            Console.WriteLine("CAVE_FALLBACK_FIRST_WITNESS " + JsonSerializer.Serialize(new
+                            {
+                                schemaVersion = 1,
+                                scope = "portable-planned-state-only; not native or committed-player acceptance",
+                                assemblies = new[] { AssemblyIdentity(typeof(ConnectedPlanetTests)),
+                                    AssemblyIdentity(typeof(RuntimeSafetyAuthority)), AssemblyIdentity(typeof(VolumeStreamingCoordinator)) },
+                                planet = planet.Descriptor,
+                                probeIndex, probe = Vector(probe), start = State(start), inputIndex, tick,
+                                forward = Roundtrip(forward), right = Roundtrip(right), before = State(state),
+                                body = CaveTerrain.Body(state.Position),
+                                limits = CaveTerrain.Queries,
+                                ordinaryPolicy = nameof(VolumeWalkingPolicy.None), ordinaryDraftIsNull = true,
+                                ordinaryStatus = ordinaryStatus.ToString(),
+                                productionStatus = productionStatus.ToString(), result = production.Result,
+                                resultStateRoundtrip = State(production.Result.State),
+                                exactPolicy = nameof(VolumeWalkingPolicy.ExactSlide), exactStatus = exactStatus.ToString(),
+                                exactResult = exact.Result, resultsEqual = production.Result == exact.Result,
+                                beforeClearance = before.Status.ToString(), afterClearance = after.Status.ToString(),
+                                publication = active,
+                                selection = new { selection.Minimum, selection.Width, selection.Camera, selection.SupportCells,
+                                    selection.RequiresFineCoverage, requests = selection.Requests.ToArray() },
+                            }));
+                            found = true;
+                            return;
+                        }
+                        state = production.Result.State;
+                    }
+                }
+            }, active => publication = active);
+            if (found)
+                return;
+            if (confirmed)
+                throw new InvalidOperationException("Seed 42's existing bounded paths contain no Cave-budget fallback.");
+        }
+        throw new InvalidOperationException("Seed 42 has no confirmed production start.");
+
+        static string Roundtrip(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+        static string[] Vector(PlanetVector value) => [Roundtrip(value.X), Roundtrip(value.Y), Roundtrip(value.Z)];
+        static object State(PlanetWalkState value) => new
+        {
+            position = Vector(value.Position), heading = Vector(value.Heading), velocity = Vector(value.Velocity),
+        };
+        static object AssemblyIdentity(Type type)
+        {
+            var assembly = type.Assembly;
+            return new { assembly.FullName, path = assembly.Location,
+                sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(assembly.Location))) };
+        }
     }
 
     private static async Task<int> VerifyAsync(ulong seed)
@@ -140,7 +246,8 @@ internal static class ConnectedPlanetTests
     }
 
     /// <summary>Loads one terrain window through the engine's admission, publication and frame gate.</summary>
-    private static async Task PublishAsync(CavePlanet planet, VolumeStreamingSelection selection, Action<VolumeStreamingCoordinator> verify)
+    private static async Task PublishAsync(CavePlanet planet, VolumeStreamingSelection selection, Action<VolumeStreamingCoordinator> verify,
+        Action<PublishedWindow>? identify = null)
     {
         var quota = new ResourceQuota(1, 16,
             new JobQuota(8, 4, 16, 16, 4, 8, 16, 65536, 65536, 65536),
@@ -180,6 +287,12 @@ internal static class ConnectedPlanetTests
                 Check(terrain.AcknowledgeFrame(frame), "Frame acknowledgment");
             await BeginTickAsync(2);
             Check(terrain.BeginTick(world.Publication.Committed.Read().Stamp), "Movement did not open");
+            if (identify is not null)
+            {
+                var current = world.Publication.Committed.Read();
+                var root = current.Root as VolumeWorldRoot ?? throw new InvalidOperationException("Missing volume root");
+                identify(new PublishedWindow(current.Stamp, root.World, root.Terrain, root.Player));
+            }
             verify(terrain);
         }
         finally
@@ -206,4 +319,5 @@ internal static class ConnectedPlanetTests
     }
 
     private sealed record Observer(WorldId World) : IWorldObserverState;
+    private sealed record PublishedWindow(BarrierStamp Stamp, WorldId World, VolumePublicationInfo Terrain, PlanetWalkState? Player);
 }
