@@ -40,12 +40,34 @@ foreach ($pair in 'A-B','A-C') {
     $candidate=if($pair -ceq 'A-B'){'grouped-unculled'}else{'horizon'}
     if ($pairArms.Count -ne 2 -or $pairArms[0].Mode -cne 'baseline' -or $pairArms[0].Groups -ne 2 -or
         $pairArms[1].Mode -cne $candidate -or $pairArms[1].Groups -ne 97) { throw 'Pair selected the wrong arms.' }
+    $reversed=@(Get-SmokeArms $false $pair $true)
+    if ($reversed.Count -ne 2 -or $reversed[0].Mode -cne $candidate -or $reversed[0].Groups -ne 97 -or
+        $reversed[0].Context -cne $pairArms[1].Context -or $reversed[1].Mode -cne 'baseline' -or
+        $reversed[1].Groups -ne 2 -or $reversed[1].Context -cne 'Baseline') {
+        throw 'Reversing a reference pair changed its modes, contexts or group counts.'
+    }
     Reject { Get-SmokeFullFrameFlags $true $false $true $true $true $false $pair } 'pair combined with C-only'
     Reject { Get-SmokeFullFrameFlags $true $false $false $false $true $false $pair } 'pair without reference samples'
     Reject { Get-SmokeFullFrameFlags $false $false $true $false $true $false $pair } 'pair without full timing'
     Reject { Get-SmokeFullFrameFlags $true $false $true $false $false $false $pair } 'pair without reference extent'
     Reject { Get-SmokeFullFrameFlags $true $false $true $false $true $true $pair } 'edited route as reference pair'
     Reject { Get-SmokeArms $true $pair } 'contradictory pair arm selection'
+    Reject { Get-SmokeArms $true $pair $true } 'reversed pair combined with C-only'
+}
+Reject { Get-SmokeArms $false '' $true } 'reversal without an explicit pair'
+Reject { Get-SmokeArms $true '' $true } 'reversal of the standalone C cohort'
+Reject { Get-SmokeArms $false 'A-D' $true } 'reversal of an unknown pair'
+$referencePlan=Get-Content -LiteralPath (Join-Path $PSScriptRoot '../docs/qualification/fixed-orbit-reference/fixture-plan.json') -Raw | ConvertFrom-Json
+foreach ($comparison in 'A-B','A-C') {
+    foreach ($pairIndex in 1..5) {
+        $planned=@($referencePlan.runs | Where-Object { $_.fixture -ceq 'surface' -and $_.seed -eq 42 -and
+            $_.comparison -ceq $comparison -and $_.pair -eq $pairIndex })
+        $actual=@(Get-SmokeArms $false $comparison ($pairIndex % 2 -eq 0))
+        $actualIds=@($actual | ForEach-Object { switch ($_.Mode) { 'baseline' { 'A' } 'grouped-unculled' { 'B' } 'horizon' { 'C' } } })
+        if ($planned.Count -ne 2 -or ($planned.arm -join ',') -cne ($actualIds -join ',')) {
+            throw 'Native pair order disagrees with the existing five-pair qualification plan.'
+        }
+    }
 }
 Reject { Get-SmokeFullFrameFlags $true $false $true $false $true $false 'A-D' } 'unknown pair'
 Reject { Get-SmokeArms $false 'A-D' } 'unknown pair arms'
