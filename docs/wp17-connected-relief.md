@@ -42,3 +42,26 @@ installed candidate passed. Use a coordinated exclusive native window and the
 existing owned-child custody/deadlines. Keep exact source, package and installer
 identities with raw results. Full WP12 portal/sealed-chamber, visual transects
 and the original V2/V3 CPU/GPU/memory performance gates remain separate.
+
+
+### Registered installed route
+
+The same runner can launch a registered reference apphost directly:
+
+```powershell
+./scripts/Test-ConnectedRelief.ps1 -InstalledExecutable <absolute-client-exe> `
+    -InstallerManifest <absolute-installer-manifest> `
+    -ExpectedInstallerManifestSha256 <verified-sha256> -Seed 42
+```
+
+This mode reuses `Read-NativeOrbitInstalledProvenance.ps1` without changing its
+manifest, registration, source/version or complete-payload checks. It holds the
+existing `NativeOrbitPayloadLease` over all three client processes and final
+inventory validation. The fixture stays outside the installation. Failure never
+falls back to `dotnet` or an unverified source build. The default source-DLL mode
+is unchanged.
+
+Use a new exclusive window with the exact installed cohort; this interface does
+not assert that a candidate passed. Registration/payload binding is not an
+installer-lifecycle result or an observation of loaded module paths or runtime.
+The original performance, visual and WP12 acceptance gates remain in force.
