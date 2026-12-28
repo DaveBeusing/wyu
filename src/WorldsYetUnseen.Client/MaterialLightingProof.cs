@@ -22,6 +22,7 @@ internal static partial class GameHost
     // No world, window, GPU attachment or selector mutation is involved.
     internal static void VerifyMaterialLightingFixtureContract()
     {
+        MaterialDepthCapture.VerifyContract();
         var fixture = CreateMaterialLightingProps();
         if (fixture.Props.ReadStatistics().NativeBytes != 0)
             throw new InvalidOperationException("The managed lighting fixture constructor allocated native backing.");
@@ -48,9 +49,12 @@ internal static partial class GameHost
     }
 
     // Explicit diagnostic fixture only. It neither changes the world recipe nor qualifies performance.
-    internal static async Task<int> RunMaterialLightingProofAsync(bool warp, string outputDirectory, bool reference1080p = false)
+    internal static async Task<int> RunMaterialLightingProofAsync(bool warp, string outputDirectory,
+        bool reference1080p = false, bool depthProof = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        if (depthProof && !reference1080p)
+            throw new ArgumentException("Material depth requires the explicit exact-1080p fixture.");
         var output = Path.GetFullPath(outputDirectory);
         if (output.Length > 1024 || output.Any(char.IsControl))
             throw new ArgumentException("Invalid material lighting proof directory.", nameof(outputDirectory));
@@ -98,16 +102,19 @@ internal static partial class GameHost
             var materials = OrbitTerrainMaterials.LoadWithPropMaterials(true, true);
             if (materials.Targets.Length != 12) throw new InvalidOperationException("Expected exactly twelve existing map targets.");
             textures = materials.CreateStream();
+            var materialPresentTrace = depthProof ? new D3D12NativePresentTrace(4096) : null;
             renderer = D3D12Renderer.CreateWithTexturedVolumeTerrain(window, runtime.RuntimeOwnership, terrain,
                 terrain.View.RendererEpoch, new(true, true)
-                { EnableResourceSnapshots = true, SceneColorOutput = new(1, SmoothEdges: false) }, warp,
+                { EnableResourceSnapshots = true, SceneColorOutput = new(1, SmoothEdges: false), NativePresentTrace = materialPresentTrace }, warp,
                 TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
             renderer.AttachPropCells(props);
             renderer.AttachTextureHandoff(textures);
+            var depthCapture = materialPresentTrace is null ? null : new MaterialDepthCapture(materialPresentTrace);
+            depthCapture?.Attach(renderer);
             await renderer.InitializeAsync(context, token).ConfigureAwait(false);
             await renderer.StartAsync(token).ConfigureAwait(false);
             await exploration.RunMaterialLightingSceneAsync(terrain, renderer, props, textures, materials, floor,
-                tree, boulder, output, reference1080p, token).ConfigureAwait(false);
+                tree, boulder, output, reference1080p, depthCapture, token).ConfigureAwait(false);
         }
         catch (Exception error) { failure = error; }
         finally
@@ -150,7 +157,9 @@ internal static partial class GameHost
         }
         catch (Exception cleanup) { failure = failure is null ? cleanup : new AggregateException(failure, cleanup); }
         if (failure is not null) { Console.Error.WriteLine(failure); return 1; }
-        Console.WriteLine("PASS: bounded opaque Pine Bark / Rock01 / RocksGround05 Day, LowSun, Night RGB contribution controls and clean shutdown; images require visual review; no depth or performance qualification.");
+        Console.WriteLine(depthProof
+            ? "PASS: three exact-1080p opaque material baselines with paired native color/depth and clean shutdown; no performance or installed qualification."
+            : "PASS: bounded opaque Pine Bark / Rock01 / RocksGround05 Day, LowSun, Night RGB contribution controls and clean shutdown; images require visual review; no depth or performance qualification.");
         return 0;
     }
 }
@@ -185,7 +194,8 @@ internal sealed partial class VolumeExploration
 
     internal async Task RunMaterialLightingSceneAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         D3D12PropCells props, D3D12TextureHandoff textures, OrbitTerrainMaterials materials, MaterialLightingFloor floor,
-        D3D12PropAsset tree, D3D12PropAsset boulder, string output, bool reference1080p, CancellationToken token)
+        D3D12PropAsset tree, D3D12PropAsset boulder, string output, bool reference1080p,
+        MaterialDepthCapture? depthCapture, CancellationToken token)
     {
         if (reference1080p)
             await WaitAsync(renderer, () => renderer.Read() is { AppliedWidth: 1920, AppliedHeight: 1080 } &&
@@ -236,8 +246,9 @@ internal sealed partial class VolumeExploration
         HostWindowSnapshot? stableWindow = null;
         var inputs = new
         {
-            scope = "authored-fixture-opaque-RGB-only-not-original-1080p-qualification", floorRecipe = MaterialLightingFloor.Recipe,
-            captureMode = reference1080p ? "exact-1080p" : "legacy-requested-960x540",
+            scope = depthCapture is null ? "authored-fixture-opaque-RGB-only-not-original-1080p-qualification" : "authored-material-fixture-native-color-depth-source-correctness",
+            floorRecipe = MaterialLightingFloor.Recipe,
+            captureMode = depthCapture is not null ? "exact-1080p-depth-three-baselines" : reference1080p ? "exact-1080p" : "legacy-requested-960x540",
             requestedClientExtent = reference1080p ? new { width = 1920, height = 1080 } : new { width = 960, height = 540 },
             sceneColorOutput = new D3D12SceneColorOutput(1, SmoothEdges: false),
             captureObstructionCheck = "bounded-pre-post-visible-Z-order-client-rectangle-intersection;not-atomic-against-transient-overlays",
@@ -250,6 +261,7 @@ internal sealed partial class VolumeExploration
             propPalette = materials.PropPalette!.Entries.ToArray(),
             orbitManifest = ReadMaterialLightingManifest("WorldsYetUnseen.Client.Assets.OrbitDemo.manifest.json"),
             treeManifest = ReadMaterialLightingManifest(TreeAtlas.Prefix + "manifest.json"), clientBuild = ClientBuild,
+            nativeDepthProvider = depthCapture is null ? null : MaterialDepthCapture.BuildIdentity(),
         };
         var json = new JsonSerializerOptions { IncludeFields = true, WriteIndented = true };
         await File.WriteAllTextAsync(Path.Combine(output, "inputs.json"), JsonSerializer.Serialize(inputs, json), token).ConfigureAwait(false);
@@ -259,6 +271,7 @@ internal sealed partial class VolumeExploration
             var pose = Pose(poseIndex);
             await Prepare(pose).ConfigureAwait(false);
             var baseline = await Present(pose, pose.Name, capturePixels: true).ConfigureAwait(false);
+            if (depthCapture is not null) continue;
             foreach (var material in new[] { "PineBark", "Rock01", "RocksGround05" })
             {
                 PublishControl(material, ++revision);
@@ -274,9 +287,12 @@ internal sealed partial class VolumeExploration
                     throw new InvalidOperationException($"Restored {material}/{pose.Name} changed fixed-scene pixels.");
             }
         }
+        depthCapture?.VerifyComplete();
         var proof = new
         {
-            scope = "bounded-native-opaque-material-RGB-correctness-only", depthWitness = "NOT AVAILABLE: public consumer uses actual desktop RGB capture",
+            scope = depthCapture is null ? "bounded-native-opaque-material-RGB-correctness-only" : "bounded-native-opaque-material-color-depth-correctness-only",
+            depthWitness = depthCapture is null ? "NOT AVAILABLE: desktop RGB only" : "three exact retired native back-buffer RGBA8/D32_FLOAT pairs; lighting-only depth hashes identical",
+            nativeDepthProvider = depthCapture is null ? null : MaterialDepthCapture.BuildIdentity(),
             captureObstructionCheck = "bounded-pre-post-visible-Z-order-client-rectangle-intersection;not-atomic-against-transient-overlays",
             performanceQualification = false, original1080pQualification = false,
             nativeAndCapture1080pVerified = reference1080p,
@@ -356,6 +372,7 @@ internal sealed partial class VolumeExploration
             terrain.BeginTick(begin);
             Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
             var sequence = ++_sequence;
+            if (capturePixels) depthCapture?.Arm(sequence);
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, sequence, CameraFor(pose)));
             D3D12ResourceSnapshot snapshot = default;
             await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence &&
@@ -363,6 +380,8 @@ internal sealed partial class VolumeExploration
                 snapshot.RetiredPresentSequence == sequence, token).ConfigureAwait(false);
             Drain(terrain);
             if (!capturePixels) return null;
+            var nativeReadback = depthCapture is null ? null :
+                await depthCapture.WriteAsync(renderer, sequence, output, name, token).ConfigureAwait(false);
             var statistics = props.ReadStatistics();
             if (statistics is not { Instances: 2, Draws: 2, PayloadBytes: 0 } || statistics.UploadBytes != statistics.MetadataBytes)
                 throw new InvalidOperationException("The fixed subjects were not stably drawn.");
@@ -394,7 +413,7 @@ internal sealed partial class VolumeExploration
             }).ToArray();
             rows.Add(new { name, sequence, camera = CameraFor(pose), publication = _published, statistics, geometry,
                 host = hostBefore, nativeWidth = size.AppliedWidth, nativeHeight = size.AppliedHeight, captureWidth = pixels.Width, captureHeight = pixels.Height,
-                pixelSha256 = SkyPixels.PropProofDigest(pixels), residency, usage = textures.ReadUsage(), texture = renderer.ReadTextureDiagnostics() });
+                pixelSha256 = SkyPixels.PropProofDigest(pixels), nativeReadback, residency, usage = textures.ReadUsage(), texture = renderer.ReadTextureDiagnostics() });
             // Persist each settled sample so an early failed control keeps its actual inputs/evidence.
             await File.WriteAllTextAsync(Path.Combine(output, "samples.json"), JsonSerializer.Serialize(rows, json), token).ConfigureAwait(false);
             return pixels;
