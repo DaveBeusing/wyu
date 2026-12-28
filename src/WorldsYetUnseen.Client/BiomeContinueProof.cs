@@ -10,20 +10,27 @@ internal static partial class GameHost
 {
     internal static void VerifyBiomeContinue(string fixtureRoot)
     {
-        const ulong seed = 42;
-        var root = Path.Combine(fixtureRoot, "biome-continue", "v2");
+        foreach (var seed in new ulong[] { 42, 20261111 })
+            VerifyBiomeContinue(fixtureRoot, seed);
+    }
+
+    private static void VerifyBiomeContinue(string fixtureRoot, ulong seed)
+    {
+        var root = Path.Combine(fixtureRoot, "biome-continue", seed.ToString(System.Globalization.CultureInfo.InvariantCulture), "v2");
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         VolumeCheckpoint saved;
         PlanetDescriptor planet;
         Guid id;
         ReferenceBiomeBlend[] biomes;
         VolumeRayHit[] hits;
+        EnvironmentWitness[] environment;
         using (var slot = VolumeWorldSlot.Create(root, seed, VolumeWorldSlot.WorldProfile.Reference))
         {
             id = VolumeWorldSlot.List(root).Single();
             planet = slot.Planet!.Descriptor;
             biomes = SampleBiomes(slot.Planet);
             (saved, hits) = RunEditProofWorld(world => VolumeExploration.ProveBiomeCheckpoint(world, slot, cancel.Token));
+            environment = SampleEnvironment(slot.Planet, saved);
         }
 
         using var continued = VolumeWorldSlot.Open(root, id, out var status);
@@ -34,10 +41,14 @@ internal static partial class GameHost
         Check(biomes.SequenceEqual(SampleBiomes(restored)), "Continue changed canonical biome IDs or weights.");
         Check(checkpoint.Operation == saved.Operation && checkpoint.Tick == saved.Tick &&
             checkpoint.TerrainRevision == saved.TerrainRevision && checkpoint.Player == saved.Player &&
-            checkpoint.Overlay.SequenceEqual(saved.Overlay), "Continue changed the committed checkpoint, pose or edit overlay.");
+            checkpoint.Overlay.SequenceEqual(saved.Overlay) && checkpoint.Game.SequenceEqual(saved.Game),
+            "Continue changed the committed checkpoint, pose, edit overlay or game payload.");
+        Check(environment.SequenceEqual(SampleEnvironment(restored, checkpoint)),
+            "Continue changed the saved regional weather, biome or subsequent weather-segment transition.");
         var (_, restoredHits) = RunEditProofWorld(
             world => VolumeExploration.ProveBiomeCheckpoint(world, continued, cancel.Token), checkpoint.Tick);
         Check(hits.SequenceEqual(restoredHits), "Continue changed the local terrain hit or material.");
+        Console.WriteLine($"PASS: biome/weather Save/Continue seed {seed}, environment tick 18059, {environment.Length} regional/time witnesses; pose, overlay, game payload and collision retained. Portable only.");
 
         static ReferenceBiomeBlend[] SampleBiomes(ReferencePlanet planet)
         {
@@ -48,6 +59,24 @@ internal static partial class GameHost
                 recipe.Evaluate(new(0, 0, -radius))];
         }
     }
+
+    private static EnvironmentWitness[] SampleEnvironment(ReferencePlanet planet, VolumeCheckpoint checkpoint)
+    {
+        Check(InventoryCheckpoint.Read(checkpoint, out _, out _, out var tick) == SaveGameValidation.Valid && tick == 18_059,
+            "Biome/weather Continue did not restore the non-default authoritative clock.");
+        var weather = new ReferenceWeather(planet);
+        var radius = planet.Descriptor.RadiusMeters;
+        PlanetVector[] points = [new(0, radius, 0), new(128 - .001, radius, 0), new(128 + .001, radius, 0),
+            new(radius, 0, 0), new(0, 0, radius), new(-radius, 0, 0), new(0, 0, -radius)];
+        var result = new List<EnvironmentWitness>();
+        foreach (var offset in new ulong[] { 0, 1, 60 })
+            foreach (var point in points)
+                result.Add(new(weather.EvaluateCloudBiome(point), weather.Evaluate(point, tick + offset),
+                    weather.EvaluateCloudiness(point, tick + offset)));
+        return result.ToArray();
+    }
+
+    private readonly record struct EnvironmentWitness(ReferenceBiomeBlend Biome, ReferenceAtmosphere Atmosphere, double Cloudiness);
 }
 
 internal sealed partial class VolumeExploration
@@ -76,6 +105,7 @@ internal sealed partial class VolumeExploration
 
         if (slot.Checkpoint is { } existing)
         {
+            Check(exploration._environmentTick == 18_059, "Exploration did not resume the saved weather clock.");
             Check(world.Publication.Committed.Read().Root is VolumeWorldRoot { Player: { } actor } && actor == existing.Player,
                 "Continued Core world did not publish the saved player pose.");
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
@@ -91,6 +121,8 @@ internal sealed partial class VolumeExploration
             ?? throw new InvalidOperationException("Biome checkpoint player publication refused.");
         Check(exploration.Finish(commit, prepared).Status == BarrierStatus.Committed, "Biome checkpoint player did not commit.");
         var hits = Probe();
+        // A non-default phase immediately before a regional weather-segment transition.
+        exploration._environmentTick = 18_059;
         var result = await exploration.SaveAsync(terrain, token).ConfigureAwait(false);
         if (result.Status != VolumeSlotStatus.Committed || result.Checkpoint is not { Player: not null } saved)
             throw new InvalidOperationException($"Biome Save did not commit a checkpoint ({result.Status}).");
