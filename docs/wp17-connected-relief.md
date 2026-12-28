@@ -19,3 +19,26 @@ Visual comparison of fixed ground/orbit transects and the reference-class perfor
 The [reference measurement policy](reference-measurement-policy.md) governs
 current merge, preview and production decisions. The published-route and
 save-compatibility checks still apply to the relevant candidate.
+
+
+## Remaining R7 route controls
+
+`Test-ConnectedRelief.ps1 -Seed 42` runs the existing mining/underground
+Continue and orbit-return route, saves generation 2 after the committed return to the avatar surface position,
+then starts
+a third process to Continue that landed checkpoint. The saved and restored
+witnesses must match seed/recipe, revision, ore, overlay/game digests, position,
+125 published density samples and three material-bearing collision contacts.
+Committed members are held under read leases denying write/delete during the
+final Continue, and their before/after hashes must match. This covers the avatar
+checkpoint; V3 still has no separate persisted craft-touchdown receipt.
+The existing script also accepts the frozen seeds `20261111` and
+`18446744073709551615`; each invocation owns a fresh isolated fixture.
+The fixed entrance/exit route is deliberately retained: a failing seed remains
+a failing route and does not change terrain, walking or collision limits.
+
+These are executable acceptance controls, not evidence that every seed or an
+installed candidate passed. Use a coordinated exclusive native window and the
+existing owned-child custody/deadlines. Keep exact source, package and installer
+identities with raw results. Full WP12 portal/sealed-chamber, visual transects
+and the original V2/V3 CPU/GPU/memory performance gates remain separate.
