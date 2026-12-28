@@ -40,6 +40,26 @@ one feature size, and the noise above the starting face is held in place while c
 would race sideways during each change. Far from the starting face a cirrus change can still move the pattern.
 Night light, quality options and the saved clock are unchanged.
 
+### Real cloud types in layers (prepared, not drawn yet)
+
+`ReferenceCloudLayers` (`wyu.cloud-layers.v1`) turns the same regional weather into up to three simultaneous layers. Their
+values come from nature. The renderer does not read them yet: that needs an engine package with the cloud layers from
+DaveBeusing/Groundwork#450 and with clouds in the flight view. Until then the recipe above stays in use.
+
+| Genus | Real height | Height in the game | Optical depth | Weather |
+| --- | --- | --- | ---: | --- |
+| Cumulus | 0.8 to 2 km | 91 to 110 m | 15 | fair, separate heaps |
+| Stratocumulus | between cumulus and nimbostratus | 87 to 119 m | about 20 | changeable, rolls with gaps |
+| Nimbostratus | 0.5 to 4 km | 82 to 125 m | 30 | rain, closed deck |
+| Cumulonimbus | 0.8 to 11.5 km | 91 to 148 m | 100 | highest cloudiness, towers with an anvil |
+| Altocumulus, altostratus | 3.5 to 5.5 km | 122 to 132 m | 3 to 9 | small heaps, then a veil before rain |
+| Cirrus, cirrostratus | 8 to 9.5 km | 140 to 144 m | 0.4 to 1.2 | fibres in fair weather, veil before rain |
+
+The levels follow the [WMO cloud atlas](https://cloudatlas.wmo.int/en/some-useful-concepts-levels.html) for temperate
+latitudes. The planet is small and the orbit lies at 160 m, so heights shrink on a logarithmic scale and optical depths
+stay real. All clouds therefore lie between the highest mountain and the orbit, and a flight to orbit crosses every layer.
+Exact heights, optical depths and the change points between the genera are game choices within the real ranges.
+
 The existing renderer admits clouds only on actual clear-depth pixels in certified sky tiles, with the eye and all admitted opaque geometry below the requested layer. Terrain, objects and uncertified pixels retain their original color/depth. Streaming, edits, nearby actors, unsupported camera domains and resource failures can select the complete legacy frame. The observed status reports certification or fallback; requesting clouds does not certify their rendering. The fixed fine-brick window can certify only part of the view.
 
 Below-layer sky clouds share one bounded atmosphere/cloud/Aurora integration and tone map. Foreground terrain-relative fog, clouds around an inside-layer or above-layer camera, general surface-to-orbit continuity, terrain cloud shadows and multiple scattering remain outside this preview. Existing distance fog retains its original path. This opt-in does not establish art quality, installed lifecycle, combined performance budgets or default activation.
