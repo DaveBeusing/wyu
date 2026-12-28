@@ -6,9 +6,19 @@ namespace WorldsYetUnseen.Client;
 internal static class Program
 {
     internal static bool R1WalkingProofRequested { get; private set; }
+    internal static string? R1EditWalkingFixture { get; private set; }
 
     private static async Task<int> Main(string[] args)
     {
+        if (args.Contains("--r1-walking-edit-proof", StringComparer.Ordinal))
+        {
+            if (args is not ["--r1-walking-edit-proof", _]) return 2;
+            if (!Path.IsPathFullyQualified(args[1])) return 2;
+            var fixture = Path.TrimEndingDirectorySeparator(Path.GetFullPath(args[1]));
+            R1EditWalkingFixture = fixture;
+            try { return await Main(["--r1-walking-proof", fixture]).ConfigureAwait(false); }
+            finally { R1EditWalkingFixture = null; }
+        }
         if (args.Contains("--r1-walking-contact-cpu-proof", StringComparer.Ordinal))
         {
             if (args is not ["--r1-walking-contact-cpu-proof", _]) return 2;
