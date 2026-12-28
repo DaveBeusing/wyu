@@ -60,7 +60,9 @@ internal static class Program
             (nameof(GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct), GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct),
             (nameof(GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion), GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion),
         ];
-        (string Name, Action Run)[] tests = args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
+        (string Name, Action Run)[] tests = args.Contains("--cave-fallback-first-witness", StringComparer.Ordinal)
+            ? [(nameof(ConnectedPlanetTests.CaveFallbackFirstWitness), ConnectedPlanetTests.CaveFallbackFirstWitness)] :
+            args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
             args.Contains("--connected-only", StringComparer.Ordinal) ? connected :
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
