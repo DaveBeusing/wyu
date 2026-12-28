@@ -17,7 +17,7 @@ internal static partial class GameHost
         string? saveRoot = null, string? saveSmoke = null, bool flightSmoke = false, string? caveSmoke = null, bool freeTestWorld = false,
         bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
         TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool looseBodies = false, bool treeMaterialPreview = false,
-        VolumeAuroraOptions? volumeAurora = null, WalkingPreviewOptions? walkingPreview = null)
+        VolumeAuroraOptions? volumeAurora = null, WalkingPreviewOptions? walkingPreview = null, SceneView? sceneView = null)
     {
         walkingPreview?.RequireHostMode(volumeAurora, settingsDirectory, saveRoot, freeTestWorld,
             smokeSeed.HasValue || useWarp || saveSmoke is not null || flightSmoke || caveSmoke is not null ||
@@ -141,6 +141,9 @@ internal static partial class GameHost
                 if (slot is null || opened.Status != VolumeSlotStatus.Loaded)
                     throw new InvalidDataException($"The requested Aurora world could not continue ({opened.Status}). Its files were kept.");
             }
+            else if (!scripted && sceneView is not null)
+                slot = await Task.Run(() => VolumeWorldSlot.Create(SceneView.SaveRoot, sceneView.Seed,
+                    VolumeWorldSlot.WorldProfile.Reference), token).ConfigureAwait(false);
             else if (!scripted)
                 slot = await ChooseVolumeSlotAsync(window, overlay!, interactiveRoot,
                     token, freeTestWorld, modularCraft, referenceAurora: volumeAurora is not null).ConfigureAwait(false);
@@ -244,6 +247,7 @@ internal static partial class GameHost
             exploration.AudioSettingsStore = settingsDirectory is null ? null : new AlphaSettingsStore(settingsDirectory);
             exploration.StartAudioPreview(settings);
             exploration.ApplyAuroraStartupPresentation();
+            if (sceneView is not null) exploration.ApplySceneView(sceneView);
             var propsSmoke = scripted && (orbitDemo || Environment.GetEnvironmentVariable("WYU_WP16_SMOKE") == "1");
             if (planet is not null && (propsSmoke || !scripted && Environment.GetEnvironmentVariable("WYU_WP16") != "off"))
                 exploration.Props = renderHost.Props = new ReferenceProps(planet,

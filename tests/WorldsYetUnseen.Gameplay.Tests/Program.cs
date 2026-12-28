@@ -58,6 +58,7 @@ internal static class Program
             (nameof(AuroraScheduleTests.NightVisibilityDoesNotScheduleEvents), AuroraScheduleTests.NightVisibilityDoesNotScheduleEvents),
             (nameof(AuroraScheduleTests.AmbientAndWarningsHaveDistinctActivity), AuroraScheduleTests.AmbientAndWarningsHaveDistinctActivity),
             (nameof(AuroraScheduleTests.PreviewPauseAndLargeTime), AuroraScheduleTests.PreviewPauseAndLargeTime),
+            (nameof(AuroraScheduleTests.TimeSkipsAndTravelKeepTheEventPhase), AuroraScheduleTests.TimeSkipsAndTravelKeepTheEventPhase),
             (nameof(AuroraScheduleTests.InvalidInputsAreRejected), AuroraScheduleTests.InvalidInputsAreRejected),
         ];
         (string Name, Action Run)[] audio =

@@ -105,6 +105,17 @@ internal static class Program
         }
         if (args is ["--spatial-audio-preview", var audioRoot])
             return await RunSpatialAudioPreviewAsync(audioRoot).ConfigureAwait(false);
+        SceneView? sceneView = null;
+        if (args is ["--scene-view", ..])
+        {
+            sceneView = args.Length == 2 ? SceneView.Find(args[1]) : null;
+            if (sceneView is null)
+            {
+                Console.Error.WriteLine(SceneView.Usage);
+                return 2;
+            }
+            args = sceneView.Arguments;
+        }
         if (args is ["--volume-aurora-contract-proof"])
             return VolumeAuroraProof.Run();
         if (args is ["--volume-aurora", ..])
@@ -116,7 +127,7 @@ internal static class Program
                 Console.WriteLine(options.PreviewActivity.HasValue
                     ? "Playable Aurora: explicit visual activity preview; saved clock and hazard schedule remain unchanged."
                     : "Playable Aurora: saved-world schedule; visibility follows the actual local sun and certified sky coverage.");
-                return await RunExplorationAsync(["--new-world"], null, volumeAurora: options).ConfigureAwait(false);
+                return await RunExplorationAsync(["--new-world"], null, volumeAurora: options, sceneView: sceneView).ConfigureAwait(false);
             }
             catch (Exception failure)
             {
@@ -455,7 +466,7 @@ internal static class Program
     }
 
     private static async Task<int> RunExplorationAsync(string[] args, string? previewData, bool treeMaterialPreview = false,
-        VolumeAuroraOptions? volumeAurora = null)
+        VolumeAuroraOptions? volumeAurora = null, SceneView? sceneView = null)
     {
         var saveSmoke = args[0] == "--volume-save-smoke";
         var flightSmoke = args[0] == "--volume-flight-smoke";
@@ -543,7 +554,7 @@ internal static class Program
                 saveSmoke: saveSmoke || flightSmoke ? args[1] : null, flightSmoke: flightSmoke, freeTestWorld: freeTestWorld || treeMaterialPreview || volumeAurora?.FreeTestWorld == true,
                 constructionContinue: constructionContinue, constructionMotion: constructionMotion, constructionMeasure: constructionMeasure,
                 terrainEditProof: terrainEditProof, twilightPreview: previewData is not null, treeMaterialPreview: treeMaterialPreview,
-                volumeAurora: volumeAurora)
+                volumeAurora: volumeAurora, sceneView: sceneView)
                 .ConfigureAwait(false);
             diagnostics?.Write("exit");
             return 0;

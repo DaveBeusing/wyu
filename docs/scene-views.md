@@ -1,0 +1,45 @@
+# Repeatable scene views
+
+Refs #67, #79, #80, #81 and #82. Each view starts the game with a fixed seed, start place, clock, camera and set of options:
+
+```powershell
+WorldsYetUnseen.Client.exe --scene-view valley-dawn
+```
+
+Without a valid name the program lists all views and exits.
+
+| View | Shows | Seed | Tick | Yaw / pitch (rad) |
+| --- | --- | ---: | ---: | --- |
+| `banner` | open lowland towards the low evening sun, trees, clouds and fog | 478 | 17,000 | -1.57 / 0.02 |
+| `detail` | plants and ground at close range | 478 | 12,000 | -1.57 / -0.50 |
+| `relief` | strongest nearby relief behind lower ground, morning light | 43 | 3,000 | -2.75 / -0.05 |
+| `valley-dawn` | moist lowland at sunrise, dense mist | 33 | 36,000 | 1.57 / 0.05 |
+| `valley-noon` | same place and camera at noon | 33 | 9,000 | 1.57 / 0.05 |
+| `dry-dawn` | dry steppe at sunrise, little mist | 30 | 36,000 | 1.57 / 0.05 |
+| `clouds-fair` | separate cumulus clouds | 486 | 48,000 | 0 / 0.45 |
+| `clouds-overcast` | closed stratus deck | 351 | 9,000 | 0 / 0.45 |
+| `clouds-storm` | cumulonimbus with a dark base | 704 | 9,000 | 0 / 0.45 |
+| `sky-noon` | sky at noon, no clouds or aurora | 42 | 9,000 | 2.92 / 0.60 |
+| `sky-dusk` | same camera, sun 8 degrees below the horizon | 42 | 18,800 | 2.92 / 0.60 |
+| `sky-night` | same camera at midnight | 42 | 27,000 | 2.92 / 0.60 |
+| `aurora-warning` | first warning night, clear sky | 162 | 1,035,000 | 0 / 0.80 |
+| `aurora-warning-overcast` | first warning night, closed cloud deck | 180 | 1,035,000 | 0 / 0.80 |
+
+`banner`, `detail` and `relief` are the three viewpoints for #67. The exact options of each view are in
+`src/WorldsYetUnseen.Client/SceneView.cs`.
+
+- The clock runs on from the given tick. Take a picture soon after the start; the light changes visibly within half a minute.
+- Every start creates a new free test world under `%LOCALAPPDATA%\WorldsYetUnseen\SceneViews`. Other saves are never opened. The folder can be deleted at any time.
+- The usual controls work, including F2 and F3. For a comparison, change one setting, for example `WYU_SCENE_COLOR` or `WYU_NIGHT_SKY_CATALOGUE`, and start the same view again.
+- Clouds, aurora and fog still need the renderer's admission. The status line on screen says whether they are drawn.
+
+`--volume-aurora-contract-proof` checks without a GPU that each view has the promised weather, light and aurora phase at
+the first start candidate. The game confirms the start place against its collision and may choose the next candidate.
+
+## Limits
+
+No view shows several mountain ridges behind each other. The ground view draws terrain in a box of 128 m around the player
+and ends at 150 m. In a CPU scan of 1,500 seeds, the best start place showed on average one ridge line inside that range. The ridge layers
+that #67 and #82 ask for need distant terrain in the ground view first.
+
+Cirrus leads only over dry highland. No start place among those seeds lies in highland, so there is no cirrus view.

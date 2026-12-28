@@ -16,6 +16,7 @@ internal static class VolumeAuroraProof
             VolumeCloudProof.Run();
             VolumeCloudInteriorProof.Run();
             VolumeGroundFogProof.Run();
+            SceneViewProof.Run();
             VolumeTreeMaterialProof.VerifyOptions();
             LocalEditReusePreviewProof.VerifyOptions();
             GameHost.VerifyLocalEditReusePreview();

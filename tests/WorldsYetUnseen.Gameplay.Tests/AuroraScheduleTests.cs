@@ -12,6 +12,7 @@ internal static class AuroraScheduleTests
         AmbientAndWarningsHaveDistinctActivity();
         PreviewPauseAndLargeTime();
         InvalidInputsAreRejected();
+        TimeSkipsAndTravelKeepTheEventPhase();
     }
 
     internal static void CadenceAndStrength()
@@ -152,6 +153,33 @@ internal static class AuroraScheduleTests
         Require(AuroraSchedule.CreatePreview(42, 4096, .75f).SimulationTimeSeconds == 0 &&
             AuroraSchedule.CreatePreview(42, 0, .75f).Seed != AuroraSchedule.CreatePreview(43, 0, .75f).Seed,
             "Preview wrap or stable seed mapping failed.");
+    }
+
+    internal static void TimeSkipsAndTravelKeepTheEventPhase()
+    {
+        // Sleep through to the next midnight, or play every second of it, at three places on the planet.
+        System.Numerics.Vector3[] places = [new(0, 1, 0), new(0, -1, 0), System.Numerics.Vector3.Normalize(new(.6f, .5f, -.4f))];
+        foreach (var start in new ulong[] { 27, 29, 59, 89 })
+        {
+            var tick = start * AuroraSchedule.TicksPerDay + 27_000;
+            var target = tick + AuroraSchedule.TicksPerDay;
+            var played = At(tick, places[0]);
+            for (var now = tick; now <= target; now += AuroraSchedule.TicksPerSecond)
+            {
+                var current = At(now, places[(int)(now / 600 % 3)]);
+                Require(current.ElapsedDay is var day && (day == start || day == start + 1) &&
+                    current.Phase == At(now, places[0]).Phase && current.Strength == At(now, places[1]).Strength &&
+                    current.SimulationTimeSeconds == At(now, places[2]).SimulationTimeSeconds, "Travel changed the event.");
+                played = At(now, places[0]);
+            }
+            Require(played == At(target, places[0]), "A time skip reached another event than playing through the night.");
+        }
+        // Skipping over the storm night does not postpone it.
+        Require(AtDay(33).Phase == AuroraVisualPhase.Ambient && AtDay(58).Phase == AuroraVisualPhase.FirstWarningNight,
+            "A skipped storm moved the calendar.");
+
+        static AuroraVisualState At(ulong tick, System.Numerics.Vector3 up) =>
+            AuroraSchedule.Evaluate(42, tick, 0, System.Numerics.Vector3.Dot(up, ReferenceWeather.SunDirection(tick)));
     }
 
     internal static void InvalidInputsAreRejected()
