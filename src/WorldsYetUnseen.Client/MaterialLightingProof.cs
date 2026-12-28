@@ -413,7 +413,9 @@ internal sealed partial class VolumeExploration
             }).ToArray();
             rows.Add(new { name, sequence, camera = CameraFor(pose), publication = _published, statistics, geometry,
                 host = hostBefore, nativeWidth = size.AppliedWidth, nativeHeight = size.AppliedHeight, captureWidth = pixels.Width, captureHeight = pixels.Height,
-                pixelSha256 = SkyPixels.PropProofDigest(pixels), nativeReadback, residency, usage = textures.ReadUsage(), texture = renderer.ReadTextureDiagnostics() });
+                pixelSha256 = SkyPixels.PropProofDigest(pixels), nativeReadback,
+                readbackBacking = snapshot.GetBalance(D3D12ResourceOwner.Readback),
+                residency, usage = textures.ReadUsage(), texture = renderer.ReadTextureDiagnostics() });
             // Persist each settled sample so an early failed control keeps its actual inputs/evidence.
             await File.WriteAllTextAsync(Path.Combine(output, "samples.json"), JsonSerializer.Serialize(rows, json), token).ConfigureAwait(false);
             return pixels;
