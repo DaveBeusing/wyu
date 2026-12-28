@@ -22,6 +22,8 @@ internal static class NativeOrbitOracleProbe
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain);
         VerifyRestrictedRenderer(NativeOrbitFalseRejectionOracle.CapturedAudioRecoveryOrdinaryRenderer,
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain);
+        VerifyRestrictedRenderer(NativeOrbitFalseRejectionOracle.ReviewedMeshObservationOrdinaryRenderer,
+            NativeOrbitVertexTransformProfile.ReviewedFrameTerrain);
     }
 
     private static void VerifyRestrictedRenderer(string reviewedRenderer, NativeOrbitVertexTransformProfile expectedProfile)

@@ -203,3 +203,13 @@ measurement-observer IDs are separate domains; neither identifies a native GPU o
 never merges owners or computes deltas. Unavailable reads have null values; overflow/custody/unknown
 ledger flags make the record unusable. Producer integration requires the exact verified package handoff;
 source preparation alone does not establish execution or qualification.
+
+Sky emits `warmup-presented-boundary` before its first measured frame and the existing
+`retired-resource-export` after the final retirement. The start requires a coherent snapshot
+whose FrameSequence and PresentedSequence match the final warmup submission; this CPU-side
+boundary does not claim GPU completion or physical display. It uses the same optional observer
+domain/ID as the end row. No full resource snapshot is retained across the bounded pre-window wait.
+Counts and original timing/quality gates are unchanged. A missing observer emits no row; it does
+not establish a known zero. Only matching usable PID/domain/owner/phase records can describe an
+interval; the decoder still makes no delta or qualification decision. Buffer Width/Create/Map
+observations remain distinct from bytes written/copied and driver-backed phase-overlap peaks.
