@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Gameplay;
 
 public enum CloudFormation { Cumulus, Stratus, Cirrus, Cumulonimbus }
 public readonly record struct CloudLayerRecipe(CloudFormation Formation, float Weight, float Coverage,
-    float BaseAltitudeMeters, float ThicknessMeters, float FeatureSizeMeters);
+    float BaseAltitudeMeters, float ThicknessMeters, float FeatureSizeMeters, float ExtinctionPerMeter);
 public readonly record struct CloudWeatherRecipe(uint Seed, ulong Tick, double TickFraction,
     double AnimationSeconds, Vector3 WindMetersPerSecond, CloudLayerRecipe Cumulus,
     CloudLayerRecipe Stratus, CloudLayerRecipe Cirrus, CloudLayerRecipe Cumulonimbus)
@@ -19,7 +19,7 @@ public readonly record struct CloudWeatherRecipe(uint Seed, ulong Tick, double T
 /// No renderer admission, terrain access, persistence or weather simulation is introduced.</summary>
 public static class ReferenceCloudWeather
 {
-    public const string RecipeId = "wyu.cloud-weather.v2";
+    public const string RecipeId = "wyu.cloud-weather.v3";
     public const ulong AdvectionPeriodTicks = 4096 * 60;
     // Tick/fraction remain exact; the seconds convenience value loses sub-tick precision at very large clocks.
 
@@ -48,27 +48,37 @@ public static class ReferenceCloudWeather
         if (planetRadiusMeters is not (>= 1 and <= 1e9f) || !double.IsFinite(fraction) || fraction is < 0 or >= 1 ||
             cloudiness is not (>= 0 and <= 1) || biome.Dominant is < ReferenceBiome.Meadow or > ReferenceBiome.Highland ||
             biome.Meadow + biome.Steppe + biome.Highland != 255) return false;
-        // Smooth formation weights retain all four identities through weather/biome transitions.
-        float storm = Smooth((cloudiness - .65f) / .35f);
-        float stratus = cloudiness * (.25f + .5f * biome.Meadow / 255f) * (1 - storm);
-        float cirrus = (1 - cloudiness) * (.2f + .5f * biome.Highland / 255f);
-        float cumulus = (1 - storm) * (1 - stratus) * (1 - cirrus);
-        float total = storm + stratus + cirrus + cumulus;
+        // One formation leads in each kind of weather, and neighbours blend smoothly: cirrus over dry highland,
+        // cumulus in fair weather, a stratus deck over moist meadow, cumulonimbus at the highest cloudiness.
+        // Each formation takes its share of what the ones before it left, so the weights add up to one.
+        float storm = Smooth((cloudiness - .6f) / .3f);
+        float stratus = Smooth((cloudiness - .35f) / .3f) * (.3f + .7f * biome.Meadow / 255f);
+        float cirrus = (1 - Smooth((cloudiness - .1f) / .5f)) * (.25f + .75f * biome.Highland / 255f);
+        float remaining = 1 - storm;
+        stratus *= remaining;
+        remaining -= stratus;
+        cirrus *= remaining;
+        float cumulus = remaining - cirrus;
+        float coverage = .85f * Smooth(cloudiness);
         var seed = unchecked((uint)(planetSeed ^ (planetSeed >> 32) ^ 0x9e3779b9));
         float angle = (seed & 65535) * (MathF.Tau / 65536);
         float speed = Math.Clamp(planetRadiusMeters * .002f, .01f, 64);
         _ = TryAdvectionOffsetCells(planetSeed, tick, fraction, out var offset);
         recipe = new(seed, tick, fraction, tick / 60d + fraction / 60,
             new(MathF.Cos(angle) * speed, 0, MathF.Sin(angle) * speed),
-            Layer(CloudFormation.Cumulus, cumulus, .02f, .01f, .016f),
-            Layer(CloudFormation.Stratus, stratus, .028f, .006f, .03f),
-            Layer(CloudFormation.Cirrus, cirrus, .04f, .006f, .024f),
-            Layer(CloudFormation.Cumulonimbus, storm, .02f, .05f, .02f)) { AdvectionOffsetCells = offset };
+            Layer(CloudFormation.Cumulus, cumulus, coverage, .02f, .012f, .03f),
+            Layer(CloudFormation.Stratus, stratus, coverage, .028f, .006f, .012f),
+            // Thin cirrus already shows in dry weather, where the other formations have almost no coverage.
+            Layer(CloudFormation.Cirrus, cirrus, .6f * Smooth(cloudiness / .3f), .04f, .006f, .006f),
+            Layer(CloudFormation.Cumulonimbus, storm, coverage, .02f, .05f, .03f)) { AdvectionOffsetCells = offset };
         return true;
 
-        CloudLayerRecipe Layer(CloudFormation formation, float weight, float baseHeight, float thickness, float feature) =>
-            new(formation, weight / total, .85f * Smooth(cloudiness), baseHeight * planetRadiusMeters,
-                thickness * planetRadiusMeters, MathF.Max(.01f, feature * planetRadiusMeters));
+        // All formations share one feature size. A size that follows the weights would rescale the noise chart
+        // around the planet centre and make every cloud race through it during a transition.
+        CloudLayerRecipe Layer(CloudFormation formation, float weight, float layerCoverage, float baseHeight,
+            float thickness, float extinction) =>
+            new(formation, weight, layerCoverage, baseHeight * planetRadiusMeters, thickness * planetRadiusMeters,
+                MathF.Max(.01f, .018f * planetRadiusMeters), extinction);
     }
     /// <summary>Reduce the exact tick before conversion; at most four signed whole64-cell cycles
     /// per4096 seconds join continuously on the periodic noise chart. Zero and64 are equivalent.</summary>

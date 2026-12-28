@@ -4,6 +4,37 @@ using Groundwork.Voxels;
 namespace WorldsYetUnseen.Gameplay.Tests;
 internal static class ReferenceCloudWeatherTests
 {
+    internal static void EachFormationLeadsInItsWeather()
+    {
+        var meadow = new ReferenceBiomeBlend(ReferenceBiome.Meadow, 255, 0, 0);
+        var steppe = new ReferenceBiomeBlend(ReferenceBiome.Steppe, 0, 255, 0);
+        var highland = new ReferenceBiomeBlend(ReferenceBiome.Highland, 0, 0, 255);
+        // Typical cloudiness of each biome; the storm is the upper end over meadow.
+        Require(Recipe(.35f, steppe).Cumulus.Weight > .75f);
+        Require(Recipe(.62f, meadow).Stratus.Weight > .75f);
+        Require(Recipe(.25f, highland).Cirrus.Weight > .75f);
+        Require(Recipe(.85f, meadow).Cumulonimbus.Weight > .75f);
+        foreach (var biome in new[] { meadow, steppe, highland })
+            for (var step = 0; step <= 100; step++)
+            {
+                var recipe = Recipe(step / 100f, biome);
+                CloudLayerRecipe[] layers = [recipe.Cumulus, recipe.Stratus, recipe.Cirrus, recipe.Cumulonimbus];
+                Require(layers.All(layer => layer.Weight is >= 0 and <= 1 && layer.Coverage is >= 0 and <= .85f &&
+                    layer.ExtinctionPerMeter is > 0 and <= .05f));
+                Require(MathF.Abs(layers.Sum(layer => layer.Weight) - 1) < 1e-6f);
+                Require(layers.All(layer => layer.FeatureSizeMeters == layers[0].FeatureSizeMeters));
+            }
+        // Thin cirrus lets the sky through; cumulus and cumulonimbus are dense.
+        var any = Recipe(.5f, meadow);
+        Require(any.Cirrus.ExtinctionPerMeter < any.Stratus.ExtinctionPerMeter && any.Stratus.ExtinctionPerMeter < any.Cumulus.ExtinctionPerMeter);
+
+        static CloudWeatherRecipe Recipe(float cloudiness, ReferenceBiomeBlend biome)
+        {
+            Require(ReferenceCloudWeather.TryEvaluate(42, 4096, 12345, .5, cloudiness, biome, out var recipe));
+            return recipe;
+        }
+    }
+
     internal static void RecipesAndClock()
     {
         var biome = new ReferenceBiomeBlend(ReferenceBiome.Meadow, 255, 0, 0);

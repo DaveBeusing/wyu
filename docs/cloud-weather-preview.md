@@ -22,7 +22,23 @@ The explicit tree-cutout route also supplies the existing canonical day/night su
 
 The existing world selector, save namespaces, ordinary controls and explicit `--preview-certified-walking` policy still apply. `--free-test-world` selects the existing separate test-world namespace. The cloud option is startup-only and is not saved. Omitting it preserves the Aurora-only preview. See [the world preview guide](volume-aurora-preview.md) for movement, flight, Save/Continue and presentation-time controls.
 
-The recipe uses the saved world seed and exact tick/fraction, existing regional cloudiness and biome blend. Cumulus, stratus, cirrus and cumulonimbus weights morph one bounded procedural field; this is a visual recipe rather than a climate simulation. Layer bases are authored at2%,2.8%,4% and2% of planet radius, with formation-dependent thickness and feature size. Coverage approaches exact zero smoothly for clear weather. An exact integer-tick phase reduction supplies bounded periodic advection independently of the weather weights and large floating-point clocks. Presentation lighting uses the same canonical sun direction as the existing sky; changing a lighting preview does not replace saved weather time.
+The recipe uses the saved world seed and exact tick/fraction, existing regional cloudiness and biome blend. Cumulus, stratus, cirrus and cumulonimbus weights morph one bounded procedural field; this is a visual recipe rather than a climate simulation. Layer bases are authored at2%,2.8%,4% and2% of planet radius, with formation-dependent thickness, coverage and extinction. Coverage approaches exact zero smoothly for clear weather. An exact integer-tick phase reduction supplies bounded periodic advection independently of the weather weights and large floating-point clocks. Presentation lighting uses the same canonical sun direction as the existing sky; changing a lighting preview does not replace saved weather time.
+
+### Which clouds appear
+
+Since recipe `wyu.cloud-weather.v3` one formation leads in each kind of weather. Neighbouring weather blends smoothly.
+
+| Weather | Leading formation | Look |
+| --- | --- | --- |
+| Dry highland | cirrus | thin, streaked, high |
+| Fair weather | cumulus | separate, dense heaps |
+| Moist meadow | stratus | closed deck |
+| Highest cloudiness | cumulonimbus | 205 m tall, dark base |
+
+All four are still one layer with blended height and thickness, because the engine draws a single layer. They share
+one feature size, and the noise above the starting face is held in place while cirrus comes or goes. Otherwise clouds
+would race sideways during each change. Far from the starting face a cirrus change can still move the pattern.
+Night light, quality options and the saved clock are unchanged.
 
 The existing renderer admits clouds only on actual clear-depth pixels in certified sky tiles, with the eye and all admitted opaque geometry below the requested layer. Terrain, objects and uncertified pixels retain their original color/depth. Streaming, edits, nearby actors, unsupported camera domains and resource failures can select the complete legacy frame. The observed status reports certification or fallback; requesting clouds does not certify their rendering. The fixed fine-brick window can certify only part of the view.
 

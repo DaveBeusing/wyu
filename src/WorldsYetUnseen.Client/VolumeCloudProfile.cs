@@ -44,6 +44,16 @@ internal static class VolumeCloudProfile
     // the clouds reach about a hundredth of the white level, so stars and aurora stay brighter.
     private static readonly Vector3 NightAmbient = new(1.1f, 1.5f, 2);
 
+    // The engine squeezes the chart along Y by the cirrus weight, measured from the planet centre. Without a
+    // correction, clouds over the starting face would cross dozens of noise cells while cirrus comes or goes.
+    // Holding that face still keeps them in place there; elsewhere the pattern stays fixed to the planet too.
+    private static Vector3 HoldNorthChart(Vector3 offset, CloudProfile cloud, float planetRadiusMeters)
+    {
+        double cells = (double)(planetRadiusMeters + cloud.BaseAltitudeMeters) / cloud.FeatureSizeMeters * cloud.FormationWeights!.Value.Z;
+        double y = offset.Y + cells;
+        return offset with { Y = (float)(y - CloudField.PeriodCells * Math.Floor(y / CloudField.PeriodCells)) };
+    }
+
     internal static bool TryApply(RenderSky sky, ulong seed, ulong actualTick, double actualFraction,
         float cloudiness, ReferenceBiomeBlend biome, CloudLightDensityQuality quality, out RenderSky result)
     {
@@ -61,8 +71,9 @@ internal static class VolumeCloudProfile
             Blend(a.ThicknessMeters, b.ThicknessMeters, c.ThicknessMeters, d.ThicknessMeters),
             Blend(a.FeatureSizeMeters, b.FeatureSizeMeters, c.FeatureSizeMeters, d.FeatureSizeMeters),
             weather.WindMetersPerSecond, Blend(a.Coverage, b.Coverage, c.Coverage, d.Coverage),
-            new(.006f), Vector3.Zero)
-        { FormationWeights = weights, AdvectionOffsetCells = weather.AdvectionOffsetCells };
+            new(Blend(a.ExtinctionPerMeter, b.ExtinctionPerMeter, c.ExtinctionPerMeter, d.ExtinctionPerMeter)), Vector3.Zero)
+        { FormationWeights = weights };
+        cloud = cloud with { AdvectionOffsetCells = HoldNorthChart(weather.AdvectionOffsetCells, cloud, sky.PlanetRadiusMeters) };
         var elevation = Vector3.Dot(Vector3.Normalize(sky.EyeMeters), Vector3.Normalize(sky.SunDirection));
         var daylight = Math.Clamp((elevation + .12f) / .3f, 0, 1);
         daylight *= daylight * (3 - 2 * daylight);
