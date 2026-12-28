@@ -93,6 +93,11 @@ internal sealed partial class VolumeExploration
 
         }
         var state = await OpenTerrainAsync(terrain, renderer, token).ConfigureAwait(false);
+        if (phase == "landed")
+        {
+            WriteConnectedLandingWitness(terrain, state, "continued");
+            return;
+        }
         if (phase == "init")
         {
             state = await CommitInitialSmokePoseAsync(terrain, state, token).ConfigureAwait(false);
@@ -211,6 +216,8 @@ internal sealed partial class VolumeExploration
                 var landing = await FlyAsync(terrain, renderHost, state, null, scripted: true, token).ConfigureAwait(false);
                 if (landing.Quit || CaveOre <= 0 || _published.TerrainRevision != checkpoint.TerrainRevision)
                     throw new InvalidOperationException("V3 flight did not retain the edited cave and inventory.");
+                RequireSmokeSave(await SaveAsync(terrain, token).ConfigureAwait(false), 2);
+                WriteConnectedLandingWitness(terrain, landing.Player, "saved");
                 Console.WriteLine("PASS: WP17 V3 orbit and return retained cave edits and ore.");
 
             }

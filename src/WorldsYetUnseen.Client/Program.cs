@@ -252,7 +252,7 @@ internal static class Program
         if (args is ["--construction-collision-proof"])
             return ConstructionCollisionVerification.Run();
 
-        if (args is ["--cave-smoke", "init" or "resume" or "v3-init" or "v3-resume", _])
+        if (args is ["--cave-smoke", "init" or "resume" or "v3-init" or "v3-resume" or "v3-landed", _])
             return await RunCaveSmokeAsync(args[1], args[2]).ConfigureAwait(false);
 
         if (args is ["--new-world"] or ["--free-test-world", _] or ["--construction-continue-proof", _] or
