@@ -486,14 +486,25 @@ internal sealed partial class SkyMeasurements
     internal static void Write(object value) => Console.WriteLine("PACKAGE G MEASURE " + JsonSerializer.Serialize(value));
 
     internal static void WriteMeshUploadObservation(D3D12Renderer renderer,in D3D12ResourceSnapshot resources,
-        string phase,long captureQpc)
+        string phase,long captureQpc,string boundary="retired-resource-export")
     {
         // BeginPhase/WaitForPresented require this CWT observer already. Never manufacture a GPU owner
         // or throw a new ordinary-flow exception if the optional observer is absent; absence is not zero.
         if(!Enabled||!Owners.TryGetValue(renderer,out var observer)||observer._owner<=0)return;
-        var mesh=MeshUploadObservationCapture.FromSnapshot(in resources,true,phase+"/retired-resource-export",
+        var mesh=MeshUploadObservationCapture.FromSnapshot(in resources,true,phase+"/"+boundary,
             "sky-measurement-observer",(ulong)observer._owner,captureQpc);
         Console.WriteLine(System.Text.Encoding.UTF8.GetString(MeshUploadObservationContract.WriteSky(mesh)));
+    }
+
+    // True means no further boundary work is needed. A disabled/missing optional observer emits no row,
+    // never a fabricated zero. Keep the full snapshot inside this synchronous helper, not across an await.
+    internal static bool WriteMeshUploadStartIfReady(D3D12Renderer renderer,ulong sequence,string phase)
+    {
+        if(!Enabled||!Owners.TryGetValue(renderer,out var observer)||observer._owner<=0)return true;
+        if(!renderer.TryReadResourceDiagnostics(out var resources)||resources.FrameSequence!=sequence||
+            resources.PresentedSequence!=sequence)return false;
+        WriteMeshUploadObservation(renderer,in resources,phase,Stopwatch.GetTimestamp(),"warmup-presented-boundary");
+        return true;
     }
 
     private static InvalidOperationException Mismatch() => new("The pinned Groundwork engine does not expose the expected sky measurement hook schema.");
@@ -636,7 +647,22 @@ internal sealed partial class VolumeExploration
                 throw new InvalidOperationException("The held atmosphere preparation changed its canonical inputs.");
             await PresentHeldAsync(prepared, measurePreparation: true, preparationMicroseconds, preparationAllocatedBytes, hostFrameBegin).ConfigureAwait(false);
             if (i == warmup - 1)
+            {
                 heldTextures = renderer.ReadTextureDiagnostics();
+                // Before the first measured frame, observe the same owner's completed warmup submission.
+                // This is a CPU-side snapshot/Present boundary, not GPU completion or physical display.
+                var meshBoundaryDeadline = Stopwatch.GetTimestamp();
+                while (!SkyMeasurements.WriteMeshUploadStartIfReady(renderer, _sequence, phase))
+                {
+                    token.ThrowIfCancellationRequested();
+                    var state = renderer.Read();
+                    if (state.FirstFault is not null || state.Lifecycle != RendererLifecycle.Running)
+                        throw new InvalidOperationException($"Sky measurement renderer failed ({state}).");
+                    if (Stopwatch.GetElapsedTime(meshBoundaryDeadline) >= TimeSpan.FromSeconds(2))
+                        throw new InvalidOperationException("Sky mesh observations did not reach the warmup Present boundary.");
+                    await Task.Delay(1, token).ConfigureAwait(false);
+                }
+            }
             if (SkyMeasurements.OrbitCombined && i >= warmup)
             {
                 var currentTextures = renderer.ReadTextureDiagnostics();

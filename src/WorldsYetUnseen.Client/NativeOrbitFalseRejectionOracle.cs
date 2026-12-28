@@ -35,6 +35,8 @@ internal static class NativeOrbitFalseRejectionOracle
     internal const string CapturedOrdinaryTerrainRenderer = "0.1.0+dd17b9083ed68344b7880bbf9bd2d6c45ddd6ba5";
     internal const string CapturedOpticalSuccessorOrdinaryRenderer = "0.1.0+708714d041c0b5c329ce566767fe7de76edc6b1d";
     internal const string CapturedAudioRecoveryOrdinaryRenderer = "0.1.0+1b49504c41f6d3b96fc114c391ae811e51e35786";
+    // Selected-source review only; cumulative mesh diagnostics do not change this ordinary transform.
+    internal const string ReviewedMeshObservationOrdinaryRenderer = "0.1.0+89a05754f981a53978ad503581f185a28d6a855d";
 
     // Classify once from the actual assembly identity (or the provenance-bound inventory).
     // Legacy eligibility is deliberately unchanged; the reviewed successor is path-restricted.
@@ -47,7 +49,8 @@ internal static class NativeOrbitFalseRejectionOracle
         string.Equals(renderer, CapturedPrefixTerrainRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, CapturedOrdinaryTerrainRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, CapturedOpticalSuccessorOrdinaryRenderer, StringComparison.Ordinal) ||
-        string.Equals(renderer, CapturedAudioRecoveryOrdinaryRenderer, StringComparison.Ordinal) ?
+        string.Equals(renderer, CapturedAudioRecoveryOrdinaryRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, ReviewedMeshObservationOrdinaryRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain : NativeOrbitVertexTransformProfile.Unsupported;
 
     internal static bool SupportsCapturedVertexTransformPath(NativeOrbitVertexTransformProfile profile,

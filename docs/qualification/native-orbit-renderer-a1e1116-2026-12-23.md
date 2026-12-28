@@ -7,9 +7,37 @@ Refs #114. These exact renderer identities may use the existing
 - `0.1.0+dd17b9083ed68344b7880bbf9bd2d6c45ddd6ba5` (the package pinned at the original checkpoint)
 - `0.1.0+708714d041c0b5c329ce566767fe7de76edc6b1d` (27 December selected-source renewal)
 - `0.1.0+1b49504c41f6d3b96fc114c391ae811e51e35786` (27 December audio-recovery package handoff)
+- `0.1.0+89a05754f981a53978ad503581f185a28d6a855d` (28 December selected-source mesh-observation successor)
 
 This renews a restricted source contract, not native visibility, a whole binary,
 SceneColor, installed qualification or a default rendering decision.
+
+## Mesh-observation successor source boundary
+
+The exact 89a057 successor is compared with the already admitted 1b49504 source.
+`Cube.hlsl` is byte-identical (blob `14e3753d59b87abadb63a14d74bd55ae1b2507dd`),
+as are `GpuDevice.cs` and `GpuOrbitalCapture.cs`. Shader compiler declarations
+remain blob `6a6df091a32a199241cb368deab9b515c7661613`: DXC 1.9.2609.5,
+`VSMain`/`VSNormals`, `vs_6_0` and `-HV 2021 -O3 -WX -Zpr` are unchanged.
+
+The changed `GpuMeshGeometry.cs` (`913d33f1cb76f319fe8e3244595d978c52b3d907`
+to `580e24a97f3b4ff915714fe0e380d240448d0927`) adds only the optional cumulative
+Create/Map observations. Removing those three diagnostic calls recovers the old
+complete file. `PackMesh` positions, translation, packing, bounds and capture
+inputs are unchanged. Its LF/UTF-8 method SHA256 is
+`6F3C63E7A9191E2504F1B284902C088AD872B580A6C25F01B418F7CC6639A8C4`.
+`GpuPipeline.cs` (`8c3449420af43d671bce6a1dd2f4081fef811263` to
+`a547e907b29bca8d004a4f673d8bb1d19bdd8b8c`) adds the same diagnostics and names
+the unchanged cube-buffer Width expression. Ordinary WVP/root-constant upload,
+POSITION layout and input stride remain unchanged. The remaining production
+delta adds snapshot counters and saturating publication, not vertex data or uniforms.
+
+Only the existing `ReviewedFrameTerrain` profile is extended. Legacy eligibility,
+ordinary nonfused/untextured/unshadowed/material-false requirements, zero-translation,
+uncertainty, original tolerance and work budgets remain unchanged. This source
+review does not establish DXIL-byte identity, native timing, current-world authority,
+SceneColor/optical behavior, physical display or new full-reference qualification.
+The five historical captures and their 19,245 Known frames are not replayed here.
 
 ## Checked source boundary
 
