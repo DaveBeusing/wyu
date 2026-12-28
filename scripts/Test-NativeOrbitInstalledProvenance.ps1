@@ -249,7 +249,7 @@ foreach ($name in 'Test-ConnectedRelief.ps1','Read-NativeOrbitInstalledProvenanc
 [IO.File]::WriteAllText((Join-Path $r7Fallback 'WorldsYetUnseen.Client.dll'),'invalid DLL, never a WYU executable')
 foreach ($name in $names) { [IO.File]::WriteAllText((Join-Path $r7Payload $name),'synthetic fixture only: '+$name) }
 $r7Manifest=Join-Path $r7Scope 'installer-manifest.json'
-[IO.File]::WriteAllText($r7Manifest,'{}')
+[IO.File]::WriteAllText($r7Manifest,'{"schemaVersion":1}')
 function Reject-R7InstalledRoute([string]$Hash,[string]$Expected) {
     $shellName=if($IsWindows){'pwsh.exe'}else{'pwsh'}
     $start=[Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME $shellName))
