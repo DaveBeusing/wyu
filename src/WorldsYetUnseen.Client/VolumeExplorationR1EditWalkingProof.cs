@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Groundwork.Core;
 using Groundwork.Voxels;
@@ -50,26 +51,52 @@ internal sealed partial class VolumeExploration
             var neighborBefore=Density(neighborPoint);
             var oldOverlay=Overlay();
             var sealedObserved=false;var heldObserved=false;
+            ExceptionDispatchInfo? deferredStageFailure=null;
             _editStageForProof=stage=>
             {
-                var before=_ports.Committed.Read();
-                CheckConstructionProof(ReferenceEquals(rootBefore,before.Root) && before.Root is VolumeWorldRoot {Player:{ } actor} && SameState(actor,state) &&
-                    ((VolumeWorldRoot)before.Root).Terrain==old,"edit changed the old player/terrain before publication");
-                if(stage==TerrainEditStage.Sealed)sealedObserved=true;
-                if(stage==TerrainEditStage.Generating)
+                // Generating runs after ExecuteTerrainAsync starts: observation must never unwind its owner.
+                if(deferredStageFailure is not null)return;
+                try
                 {
-                    heldObserved=true;
-                    CheckConstructionProof(terrain.Statistics.MovementHeld,"generation must hold movement pending publication/presentation");
-                    var refused=terrain.TryPlanMovement(state,1,0,VolumeWalkingPolicy.ExactSlide,out var status,VolumeQueryLimits.Default);
-                    var after=_ports.Committed.Read();
-                    Console.WriteLine("R1-EDIT-HELD "+JsonSerializer.Serialize(new{stage=stage.ToString(),status=status.ToString(),
-                        draft=refused?.Result,old,view=terrain.View,limits=VolumeQueryLimits.Default}));
-                    CheckConstructionProof(refused is null && status==VolumeQueryStatus.CoverageUnavailable &&
-                        ReferenceEquals(before.Root,after.Root)&&before.Stamp==after.Stamp,"pending edit must refuse movement without changing authority");
+                    var before=_ports.Committed.Read();
+                    CheckConstructionProof(ReferenceEquals(rootBefore,before.Root) && before.Root is VolumeWorldRoot {Player:{ } actor} && SameState(actor,state) &&
+                        ((VolumeWorldRoot)before.Root).Terrain==old,"edit changed the old player/terrain before publication");
+                    if(stage==TerrainEditStage.Sealed)sealedObserved=true;
+                    if(stage==TerrainEditStage.Generating)
+                    {
+                        heldObserved=true;
+                        CheckConstructionProof(terrain.Statistics.MovementHeld,"generation must hold movement pending publication/presentation");
+                        var refused=terrain.TryPlanMovement(state,1,0,VolumeWalkingPolicy.ExactSlide,out var status,VolumeQueryLimits.Default);
+                        var after=_ports.Committed.Read();
+                        Console.WriteLine("R1-EDIT-HELD "+JsonSerializer.Serialize(new{stage=stage.ToString(),status=status.ToString(),
+                            draft=refused?.Result,old,view=terrain.View,limits=VolumeQueryLimits.Default}));
+                        CheckConstructionProof(refused is null && status==VolumeQueryStatus.CoverageUnavailable &&
+                            ReferenceEquals(before.Root,after.Root)&&before.Stamp==after.Stamp,"pending edit must refuse movement without changing authority");
+                    }
+                }
+                catch(Exception stageFailure)
+                {
+                    deferredStageFailure ??= ExceptionDispatchInfo.Capture(stageFailure);
                 }
             };
-            var outcome=await EditAsync(terrain,renderHost.Active,state,target,VolumeBrushOperation.Remove,0,token).ConfigureAwait(false);
+            TerrainPublicationOutcome outcome;
+            try
+            {
+                outcome=await EditAsync(terrain,renderHost.Active,state,target,VolumeBrushOperation.Remove,0,token).ConfigureAwait(false);
+            }
+            catch
+            {
+                // Independent edit/generation failure remains primary; keep any observed stage failure secondary.
+                if(deferredStageFailure is not null)
+                {
+                    try {Console.Error.WriteLine("R1 deferred edit-stage observation also failed: "+deferredStageFailure.SourceException);}
+                    catch { /* Preserve the independent EditAsync exception. */ }
+                }
+                throw;
+            }
             _editStageForProof=priorHook;
+            // EditAsync has now awaited/settled its own generation. Fail before any further proof steps or PASS.
+            deferredStageFailure?.Throw();
             CheckConstructionProof(outcome==TerrainPublicationOutcome.Presented && sealedObserved && heldObserved &&
                 _published.TerrainRevision==old.TerrainRevision+1 && _published.Generation>old.Generation &&
                 _published.View==terrain.View && _published.View.View>old.View.View,"edit requires actual new revision/generation/view publication");
