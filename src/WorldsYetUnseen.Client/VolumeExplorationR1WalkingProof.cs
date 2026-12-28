@@ -13,6 +13,11 @@ internal sealed partial class VolumeExploration
     private async Task RunR1WalkingProofAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         PlanetWalkState state, CancellationToken token)
     {
+        if (Program.R1EditWalkingFixture is not null)
+        {
+            await RunR1EditWalkingProofAsync(terrain,renderHost,state,token).ConfigureAwait(false);
+            return;
+        }
         CheckConstructionProof(Program.R1WalkingProofRequested && ConstructionRenderer is not null,
             "R1 requires its explicit CLI and construction receipts");
         var building = (ReadInventory() ?? throw new InvalidOperationException("R1 needs a construction fixture.")).Construction;
