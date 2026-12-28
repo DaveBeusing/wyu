@@ -76,3 +76,15 @@ D3D12 timestamp queries. The released Groundwork package remains pinned.
 
 Run the capture from an administrator PowerShell or an account in Performance
 Log Users. The workstation build session could not create the ETW session.
+
+## Portable regional Save/Continue control
+
+The existing world-catalogue proof now creates and reopens actual checkpoints for
+seeds 42 and 20261111. It saves environment tick 18059 rather than the initial
+noon phase and checks that exploration resumes that exact clock. For each seed,
+21 witnesses compare the biome blend, atmosphere and cloudiness at seven
+canonical positions and at the saved tick, the next tick and the next weather
+segment. The positions include both sides of the x=128 regional boundary.
+The checkpoint game payload, player pose, edit overlay and published collision
+hits must also remain identical. This extends the existing portable fixture;
+it does not assert installed, visual, GPU-frame or pressure acceptance.

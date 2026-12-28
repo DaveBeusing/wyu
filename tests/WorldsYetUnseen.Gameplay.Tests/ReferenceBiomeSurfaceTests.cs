@@ -53,7 +53,13 @@ internal static class ReferenceBiomeSurfaceTests
 
     internal static void RenderOriginCameraAndOrderCannotChangeBiomes()
     {
-        var planet = new ReferencePlanet(World, 42);
+        foreach (var seed in new ulong[] { 42, 20261111 })
+            RenderOriginCameraAndOrderCannotChangeBiomes(seed);
+    }
+
+    private static void RenderOriginCameraAndOrderCannotChangeBiomes(ulong seed)
+    {
+        var planet = new ReferencePlanet(World, seed);
         var biomes = new ReferenceBiomes(planet);
         var points = ControlDirections(biomes).Select(direction => OrbitalSurface(planet, direction)).ToArray();
         var expected = points.Select(biomes.Evaluate).ToArray();
@@ -70,7 +76,7 @@ internal static class ReferenceBiomeSurfaceTests
         // Independent readers, shuffled order and concurrent evaluation share one immutable table.
         var shuffled = Enumerable.Range(0, points.Length).OrderBy(i => (i * 7919) % points.Length).ToArray();
         var concurrent = new ReferenceBiomeBlend[points.Length];
-        var other = new ReferenceBiomes(new ReferencePlanet(World, 42));
+        var other = new ReferenceBiomes(new ReferencePlanet(World, seed));
         Parallel.ForEach(shuffled, i => concurrent[i] = other.Evaluate(points[i]));
         Require(concurrent.SequenceEqual(expected), "Reader, order or concurrency changed biomes.");
     }
