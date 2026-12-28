@@ -120,12 +120,29 @@ if ($default.Count -ne 4 -or ($default.Mode -join ',') -cne 'baseline,grouped-un
     $selected[0].Context -cne 'Horizon' -or $selected[0].Groups -ne 97) { throw 'Arm selection changed.' }
 $sourceEntry=Get-SmokeClientInvocation 'C:\fixture\client.dll' 'C:\fixture\dotnet.exe' '' 'C:\world with spaces' 'hardware'
 $installedEntry=Get-SmokeClientInvocation 'C:\fixture\client.dll' 'C:\fixture\dotnet.exe' 'C:\fixture\WorldsYetUnseen.Client.exe' 'C:\world with spaces' 'hardware'
+if (($sourceEntry.Arguments -join [char]0) -cne (@('C:\fixture\client.dll','--volume-flight-smoke','flight','C:\world with spaces','hardware','42') -join [char]0) -or
+    ($installedEntry.Arguments -join [char]0) -cne (@('--volume-flight-smoke','flight','C:\world with spaces','hardware','42') -join [char]0)) {
+    throw 'Default seed argv must remain byte-for-byte unchanged.'
+}
+foreach ($seedValue in '42','20261111') {
+    $seedSource=Get-SmokeClientInvocation 'C:\fixture\client.dll' 'C:\fixture\dotnet.exe' '' 'C:\world with spaces' 'hardware' $seedValue
+    $seedInstalled=Get-SmokeClientInvocation 'C:\fixture\client.dll' 'C:\fixture\dotnet.exe' 'C:\fixture\WorldsYetUnseen.Client.exe' 'C:\world with spaces' 'hardware' $seedValue
+    if ($seedSource.Arguments.Count -ne 6 -or $seedSource.Arguments[5] -cne $seedValue -or
+        $seedInstalled.Arguments.Count -ne 5 -or $seedInstalled.Arguments[4] -cne $seedValue) {
+        throw 'Selected protocol seed was not forwarded in both consumer modes.'
+    }
+}
+foreach ($invalidSeed in '0','43','042','20261112','42.0','-1','18446744073709551616') {
+    Reject { Get-SmokeClientInvocation 'C:\fixture\client.dll' 'C:\fixture\dotnet.exe' '' 'C:\world' 'hardware' $invalidSeed } 'unsupported protocol seed'
+}
 if ($sourceEntry.Executable -cne 'C:\fixture\dotnet.exe' -or $sourceEntry.Arguments.Count -ne 6 -or
     $sourceEntry.Arguments[0] -cne 'C:\fixture\client.dll' -or $sourceEntry.Arguments[3] -cne 'C:\world with spaces' -or
     $installedEntry.Executable -cne 'C:\fixture\WorldsYetUnseen.Client.exe' -or $installedEntry.Arguments.Count -ne 5 -or
     $installedEntry.Arguments[0] -cne '--volume-flight-smoke' -or $installedEntry.Arguments[2] -cne 'C:\world with spaces' -or
     $installedEntry.WorkingDirectory -cne 'C:\fixture') { throw 'Source DLL versus direct installed EXE invocation changed.' }
 $command=Get-Command (Join-Path $PSScriptRoot 'Capture-NativeOrbitSmoke.ps1')
+$seedSet=@($command.Parameters['Seed'].Attributes | Where-Object { $_ -is [Management.Automation.ValidateSetAttribute] })
+if ($seedSet.Count -ne 1 -or ($seedSet[0].ValidValues -join ',') -cne '42,20261111') { throw 'Public capture seed restriction changed.' }
 $sourceSet=@($command.ParameterSets | Where-Object Name -CEQ 'Source')
 $installedSet=@($command.ParameterSets | Where-Object Name -CEQ 'Installed')
 if ($sourceSet.Count -ne 1 -or $installedSet.Count -ne 1 -or
@@ -178,8 +195,12 @@ Write-Host 'PASS: child PID receipt presence/int32/type/duplicate/size/UTF8 guar
 # Keep all synthetic evidence for inspection. This is not a verifier-valid live capture.
 @{pages=@(@{name='native-orbit-0000.jsonl'})} | ConvertTo-Json -Depth 6 |
     Set-Content -LiteralPath (Join-Path $root 'manifest.json') -Encoding utf8
-@{contexts=@(@{sha256='synthetic';sidecar=@{mode='Horizon';authoritativeAtSubmit=$true}})} |
-    ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'contexts.json') -Encoding utf8
+function Write-ProofContext([object]$SeedValue=42,[bool]$IncludeSeed=$true) {
+    $descriptor=@{};if ($IncludeSeed) { $descriptor.Seed=$SeedValue }
+    @{contexts=@(@{sha256='synthetic';sidecar=@{mode='Horizon';authoritativeAtSubmit=$true;descriptor=$descriptor}})} |
+        ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $root 'contexts.json') -Encoding utf8
+}
+Write-ProofContext
 $report=[pscustomobject]@{NativeFrames=2;OracleKnownFrames=2;SuccessfulPresentCalls=2;ObservedOracleMismatches=0;
     Qualification='BLOCKED';RuntimeImplementation226='NO-GO'}
 function Write-ProofRows([int]$SecondWidth=1920,[object]$SecondHeight=1080,[object]$SecondPid=123) {
@@ -193,6 +214,21 @@ function Write-ProofRows([int]$SecondWidth=1920,[object]$SecondHeight=1080,[obje
 Write-ProofRows
 $coverage=Assert-FunctionalCoverage $report $root 'Horizon' 97 $true
 if (-not $coverage.EveryNativeRowReferenceExtentVerified -or $coverage.NativeFrames -ne 2) { throw 'Reference extent evidence missing.' }
+if ($coverage.VerifiedSeed -ne 42) { throw 'Default actual-context seed evidence missing.' }
+foreach ($seedValue in 42,20261111) {
+    Write-ProofContext $seedValue
+    $seedCoverage=Assert-FunctionalCoverage $report $root 'Horizon' 97 $true 123 $seedValue
+    if ($seedCoverage.VerifiedSeed -ne $seedValue) { throw 'Actual-context seed evidence missing.' }
+}
+Write-ProofContext 20261111
+Reject { Assert-FunctionalCoverage $report $root 'Horizon' 97 $true 123 42 } 'actual context from a different seed cohort'
+foreach ($badSeed in '42',42.0,$true,-1) {
+    Write-ProofContext $badSeed
+    Reject { Assert-FunctionalCoverage $report $root 'Horizon' 97 $true 123 42 } 'non-integer or negative actual context seed'
+}
+Write-ProofContext 42 $false
+Reject { Assert-FunctionalCoverage $report $root 'Horizon' 97 $true 123 42 } 'missing actual context seed'
+Write-ProofContext
 Assert-FunctionalCoverage $report $root 'Horizon' 97 $true 123 | Out-Null
 Write-ProofRows 1920 1080 321
 Reject { Assert-FunctionalCoverage $report $root 'Horizon' 97 $true 123 } 'second row wrong process identity'
@@ -233,6 +269,7 @@ $editedConsumer=[pscustomobject]@{
     ManifestSha256='63CDFD9E57368831677F027A54C8441974DB7276A8C490AE969C82554BD3C6D9'
 }
 Assert-SmokeEditedPadMode $true $true $true 'vertex' $editedConsumer
+Reject { Assert-SmokeEditedPadMode $true $true $true 'vertex' $editedConsumer '20261111' } 'second seed cannot borrow historical edited-pad admission'
 Reject { Assert-SmokeEditedPadMode $false $true $true 'vertex' $editedConsumer } 'edited source DLL mode'
 Reject { Assert-SmokeEditedPadMode $true $false $true 'vertex' $editedConsumer } 'edited full A/B/A/C mode'
 Reject { Assert-SmokeEditedPadMode $true $true $false 'vertex' $editedConsumer } 'edited non-reference extent'

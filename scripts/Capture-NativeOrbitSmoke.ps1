@@ -8,6 +8,7 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [ValidateSet('hardware','warp')][string]$Adapter = 'hardware',
     [ValidateSet('vertex','pbr')][string]$Material = 'vertex',
+    [ValidateSet('42','20261111')][string]$Seed = '42',
     [switch]$RootSelectC,
     [switch]$ReferenceExtent,
     [switch]$RouteTrace,
@@ -138,8 +139,8 @@ function Read-SmokeChildReceipt([string]$Path) {
     } catch { throw ('Invalid owned child PID receipt: '+$_.Exception.Message) }
 }
 function Get-SmokeClientInvocation([string]$ClientAssembly,[string]$DotnetHost,[string]$InstalledExe,
-    [string]$World,[string]$AdapterName) {
-    $arguments=@('--volume-flight-smoke','flight',$World,$AdapterName,'42')
+    [string]$World,[string]$AdapterName,[ValidateSet('42','20261111')][string]$SeedValue='42') {
+    $arguments=@('--volume-flight-smoke','flight',$World,$AdapterName,$SeedValue)
     if (![string]::IsNullOrEmpty($InstalledExe)) {
         return [pscustomobject]@{Executable=$InstalledExe;Arguments=$arguments;WorkingDirectory=[IO.Path]::GetDirectoryName($InstalledExe)}
     }
@@ -149,7 +150,8 @@ function Get-SmokePackageGSmoke([bool]$Edited) {
     if ($Edited) { return '0' }
     return '1'
 }
-function Assert-SmokeEditedPadMode([bool]$Installed,[bool]$SelectC,[bool]$Extent,[string]$MaterialName,$Consumer) {
+function Assert-SmokeEditedPadMode([bool]$Installed,[bool]$SelectC,[bool]$Extent,[string]$MaterialName,$Consumer,[string]$SeedValue='42') {
+    if ($SeedValue -cne '42') { throw 'EditedPadRoute remains restricted to its original seed 42 cohort.' }
     if (!$Installed -or !$SelectC -or !$Extent -or $MaterialName -cne 'vertex' -or $null -eq $Consumer) {
         throw 'EditedPadRoute requires installed C-only vertex capture at the reference extent.'
     }
@@ -356,7 +358,7 @@ if ($isInstalled) {
     $installedConsumer=Read-SmokeInstalledConsumer $InstalledExecutable $InstallerManifest $ExpectedInstallerManifestSha256
     $client=$installedConsumer.ClientAssembly
 } else { $client=(Resolve-Path -LiteralPath $Assembly).Path }
-if ($EditedPadRoute) { Assert-SmokeEditedPadMode $isInstalled $RootSelectC.IsPresent $ReferenceExtent.IsPresent $Material $installedConsumer }
+if ($EditedPadRoute) { Assert-SmokeEditedPadMode $isInstalled $RootSelectC.IsPresent $ReferenceExtent.IsPresent $Material $installedConsumer $Seed }
 $verifier = (Resolve-Path -LiteralPath $VerifierAssembly).Path
 $dotnet = (Get-Command dotnet -CommandType Application | Select-Object -First 1).Source
 $workerHost=Join-Path $PSHOME 'pwsh.exe'
@@ -552,7 +554,7 @@ function Invoke-BoundedChild([string[]]$Arguments,[hashtable]$Flags,[string]$Pre
     return $result
 }
 function Assert-FunctionalCoverage($Report,[string]$Capture,[string]$ExpectedMode,[int]$ExpectedGroups,
-    [bool]$RequireReferenceExtent=$false,[int]$ExpectedProcessId=0) {
+    [bool]$RequireReferenceExtent=$false,[int]$ExpectedProcessId=0,[ulong]$ExpectedSeed=42) {
     foreach ($field in @('NativeFrames','OracleKnownFrames','SuccessfulPresentCalls','ObservedOracleMismatches')) {
         if ($null -eq $Report.PSObject.Properties[$field] -or $Report.$field -isnot [long] -and $Report.$field -isnot [int]) {
             throw "Missing or invalid verifier coverage: $field"
@@ -586,6 +588,12 @@ function Assert-FunctionalCoverage($Report,[string]$Capture,[string]$ExpectedMod
             if ($null -eq $context -or $context.mode -cne $ExpectedMode -or $row.native.GroupCount -ne $ExpectedGroups) {
                 throw 'Actual native group count or hash-bound context mode disagrees with the requested arm.'
             }
+            if ($null -eq $context.PSObject.Properties['descriptor'] -or
+                $null -eq $context.descriptor -or $null -eq $context.descriptor.PSObject.Properties['Seed'] -or
+                ($context.descriptor.Seed -isnot [int] -and $context.descriptor.Seed -isnot [long] -and $context.descriptor.Seed -isnot [ulong]) -or
+                $context.descriptor.Seed -ne $ExpectedSeed) {
+                throw 'Actual hash-bound context descriptor seed disagrees with the requested cohort.'
+            }
             if ($ExpectedMode -ceq 'GroupedUnculled' -and ($row.native.FrustumEnabled -or $row.native.HorizonAdmitted)) {
                 throw 'B unexpectedly enabled native culling.'
             }
@@ -599,7 +607,7 @@ function Assert-FunctionalCoverage($Report,[string]$Capture,[string]$ExpectedMod
         throw 'Actual native rows or current-world C admission coverage are missing.'
     }
     return [pscustomobject]@{ContextMode=$ExpectedMode;ActualGroups=$ExpectedGroups;NativeFrames=$observed;
-        AdmittedCurrentWorldCFrames=$freshC;EveryNativeRowReferenceExtentVerified=$RequireReferenceExtent}
+        AdmittedCurrentWorldCFrames=$freshC;EveryNativeRowReferenceExtentVerified=$RequireReferenceExtent;VerifiedSeed=$ExpectedSeed}
 }
 $attempts=[Collections.Generic.List[object]]::new()
 $failure=$null
@@ -612,7 +620,7 @@ try {
         New-Item -ItemType File -Path (Join-Path $world 'wyu-volume-smoke.fixture') | Out-Null
         $capture=Join-Path $root ($name+'-capture')
         $attempt=[pscustomobject]@{Name=$name;Mode=$arm.Mode;ExpectedContext=$arm.Context;ExpectedGroups=$arm.Groups;
-            Seed=42;Capture=$capture;Client=$null;Verifier=$null;Coverage=$null;Report=$null;RuntimeObservation=$null;
+            Seed=[ulong]$Seed;Capture=$capture;Client=$null;Verifier=$null;Coverage=$null;Report=$null;RuntimeObservation=$null;
             EditedPadRoute=$EditedPadRoute.IsPresent;NormalCone=($NormalCone.IsPresent -and $arm.Mode -ceq 'horizon');ObservedEditEvidence=$null;RawGpuTiming=$RawGpuTiming.IsPresent;FullFrameTiming=$FullFrameTiming.IsPresent;ReferenceOrbitSamples=$ReferenceOrbitSamples.IsPresent;ReferenceSamplePhase=$referenceSamplePhase;FullFrameVerifier=$null;FullFrameReport=$null;VolumeFrameVerifier=$null;VolumeFrameReport=$null;Passed=$false}
         $attempts.Add($attempt)
         $flags=@{
@@ -633,7 +641,7 @@ try {
             $flags.WYU_ORBIT_DEMO_SMOKE='1';$flags.WYU_ORBIT_PBR='on';$flags.WYU_ORBIT_BOULDER='on'
             $flags.WYU_WP15='on';$flags.WYU_WP16='on';$flags.WYU_WP16_SMOKE='1'
         }
-        $entry=Get-SmokeClientInvocation $client $dotnet $(if($isInstalled){$installedConsumer.Executable}else{''}) $world $Adapter
+        $entry=Get-SmokeClientInvocation $client $dotnet $(if($isInstalled){$installedConsumer.Executable}else{''}) $world $Adapter $Seed
         $attempt.Client=Invoke-BoundedChild $entry.Arguments $flags (Join-Path $root $name) $entry.Executable $entry.WorkingDirectory
         if (-not (Select-String -LiteralPath $attempt.Client.Stdout -SimpleMatch 'PASS: WYU WP11 exploration, rebase and native shutdown.' -Quiet)) {
             throw "Capture flight $name missed its successful shutdown marker."
@@ -644,7 +652,7 @@ try {
         if ($isInstalled) {
             $attempt.RuntimeObservation=Read-SmokeInstalledCaptureMetadata (Join-Path $capture 'manifest.json') $installedConsumer
         }
-        $attempt.Coverage=Assert-FunctionalCoverage $attempt.Report $capture $arm.Context $arm.Groups $ReferenceExtent.IsPresent $attempt.Client.ProcessId
+        $attempt.Coverage=Assert-FunctionalCoverage $attempt.Report $capture $arm.Context $arm.Groups $ReferenceExtent.IsPresent $attempt.Client.ProcessId ([ulong]$Seed)
         if ($EditedPadRoute) { $attempt.ObservedEditEvidence=Assert-SmokeEditedCapture $attempt.Report $capture $editedEvidence $attempt.Client.ProcessId }
         if ($FullFrameTiming) {
             $attempt.FullFrameVerifier=Invoke-SmokeFullFrameVerifier $verifier $capture (Join-Path $root ($name+'-full-frame-verifier'))
@@ -663,7 +671,7 @@ finally {
     [pscustomobject]@{Schema='wyu.native-orbit-smoke.v1';Qualification='BLOCKED';RuntimeImplementation226='NO-GO';
         FunctionalSmokePassed=($null -eq $failure -and $attempts.Count -eq $arms.Count);Failure=$failure;
         RootSelectC=$RootSelectC.IsPresent;ReferencePair=$ReferencePair;ReferenceExtent=$ReferenceExtent.IsPresent;RouteTrace=$RouteTrace.IsPresent;EditedPadRoute=$EditedPadRoute.IsPresent;DeadlineUtc=$absoluteDeadline.ToString('O');
-        Adapter=$Adapter;Material=$Material;Assembly=$client;VerifierAssembly=$verifier;InstalledConsumer=$installedConsumer;Hashes=$hashes;Attempts=@($attempts.ToArray());
+        Adapter=$Adapter;Material=$Material;Seed=[ulong]$Seed;Assembly=$client;VerifierAssembly=$verifier;InstalledConsumer=$installedConsumer;Hashes=$hashes;Attempts=@($attempts.ToArray());
         PresentEndpoint='See per-arm verified native Present call counts; physical display remains unavailable';
         PhysicalDisplay=$null;FullPhaseCpuGpu=$null;Installed=$isInstalled;InstalledQualification='BLOCKED';InstalledLifecycleQualified=$false;
         FullFrameTiming=$FullFrameTiming.IsPresent;ReferenceOrbitSamples=$ReferenceOrbitSamples.IsPresent;ReferenceSamplePhase=$referenceSamplePhase;FullFrameQualification="BLOCKED";
