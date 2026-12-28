@@ -270,7 +270,7 @@ function Reject-R7InstalledRoute([string]$Hash,[string]$Expected) {
         $errorText=$stderr.GetAwaiter().GetResult()
         if ($process.ExitCode -eq 0 -or $errorText -notmatch $Expected -or
             $stdout.GetAwaiter().GetResult() -match 'WP17 fixture:|WP12 descent|PASS: WYU') {
-            throw 'R7 installed rejection accepted or fell through to a route.'
+            throw ("R7 installed rejection failed: expected '$Expected'; exit=$($process.ExitCode); stderr=$errorText; stdout=$($stdout.GetAwaiter().GetResult())")
         }
         $script:negativeControls++
     } finally {
