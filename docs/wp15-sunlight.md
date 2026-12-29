@@ -447,3 +447,29 @@ The absolute GPU budget passed in all pairs and phases. The relative
 GPU budget failed in every pair and phase. WP15 is opt-in via
 WYU_WP15=on pending performance qualification; the default preserves
 Package E lighting.
+
+### Repeat with the shipped renderer · 29 December 2026
+
+WYU dba3af8 with the unmodified package 0.1.0-dev.52481456686.1 ran the
+moving-sun replay on the RTX PRO 5000 Blackwell Laptop (driver 32.0.15.9653,
+Balanced power plan, mains power). All ten client runs passed and both
+cascades were redrawn in every enabled frame.
+
+| Phase | Extra GPU p95 / p99 (ms) | GPU frame off p50 / p95 (ms) | GPU frame on p50 / p95 (ms) | Relative p95 / p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Midday | 0.0665 / 0.3180 | 0.3779 / 0.4044 | 0.4387 / 0.4724 | +16.83% / +65.19% |
+| Low sun | 0.1940 / 0.4003 | 0.3671 / 0.4711 | 0.4043 / 0.6076 | +28.97% / +60.71% |
+| Repeated turns | 0.1789 / 0.4168 | 0.3661 / 0.3766 | 0.4137 / 0.5640 | +49.74% / +85.45% |
+
+The pooled absolute 1.5/2.0 ms budget passed in every phase. The pooled
+relative budget failed in every phase. Two of the 15 individual phase checks
+passed both budgets. The median frame grew by 0.04 to 0.06 ms.
+
+The frame without shadows now takes about 0.38 ms, against about 2.5 ms in
+the earlier replays, so the relative p95 limit leaves about 0.04 ms. The
+pairs scatter from -15% to +101% at p95. The GPU was mostly idle during the
+run: nvidia-smi showed a median clock of about 245 MHz and 4% load, against
+about 2,600 MHz in the synthetic Groundwork benchmark. The samples cannot be
+matched to single frames, so the clock is a possible cause of the scatter,
+not a proven one. Cascade CPU time, allocations and memory were not measured.
+WP15 stays opt-in.
