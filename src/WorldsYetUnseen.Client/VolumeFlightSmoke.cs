@@ -71,6 +71,17 @@ internal sealed partial class VolumeExploration
         const ulong twilightTick = 35_500;
         if (skyRoute && phase == "flight")
             _environmentTick = twilightTick;
+        // The usual route starts at noon and lands after sunset. This start keeps the sun up at both ends,
+        // so the renderer of the return also draws terrain shadows.
+        const ulong sunlitReturnTick = 17_000;
+        var sunlitReturn = Environment.GetEnvironmentVariable("WYU_R09_SUNLIT_RETURN") == "1";
+        if (sunlitReturn)
+        {
+            if (!MeasureR09 || skyRoute || orbitDemo || phase != "flight")
+                throw new InvalidOperationException("The sunlit return requires the stock R09 flight.");
+            _environmentTick = sunlitReturnTick;
+            Console.WriteLine(FormattableString.Invariant($"WP15 SUNLIT RETURN tick={_environmentTick}"));
+        }
         var player = await OpenTerrainAsync(terrain, renderHost.Active, token).ConfigureAwait(false);
         var readback = phase is "readback" or "marker-readback";
         if (readback && (skyRoute || MeasureR09 || BiomeMeasurements.Enabled))
@@ -159,7 +170,7 @@ internal sealed partial class VolumeExploration
         var installed = phase == "resume-installed";
         if (checkpoint.Generation != (installed ? 3UL : 2UL) || checkpoint.Player != player ||
             ProceduralLanding.Read(checkpoint, out var decoded, out var environmentTick) != SaveGameValidation.Valid ||
-            decoded is not { } landed || environmentTick != (skyRoute ? twilightTick : ReferenceWeather.InitialTick) +
+            decoded is not { } landed || environmentTick != (skyRoute ? twilightTick : sunlitReturn ? sunlitReturnTick : ReferenceWeather.InitialTick) +
                 (ulong)landed.FlightTick + (installed ? 60UL : 0UL) ||
             environmentTick != _environmentTick)
             throw new InvalidOperationException("Landed checkpoint differs from the current player or flight state.");
