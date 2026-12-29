@@ -180,7 +180,7 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Volumetric exploration and flight | Workstation integration verified; reference performance qualification remains open |
 | Underground geology | Installed cave route verified |
 | Biomes, fog and atmosphere | Workstation integration verified |
-| Sunlight and shadows | Scoped opt-in integration; default activation remains gated |
+| Sunlight and shadows | On by default on Far Horizon worlds; `WYU_WP15=off` disables them |
 | Props and vegetation | Integrated; stress and reference qualification open; boulder UV materials remain opt-in |
 | Modular craft and Twilight | Isolated, unqualified previews |
 | Orbital renderer evolution | Fixed grouped CPU preview and current-world admission foundations; installed acceptance remains blocked |

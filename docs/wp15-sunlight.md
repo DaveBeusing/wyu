@@ -7,15 +7,18 @@ gain is split into ambient and direct so the material is multiplied once. The
 direct share ramps from zero at the horizon to 65% at an elevation sine of
 0.12, with the remainder left as ambient. At night ambient stays at the
 Package E floor of 0.18 and the shadow passes are disabled. Fog still follows
-terrain shading. Orbit and Ember Caves use their existing presentation.
+terrain shading. The orbital globe has no surface normals. It takes the
+brightness of level terrain below the camera, so that takeoff and landing do
+not change the daylight. Ember Caves keeps its existing presentation.
 
-Set WYU_WP15=on to opt into WP15. The default retains Package E lighting
-pending qualification with a moving sun. Both variants use the same
-immutable Groundwork archive and both retain Package B, E and G.
+Sunlight and terrain shadows are on by default. Set `WYU_WP15=off` before the
+start to get the previous uniform daylight without shadows. The setting is
+never saved. Measurements with limits from the time before shadows set it to
+`off` themselves.
 
 ## Windows checks
 
-Set WYU_WP15=on and WYU_WP15_PROBE=route and run the Release client with
+Set WYU_WP15_PROBE=route and run the Release client with
 --volume-smoke 42 hardware or --volume-smoke 20261111 warp.
 The route derives midday, low sun and night ticks from the canonical spawn,
 looks at fixed poses while moving 4 m along the heading at low sun, turns
@@ -26,16 +29,14 @@ renderer tests cover the shadow pixels at the cascade split and the exact
 first presented terrain edit. The WYU route checks do not measure rebase
 edge displacement in pixels.
 
-With WYU_WP15=on, run scripts/Test-ReferenceSky.ps1 for the flight handoff and Continue. The flight
+Run scripts/Test-ReferenceSky.ps1 for the flight handoff and Continue. The flight
 smoke output includes a WP15 LANDED row for comparing the restored lighting
 to the landing pose and tick.
 
 ## Performance capture
 
-The published limits apply to production qualification. The
-[reference measurement policy](reference-measurement-policy.md) permits merge
-and unqualified preview while the feature stays opt-in and the functional
-checks above pass.
+The published limits apply to the default. The reference measurement on AEROG at
+the end of this page covers them, except for a run with an installed client.
 
 Build the Release client and run
 
@@ -626,4 +627,4 @@ sunlit):
 `ba0fc6c375b1d19c7b3cbd80878ddd4dad4916546284c88b02b61f929829c804`,
 `1266ae1cde85d5fad66a5a17e13af906fbf17f15eb45d66825cc78cd8d794a43`,
 `7b3f65c97ad915c5c1dbeb271529ba492f0f7ac8c9ad4c7725520dd07ad5c4bf`.
-WP15 stays opt-in until the owner approves the default.
+The owner then approved the change of the default on 29 December 2026.

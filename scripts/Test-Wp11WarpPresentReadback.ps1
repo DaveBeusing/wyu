@@ -146,6 +146,8 @@ foreach ($argument in @($client, '--volume-flight-smoke', $qualification, $fixtu
 foreach ($key in @($start.Environment.Keys)) {
     if ($key.StartsWith('WYU_', [StringComparison]::OrdinalIgnoreCase)) { $null = $start.Environment.Remove($key) }
 }
+# The sampled pixels are compared with the unlit terrain colors.
+$start.Environment['WYU_WP15'] = 'off'
 
 $stdout = Join-Path $output 'readback.stdout'
 $stderr = Join-Path $output 'readback.stderr'

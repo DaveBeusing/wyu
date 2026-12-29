@@ -259,9 +259,9 @@ internal sealed partial class SkyMeasurements
             Environment.GetEnvironmentVariable("WYU_WP16_SMOKE") != "1"))
             throw new InvalidOperationException("Orbit-combined sky measurement requires the Orbit preset, PBR, boulder and WP15/WP16 in both variants.");
         if (!OrbitCombined && (Environment.GetEnvironmentVariable("WYU_ORBIT_DEMO_SMOKE") == "1" ||
-            Environment.GetEnvironmentVariable("WYU_WP15") == "on" ||
+            ReferenceSunlight.Enabled ||
             Environment.GetEnvironmentVariable("WYU_WP16_SMOKE") == "1"))
-            throw new InvalidOperationException("Far-horizon sky measurement cannot silently include Orbit, WP15 or props.");
+            throw new InvalidOperationException("Far-horizon sky measurement cannot include Orbit, WP15 or props. Set WYU_WP15=off.");
         if (!ReferenceSky.Enabled || !BiomeMeasurements.UseBiomes || Environment.GetEnvironmentVariable("WYU_PACKAGE_E") != "on")
             throw new InvalidOperationException("Sky measurement requires canonical G cameras and Packages B/E enabled.");
         var type = typeof(D3D12Renderer);
@@ -559,7 +559,7 @@ internal sealed partial class VolumeExploration
         var supplied = camera;
         var suppliedNear = supplied.Sunlight.HasValue ? supplied :
             ApplySunlight(supplied, FlightPresentationClock((tick, 0), _previewTime).Tick, 0);
-        var expected = !far || texturedOrbit ? suppliedNear : orbitDemo && suppliedNear.Sunlight is { } suppliedSun
+        var expected = !far || texturedOrbit ? suppliedNear : suppliedNear.Sunlight is { } suppliedSun
             ? supplied with { Tint = ReferenceSunlight.GlobeTint(supplied.Position, suppliedSun) } : supplied;
         // Production cameras start with neutral environment fields. Preserve the
         // fixed pose/projection while rebuilding exactly the synchronous weather,
@@ -747,7 +747,7 @@ internal sealed partial class VolumeExploration
             var weather = Atmosphere(baseCamera.Position, visualTick);
             var environment = ApplySky(ApplyAtmosphere(baseCamera, weather), visualTick, 0, weather, (sampleTick, 0));
             var nearCamera = ApplySunlight(environment, visualTick, 0);
-            return !far || texturedOrbit ? nearCamera : orbitDemo && nearCamera.Sunlight is { } sun
+            return !far || texturedOrbit ? nearCamera : nearCamera.Sunlight is { } sun
                 ? environment with { Tint = ReferenceSunlight.GlobeTint(environment.Position, sun) } : environment;
         }
     }

@@ -49,7 +49,7 @@ function Invoke-Arm([int]$Pair, [string]$Mode) {
     # Only the listed options reach the client. Both arms draw the same terrain from the same camera.
     foreach ($name in @($start.Environment.Keys | Where-Object { $_ -match '^(WYU|GROUNDWORK)_' })) { [void]$start.Environment.Remove($name) }
     $options = @{
-        GROUNDWORK_TWILIGHT_PREVIEW='1'; WYU_PACKAGE_E='on'; WYU_PACKAGE_G='on'; WYU_WP13_MEASURE='on'
+        GROUNDWORK_TWILIGHT_PREVIEW='1'; WYU_PACKAGE_E='on'; WYU_PACKAGE_G='on'; WYU_WP13_MEASURE='on'; WYU_WP15='off'
         WYU_PACKAGE_G_MEASURE='on'; WYU_SKY_MEASURE_PHASES='1'
     }
     if ($Smoke) { $options['WYU_SKY_MEASURE_SMOKE'] = '1' }

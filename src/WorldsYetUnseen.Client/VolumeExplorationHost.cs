@@ -253,7 +253,7 @@ internal static partial class GameHost
                 exploration.Props = renderHost.Props = new ReferenceProps(planet,
                     orbitDemo && OrbitDemoPreset.BoulderEnabled, observeBoulder: orbitPressure);
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
-                !ReferenceSunlight.OrbitEnabled))
+                !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
             if (planet is not null && (!scripted || BiomeMeasurements.UseBiomes || propsSmoke))
                 renderHost.SetBiomes(new ReferenceBiomes(planet));

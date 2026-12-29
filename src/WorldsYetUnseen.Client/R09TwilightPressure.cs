@@ -45,7 +45,7 @@ internal sealed class R09TwilightPressure
             Read("WYU_ORBIT_BOULDER") == "on" && Read("WYU_WP15") == "on" && Read("WYU_WP16_SMOKE") == "1";
         if (composition is not (FarHorizon or OrbitCombined) ||
             (orbit ? !orbitFlags || !R09IndependentTexturePressure.Requested : Read("WYU_ORBIT_DEMO_SMOKE") == "1" ||
-                Read("WYU_WP15") == "on" || Read("WYU_WP16_SMOKE") == "1") ||
+                ReferenceSunlight.Enabled || Read("WYU_WP16_SMOKE") == "1") ||
             !ReferenceDaylight.PreviewEnabled || ReferenceSky.Profile != Profile ||
             !ReferenceSky.Enabled || !BiomeMeasurements.UseBiomes || Read("WYU_PACKAGE_E") == "off" ||
             SkyMeasurements.Enabled || SkyHandoffDiagnostics.Enabled || Read("WYU_PACKAGE_G_SMOKE") == "1" ||

@@ -322,7 +322,7 @@ internal sealed partial class VolumeExploration
                 var subTick = fraction == 1 ? 0 : fraction;
                 var camera = FlightCamera(terrain.View, flight.State.Position, player.Heading, presentationTick, subTick);
                 var nearCamera = ApplySunlight(camera, presentationTick, subTick);
-                var orbitCamera = texturedOrbit ? nearCamera : orbitDemo && nearCamera.Sunlight is { } sun
+                var orbitCamera = texturedOrbit ? nearCamera : nearCamera.Sunlight is { } sun
                     ? camera with { Tint = ReferenceSunlight.GlobeTint(camera.Position, sun) } : camera;
                 var orbit = GlobeFrame(sequence, orbitCamera, flight.State.Position, player.Heading, presentationTick, subTick);
                 if (scripted && _weather is not null)

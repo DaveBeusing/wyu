@@ -125,7 +125,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
             $start.Environment['WYU_WP16_SMOKE'] = '0'
         }
     }
-    if ($TerrainShadows) { $start.Environment['WYU_WP15'] = 'on' }
+    if (!$TwilightPressure) { $start.Environment['WYU_WP15'] = if ($TerrainShadows) { 'on' } else { 'off' } }
     if ($SunlitReturn) { $start.Environment['WYU_R09_SUNLIT_RETURN'] = '1' }
     if ($IndependentTextureCopy) { $start.Environment['WYU_R09_INDEPENDENT_TEXTURE_COPY'] = '1' }
     if ($RecoveryMode -eq 'AtHandoff') { $start.Environment['WYU_R09_RECOVERY_AT_HANDOFF'] = '1' }
