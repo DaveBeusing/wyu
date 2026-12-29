@@ -104,6 +104,34 @@ $partial=@($optical | Where-Object {$_ -cne 'WYU R09 GPU Recovery held Optical 0
 Reject-ObserverProtocol {Read-Measurements $partial 'Retry' 0 $true $true $true} 'Optical missing at one checkpoint'
 $unknown=@($optical | ForEach-Object {$_ -creplace ' Optical ',' Unknown '})
 Reject-ObserverProtocol {Read-Measurements $unknown 'Retry' 0 $true $true $true} 'unknown GPU owner' 'Invalid or duplicate GPU owner record'
+# SceneColor is emitted by the existing engine alongside Optical, including zero allocations.
+$sceneColor=@(foreach($line in $optical){$line
+    if($line -cmatch '^WYU R09 GPU (\S+) (\S+) TextureStaging '){"WYU R09 GPU $($Matches[1]) $($Matches[2]) SceneColor 0 0 0 0 0 0"}})
+if(($sceneColor.Count-$optical.Count) -ne 7){throw 'Expected one SceneColor record per checkpoint.'}
+$withSceneColor=Read-Measurements $sceneColor 'Retry' 0 $true $true $true
+# Zero-valued optional ownership must leave every existing field and decision identical.
+foreach($property in $withOptical.PSObject.Properties.Name){
+    $sort=if($property -ceq 'Intervals'){@('Path','Phase')}else{@('Path','Role','Point','Owner','Qpc','Phase')}
+    $expected=@($withOptical.$property)
+    $actual=@($withSceneColor.$property)
+    if($property -ceq 'GpuOwners'){$actual=@($actual | Where-Object Owner -CNE 'SceneColor')}
+    if((ConvertTo-Json -InputObject @($expected | Sort-Object -Property $sort) -Depth 30 -Compress) -cne
+        (ConvertTo-Json -InputObject @($actual | Sort-Object -Property $sort) -Depth 30 -Compress)){
+        throw "SceneColor changed existing protocol fields: $property"
+    }
+}
+$rows=@($withSceneColor.Intervals | ForEach-Object {$copy=$_.PSObject.Copy();$copy.Warmup=$false;$copy})
+foreach($assignment in $summaryAssignments){. ([scriptblock]::Create($assignment.Extent.Text))}
+$numeric=@($summary | Where-Object {$null -ne $_.ProposedLimitMs} | Sort-Object Cohort,Path,Phase)
+if($numeric.Count -ne 12 -or (ConvertTo-Json -InputObject $numeric -Depth 8 -Compress) -cne $decisions[0]){
+    throw 'SceneColor changed the twelve numeric decisions.'
+}
+$script:passed++
+$partialSceneColor=@($sceneColor | Where-Object {$_ -cne 'WYU R09 GPU Recovery held SceneColor 0 0 0 0 0 0'})
+Reject-ObserverProtocol {Read-Measurements $partialSceneColor 'Retry' 0 $true $true $true} 'SceneColor missing at one checkpoint' '^Expected two resource checkpoints per path and one shutdown checkpoint\.$'
+Reject-ObserverProtocol {Read-Measurements ($sceneColor+'WYU R09 GPU Movement held SceneColor 0 0 0 0 0 0') 'Retry' 0 $true $true $true} 'duplicate SceneColor owner' 'Invalid or duplicate GPU owner record'
+$unknownSceneColor=@($sceneColor | ForEach-Object {$_ -creplace ' SceneColor ',' Unknown '})
+Reject-ObserverProtocol {Read-Measurements $unknownSceneColor 'Retry' 0 $true $true $true} 'unknown owner replacing SceneColor' 'Invalid or duplicate GPU owner record'
 Write-Host "R09 readiness observer protocol: $script:passed cases passed; unchanged original fields and 12 numeric decisions. Diagnostic only."
 $largeHelper=Join-Path ([IO.Path]::GetTempPath()) ('r09-observer-large-helper-'+[guid]::NewGuid().ToString('N')+'.ps1')
 $largeStream=[IO.File]::Open($largeHelper,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
