@@ -40,8 +40,10 @@ internal static partial class GameHost
         {
             await window.InitializeAsync(context, token).ConfigureAwait(false);
             await window.StartAsync(token).ConfigureAwait(false);
-            if (!AlphaWindowSize.TryApply((1920, 1080)))
-                throw new InvalidOperationException("Dense qualification requires a 1920x1080 client area.");
+            // WARP runs only check the route, on desktops that cannot hold the reference size.
+            var size = warp ? (Width: 960, Height: 540) : (Width: 1920, Height: 1080);
+            if (!AlphaWindowSize.TryApply(size))
+                throw new InvalidOperationException($"Dense qualification requires a {size.Width}x{size.Height} client area.");
             if (!runtime.TryAllocateWorldId(out var id))
                 throw new InvalidOperationException("Could not allocate the qualification world.");
             var world = runtime.OpenWorld(id, WorldQuota,
@@ -76,7 +78,7 @@ internal static partial class GameHost
             if (lifecycleDirectory is not null)
                 await exploration.RunWp16LifecycleAsync(terrain, renderer, lifecycleDirectory, token).ConfigureAwait(false);
             else
-                await exploration.RunDenseCookedSceneAsync(terrain, renderer, props!, configuration, token).ConfigureAwait(false);
+                await exploration.RunDenseCookedSceneAsync(terrain, renderer, props!, configuration, size, token).ConfigureAwait(false);
         }
         catch (Exception error)
         {
@@ -222,7 +224,7 @@ internal static class Wp16CookedScene
 internal sealed partial class VolumeExploration
 {
     internal async Task RunDenseCookedSceneAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
-        D3D12PropCells props, Wp16QualificationConfiguration configuration, CancellationToken token)
+        D3D12PropCells props, Wp16QualificationConfiguration configuration, (int Width, int Height) size, CancellationToken token)
     {
         var state = await OpenTerrainAsync(terrain, renderer, token).ConfigureAwait(false);
         var eye = state.Position with { Y = state.Position.Y + 100 };
@@ -253,7 +255,7 @@ internal sealed partial class VolumeExploration
                 throw new InvalidOperationException("Create a regular dense capture directory before running the route.");
         }
         using var captureWindow = captureDirectory is null ? null : new SkyPixels.CaptureWindow();
-        for (int frame = 0; frame < 120 + 60 + Wp16CookedScene.MeasuredFrames; frame++)
+        for (int frame = 0; frame < 120 + 60 + configuration.Frames; frame++)
         {
             // Every camera registration occupies the bounded terrain event journal.
             // Retire it through the same empty engine barriers/drain as Twilight,
@@ -305,8 +307,8 @@ internal sealed partial class VolumeExploration
             }
             Drain(terrain);
             var rendered = renderer.Read();
-            if (rendered.AppliedWidth != 1920 || rendered.AppliedHeight != 1080)
-                throw new InvalidOperationException("Dense qualification lost its 1920x1080 render size.");
+            if (rendered.AppliedWidth != size.Width || rendered.AppliedHeight != size.Height)
+                throw new InvalidOperationException($"Dense qualification lost its {size.Width}x{size.Height} render size.");
             var statistics = props.ReadStatistics();
             var balance = snapshot.GetBalance(D3D12ResourceOwner.Props);
             peakUpload = Math.Max(peakUpload, statistics.UploadBytes);
@@ -398,10 +400,10 @@ internal sealed partial class VolumeExploration
                 livePropBacking = balance.LiveBytes, retainedPropBacking = balance.RetainedBytes,
                 producerCpuUpperBound = Wp16CookedScene.ProducerCpuUpperBound,
             }));
-            if (observed == 60 + Wp16CookedScene.MeasuredFrames)
+            if (observed == 60 + configuration.Frames)
                 break;
         }
-        if (observed != 60 + Wp16CookedScene.MeasuredFrames)
+        if (observed != 60 + configuration.Frames)
             throw new InvalidOperationException("Dense qualification did not collect its complete frame denominator.");
         if (configuration.Props && configuration.Phase == "lod-transition" && (lodInstanceTransitions == 0 || stableHysteresisSamples == 0))
             throw new InvalidOperationException("Streaming phase did not exercise actual native LOD transitions and stable hysteresis bands.");
@@ -411,7 +413,7 @@ internal sealed partial class VolumeExploration
             throw new InvalidOperationException("Dense camera-only diagnostic changed the environment clock or terrain publication.");
         Console.WriteLine("WP16 DENSE SUMMARY " + JsonSerializer.Serialize(new
         {
-            selector, configuration.Seed, configuration.Phase, propsEnabled = configuration.Props, measuredFrames = Wp16CookedScene.MeasuredFrames, warmupFrames = 60,
+            selector, configuration.Seed, configuration.Phase, propsEnabled = configuration.Props, measuredFrames = configuration.Frames, warmupFrames = 60,
             submittedAfterCulling = configuration.Props ? Wp16CookedScene.Instances : 0, coverageTransitions, lodInstanceTransitions, stableHysteresisSamples, firstLodTransitionFrame, lastLodTransitionFrame, terrainBrickRequests, additionalTerrainBrickRequests = 0, peakUpload, peakNative, peakBacking, peakDraws,
             boulderNearSha256 = OrbitDemoPreset.BoulderDigest(0), boulderFarSha256 = OrbitDemoPreset.BoulderDigest(1),
             completeReferenceAcceptance = false,
@@ -420,7 +422,7 @@ internal sealed partial class VolumeExploration
     }
 }
 
-internal sealed record Wp16QualificationConfiguration(ulong Seed, string Phase, bool Props)
+internal sealed record Wp16QualificationConfiguration(ulong Seed, string Phase, bool Props, int Frames)
 {
     internal static Wp16QualificationConfiguration Read()
     {
@@ -432,7 +434,14 @@ internal sealed record Wp16QualificationConfiguration(ulong Seed, string Phase, 
             throw new InvalidOperationException("Unknown WP16 qualification phase.");
         var props = Environment.GetEnvironmentVariable("WYU_WP16_QUALIFICATION_PROPS") ?? "on";
         if (props is not ("on" or "off")) throw new InvalidOperationException("Unknown WP16 props arm.");
-        return new(seed, phase, props == "on");
+        // Fewer frames only check that the route works. The LOD phase needs its full length for its transitions.
+        var framesText = Environment.GetEnvironmentVariable("WYU_WP16_QUALIFICATION_FRAMES");
+        var frames = Wp16CookedScene.MeasuredFrames;
+        if (framesText is not null && (!int.TryParse(framesText, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out frames) || frames is < 1 or > Wp16CookedScene.MeasuredFrames ||
+            phase == "lod-transition" && frames != Wp16CookedScene.MeasuredFrames))
+            throw new InvalidOperationException("WP16 qualification frames must be 1 to 2000, and 2000 in the LOD phase.");
+        return new(seed, phase, props == "on", frames);
     }
 }
 
