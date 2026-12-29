@@ -1,4 +1,4 @@
-# WP16 comparison of the default and the packed prop selection on the dense native route with 52,001 visible instances.
+# WP16 comparison of the per-instance (arm "default") and the packed prop selection on the dense native route with 52,001 visible instances.
 # Every run is a new process and measures 2,000 frames after 60 warm-up frames. The order of the two arms alternates per pair.
 # The gate is render CPU p99 of at most 500 us for visibility, LOD selection and draw recording together, in every packed run.
 # The script writes the summary and then throws when the gate is FAILED.
@@ -50,7 +50,8 @@ function Measure-Arm([string]$Phase, [int]$Pair, [string]$Arm) {
     }
     foreach ($entry in $settings.GetEnumerator()) { $start.Environment[$entry.Key] = $entry.Value }
     $start.Environment['WYU_WP16_QUALIFICATION_PHASE'] = $Phase
-    if ($Arm -ne 'default') { $start.Environment['GROUNDWORK_WP16_PACKED_SELECTION'] = '1' }
+    # Set in both arms, so that the engine's own default does not matter.
+    $start.Environment['GROUNDWORK_WP16_PACKED_SELECTION'] = if ($Arm -eq 'default') { '0' } else { '1' }
     if ($Arm -eq 'packed-plain') { $start.Environment['WYU_WP16_QUALIFICATION_DEBUG_LAYER'] = 'off' }
     $output = [IO.File]::Create($log); $errors = [IO.File]::Create("$log.stderr"); $process = $null
     try {
