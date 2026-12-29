@@ -15,6 +15,9 @@ internal static class VolumeGroundFogProof
         Require(combined.PreviewGroundFog && combined.PreviewClouds && combined.PreviewTreeCutouts && combined.PreviewPropMips,
             "Combined optical/material options were lost.");
         Require(combined.WalkingPolicy == VolumeWalkingPolicy.None, "Fog changed walking policy.");
+        var distant = VolumeAuroraOptions.Parse(["--preview-distant-terrain"]);
+        Require(distant.PreviewDistantTerrain && !distant.RequiresForegroundOptics && !combined.PreviewDistantTerrain,
+            "Distant terrain must stay a separate start option.");
         var reuseFog = VolumeAuroraOptions.Parse(["--free-test-world", "--preview-local-edit-reuse", "--preview-ground-fog"]);
         Require(reuseFog.PreviewLocalEditReuse && reuseFog.PreviewGroundFog && reuseFog.FreeTestWorld,
             "Fog and local-edit reuse options must survive their shared named-argument integration.");

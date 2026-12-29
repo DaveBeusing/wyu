@@ -950,13 +950,13 @@ internal sealed partial class VolumeExploration
             var legacyForward = Vector3.Normalize(-legacyUp + ProceduralGlobe.Float(heading) * 0.35f);
             var legacyEye = FlightEye(position);
             return ApplyAtmosphere(new(view, legacyEye, legacyForward, legacyUp, 0.95f,
-                0.08f, 210, Vector4.One, Sky), Atmosphere(legacyEye, visualClock.Tick, visualClock.Fraction));
+                0.08f, FlightViewFarPlane, Vector4.One, Sky), Atmosphere(legacyEye, visualClock.Tick, visualClock.Fraction));
         }
         var (forward, up) = ProceduralGlobe.ViewBasis(position, heading);
         var eye = FlightEye(position);
         var weather = Atmosphere(eye, visualClock.Tick, visualClock.Fraction);
         return ApplySky(ApplyAtmosphere(new(view, eye, forward, up, ProceduralGlobe.FieldOfView,
-            0.08f, 210, Vector4.One, Sky), weather), visualClock.Tick, visualClock.Fraction, weather, actualClock);
+            0.08f, FlightViewFarPlane, Vector4.One, Sky), weather), visualClock.Tick, visualClock.Fraction, weather, actualClock);
     }
 
     private async Task<SkyPixels[]> CaptureFlightSkyAsync(D3D12Renderer renderer, VolumeViewIdentity view,

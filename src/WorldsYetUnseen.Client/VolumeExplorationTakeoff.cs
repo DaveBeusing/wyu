@@ -19,26 +19,30 @@ internal sealed partial class VolumeExploration
         if (work is null)
             return null;
         var build = ExecuteTerrainAsync(work, token, "takeoff-prebuild");
+        var distantTerrain = PrepareDistantTerrain(selection, token);
+        Task ready = distantTerrain is null ? build : Task.WhenAll(build, distantTerrain);
         try
         {
             using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
-            while (!build.IsCompleted)
+            while (!ready.IsCompleted)
             {
                 // A closing or minimized window skips the frame. The takeoff load applies its usual checks afterwards.
                 if (renderer.Read() is { FirstFault: null, Lifecycle: RendererLifecycle.Running, Surface: RenderSurfaceState.Drawable })
                     RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                         SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
                 Drain(terrain);
-                await Task.WhenAny(build, cadence.WaitForNextTickAsync(token).AsTask()).ConfigureAwait(false);
+                await Task.WhenAny(ready, cadence.WaitForNextTickAsync(token).AsTask()).ConfigureAwait(false);
             }
-            await ((Task)build).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await ready.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             token.ThrowIfCancellationRequested();
+            if (distantTerrain is { IsCompletedSuccessfully: true })
+                _distantTerrain = distantTerrain.Result;
             return work;
         }
         catch
         {
             work.Dispose();
-            await ((Task)build).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await ready.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             throw;
         }
     }
