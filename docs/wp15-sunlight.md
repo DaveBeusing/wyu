@@ -563,3 +563,67 @@ Result archives, SHA-256 in call order:
 `455d39ab7f5f6a03748ecc89eba1987a2ad9a2b336d61f41184ffcd9e98e1dc2`,
 `a19d1b5a54d1559da9b08e850135281ac6aa1cd419dd6c1ac40dd20a55f10a5e`,
 `706544307815cec264b5064db3c7ca5abd1b8a71ca14023fc1a5d50295749f3a`.
+
+### Reference measurement on AEROG · 29 December 2026
+
+The owner accepted AEROG as the replacement for the WP11 reference computer
+(i9-10850K / RTX 5070) for the terrain shadow gates on 29 December 2026
+([ADR-0011](https://github.com/DaveBeusing/Groundwork/blob/master/docs/adr/ADR-0011-reference-measurement-policy.md)).
+It has the same GPU model, an RTX 5070 (`10DE:2F04`, driver 32.0.16.2140), and a newer
+CPU, a Core Ultra 9 285K. The CPU results therefore do not cover the older
+processor. The power plan was Balanced. WYU was 02a9df3 with package
+0.1.0-dev.52559597012.1, Groundwork was its source 9447ca8.
+
+Each measurement ran once. No run failed and no value exceeded a limit.
+
+| 1920 × 1080, 2,000 frames per variant and phase | Limit p95 / p99 | Midday | Low sun | Quick turns |
+| --- | ---: | ---: | ---: | ---: |
+| Engine fixture, incremental GPU p95 / p99 (ms) | 1.5 / 2.0 | 0.058 / 0.540 | 0.054 / 0.536 | 0.048 / 0.519 |
+| Engine fixture, shadow CPU p99 (ms) | 0.30 | 0.161 | 0.149 | 0.146 |
+| WYU route, incremental GPU p95 / p99 (ms) | 1.5 / 2.0 | 0.057 / 0.300 | 0.185 / 0.308 | 0.206 / 0.368 |
+| WYU route, total GPU change p95 / p99 | report only | +14% / +14% | +19% / +6% | +70% / +23% |
+
+The engine fixture used five pairs of 2,000 frames per phase, the WYU route
+five pairs of 400. Shadows allocated 0 bytes per frame and held 8 MiB
+(limit 16 MiB).
+
+`Measure-WyuR09.ps1` passed all 48 starts: the stock and the sunlit route,
+each off and on, Normal and Retry, with one warm-up and five measured starts
+per group. Values are the maximum in ms over the measured starts of both
+cohorts:
+
+| Path and interval | Limit | Stock off | Stock on | Sunlit off | Sunlit on |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Movement, publishing worker | 1500 | 221 | 217 | 239 | 239 |
+| Movement, full route | 3000 | 310 | 297 | 327 | 328 |
+| FirstEdit, publishing worker | 1550 | 93 | 56 | 59 | 48 |
+| FirstEdit, full route | 3250 | 118 | 82 | 83 | 73 |
+| Recovery, publishing worker | 2000 | 46 | 47 | 44 | 41 |
+
+Both 50 ms intervals stayed at or below 2.95 ms. In all twelve sunlit starts
+with shadows the renderer of the return released its two maps at shutdown.
+Nothing stayed resident in any start.
+
+- The engine p99 is about ten times its p95 in every pair, also in the pair
+  without user input. The GPU clock moved between 180 and 2550 MHz during that
+  run. This may be the reason, but it is not confirmed.
+- Someone used the computer several times during the engine run, for about a
+  minute during the first WYU starts and once during the pressure starts.
+- The pressure starts used an unmodified copy of the installer payload, checked
+  against the installer manifest. The WYU route ran from the Release build.
+  NOT RUN: an installed client.
+
+Result archives, SHA-256: engine fixture
+`0ac24a2e1c236f3e0214c62aba9a39a202548411edc69bb995f9f030166d31cc`, WYU route
+`6f8a353ce373781280dd3618fc1eed4265f5137c3b168539d268e9c8760876eb`, pressure
+starts in call order (off Normal, on Normal, on Retry, off Retry; stock, then
+sunlit):
+`b61cff10f3a52cd5cc1cab9e98e95ea603eb49f5776f8474bfbe07b3ede85239`,
+`05fc40d7f5b23fb904ce9e2fa9b22d0e150b1a3add9ff60bb0822fa79f1ec08c`,
+`4c912e7d1c77faf82f4f541e1556f3d5ddf12347218a9de917e68e2623e9816e`,
+`3ee72139e0ef0ca46b6b805eeb41051837d21f7600295f6f164e9c2edd444b97`,
+`3af08a166490bbf325d22b16e3278094e0d1d69b0bdb0827863c1ca9db27b435`,
+`ba0fc6c375b1d19c7b3cbd80878ddd4dad4916546284c88b02b61f929829c804`,
+`1266ae1cde85d5fad66a5a17e13af906fbf17f15eb45d66825cc78cd8d794a43`,
+`7b3f65c97ad915c5c1dbeb271529ba492f0f7ac8c9ad4c7725520dd07ad5c4bf`.
+WP15 stays opt-in until the owner approves the default.
