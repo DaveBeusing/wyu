@@ -53,7 +53,8 @@ and not saved. Without it the recipe above stays in use.
 
 - It needs the default scene color output. With `WYU_SCENE_COLOR=0` the sky has no clouds.
 - `--preview-cloud-shape-only` has no effect on layers.
-- The GPU cost is not measured yet. In orbit almost every pixel crosses clouds.
+- The march is spread over four frames (`RenderOpticalQuality.TemporalCloudLayers`). Groundwork measured about half the GPU
+  time of the full march. Close clouds are softer during fast flight. Other start options keep the full march.
 - The clouds do not shade the ground, and there is no rain.
 
 The [scene views](scene-views.md) `layers-fair`, `layers-rain` and `layers-storm` show three kinds of weather.

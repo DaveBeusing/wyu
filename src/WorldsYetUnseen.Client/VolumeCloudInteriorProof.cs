@@ -1,4 +1,5 @@
 using System.Numerics;
+using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Rendering.Optics;
 using Groundwork.Voxels;
@@ -63,6 +64,9 @@ internal static class VolumeCloudInteriorProof
             CloudLightDensityQuality.Full, out var actual) && actual.GroundFog is null &&
             actual.Clouds is not null && actual.Optical is { VolumeForeground: true },
             "Actual regional clouds must reach the foreground request without a ground-fog request.");
+        Require(oldSky.Optical is { Quality: RenderOpticalQuality.FullResolution128 } && newSky.Optical is { Quality: RenderOpticalQuality.FullResolution128 } &&
+            VolumeAuroraProfile.Apply(basis, 42, tick, .5, layered).Optical is { Quality: RenderOpticalQuality.TemporalCloudLayers },
+            "Only cloud layers may spread their march over several frames.");
         // The layers replace the single cloud, at every hour and on the flight route as well.
         foreach (var hour in new ulong[] { 0, 9_000, 18_000, 27_000 })
         {
