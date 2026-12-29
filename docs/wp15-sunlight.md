@@ -35,8 +35,8 @@ to the landing pose and tick.
 
 ## Performance capture
 
-The published limits apply to the default. The reference measurement on AEROG at
-the end of this page covers them, except for a run with an installed client.
+The published limits apply to the default. The reference measurement and the
+installed check on AEROG at the end of this page cover them.
 
 Build the Release client and run
 
@@ -628,3 +628,58 @@ sunlit):
 `1266ae1cde85d5fad66a5a17e13af906fbf17f15eb45d66825cc78cd8d794a43`,
 `7b3f65c97ad915c5c1dbeb271529ba492f0f7ac8c9ad4c7725520dd07ad5c4bf`.
 The owner then approved the change of the default on 29 December 2026.
+
+### Installed check of the default on AEROG · 29 December 2026
+
+The first installed check used WYU 9006305 with package
+0.1.0-dev.52559597012.1. It stayed within all limits and FAILED on the images:
+small dark patches on sunlit terrain, jagged shadow edges and thin stripes
+under a low sun. The shadow comparison extended the plane of one terrain
+triangle to the neighbouring ones.
+[Groundwork #478](https://github.com/DaveBeusing/Groundwork/pull/478) replaced it.
+
+The check then ran again with WYU 8911800 and package 0.1.0-dev.52617988144.1.
+Each measurement ran once.
+
+| 1920 × 1080, incremental GPU p95 / p99 (ms) | Limit | Midday | Low sun | Quick turns |
+| --- | ---: | ---: | ---: | ---: |
+| Engine fixture at Groundwork 2d3c727 | 1.5 / 2.0 | 0.096 / 0.450 | 0.093 / 0.464 | 0.074 / 0.383 |
+| WYU route | 1.5 / 2.0 | 0.068 / 0.231 | 0.067 / 0.193 | 0.089 / 0.199 |
+| WYU route, total GPU change p95 / p99 | report only | +15.6% / +4.6% | +18.0% / +4.7% | +24.8% / +0.8% |
+
+The engine fixture used five pairs of 2,000 frames per phase, the WYU route
+five pairs of 400. In the engine fixture the wider filter raises p95 by 56 to
+72%. Shadow CPU p99 stayed at or below 0.142 ms, with 0 bytes allocated per
+frame and 8 MiB of maps. The lower WYU values are not a speedup: pairs scatter,
+and the package contains other changes.
+
+All 12 pressure starts of the installed client passed. Maximum over the ten
+measured starts in ms:
+
+| Path | Publishing worker (limit) | Full route (limit) | 50 ms interval |
+| --- | ---: | ---: | ---: |
+| Movement | 257 (1500) | 339 (3000) | 1.9 |
+| FirstEdit | 95 (1550) | 119 (3250) | 1.6 |
+| Recovery | 13 (2000) | no limit | 1.5 |
+
+The installed client drew shadows without a setting, and `WYU_WP15=off`
+returned to uniform daylight. It was uninstalled afterwards without leftovers.
+
+Images of the same views before and after the fix:
+
+- PASSED: dark patches, jagged edges and stripes are gone. The shadow of the
+  boulder near the start starts at the rock and has the same darkness, with a
+  slightly softer edge.
+- KNOWN DEFECT: fine ribs on the sunlit side of that boulder, 3 to 8% darker
+  than their surroundings. The likely cause is that the smooth normal of a
+  steep, coarse rock differs from its triangles. This is not confirmed.
+- NOT RUN: plant shadows. No plants are in these views.
+- Ground is darker than with `WYU_WP15=off`, also without a visible shadow: about
+  30% under a low sun, 15 to 23% under a higher sun and about half on one bright
+  slope before landing. The amount did not change with the fix. `off` also
+  replaces the sunlight with uniform daylight, which most likely explains it.
+
+There was user input during pairs 2 and 3 of the WYU route and pairs 4 and 5 of
+the engine fixture. The median GPU clock was 472 MHz during the WYU route, so
+the GPU was far from full load. The ground images come from the Release build,
+the flight images from the installed client.
