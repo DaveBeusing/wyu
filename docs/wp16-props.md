@@ -10,7 +10,9 @@ Run the guarded NVIDIA route after the verified consumer build with `pwsh -File 
 
 `--world-catalogue-proof` runs in Windows CI without a renderer and covers three placement cases. After the ground under a tree is removed, reused and resampled cells must equal a complete resample. Saving that edit and opening it in a new world must reproduce every prop ID, model, transform and tint. One sampled prop of each model crosses its game LOD distances, including cell replacement and unload. These cases check placement and selection, not native uploads, drawn images or timing.
 
-The full WP16 acceptance in WYU #44 also includes the dense stress fixture, native edit and hysteresis evidence, and reference-class performance budgets. Those remain open. The [reference measurement policy](reference-measurement-policy.md) keeps the applicable functional and safety checks binding for merge and preview and the reference-class budgets binding for production qualification.
+`pwsh -File scripts/Measure-PropSelection.ps1 -OutputDirectory <new directory>` compares the default and the packed engine selection on the native dense route with 52,001 visible instances. It runs three phases with five pairs of 2,000 frames each. The gate is render CPU p99 of at most 500 µs for visibility, LOD selection and draw recording together in every packed run. The route uses the D3D12 debug layer. The default arm is measured by an instrumented two-pass selection, so only the absolute packed value decides. The game keeps the default selection. Windows CI runs one short pair on WARP to check the route and equal draws, never the gate.
+
+The full WP16 acceptance in WYU #44 also includes a passing dense stress run, native edit and hysteresis evidence, and reference-class performance budgets. Those remain open. The [reference measurement policy](reference-measurement-policy.md) keeps the applicable functional and safety checks binding for merge and preview and the reference-class budgets binding for production qualification.
 
 ## Workstation evidence
 
