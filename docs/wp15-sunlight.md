@@ -505,7 +505,7 @@ shadows. No terrain, jobs or GPU resources remained after shutdown.
   without shadows ran first. The alternating run below did not confirm it.
 - Recovery ran without shadows. The route starts at noon and lands after sunset
   (tick 29664, no direct sunlight), so the near renderer of the return never
-  created shadow maps. Recovery with shadows is NOT RUN.
+  created shadow maps. The sunlit return below covers this case.
 - The client ran from an unmodified copy of the installer payload, checked
   against the installer manifest. It was not installed.
 - Someone used the laptop for about ten seconds during the series with shadows.
@@ -530,3 +530,36 @@ and faster in six. The run shows no slowdown from shadows, but it cannot rule
 out a small one: the laptop was in use during all twelve calls, and single
 starts ranged from 83 to 174 ms. A long plan stage also occurred without
 shadows.
+
+### Sunlit return · 29 December 2026
+
+`-SunlitReturn` starts the same route at tick 17000, so the sun is up at the
+start and at the landing (tick 37664, direct light 0.65). WYU 02a9df3 with
+package 0.1.0-dev.52559597012.1 ran 24 starts on the same laptop in the order
+Normal off, Normal on, Retry on, Retry off, each with one warm-up and five
+measured starts. All starts passed on the first attempt and no value exceeded
+a limit of the runner. Values are p50 / maximum in ms:
+
+| Path and interval | Limit | Normal off | Normal on | Retry off | Retry on |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Movement, full route | 3000 | 262.3 / 277.8 | 237.8 / 258.9 | 213.6 / 280.7 | 276.5 / 331.1 |
+| FirstEdit, full route | 3250 | 109.2 / 130.2 | 108.3 / 127.0 | 94.6 / 118.7 | 127.8 / 175.5 |
+| Recovery, publishing worker | 2000 | 58.5 / 66.1 | 51.4 / 63.2 | 62.7 / 64.8 | 65.3 / 78.4 |
+| Recovery, handoff to BeginTick | none | 52.2 / 59.0 | 58.8 / 59.9 | 58.0 / 67.3 | 63.6 / 94.9 |
+
+Both 50 ms intervals stayed at or below 4.5 ms on every path. In all twelve
+starts with shadows, the renderer of the return created two shadow maps
+(8 MiB) and released them at shutdown. Without shadows it created none.
+
+- The maps appear with the first shadowed terrain frame, after both Recovery
+  checkpoints. The Recovery upload itself therefore never overlaps with
+  resident shadow maps.
+- The handoff to BeginTick took about 6 ms longer with shadows at the median.
+  Five starts per group are too few to confirm this. The interval has no limit.
+- There was brief user input in three of the four calls.
+
+Result archives, SHA-256 in call order:
+`6dac53e50e325541bcbb5644a77f08881ad863d0186f7a3be63a398be8613b27`,
+`455d39ab7f5f6a03748ecc89eba1987a2ad9a2b336d61f41184ffcd9e98e1dc2`,
+`a19d1b5a54d1559da9b08e850135281ac6aa1cd419dd6c1ac40dd20a55f10a5e`,
+`706544307815cec264b5064db3c7ca5abd1b8a71ca14023fc1a5d50295749f3a`.
