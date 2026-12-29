@@ -62,6 +62,22 @@ Reference machine, 29 December 2026, master `bd29a64`, engine `0.1.0-dev.5255959
 
 The queries and uploads are those in camera-only frames. Over the whole runs, terrain packing evaluated 154,710 colors in 3 uploads on the ground route and 411,474 colors in 6 uploads on the flight route. The 24,578 globe samples all fell into the ascent.
 
+## First terrain preparations
+
+The first terrain preparations and globe builds of a process ran unoptimized code. By default, .NET counts calls only after 100 ms without newly loaded code, and a flight keeps loading code. Methods with loops were not affected because the client already disables Quick JIT for loops, but the small methods called inside them were. The client therefore sets `System.Runtime.TieredCompilation.CallCountingDelayMs` to 0, so frequently called methods are optimized in the background right away.
+
+Four CPU container, seed 42, fresh process for each run, ground fog and terrain material data included, engine `d3fa757`:
+
+| Time (ms) | Default delay | No delay |
+| --- | ---: | ---: |
+| First terrain preparation, 3 runs | 301 to 315 | 128 to 154 |
+| Second terrain preparation, 3 runs | 81 to 97 | 49 to 59 |
+| Later terrain preparations, 3 runs | 47 to 51 | 47 to 61 |
+| First globe build, 5 runs | 128 to 218 | 86 to 105 |
+| Second globe build, 5 runs | 73 to 102 | 34 to 43 |
+
+Allocations are unchanged. To compare on one build, set `DOTNET_TC_CallCountingDelayMs=64` for the default of 100 ms. The variable is read as hexadecimal and overrides the client setting. Frame times during startup and the effect on the reference machine have not been measured.
+
 ## Globe build without a window
 
 After a Release build of the client, this command times the production globe build without a window or GPU, with `40` as the number of pairs:
