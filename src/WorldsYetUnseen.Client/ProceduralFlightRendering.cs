@@ -363,6 +363,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         SkyHandoffDiagnostics.Mark("owner-create-end");
         _orbitalCapture?.FullFrameTiming?.Register(Current);
         SkyMeasurements.Attach(Current);
+        SunlightMeasurements.Attach(Current);
         WarpReadback?.Attach(Current);
         var context = new EngineModuleContext(clock, timing, _runtime.Reporter, _runtime.StopControl);
         SkyHandoffDiagnostics.Mark("renderer-initialize-begin");
@@ -404,6 +405,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         if (renderer is not null)
         {
             SkyMeasurements.Flush(renderer);
+            SunlightMeasurements.Flush(renderer);
             TexturePressure?.Detach(renderer);
         }
         _runtime = null;

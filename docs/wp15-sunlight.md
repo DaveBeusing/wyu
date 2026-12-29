@@ -37,21 +37,21 @@ The published limits apply to production qualification. The
 and unqualified preview while the feature stays opt-in and the functional
 checks above pass.
 
-Use scripts/Measure-ReferenceSunlight.ps1 with a copy of the Release client that
-contains a Groundwork renderer instrumented from commit 695db49. In a
-separate Groundwork checkout at that commit, apply
-scripts/groundwork-wp15-timestamps.patch from WYU with git apply --unidiff-zero.
-Build Groundwork.Rendering.D3D12 in Release and copy only that DLL into
-the measurement copy of the WYU client directory. The package-pinned
-functional build uses the verified archive as published. The
-instrumentation uses direct queue timestamps around the shadow passes,
-terrain pass and entire frame command list, plus render-thread CPU and
-allocation counters for cascade setup, selection and pass recording. It
-returns the samples by accepted frame sequence after GPU retirement. Replay
-data uses seed 42, 1920 × 1080 windowed, five paired runs, 40 warm-up frames
-per phase and 400 captured frames per run and variant. The off/on order
-alternates. Compare the per-run and pooled budgets; the script returns a
-failure if any checked budget is exceeded.
+Build the Release client and run
+
+    pwsh scripts/Measure-ReferenceSunlight.ps1 -Assembly <client.dll> -OutputDirectory <new directory>
+
+The client reads the frame, terrain and per-cascade GPU time from the
+diagnostic hooks of the pinned Groundwork package, so the measured renderer
+is the shipped one. The replay uses seed 42, 1920 × 1080 windowed, five paired
+runs, 40 warm-up frames per phase and 400 captured frames per run and variant.
+The off/on order alternates. The script checks the GPU budgets per run and
+pooled, and returns a failure if any of them is exceeded. It does not measure
+cascade CPU time, allocations or shadow memory.
+
+The results below, up to the moving-sun replay, came from earlier packages
+with a renderer patched by one of the scripts/groundwork-wp15-*.patch files.
+Those patches also recorded CPU time, allocations and memory.
 
 This workstation evidence is separate from WP11 reference and production
 qualification. A GPU command-list interval excludes DXGI Present and DWM.
