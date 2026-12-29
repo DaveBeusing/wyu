@@ -39,6 +39,8 @@ internal static class NativeOrbitFalseRejectionOracle
     internal const string ReviewedMeshObservationOrdinaryRenderer = "0.1.0+89a05754f981a53978ad503581f185a28d6a855d";
     // Exact successor: the opt-in material readback leaves the ordinary vertex path unchanged.
     internal const string ReviewedMaterialReadbackOrdinaryRenderer = "0.1.0+9371ff52f463b1552508ae802f8cef86044af89b";
+    // Exact successor: layered and reduced clouds add sky pixel shaders only; the ordinary vertex path is unchanged.
+    internal const string ReviewedCloudLayerOrdinaryRenderer = "0.1.0+91e13e9cbac2fef8962d209f4d1bf0cf0c5f8019";
 
     // Classify once from the actual assembly identity (or the provenance-bound inventory).
     // Legacy eligibility is deliberately unchanged; the reviewed successor is path-restricted.
@@ -53,7 +55,8 @@ internal static class NativeOrbitFalseRejectionOracle
         string.Equals(renderer, CapturedOpticalSuccessorOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, CapturedAudioRecoveryOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedMeshObservationOrdinaryRenderer, StringComparison.Ordinal) ||
-        string.Equals(renderer, ReviewedMaterialReadbackOrdinaryRenderer, StringComparison.Ordinal) ?
+        string.Equals(renderer, ReviewedMaterialReadbackOrdinaryRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, ReviewedCloudLayerOrdinaryRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain : NativeOrbitVertexTransformProfile.Unsupported;
 
     internal static bool SupportsCapturedVertexTransformPath(NativeOrbitVertexTransformProfile profile,

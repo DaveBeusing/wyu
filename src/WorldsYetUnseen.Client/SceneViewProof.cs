@@ -1,5 +1,6 @@
 using System.Numerics;
 using Groundwork.Rendering;
+using Groundwork.Rendering.Optics;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 
@@ -27,6 +28,11 @@ internal static class SceneViewProof
         Require(Sample("clouds-fair").Clouds!.Value.FormationWeights!.Value.X > .75f &&
             Sample("clouds-overcast").Clouds!.Value.FormationWeights!.Value.Y > .75f &&
             Sample("clouds-storm").Clouds!.Value.FormationWeights!.Value.W > .75f, "A cloud view shows another formation.");
+
+        var (fair, rain, storm) = (Layers("layers-fair"), Layers("layers-rain"), Layers("layers-storm"));
+        Require(fair.Low is { Coverage: > .1f and < .5f, Convection: > .75f } && fair.High.Coverage > .1f, $"No fair weather: {fair}.");
+        Require(rain.Low is { Coverage: 1, OpticalDepth: > 20 }, $"No closed rain deck: {rain}.");
+        Require(storm.Low is { Anvil: > .75f, ThicknessMeters: > 45 }, $"No thunderstorm: {storm}.");
 
         Require(SameCamera("valley-dawn", "valley-noon") && SameCamera("sky-noon", "sky-dusk") && SameCamera("sky-noon", "sky-night"),
             "Views that compare times must share seed, camera and options.");
@@ -60,6 +66,14 @@ internal static class SceneViewProof
         var planet = new ReferencePlanet(new Guid("9d4db206-c923-47d3-b9e3-1c341c244f02"), view.Seed);
         var foot = planet.FindSpawnCandidates().First();
         return (new(planet), new(foot.X, foot.Y + 1.65, foot.Z));
+    }
+
+    private static CloudLayers Layers(string name)
+    {
+        var sky = Sample(name);
+        Require(VolumeCloudProfile.ValidSky(sky) && sky.Clouds is null && sky.CloudLighting is not null &&
+            sky.Optical is { VolumeSky: true, VolumeForeground: true }, $"{name} does not ask for foreground cloud layers.");
+        return sky.CloudLayers!.Value;
     }
 
     private static AuroraVisualPhase Phase(string name)

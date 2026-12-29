@@ -999,7 +999,7 @@ internal sealed partial class VolumeExploration
         (ulong Tick, double Fraction) visualClock, (ulong Tick, double Fraction) actualClock,
         ReferenceWeather? weather, VolumeAuroraOptions? options, bool? fogOverride, bool orbitDemo = false)
     {
-        var candidate = sky with { Clouds = null, CloudLighting = null, GroundFog = null };
+        var candidate = sky with { Clouds = null, CloudLayers = null, CloudLighting = null, GroundFog = null };
         if (sky.Celestial.HasValue)
             candidate = candidate with { Celestial = ReferenceNightSky.CreateVisible(candidate,
                 visualClock.Tick, visualClock.Fraction, orbitDemo) };
@@ -1012,8 +1012,7 @@ internal sealed partial class VolumeExploration
             Math.Abs(eye.Z) <= 2d * sky.PlanetRadiusMeters && (eye.X != 0 || eye.Y != 0 || eye.Z != 0) &&
             VolumeCloudProfile.TryApply(candidate, seed, cloudTick, cloudFraction,
                 (float)ReferenceCloudWeather.EvaluateCloudiness(weather, eye, cloudTick, cloudFraction), weather.EvaluateCloudBiome(eye),
-                options.PreviewCloudShapeOnly ? Groundwork.Rendering.Optics.CloudLightDensityQuality.ShapeOnly :
-                    Groundwork.Rendering.Optics.CloudLightDensityQuality.Full, out var clouds))
+                options, out var clouds))
             candidate = clouds;
         if (options.PreviewGroundFog && VolumeGroundFogProfile.TryApply(candidate, eye,
                 actualClock.Tick, actualClock.Fraction, weather, out var fog, fogOverride, orbitDemo))

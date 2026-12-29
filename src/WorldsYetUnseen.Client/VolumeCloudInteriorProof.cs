@@ -22,6 +22,7 @@ internal static class VolumeCloudInteriorProof
         foreach (var args in new[]
         {
             new[] { "--preview-cloud-interior" },
+            new[] { "--preview-cloud-layers" },
             new[] { "--preview-cloud-interior", "--preview-ground-fog" },
             new[] { "--preview-clouds", "--preview-cloud-interior", "--preview-cloud-interior" },
             new[] { "--preview-clouds", "--preview-cloud-interior", "1" },
@@ -33,6 +34,9 @@ internal static class VolumeCloudInteriorProof
             try { VolumeAuroraOptions.Parse(args); } catch (ArgumentException) { rejected = true; }
             Require(rejected, "Malformed or incompatible cloud-interior options accepted.");
         }
+        var layered = VolumeAuroraOptions.Parse(["--preview-clouds", "--preview-cloud-layers"]);
+        Require(layered.PreviewCloudLayers && layered.RequiresForegroundOptics && !clouds.PreviewCloudLayers,
+            "Cloud layers must stay a separate start option and request the foreground.");
         bool invalidManual = false;
         try { new VolumeAuroraOptions(PreviewCloudInterior: true).RequireHostMode(false); }
         catch (InvalidOperationException) { invalidManual = true; }
@@ -59,6 +63,17 @@ internal static class VolumeCloudInteriorProof
             CloudLightDensityQuality.Full, out var actual) && actual.GroundFog is null &&
             actual.Clouds is not null && actual.Optical is { VolumeForeground: true },
             "Actual regional clouds must reach the foreground request without a ground-fog request.");
+        // The layers replace the single cloud, at every hour and on the flight route as well.
+        foreach (var hour in new ulong[] { 0, 9_000, 18_000, 27_000 })
+        {
+            var time = ReferenceSky.Create(position, Vector3.UnitZ, Vector3.UnitY, 1, 42, hour, 0, 0);
+            var request = VolumeAuroraProfile.Apply(time, 42, hour, 0, layered);
+            var stack = VolumeExploration.PrepareFlightCaptureSky(request, position, 42, (hour, 0), (hour, 0), weather, layered, null);
+            Require(stack.Clouds is null && stack.CloudLayers is { } layers && layers.TopAltitudeMeters < 160 &&
+                stack.CloudLighting is { } light && light.SunDirection == Vector3.Normalize(stack.SunDirection) &&
+                (hour != 27_000 || light.SunRadiance == Vector3.Zero && light.SkyRadiance.X < .2f),
+                $"Cloud layers missing or lit wrongly at tick {hour}.");
+        }
         var status = VolumeAuroraProfile.FormatStatus(D3D12OpticalStatus.ReadyRasterForeground, true, interior);
         Require(status.Contains("cloud prefix coverage may be partial", StringComparison.Ordinal) &&
             !status.Contains("terrain fog", StringComparison.Ordinal), "Cloud-only HUD invented terrain fog coverage.");

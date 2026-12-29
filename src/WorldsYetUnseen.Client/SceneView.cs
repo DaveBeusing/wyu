@@ -9,6 +9,7 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
     private const float Sunrise = MathF.PI / 2, Sunset = -MathF.PI / 2;
     private static readonly string[] Weather = ["--preview-clouds", "--preview-ground-fog"];
     private static readonly string[] Scene = [.. Weather, "--preview-tree-cutouts", "--preview-prop-mips"];
+    private static readonly string[] Layers = [.. Weather, "--preview-cloud-layers"];
     private static readonly string[] Quiet = ["--preview-activity", "0"];
 
     internal static readonly SceneView[] All =
@@ -22,6 +23,10 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
         new("clouds-fair", "Separate cumulus clouds", 486, Day + 12_000, 0, .45f, Weather),
         new("clouds-overcast", "Closed stratus deck", 351, Noon, 0, .45f, Weather),
         new("clouds-storm", "Cumulonimbus with a dark base", 704, Noon, 0, .45f, Weather),
+        // The same places and cameras with the layers of real genera. A flight from here passes through them.
+        new("layers-fair", "Separate cumulus below thin cirrus", 486, Day + 12_000, 0, .45f, Layers),
+        new("layers-rain", "Closed nimbostratus deck", 351, Noon, 0, .45f, Layers),
+        new("layers-storm", "Cumulonimbus with anvils", 704, Noon, 0, .45f, Layers),
         // Without clouds and aurora, only the time of day differs between these three.
         new("sky-noon", "Sky at noon", 42, Noon, 2.92f, .6f, Quiet),
         new("sky-dusk", "The same camera at dusk, sun 8 degrees below the horizon", 42, 18_800, 2.92f, .6f, Quiet),

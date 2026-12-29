@@ -12,14 +12,15 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     bool PreviewNight = false, bool SkyView = false, bool FreeTestWorld = false,
     bool PreviewCertifiedWalking = false, bool PreviewClouds = false, bool PreviewCloudShapeOnly = false, bool PreviewTreeCutouts = false,
     bool PreviewPropMips = false, bool PreviewBarkBrown = false, bool PreviewLocalEditReuse = false, bool PreviewGroundFog = false,
-    bool PreviewExactWalking = false, bool PreviewCloudInterior = false)
+    bool PreviewExactWalking = false, bool PreviewCloudInterior = false,
+    bool PreviewCloudLayers = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
         float? activity = null;
         Guid? slot = null;
         bool night = false, skyView = false, freeTestWorld = false, certifiedWalking = false, clouds = false, shapeOnly = false, treeCutouts = false;
-        bool propMips = false, barkBrown = false, groundFog = false, localEditReuse = false, exactWalking = false, cloudInterior = false;
+        bool propMips = false, barkBrown = false, groundFog = false, localEditReuse = false, exactWalking = false, cloudInterior = false, cloudLayers = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < args.Length; index++)
         {
@@ -34,6 +35,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
                 case "--preview-tree-cutouts": treeCutouts = true; break;
                 case "--preview-clouds": clouds = true; break;
                 case "--preview-cloud-interior": cloudInterior = true; break;
+                case "--preview-cloud-layers": cloudLayers = true; break;
                 case "--preview-cloud-shape-only": shapeOnly = true; break;
                 case "--preview-night": night = true; break;
                 case "--sky-view": skyView = true; break;
@@ -57,14 +59,15 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
             }
         }
         if (shapeOnly && !clouds || (propMips || barkBrown) && !treeCutouts || localEditReuse && !freeTestWorld ||
-            certifiedWalking && exactWalking || cloudInterior && !clouds) throw Usage();
+            certifiedWalking && exactWalking || (cloudInterior || cloudLayers) && !clouds) throw Usage();
         return new(PreviewActivity: activity, ContinueSlot: slot, PreviewNight: night, SkyView: skyView,
             FreeTestWorld: freeTestWorld, PreviewCertifiedWalking: certifiedWalking, PreviewClouds: clouds,
             PreviewCloudShapeOnly: shapeOnly, PreviewTreeCutouts: treeCutouts, PreviewPropMips: propMips, PreviewBarkBrown: barkBrown,
-            PreviewLocalEditReuse: localEditReuse, PreviewGroundFog: groundFog, PreviewExactWalking: exactWalking, PreviewCloudInterior: cloudInterior);
+            PreviewLocalEditReuse: localEditReuse, PreviewGroundFog: groundFog, PreviewExactWalking: exactWalking, PreviewCloudInterior: cloudInterior,
+            PreviewCloudLayers: cloudLayers);
     }
 
-    internal bool RequiresForegroundOptics => PreviewGroundFog || PreviewCloudInterior;
+    internal bool RequiresForegroundOptics => PreviewGroundFog || PreviewCloudInterior || PreviewCloudLayers;
 
     // Each walking policy is an explicit, unqualified opt-in; the ordinary default stays None.
     internal VolumeWalkingPolicy WalkingPolicy => PreviewCertifiedWalking && PreviewExactWalking
@@ -80,6 +83,8 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     {
         if (PreviewCloudInterior && !PreviewClouds)
             throw new InvalidOperationException("Cloud interior preview requires --preview-clouds.");
+        if (PreviewCloudLayers && !PreviewClouds)
+            throw new InvalidOperationException("Cloud layers require --preview-clouds.");
         if (PreviewLocalEditReuse && !FreeTestWorld)
             throw new InvalidOperationException("Local edit reuse requires the explicit --free-test-world option.");
         if ((PreviewPropMips || PreviewBarkBrown) && !PreviewTreeCutouts)
@@ -89,7 +94,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     }
 
     private static ArgumentException Usage() => new(
-        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking | --preview-exact-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only] [--preview-cloud-interior]] [--preview-tree-cutouts [--preview-prop-mips] [--preview-bark-brown]] [--preview-local-edit-reuse (requires --free-test-world)] [--preview-ground-fog]");
+        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking | --preview-exact-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only] [--preview-cloud-interior] [--preview-cloud-layers]] [--preview-tree-cutouts [--preview-prop-mips] [--preview-bark-brown]] [--preview-local-edit-reuse (requires --free-test-world)] [--preview-ground-fog]");
 }
 
 internal static partial class VolumeAuroraProfile
@@ -188,6 +193,7 @@ internal static partial class VolumeAuroraProfile
         var mode = options.PreviewActivity.HasValue ? "Aurora activity preview" : "Aurora world schedule";
         if (options.PreviewClouds) mode += options.PreviewCloudShapeOnly
             ? " + cloud sky requested (shape-only light)" : " + cloud sky requested (full light)";
+        if (options.PreviewCloudLayers) mode += " + cloud layers";
         if (options.PreviewTreeCutouts) mode += " + tree cutouts requested";
         if (options.PreviewGroundFog) mode += " + terrain fog requested";
         if (options.PreviewCloudInterior) mode += " + cloud interior requested";
@@ -195,7 +201,7 @@ internal static partial class VolumeAuroraProfile
         {
             null => "waiting for renderer status",
             D3D12OpticalStatus.Disabled => "inactive / no optical emission",
-            D3D12OpticalStatus.ReadyRasterForeground when submitted && options.PreviewCloudInterior && !options.PreviewGroundFog => "foreground optics admitted (cloud prefix coverage may be partial)",
+            D3D12OpticalStatus.ReadyRasterForeground when submitted && (options.PreviewCloudInterior || options.PreviewCloudLayers) && !options.PreviewGroundFog => "foreground optics admitted (cloud prefix coverage may be partial)",
             D3D12OpticalStatus.ReadyRasterForeground when submitted => "foreground optics admitted (terrain fog coverage may be partial)",
             D3D12OpticalStatus.ReadyRasterForeground => "waiting for foreground submission",
             D3D12OpticalStatus.ReadyRasterSky when submitted => "certified sky tiles",
