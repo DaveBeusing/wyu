@@ -64,7 +64,9 @@ is unchanged.
 Installed GUI apphosts are started with explicit redirected stdout/stderr and
 waited through `Process.ExitCode`, independent of PowerShell's `LASTEXITCODE`.
 Each phase retains its raw `.native.stdout` and `.native.stderr` beside the route
-logs, with the existing 8 MiB stdout/1 MiB stderr bounds. Nonzero exit, stderr,
+logs, decoding headless Windows output with the configured OEM codepage and
+retaining file BOM detection. No system codepage is changed. The existing
+8 MiB stdout/1 MiB stderr bounds remain. Nonzero exit, stderr,
 unsettled pipes or cleanup errors fail the route. Run this script within the
 existing owned seed job: its 210-second deadline still bounds all three phases,
 and the original 180-second client cancellation is unchanged.

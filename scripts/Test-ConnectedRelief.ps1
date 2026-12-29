@@ -26,6 +26,14 @@ function Invoke-ConnectedInstalledClient([string]$Executable, [string[]]$Argumen
     $start.CreateNoWindow = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
+    if ($IsWindows) {
+        # A headless Windows child uses the configured OEM page, even when its parent reader uses UTF-8.
+        $oemPage = [int][Microsoft.Win32.Registry]::GetValue(
+            'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Nls\CodePage', 'OEMCP', 0)
+        if ($oemPage -le 0) { throw 'Cannot determine the native Windows output codepage.' }
+        $start.StandardOutputEncoding = [Text.Encoding]::GetEncoding($oemPage)
+        $start.StandardErrorEncoding = $start.StandardOutputEncoding
+    }
     foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
     $process = $null; $stdout = $null; $stderr = $null; $copies = $null
     $stdoutEncoding = $null; $stderrEncoding = $null

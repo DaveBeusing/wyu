@@ -299,12 +299,13 @@ function Invoke-R7ProcessStub([string]$Body,[string]$Name) {
 & {
     $LASTEXITCODE=237
     $success=Invoke-R7ProcessStub "[Console]::Out.WriteLine('native stdout ü'); exit 0" 'success with spaces'
-    $failure=Invoke-R7ProcessStub "[Console]::Out.WriteLine('before failure'); [Console]::Error.Write('native stderr ü'); exit 17" 'exit failure'
+    $failure=Invoke-R7ProcessStub "[Console]::OpenStandardOutput().Write([byte[]]@(239,187,191),0,3); [Console]::Out.WriteLine('before failure'); [Console]::Error.Write('native stderr ü'); exit 17" 'exit failure'
     if($LASTEXITCODE -ne 237 -or $success.ExitCode -ne 0 -or $success.Error.Length -ne 0 -or
         $success.Output.Count -ne 1 -or $success.Output[0] -cne 'native stdout ü' -or
         $failure.ExitCode -ne 17 -or $failure.Output[0] -cne 'before failure' -or $failure.Error -cne 'native stderr ü') {
         throw ('Installed process result mismatch: '+(@{LastExitCode=$LASTEXITCODE;Success=$success;Failure=$failure}|ConvertTo-Json -Depth 4 -Compress))
     }
+    Write-Host "PASS: installed stub reader codepages stdout=$($success.OutputCodePage), stderr=$($failure.ErrorCodePage); exact Unicode, BOM and exit0/17 retained."
 }
 foreach($channel in 'stdout','stderr') {
     $body=if($channel -ceq 'stdout'){"[Console]::Out.Write('x' * (8MB + 1)); exit 0"}else{"[Console]::Error.Write('x' * (1MB + 1)); exit 0"}
