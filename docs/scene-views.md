@@ -45,6 +45,7 @@ the first start candidate. The game confirms the start place against its collisi
 ## Distant terrain opt-in
 
 `--volume-aurora --preview-distant-terrain` draws the hills around the terrain box up to 400 m from its centre.
+During takeoff and landing they reach 800 m, so the horizon keeps its place when the view changes between terrain and globe.
 It works with the other preview options and is off by default. The scene views do not use it yet.
 
 The hills are a coarse picture of the generated land. They have no collision and no plants, and terrain shadows

@@ -763,7 +763,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
         using var ownedWork = returnTerrain is null ? work : null;
         // The timed R09 routes keep the ordinary terrain upload.
-        var distantTerrain = timing is null ? PrepareDistantTerrain(selection, token) : null;
+        var distantTerrain = timing is null ? PrepareDistantTerrain(selection, supportCells, token) : null;
         using var ownedPressure = timing is not null && returnTerrain is null
             ? await StartR09PressureAsync(token).ConfigureAwait(false) : null;
         var pressure = returnTerrain?.Pressure ?? ownedPressure;
