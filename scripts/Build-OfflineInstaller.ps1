@@ -74,7 +74,7 @@ Copy-Item -LiteralPath $GroundworkLicense -Destination (Join-Path $licenses 'Gro
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'licenses/TerraFX.txt') -Destination $licenses
 # Ship the license and provenance from the exact verified engine archive, not mutable expanded files.
 $solverArchive = Join-Path $env:NUGET_PACKAGES "groundwork.physics.bepu/$GroundworkVersion/groundwork.physics.bepu.$GroundworkVersion.nupkg"
-if ((Get-FileHash -LiteralPath $solverArchive -Algorithm SHA256).Hash -cne '080BC5960823DC32A519E8B60C42158994EBFB65838A53E8E02155C515AA2A26') {
+if ((Get-FileHash -LiteralPath $solverArchive -Algorithm SHA256).Hash -cne '3CE6518FE16B3D1703601F3C827CE9A8012BF89C02F236BA8A232631C3D1B217') {
     throw 'Unexpected Groundwork solver package for installer notices.'
 }
 $solverZip = [IO.Compression.ZipFile]::OpenRead($solverArchive)
