@@ -12,6 +12,30 @@ Use the [reference measurement policy](reference-measurement-policy.md) for merg
 
 Run `pwsh -File scripts/Measure-BiomeRendering.ps1` after the verified consumer build. It uses seed 42 for paired NVIDIA walking and flight replays, warms up each mode, and writes raw logs and CSVs. The replays record host submission through observed Present, CPU staging, globe build and renderer handoff. The measurement build disables the Debug Layer in both modes to keep the long replay below its diagnostic message cap. Normal graphics smoke tests use Debug Layer and DRED. The client disables Quick JIT for loops so that the first terrain pack and globe build compile their loop methods once instead of recompiling them inside the loop.
 
+The script also writes `return-sections.csv`, which splits each return to the ground into far renderer stop, near renderer startup, neutral mask wait, near packing and the rest up to the first Present. Return terrain is generated in orbit and appears separately as `return-terrain-build`. This route runs without the ground fog preview, whose preparation would otherwise count as near packing.
+
 The renderer compiles and evaluates the fixed color callback when opening a reference planet and reuses it after a handoff. The reference world prepares a shared globe topology once at startup. The flight build samples each canonical direction once in batches of 512 using at most two workers. Each batch writes a disjoint slice and the mesh keeps its original ordering. Material lookup reuses the final height iteration lattice coordinate. The benchmark records the one-time topology preparation separately as globe-plan. The near and far renderers use one Groundwork D3D12 device in sequence. Each handoff settles the prior renderer and releases its swap chain before the next owner binds the window. The device session also retains the direct queue until final shutdown. After the first far frame, the flight stages its return terrain within the streaming budget. The CPU build runs privately against the held return view and the preflight terrain revision. At the handoff, the near renderer binds that view, submits the neutral mask and publishes the prepared terrain through the normal native and Core gates. Aborting cancels and joins the private build before host teardown.
 
 The benchmark logs QPC intervals, thread CPU cycles, process-wide Gen 0 collection counts and managed allocation bytes around synchronous near packing and globe building. Cycles and allocation counts track the calling thread. The globe wall time includes both workers. Collection counts show overlap with GC and do not measure pause time. The allocation totals include returned buffers, so they are conservative bounds for the managed temporary memory of each build. For GPU measurements without a tracing session, sample the Windows GPU Engine running-time counters for the replay process and intersect their intervals with the QPC phase windows. These counters give sampled engine busy time. Short boundary intervals and per-frame GPU percentiles require a finer trace.
+
+## Globe build without a window
+
+After a Release build of the client, this command times the production globe build without a window or GPU, with `40` as the number of pairs:
+
+```
+dotnet run --project scripts/OrbitGroupProbe -c Release -- --globe-build artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll 40
+```
+
+Set `DOTNET_TC_QuickJitForLoops=0` first to match the client. The command alternates builds without and with biomes for generators V1, V2 and V3 and prints p50, p95, allocated bytes including both workers, and digests of geometry and colors. It fails if biomes change the geometry. Ember Caves and Ember Ridges ship without biomes, so their biome column only prices the evaluator. Times are diagnostic. The flight route on the reference machine decides the budgets.
+
+Four CPU container, 40 pairs, engine `0.1.0-dev.52510515456.1`:
+
+| Generator | Seed | Off p50 / p95 (ms) | On p50 / p95 (ms) | p95 change |
+| --- | ---: | ---: | ---: | ---: |
+| V1 | 42 | 28.81 / 35.51 | 29.14 / 32.30 | -9.0% |
+| V1 | 20261111 | 28.86 / 35.39 | 28.90 / 31.61 | -10.7% |
+| V2 | 42 | 8.26 / 10.88 | 8.25 / 10.02 | -7.9% |
+| V3 | 42 | 11.67 / 20.43 | 11.84 / 20.46 | +0.1% |
+| V3 | 20261111 | 12.62 / 14.90 | 11.67 / 14.91 | 0.0% |
+
+Each build allocates about 2.56 MB in total, the same with and without biomes. The medians differ by less than the noise between runs.

@@ -9,6 +9,33 @@ $prior = $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR
 $limits = @{ground = @(3, 5); orbit = @(3, 5); 'near-pack' = @(10); 'globe-build' = @(10); 'to-orbit' = @(10); 'to-ground' = @(10)}
 $failures = [Collections.Generic.List[string]]::new()
 $results = [Collections.Generic.List[object]]::new()
+$sections = [Collections.Generic.List[object]]::new()
+# Splits each return to the ground at the recorded boundaries. The rest after packing is upload, publication and first Present.
+function Read-ReturnSections([string[]]$Lines, [int]$Pair, [string]$Mode) {
+    $spans = @($Lines | ForEach-Object {
+        if ($_ -cmatch '^WP13 QPC \d+ (\S+) (\d+) (\d+)$') {
+            [pscustomobject]@{ Phase = $Matches[1]; Start = [long]$Matches[2]; End = [long]$Matches[3] }
+        }
+    })
+    $scale = 1000 / [Diagnostics.Stopwatch]::Frequency
+    foreach ($total in @($spans | Where-Object Phase -ceq 'to-ground')) {
+        $inside = @($spans | Where-Object { $_.Start -ge $total.Start -and $_.End -le $total.End })
+        $stop = @($inside | Where-Object Phase -ceq 'far-stop')
+        $startup = @($inside | Where-Object Phase -ceq 'near-startup-wait')
+        $pack = @($inside | Where-Object Phase -ceq 'near-pack')
+        if ($stop.Count -ne 1 -or $startup.Count -ne 1 -or $pack.Count -ne 1) {
+            $failures.Add("$Pair $Mode return sections (incomplete)")
+            continue
+        }
+        [pscustomobject]@{ Pair = $Pair; Mode = $Mode
+            FarStopMs = ($stop[0].End - $stop[0].Start) * $scale
+            NearStartupMs = ($startup[0].End - $startup[0].Start) * $scale
+            MaskWaitMs = ($pack[0].Start - $startup[0].End) * $scale
+            NearPackMs = ($pack[0].End - $pack[0].Start) * $scale
+            UploadToPresentMs = ($total.End - $pack[0].End) * $scale
+            TotalMs = ($total.End - $total.Start) * $scale }
+    }
+}
 function Replay([string]$Mode, [int]$Pair, [string]$Kind) {
     $file = Join-Path $root "$Pair-$Mode-$Kind.log"
     # The limits were set on the display route. The scene output pass would add the same time to both arms and dilute them.
@@ -32,6 +59,9 @@ function Replay([string]$Mode, [int]$Pair, [string]$Kind) {
                 Milliseconds = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture) })
         }
     }
+    if ($Kind -eq 'flight' -and $exitCode -eq 0) {
+        foreach ($section in @(Read-ReturnSections $lines $Pair $Mode)) { $sections.Add($section) }
+    }
     Write-Host "Replay $Pair $Mode $Kind finished with exit $exitCode."
 }
 function Percentile([double[]]$Samples, [double]$Probability) {
@@ -44,6 +74,7 @@ try {
         Replay $mode 0 'flight'
     }
     $results.Clear()
+    $sections.Clear()
     for ($pair = 1; $pair -le 5; $pair++) {
         $modes = if ($pair % 2) { 'off', 'on' } else { 'on', 'off' }
         foreach ($mode in $modes) {
@@ -55,6 +86,8 @@ try {
     $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR = $prior
 }
 $results | Export-Csv -LiteralPath (Join-Path $root 'samples.csv') -NoTypeInformation
+$sections | Export-Csv -LiteralPath (Join-Path $root 'return-sections.csv') -NoTypeInformation
+$sections | Format-Table -AutoSize
 $summary = foreach ($phase in ($limits.Keys | Sort-Object)) {
     $off = @($results | Where-Object { $_.Phase -eq $phase -and $_.Mode -eq 'off' } | ForEach-Object Milliseconds)
     $on = @($results | Where-Object { $_.Phase -eq $phase -and $_.Mode -eq 'on' } | ForEach-Object Milliseconds)
