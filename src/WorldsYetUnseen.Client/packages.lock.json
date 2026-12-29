@@ -4,112 +4,112 @@
     "net10.0-windows7.0": {
       "Groundwork.Audio": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "QFZUtQNBKwxWXCzqX+atOYn5hhVbBLxccnS/tYXqiItFOnUUT284vPfmfxiVG6YfPzvv+2zTU33MCq80cqOPQQ=="
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "1sHR0B2SATHhD7rQb7/L8CE1UbYTosLwkmBkWP4HCSINpXBHZg7BE0W7lfccFQ04Wu38xOf2DPEjZwJmNoXOQQ=="
       },
       "Groundwork.Core": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "E4uxF1H8tlpgMYLLOp9lNq5U5zUcxFlLGpCaKrAORSANHFSbjJoVj7qf7wPSyECYBSU014bSSAVAn4K9g5k3ZA=="
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "716EHv4/iH1Ml6jNJJWGCwxUkNEvcB2+FtQFKYZMkw872FYge5fP5mRoACZFUU2rAGXcJaUOi9UnHzhiiicPHw=="
       },
       "Groundwork.Diagnostics": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "i4GkQ7E+ipeczAD0j4Vyvaz8rvmq1nH2HMd6bfMccX7eWJZqtv/QWUS2SpIh4/W20Fg9ftQBOhCW12rXVrNjDA==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "jJvbAUhd7dxD4GAYhHBnASCBvlJ4bcfWb9Xey9fXwkBU66BaTS46WUzFSarnbnPR+/vdTn9QjSXtbdVg2ZEwCw==",
         "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.52559597012.1"
+          "Groundwork.Core": "0.1.0-dev.52601864291.1"
         }
       },
       "Groundwork.Ecs": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "9I/6z8uLrua+u7zI3nbbMMWIVS5V19wqgY+bO3FqbhhcISpE2Fm1n03w4c5Ke0S11HUzBUjvDwEZkJqWi31irg==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "t8/M0aSUPppueUTok8kdPB3/6Dv5ptju6SIj2kTZ7Ngi3rGsuf50MaX1geE6sMVCrWQRzKotzz+9iQHmxIkhsQ==",
         "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.52559597012.1"
+          "Groundwork.Core": "0.1.0-dev.52601864291.1"
         }
       },
       "Groundwork.Jobs": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "wrXIOp8XymdBuP250O5mbmknPzgriDuTzWwv57Gk9sZTwYY6EaZ+Z2hMfR4Vy30gR4LyU4/0iiVWko66n8mtwQ==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "vZK9iFT+9/11yzdJxlTPm/O3s7JI8SW7Do70bQ5iVsk+9zOtQ+yakk2PPDE6ibqoPPlK2v2m4cVlMHRKoVPkBQ==",
         "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.52559597012.1"
+          "Groundwork.Core": "0.1.0-dev.52601864291.1"
         }
       },
       "Groundwork.Persistence": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "n4ic8psdwjBM6f41lSQoPER5qp51lhQdhtfHnTwsaPxAWucy8XR7oIZvApKt4sFBub54JPoRbZbl3DA84fOkqg==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "vyP/VSrwI92RLB3kGBDSLQ65lA4+FwismVGifbGsOBCZVBlZDS4Bo5zepuopTPsR9vAj2TYD038QO3UX5T60QQ==",
         "dependencies": {
-          "Groundwork.Voxels": "0.1.0-dev.52559597012.1"
+          "Groundwork.Voxels": "0.1.0-dev.52601864291.1"
         }
       },
       "Groundwork.Physics.Bepu": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "Mh47yNi+gAAZR/uLY7Ji8YWeJH1VGDggVciUFKulrs5KSMIkwq8RSJGlhigyz8nwMDxOyTslfN4svuuYnGcVog==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "N9JdY2oKNSw35u37b5nhvzVwjF18gCj8zJmrvllMiQHMQIdO2AcpjOzVrhOUhzVyHQeMA6Bvwys0pQ+sUrpzCg==",
         "dependencies": {
           "BepuPhysics": "[2.4.0]",
           "BepuUtilities": "[2.4.0]",
-          "Groundwork.Core": "0.1.0-dev.52559597012.1",
-          "Groundwork.Voxels": "0.1.0-dev.52559597012.1"
+          "Groundwork.Core": "0.1.0-dev.52601864291.1",
+          "Groundwork.Voxels": "0.1.0-dev.52601864291.1"
         }
       },
       "Groundwork.Platform.Windows": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "6ycZTpYGkoSoSjnhJjWNgOxIvqc9khekg+8x2vEJR6cI+DpkwQVx4B9tyRex9sjJF58A2T1mVg1xT0B4GnV6Rw==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "sjCcWsmxY2nE4Gh1XuYSOoeaHGYpEvDxLrc3PCQS8dgU/d41BJFOOorxEJhQOhSuCnepgA2rGIgw1e6cszmDhA==",
         "dependencies": {
-          "Groundwork.Audio": "0.1.0-dev.52559597012.1",
-          "Groundwork.Core": "0.1.0-dev.52559597012.1"
+          "Groundwork.Audio": "0.1.0-dev.52601864291.1",
+          "Groundwork.Core": "0.1.0-dev.52601864291.1"
         }
       },
       "Groundwork.Rendering": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "OjrXRceOGZbp3N7pL5Wtg101e5qJ6IRs/5jnQF2ixKrqR3aYvQpRvvvjAty9HqAylqLDyRsynti7yPRc25MdRw==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "USnrddk52L0tMVf0ioS8bfpw4F8MeRweJ7AoQW4Nw+zysUYjZv/NAyrys1PZS90gzCuPzL4DhdCwvnSM4m+wfw==",
         "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.52559597012.1"
+          "Groundwork.Core": "0.1.0-dev.52601864291.1"
         }
       },
       "Groundwork.Rendering.D3D12": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "nedsrEKFnoy9jSq5DDaQQKio9Q7BBDk1lGR7JlwG+pgwKDts5DRlOIqU86ZReCXnbFGEO7MFcd/hmuxlkr9zog==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "NaFjOm5xrzAlodmZIVsEhuYcGT6x24eCQNLyYjfv55GkJeoOgHB5aecKWDeLrT2GcrRY0Ua/b/WbCSLI2C8PIg==",
         "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.52559597012.1",
-          "Groundwork.Platform.Windows": "0.1.0-dev.52559597012.1",
-          "Groundwork.Rendering": "0.1.0-dev.52559597012.1",
-          "Groundwork.Voxels": "0.1.0-dev.52559597012.1",
+          "Groundwork.Core": "0.1.0-dev.52601864291.1",
+          "Groundwork.Platform.Windows": "0.1.0-dev.52601864291.1",
+          "Groundwork.Rendering": "0.1.0-dev.52601864291.1",
+          "Groundwork.Voxels": "0.1.0-dev.52601864291.1",
           "TerraFX.Interop.Windows": "[10.0.26100.6]"
         }
       },
       "Groundwork.Simulation": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "a6NH/ezvEM0nyobVMLRcZTdiqsAPmJdtD10JOy8TtfPXTJClWqSehbcPPYoGiAVKG8mdIUGXP/U5Kbsimp0iTA==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "qDYhwMrXnwUjTYessTees6F+7bf7XD4cqtl6bueoTJiRqSFcq/4tRc3cijx2qtUpOnozQtS76aPMsIjJfukjBw==",
         "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.52559597012.1"
+          "Groundwork.Core": "0.1.0-dev.52601864291.1"
         }
       },
       "Groundwork.Voxels": {
         "type": "Direct",
-        "requested": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]",
-        "resolved": "0.1.0-dev.52559597012.1",
-        "contentHash": "DTzxmUyjARmT63p1jRRhPIe8zWLHsPaci95lG7JuPhX2fxnRNmYm8Kt7C4+iENovtzuhEge69gVHGWRbJlHu9g==",
+        "requested": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]",
+        "resolved": "0.1.0-dev.52601864291.1",
+        "contentHash": "dldmbHeFtGMOCGlvPwk6UvZ4ICutYUuR3omeLt0RV32edR/zfVxjYeFoYMr8GUdkx+iBzRVylAhhDAJU6JFRAg==",
         "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.52559597012.1"
+          "Groundwork.Core": "0.1.0-dev.52601864291.1"
         }
       },
       "BepuPhysics": {
@@ -133,7 +133,7 @@
       "worldsyetunseen.gameplay": {
         "type": "Project",
         "dependencies": {
-          "Groundwork.Voxels": "[0.1.0-dev.52559597012.1, 0.1.0-dev.52559597012.1]"
+          "Groundwork.Voxels": "[0.1.0-dev.52601864291.1, 0.1.0-dev.52601864291.1]"
         }
       }
     }
