@@ -288,16 +288,22 @@ Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU 
 Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 BRICK Movement private ' }) 'Normal' 0 } 'Ready source missing private inventory'
 # The authentic stock log ran without terrain shadows, so the shadow gate must reject it.
 Assert-Rejected { Assert-TerrainShadowMemory $full.GpuOwners } 'stock route without shadow maps'
-function New-ShadowOwners([int]$Live=2, [long]$Retained=0) {
+function New-ShadowOwners([int]$Live=2, [long]$Retained=0, [int]$Returned=0) {
     foreach ($path in 'Movement','FirstEdit') {
         [pscustomobject]@{ Path=$path; Point='held'; Owner='Shadow'; Live=$Live; LiveBytes=$Live * 4MB; RetainedBytes=$Retained }
     }
     # Recovery starts a fresh near renderer that has not presented terrain yet.
     [pscustomobject]@{ Path='Recovery'; Point='held'; Owner='Shadow'; Live=0; LiveBytes=0; RetainedBytes=0 }
+    [pscustomobject]@{ Path='Shutdown'; Point='settled'; Owner='Shadow'; Live=0; LiveBytes=0; RetainedBytes=0
+        Released=$Returned; ReleasedBytes=$Returned * 4MB }
 }
 Assert-TerrainShadowMemory @(New-ShadowOwners)
 Assert-TerrainShadowMemory @(New-ShadowOwners 2 8MB)
-$script:passed += 2
+Assert-TerrainShadowMemory @(New-ShadowOwners 2 0 2) $true
+$script:passed += 3
+Assert-Rejected { Assert-TerrainShadowMemory @(New-ShadowOwners) $true } 'return at night without shadow maps'
+Assert-Rejected { Assert-TerrainShadowMemory @(New-ShadowOwners 2 0 1) $true } 'only one shadow map on the return'
+Assert-Rejected { Assert-TerrainShadowMemory @(New-ShadowOwners 2 0 2 | Where-Object Path -CNE 'Shutdown') $true } 'missing return shadow evidence'
 Assert-Rejected { Assert-TerrainShadowMemory @(New-ShadowOwners 1) } 'only one resident shadow map'
 Assert-Rejected { Assert-TerrainShadowMemory @(New-ShadowOwners 2 (8MB + 1)) } 'shadow memory above 16 MiB'
 Assert-Rejected { Assert-TerrainShadowMemory @(New-ShadowOwners | Where-Object Path -CNE 'FirstEdit') } 'missing FirstEdit shadow evidence'

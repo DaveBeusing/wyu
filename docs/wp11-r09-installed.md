@@ -79,6 +79,8 @@ Add `-TerrainShadows` to the stock command to repeat the same protected route wi
 
 A run counts only if both shadow maps were resident while the Movement and FirstEdit uploads were held. The runner also fails if live and retained shadow resources together exceed 16 MiB at any checkpoint. The switch cannot be combined with `-TwilightPressure`. The Orbit Combined composition already runs with shadows.
 
+The usual route starts at noon and lands after sunset, so Recovery runs without shadows. Add `-SunlitReturn` to start at tick 17000 instead. The sun is then up at the start and at the landing, about 7 to 17 degrees above the horizon. With both switches, the shutdown record must show that the renderer of the return created and released two shadow maps. Use `-SunlitReturn` for the run without shadows too, so that only the shadows differ.
+
 These are the pressure cases of [WYU #43](https://github.com/DaveBeusing/wyu/issues/43). They do not measure shadow GPU or CPU time.
 
 ## Rebuild
