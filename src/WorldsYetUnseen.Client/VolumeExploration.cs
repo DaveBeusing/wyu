@@ -762,6 +762,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
         }
         using var ownedWork = returnTerrain is null ? work : null;
+        // The timed R09 routes keep the ordinary terrain upload.
+        var distantTerrain = timing is null ? PrepareDistantTerrain(selection, token) : null;
         using var ownedPressure = timing is not null && returnTerrain is null
             ? await StartR09PressureAsync(token).ConfigureAwait(false) : null;
         var pressure = returnTerrain?.Pressure ?? ownedPressure;
@@ -804,10 +806,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (timing is null)
         {
             var packSample = BiomeMeasurements.StartBuild();
-            var upload = volumeAurora?.PreviewGroundFog == true &&
-                VolumeGroundFogProfile.TryFootprint(position, Descriptor.RadiusMeters, out var fogFootprint)
-                ? renderer.TryStageVolumeTerrain(work.Generation, fogFootprint)
-                : renderer.TryStageVolumeTerrain(work.Generation);
+            var upload = await StageNearTerrainAsync(renderer, work.Generation, position, distantTerrain).ConfigureAwait(false);
             BiomeMeasurements.WriteBuild("near-pack", packSample);
             BiomeQueryCounters.Current?.AddUpload();
             if (upload != MeshReplacementSubmissionResult.Accepted && EditClosed())
@@ -1034,7 +1033,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var eye = WalkingEye(foot);
         var actualClock = interpolation ?? (_environmentTick, 0d);
         var (tick, fraction) = _previewTime is { } preview ? (preview, 0d) : actualClock;
-        return ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, 150, Vector4.One, Sky),
+        return ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, NearViewFarPlane, Vector4.One, Sky),
             tick, fraction, actualClock);
     }
 

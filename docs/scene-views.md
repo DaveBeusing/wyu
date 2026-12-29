@@ -42,6 +42,18 @@ orbit from there passes through the clouds.
 `--volume-aurora-contract-proof` checks without a GPU that each view has the promised weather, light and aurora phase at
 the first start candidate. The game confirms the start place against its collision and may choose the next candidate.
 
+## Distant terrain opt-in
+
+`--volume-aurora --preview-distant-terrain` draws the hills around the terrain box up to 400 m from its centre.
+It works with the other preview options and is off by default. The scene views do not use it yet.
+
+The hills are a coarse picture of the generated land. They have no collision and no plants, and terrain shadows
+still end at 64 m. Caves, digging and buildings outside the box do not appear in them. Saves do not change.
+
+```powershell
+WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-distant-terrain
+```
+
 ## Limits
 
 No view shows several mountain ridges behind each other. The ground view draws terrain in a box of 128 m around the player
