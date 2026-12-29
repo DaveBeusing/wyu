@@ -257,10 +257,18 @@ jobs:
           $failed = @($results | Where-Object { $_.Exit -ne 0 })
           if ($results.Count -ne $scenarios.Count -or $failed.Count -ne 0) { throw "Frame-gate scenarios failed: $($failed.Scenario -join ', ')" }
 
-      - name: Check the WP16 dense prop route with both selections on WARP
-        # One short run per selection proves the route and equal draws. It never evaluates the CPU gate.
+      - name: Check the WP16 dense prop route with both comparisons on WARP
+        # One short pair per comparison proves the route and equal draws. It never evaluates the CPU gate.
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
-        run: ./scripts/Measure-PropSelection.ps1 -OutputDirectory (Join-Path $env:RUNNER_TEMP 'wp16-prop-selection') -Phases dense -Pairs 1 -Frames 16 -Adapter warp
+        run: |
+          $failed = @('selection', 'debug-layer' | ForEach-Object -ThrottleLimit 2 -Parallel {
+            $output = Join-Path $env:RUNNER_TEMP "wp16-prop-$_"
+            $lines = & pwsh -NoProfile -NonInteractive -File ./scripts/Measure-PropSelection.ps1 -OutputDirectory $output -Comparison $_ -Phases dense -Pairs 1 -Frames 16 -Adapter warp 2>&1
+            $exit = $LASTEXITCODE
+            Write-Host "$_`: exit $exit`n$($lines | Out-String)"
+            if ($exit -ne 0) { $_ }
+          })
+          if ($failed.Count -ne 0) { throw "Prop comparisons failed: $($failed -join ', ')" }
 
       - name: Verify typed player action feedback without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'

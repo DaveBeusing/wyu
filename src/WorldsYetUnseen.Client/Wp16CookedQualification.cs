@@ -53,7 +53,7 @@ internal static partial class GameHost
             var exploration = new VolumeExploration(world, planet, window, null, null, lifecycleSlot, null,
                 freeTestWorld: lifecycleDirectory is not null);
             terrain = exploration.CreateTerrain();
-            var diagnostics = new D3D12DiagnosticsOptions(true, true)
+            var diagnostics = new D3D12DiagnosticsOptions(configuration.DebugLayer, true)
             {
                 EnableResourceSnapshots = true,
                 EnablePropMeasurements = true,
@@ -108,8 +108,8 @@ internal static partial class GameHost
                 terrain?.Statistics is not { Readers: 0, Generations: 0 } settled || settled.Used != default)
                 throw new InvalidOperationException("Dense qualification retained terrain or prop resources.");
             Console.WriteLine("WP16 NATIVE DEBUG " + JsonSerializer.Serialize(renderer.ReadDiagnostics().DebugMessages));
-            DesktopSmoke.VerifyShutdown(renderer, requireDebugLayer: true, requireNvidia: !warp, useWarp: warp);
-            if (renderer.ReadDiagnostics().DebugMessages is not { Warnings: 0 })
+            DesktopSmoke.VerifyShutdown(renderer, requireDebugLayer: configuration.DebugLayer, requireNvidia: !warp, useWarp: warp);
+            if (configuration.DebugLayer && renderer.ReadDiagnostics().DebugMessages is not { Warnings: 0 })
                 throw new InvalidOperationException("Dense qualification produced a native debug warning.");
             Console.WriteLine("PASS: WP16 native measurement run with complete frame denominator and clean shutdown. Campaign acceptance requires all paired phases and lifecycle evidence.");
             return 0;
@@ -422,7 +422,7 @@ internal sealed partial class VolumeExploration
     }
 }
 
-internal sealed record Wp16QualificationConfiguration(ulong Seed, string Phase, bool Props, int Frames)
+internal sealed record Wp16QualificationConfiguration(ulong Seed, string Phase, bool Props, int Frames, bool DebugLayer)
 {
     internal static Wp16QualificationConfiguration Read()
     {
@@ -441,7 +441,10 @@ internal sealed record Wp16QualificationConfiguration(ulong Seed, string Phase, 
                 System.Globalization.CultureInfo.InvariantCulture, out frames) || frames is < 1 or > Wp16CookedScene.MeasuredFrames ||
             phase == "lod-transition" && frames != Wp16CookedScene.MeasuredFrames))
             throw new InvalidOperationException("WP16 qualification frames must be 1 to 2000, and 2000 in the LOD phase.");
-        return new(seed, phase, props == "on", frames);
+        // Only for measuring the cost of the debug layer. Such a run cannot prove warning-free native work.
+        var debugLayer = Environment.GetEnvironmentVariable("WYU_WP16_QUALIFICATION_DEBUG_LAYER") ?? "on";
+        if (debugLayer is not ("on" or "off")) throw new InvalidOperationException("Unknown WP16 debug layer setting.");
+        return new(seed, phase, props == "on", frames, debugLayer == "on");
     }
 }
 
