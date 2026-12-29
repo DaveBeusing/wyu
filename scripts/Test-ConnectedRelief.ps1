@@ -28,6 +28,7 @@ function Invoke-ConnectedInstalledClient([string]$Executable, [string[]]$Argumen
     $start.RedirectStandardError = $true
     foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
     $process = $null; $stdout = $null; $stderr = $null; $copies = $null
+    $stdoutEncoding = $null; $stderrEncoding = $null
     $exitCode = $null
     $failures = [Collections.Generic.List[Exception]]::new()
     try {
@@ -37,6 +38,8 @@ function Invoke-ConnectedInstalledClient([string]$Executable, [string[]]$Argumen
             [IO.FileAccess]::Write, [IO.FileShare]::Read, 1)
         $process = [Diagnostics.Process]::Start($start)
         if ($null -eq $process) { throw 'Installed client did not start.' }
+        $stdoutEncoding = $process.StandardOutput.CurrentEncoding
+        $stderrEncoding = $process.StandardError.CurrentEncoding
         $copies = [Threading.Tasks.Task[]]@($process.StandardOutput.BaseStream.CopyToAsync($stdout),
             $process.StandardError.BaseStream.CopyToAsync($stderr))
         while (!$process.WaitForExit(100)) {
@@ -70,8 +73,9 @@ function Invoke-ConnectedInstalledClient([string]$Executable, [string[]]$Argumen
     }
     if ($failures.Count -eq 1) { throw $failures[0] }
     if ($failures.Count -gt 1) { throw [AggregateException]::new('Installed client and cleanup failed.', $failures.ToArray()) }
-    [pscustomobject]@{ExitCode=$exitCode; Output=[IO.File]::ReadAllLines($Prefix + '.native.stdout');
-        Error=[IO.File]::ReadAllText($Prefix + '.native.stderr')}
+    [pscustomobject]@{ExitCode=$exitCode; Output=[IO.File]::ReadAllLines($Prefix + '.native.stdout', $stdoutEncoding);
+        Error=[IO.File]::ReadAllText($Prefix + '.native.stderr', $stderrEncoding);
+        OutputCodePage=$stdoutEncoding.CodePage; ErrorCodePage=$stderrEncoding.CodePage}
 }
 
 $ErrorActionPreference = 'Stop'

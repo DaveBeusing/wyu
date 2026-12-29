@@ -299,11 +299,11 @@ function Invoke-R7ProcessStub([string]$Body,[string]$Name) {
 & {
     $LASTEXITCODE=237
     $success=Invoke-R7ProcessStub "[Console]::Out.WriteLine('native stdout ü'); exit 0" 'success with spaces'
-    $failure=Invoke-R7ProcessStub "[Console]::Out.WriteLine('before failure'); [Console]::Error.Write('native stderr'); exit 17" 'exit failure'
+    $failure=Invoke-R7ProcessStub "[Console]::Out.WriteLine('before failure'); [Console]::Error.Write('native stderr ü'); exit 17" 'exit failure'
     if($LASTEXITCODE -ne 237 -or $success.ExitCode -ne 0 -or $success.Error.Length -ne 0 -or
         $success.Output.Count -ne 1 -or $success.Output[0] -cne 'native stdout ü' -or
-        $failure.ExitCode -ne 17 -or $failure.Output[0] -cne 'before failure' -or $failure.Error -cne 'native stderr') {
-        throw 'Installed process exit or separate stdout/stderr depended on LASTEXITCODE.'
+        $failure.ExitCode -ne 17 -or $failure.Output[0] -cne 'before failure' -or $failure.Error -cne 'native stderr ü') {
+        throw ('Installed process result mismatch: '+(@{LastExitCode=$LASTEXITCODE;Success=$success;Failure=$failure}|ConvertTo-Json -Depth 4 -Compress))
     }
 }
 foreach($channel in 'stdout','stderr') {
