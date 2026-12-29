@@ -37,21 +37,21 @@ The published limits apply to production qualification. The
 and unqualified preview while the feature stays opt-in and the functional
 checks above pass.
 
-Use scripts/Measure-ReferenceSunlight.ps1 with a copy of the Release client that
-contains a Groundwork renderer instrumented from commit 695db49. In a
-separate Groundwork checkout at that commit, apply
-scripts/groundwork-wp15-timestamps.patch from WYU with git apply --unidiff-zero.
-Build Groundwork.Rendering.D3D12 in Release and copy only that DLL into
-the measurement copy of the WYU client directory. The package-pinned
-functional build uses the verified archive as published. The
-instrumentation uses direct queue timestamps around the shadow passes,
-terrain pass and entire frame command list, plus render-thread CPU and
-allocation counters for cascade setup, selection and pass recording. It
-returns the samples by accepted frame sequence after GPU retirement. Replay
-data uses seed 42, 1920 × 1080 windowed, five paired runs, 40 warm-up frames
-per phase and 400 captured frames per run and variant. The off/on order
-alternates. Compare the per-run and pooled budgets; the script returns a
-failure if any checked budget is exceeded.
+Build the Release client and run
+
+    pwsh scripts/Measure-ReferenceSunlight.ps1 -Assembly <client.dll> -OutputDirectory <new directory>
+
+The client reads the frame, terrain and per-cascade GPU time from the
+diagnostic hooks of the pinned Groundwork package, so the measured renderer
+is the shipped one. The replay uses seed 42, 1920 × 1080 windowed, five paired
+runs, 40 warm-up frames per phase and 400 captured frames per run and variant.
+The off/on order alternates. The script checks the GPU budgets per run and
+pooled, and returns a failure if any of them is exceeded. It does not measure
+cascade CPU time, allocations or shadow memory.
+
+The results below, up to the moving-sun replay, came from earlier packages
+with a renderer patched by one of the scripts/groundwork-wp15-*.patch files.
+Those patches also recorded CPU time, allocations and memory.
 
 This workstation evidence is separate from WP11 reference and production
 qualification. A GPU command-list interval excludes DXGI Present and DWM.
@@ -447,3 +447,33 @@ The absolute GPU budget passed in all pairs and phases. The relative
 GPU budget failed in every pair and phase. WP15 is opt-in via
 WYU_WP15=on pending performance qualification; the default preserves
 Package E lighting.
+
+### Repeat with the shipped renderer · 29 December 2026
+
+WYU dba3af8 with the unmodified package 0.1.0-dev.52481456686.1 ran the
+moving-sun replay on the RTX PRO 5000 Blackwell Laptop (driver 32.0.15.9653,
+Balanced power plan, mains power). All ten client runs passed and both
+cascades were redrawn in every enabled frame.
+
+| Phase | Extra GPU p95 / p99 (ms) | GPU frame off p50 / p95 (ms) | GPU frame on p50 / p95 (ms) | Relative p95 / p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Midday | 0.0665 / 0.3180 | 0.3779 / 0.4044 | 0.4387 / 0.4724 | +16.83% / +65.19% |
+| Low sun | 0.1940 / 0.4003 | 0.3671 / 0.4711 | 0.4043 / 0.6076 | +28.97% / +60.71% |
+| Repeated turns | 0.1789 / 0.4168 | 0.3661 / 0.3766 | 0.4137 / 0.5640 | +49.74% / +85.45% |
+
+The pooled absolute 1.5/2.0 ms budget passed in every phase. The pooled
+relative budget failed in every phase. Two of the 15 individual phase checks
+passed both budgets. The median frame grew by 0.04 to 0.06 ms.
+
+The frame without shadows now takes about 0.38 ms, against about 2.5 ms in
+the earlier replays, so the relative p95 limit leaves about 0.04 ms. The
+pairs scatter from -15% to +101% at p95. The GPU was mostly idle during the
+run: nvidia-smi showed a median clock of about 245 MHz and 4% load, against
+about 2,600 MHz in the synthetic Groundwork benchmark. The samples cannot be
+matched to single frames, so the clock is a possible cause of the scatter,
+not a proven one. Cascade CPU time, allocations and memory were not measured.
+WP15 stays opt-in.
+
+The owner removed the relative limits on 29 December 2026 after this run.
+The absolute 1.5/2.0 ms limits and all CPU, memory and work limits remain.
+The script still reports the relative change, but no longer fails on it.

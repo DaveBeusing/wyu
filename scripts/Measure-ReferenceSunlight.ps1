@@ -10,7 +10,7 @@ $output = New-Item -ItemType Directory -Path $OutputDirectory
 $old = $env:WYU_WP15_PROBE, $env:WYU_WP15, $env:WYU_PACKAGE_E, $env:WYU_PACKAGE_G, $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 $phases = 'midday', 'low', 'turn'
-$columns = 'Sequence', 'Frame', 'Shadow', 'Terrain', 'Cpu', 'Allocated', 'ShadowBytes', 'Draws', 'GeometryBuilds'
+$columns = 'Sequence', 'Frame', 'Near', 'Far', 'Terrain'
 $samples = [Collections.Generic.List[object]]::new()
 
 try {
@@ -42,15 +42,17 @@ try {
                 for ($i = 0; $i -lt 400; $i++) {
                     $row = $data[($first + [ulong]$i)]
                     if ($null -eq $row) { throw "Missing GPU timestamp for sequence $($first + $i). See $path." }
-                    if ([int]$row.Draws -gt 0) { $redrawn++ }
+                    $near = [double]::Parse($row.Near, $invariant)
+                    $far = [double]::Parse($row.Far, $invariant)
+                    # A cascade that reuses its published map records no pass and has no time.
+                    $draws = [int]($near -gt 0) + [int]($far -gt 0)
+                    if ($draws -gt 0) { $redrawn++ }
                     $samples.Add([pscustomobject]@{
                         Pair = $pair; Mode = $mode; Phase = $phase; Sample = $i
                         Frame = [double]::Parse($row.Frame, $invariant)
-                        Shadow = [double]::Parse($row.Shadow, $invariant)
+                        Shadow = $near + $far
                         Terrain = [double]::Parse($row.Terrain, $invariant)
-                        Cpu = [double]::Parse($row.Cpu, $invariant)
-                        Allocated = [long]$row.Allocated; ShadowBytes = [long]$row.ShadowBytes
-                        Draws = [int]$row.Draws; GeometryBuilds = [long]$row.GeometryBuilds
+                        Draws = $draws
                     })
                 }
                 if (($mode -eq 'on' -and $redrawn -lt 390) -or ($mode -eq 'off' -and $redrawn -ne 0)) {
@@ -83,23 +85,18 @@ $summary = foreach ($phase in $phases) {
         $delta99 = 100 * ((Percentile $on.Frame 0.99) / $off99 - 1)
         $extra95 = Percentile $extra 0.95
         $extra99 = Percentile $extra 0.99
-        $cpu99 = Percentile $on.Cpu 0.99
-        $peak = ($on.ShadowBytes | Measure-Object -Maximum).Maximum
-        $alloc = ($on.Allocated | Measure-Object -Maximum).Maximum
         $draws = ($on.Draws | Measure-Object -Maximum).Maximum
-        $rebuilds = ($on.GeometryBuilds | Measure-Object -Maximum).Maximum - ($on.GeometryBuilds | Measure-Object -Minimum).Minimum
         [pscustomobject]@{
             Phase = $phase; Pair = $pair; CountPerVariant = $on.Count; OffP95Ms = $off95; OffP99Ms = $off99
             ShadowP95Ms = Percentile $on.Shadow 0.95; ShadowP99Ms = Percentile $on.Shadow 0.99
             ExtraP95Ms = [Math]::Round($extra95, 4); ExtraP99Ms = [Math]::Round($extra99, 4)
             FrameDeltaP95Pct = [Math]::Round($delta95, 2); FrameDeltaP99Pct = [Math]::Round($delta99, 2)
-            CpuP99Ms = $cpu99; HeapMaxBytes = $alloc; ShadowPeakBytes = $peak; ShadowDrawsMax = $draws; GeometryRebuilds = $rebuilds
-            Passed = $extra95 -le 1.5 -and $extra99 -le 2 -and $delta95 -le 10 -and $delta99 -le 15 -and
-                $cpu99 -le 0.30 -and $alloc -eq 0 -and $peak -le 16MB -and $rebuilds -eq 0
+            ShadowDrawsMax = $draws; RedrawnFrames = @($on | Where-Object Draws -gt 0).Count
+            GpuPassed = $extra95 -le 1.5 -and $extra99 -le 2
         }
     }
 }
 $summary | Export-Csv (Join-Path $output 'summary.csv')
 $summary | Where-Object Pair -eq 0 | Format-Table -AutoSize
 Write-Host "Evidence: $($output.FullName)"
-if (@($summary | Where-Object { -not $_.Passed }).Count) { exit 1 }
+if (@($summary | Where-Object { -not $_.GpuPassed }).Count) { exit 1 }

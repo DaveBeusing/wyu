@@ -21,7 +21,7 @@ internal sealed partial class VolumeExploration
         var midday = SunTick(0);
         var low = SunTick(Math.Acos(0.08 / Math.Sqrt(up.Y * up.Y + up.Z * up.Z)));
         var night = SunTick(Math.PI);
-        var measure = Environment.GetEnvironmentVariable("WYU_WP15_PROBE") == "measure";
+        var measure = SunlightMeasurements.Enabled;
         var size = renderer.Read();
         if (measure && (size.AppliedWidth != 1920 || size.AppliedHeight != 1080))
             throw new InvalidOperationException($"Expected 1920x1080, got {size.AppliedWidth}x{size.AppliedHeight}.");
@@ -68,7 +68,11 @@ internal sealed partial class VolumeExploration
             }
         }
         if (measure)
+        {
+            // Recording this frame drains the timestamps of the last measured one.
+            await Present(ApplyNearEnvironment(origin, low, 0), _published.Generation).ConfigureAwait(false);
             return;
+        }
 
         var nightFrame = ApplyNearEnvironment(origin, night, 0);
         VerifyLight(nightFrame, expectedDirect: false);

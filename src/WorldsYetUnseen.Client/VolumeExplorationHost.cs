@@ -52,7 +52,7 @@ internal static partial class GameHost
         var readbackSmoke = flightSmoke && saveSmoke is "readback" or "marker-readback";
         var orbitSmoke = scripted && !readbackSmoke && caveSmoke is null &&
             Environment.GetEnvironmentVariable("WYU_ORBIT_DEMO_SMOKE") == "1";
-        var measureSunlight = scripted && Environment.GetEnvironmentVariable("WYU_WP15_PROBE") == "measure";
+        var measureSunlight = scripted && SunlightMeasurements.Enabled;
         var title = terrainEditProof switch
         {
             TerrainEditFeedbackMode.Keyboard => "Worlds Yet Unseen — Terrain feedback proof",
