@@ -668,11 +668,14 @@ returned to uniform daylight. It was uninstalled afterwards without leftovers.
 Images of the same views before and after the fix:
 
 - PASSED: dark patches, jagged edges and stripes are gone. The shadow of the
-  boulder near the start starts at the rock and has the same darkness, with a
-  slightly softer edge.
-- KNOWN DEFECT: fine ribs on the sunlit side of that boulder, 3 to 8% darker
-  than their surroundings. The likely cause is that the smooth normal of a
-  steep, coarse rock differs from its triangles. This is not confirmed.
+  stone block that the flight test places at the start begins at the block and has
+  the same darkness, with a slightly softer edge.
+- KNOWN DEFECT: fine ribs on the sunlit side of that block, mostly 3 to 9% and in
+  places up to 14% darker than their surroundings, with the sun about 10 degrees
+  high. The block is about 5 m away, and the narrow ribs are about 6 to 10 cm
+  apart, close to one shadow texel. The likely cause is that the smooth normal of a
+  steep, coarse shape differs from its triangles. This is not confirmed. Steep
+  edges that players build or dig could show the same ribs.
 - NOT RUN: plant shadows. No plants are in these views.
 - Ground is darker than with `WYU_WP15=off`, also without a visible shadow: about
   30% under a low sun, 15 to 23% under a higher sun and about half on one bright
@@ -683,3 +686,10 @@ There was user input during pairs 2 and 3 of the WYU route and pairs 4 and 5 of
 the engine fixture. The median GPU clock was 472 MHz during the WYU route, so
 the GPU was far from full load. The ground images come from the Release build,
 the flight images from the installed client.
+
+Result archives, SHA-256: engine fixture and shadow tests
+`d4aca069f8ee5b9b6274ab33c94dfa33307cb0d7cdba8bd56441eb0043165295`, WYU route
+`e27273f3e061e8e940108556301d815e6cd50a021b48772576dc409954a5010d`, pressure
+starts `1b3bff0212646a9f7a22796633a4499698832076eead58dc0665b7ef847608e2`, images
+`9e64279ea60fafbd77bbc566f326498092dd4e8a60bfa490208e2837be7bc48a`. Installer
+`a2385eed92c7a3ea7778f7d1f288d2621e9a63aaaa48e8c0653a810b2f6f26cf`.
