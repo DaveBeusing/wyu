@@ -31,7 +31,26 @@ The script run with five flights per mode was over the 10% limit for globe-build
 | to-ground | 70.62 | 68.83 | -2.5% |
 | near-pack, flights only | 39.08 | 33.67 | -13.8% |
 
-All four are within the limit. Three globe builds in each mode took 233 to 264 ms while the others took 46 to 112 ms. They set the globe-build p95 in both modes. Their threads used 696 to 782 million cycles instead of 122 to 307 million at the same allocation. In a container, fresh processes reproduced such first builds, and their time followed the runtime delay before optimized code takes over (`TC_CallCountingDelayMs`). Tiered compilation is therefore the likely cause, not biomes. The build runs in the background during ascent and is needed only at the switch to orbit. The desktop received some input during the repeat. Temporary memory across concurrent builds and the counters for camera-only updates were not measured.
+All four are within the limit. Three globe builds in each mode took 233 to 264 ms while the others took 46 to 112 ms. They set the globe-build p95 in both modes. Their threads used 696 to 782 million cycles instead of 122 to 307 million at the same allocation. In a container, fresh processes reproduced such first builds, and their time followed the runtime delay before optimized code takes over (`TC_CallCountingDelayMs`). Tiered compilation is therefore the likely cause, not biomes. The build runs in the background during ascent and is needed only at the switch to orbit. The desktop received some input during the repeat.
+
+## Memory and camera-only budgets
+
+`--walking-preview-proof` checks these budgets without a window for seeds 42 and 20261111:
+
+- A globe build runs at the same time as a near pack, in five rounds without and five with biomes. The proof compares all bytes allocated by the process, including setup of the recipe. This is an upper bound for the temporary managed memory that biomes add, because a peak cannot exceed the total. The limit is 4 MiB.
+- One million evaluator calls allocate zero bytes.
+- Near terrain keeps the same instances, positions and indices with biomes. Only the colors change, so draws and upload sizes stay equal.
+
+In a four CPU container, both arms allocated 7.8 MB for seed 42 and 8.4 MB for seed 20261111. The difference was below 0.03 MB in either direction. Setup of the recipe and its shared table costs about 14 KB once per process. GPU memory is not part of this check.
+
+Set `WYU_BIOME_COUNTERS=1` to count biome colors, globe samples and terrain uploads in the scripted ground and flight routes on Windows:
+
+```
+$env:WYU_BIOME_COUNTERS = '1'
+dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --volume-smoke 42 hardware
+```
+
+A frame is camera-only if the previous frame of the same phase drew the same terrain or globe. The route prints `WP13 COUNT` lines for `ground`, `flight-near` and `orbit`, and fails if a camera-only frame evaluated a biome color or uploaded terrain, or if a phase had no camera-only frame. The globe is built in the background during ascent. Its samples are reported separately for `flight-near` and must be zero in `orbit`. Prop placement and weather query biomes on their own and are not counted. The counters are off by default, and the timed script clears them because counting slows near packing. They have not yet run on the reference machine.
 
 ## Globe build without a window
 
