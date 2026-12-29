@@ -8,9 +8,10 @@ namespace WorldsYetUnseen.Client;
 
 internal static class ReferenceSunlight
 {
-    private static readonly string? Mode = Environment.GetEnvironmentVariable("WYU_WP15");
-    internal static bool Enabled => Mode == "on";
-    internal static bool OrbitEnabled => Mode != "off";
+    // On by default. WYU_WP15=off keeps the previous uniform daylight without terrain shadows.
+    internal static bool Enabled { get; } = IsEnabled(Environment.GetEnvironmentVariable("WYU_WP15"));
+
+    private static bool IsEnabled(string? mode) => mode != "off";
 
     // The legacy globe has vertex colors but no normals. Approximate its tint using the local radial normal.
     internal static Vector4 GlobeTint(PlanetVector position, RenderSunlight sun)
@@ -47,5 +48,15 @@ internal static class ReferenceSunlight
             Sunlight = sunlight,
             TerrainShadows = sunlight.Direct.X > 0,
         };
+    }
+
+    internal static void Verify()
+    {
+        if (!IsEnabled(null) || !IsEnabled("") || !IsEnabled("on") || IsEnabled("off"))
+            throw new InvalidOperationException("Sunlight and terrain shadows must be on unless WYU_WP15=off.");
+        var sun = new RenderSunlight(Vector3.UnitY, new(0.6f), new(0.3f));
+        if (Vector4.Distance(GlobeTint(new(0, 10, 0), sun), new(0.9f, 0.9f, 0.9f, 1)) > 1e-5f ||
+            Vector4.Distance(GlobeTint(new(10, 0, 0), sun), new(0.3f, 0.3f, 0.3f, 1)) > 1e-5f)
+            throw new InvalidOperationException("The globe must match level terrain under the same sunlight.");
     }
 }

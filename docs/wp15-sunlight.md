@@ -7,15 +7,18 @@ gain is split into ambient and direct so the material is multiplied once. The
 direct share ramps from zero at the horizon to 65% at an elevation sine of
 0.12, with the remainder left as ambient. At night ambient stays at the
 Package E floor of 0.18 and the shadow passes are disabled. Fog still follows
-terrain shading. Orbit and Ember Caves use their existing presentation.
+terrain shading. The orbital globe has no surface normals. It takes the
+brightness of level terrain below the camera, so that takeoff and landing do
+not change the daylight. Ember Caves keeps its existing presentation.
 
-Set WYU_WP15=on to opt into WP15. The default retains Package E lighting
-pending qualification with a moving sun. Both variants use the same
-immutable Groundwork archive and both retain Package B, E and G.
+Sunlight and terrain shadows are on by default. Set `WYU_WP15=off` before the
+start to get the previous uniform daylight without shadows. The setting is
+never saved. Measurements with limits from the time before shadows set it to
+`off` themselves.
 
 ## Windows checks
 
-Set WYU_WP15=on and WYU_WP15_PROBE=route and run the Release client with
+Set WYU_WP15_PROBE=route and run the Release client with
 --volume-smoke 42 hardware or --volume-smoke 20261111 warp.
 The route derives midday, low sun and night ticks from the canonical spawn,
 looks at fixed poses while moving 4 m along the heading at low sun, turns
@@ -26,16 +29,14 @@ renderer tests cover the shadow pixels at the cascade split and the exact
 first presented terrain edit. The WYU route checks do not measure rebase
 edge displacement in pixels.
 
-With WYU_WP15=on, run scripts/Test-ReferenceSky.ps1 for the flight handoff and Continue. The flight
+Run scripts/Test-ReferenceSky.ps1 for the flight handoff and Continue. The flight
 smoke output includes a WP15 LANDED row for comparing the restored lighting
 to the landing pose and tick.
 
 ## Performance capture
 
-The published limits apply to production qualification. The
-[reference measurement policy](reference-measurement-policy.md) permits merge
-and unqualified preview while the feature stays opt-in and the functional
-checks above pass.
+The published limits apply to the default. The reference measurement and the
+installed check on AEROG at the end of this page cover them.
 
 Build the Release client and run
 
@@ -626,4 +627,69 @@ sunlit):
 `ba0fc6c375b1d19c7b3cbd80878ddd4dad4916546284c88b02b61f929829c804`,
 `1266ae1cde85d5fad66a5a17e13af906fbf17f15eb45d66825cc78cd8d794a43`,
 `7b3f65c97ad915c5c1dbeb271529ba492f0f7ac8c9ad4c7725520dd07ad5c4bf`.
-WP15 stays opt-in until the owner approves the default.
+The owner then approved the change of the default on 29 December 2026.
+
+### Installed check of the default on AEROG · 29 December 2026
+
+The first installed check used WYU 9006305 with package
+0.1.0-dev.52559597012.1. It stayed within all limits and FAILED on the images:
+small dark patches on sunlit terrain, jagged shadow edges and thin stripes
+under a low sun. The shadow comparison extended the plane of one terrain
+triangle to the neighbouring ones.
+[Groundwork #478](https://github.com/DaveBeusing/Groundwork/pull/478) replaced it.
+
+The check then ran again with WYU 8911800 and package 0.1.0-dev.52617988144.1.
+Each measurement ran once.
+
+| 1920 × 1080, incremental GPU p95 / p99 (ms) | Limit | Midday | Low sun | Quick turns |
+| --- | ---: | ---: | ---: | ---: |
+| Engine fixture at Groundwork 2d3c727 | 1.5 / 2.0 | 0.096 / 0.450 | 0.093 / 0.464 | 0.074 / 0.383 |
+| WYU route | 1.5 / 2.0 | 0.068 / 0.231 | 0.067 / 0.193 | 0.089 / 0.199 |
+| WYU route, total GPU change p95 / p99 | report only | +15.6% / +4.6% | +18.0% / +4.7% | +24.8% / +0.8% |
+
+The engine fixture used five pairs of 2,000 frames per phase, the WYU route
+five pairs of 400. In the engine fixture the wider filter raises p95 by 56 to
+72%. Shadow CPU p99 stayed at or below 0.142 ms, with 0 bytes allocated per
+frame and 8 MiB of maps. The lower WYU values are not a speedup: pairs scatter,
+and the package contains other changes.
+
+All 12 pressure starts of the installed client passed. Maximum over the ten
+measured starts in ms:
+
+| Path | Publishing worker (limit) | Full route (limit) | 50 ms interval |
+| --- | ---: | ---: | ---: |
+| Movement | 257 (1500) | 339 (3000) | 1.9 |
+| FirstEdit | 95 (1550) | 119 (3250) | 1.6 |
+| Recovery | 13 (2000) | no limit | 1.5 |
+
+The installed client drew shadows without a setting, and `WYU_WP15=off`
+returned to uniform daylight. It was uninstalled afterwards without leftovers.
+
+Images of the same views before and after the fix:
+
+- PASSED: dark patches, jagged edges and stripes are gone. The shadow of the
+  stone block that the flight test places at the start begins at the block and has
+  the same darkness, with a slightly softer edge.
+- KNOWN DEFECT: fine ribs on the sunlit side of that block, mostly 3 to 9% and in
+  places up to 14% darker than their surroundings, with the sun about 10 degrees
+  high. The block is about 5 m away, and the narrow ribs are about 6 to 10 cm
+  apart, close to one shadow texel. The likely cause is that the smooth normal of a
+  steep, coarse shape differs from its triangles. This is not confirmed. Steep
+  edges that players build or dig could show the same ribs.
+- NOT RUN: plant shadows. No plants are in these views.
+- Ground is darker than with `WYU_WP15=off`, also without a visible shadow: about
+  30% under a low sun, 15 to 23% under a higher sun and about half on one bright
+  slope before landing. The amount did not change with the fix. `off` also
+  replaces the sunlight with uniform daylight, which most likely explains it.
+
+There was user input during pairs 2 and 3 of the WYU route and pairs 4 and 5 of
+the engine fixture. The median GPU clock was 472 MHz during the WYU route, so
+the GPU was far from full load. The ground images come from the Release build,
+the flight images from the installed client.
+
+Result archives, SHA-256: engine fixture and shadow tests
+`d4aca069f8ee5b9b6274ab33c94dfa33307cb0d7cdba8bd56441eb0043165295`, WYU route
+`e27273f3e061e8e940108556301d815e6cd50a021b48772576dc409954a5010d`, pressure
+starts `1b3bff0212646a9f7a22796633a4499698832076eead58dc0665b7ef847608e2`, images
+`9e64279ea60fafbd77bbc566f326498092dd4e8a60bfa490208e2837be7bc48a`. Installer
+`a2385eed92c7a3ea7778f7d1f288d2621e9a63aaaa48e8c0653a810b2f6f26cf`.

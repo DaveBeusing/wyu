@@ -109,7 +109,7 @@ internal sealed partial class VolumeExploration
                         forward = new[] { fixedView.Forward.X, fixedView.Forward.Y, fixedView.Forward.Z },
                         fov = fixedView.FieldOfView, profile = ReferenceSky.Profile,
                         daylight = ReferenceDaylight.ProfileId, weather = ReferenceWeather.RecipeId,
-                        haze = camera.Fog?.MaxOpacity, wp15 = orbitDemo ? ReferenceSunlight.OrbitEnabled : ReferenceSunlight.Enabled,
+                        haze = camera.Fog?.MaxOpacity, wp15 = ReferenceSunlight.Enabled,
                         composition = orbitDemo ? "orbit-combined" : "far-horizon",
                         propInstances = expectedPropInstances,
                         propUvMapping = PropUvMaterials.Enabled ? PropUvMaterials.MappingVersion : 0,

@@ -75,7 +75,7 @@ This evidence covers the occupied speculative CPU worker and queue, native terra
 
 ### Terrain shadows
 
-Add `-TerrainShadows` to the stock command to repeat the same protected route with sunlight and terrain shadows on. The runner sets `WYU_WP15=on` for its child process only, and `machine.json` records `TerrainShadows`. Run it with the same installation as the stock run and write both to separate directories. Then compare the publishing `worker`, the full-route timings and both 50 ms intervals.
+Add `-TerrainShadows` to the stock command to repeat the same protected route with sunlight and terrain shadows on. The runner sets `WYU_WP15=on` for its child process only, or `off` without the switch, and `machine.json` records `TerrainShadows`. Run it with the same installation as the stock run and write both to separate directories. Then compare the publishing `worker`, the full-route timings and both 50 ms intervals.
 
 A run counts only if both shadow maps were resident while the Movement and FirstEdit uploads were held. The runner also fails if live and retained shadow resources together exceed 16 MiB at any checkpoint. The switch cannot be combined with `-TwilightPressure`. The Orbit Combined composition already runs with shadows.
 
