@@ -42,6 +42,20 @@ internal static class ConnectedPlanetTests
         Check(recovered > 0, "No step used up the ordinary sweep budget, so the walk did not cover the exact step.");
     }
 
+    private static CaveFallbackMeasurement? _measurement;
+
+    /// <summary>Times every step of the same walks. The first seed runs twice, and its first pass only warms up the code.</summary>
+    internal static void MeasureCaveFallback()
+    {
+        _measurement = new();
+        _ = VerifyAsync(Seeds[0]).GetAwaiter().GetResult();
+        _measurement = new();
+        foreach (var seed in Seeds)
+            _ = VerifyAsync(seed).GetAwaiter().GetResult();
+        _measurement.Write();
+        _measurement = null;
+    }
+
     /// <summary>Extracts one portable production fallback witness; this does not establish native acceptance.</summary>
     internal static void CaveFallbackFirstWitness() => FirstWitnessAsync().GetAwaiter().GetResult();
 
@@ -231,13 +245,16 @@ internal static class ConnectedPlanetTests
             var state = start;
             for (var tick = 0; tick < 120; tick++)
             {
-                if (terrain.TryPlanMovement(state, forward, right, out var ordinary, CaveTerrain.Queries) is null &&
-                    ordinary == VolumeQueryStatus.BudgetExceeded)
+                var exhausted = terrain.TryPlanMovement(state, forward, right, out var ordinary, CaveTerrain.Queries) is null &&
+                    ordinary == VolumeQueryStatus.BudgetExceeded;
+                if (exhausted)
                     recovered++;
+                _measurement?.Step(terrain, state, forward, right, exhausted);
                 var draft = CaveTerrain.TryPlanMovement(terrain, state, forward, right, out var status)
                     ?? throw new InvalidOperationException($"Seed {seed}: walking {forward:F2},{right:F2} held at tick {tick} ({status}).");
                 state = draft.Result.State;
             }
+            _measurement?.EndWalk();
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing walk collision");
             Check(lease.Sweep(CaveTerrain.Body(state.Position), default, CaveTerrain.Queries).Status == VolumeQueryStatus.Clear,
                 $"Seed {seed}: walking {forward:F2},{right:F2} ended inside terrain.");

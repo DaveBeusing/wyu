@@ -8,9 +8,20 @@ internal static class Program
     internal static bool R1WalkingProofRequested { get; private set; }
     internal static string? R1EditWalkingFixture { get; private set; }
     internal static string? R1SavedOverlapFixture { get; private set; }
+    internal static string? CaveFallbackAdapter { get; private set; }
 
     private static async Task<int> Main(string[] args)
     {
+        if (args is ["--cave-fallback-fixture", _])
+            return GameHost.CreateCaveFallbackFixture(args[1]);
+        if (args is ["--cave-fallback-proof", _] or ["--cave-fallback-proof", _, "warp" or "hardware"])
+        {
+            var fixture = Path.GetFullPath(args[1]);
+            if (!CaveFallbackFixture.IsComplete(fixture)) return 2;
+            CaveFallbackAdapter = args.Length == 3 ? args[2] : "warp";
+            try { return await Main(["--construction-motion-proof", fixture]).ConfigureAwait(false); }
+            finally { CaveFallbackAdapter = null; }
+        }
         if (args.Contains("--r1-walking-overlap-fixture", StringComparer.Ordinal))
         {
             if (args is not ["--r1-walking-overlap-fixture", _, _]) return 2;
@@ -544,7 +555,7 @@ internal static class Program
                     return 2;
                 seed = flightSeed;
             }
-            var warp = constructionContinue || terrainEditFeedback || saveSmoke || scripted && (flightSmoke ? args[3] : args[^1]) == "warp";
+            var warp = constructionContinue && CaveFallbackAdapter != "hardware" || terrainEditFeedback || saveSmoke || scripted && (flightSmoke ? args[3] : args[^1]) == "warp";
             var saveRoot = previewData is not null ? Path.Combine(previewData, "Worlds", "v2")
                 : fixture is not null ? freeTestWorld ? Path.Combine(fixture, "test-worlds", "v2") : Path.Combine(fixture, "v2")
                 : saveSmoke || flightSmoke ? args[2] : null;

@@ -232,6 +232,17 @@ jobs:
           dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --spatial-audio-proof
           if ($LASTEXITCODE -ne 0) { throw 'Gameplay audio verification failed.' }
 
+      - name: Continue the saved cave fallback world on WARP
+        # The first step after Continue must use up the ordinary sweep and still get an exact answer. Times are not judged.
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
+        run: |
+          $client = 'artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll'
+          $fixture = Join-Path $env:RUNNER_TEMP 'cave-fallback'
+          dotnet $client --cave-fallback-fixture $fixture
+          if ($LASTEXITCODE -ne 0) { throw 'The cave fallback world was not saved.' }
+          dotnet $client --cave-fallback-proof $fixture warp
+          if ($LASTEXITCODE -ne 0) { throw 'The native cave fallback failed.' }
+
       - name: Check the WP18 frame-gate route on WARP
         # Two short runs per scenario prove the harness and exact playback. They never evaluate the gate.
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'

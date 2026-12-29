@@ -233,7 +233,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 await Task.Delay(8, token).ConfigureAwait(false);
             }
             diagnostics?.Write("construction-present", $"revision={restoredState?.Construction.Revision ?? 0} sequence={renderHost.Active.Read().LastPresentedSequence}");
-            if (constructionMotion && Program.R1WalkingProofRequested)
+            if (Program.CaveFallbackAdapter is not null)
+                await RunCaveFallbackProofAsync(terrain, renderHost, state, token).ConfigureAwait(false);
+            else if (constructionMotion && Program.R1WalkingProofRequested)
                 await RunR1WalkingProofAsync(terrain, renderHost, state, token).ConfigureAwait(false);
             else if (constructionMotion)
                 await RunConstructionMotionProofAsync(terrain, renderHost, state, token).ConfigureAwait(false);
