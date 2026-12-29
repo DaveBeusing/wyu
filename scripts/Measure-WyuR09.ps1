@@ -285,8 +285,8 @@ function Compare-MeshInventory($Publishing, $Private, [long]$Frequency, [string]
 }
 
 $r09GpuOwners = @('Presentation','Depth','Terrain','Shadow','Props','Readback','Texture','TextureStaging')
-# Owners newer engines report (Groundwork D3D12ResourceOwner.Optical). Absent in older output; once reported, required at every checkpoint.
-$r09OptionalGpuOwners = @('Optical')
+# Explicit engine owners absent in older output; once reported, required at every checkpoint.
+$r09OptionalGpuOwners = @('Optical','SceneColor')
 $r09RendererPhases = @('far-renderer-stop','ground-renderer-startup','ground-renderer-switch',
     'private-build-renderer-overlap','mask-submit-to-receipt')
 $r09RecoveryPhases = @('handoff-to-begin-tick','flight-overlap-window','recovery-no-flight-to-begin-tick') + $r09RendererPhases
