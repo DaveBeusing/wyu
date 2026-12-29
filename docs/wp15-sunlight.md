@@ -473,3 +473,7 @@ about 2,600 MHz in the synthetic Groundwork benchmark. The samples cannot be
 matched to single frames, so the clock is a possible cause of the scatter,
 not a proven one. Cascade CPU time, allocations and memory were not measured.
 WP15 stays opt-in.
+
+The owner removed the relative limits on 29 December 2026 after this run.
+The absolute 1.5/2.0 ms limits and all CPU, memory and work limits remain.
+The script still reports the relative change, but no longer fails on it.

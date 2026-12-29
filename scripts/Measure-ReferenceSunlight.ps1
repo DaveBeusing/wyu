@@ -92,7 +92,7 @@ $summary = foreach ($phase in $phases) {
             ExtraP95Ms = [Math]::Round($extra95, 4); ExtraP99Ms = [Math]::Round($extra99, 4)
             FrameDeltaP95Pct = [Math]::Round($delta95, 2); FrameDeltaP99Pct = [Math]::Round($delta99, 2)
             ShadowDrawsMax = $draws; RedrawnFrames = @($on | Where-Object Draws -gt 0).Count
-            GpuPassed = $extra95 -le 1.5 -and $extra99 -le 2 -and $delta95 -le 10 -and $delta99 -le 15
+            GpuPassed = $extra95 -le 1.5 -and $extra99 -le 2
         }
     }
 }
