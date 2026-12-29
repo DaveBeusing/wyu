@@ -18,6 +18,21 @@ The renderer compiles and evaluates the fixed color callback when opening a refe
 
 The benchmark logs QPC intervals, thread CPU cycles, process-wide Gen 0 collection counts and managed allocation bytes around synchronous near packing and globe building. Cycles and allocation counts track the calling thread. The globe wall time includes both workers. Collection counts show overlap with GC and do not measure pause time. The allocation totals include returned buffers, so they are conservative bounds for the managed temporary memory of each build. For GPU measurements without a tracing session, sample the Windows GPU Engine running-time counters for the replay process and intersect their intervals with the QPC phase windows. These counters give sampled engine busy time. Short boundary intervals and per-frame GPU percentiles require a finer trace.
 
+## Reference measurements
+
+Measured on 29 December 2026 with master `20bd0a8`, engine `0.1.0-dev.52559597012.1`, NVIDIA RTX PRO 5000 Blackwell Generation Laptop GPU and driver `32.0.15.9653`.
+
+The script run with five flights per mode was over the 10% limit for globe-build (+69.5%) and to-orbit (+50.3%). near-pack (+8.1%), to-ground (-19.8%), ground and orbit passed. With five values, p95 is the slowest flight. The number of flights for a repeat was therefore fixed at 30 per mode in advance, alternating and run once:
+
+| Phase, 30 flights per mode | Off p95 (ms) | On p95 (ms) | Change |
+| --- | ---: | ---: | ---: |
+| globe-build | 241.64 | 242.32 | +0.3% |
+| to-orbit | 49.65 | 47.64 | -4.1% |
+| to-ground | 70.62 | 68.83 | -2.5% |
+| near-pack, flights only | 39.08 | 33.67 | -13.8% |
+
+All four are within the limit. Three globe builds in each mode took 233 to 264 ms while the others took 46 to 112 ms. They set the globe-build p95 in both modes. Their threads used 696 to 782 million cycles instead of 122 to 307 million at the same allocation. In a container, fresh processes reproduced such first builds, and their time followed the runtime delay before optimized code takes over (`TC_CallCountingDelayMs`). Tiered compilation is therefore the likely cause, not biomes. The build runs in the background during ascent and is needed only at the switch to orbit. The desktop received some input during the repeat. Temporary memory across concurrent builds and the counters for camera-only updates were not measured.
+
 ## Globe build without a window
 
 After a Release build of the client, this command times the production globe build without a window or GPU, with `40` as the number of pairs:

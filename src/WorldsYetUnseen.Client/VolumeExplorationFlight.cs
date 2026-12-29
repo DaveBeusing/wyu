@@ -59,8 +59,14 @@ internal sealed partial class VolumeExploration
         diagnostics?.Write("flight-requested", $"revision={_published.TerrainRevision}");
         var anchors = scriptedAnchor is { } requested ? [requested] : LandingFootprint.Anchors(player);
         var center = LandingFootprint.CoverageCenter(player.Position);
-        await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, terrain.View.Frame, token,
-            coverageCenter: center, supportCells: LandingFootprint.SupportCells).ConfigureAwait(false);
+        using (var prebuilt = await PrepareTakeoffTerrainAsync(terrain, renderHost.Active, player,
+            SelectTerrain(center, player.Heading, supportCells: LandingFootprint.SupportCells), token).ConfigureAwait(false))
+        {
+            var holdStarted = BiomeMeasurements.Start();
+            await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, terrain.View.Frame, token,
+                coverageCenter: center, supportCells: LandingFootprint.SupportCells, prebuilt: prebuilt).ConfigureAwait(false);
+            BiomeMeasurements.Write("takeoff-hold", holdStarted);
+        }
         var anchor = default(PlanetVector);
         var pad = default(PlanetVector);
         var digest = "";
