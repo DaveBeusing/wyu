@@ -31,7 +31,7 @@ The script run with five flights per mode was over the 10% limit for globe-build
 | to-ground | 70.62 | 68.83 | -2.5% |
 | near-pack, flights only | 39.08 | 33.67 | -13.8% |
 
-All four are within the limit. Three globe builds in each mode took 233 to 264 ms while the others took 46 to 112 ms. The cause of these outliers is open, and they set the globe-build p95 in both modes. The desktop received some input during the repeat. Temporary memory across concurrent builds and the counters for camera-only updates were not measured.
+All four are within the limit. Three globe builds in each mode took 233 to 264 ms while the others took 46 to 112 ms. They set the globe-build p95 in both modes. Their threads used 696 to 782 million cycles instead of 122 to 307 million at the same allocation. In a container, fresh processes reproduced such first builds, and their time followed the runtime delay before optimized code takes over (`TC_CallCountingDelayMs`). Tiered compilation is therefore the likely cause, not biomes. The build runs in the background during ascent and is needed only at the switch to orbit. The desktop received some input during the repeat. Temporary memory across concurrent builds and the counters for camera-only updates were not measured.
 
 ## Globe build without a window
 
