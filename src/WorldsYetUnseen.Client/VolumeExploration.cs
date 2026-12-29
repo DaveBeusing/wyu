@@ -577,6 +577,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             OrbitMaterialHost?.RetryMaterials(renderer, frame);
             var presentStarted = scripted ? BiomeMeasurements.Start() : 0;
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, frame, SkyMeasurements.Submit(camera)));
+            BiomeQueryCounters.Current?.Frame("ground", _published.View.RendererEpoch, _published.Generation, globeIdle: true);
             var scriptedProps = scripted ? Props : null;
             if (scriptedProps is not null || presentStarted != 0)
                 await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= frame, token).ConfigureAwait(false);
@@ -640,6 +641,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                         throw new InvalidOperationException($"WP16 route did not exercise streaming and mixed LODs (draws={_propPeakDraws} instances={_propPeakInstances} staged={propsRoute.Staged} retired={propsRoute.Retired}).");
                     Console.WriteLine($"WP16 seed={Descriptor.Seed} peakDraws={_propPeakDraws} peakInstances={_propPeakInstances} staged={propsRoute.Staged} retired={propsRoute.Retired}; camera-only turns reused payload.");
                 }
+                BiomeQueryCounters.Current?.Write("ground");
                 Console.WriteLine($"WP11 route completed: {steps} ticks, {_views} views, {_windows} windows, {_transitions} seam triangles; destination promoted to LOD 1.");
                 return;
             }
@@ -807,6 +809,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 ? renderer.TryStageVolumeTerrain(work.Generation, fogFootprint)
                 : renderer.TryStageVolumeTerrain(work.Generation);
             BiomeMeasurements.WriteBuild("near-pack", packSample);
+            BiomeQueryCounters.Current?.AddUpload();
             if (upload != MeshReplacementSubmissionResult.Accepted && EditClosed())
                 return TerrainPublicationOutcome.Closed;
             if (edit is not null || relocation is not null)
