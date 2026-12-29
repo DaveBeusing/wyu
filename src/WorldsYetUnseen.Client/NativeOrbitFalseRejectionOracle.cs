@@ -49,6 +49,8 @@ internal static class NativeOrbitFalseRejectionOracle
     internal const string ReviewedCorrectedCloudOrdinaryRenderer = "0.1.0+9447ca831f3436fc1e2498694da67621b1de879c";
     // Exact successor: shared cloud step budget and an opt-in distant sheet; the ordinary vertex path is unchanged.
     internal const string ReviewedSharedBudgetCloudOrdinaryRenderer = "0.1.0+d3fa75713da55fd993f8f135f0cdc1807a9563a9";
+    // Exact successor: cloud edges and shadowed pixel shading changed; the ordinary vertex path is unchanged.
+    internal const string ReviewedCloudEdgeOrdinaryRenderer = "0.1.0+f015be68173d7958a733dcd5112c52956f0a4bf6";
 
     // Classify once from the actual assembly identity (or the provenance-bound inventory).
     // Legacy eligibility is deliberately unchanged; the reviewed successor is path-restricted.
@@ -68,6 +70,7 @@ internal static class NativeOrbitFalseRejectionOracle
         string.Equals(renderer, ReviewedDistributedCloudOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedCorrectedCloudOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedSharedBudgetCloudOrdinaryRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, ReviewedCloudEdgeOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedNaturalCloudOrdinaryRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain : NativeOrbitVertexTransformProfile.Unsupported;
 
