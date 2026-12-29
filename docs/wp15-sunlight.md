@@ -503,9 +503,9 @@ shadows. No terrain, jobs or GPU resources remained after shutdown.
 
 - The Movement worker was slower and more scattered with shadows. All starts
   without shadows ran first. The alternating run below did not confirm it.
-- Recovery had no shadow maps at its checkpoints, because the new near renderer
-  had not presented terrain yet. Recovery is therefore not covered with
-  resident shadow maps.
+- Recovery ran without shadows. The route starts at noon and lands after sunset
+  (tick 29664, no direct sunlight), so the near renderer of the return never
+  created shadow maps. Recovery with shadows is NOT RUN.
 - The client ran from an unmodified copy of the installer payload, checked
   against the installer manifest. It was not installed.
 - Someone used the laptop for about ten seconds during the series with shadows.
