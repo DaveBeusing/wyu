@@ -166,6 +166,8 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
             readback.ColorEvaluator = _colorEvaluator;
         RuntimeHelpers.PrepareDelegate(_colorEvaluator);
         _ = _colorEvaluator(default, (ushort)ReferenceTerrainMaterial.Basalt);
+        if (BiomeQueryCounters.Current is { } counters)
+            _colorEvaluator = counters.Count(_colorEvaluator);
     }
     internal D3D12Renderer Active => Current ?? throw new InvalidOperationException("No active planet renderer.");
 
@@ -517,6 +519,8 @@ internal static class ProceduralGlobe
                 samples[i] = Sample(descriptor, landform, material, plan.Directions[i], biomes);
         });
 
+        if (biomes is not null)
+            BiomeQueryCounters.Current?.AddGlobe(samples.Length);
         token.ThrowIfCancellationRequested();
         if (mode == MeshMode.Baseline)
         {

@@ -368,6 +368,8 @@ internal sealed partial class VolumeExploration
                     applicationSubmission = submitted;
                     flightObserver?.RecordLive(R09ObserverPhase.SubmitReturned);
                     RequireFrame(submitted);
+                    BiomeQueryCounters.Current?.Frame(far ? "orbit" : "flight-near",
+                        far ? orbitalEpoch : _published.View.RendererEpoch, far ? 0 : _published.Generation, globeIdle: far);
                     orbitalHorizonHostEligible = far && renderHost.LastOrbitalHorizonHostEligible;
                     if (scripted || flight.Phase == ProceduralFlightPhase.Landed)
                     {
@@ -535,6 +537,8 @@ internal sealed partial class VolumeExploration
         diagnostics?.Write("touchdown", FormattableString.Invariant(
             $"tick={landing.FlightTick} revision={revision} overlay={digest}"));
         Notice("Touchdown confirmed. F5 saves this landing.");
+        if (scripted)
+            BiomeQueryCounters.Current?.Write("flight-near", "orbit");
         route?.Write();
         heldRoute?.Write();
         if (scripted)

@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $client = (Resolve-Path -LiteralPath $Assembly).Path
 $root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
-$prior = $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR, $env:WYU_WP15
+$prior = $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR, $env:WYU_WP15, $env:WYU_BIOME_COUNTERS
 $limits = @{ground = @(3, 5); orbit = @(3, 5); 'near-pack' = @(10); 'globe-build' = @(10); 'to-orbit' = @(10); 'to-ground' = @(10)}
 $failures = [Collections.Generic.List[string]]::new()
 $results = [Collections.Generic.List[object]]::new()
@@ -42,6 +42,8 @@ function Replay([string]$Mode, [int]$Pair, [string]$Kind) {
     $env:WYU_SCENE_COLOR = '0'
     $env:WYU_WP15 = 'off'
     $env:WYU_WP13_MEASURE = $Mode
+    # Counting every color would slow near packing in one arm only.
+    $env:WYU_BIOME_COUNTERS = $null
     if ($Kind -eq 'ground') {
         & dotnet $client --volume-smoke 42 hardware > $file 2>&1
     } else {
@@ -84,7 +86,7 @@ try {
         }
     }
 } finally {
-    $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR, $env:WYU_WP15 = $prior
+    $env:WYU_WP13_MEASURE, $env:WYU_SCENE_COLOR, $env:WYU_WP15, $env:WYU_BIOME_COUNTERS = $prior
 }
 $results | Export-Csv -LiteralPath (Join-Path $root 'samples.csv') -NoTypeInformation
 $sections | Export-Csv -LiteralPath (Join-Path $root 'return-sections.csv') -NoTypeInformation
