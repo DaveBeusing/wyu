@@ -16,6 +16,14 @@ one unpowered revolution at roughly 160 m reference altitude before
 returning to the departure azimuth. The desktop demo accelerates simulation
 time. Flight does not move the ground avatar while it runs.
 
+Takeoff loads the wider terrain window of the landing pad. The client builds
+it privately while the walking view keeps presenting, and the load then takes
+over the finished bricks and meshes. The build uses the speculative share of
+the streaming budget. Without admission or with a changed base, the load
+builds everything itself as before. With `WYU_WP13_MEASURE=on`, the log
+separates `takeoff-prebuild` from `takeoff-hold`, the time without a walking
+view. `WYU_TAKEOFF_PREBUILD=off` selects the full load for comparison.
+
 The near renderer uses the committed volumetric generation and its local
 origin. At the flight clearance boundary, the renderer retires the near
 resources and a separate graphics owner presents a coarse globe sampled

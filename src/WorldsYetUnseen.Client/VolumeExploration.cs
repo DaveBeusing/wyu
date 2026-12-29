@@ -678,7 +678,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         bool recovery = false, long? operationStarted = null, long handoffStarted = 0,
         R09EarlyPrebuild? earlyPrebuild = null, FlightReturnReadback? warpReturn = null,
         ConsoleRelocationAttempt? relocation = null, bool reusePublishedRebase = false,
-        PlanetVector? restoredLandingFoot = null)
+        PlanetVector? restoredLandingFoot = null, VolumeStreamingWork? prebuilt = null)
     {
         var started = operationStarted ?? Stopwatch.GetTimestamp();
         var timing = returnTerrain?.Timing ?? StartR09(edit is not null ? VolumeWorkClass.FirstEdit :
@@ -765,7 +765,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var pressure = returnTerrain?.Pressure ?? ownedPressure;
         var generated = returnTerrain?.Generated ?? (pressure is null
             ? ExecuteTerrainAsync(work, token, reusePublishedRebase: reusePublishedRebase,
-                reuseCommittedEditBase: edit is not null && volumeAurora?.PreviewLocalEditReuse == true)
+                reuseCommittedEditBase: edit is not null && volumeAurora?.PreviewLocalEditReuse == true, prebuilt: prebuilt)
             : pressure.RunProtectedAsync(work, timing!, terrain, selection, revision, token, earlyPrebuild, independentCopy));
         if (edit is not null)
             _editStageForProof?.Invoke(TerrainEditStage.Generating);
@@ -927,13 +927,15 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             : $"The planet could not load terrain ({result}). Close the game and try again.");
 
     private static Task<bool> ExecuteTerrainAsync(VolumeStreamingWork work, CancellationToken token,
-        string phase = "terrain-build", bool reusePublishedRebase = false, bool reuseCommittedEditBase = false) =>
+        string phase = "terrain-build", bool reusePublishedRebase = false, bool reuseCommittedEditBase = false,
+        VolumeStreamingWork? prebuilt = null) =>
         Task.Run(() =>
         {
             if (reusePublishedRebase && reuseCommittedEditBase)
                 throw new InvalidOperationException("A terrain job cannot combine rebase and committed edit-base reuse.");
             var started = BiomeMeasurements.Start();
-            var result = reuseCommittedEditBase ? work.ExecuteReusingCommittedEditBase(token) :
+            var result = prebuilt is not null ? work.ExecuteReusing(prebuilt, token) :
+                reuseCommittedEditBase ? work.ExecuteReusingCommittedEditBase(token) :
                 reusePublishedRebase ? work.ExecuteReusingPublishedAtRebase(token) : work.Execute(token);
             BiomeMeasurements.Write(phase, started);
             return result;
