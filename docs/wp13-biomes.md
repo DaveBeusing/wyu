@@ -76,7 +76,23 @@ Four CPU container, seed 42, fresh process for each run, ground fog and terrain 
 | First globe build, 5 runs | 128 to 218 | 86 to 105 |
 | Second globe build, 5 runs | 73 to 102 | 34 to 43 |
 
-Allocations are unchanged. To compare on one build, set `DOTNET_TC_CallCountingDelayMs=64` for the default of 100 ms. The variable is read as hexadecimal and overrides the client setting. Frame times during startup and the effect on the reference machine have not been measured.
+Allocations are unchanged. To compare on one build, set `DOTNET_TC_CallCountingDelayMs=64` for the default of 100 ms. The variable is read as hexadecimal and overrides the client setting.
+
+Reference machine, 29 December 2026, engine `0.1.0-dev.52559597012.1`, one build, alternating game flights with the fair-weather sky preview at 1920x1080. Ten pairs were planned. Repeated keyboard or mouse input stopped the last flight with the default delay, so 9 flights with the default and 10 without a delay count:
+
+| Median (range) in ms | Default delay | No delay |
+| --- | ---: | ---: |
+| Longest frame gap at takeoff | 300 (200 to 350) | 117 (83 to 583) |
+| Longest frame gap in descent | 167 (50 to 217) | 50 (50 to 83) |
+| Longest frame gap during 20 s on the ground | 50 (33 to 50) | 50 (33 to 67) |
+| takeoff-hold | 295 (202 to 341) | 118 (103 to 594) |
+| to-ground | 206 (69 to 274) | 76 (65 to 88) |
+| near-pack at start | 241 (230 to 482) | 89 (84 to 165) |
+| near-pack at takeoff | 186 (96 to 218) | 31 (23 to 106) |
+| near-pack before landing | 164 (31 to 237) | 35 (32 to 54) |
+| globe-build | 48 (35 to 92) | 63 (30 to 85) |
+
+The first flight without a delay was the outlier with a gap of 583 ms at takeoff. The other nine stayed between 83 and 167 ms. The globe build had a higher median without a delay, but it runs in the background and to-orbit stayed equal (64 and 65 ms). Frame gaps while the world loads were not comparable, because recording started at different times.
 
 ## Globe build without a window
 
