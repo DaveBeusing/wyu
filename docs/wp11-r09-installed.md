@@ -73,6 +73,14 @@ To measure the existing R09 protected paths with Direct Twilight, use a verified
 
 This evidence covers the occupied speculative CPU worker and queue, native terrain-upload hold, authorized terrain publication and settlement. `machine.json` records `IndependentGpuCopyPressure=false`. The independent speculative texture-copy hold from Groundwork #89 and the Orbit Combined composition still need their own installed coverage. Keep these gates open when only this mode has run.
 
+### Terrain shadows
+
+Add `-TerrainShadows` to the stock command to repeat the same protected route with sunlight and terrain shadows on. The runner sets `WYU_WP15=on` for its child process only, and `machine.json` records `TerrainShadows`. Run it with the same installation as the stock run and write both to separate directories. Then compare the publishing `worker`, the full-route timings and both 50 ms intervals.
+
+A run counts only if both shadow maps were resident while the Movement and FirstEdit uploads were held. The runner also fails if live and retained shadow resources together exceed 16 MiB at any checkpoint. The switch cannot be combined with `-TwilightPressure`. The Orbit Combined composition already runs with shadows.
+
+These are the pressure cases of [WYU #43](https://github.com/DaveBeusing/wyu/issues/43). They do not measure shadow GPU or CPU time.
+
 ## Rebuild
 
 Use .NET SDK 10.0.403 and the reviewed Inno Setup 6.7.3 compiler. Download the immutable Groundwork archive using the release tag, package version, source commit and manifest SHA-256 in the [verified build instructions](build-bootstrap.md). Download all release assets into the same directory so the installer builder can verify the original Groundwork `LICENSE` alongside the ten NuGet packages.

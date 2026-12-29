@@ -11,6 +11,7 @@ param(
     [switch]$TwilightPressure,
     [ValidateSet('far-horizon','orbit-combined')][string]$PressureComposition = 'far-horizon',
     [switch]$IndependentTextureCopy,
+    [switch]$TerrainShadows,
     [switch]$UploadLatencyTrace,
     [switch]$PreparationTrace,
     [switch]$ReadinessObserverTrace,
@@ -34,6 +35,7 @@ if ($IndependentTextureCopy -and !$TwilightPressure) { throw 'Independent textur
 if ($PressureComposition -ceq 'orbit-combined' -and (!$TwilightPressure -or !$IndependentTextureCopy)) {
     throw 'Orbit Combined requires both Twilight pressure and an independent native copy.'
 }
+if ($TerrainShadows -and $TwilightPressure) { throw 'Terrain shadows are measured on the stock route, without Twilight pressure.' }
 if ($DiagnosticR09Installer -and (!$TwilightPressure -or !$IndependentTextureCopy)) {
     throw 'The R09 diagnostic installer requires both Twilight and independent texture copy pressure.'
 }
@@ -121,6 +123,7 @@ function Invoke-Measurement([string]$Executable, [string]$Slot, [string]$Mode, [
             $start.Environment['WYU_WP16_SMOKE'] = '0'
         }
     }
+    if ($TerrainShadows) { $start.Environment['WYU_WP15'] = 'on' }
     if ($IndependentTextureCopy) { $start.Environment['WYU_R09_INDEPENDENT_TEXTURE_COPY'] = '1' }
     if ($RecoveryMode -eq 'AtHandoff') { $start.Environment['WYU_R09_RECOVERY_AT_HANDOFF'] = '1' }
     if ($Mode -eq 'Retry') { $start.Environment['WYU_HOST_RETRY_SMOKE'] = '1' }
@@ -355,6 +358,22 @@ function Complete-ResourceSamples($ResourceSamples, $GpuOwners, $Intervals, $Ide
                 GpuTerrainBackingSampleMaxBytes = ($pathSamples | Measure-Object GpuTerrainBackingBytes -Maximum).Maximum
             }
         }
+    }
+}
+
+# The shadow maps are created with the first shadowed terrain frame and stay with their renderer.
+# Movement and FirstEdit hold presented terrain, so missing maps there mean that shadows never ran.
+function Assert-TerrainShadowMemory($GpuOwners) {
+    $rows = @($GpuOwners | Where-Object Owner -CEQ 'Shadow')
+    foreach ($path in 'Movement','FirstEdit') {
+        $held = @($rows | Where-Object { $_.Path -ceq $path -and $_.Point -ceq 'held' })
+        if ($held.Count -ne 1 -or $held[0].Live -ne 2 -or !$held[0].LiveBytes) {
+            throw "Terrain shadows were not resident during the held upload of $path."
+        }
+    }
+    foreach ($row in $rows) {
+        $bytes = [long]$row.LiveBytes + $row.RetainedBytes
+        if ($bytes -gt 16MB) { throw "Shadow resources exceed 16 MiB at $($row.Path)/$($row.Point): $bytes bytes." }
     }
 }
 
@@ -1288,6 +1307,7 @@ try {
         RenderingProfile = if ($TwilightPressure) { 'Direct' } else { 'Stock' }
         DirectProfileEnvironmentSanitized = [bool]$TwilightPressure
         PressureComposition = if ($TwilightPressure) { $PressureComposition }
+        TerrainShadows = [bool]$TerrainShadows
         IndependentGpuCopyPressure = [bool]$IndependentTextureCopy
         IndependentGpuCopyPaths = if ($IndependentTextureCopy) { @('Movement','FirstEdit','Recovery') } else { @() }
         RecoveryNativeCopySchedule = if ($IndependentTextureCopy) { 'Early or boundary trigger; protected execution and far copy retirement finish before further work on the far queue' }
@@ -1349,6 +1369,7 @@ try {
                 throw "$label did not demonstrate landing and clean settlement. See $log and $errors."
             }
             $run = Read-Measurements $lines $mode $sample ([bool]$UploadLatencyTrace) ([bool]$PreparationTrace) ([bool]$ReadinessObserverTrace)
+            if ($TerrainShadows) { Assert-TerrainShadowMemory $run.GpuOwners }
             if ($UploadLatencyTrace) { foreach ($record in $run.UploadLatencyTrace) { $uploadLatencyRows.Add($record) } }
             if ($PreparationTrace) { foreach ($record in $run.PreparationTrace) { $preparationTraceRows.Add($record) } }
             if ($ReadinessObserverTrace) { foreach ($record in $run.ReadinessObserverTrace) { $readinessObserverRows.Add($record) } }

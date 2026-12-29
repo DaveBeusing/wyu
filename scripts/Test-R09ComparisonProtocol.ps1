@@ -286,6 +286,21 @@ Assert-Rejected { Read-ForcedFixture $forced 'ConservativeProof' } 'forced wrong
 Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 CLASSIFICATION v1 Movement private ' }) 'Normal' 0 } 'Ready source missing private classification'
 Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 Movement prebuild-worker' }) 'Normal' 0 } 'Ready source missing private profile'
 Assert-Rejected { Read-Measurements @($raw | Where-Object { $_ -cnotmatch '^WYU R09 BRICK Movement private ' }) 'Normal' 0 } 'Ready source missing private inventory'
+# The authentic stock log ran without terrain shadows, so the shadow gate must reject it.
+Assert-Rejected { Assert-TerrainShadowMemory $full.GpuOwners } 'stock route without shadow maps'
+function New-ShadowOwners([int]$Live=2, [long]$Retained=0) {
+    foreach ($path in 'Movement','FirstEdit') {
+        [pscustomobject]@{ Path=$path; Point='held'; Owner='Shadow'; Live=$Live; LiveBytes=$Live * 4MB; RetainedBytes=$Retained }
+    }
+    # Recovery starts a fresh near renderer that has not presented terrain yet.
+    [pscustomobject]@{ Path='Recovery'; Point='held'; Owner='Shadow'; Live=0; LiveBytes=0; RetainedBytes=0 }
+}
+Assert-TerrainShadowMemory @(New-ShadowOwners)
+Assert-TerrainShadowMemory @(New-ShadowOwners 2 8MB)
+$script:passed += 2
+Assert-Rejected { Assert-TerrainShadowMemory @(New-ShadowOwners 1) } 'only one resident shadow map'
+Assert-Rejected { Assert-TerrainShadowMemory @(New-ShadowOwners 2 (8MB + 1)) } 'shadow memory above 16 MiB'
+Assert-Rejected { Assert-TerrainShadowMemory @(New-ShadowOwners | Where-Object Path -CNE 'FirstEdit') } 'missing FirstEdit shadow evidence'
 # The explicit helper contract also accepts the intermediate five-group case.
 $fiveGroups = @('Movement/publishing','Movement/private','FirstEdit/publishing','Recovery/publishing','Recovery/private')
 $fiveLines = @(New-ClassificationLines 'ConservativeProof') | Where-Object { $_ -cnotmatch '^WYU R09 CLASSIFICATION v1 FirstEdit private ' }
