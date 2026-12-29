@@ -18,6 +18,62 @@ function Assert-ConnectedFixtureRoot([string]$TemporaryRoot, [string]$Installati
     }
 }
 
+function Invoke-ConnectedInstalledClient([string]$Executable, [string[]]$Arguments, [string]$Prefix) {
+    # GUI apphosts do not reliably populate PowerShell's LASTEXITCODE or inherited console pipes.
+    # The existing outer owned job retains the complete 210-second seed deadline.
+    $start = [Diagnostics.ProcessStartInfo]::new($Executable)
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    $process = $null; $stdout = $null; $stderr = $null; $copies = $null
+    $exitCode = $null
+    $failures = [Collections.Generic.List[Exception]]::new()
+    try {
+        $stdout = [IO.FileStream]::new($Prefix + '.native.stdout', [IO.FileMode]::CreateNew,
+            [IO.FileAccess]::Write, [IO.FileShare]::Read, 1)
+        $stderr = [IO.FileStream]::new($Prefix + '.native.stderr', [IO.FileMode]::CreateNew,
+            [IO.FileAccess]::Write, [IO.FileShare]::Read, 1)
+        $process = [Diagnostics.Process]::Start($start)
+        if ($null -eq $process) { throw 'Installed client did not start.' }
+        $copies = [Threading.Tasks.Task[]]@($process.StandardOutput.BaseStream.CopyToAsync($stdout),
+            $process.StandardError.BaseStream.CopyToAsync($stderr))
+        while (!$process.WaitForExit(100)) {
+            if ($stdout.Length -gt 8MB -or $stderr.Length -gt 1MB) { throw 'Installed client output exceeded its bound.' }
+        }
+        if (![Threading.Tasks.Task]::WaitAll($copies, 5000)) { throw 'Installed client output pipes did not settle.' }
+        foreach ($copy in $copies) { [void]$copy.GetAwaiter().GetResult() }
+        if ($stdout.Length -gt 8MB -or $stderr.Length -gt 1MB) { throw 'Installed client output exceeded its bound.' }
+        $exitCode = $process.ExitCode
+    } catch { $failures.Add($_.Exception) }
+    finally {
+        if ($null -ne $process) {
+            try {
+                if (!$process.HasExited) {
+                    $process.Kill($true)
+                    if (!$process.WaitForExit(5000)) { throw 'Installed client did not stop during cleanup.' }
+                }
+            } catch { $failures.Add($_.Exception) }
+        }
+        if ($null -ne $copies) {
+            try {
+                if (![Threading.Tasks.Task]::WaitAll($copies, 5000)) { throw 'Installed client cleanup pipes did not settle.' }
+                foreach ($copy in $copies) { [void]$copy.GetAwaiter().GetResult() }
+            } catch { $failures.Add($_.Exception) }
+        }
+        foreach ($resource in @($process, $stdout, $stderr)) {
+            if ($null -ne $resource) {
+                try { $resource.Dispose() } catch { $failures.Add($_.Exception) }
+            }
+        }
+    }
+    if ($failures.Count -eq 1) { throw $failures[0] }
+    if ($failures.Count -gt 1) { throw [AggregateException]::new('Installed client and cleanup failed.', $failures.ToArray()) }
+    [pscustomobject]@{ExitCode=$exitCode; Output=[IO.File]::ReadAllLines($Prefix + '.native.stdout');
+        Error=[IO.File]::ReadAllText($Prefix + '.native.stderr')}
+}
+
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $isInstalled = $PSCmdlet.ParameterSetName -ceq 'Installed'
@@ -57,11 +113,17 @@ try {
     foreach ($phase in 'v3-init', 'v3-resume', 'v3-landed') {
         if ($isInstalled) {
             [void](Read-SmokeInstalledConsumer $InstalledExecutable $InstallerManifest $ExpectedInstallerManifestSha256)
-            $output = @(& $consumer.Executable --cave-smoke $phase $fixture)
+            $result = Invoke-ConnectedInstalledClient $consumer.Executable @('--cave-smoke', $phase, $fixture) (Join-Path $fixture $phase)
+            $output = @($result.Output)
+            $exitCode = $result.ExitCode
+            if ($result.Error.Length) {
+                [Console]::Error.Write($result.Error)
+                throw "Installed client wrote stderr in $phase (exit $exitCode)."
+            }
         } else {
             $output = @(& dotnet $client --cave-smoke $phase $fixture)
+            $exitCode = $LASTEXITCODE
         }
-        $exitCode = $LASTEXITCODE
         $output | Write-Host
         $output | Set-Content -LiteralPath (Join-Path $fixture "$phase.log")
         if ($exitCode -ne 0 -or ($phase -eq 'v3-resume' -and @($output | Where-Object { $_ -cmatch '^WP17 mesh profile ' }).Count -ne 3) -or

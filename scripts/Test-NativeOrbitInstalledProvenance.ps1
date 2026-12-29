@@ -287,6 +287,34 @@ Reject-R7InstalledRoute (Get-FileHash -LiteralPath $r7Manifest).Hash 'Installed 
 $r7Tokens=$null;$r7Errors=$null
 $r7Ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $r7Scripts 'Test-ConnectedRelief.ps1'),[ref]$r7Tokens,[ref]$r7Errors)
 if($r7Errors.Count){throw 'R7 source does not parse.'}
+$r7Launcher=@($r7Ast.FindAll({param($node)$node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+    $node.Name -ceq 'Invoke-ConnectedInstalledClient'},$true))
+if($r7Launcher.Count -ne 1){throw 'Expected one installed process launcher.'}
+. ([scriptblock]::Create($r7Launcher[0].Extent.Text))
+$r7Shell=Join-Path $PSHOME $(if($IsWindows){'pwsh.exe'}else{'pwsh'})
+function Invoke-R7ProcessStub([string]$Body,[string]$Name) {
+    $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Body))
+    Invoke-ConnectedInstalledClient $r7Shell @('-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',$encoded) (Join-Path $r7Scope $Name)
+}
+& {
+    $LASTEXITCODE=237
+    $success=Invoke-R7ProcessStub "[Console]::Out.WriteLine('native stdout ü'); exit 0" 'success with spaces'
+    $failure=Invoke-R7ProcessStub "[Console]::Out.WriteLine('before failure'); [Console]::Error.Write('native stderr'); exit 17" 'exit failure'
+    if($LASTEXITCODE -ne 237 -or $success.ExitCode -ne 0 -or $success.Error.Length -ne 0 -or
+        $success.Output.Count -ne 1 -or $success.Output[0] -cne 'native stdout ü' -or
+        $failure.ExitCode -ne 17 -or $failure.Output[0] -cne 'before failure' -or $failure.Error -cne 'native stderr') {
+        throw 'Installed process exit or separate stdout/stderr depended on LASTEXITCODE.'
+    }
+}
+foreach($channel in 'stdout','stderr') {
+    $body=if($channel -ceq 'stdout'){"[Console]::Out.Write('x' * (8MB + 1)); exit 0"}else{"[Console]::Error.Write('x' * (1MB + 1)); exit 0"}
+    Reject-InstalledProof { Invoke-R7ProcessStub $body ('overflow-'+$channel) } 'Installed client output exceeded its bound'
+    foreach($suffix in '.native.stdout','.native.stderr') {
+        $stream=[IO.File]::Open((Join-Path $r7Scope ('overflow-'+$channel+$suffix)),[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
+        $stream.Dispose()
+    }
+}
+Write-Host 'PASS: installed process exit/stdout/stderr ignore stale LASTEXITCODE; bounded streams and released handles; PowerShell stubs only.'
 $r7Guard=@($r7Ast.FindAll({param($node)$node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -ceq 'Assert-ConnectedFixtureRoot'},$true))
 if($r7Guard.Count -ne 1){throw 'Expected one R7 fixture guard.'}
 $r7GuardCalls=@($r7Ast.FindAll({param($node)$node -is [Management.Automation.Language.CommandAst] -and

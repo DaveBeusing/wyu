@@ -61,6 +61,14 @@ inventory validation. The fixture stays outside the installation. Failure never
 falls back to `dotnet` or an unverified source build. The default source-DLL mode
 is unchanged.
 
+Installed GUI apphosts are started with explicit redirected stdout/stderr and
+waited through `Process.ExitCode`, independent of PowerShell's `LASTEXITCODE`.
+Each phase retains its raw `.native.stdout` and `.native.stderr` beside the route
+logs, with the existing 8 MiB stdout/1 MiB stderr bounds. Nonzero exit, stderr,
+unsettled pipes or cleanup errors fail the route. Run this script within the
+existing owned seed job: its 210-second deadline still bounds all three phases,
+and the original 180-second client cancellation is unchanged.
+
 Use a new exclusive window with the exact installed cohort; this interface does
 not assert that a candidate passed. Registration/payload binding is not an
 installer-lifecycle result or an observation of loaded module paths or runtime.
