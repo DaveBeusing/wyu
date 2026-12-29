@@ -75,7 +75,7 @@ internal sealed partial class VolumeExploration
         for (var step = 0; step < CaveFallbackFixture.CommittedSteps; step++)
         {
             if (step > 0)
-                Check(terrain.BeginTick(await exploration.BeginAsync(token).ConfigureAwait(false)), "The cave walk did not open a tick.");
+                await exploration.OpenCaveFallbackTickAsync(terrain, token).ConfigureAwait(false);
             var (draft, exhausted, _) = PlanCaveFallbackStep(terrain, state);
             Check(!exhausted, $"Step {step} used up the ordinary budget before the saved position.");
             state = (await exploration.CommitConstructionMotionAsync(terrain, draft, token).ConfigureAwait(false)).State;
@@ -121,7 +121,7 @@ internal sealed partial class VolumeExploration
         for (var step = 0; step < CaveFallbackFixture.ReplayedSteps; step++)
         {
             if (step > 0 || beginFirst)
-                Check(terrain.BeginTick(await BeginAsync(token).ConfigureAwait(false)), "The cave replay did not open a tick.");
+                await OpenCaveFallbackTickAsync(terrain, token).ConfigureAwait(false);
             Check(_ports.Committed.Read().Root is VolumeWorldRoot { Player: { } player } && player == state,
                 "The replayed player is not the published player.");
             var (draft, exhausted, milliseconds) = PlanCaveFallbackStep(terrain, state);
@@ -155,6 +155,13 @@ internal sealed partial class VolumeExploration
             : ordinary;
         Check(status == VolumeQueryStatus.Clear && expected?.Result == draft.Result, "The game took a different step than its planner.");
         return (draft, exhausted, milliseconds);
+    }
+
+    private async Task OpenCaveFallbackTickAsync(VolumeStreamingCoordinator terrain, CancellationToken token)
+    {
+        // BeginTick reports only a change from held to open. After an ordinary step movement is already open.
+        terrain.BeginTick(await BeginAsync(token).ConfigureAwait(false));
+        Check(!terrain.Statistics.MovementHeld, "The cave walk was held at a new tick.");
     }
 
     private async Task PublishCaveFallbackTerrainAsync(VolumeStreamingCoordinator terrain, PlanetVector position,
