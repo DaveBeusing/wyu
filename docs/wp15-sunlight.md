@@ -501,8 +501,8 @@ held 8 MiB at the Movement and FirstEdit checkpoints, with nothing retained.
 The CPU, native, upload and retirement peaks were the same with and without
 shadows. No terrain, jobs or GPU resources remained after shutdown.
 
-- The Movement worker was slower and more scattered with shadows. The cause is
-  not known. All starts without shadows ran first, so the order may contribute.
+- The Movement worker was slower and more scattered with shadows. All starts
+  without shadows ran first. The alternating run below did not confirm it.
 - Recovery had no shadow maps at its checkpoints, because the new near renderer
   had not presented terrain yet. Recovery is therefore not covered with
   resident shadow maps.
@@ -515,3 +515,18 @@ Result archives: without shadows SHA-256
 `da8062dc216b6197e07c17df34e17dc64f290a9cdac9234a7864aa538482bf70`, with shadows
 `c5823dc9b3a0958375c09d26def433a5f0c673aec321185f5a2ce201a9ad0999`.
 WP15 stays opt-in.
+
+An alternating run checked the slower Movement worker: twelve calls in the
+order off, on, on, off (three times), 24 starts, Normal cohort. All passed.
+
+| Movement worker | Off | On |
+| --- | ---: | ---: |
+| Median of 12 starts (ms) | 101.2 | 111.0 |
+| Maximum (ms) | 162.4 | 173.6 |
+
+The mean difference was 7.1 ms (two-sided rank test p = 0.59), against 43 ms
+in the series above. Shadows were slower in six of twelve neighbouring pairs
+and faster in six. The run shows no slowdown from shadows, but it cannot rule
+out a small one: the laptop was in use during all twelve calls, and single
+starts ranged from 83 to 174 ms. A long plan stage also occurred without
+shadows.
