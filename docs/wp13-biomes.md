@@ -50,7 +50,17 @@ $env:WYU_BIOME_COUNTERS = '1'
 dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --volume-smoke 42 hardware
 ```
 
-A frame is camera-only if the previous frame of the same phase drew the same terrain or globe. The route prints `WP13 COUNT` lines for `ground`, `flight-near` and `orbit`, and fails if a camera-only frame evaluated a biome color or uploaded terrain, or if a phase had no camera-only frame. The globe is built in the background during ascent. Its samples are reported separately for `flight-near` and must be zero in `orbit`. Prop placement and weather query biomes on their own and are not counted. The counters are off by default, and the timed script clears them because counting slows near packing. They have not yet run on the reference machine.
+A frame is camera-only if the previous frame of the same phase drew the same terrain or globe. The route prints `WP13 COUNT` lines for `ground`, `flight-near` and `orbit`, and fails if a camera-only frame evaluated a biome color or uploaded terrain, or if a phase had no camera-only frame. The globe is built in the background during ascent. Its samples are reported separately for `flight-near` and must be zero in `orbit`. Prop placement and weather query biomes on their own and are not counted. The counters are off by default, and the timed script clears them because counting slows near packing.
+
+Reference machine, 29 December 2026, master `bd29a64`, engine `0.1.0-dev.52559597012.1`, seed 42, one run per route:
+
+| Phase | Frames | Camera-only frames | Biome queries | Terrain uploads |
+| --- | ---: | ---: | ---: | ---: |
+| ground | 480 | 477 | 0 | 0 |
+| flight-near | 131 | 129 | 0 | 0 |
+| orbit | 1,593 | 1,592 | 0 | 0 |
+
+The queries and uploads are those in camera-only frames. Over the whole runs, terrain packing evaluated 154,710 colors in 3 uploads on the ground route and 411,474 colors in 6 uploads on the flight route. The 24,578 globe samples all fell into the ascent.
 
 ## Globe build without a window
 
