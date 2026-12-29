@@ -477,3 +477,56 @@ WP15 stays opt-in.
 The owner removed the relative limits on 29 December 2026 after this run.
 The absolute 1.5/2.0 ms limits and all CPU, memory and work limits remain.
 The script still reports the relative change, but no longer fails on it.
+
+### Pressure route with terrain shadows · 29 December 2026
+
+`Measure-WyuR09.ps1` ran the protected route with and without
+`-TerrainShadows` on the same laptop (driver 596.53, Balanced power plan).
+Each side has the Normal and Retry cohorts with one warm-up and five measured
+starts. All 24 starts passed on the first attempt and no value exceeded a
+limit of the runner. WYU was 189afed with package 0.1.0-dev.52510515456.1.
+
+Values are p50 / maximum in ms over the five measured starts:
+
+| Path and interval | Limit | Normal off | Normal on | Retry off | Retry on |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Movement, publishing worker | 1500 | 97.5 / 113.6 | 131.5 / 225.5 | 101.5 / 125.3 | 128.4 / 303.5 |
+| Movement, full route | 3000 | 242.7 / 248.3 | 303.0 / 349.1 | 255.7 / 300.9 | 294.6 / 456.9 |
+| FirstEdit, publishing worker | 1550 | 68.9 / 72.4 | 75.8 / 85.3 | 70.0 / 94.3 | 64.1 / 99.4 |
+| FirstEdit, full route | 3250 | 104.7 / 114.3 | 117.9 / 127.3 | 108.2 / 133.4 | 102.8 / 152.3 |
+| Recovery, publishing worker | 2000 | 55.0 / 58.6 | 64.8 / 73.0 | 64.5 / 67.5 | 56.7 / 85.5 |
+
+Both 50 ms intervals stayed at or below 3.2 ms on every path. The shadow maps
+held 8 MiB at the Movement and FirstEdit checkpoints, with nothing retained.
+The CPU, native, upload and retirement peaks were the same with and without
+shadows. No terrain, jobs or GPU resources remained after shutdown.
+
+- The Movement worker was slower and more scattered with shadows. All starts
+  without shadows ran first. The alternating run below did not confirm it.
+- Recovery ran without shadows. The route starts at noon and lands after sunset
+  (tick 29664, no direct sunlight), so the near renderer of the return never
+  created shadow maps. Recovery with shadows is NOT RUN.
+- The client ran from an unmodified copy of the installer payload, checked
+  against the installer manifest. It was not installed.
+- Someone used the laptop for about ten seconds during the series with shadows.
+- This is workstation evidence. The WP11 reference computer was not measured.
+
+Result archives: without shadows SHA-256
+`da8062dc216b6197e07c17df34e17dc64f290a9cdac9234a7864aa538482bf70`, with shadows
+`c5823dc9b3a0958375c09d26def433a5f0c673aec321185f5a2ce201a9ad0999`.
+WP15 stays opt-in.
+
+An alternating run checked the slower Movement worker: twelve calls in the
+order off, on, on, off (three times), 24 starts, Normal cohort. All passed.
+
+| Movement worker | Off | On |
+| --- | ---: | ---: |
+| Median of 12 starts (ms) | 101.2 | 111.0 |
+| Maximum (ms) | 162.4 | 173.6 |
+
+The mean difference was 7.1 ms (two-sided rank test p = 0.59), against 43 ms
+in the series above. Shadows were slower in six of twelve neighbouring pairs
+and faster in six. The run shows no slowdown from shadows, but it cannot rule
+out a small one: the laptop was in use during all twelve calls, and single
+starts ranged from 83 to 174 ms. A long plan stage also occurred without
+shadows.
