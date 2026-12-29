@@ -39,6 +39,7 @@ internal static class ConnectedPlanetTests
         var recovered = 0;
         foreach (var seed in Seeds)
             recovered += VerifyAsync(seed).GetAwaiter().GetResult();
+        Check(released > 0, "No ordinary step ended in contact, so the walk did not cover the release.");
         Check(recovered > 0, "No step used up the ordinary sweep budget, so the walk did not cover the exact step.");
     }
 
@@ -215,6 +216,8 @@ internal static class ConnectedPlanetTests
             "A stopped terrain session offers another takeoff attempt.");
     }
 
+    private static int released;
+
     private static int VerifyWalk(VolumeStreamingCoordinator terrain, ulong seed, PlanetWalkState start)
     {
         var recovered = 0;
@@ -226,6 +229,7 @@ internal static class ConnectedPlanetTests
         return recovered;
 
         // Two seconds in one direction. A step may be blocked by terrain, but it must always get an answer.
+        // A step that ends in contact at the final clearance would repeat forever, so the exact step must replace it.
         PlanetWalkState Walk(double forward, double right)
         {
             var state = start;
@@ -236,6 +240,12 @@ internal static class ConnectedPlanetTests
                     recovered++;
                 var draft = CaveTerrain.TryPlanMovement(terrain, state, forward, right, out var status)
                     ?? throw new InvalidOperationException($"Seed {seed}: walking {forward:F2},{right:F2} held at tick {tick} ({status}).");
+                Check(status == VolumeQueryStatus.Clear, $"Seed {seed}: walking {forward:F2},{right:F2} froze at tick {tick} ({status}).");
+                if (ordinary == VolumeQueryStatus.Contact)
+                {
+                    Check(draft.Result.State != state, $"Seed {seed}: the exact step did not release the player at tick {tick}.");
+                    released++;
+                }
                 state = draft.Result.State;
             }
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing walk collision");

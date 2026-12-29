@@ -212,6 +212,7 @@ internal static class ReferencePlanetTests
                     recovered++;
                 var draft = ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out var status)
                     ?? throw new InvalidOperationException($"Seed {seed}: walking direction {direction} held at tick {tick} ({status}).");
+                Check(status == VolumeQueryStatus.Clear, $"Seed {seed}: walking direction {direction} froze at tick {tick} ({status}).");
                 state = draft.Result.State;
             }
             var foot = state.Position;

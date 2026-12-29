@@ -49,14 +49,21 @@ internal static class CaveTerrain
     }
 
     /// <summary>Plans one walking step. Close to several surfaces the ordinary sweep can use up its budget without an
-    /// answer. The exact time-of-impact step then decides the same input within the same limits.</summary>
+    /// answer. It can also end in contact at its final clearance check. That holds the player without gravity, so the
+    /// same input would hold them again on every later tick. The exact time-of-impact step then decides the same input
+    /// within the same limits. If it gives no answer either, the player stays held.</summary>
     internal static VolumeMovementDraft? TryPlanMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
         double forward, double right, out VolumeQueryStatus status,
         Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult>? obstacles = null)
     {
         var draft = Plan(VolumeWalkingPolicy.None, out status);
-        return draft is null && status == VolumeQueryStatus.BudgetExceeded
-            ? Plan(VolumeWalkingPolicy.ExactSlide, out status) : draft;
+        if (status is not (VolumeQueryStatus.BudgetExceeded or VolumeQueryStatus.Contact))
+            return draft;
+        var exact = Plan(VolumeWalkingPolicy.ExactSlide, out var exactStatus);
+        if (exact is null && draft is not null)
+            return draft;
+        status = exactStatus;
+        return exact;
 
         VolumeMovementDraft? Plan(VolumeWalkingPolicy policy, out VolumeQueryStatus result) => obstacles is null
             ? terrain.TryPlanMovement(state, forward, right, policy, out result, Queries)
