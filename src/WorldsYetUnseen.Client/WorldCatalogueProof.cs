@@ -23,6 +23,7 @@ internal static class WorldCatalogueProof
             ("verified actual checkpoint projection", () => VerifyHealthy(root)),
             ("biomes after Save and Continue", () => GameHost.VerifyBiomeContinue(root)),
             ("edited biome and V3 checkpoints", () => GameHost.VerifyEditedCheckpoints(root)),
+            ("exhausted cave step after Save and Continue", () => GameHost.VerifyCaveFallbackCheckpoint(Path.Combine(root, "cave-fallback", "v2"))),
             ("props after support edits and LOD changes", GameHost.VerifyReferencePropEdits),
             ("props after Save and Continue", () => GameHost.VerifyReferencePropContinue(root)),
             ("verified read-only recovery", () => VerifyRecovery(root)),
