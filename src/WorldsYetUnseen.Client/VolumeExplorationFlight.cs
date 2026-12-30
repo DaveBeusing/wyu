@@ -874,7 +874,7 @@ internal sealed partial class VolumeExploration
             throw new InvalidDataException("The saved touchdown could not be revalidated against rebuilt collision.");
         var bytes = new byte[lease.EditOverlayBytes];
         if (!lease.TryWriteEditOverlay(bytes, out var written) || written != bytes.Length ||
-            slot?.Checkpoint is not { } checkpoint || !bytes.AsSpan().SequenceEqual(checkpoint.Overlay))
+            slot?.Resume is not { } checkpoint || !bytes.AsSpan().SequenceEqual(checkpoint.Overlay))
             throw new InvalidDataException("The saved touchdown overlay differs from the rebuilt terrain.");
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }
