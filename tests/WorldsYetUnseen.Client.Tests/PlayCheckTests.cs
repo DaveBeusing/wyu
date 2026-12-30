@@ -1,0 +1,85 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using WorldsYetUnseen.PlayCheck;
+
+namespace WorldsYetUnseen.Client.Tests;
+
+// The desktop part of the play check needs a running game. These parts decide its results and when it must stop.
+internal static class PlayCheckTests
+{
+    private static readonly Region Whole = new(0, 0, 1, 1);
+
+    internal static void GuardToleratesOnlyTheJiggler()
+    {
+        var guard = new InputGuard(100, (500, 500));
+        guard.Observe(0, 100, false, (500, 500), false, false);
+        guard.Observe(10_000, 200, false, (506, 500), false, false);
+        guard.Observe(10_100, 210, false, (500, 500), false, false);
+        guard.Observe(76_000, 300, false, (494, 500), false, false);
+        Require(guard.Foreign is null, "A jiggler that moves the mouse once a minute must not stop a run.");
+        guard.Observe(90_000, 400, false, (495, 500), false, false);
+        Require(guard.Foreign == "repeated mouse movement", "A second movement within a minute comes from a person.");
+
+        Require(After(200, false, (509, 500), false, false) == "large mouse movement", "More than 8 pixels come from a person.");
+        Require(After(200, false, (900, 700), false, true) is null, "The game centres the cursor itself.");
+        Require(After(100, true, (500, 500), false, false) == "key or button", "A held key comes from a person.");
+        Require(After(200, true, (900, 500), true, false) is null, "The tool's own click must not stop the run.");
+
+        var drag = new InputGuard(100, (500, 500));
+        for (var step = 1; step <= 6; step++)
+            drag.Observe(step * 50, (uint)(100 + step), false, (500 + step, 500), false, false);
+        Require(drag.Foreign == "long mouse movement", "A slow continuous movement comes from a person.");
+
+        static string? After(uint input, bool key, (int, int) cursor, bool own, bool centred)
+        {
+            var guard = new InputGuard(100, (500, 500));
+            guard.Observe(1000, input, key, cursor, own, centred);
+            return guard.Foreign;
+        }
+    }
+
+    internal static void PicturesAreMeasuredAndWritten()
+    {
+        // The left half is black, the right half has the blue, green and red values 10, 20 and 30.
+        var pixels = new byte[4 * 2 * 4];
+        for (var pixel = 0; pixel < 8; pixel++)
+            if (pixel % 4 >= 2)
+                (pixels[pixel * 4], pixels[pixel * 4 + 1], pixels[pixel * 4 + 2]) = (10, 20, 30);
+        var picture = new Picture(4, 2, pixels);
+        var black = new Picture(4, 2, new byte[32]);
+        var luminance = .0722 * 10 + .7152 * 20 + .2126 * 30;
+        var right = picture.Brightness(new(.5, 0, 1, 1));
+        Require(Math.Abs(right.Mean - luminance) < 1e-9 && right.Deviation < 1e-6, "One color must have its own brightness and no contrast.");
+        Require(Math.Abs(picture.Brightness(Whole).Deviation - luminance / 2) < 1e-9, "Two halves must differ by half their distance.");
+        Require(picture.Difference(black, Whole) == 10 && picture.Difference(picture, Whole) == 0, "The difference must be the mean of all channels.");
+
+        using var stream = new MemoryStream();
+        picture.WritePng(stream);
+        var file = stream.ToArray();
+        Require(file.AsSpan(1, 3).SequenceEqual("PNG"u8) && BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(16)) == 4 &&
+            BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(20)) == 2, "The file must have the picture size.");
+        // The end chunk is constant, so it checks the checksum.
+        Require(file.AsSpan(^12).SequenceEqual((byte[])[0, 0, 0, 0, 73, 69, 78, 68, 0xAE, 0x42, 0x60, 0x82]), "The chunk checksum is wrong.");
+        var start = file.AsSpan().IndexOf("IDAT"u8);
+        using var rows = new ZLibStream(new MemoryStream(file, start + 4, BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(start - 4))), CompressionMode.Decompress);
+        var row = new byte[13];
+        rows.ReadExactly(row);
+        Require(row.AsSpan().SequenceEqual((byte[])[0, 0, 0, 0, 0, 0, 0, 30, 20, 10, 30, 20, 10]), "Rows must store red, green and blue.");
+    }
+
+    internal static void PanelTextsAreRead()
+    {
+        Require(MenuText.Selected("Settings | Window 960x540 | > Mouse 100% | Apply") == "Mouse 100%", "A row between separators must be found.");
+        Require(MenuText.Selected("WYU\r\n> New World\r\nUp / Down") == "New World", "A row on its own line must be found.");
+        Require(MenuText.Selected("WYU paused | Resume") is null, "A panel without a mark has no selection.");
+        Require(MenuText.Position("Frame 16.6 ms / Clear\nX -12.5 Y 4148.0 Z 3.0 / origin 7") == (-12.5, 4148, 3), "The position must be read.");
+        Require(MenuText.Position("Aurora status") is null, "Other diagnostics have no position.");
+        Require(MenuText.ObservedFps("Profile 5.0 s | Observed FPS: 59.8 | Max poll gap") == 59.8, "The frame rate must be read.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+}

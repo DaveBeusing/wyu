@@ -1,0 +1,457 @@
+using System.Globalization;
+using System.Text.Json;
+using static WorldsYetUnseen.PlayCheck.GameDriver;
+
+namespace WorldsYetUnseen.PlayCheck;
+
+/// <param name="Seconds">Expected time in the foreground.</param>
+internal sealed record PlayRun(string Name, int Seconds, Action<Checks> Body);
+
+/// <param name="Start">Starts the game with arguments and environment variables.</param>
+internal sealed class Checks(Report report, string data, Func<string[], Dictionary<string, string>, IGame> start)
+{
+    // The most telling runs come first, so an early stop loses little. Later runs may use the world of an earlier one.
+    internal static readonly PlayRun[] All =
+    [
+        new("menus", 45, static checks => checks.Menus()),
+        new("name", 40, static checks => checks.NameAndEffects()),
+        new("open-valley", 45, static checks => checks.Viewpoint("open-valley", measure: true)),
+        new("cave", 40, static checks => checks.CaveDown()),
+        new("cave-continue", 45, static checks => checks.CaveUp()),
+        new("fog", 30, static checks => checks.Fog()),
+        new("brightness", 45, static checks => checks.Brightness()),
+        new("ground", 40, static checks => checks.Ground()),
+        new("ridge-layers", 35, static checks => checks.Viewpoint("ridge-layers", measure: false)),
+    ];
+
+    internal const string WorldName = "testwelt";
+    private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
+    // Text panels cover the left side, so pictures are measured on the right.
+    private static readonly Region View = new(.55, .1, .98, .95), Distance = new(.55, .5, .98, .6), GroundArea = new(.55, .5, .98, .95);
+    private string _run = "";
+
+    private string Worlds => Path.Combine(data, "horizon");
+    private string Caves => Path.Combine(data, "cave");
+
+    internal void Run(PlayRun run)
+    {
+        _run = run.Name;
+        run.Body(this);
+    }
+
+    private void Menus()
+    {
+        StartFresh(Worlds);
+        using var game = Open(Worlds);
+        game.UntilText("Free Test World", 30);
+        game.Select("New Far Horizon World", Key.Up);
+        game.Press(Key.Enter);
+        game.UntilText("Type up to 20 digits");
+        game.Press(Key.Enter);
+        game.EnterWorld();
+        var small = game.ClientSize;
+
+        OpenPauseMenu(game);
+        Check("Pause menu lists the keys", 335, "Controls page opens and Esc returns", () =>
+        {
+            game.Select("Controls");
+            game.Press(Key.Enter);
+            game.UntilText("WASD move");
+            game.Press(Key.Escape);
+            game.Until(() => MenuText.Selected(game.Sidebar) == "Controls", "the pause menu");
+            return "shown";
+        });
+        game.Select("Settings");
+        game.Press(Key.Enter);
+        game.UntilText("Settings | ");
+        game.Adjust("Window", "1280x720");
+        Check("Brightness can be set", 346, "150 % is shown", () =>
+        {
+            game.Adjust("Brightness", "150%");
+            game.Adjust("Brightness", "100%", Key.Left);
+            return "150 % and back to 100 %";
+        });
+        Check("Sky and hills can be chosen", 343, "Clouds High and Distant hills On are saved", () =>
+        {
+            game.Select("Sky and hills");
+            game.Press(Key.Enter);
+            game.UntilText("Night sky");
+            game.Adjust("Clouds", "High");
+            game.Adjust("Distant hills", "On");
+            game.Press(Key.Escape);
+            game.UntilText("Sky and hills On");
+            return "chosen";
+        });
+        game.Select("Apply");
+        game.Press(Key.Enter);
+        Check("Window size changes in a running world", 335, "client area grows from 960x540 to 1280x720", () =>
+        {
+            game.UntilText("Settings saved");
+            game.TryUntil(() => game.ClientSize != small, 3);
+            var large = game.ClientSize;
+            Require(Math.Abs(large.Width / (double)small.Width - 4 / 3d) < .01 && Math.Abs(large.Height / (double)small.Height - 4 / 3d) < .01,
+                $"{small.Width}x{small.Height} became {large.Width}x{large.Height}");
+            using var saved = JsonDocument.Parse(File.ReadAllBytes(SettingsFile(Worlds)));
+            Require(saved.RootElement.GetProperty("sizeIndex").GetInt32() == 1 && saved.RootElement.GetProperty("clouds").GetString() == "High" &&
+                saved.RootElement.GetProperty("distantHills").GetBoolean(), "settings.json does not contain the chosen values");
+            return $"{large.Width}x{large.Height}";
+        });
+        game.Select("Resume");
+        game.Press(Key.Enter);
+        var picture = game.CaptureView();
+        Check("The world is drawn in the new size", 335, "picture is not uniform (deviation above 3)", () =>
+        {
+            var deviation = picture.Brightness(View).Deviation;
+            Require(deviation > 3, Invariant($"deviation {deviation:F1}"));
+            return Invariant($"deviation {deviation:F1}");
+        });
+        report.AddPicture("menu-resized", "After changing the window to 1280x720 in the running world", picture);
+        OpenPauseMenu(game);
+        Check("Save and Leave closes the game", 335, "exit code 0", () =>
+        {
+            game.Select("Save and Leave");
+            game.Press(Key.Enter);
+            game.ExpectExit();
+            return "exit code 0";
+        });
+    }
+
+    private void NameAndEffects()
+    {
+        using var game = Open(Worlds);
+        SelectSavedWorld(game);
+        Check("World name is saved", 339, $"file next to the world contains \"{WorldName}\"", () =>
+        {
+            game.Press(Key.F2);
+            game.UntilText("Name this world");
+            // A repeated run finds the name of the first attempt.
+            for (var count = 0; count < 24 && !game.Sidebar.Contains("> _", StringComparison.Ordinal); count++)
+                game.Press(Key.Backspace);
+            game.Type(WorldName);
+            game.UntilText($"> {WorldName}_");
+            game.Press(Key.Enter);
+            game.UntilText("World name saved.");
+            game.UntilText($"> Continue {WorldName}");
+            var files = Directory.GetFiles(Path.Combine(Worlds, "worlds", "v2"), "*.name");
+            Require(files.Length == 1 && File.ReadAllText(files[0]) == WorldName, $"{files.Length} name files");
+            return WorldName;
+        });
+        SelectSavedWorld(game);
+        game.Press(Key.Enter);
+        game.EnterWorld();
+        Check("Chosen effects are drawn", 343, "the status names clouds and distant hills as active", () =>
+        {
+            game.Wait(2000);
+            OpenPauseMenu(game);
+            game.Select("Settings");
+            game.Press(Key.Enter);
+            game.Select("Sky and hills");
+            game.Press(Key.Enter);
+            game.UntilText("Active now: stars, clouds (high quality), distant hills", 10);
+            game.Press(Key.Escape);
+            game.UntilText("Settings | ");
+            game.Press(Key.Escape);
+            game.UntilText("WYU paused");
+            game.Press(Key.Escape);
+            return "active";
+        });
+        report.AddPicture("effects-menu", "Clouds and distant hills chosen in the settings menu", game.CaptureView());
+        game.Close();
+    }
+
+    private void Fog()
+    {
+        using var game = OpenCopy("fog", 100);
+        ShowTestActions(game);
+        ChooseTestAction(game, "Clear weather");
+        var clear = game.Capture();
+        ChooseTestAction(game, "Dense fog");
+        var dense = game.Capture();
+        report.AddPicture("fog-clear", "Clear weather, chosen with F2", clear);
+        report.AddPicture("fog-dense", "Dense fog, chosen with F2. The menu is still open", dense);
+        // The world stands still behind the menu, so only the weather differs.
+        Check("Dense fog is visible behind the open menu", 347, Invariant($"distant ground changes by at least {MinimumFogChange:0} of 255"), () =>
+        {
+            RequireFeature(game.Sidebar.Contains("Now: ", StringComparison.Ordinal), "This build does not name the active weather.");
+            var change = clear.Difference(dense, Distance);
+            Require(change >= MinimumFogChange, Invariant($"change {change:F1}"));
+            return Invariant($"change {change:F1}, contrast {clear.Brightness(Distance).Deviation:F1} to {dense.Brightness(Distance).Deviation:F1}");
+        });
+        Check("The menu names the weather", 347, "\"Dense fog (test) · fog 96%\"", () =>
+        {
+            RequireFeature(game.Sidebar.Contains("Now: ", StringComparison.Ordinal), "This build does not name the active weather.");
+            game.UntilText("Dense fog (test) · fog 96%");
+            return MenuText.Lines(game.Sidebar).First(static line => line.StartsWith("Now: ", StringComparison.Ordinal));
+        });
+        game.Press(Key.F2);
+        game.Close();
+    }
+
+    private void Brightness()
+    {
+        var means = new List<double>();
+        foreach (var percent in (int[])[50, 100, 200])
+        {
+            using var game = OpenCopy($"brightness-{percent}", percent);
+            if (percent == 50)
+            {
+                // Older builds ignore the value in the file.
+                OpenPauseMenu(game);
+                game.Select("Settings");
+                game.Press(Key.Enter);
+                game.UntilText("Settings | ");
+                var known = game.Sidebar.Contains("Brightness 50%", StringComparison.Ordinal);
+                game.Press(Key.Escape);
+                game.UntilText("WYU paused");
+                game.Press(Key.Escape);
+                if (!known)
+                {
+                    Check("Brightness changes the picture", 346, "50 % darker, 200 % brighter", () => throw new FeatureMissingException("This build has no brightness setting."));
+                    game.Close();
+                    return;
+                }
+            }
+            var picture = game.CaptureView();
+            means.Add(picture.Brightness(View).Mean);
+            report.AddPicture($"brightness-{percent}", $"Brightness {percent} %, same world and place", picture);
+            game.Close();
+        }
+        Check("Brightness changes the picture", 346, "50 % at least a tenth darker and 200 % at least a tenth brighter than 100 %", () =>
+        {
+            var seen = Invariant($"mean {means[0]:F0} / {means[1]:F0} / {means[2]:F0} of 255");
+            Require(means[0] <= .9 * means[1] && means[2] >= 1.1 * means[1], seen);
+            return seen;
+        });
+    }
+
+    private void Viewpoint(string view, bool measure)
+    {
+        using var game = start(["--scene-view", view], []);
+        game.EnterWorld();
+        report.AddPicture(view, $"Viewpoint {view}: ridges, with trees and rocks on the distant hills", game.CaptureView());
+        game.Press(Key.F1);
+        game.Until(() => MenuText.Position(game.Performance) is not null, "the F1 position");
+        if (measure)
+            Check($"Frame rate at {view}", 349, Invariant($"at least {MinimumFps:0} pictures per second over 5 s"), () =>
+            {
+                game.Press(Key.F3);
+                game.Until(() => game.Console.Length != 0, "the console");
+                game.Type("profile 5");
+                game.Press(Key.Enter);
+                game.Until(() => MenuText.ObservedFps(game.Console) is not null, "a measurement", 12);
+                var fps = MenuText.ObservedFps(game.Console)!.Value;
+                Require(fps >= MinimumFps, Invariant($"{fps:F1} pictures per second"));
+                return Invariant($"{fps:F1} pictures per second");
+            });
+        if (game.Console.Length != 0)
+        {
+            game.Press(Key.F3);
+            game.Until(() => game.Console.Length == 0 && MenuText.Position(game.Performance) is not null, "the closed console");
+        }
+        Check($"Walking works at {view}", 337, Invariant($"at least {MinimumWalk:0} m in 4 s"), () =>
+        {
+            var from = game.Position();
+            game.Hold(Key.W, 4);
+            var walked = MenuText.Distance(from, game.Position());
+            Require(walked >= MinimumWalk, Invariant($"{walked:F1} m, panel \"{OneLine(game.Sidebar)}\""));
+            return Invariant($"{walked:F1} m");
+        });
+        Check($"Takeoff works at {view}", 337, "the flight starts within 20 s", () =>
+        {
+            game.Press(Key.F6);
+            game.Until(() => game.Sidebar.Contains("Flight: ", StringComparison.Ordinal) ||
+                game.Sidebar.Contains("Takeoff blocked", StringComparison.Ordinal), "a takeoff", 20);
+            Require(game.Sidebar.Contains("Flight: ", StringComparison.Ordinal), OneLine(game.Sidebar));
+            return OneLine(game.Sidebar);
+        });
+        // Escape during a flight ends the session without saving.
+        if (game.Sidebar.Contains("Flight: ", StringComparison.Ordinal))
+        {
+            game.Press(Key.Escape);
+            game.ExpectExit();
+        }
+        else
+            game.Close();
+    }
+
+    private void CaveDown()
+    {
+        StartFresh(Caves);
+        using var game = Open(Caves);
+        game.UntilText("Free Test World", 30);
+        game.Select("New Cave World", Key.Up);
+        game.Press(Key.Enter);
+        game.EnterWorld();
+        var surface = Radius(game);
+        File.WriteAllText(Path.Combine(Caves, "surface.txt"), surface.ToString("R", CultureInfo.InvariantCulture));
+        game.Hold(Key.W, 9);
+        Check("The game offers the way out deep in the cave", 338, "at least 10 m below the start with \"Space climb to the surface\"", () =>
+        {
+            game.UntilText("Space climb to the surface", 6);
+            var depth = surface - Radius(game);
+            Require(depth >= 10, Invariant($"{depth:F1} m deep"));
+            return Invariant($"{depth:F1} m deep");
+        });
+        report.AddPicture("cave-deep", "At the bottom of the cave shaft", game.Capture());
+        Check("Sound output runs in the cave", 345, "no device error and no refused sounds", () =>
+        {
+            game.Press(Key.F3);
+            game.Until(() => game.Console.Length != 0, "the console");
+            game.Type("audio status");
+            game.Press(Key.Enter);
+            game.Until(() => game.Console.Contains("Audio preview: ", StringComparison.Ordinal), "the audio status");
+            var status = MenuText.Lines(game.Console).Last(static line => line.StartsWith("Audio preview: ", StringComparison.Ordinal));
+            Require(status.Contains("error 0x00000000", StringComparison.Ordinal) && status.EndsWith("queue refusals 0", StringComparison.Ordinal), status);
+            return status;
+        });
+        if (game.Console.Length != 0)
+            game.Press(Key.F3);
+        game.Until(() => game.Console.Length == 0, "the closed console");
+        Check("Saving works deep in the cave", 338, "F10 saves and closes with exit code 0", () =>
+        {
+            game.Press(Key.F10);
+            game.ExpectExit();
+            return "exit code 0";
+        });
+    }
+
+    private void CaveUp()
+    {
+        var file = Path.Combine(Caves, "surface.txt");
+        if (!File.Exists(file))
+            throw new CheckFailedException("The cave run did not leave a saved world.");
+        var surface = double.Parse(File.ReadAllText(file), CultureInfo.InvariantCulture);
+        using var game = Open(Caves);
+        SelectSavedWorld(game);
+        game.Press(Key.Enter);
+        game.EnterWorld();
+        Check("Space leads back to the surface after Continue", 338, "less than 3 m below the start within 35 s", () =>
+        {
+            var depth = surface - Radius(game);
+            Require(depth >= 10, Invariant($"the saved place is only {depth:F1} m deep"));
+            game.Press(Key.Space);
+            game.Until(() => surface - Radius(game) < 3 && !game.Sidebar.Contains("Climbing exit rope", StringComparison.Ordinal), "the surface", 35);
+            return Invariant($"from {depth:F1} m to {surface - Radius(game):F1} m");
+        });
+        report.AddPicture("cave-out", "After the climb out of the cave", game.Capture());
+        game.Close();
+    }
+
+    private void Ground()
+    {
+        var pictures = new List<Picture>();
+        foreach (var gravel in (bool[])[false, true])
+        {
+            using var game = start(["--scene-view", "detail"], gravel ? new() { ["WYU_GRAVEL_GROUND"] = "1" } : []);
+            game.UntilText("F3 console", 60);
+            pictures.Add(game.CaptureView());
+            report.AddPicture(gravel ? "detail-gravel" : "detail", gravel ? "Plants and stones at close range with the gravel ground"
+                : "Plants, textured rocks and scree at close range", pictures[^1]);
+            game.Close();
+        }
+        Check("The gravel option changes the ground", 348, Invariant($"ground changes by at least {MinimumGravelChange:0} of 255"), () =>
+        {
+            var change = pictures[0].Difference(pictures[1], GroundArea);
+            Require(change >= MinimumGravelChange, Invariant($"change {change:F1}. Builds without this option show no change"));
+            return Invariant($"change {change:F1}");
+        });
+    }
+
+    /// <summary>Records one result. A failed check does not stop the run: what follows restores its own menu state or fails too.</summary>
+    private void Check(string name, int change, string limit, Func<string> check)
+    {
+        try { report.Add(new(_run, name, change, Outcome.Passed, limit, check())); }
+        catch (FeatureMissingException missing) { report.Add(new(_run, name, change, Outcome.NotRun, limit, missing.Message)); }
+        catch (CheckFailedException failure) { report.Add(new(_run, name, change, Outcome.Failed, limit, failure.Message)); }
+    }
+
+    private static void Require(bool condition, string observed)
+    {
+        if (!condition)
+            throw new CheckFailedException(observed);
+    }
+
+    private static void RequireFeature(bool condition, string message)
+    {
+        if (!condition)
+            throw new FeatureMissingException(message);
+    }
+
+    // This mode keeps worlds and settings in its own folder. Its sound is muted by the settings.
+    private IGame Open(string root) => start(["--spatial-audio-preview", root], []);
+
+    private IGame OpenCopy(string name, int brightness)
+    {
+        var copy = Path.Combine(data, name);
+        StartFresh(copy);
+        var source = Path.Combine(Worlds, "worlds");
+        if (!Directory.Exists(source))
+            throw new CheckFailedException("The menu run did not leave a saved world.");
+        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(copy, "worlds", Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+        WriteSettings(copy, brightness);
+        var game = Open(copy);
+        try
+        {
+            SelectSavedWorld(game);
+            game.Press(Key.Enter);
+            game.EnterWorld();
+            return game;
+        }
+        catch
+        {
+            game.Dispose();
+            throw;
+        }
+    }
+
+    private static void SelectSavedWorld(IGame game)
+    {
+        game.UntilText("Free Test World", 30);
+        game.Select("Continue ");
+        game.UntilText("Checkpoint generation", 10);
+    }
+
+    private static void OpenPauseMenu(IGame game)
+    {
+        game.Press(Key.Escape);
+        game.UntilText("WYU paused");
+    }
+
+    private static void ShowTestActions(IGame game)
+    {
+        game.Press(Key.F2);
+        game.UntilText("Free Test World | ");
+    }
+
+    private static void ChooseTestAction(IGame game, string action)
+    {
+        game.Select(action);
+        game.Press(Key.Enter);
+        game.Wait(500);
+    }
+
+    private static double Radius(IGame game) => MenuText.Distance(game.Position(), default);
+
+    private static string SettingsFile(string root) => Path.Combine(root, "settings", "settings.json");
+
+    private static void StartFresh(string root)
+    {
+        if (Directory.Exists(root))
+            Directory.Delete(root, recursive: true);
+        WriteSettings(root, 100);
+    }
+
+    private static void WriteSettings(string root, int brightness)
+    {
+        var file = SettingsFile(root);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, JsonSerializer.Serialize(new { version = 1, sizeIndex = 0, sensitivity = 100, invertVertical = false, muted = true, brightness }));
+    }
+
+    private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
+}

@@ -50,6 +50,30 @@ packages. It runs without a Windows desktop.
 
 For a diagnostic GPU trace of one Twilight flight, run `pwsh -File scripts/Trace-ReferenceSky.ps1 -NsysPath <nsys.exe> -BuildDirectory <self-contained-payload> -BuildManifest <installer-manifest.json> -OutputDirectory <fresh-directory>`. Use the manifest from the published build and select the route and sky arm with `-Composition` and `-Atmosphere`. The helper retains the `.nsys-rep`, SQLite export, and launch provenance. The game streams are in SQLite `ProcessStreams`; the console logs describe the profiler. Use `Measure-ReferenceSky.ps1` for qualification.
 
+## Play check on a Windows desktop
+
+`PlayCheck` starts the real game, uses its menus by keyboard, reads the panel texts, takes pictures and compares them
+with fixed limits. It covers the pause menu, window size, sky and brightness settings, world names, both ridge viewpoints,
+the way out of the caves, dense fog, and the ground at close range.
+
+```powershell
+dotnet run --project scripts/PlayCheck -c Release -- <WorldsYetUnseen.Client.exe> <new output directory>
+```
+
+Without arguments it lists the runs and their expected time, about 6 minutes in the foreground in total. `--only fog,cave`
+starts single runs. `fog` and `brightness` use the world of `menus`; `cave-continue` uses the world of `cave`.
+
+- The game needs the foreground. The tool first waits for 60 seconds without input. When somebody uses the computer it stops
+  the run, waits again and repeats it once. The second time it ends. Mouse movements up to 8 pixels about once a minute are ignored.
+- It waits while another WYU client or ForgeLine runs, and closes only the game it started.
+- Worlds and settings are in the output directory, except the scene views, which use their own folder. Sound is muted in the
+  other runs. Saves of players are never opened.
+- `report.html`, `results.json`, the pictures and `client.log` are written after each step. A feature that the build does not
+  contain is `NotRun`. The exit code is 0 without a failure, 1 with one and 3 after a stop.
+
+The limits find broken features. They do not judge how a picture looks or how a sound is heard, and they are no
+performance qualification.
+
 ## Native fixed-orbit capture
 
 See [native capture and offline replay](../docs/native-orbit-capture.md) for the bounded A/B/A/C diagnostic. It retains BLOCKED reference qualification and separate native Present/physical-display endpoints.

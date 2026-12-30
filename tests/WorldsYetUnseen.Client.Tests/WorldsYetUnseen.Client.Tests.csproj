@@ -12,5 +12,8 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/ExplorationCancellation.cs" Link="ExplorationCancellation.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SaveTime.cs" Link="SaveTime.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PropReveal.cs" Link="PropReveal.cs" />
+    <Compile Include="../../scripts/PlayCheck/InputGuard.cs" Link="InputGuard.cs" />
+    <Compile Include="../../scripts/PlayCheck/MenuText.cs" Link="MenuText.cs" />
+    <Compile Include="../../scripts/PlayCheck/Picture.cs" Link="Picture.cs" />
   </ItemGroup>
 </Project>
