@@ -26,6 +26,7 @@ public sealed class RainShelter
     private const double AnchorRangeMeters = 128;
     // A player who climbed or dropped further may have a roof above that the first look missed.
     private const double HeightRangeMeters = 6;
+    private const double TopToleranceMeters = .005;
     private static readonly (int X, int Y)[] NearestFirst = [.. Enumerable.Range(0, Columns)
         .Select(index => (X: index % Width - Width / 2, Y: index / Width - Width / 2))
         .OrderBy(cell => cell.X * cell.X + cell.Y * cell.Y).ThenBy(cell => cell.Y).ThenBy(cell => cell.X)];
@@ -34,8 +35,15 @@ public sealed class RainShelter
     private PlanetVector _origin, _up, _east, _north;
     private bool _anchored;
     private ulong _version;
-    private int _cursor;
+    private int _cursor, _centerX, _centerY;
     private float _exposure;
+
+    /// <summary>Unit axes of the upright frame. North is the cross product of up and east.</summary>
+    public PlanetVector East => _east;
+    public PlanetVector Up => _up;
+
+    /// <summary>Changes whenever <see cref="ReadTops"/> would give other values.</summary>
+    public ulong Revision { get; private set; }
 
     private record struct Column(int X, int Y, RainColumn State, ulong Version, double Top, double MeasuredAt);
 
@@ -55,6 +63,11 @@ public sealed class RainShelter
         }
         var (x, y, height) = Local(foot);
         int centerX = (int)Math.Floor(x), centerY = (int)Math.Floor(y), used = 0;
+        if (centerX != _centerX || centerY != _centerY)
+        {
+            (_centerX, _centerY) = (centerX, centerY);
+            Revision++;
+        }
         for (var checkedColumns = 0; checkedColumns < Columns && used < budget; checkedColumns++)
         {
             var (cellX, cellY) = NearestFirst[_cursor];
@@ -70,8 +83,11 @@ public sealed class RainShelter
             var state = probe.Probe(Add(foothold, Scale(_up, height + ProbeAbove)), Add(foothold, Scale(_up, height - ProbeBelow)), out var distance);
             if (state == RainColumn.Unknown && known)
                 continue;
-            column = new(cellX, cellY, state, version,
-                state == RainColumn.Covered ? height + ProbeAbove - distance : double.NegativeInfinity, height);
+            var top = state == RainColumn.Covered ? height + ProbeAbove - distance : double.NegativeInfinity;
+            // A new look at the same surface differs in the last digits only.
+            if (state != RainColumn.Unknown && !(known && (top == column.Top || Math.Abs(top - column.Top) < TopToleranceMeters)))
+                Revision++;
+            column = new(cellX, cellY, state, version, top, height);
         }
         return used;
     }
@@ -82,6 +98,23 @@ public sealed class RainShelter
         if (!_anchored) return null;
         var (x, y, height) = Local(foot);
         return TryRead((int)Math.Floor(x), (int)Math.Floor(y), out var top) ? top - height : null;
+    }
+
+    /// <summary>Metres to the east, to the north and upwards from the fixed point of the frame, or null before the first look.</summary>
+    public (double East, double North, double Up)? Locate(PlanetVector position) => _anchored ? Local(position) : null;
+
+    /// <summary>
+    /// Heights at which rain ends, on the height axis of <see cref="Locate"/>. Row after row to the north around the last
+    /// update. Negative infinity stands for an open column and NaN for an unknown one.
+    /// </summary>
+    /// <returns>The column of the first entry.</returns>
+    public (int X, int Y) ReadTops(Span<float> tops)
+    {
+        ArgumentOutOfRangeException.ThrowIfNotEqual(tops.Length, Columns, nameof(tops));
+        int minimumX = _centerX - Width / 2, minimumY = _centerY - Width / 2;
+        for (var index = 0; index < Columns; index++)
+            tops[index] = TryRead(minimumX + index % Width, minimumY + index / Width, out var top) ? (float)top : float.NaN;
+        return (minimumX, minimumY);
     }
 
     /// <summary>
@@ -123,6 +156,7 @@ public sealed class RainShelter
         _origin = Subtract(foot, Scale(Add(_east, _north), .5));
         _cursor = 0;
         Array.Clear(_columns);
+        Revision++;
     }
 
     private (double X, double Y, double Height) Local(PlanetVector position)

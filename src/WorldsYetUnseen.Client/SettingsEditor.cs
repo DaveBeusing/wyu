@@ -188,7 +188,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
         [
             $"Night sky {night}", $"Clouds {sky.Clouds}", $"Ground fog {(sky.GroundFog ? "On" : "Off")}",
             $"Distant hills {(sky.DistantHills ? "On" : "Off")}",
-            $"Rain sound {(!sky.Rain ? "Off" : sky.RainFalls ? "On" : "On (needs Clouds Layers)")}", "Back",
+            $"Rain {(!sky.Rain ? "Off" : sky.RainFalls ? "On" : "On (needs Clouds Layers)")}", "Back",
         ];
         labels[_skySelection] = "> " + labels[_skySelection];
         var status = target.SkyStatus is { } text ? $"{text} | " : "";

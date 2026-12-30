@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Numerics;
 using Groundwork.Core;
+using Groundwork.Rendering;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 using static WorldsYetUnseen.Client.FlightVector;
@@ -55,7 +57,8 @@ internal sealed partial class VolumeExploration
             // Every pass over the map measures all columns again.
             if (tick % (RainShelter.Columns / RainColumnsPerTick) == 0) exploration._rainRevision = ulong.MaxValue;
             var start = Stopwatch.GetTimestamp();
-            exposure = exploration.ReadRainExposure(terrain, foot);
+            exploration.UpdateRainShelter(terrain, foot);
+            exposure = exploration._rainShelter!.Exposure(foot);
             times.Add(Stopwatch.GetElapsedTime(start).TotalMicroseconds);
         }
         times.Sort();
@@ -84,6 +87,7 @@ internal sealed partial class VolumeExploration
         _environmentTick = Weather(rain: false);
         Hear(120);
         Check(_rainLevel == 0 && _rainShelter is null && audio.StatisticsProof().StartedVoices == 0, "Dry weather starts rain or its map.");
+        Check(See() is null, "Dry weather draws rain.");
         _environmentTick = Weather(rain: true);
         var generations = terrain.Statistics.Generations;
         var first = Hear(90);
@@ -91,6 +95,17 @@ internal sealed partial class VolumeExploration
         Check(first <= RainLevelStep && open > .4f && Loud() && audio.StatisticsProof().StartedVoices == 2, $"Rain in the open is silent or starts at once ({first}, {open}).");
         Check(terrain.Statistics.Generations == generations, "Rain requested terrain.");
         Check(_rainShelter!.TopAbove(state.Position) is { } ground && Math.Abs(ground) < .5, "The ground under the player is not the highest surface.");
+
+        // The picture takes the strength of the sound and the same map.
+        var visible = See();
+        Check(visible is { } seen && seen.Strength == _rainFall && seen.Strength == ReferenceRain.Strength(_opticalWeather!, Descriptor, state.Position, _environmentTick, 0),
+            "The picture has another rain than the sound.");
+        var drawn = visible!.Value;
+        Check(Top() is { } bare && Math.Abs(drawn.EyeMeters.Z - bare - 1.65f) < .5f, "The drops do not end on the ground.");
+        var (day, night) = (See(tick: 9_000)!.Value.Light, See(tick: 27_000)!.Value.Light);
+        Check(day.X is > .2f and < .6f && night.X is > .005f and < .05f, $"Drops have the wrong light by day ({day}) or at night ({night}).");
+        Check(ReferenceEquals(See()!.Value.Ground, drawn.Ground), "Every frame makes a new height map.");
+        Check(See(fraction: .5)!.Value.Seconds - drawn.Seconds is > .008 and < .009, "The drops do not follow the weather clock.");
 
         // Dig below the feet. The hole must show in the map without any other change.
         var up = Unit(state.Position);
@@ -104,6 +119,7 @@ internal sealed partial class VolumeExploration
         await BuildAsync(400).ConfigureAwait(false);
         Hear(180);
         var hut = _rainLevel;
+        Check(!ReferenceEquals(See()!.Value.Ground, drawn.Ground) && Top() > See()!.Value.EyeMeters.Z, "It rains through the roof in the picture.");
         Check(_rainShelter.TopAbove(state.Position) is > 2 and < 4 && hut < .75f * open, $"The roof keeps no rain off: {_rainShelter.TopAbove(state.Position)}, {open} became {hut}.");
         var usual = Measure();
         await BuildAsync(ConstructionState.MaximumBlocks).ConfigureAwait(false);
@@ -114,7 +130,14 @@ internal sealed partial class VolumeExploration
         Check(!Loud(), "Rain sounds during a pause.");
         _environmentTick = Weather(rain: false);
         Hear(120);
-        Check(_rainLevel == 0 && !Loud(), "Rain stays after the shower.");
+        Check(_rainLevel == 0 && !Loud() && See() is null, "Rain stays after the shower.");
+
+        // The picture needs no sound device.
+        _audio = null;
+        _environmentTick = Weather(rain: true);
+        _rainStrength = null;
+        ObserveRain(terrain, state.Position);
+        Check(See() is { Strength: > .6f } && _rainLevel == 0, "Rain without sound is invisible.");
         Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         return FormattableString.Invariant($"rain on Far Horizon: level {open:F2} in the open, {hut:F2} under a roof, silent in dry weather and pauses. The map takes {usual} per tick, {full} with {ConstructionState.MaximumBlocks} blocks.");
 
@@ -128,7 +151,8 @@ internal sealed partial class VolumeExploration
                 for (var tick = 0; tick < 36; tick++)
                 {
                     var start = Stopwatch.GetTimestamp();
-                    ReadRainExposure(terrain, state.Position);
+                    UpdateRainShelter(terrain, state.Position);
+                    _ = _rainShelter.Exposure(state.Position);
                     times.Add(Stopwatch.GetElapsedTime(start).TotalMicroseconds);
                 }
             }
@@ -144,6 +168,25 @@ internal sealed partial class VolumeExploration
             throw new InvalidOperationException("The rain route has no such weather.");
         }
 
+        RenderRain? See(ulong? tick = null, double fraction = 0)
+        {
+            _previewTime = tick;
+            var camera = Camera(terrain.View, state.Position, state.Heading, (_environmentTick, fraction));
+            _previewTime = null;
+            Check(new RenderFrame(1, Sky) { Scene = new(Matrix4x4.Identity, Vector4.One, Matrix4x4.Identity, 1, .1f, 100) { Rain = camera.Rain } }.IsValid,
+                "The renderer refuses the rain.");
+            return camera.Rain;
+        }
+
+        // Height at which the picture ends the rain in the column of the camera.
+        float Top()
+        {
+            var tops = new float[RainShelter.Columns];
+            var (x, y) = _rainShelter!.ReadTops(tops);
+            var eye = See()!.Value.EyeMeters;
+            return tops[((int)MathF.Floor(eye.Y) - y) * RainShelter.Width + (int)MathF.Floor(eye.X) - x];
+        }
+
         // Returns the first level. The clock stands still, so only the place decides.
         float Hear(int ticks)
         {
@@ -152,7 +195,8 @@ internal sealed partial class VolumeExploration
             for (var tick = 0; tick < ticks; tick++)
             {
                 audio.ObserveListener(state);
-                ObserveRainAudio(terrain, state.Position);
+                ObserveRain(terrain, state.Position);
+                audio.Rain(_rainLevel);
                 before ??= _rainLevel;
                 audio.RenderProof(samples);
             }

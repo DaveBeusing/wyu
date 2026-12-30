@@ -63,7 +63,7 @@ internal sealed partial class VolumeExploration : IDisposable
             var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
             audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
             audio.Ambience(cave?.Enclosure(after.Position) ?? 0);
-            ObserveRainAudio(terrain, after.Position);
+            if (RainEnabled) audio.Rain(_rainLevel);
             if (!audio.AdvanceStride(before.Position,after.Position,result.Status==PlanetWalkStatus.Moved,result.Grounded)) return;
             if (ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings)
             {
@@ -79,7 +79,7 @@ internal sealed partial class VolumeExploration : IDisposable
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }
 
-    private void ObserveCraftAudio(VolumeStreamingCoordinator terrain,PlanetWalkState player,ModularCraftState craft,bool active)
+    private void ObserveCraftAudio(PlanetWalkState player,ModularCraftState craft,bool active)
     {
         var (direction, up) = WalkingView(player.Position, player.Heading);
         if (_audio is not { } audio) return;
@@ -87,7 +87,7 @@ internal sealed partial class VolumeExploration : IDisposable
         try
         {
             audio.ObserveCommittedCraft(player, craft, active, Vector3.Cross(direction, up));
-            ObserveRainAudio(terrain, player.Position);
+            if (RainEnabled) audio.Rain(_rainLevel);
         }
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }

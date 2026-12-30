@@ -549,7 +549,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
-                if (!consoleInput) ObserveWalkingAudio(terrain, state, draft!.Result);
+                ObserveRain(terrain, draft!.Result.State.Position);
+                if (!consoleInput) ObserveWalkingAudio(terrain, state, draft.Result);
             }
             _audioEvidence?.EndCoreTick(audioCoreTick, _tick, outcome.Status == BarrierStatus.Committed);
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
@@ -1085,8 +1086,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var eye = WalkingEye(foot);
         var actualClock = interpolation ?? (_environmentTick, 0d);
         var (tick, fraction) = _previewTime is { } preview ? (preview, 0d) : actualClock;
-        return ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, NearViewFarPlane, Vector4.One, Sky),
+        var camera = ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, NearViewFarPlane, Vector4.One, Sky),
             tick, fraction, actualClock);
+        return camera with { Rain = VisibleRain(camera, actualClock) };
     }
 
     private (Vector3 Direction, Vector3 Up) WalkingView(PlanetVector foot, PlanetVector heading)

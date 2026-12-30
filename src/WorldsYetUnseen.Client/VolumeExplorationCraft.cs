@@ -114,7 +114,8 @@ internal sealed partial class VolumeExploration
                 {
                     if (CommitInventoryRoot(cut, expected, expected with { Craft = candidate }, token))
                     {
-                        ObserveCraftAudio(terrain, player, candidate, command != ModularCraftCommand.None && plan.DebitMilliJoules > 0);
+                        ObserveRain(terrain, player.Position);
+                        ObserveCraftAudio(player, candidate, command != ModularCraftCommand.None && plan.DebitMilliJoules > 0);
                         accepted++; status = "Ready";
                         if (cave is null) _environmentTick = checked(_environmentTick + 1);
                     }
