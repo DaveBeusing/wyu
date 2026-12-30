@@ -164,6 +164,16 @@ internal sealed partial class VolumeExploration
             await PressAsync(InputControl.U).ConfigureAwait(false);
             Check(!PanelOpen, "U does not close the recipes.");
 
+            // Without a backpack a full order does not fit at once. What fits comes back, and the rest follows after making room.
+            var crowded = World() with
+            {
+                Items = InventoryState.Empty with { Equipped = [new(1, InventoryItem.Coat, 1), new(2, InventoryItem.Tool, 1)] },
+                Power = PowerState.Empty with { Devices = [new(1, PowerDeviceKind.Workbench, 9, 8, 0, WorkbenchRecipe.Chest)] }
+            };
+            var (some, told) = CancelOrder(crowded, crowded.Power.Devices[0]);
+            Check(some is { Power.Devices: [{ Input: 2, Energy: 9 }] } && some.Value.Inventory.Count(InventoryItem.Metal) == 24 &&
+                told == "6 canceled, material returned. 2 stay, your load is full.", $"A full order cannot be canceled in parts: {told}");
+
             // The battery still holds two hours of work.
             Check(await CableAsync(bench, battery).ConfigureAwait(false) == "Cable connected.", "The workbench takes no cable.");
             await RunAsync(300).ConfigureAwait(false);

@@ -86,7 +86,7 @@ internal static class WorkbenchTests
                 var change = random.Next(5) switch
                 {
                     0 or 1 => WorkbenchOperations.Order(power, inventory, Bench, WorkbenchRecipe.Chest, random.Next(1, 4)),
-                    2 => WorkbenchOperations.Cancel(power, inventory, Bench, overload),
+                    2 => WorkbenchOperations.Cancel(power, inventory, Bench, random.Next(1, 9), overload),
                     3 => PowerOperations.Take(power, inventory, Bench, InventoryItem.Chest, random.Next(1, 9), overload),
                     _ => new(PowerChangeStatus.Applied, PowerGrid.Advance(power, random.Next(900)), inventory)
                 };
@@ -123,6 +123,10 @@ internal static class WorkbenchTests
         Refused(WorkbenchOperations.Cancel(power, stock, Bench), PowerChangeStatus.NothingFits);
         Refused(PowerOperations.Take(power, stock, Bench, InventoryItem.Chest, 1), PowerChangeStatus.Invalid);
         Refused(PowerOperations.Fill(power, stock, Bench, 1), PowerChangeStatus.Invalid);
+        var full = PowerGrid.Advance(WorkbenchOperations.Order(power, Stock(32, 40), Bench, WorkbenchRecipe.Chest, 8).Power, 100);
+        var part = Applied(WorkbenchOperations.Cancel(full, InventoryState.Empty, Bench, 7));
+        Require(Device(part.Power) is { Input: 1, Energy: 100_000 } && part.Inventory.Count(InventoryItem.Metal) == 28,
+            "Canceling a part returns another amount or stops the piece in work.");
         // One missing stone refuses the whole order, also the metal that is there.
         stock = Stock(8, 9);
         Refused(WorkbenchOperations.Order(power, stock, Bench, WorkbenchRecipe.Chest, 2), PowerChangeStatus.MissingMaterial);

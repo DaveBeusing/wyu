@@ -106,7 +106,7 @@ Bedienung im Spiel:
 - Die Liste zeigt je Rezept Kosten, getragenes Material und was fehlt. **Eingabe** bestellt ein Stück, **T** nimmt fertige Stücke, **X** bricht ab. Während die Liste offen ist, steht die Anlage still.
 - Das Material verlässt das getragene Inventar mit der Bestellung. Abgestellte Kisten zählen nicht mit.
 - Eine Werkbank macht ein Rezept zur Zeit. Fertige und offene Stücke zählen zusammen bis 8.
-- Abbrechen gibt das Material aller offenen Stücke zurück, nur der Fortschritt geht verloren. Passt es nicht in die Traglast, bleibt der Auftrag bestehen.
+- Abbrechen gibt das Material aller offenen Stücke zurück, nur der Fortschritt geht verloren. Passt nicht alles in die Traglast, bleiben die übrigen Stücke im Auftrag.
 - Der Abbau gibt Baukosten, Material und fertige Stücke zurück.
 - Das Scanner-Modul hat einen eigenen Platz in der Ausrüstung. **E** in der Liste setzt es ein oder nimmt es heraus, und nur an einer Werkbank. Eingesetzt sucht der Scanner 10 m statt 5 m weit. Es wiegt 1 kg und belegt 1 l.
 

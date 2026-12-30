@@ -75,15 +75,17 @@ internal sealed partial class VolumeExploration
     {
         if (device.Input == 0)
             return (null, "There is no order to cancel.");
-        var canceled = WorkbenchOperations.Cancel(current.Power, current.Items, device.Id);
-        return canceled.Status switch
+        // Cancel what fits without an overload, so that a full order never needs a larger bag.
+        for (int pieces = device.Input; pieces > 0; pieces--)
         {
-            PowerChangeStatus.Applied => (canceled, "Order canceled. Material returned."),
-            PowerChangeStatus.SaveBudget => (null, "The inventory save budget would be exceeded. The order stays."),
-            PowerChangeStatus.OverloadConfirmation or PowerChangeStatus.CapacityExceeded =>
-                (null, "The returned material does not fit your load. Make room first."),
-            _ => (null, "The order cannot be canceled now.")
-        };
+            var canceled = WorkbenchOperations.Cancel(current.Power, current.Items, device.Id, pieces);
+            if (canceled.Status == PowerChangeStatus.Applied)
+                return (canceled, pieces == device.Input ? "Order canceled. Material returned."
+                    : $"{pieces} canceled, material returned. {device.Input - pieces} stay, your load is full.");
+            if (canceled.Status is not (PowerChangeStatus.OverloadConfirmation or PowerChangeStatus.CapacityExceeded or PowerChangeStatus.SaveBudget))
+                return (null, "The order cannot be canceled now.");
+        }
+        return (null, "Your load is full. Make room first.");
     }
 
     /// <summary>Fits the carried module, or removes the fitted one.</summary>
