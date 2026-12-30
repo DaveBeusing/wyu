@@ -233,6 +233,12 @@ Without devices the writer keeps the earlier encoding byte for byte, and older s
 with an empty supply. Older clients reject `WYUGAME5` as unsupported and leave the files
 unchanged.
 
+A supply with a workbench writes version 2 of the power section. The last byte of a device,
+which is zero for every other kind, holds the recipe of the workbench. Its input and output
+count the unfinished and the finished pieces. Sizes stay the same. A supply without a workbench
+keeps version 1 byte for byte. Older clients reject the block type 9 and version 2 as
+unsupported and leave the files unchanged. This client does the same with an unknown recipe.
+
 ## Stone
 
 Digging gives one stone for each terrain point that is no longer solid, and filling costs one

@@ -196,13 +196,14 @@ internal static class PowerTests
             $"Power 48 devices: {single:F2} us and {allocated} B per single step, {clock.Elapsed.TotalMicroseconds / 200:F1} us per 60 steps"));
     }
 
-    private static PowerDevice RandomDevice(Random random, uint id) => (PowerDeviceKind)random.Next(1, 5) switch
+    private static PowerDevice RandomDevice(Random random, uint id) => (PowerDeviceKind)random.Next(1, 6) switch
     {
         PowerDeviceKind.FuelGenerator => new(id, PowerDeviceKind.FuelGenerator, random.Next(5_000), (byte)random.Next(2)),
         PowerDeviceKind.Battery => new(id, PowerDeviceKind.Battery,
             random.Next(2) == 0 ? random.Next(5_000) : PowerRules.BatteryCapacity - random.Next(5_000)),
         PowerDeviceKind.Smelter => new(id, PowerDeviceKind.Smelter, PowerRules.MetalEnergy - 1 - random.Next(5_000),
             (byte)random.Next(8), (byte)random.Next(38, 41)),
+        PowerDeviceKind.Workbench => new(id, PowerDeviceKind.Workbench, 595_000 + random.Next(5_000), (byte)random.Next(1, 5), 3, WorkbenchRecipe.Chest),
         _ => new(id, PowerDeviceKind.Junction)
     };
 
@@ -210,6 +211,7 @@ internal static class PowerTests
     {
         PowerDeviceKind.FuelGenerator => (long)device.Input * PowerRules.CoalEnergy,
         PowerDeviceKind.Smelter => (long)device.Output * PowerRules.MetalEnergy,
+        PowerDeviceKind.Workbench => device.Output * 600_000L,
         _ => 0
     });
 

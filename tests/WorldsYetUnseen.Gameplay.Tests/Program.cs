@@ -31,6 +31,10 @@ internal static class Program
             (nameof(PowerTests.NetworksStaySeparateAndShortageKeepsProgress), PowerTests.NetworksStaySeparateAndShortageKeepsProgress),
             (nameof(PowerTests.TransfersAndRemovalMoveEveryItemOnce), PowerTests.TransfersAndRemovalMoveEveryItemOnce),
             (nameof(PowerTests.LimitsAndRestoredStatesAreChecked), PowerTests.LimitsAndRestoredStatesAreChecked),
+            (nameof(WorkbenchTests.AChestTakesItsTimeAndMaterial), WorkbenchTests.AChestTakesItsTimeAndMaterial),
+            (nameof(WorkbenchTests.AShortageSlowsAndKeepsTheWork), WorkbenchTests.AShortageSlowsAndKeepsTheWork),
+            (nameof(WorkbenchTests.NoMaterialAppearsOrVanishes), WorkbenchTests.NoMaterialAppearsOrVanishes),
+            (nameof(WorkbenchTests.RefusalsAndDamagedBenchesAreFound), WorkbenchTests.RefusalsAndDamagedBenchesAreFound),
         ];
         (string Name, Action Run)[] craft =
         [

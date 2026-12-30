@@ -360,6 +360,7 @@ internal sealed class ConstructionVisuals
         ConstructionBlockType.Battery => 0xff7fd68a,
         ConstructionBlockType.Smelter => 0xff7c7ce8,
         ConstructionBlockType.Junction => 0xffe0b878,
+        ConstructionBlockType.Workbench => 0xff70d8e8,
         _ => uint.MaxValue
     };
 
