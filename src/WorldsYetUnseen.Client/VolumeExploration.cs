@@ -159,7 +159,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (cave is not null)
             return await OpenCaveTerrainAsync(terrain, renderer, token).ConfigureAwait(false);
 
-        foreach (var candidate in planet.FindSpawnCandidates())
+        foreach (var candidate in _sceneView?.Starts(planet) ?? planet.FindSpawnCandidates())
         {
             await LoadAsync(terrain, renderer, candidate, East, PlanetLocalFrame.Create(candidate), token).ConfigureAwait(false);
             if (planet.TryConfirmSpawn(terrain, candidate, out var site) && site.Terrain == _published)

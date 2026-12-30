@@ -100,7 +100,7 @@ internal sealed partial class VolumeExploration
             }
             else
             {
-                var center = LandingFootprint.CoverageCenter(player.Position);
+                var center = LandingFootprint.CoverageCenter(Descriptor, player.Position);
                 _measureCoverage = MeasureR09;
                 await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, terrain.View.Frame, token,
                     coverageCenter: center, supportCells: LandingFootprint.SupportCells, earlyPrebuild: _r09Lookahead?.Movement)

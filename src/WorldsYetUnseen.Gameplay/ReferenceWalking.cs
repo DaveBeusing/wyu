@@ -10,6 +10,8 @@ public static class ReferenceWalking
     /// It can also end in contact at its final clearance check. That holds the player without gravity, so the same input
     /// would hold them again on every later tick. The exact time-of-impact step then decides the same input within the
     /// same limits. If it gives no answer either, the player stays held.
+    /// The ordinary sweep also stops all motion at any contact ahead, even where gentle ground only bends upwards. The
+    /// exact step then follows the surface. It counts only if it ends on walkable ground, so it never climbs steep ground.
     /// An explicitly selected preview policy is used alone.
     /// </summary>
     public static VolumeMovementDraft? TryPlanMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
@@ -19,10 +21,11 @@ public static class ReferenceWalking
     {
         ArgumentNullException.ThrowIfNull(terrain);
         var draft = Plan(policy, out status);
-        if (policy != VolumeWalkingPolicy.None || status is not (VolumeQueryStatus.BudgetExceeded or VolumeQueryStatus.Contact))
+        var stopped = status == VolumeQueryStatus.Clear && draft?.Result.Status == PlanetWalkStatus.Held && (forward != 0 || right != 0);
+        if (policy != VolumeWalkingPolicy.None || !stopped && status is not (VolumeQueryStatus.BudgetExceeded or VolumeQueryStatus.Contact))
             return draft;
         var exact = Plan(VolumeWalkingPolicy.ExactSlide, out var exactStatus);
-        if (exact is null && draft is not null)
+        if (draft is not null && (exact is null || stopped && !exact.Result.Grounded))
             return draft;
         status = exactStatus;
         return exact;

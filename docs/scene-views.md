@@ -13,6 +13,8 @@ Without a valid name the program lists all views and exits.
 | `banner` | open lowland towards the low evening sun, trees, clouds and fog | 478 | 17,000 | -1.57 / 0.02 |
 | `detail` | plants and ground at close range | 478 | 12,000 | -1.57 / -0.50 |
 | `relief` | strongest nearby relief behind lower ground, morning light | 43 | 3,000 | -2.75 / -0.05 |
+| `open-valley` | open valley with several ridges behind it, low morning sun on the right | 18 | 900 | 1.05 / -0.05 |
+| `ridge-layers` | ridges behind each other up to the horizon, same world | 18 | 900 | 0.21 / -0.05 |
 | `valley-dawn` | moist lowland at sunrise, dense mist | 33 | 36,000 | 1.57 / 0.05 |
 | `valley-noon` | same place and camera at noon | 33 | 9,000 | 1.57 / 0.05 |
 | `dry-dawn` | dry steppe at sunrise, little mist | 30 | 36,000 | 1.57 / 0.05 |
@@ -28,8 +30,9 @@ Without a valid name the program lists all views and exits.
 | `aurora-warning` | first warning night, clear sky | 162 | 1,035,000 | 0 / 0.80 |
 | `aurora-warning-overcast` | first warning night, closed cloud deck | 180 | 1,035,000 | 0 / 0.80 |
 
-`banner`, `detail` and `relief` are the three viewpoints for #67. The exact options of each view are in
-`src/WorldsYetUnseen.Client/SceneView.cs`.
+`banner`, `detail` and `relief` are the three viewpoints for #67. `open-valley` and `ridge-layers` add the ridge layers.
+They use `--preview-distant-terrain` and stand 110 m apart in one world, so a player can walk from one to the other.
+The exact options of each view are in `src/WorldsYetUnseen.Client/SceneView.cs`.
 
 The three `layers-` views use the places and cameras of the `clouds-` views with `--preview-cloud-layers`. A flight to
 orbit from there passes through the clouds.
@@ -46,7 +49,7 @@ the first start candidate. The game confirms the start place against its collisi
 
 `--volume-aurora --preview-distant-terrain` draws the hills around the terrain box up to 400 m from its centre.
 During takeoff and landing they reach 800 m, so the horizon keeps its place when the view changes between terrain and globe.
-It works with the other preview options and is off by default. The scene views do not use it yet.
+It works with the other preview options and is off by default. The scene views `open-valley` and `ridge-layers` use it.
 
 The hills are a coarse picture of the generated land. They have no collision and no plants, and terrain shadows
 still end at 64 m. Caves, digging and buildings outside the box do not appear in them. Saves do not change.
@@ -57,8 +60,9 @@ WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-distant-t
 
 ## Limits
 
-No view shows several mountain ridges behind each other. The ground view draws terrain in a box of 128 m around the player
-and ends at 150 m. In a CPU scan of 1,500 seeds, the best start place showed on average one ridge line inside that range. The ridge layers
-that #67 and #82 ask for need distant terrain in the ground view first.
+The ridge layers in `open-valley` and `ridge-layers` come from the coarse distant hills. Without distant terrain the ground
+view draws a box of 128 m around the player and ends at 150 m. In a CPU scan of 1,500 seeds, the best start place showed on
+average one ridge line inside that range. The gameplay tests check the ridges, start, takeoff pads and the walk between both
+places from generated terrain and published collision. They do not see trees, which can stand in the line of sight.
 
 Cirrus leads only over dry highland. No start place among those seeds lies in highland, so there is no cirrus view.

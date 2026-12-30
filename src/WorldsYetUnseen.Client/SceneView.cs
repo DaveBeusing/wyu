@@ -1,14 +1,27 @@
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+
 namespace WorldsYetUnseen.Client;
 
 /// <summary>A repeatable start: seed, start place, clock, camera and preview options. Each start creates a fresh
 /// test world in its own save root, so earlier walks, edits and saves cannot change the view.</summary>
 internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Tick, float Yaw, float Pitch, params string[] Options)
 {
+    private SceneView(string name, string shows, ReferenceViewpoint place, params string[] options)
+        : this(name, shows, place.Seed, place.Tick, place.Yaw, place.Pitch, options) => Place = (place.X, place.Z);
+
+    /// <summary>A verified start place. Without one the view starts where a new world starts.</summary>
+    internal (int X, int Z)? Place { get; }
+
+    internal IEnumerable<PlanetVector> Starts(ReferencePlanet planet) => Place is not { } place ? planet.FindSpawnCandidates()
+        : planet.FindStart(place.X, place.Z) is { } start ? [start] : [];
+
     private const ulong Day = 36_000, Noon = 9_000, Midnight = 27_000;
     // Yaw zero looks along +X. The sun rises at +Z and sets at -Z on the face where walking begins.
     private const float Sunrise = MathF.PI / 2, Sunset = -MathF.PI / 2;
     private static readonly string[] Weather = ["--preview-clouds", "--preview-ground-fog"];
     private static readonly string[] Scene = [.. Weather, "--preview-tree-cutouts", "--preview-prop-mips"];
+    private static readonly string[] Ridges = [.. Scene, "--preview-distant-terrain"];
     private static readonly string[] Layers = [.. Weather, "--preview-cloud-layers"];
     private static readonly string[] Quiet = ["--preview-activity", "0"];
 
@@ -17,6 +30,9 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
         new("banner", "Open lowland towards the low evening sun, with trees, clouds and fog", 478, 17_000, Sunset, .02f, Scene),
         new("detail", "Plants and ground at close range", 478, 12_000, Sunset, -.5f, Scene),
         new("relief", "Strongest nearby relief behind lower ground, morning light", 43, 3_000, -2.75f, -.05f, Scene),
+        // One world: the two places are 110 m apart.
+        new("open-valley", "Open valley with several ridges behind it, low morning sun on the right", ReferenceViewpoints.OpenValley, Ridges),
+        new("ridge-layers", "Ridges behind each other up to the horizon, a walk away from open-valley", ReferenceViewpoints.RidgeLayers, Ridges),
         new("valley-dawn", "Moist lowland at sunrise, dense mist", 33, Day, Sunrise, .05f, Scene),
         new("valley-noon", "The same place and camera at noon", 33, Noon, Sunrise, .05f, Scene),
         new("dry-dawn", "Dry steppe at sunrise, little mist", 30, Day, Sunrise, .05f, Scene),
@@ -48,11 +64,14 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
 
 internal sealed partial class VolumeExploration
 {
+    private SceneView? _sceneView;
+
     // Called once before terrain and camera startup, on a world without a checkpoint.
     internal void ApplySceneView(SceneView view)
     {
         if (reference is null || slot?.Checkpoint is not null || Descriptor.Seed != view.Seed)
             throw new InvalidOperationException("A scene view needs its own new Far Horizon world.");
+        _sceneView = view;
         (_environmentTick, _yaw, _pitch) = (view.Tick, view.Yaw, view.Pitch);
     }
 }

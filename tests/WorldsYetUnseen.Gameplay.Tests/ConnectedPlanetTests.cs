@@ -79,7 +79,7 @@ internal static class ConnectedPlanetTests
             PublishedWindow? publication = null;
             var found = false;
             var confirmed = false;
-            await PublishAsync(planet, selection, terrain =>
+            await PublishAsync(planet.Field, selection, terrain =>
             {
                 using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing witness collision");
                 if (CaveTerrain.TryConfirm(lease, probe) is not { } start)
@@ -169,7 +169,7 @@ internal static class ConnectedPlanetTests
         foreach (var probe in CaveTerrain.Probes())
         {
             probes++;
-            await PublishAsync(planet, CaveTerrain.Select(planet.Descriptor, probe, CavePlanet.Heading), terrain =>
+            await PublishAsync(planet.Field, CaveTerrain.Select(planet.Descriptor, probe, CavePlanet.Heading), terrain =>
             {
                 using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing start collision"))
                     confirmed = CaveTerrain.TryConfirm(lease, probe);
@@ -184,9 +184,9 @@ internal static class ConnectedPlanetTests
         }
         var spawn = confirmed ?? throw new InvalidOperationException($"Seed {seed}: no confirmed start on V3 relief.");
 
-        var center = LandingFootprint.CoverageCenter(spawn.Position);
+        var center = LandingFootprint.CoverageCenter(planet.Descriptor, spawn.Position);
         var selection = CaveTerrain.Select(planet.Descriptor, center, spawn.Heading, supportCells: LandingFootprint.SupportCells);
-        await PublishAsync(planet, selection, terrain =>
+        await PublishAsync(planet.Field, selection, terrain =>
         {
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing landing collision");
             var blocked = "";
@@ -273,7 +273,7 @@ internal static class ConnectedPlanetTests
     }
 
     /// <summary>Loads one terrain window through the engine's admission, publication and frame gate.</summary>
-    private static async Task PublishAsync(CavePlanet planet, VolumeStreamingSelection selection, Action<VolumeStreamingCoordinator> verify,
+    internal static async Task PublishAsync(IPlanetBrickSource field, VolumeStreamingSelection selection, Action<VolumeStreamingCoordinator> verify,
         Action<PublishedWindow>? identify = null)
     {
         var quota = new ResourceQuota(1, 16,
@@ -293,15 +293,15 @@ internal static class ConnectedPlanetTests
             100, 20, 100, 1, 1, 1, selection.Requests.Length, 1);
         var baseline = charge.Retained + charge.Retained;
         baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16 };
-        var terrain = new VolumeStreamingCoordinator(world, planet.Descriptor,
+        var terrain = new VolumeStreamingCoordinator(world, field.Descriptor,
             new(baseline + charge + charge + charge + charge, baseline, charge, charge, charge, charge, 16, 16, 1024));
         try
         {
             Check(terrain.ConfirmMask(terrain.View), "Initial mask");
-            Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, 1, MeshBytes, charge, planet.Field,
+            Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, 1, MeshBytes, charge, field,
                 out var work) == VolumeAdmission.Accepted, "Generation admission");
             using var staged = work ?? throw new InvalidOperationException("Missing staged work");
-            Check(staged.Execute(), "V3 window meshing");
+            Check(staged.Execute(), "Window meshing");
             await BeginTickAsync(1);
             var commit = await ReferencePlanetTests.SealAsync(world, BarrierKind.CommitResults);
             var published = world.Publication.Finalization.TryFinalize(terrain.TryPreparePublication(staged.Generation, commit, [])
@@ -346,5 +346,5 @@ internal static class ConnectedPlanetTests
     }
 
     private sealed record Observer(WorldId World) : IWorldObserverState;
-    private sealed record PublishedWindow(BarrierStamp Stamp, WorldId World, VolumePublicationInfo Terrain, PlanetWalkState? Player);
+    internal sealed record PublishedWindow(BarrierStamp Stamp, WorldId World, VolumePublicationInfo Terrain, PlanetWalkState? Player);
 }
