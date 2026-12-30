@@ -58,6 +58,15 @@ internal static partial class MenuText
         NumberAfter(panel, "Ore ") is { } ore && NumberAfter(panel, "metal ") is { } metal && NumberAfter(panel, "next ") is { } progress
             ? (ore, metal, progress) : null;
 
+    /// <summary>The most prop draws that the last started game wrote to its log, or null.</summary>
+    internal static double? PeakPropDraws(string log)
+    {
+        const string Peak = "WP16 most prop draws so far: ";
+        var start = log.LastIndexOf(" start --", StringComparison.Ordinal);
+        var last = log.LastIndexOf(Peak, StringComparison.Ordinal);
+        return last > start ? NumberAfter(log[last..], Peak) : null;
+    }
+
     private static double Number(Match match, int group) => double.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture);
 
     [GeneratedRegex(@"\bX (-?[0-9.]+) Y (-?[0-9.]+) Z (-?[0-9.]+) / origin")]

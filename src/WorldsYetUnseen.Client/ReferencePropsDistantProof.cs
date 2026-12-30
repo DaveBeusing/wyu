@@ -76,10 +76,11 @@ internal sealed partial class VolumeExploration
             Check(props.DistantStepForProof == ahead, "The hills prepared early were placed again.");
             var plan = props.VerifyDistantPlan(selection, second, token);
             screen.VerifyKept(first, second);
+            Check(screen.Faded > 0, "New hills did not fade in after the window moved.");
             await ReferenceProps.VerifyDistantRevealAsync(planet, terrain, exploration._published, selection, position, second, token).ConfigureAwait(false);
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
             return $"PASS: distant props seed {planet.Descriptor.Seed}: {plan}. {added} cells staged at first, " +
-                $"{screen.Staged} after the window moved, no shared prop disappeared. A landing shows near ground and hills outwards in 12 waves. No renderer.";
+                $"{screen.Staged} after the window moved, no shared prop disappeared or faded in again, {screen.Faded} new cells faded in. A landing shows near ground and hills outwards in 12 waves. No renderer.";
 
             async Task<Dictionary<(PropCellKey, uint), ReferenceProps.PlacedProp>> ShowAsync()
             {
@@ -190,6 +191,7 @@ internal sealed partial class ReferenceProps
                 screen.Present(position);
                 clock.Advance(PropReveal.Interval);
             }
+            Check(screen.Faded > cells / 2, "A landing showed cells without a fade.");
             var shown = screen.Read();
             Check(waves == PropReveal.Waves && props.Failed == 0 && shown.Count == direct.Count && direct.All(prop =>
                 shown.TryGetValue(prop.Key, out var other) && other.Model == prop.Value.Model &&
@@ -206,6 +208,9 @@ internal sealed partial class ReferenceProps
         private readonly PropCellAdmission _admission;
         private readonly Array _streamReady;
         private readonly List<PropCellRequest> _ready = [];
+        // New cells that dissolve in, from the frame that installs them. A frame does not count their props as shown.
+        private readonly HashSet<PropCellKey> _fading = [];
+        private readonly HashSet<PropCellKey> _fadeIn = [];
         private readonly List<HashSet<(PropCellKey, uint)>> _frames = [];
         private readonly VisibleProp[] _visible;
         private PropPoint _eye;
@@ -215,7 +220,15 @@ internal sealed partial class ReferenceProps
             _admission = (PropCellAdmission)Field("Admission");
             _streamReady = (Array)Field("Ready");
             _visible = new VisibleProp[props.InstanceCapacity];
-            props.StagedForProof = request => { _ready.Add(request); Staged++; };
+            props.StagedForProof = (request, fadeIn) =>
+            {
+                _ready.Add(request);
+                Staged++;
+                if (fadeIn)
+                    _fadeIn.Add(request.Cell);
+                else
+                    _fadeIn.Remove(request.Cell);
+            };
 
             // The renderer owns both. The proof takes its place.
             object Field(string name) => typeof(D3D12PropCells).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(props._stream)
@@ -223,23 +236,34 @@ internal sealed partial class ReferenceProps
         }
 
         internal int Staged { get; private set; }
+        /// <summary>New cells that faded in since the last restart.</summary>
+        internal int Faded => _fading.Count;
 
         internal void Restart()
         {
             _frames.Clear();
+            _fading.Clear();
             Staged = 0;
         }
 
         internal void Present(PlanetVector eye)
         {
             _eye = new(eye.X, eye.Y, eye.Z);
+            // Like the renderer: only a cell without props starts to fade. A replacement keeps the state of its cell.
+            var resident = Visible().Select(visible => visible.Id.Cell).ToHashSet();
+            _fading.IntersectWith(resident);
             foreach (var request in _ready)
+            {
                 Check(_admission.TryInstall(request) == PropCellResult.Accepted, "A staged prop cell was refused.");
+                if (!resident.Contains(request.Cell) && _fadeIn.Contains(request.Cell))
+                    _fading.Add(request.Cell);
+            }
             Array.Clear(_streamReady);
             _ready.Clear();
             var ids = new HashSet<(PropCellKey, uint)>();
-            foreach (var prop in Placed())
-                ids.Add((prop.Id.Cell, prop.Id.Ordinal));
+            foreach (var (cell, prop) in Placed())
+                if (!_fading.Contains(cell))
+                    ids.Add((prop.Id.Cell, prop.Id.Ordinal));
             _frames.Add(ids);
         }
 
@@ -247,7 +271,7 @@ internal sealed partial class ReferenceProps
         internal Dictionary<(PropCellKey, uint), PlacedProp> Read()
         {
             var result = new Dictionary<(PropCellKey, uint), PlacedProp>();
-            foreach (var prop in Placed())
+            foreach (var (_, prop) in Placed())
                 Check(result.TryAdd((prop.Id.Cell, prop.Id.Ordinal), prop), "A prop stands on the hills and in the window.");
             return result;
         }
@@ -259,23 +283,23 @@ internal sealed partial class ReferenceProps
             for (var frame = 0; frame < _frames.Count; frame++)
             {
                 var missing = shared.Count(id => !_frames[frame].Contains(id));
-                Check(missing == 0, $"{missing} of {shared.Length} props disappeared in frame {frame + 1} after the window moved.");
+                Check(missing == 0, $"{missing} of {shared.Length} props disappeared or faded in again in frame {frame + 1} after the window moved.");
             }
         }
 
-        private IEnumerable<PlacedProp> Placed()
+        private ArraySegment<VisibleProp> Visible() => new(_visible, 0, _admission.Select(_eye, Everywhere, _visible));
+
+        private IEnumerable<(PropCellKey Cell, PlacedProp Prop)> Placed()
         {
-            var count = _admission.Select(_eye, Everywhere, _visible);
-            for (var index = 0; index < count; index++)
+            foreach (var visible in Visible())
             {
-                var visible = _visible[index];
                 var model = (int)visible.Model - 1;
                 // Grass and scree have no counterpart on the hills.
                 if (model is not (StoneModelIndex or TreeModelIndex))
                     continue;
                 Check(_admission.TryRead(visible, out var data, out var origin), "A visible prop has no data.");
-                yield return Candidate(new(visible.Id, model, new(origin.X, origin.Y, origin.Z),
-                    new(visible.Id.Ordinal, model, data.Translation, data.DecodeRotation(), data.Scale, data.Tint)));
+                yield return (visible.Id.Cell, Candidate(new(visible.Id, model, new(origin.X, origin.Y, origin.Z),
+                    new(visible.Id.Ordinal, model, data.Translation, data.DecodeRotation(), data.Scale, data.Tint))));
             }
         }
     }
