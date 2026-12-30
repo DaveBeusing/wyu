@@ -17,7 +17,9 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         new("menus", 12, static checks => checks.Menus()),
         new("name", 12, static checks => checks.NameAndEffects()),
         new("open-valley", 20, static checks => checks.Viewpoint("open-valley", measure: true)),
-        new("cave", 18, static checks => checks.CaveDown()),
+        new("waypoints", 45, static checks => checks.Waypoints()),
+        new("power", 30, static checks => checks.Power()),
+        new("cave", 20, static checks => checks.CaveDown()),
         new("cave-continue", 15, static checks => checks.CaveUp()),
         new("fog", 8, static checks => checks.Fog()),
         new("brightness", 22, static checks => checks.Brightness()),
@@ -27,6 +29,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     ];
 
     internal const string WorldName = "testwelt";
+    private const string Scanner = "OreScanner", Beacon = "HomeBeacon", WaypointList = "WaypointState", PowerSupply = "PowerGrid";
     private const string DistantProps = "DistantInstanceCapacity";
     private const string GravelOption = "WYU_GRAVEL_GROUND";
     private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
@@ -298,6 +301,14 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             Require(depth >= 10, Invariant($"{depth:F1} m deep"));
             return Invariant($"{depth:F1} m deep");
         });
+        Check("The scanner finds ore in the cave", 356, "\"Scanner: Ember ore\" with a distance of at most 5 m", () =>
+        {
+            RequireFeature(contains(Scanner), "This build has no scanner.");
+            Scan(game, "Scanner: Ember ore ");
+            var distance = MenuText.NumberAfter(game.Sidebar, "Scanner: Ember ore ");
+            Require(distance is <= 5, OneLine(game.Sidebar));
+            return OneLine(game.Sidebar);
+        });
         // The walk ends at a wall that would fill the whole picture.
         game.Hold(Key.S, 1);
         report.AddPicture("cave-deep", "At the bottom of the cave shaft", game.Capture());
@@ -343,6 +354,269 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         });
         report.AddPicture("cave-out", "After the climb out of the cave", game.Capture());
         game.Close();
+    }
+
+    private void Waypoints()
+    {
+        const string Home = "Home beacon ", Own = "Waypoint 1 ";
+        if (!contains(Beacon) || !contains(WaypointList))
+        {
+            Check("Waypoints and home beacon", 362, "a waypoint can be set", () => throw new FeatureMissingException("This build has no waypoints or no home beacon."));
+            return;
+        }
+        double away;
+        using (var game = OpenCopy("waypoints", 100))
+        {
+            var aim = new Aim(game);
+            var start = game.Position();
+            Check("The scanner names the ground", 356, "\"This world has no ore.\"", () =>
+            {
+                RequireFeature(contains(Scanner), "This build has no scanner.");
+                Scan(game, "This world has no ore.");
+                return OneLine(game.Sidebar);
+            });
+            Check("A waypoint can be set", 362, "the list shows 1 of 16", () =>
+            {
+                game.Press(Key.M);
+                game.UntilText("Waypoints 0/16");
+                game.Press(Key.N);
+                game.UntilText("Name this waypoint");
+                game.Press(Key.Enter);
+                game.UntilText("Waypoint 1 set here.");
+                game.UntilText("Waypoints 1/16");
+                return "1 of 16";
+            });
+            CloseList(game);
+            Check("The home beacon appears on the way", 357, "distance within 3 m of the F1 position, direction behind", () =>
+            {
+                // It stays hidden below 64 m. A little more keeps it visible after Continue.
+                WalkAround(game, aim, () => MenuText.NumberAfter(game.Sidebar, Home) >= 70);
+                RequireDistance(game, Home, start);
+                Require(MenuText.LineBelow(game.Sidebar, Home).EndsWith("behind", StringComparison.Ordinal), OneLine(game.Sidebar));
+                return OneLine(game.Sidebar);
+            });
+            Check("The chosen waypoint shows the way", 362, "distance within 3 m of the F1 position, ahead after half a turn", () =>
+            {
+                RequireDistance(game, Own, start);
+                aim.To((Math.PI, -.2));
+                game.Until(() => MenuText.LineBelow(game.Sidebar, Own).EndsWith("ahead", StringComparison.Ordinal), "the way ahead");
+                return OneLine(game.Sidebar);
+            });
+            report.AddPicture("waypoint", "The way back, with home beacon and waypoint", game.Capture());
+            away = MenuText.Distance(start, game.Position());
+            game.Press(Key.F10);
+            game.ExpectExit();
+        }
+        using (var game = OpenSaved("waypoints"))
+        {
+            Check("The home beacon returns after Continue", 357, "same distance within 5 m", () =>
+            {
+                game.UntilText(Home, 8);
+                var distance = MenuText.NumberAfter(game.Sidebar, Home);
+                Require(distance is { } seen && Math.Abs(seen - away) <= 5, Invariant($"{distance:0} m instead of {away:F1} m"));
+                return Invariant($"{distance:0} m, {away:F1} m before");
+            });
+            Check("The waypoint is saved and can be deleted", 362, "after Continue still shown at the same distance within 5 m, then 0 of 16", () =>
+            {
+                game.Press(Key.M);
+                game.UntilText("Waypoints 1/16");
+                game.Select(Own);
+                var row = MenuText.Selected(game.Sidebar)!;
+                Require(row.EndsWith("· shown", StringComparison.Ordinal) && MenuText.NumberAfter(row, "Waypoint 1 · ") is { } seen &&
+                    Math.Abs(seen - away) <= 5, Invariant($"\"{row}\", {away:F1} m before"));
+                game.Press(Key.X);
+                game.UntilText("Waypoint 1 deleted.");
+                game.UntilText("Waypoints 0/16");
+                return $"{row}, then deleted";
+            });
+            CloseList(game);
+            game.Close();
+        }
+
+        static void CloseList(IGame game)
+        {
+            if (!game.Sidebar.StartsWith("Waypoints ", StringComparison.Ordinal))
+                return;
+            game.Press(Key.M);
+            game.Until(() => !game.Sidebar.StartsWith("Waypoints ", StringComparison.Ordinal), "the closed list");
+        }
+
+        // Trees and rocks can be in the way.
+        static void WalkAround(IGame game, Aim aim, Func<bool> arrived)
+        {
+            for (var obstacle = 0; obstacle < 6; obstacle++)
+            {
+                var (from, polls, blocked) = (game.Position(), 0, false);
+                game.HoldUntil(Key.W, () =>
+                {
+                    if (arrived())
+                        return true;
+                    if (++polls % 40 != 0)
+                        return false;
+                    var now = game.Position();
+                    blocked = MenuText.Distance(from, now) < 1;
+                    from = now;
+                    return blocked;
+                }, 35);
+                if (!blocked)
+                    return;
+                aim.To((.9, -.2));
+                game.Hold(Key.W, 1.5);
+                aim.To((0, -.2));
+            }
+        }
+
+        static void RequireDistance(IGame game, string name, (double X, double Y, double Z) place)
+        {
+            var walked = MenuText.Distance(place, game.Position());
+            Require(MenuText.NumberAfter(game.Sidebar, name) is { } shown && Math.Abs(shown - walked) <= 3,
+                Invariant($"{walked:F1} m away, panel \"{OneLine(game.Sidebar)}\""));
+        }
+    }
+
+    private void Power()
+    {
+        // Prices: generator 12 ore, smelter 16, cable 1. Eight remain for the smelter.
+        const int Ore = 37, OreLeft = 8, Coal = 4;
+        const string Generator = "Coal generator", Smelter = "Smelter", Working = "Uses 1.0 of 1.0 kW";
+        if (!contains(PowerSupply))
+        {
+            Check("Power supply", 373, "devices can be built", () => throw new FeatureMissingException("This build has no power supply."));
+            return;
+        }
+        (double Yaw, double Pitch) generator = default, smelter = default;
+        (double Ore, double Metal, double Progress)? before = null;
+        var built = false;
+        using (var game = OpenCopy("power", 100))
+        {
+            var aim = new Aim(game);
+            Check("Generator and smelter can be built", 373, "both are placed and show their state", () =>
+            {
+                EquipTool(game);
+                game.Command($"give ore {Ore}", $"Granted {Ore} ore.");
+                game.Command($"give coal {Coal}", $"Granted {Coal} coal.");
+                game.Press(Key.B);
+                game.UntilText("Build · ");
+                game.Press(Key.Tab);
+                game.UntilText("Snap off");
+                generator = Build(game, aim, Key.Digit3, "coal generator", 0);
+                smelter = Build(game, aim, Key.Digit5, "smelter", .55);
+                game.Press(Key.B);
+                generator = aim.Find(Generator, generator);
+                smelter = aim.Find(Smelter, smelter);
+                built = true;
+                return OneLine(game.Sidebar);
+            });
+            if (!built)
+            {
+                game.Close();
+                return;
+            }
+            Check("A cable connects both", 373, "\"Cable connected.\"", () =>
+            {
+                game.Press(Key.B);
+                game.UntilText("Build · ");
+                aim.To(generator);
+                game.Wait(100);
+                game.Press(Key.C);
+                game.UntilText("Cable from the coal generator");
+                aim.To(smelter);
+                game.Wait(100);
+                game.Press(Key.C);
+                game.UntilText("Cable connected.");
+                return "connected";
+            });
+            if (game.Sidebar.StartsWith("Build · ", StringComparison.Ordinal))
+                game.Press(Key.B);
+            Check("A smelter without coal reports the shortage", 373, "\"POWER SHORTAGE: 1.0 kW missing\"", () =>
+            {
+                game.UntilText(Smelter);
+                game.Press(Key.U);
+                game.UntilText($"Added {OreLeft} ore.");
+                game.UntilText("POWER SHORTAGE: 1.0 kW missing");
+                return "reported";
+            });
+            Check("Coal starts the supply", 373, "the smelter uses 1.0 kW and makes progress", () =>
+            {
+                aim.To(generator);
+                game.UntilText(Generator);
+                game.Press(Key.U);
+                game.UntilText($"Added {Coal} coal.");
+                aim.To(smelter);
+                game.UntilText(Working);
+                game.Until(() => MenuText.NumberAfter(game.Sidebar, "next ") >= 2, "progress of at least 2 %", 6);
+                return OneLine(game.Sidebar);
+            });
+            before = MenuText.Smelter(game.Sidebar);
+            game.Press(Key.F1);
+            report.AddPicture("power-smelter", "A running smelter and its panel", game.Capture());
+            // Above and left of the devices, so that no panel appears and none covers them.
+            aim.To((generator.Yaw - .12, generator.Pitch + .35));
+            game.Wait(300);
+            report.AddPicture("power", "Generator, cable and smelter", game.CaptureView());
+            game.Press(Key.F10);
+            game.ExpectExit();
+        }
+        using (var game = OpenSaved("power"))
+        {
+            Check("The supply runs on after Continue", 373, "same place, working, no ore or metal lost or added, progress kept", () =>
+            {
+                new Aim(game).Find(Smelter, smelter);
+                game.UntilText(Working);
+                // Two ore become one metal, also when that happens during the check.
+                Require(before is { } old && MenuText.Smelter(game.Sidebar) is { } now && old.Ore + 2 * old.Metal == OreLeft &&
+                    now.Ore + 2 * now.Metal == OreLeft && 100 * now.Metal + now.Progress >= 100 * old.Metal + old.Progress,
+                    $"{before} became \"{OneLine(game.Sidebar)}\"");
+                return OneLine(game.Sidebar);
+            });
+            game.Close();
+        }
+    }
+
+    private static void EquipTool(IGame game)
+    {
+        game.Press(Key.I);
+        game.UntilText("Inventory · Carried");
+        for (var row = 0; row < 8 && !game.Sidebar.Contains(" Tool ×", StringComparison.Ordinal); row++)
+            game.Press(Key.Down);
+        game.UntilText(" Tool ×");
+        game.Press(Key.E);
+        game.UntilText("Inventory updated.");
+        game.Press(Key.I);
+        game.Until(() => !game.Sidebar.Contains("Inventory", StringComparison.Ordinal), "the closed inventory");
+    }
+
+    /// <summary>Places a device at the lowest free spot 3 m along the view, so uneven ground does not matter.</summary>
+    private static (double Yaw, double Pitch) Build(IGame game, Aim aim, Key key, string name, double yaw)
+    {
+        const string Valid = "Placement valid.";
+        game.Press(key);
+        game.UntilText($"Build · {name}");
+        for (var pitch = -.6; pitch < .2; pitch += .05)
+        {
+            aim.To((yaw, pitch));
+            game.Wait(120);
+            for (var attempt = 0; attempt < 3 && game.Sidebar.Contains(Valid, StringComparison.Ordinal); attempt++)
+            {
+                game.Press(Key.E);
+                // The new block then occupies the place.
+                if (game.TryUntil(() => !game.Sidebar.Contains(Valid, StringComparison.Ordinal), 1))
+                    return aim.View;
+            }
+        }
+        throw new CheckFailedException($"No free place for the {name}. Panel: \"{OneLine(game.Sidebar)}\"");
+    }
+
+    private static void Scan(IGame game, string expected)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            game.Press(Key.F);
+            // The scan waits while the ground still loads.
+            if (game.TryUntil(() => game.Sidebar.Contains(expected, StringComparison.Ordinal), 1.5))
+                return;
+        }
+        throw new CheckFailedException($"Expected \"{expected}\". Panel: \"{OneLine(game.Sidebar)}\"");
     }
 
     private void Ground()
@@ -441,7 +715,12 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             File.Copy(file, target);
         }
         WriteSettings(copy, brightness);
-        var game = Open(copy);
+        return OpenSaved(name);
+    }
+
+    private IGame OpenSaved(string name)
+    {
+        var game = Open(Path.Combine(data, name));
         try
         {
             SelectSavedWorld(game);

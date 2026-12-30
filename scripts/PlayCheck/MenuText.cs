@@ -39,10 +39,32 @@ internal static partial class MenuText
     internal static double? ObservedFps(string console) =>
         FpsLine().Match(console) is { Success: true } match ? Number(match, 1) : null;
 
+    /// <summary>The number that follows a text in a panel, or null.</summary>
+    internal static double? NumberAfter(string panel, string text)
+    {
+        var start = panel.IndexOf(text, StringComparison.Ordinal);
+        if (start < 0)
+            return null;
+        var match = LeadingNumber().Match(panel[(start + text.Length)..]);
+        return match.Success ? Number(match, 0) : null;
+    }
+
+    /// <summary>The line below the first line that starts with a text, or an empty string.</summary>
+    internal static string LineBelow(string panel, string start) => Lines(panel)
+        .SkipWhile(line => !line.StartsWith(start, StringComparison.Ordinal)).Skip(1).FirstOrDefault() ?? "";
+
+    /// <summary>What the panel of a smelter shows: ore, finished metal and percent of the next metal.</summary>
+    internal static (double Ore, double Metal, double Progress)? Smelter(string panel) =>
+        NumberAfter(panel, "Ore ") is { } ore && NumberAfter(panel, "metal ") is { } metal && NumberAfter(panel, "next ") is { } progress
+            ? (ore, metal, progress) : null;
+
     private static double Number(Match match, int group) => double.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture);
 
     [GeneratedRegex(@"\bX (-?[0-9.]+) Y (-?[0-9.]+) Z (-?[0-9.]+) / origin")]
     private static partial Regex PositionLine();
+
+    [GeneratedRegex(@"^[0-9]+(\.[0-9]+)?")]
+    private static partial Regex LeadingNumber();
 
     [GeneratedRegex(@"Observed FPS: ([0-9.]+)")]
     private static partial Regex FpsLine();
