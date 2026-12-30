@@ -52,7 +52,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"V3 takeoff requires a confirmed surface position ({held}).");
             diagnostics?.Write("flight-held", $"launch surface {held}");
-            Notice(LaunchSurface.Describe(held));
+            Notice(LaunchSurface.Describe(held, Keys.Name(GameKey.Flight)));
             return (player, false);
         }
 
@@ -85,7 +85,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"Takeoff blocked: {blocked}.");
             diagnostics?.Write("flight-held", blocked);
-            Notice(LaunchSurface.Describe(padStatus));
+            Notice(LaunchSurface.Describe(padStatus, Keys.Name(GameKey.Flight)));
             return (player, false);
         }
         var flightObserverEnabled = R09ReadinessObserver.FlightEnabled(
@@ -538,7 +538,7 @@ internal sealed partial class VolumeExploration
                 "landing", false, _environmentTick, token).ConfigureAwait(false);
         diagnostics?.Write("touchdown", FormattableString.Invariant(
             $"tick={landing.FlightTick} revision={revision} overlay={digest}"));
-        Notice("Touchdown confirmed. F5 saves this landing.");
+        Notice($"Touchdown confirmed. {Keys.Name(GameKey.Save)} saves this landing.");
         if (scripted)
             BiomeQueryCounters.Current?.Write("flight-near", "orbit");
         route?.Write();
@@ -826,15 +826,25 @@ internal sealed partial class VolumeExploration
         }
     }
 
+    /// <summary>One step of the player among terrain and placed blocks. Walking and the step after a landing share it,
+    /// so that a place where the player can stand is also a place to return to.</summary>
+    private VolumeMovementDraft? PlanWalkingStep(VolumeStreamingCoordinator terrain, PlanetWalkState state, double forward,
+        double right, out VolumeQueryStatus status)
+    {
+        var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
+        return cave is not null
+            ? PlanCaveMovement(terrain, state, forward, right, out status, obstacles)
+            : ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out status,
+                volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, obstacles is null ? null : obstacles.Query);
+    }
+
     private async Task<PlanetWalkState> PublishLandingAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player,
         ProceduralLanding landing, CancellationToken token)
     {
         var begin = await BeginAsync(token).ConfigureAwait(false);
         terrain.BeginTick(begin);
         var state = ReadInventory() ?? throw new InvalidOperationException("The inventory root is unavailable on landing.");
-        var draft = state.Construction.Blocks.IsEmpty
-            ? terrain.TryPlanMovement(player, 0, 0, out var status)
-            : terrain.TryPlanMovementWithStaticObstacles(player, 0, 0, Collision(state.Construction).Query, out status);
+        var draft = PlanWalkingStep(terrain, player, 0, 0, out var status);
         if (draft is null)
             throw new InvalidOperationException($"Ground return could not be admitted ({status}).");
         var candidates = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);

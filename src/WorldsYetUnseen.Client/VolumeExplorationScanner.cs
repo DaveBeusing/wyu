@@ -5,8 +5,8 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    private const string ScanClimbNotice = "Scan held while you climb. Press F at the surface.";
-    private const string ScanHeldNotice = "Scan held. The ground around you is still loading. Press F again.";
+    private string ScanClimbNotice => $"Scan held while you climb. Press {Keys.Name(GameKey.Scan)} at the surface.";
+    private string ScanHeldNotice => RefusedScanNotice(VolumeQueryStatus.CoverageUnavailable, Keys.Name(GameKey.Scan));
 
     /// <summary>Reads the published terrain once. It never loads terrain and changes nothing.</summary>
     private string ScanTerrain(VolumeStreamingCoordinator terrain, PlanetWalkState state)
@@ -17,7 +17,7 @@ internal sealed partial class VolumeExploration
         {
             var hit = TraceTerrainAim(terrain, state, out var status, out _);
             if (status is not (VolumeQueryStatus.Contact or VolumeQueryStatus.Clear))
-                return RefusedScanNotice(status);
+                return RefusedScanNotice(status, Keys.Name(GameKey.Scan));
             var rock = hit is null ? "no rock within 10 m of your aim" : (ReferenceTerrainMaterial)hit.Value.Material switch
             {
                 ReferenceTerrainMaterial.Basalt => "basalt",
@@ -32,12 +32,12 @@ internal sealed partial class VolumeExploration
             ? DescribeScan(scan, state.Position, () => ReadLookDirection(state)) : ScanHeldNotice;
     }
 
-    private static string RefusedScanNotice(VolumeQueryStatus status) => status switch
+    private static string RefusedScanNotice(VolumeQueryStatus status, string scanKey) => status switch
     {
-        VolumeQueryStatus.CoverageUnavailable => ScanHeldNotice,
+        VolumeQueryStatus.CoverageUnavailable => $"Scan held. The ground around you is still loading. Press {scanKey} again.",
         VolumeQueryStatus.BudgetExceeded => "Scan reached its work limit. Aim at closer terrain.",
         VolumeQueryStatus.Invalid => "Scan is invalid. Reopen the world from its last checkpoint.",
-        _ => "Scan was refused. Move or aim elsewhere, then press F again.",
+        _ => $"Scan was refused. Move or aim elsewhere, then press {scanKey} again.",
     };
 
     private static string DescribeScan(OreScan scan, PlanetVector foot, Func<PlanetVector> look)

@@ -38,14 +38,16 @@ var terminal = "WYU paused\n> Resume\nSave\nSettings\nControls\nLeave\nSave and 
     "Saving is unavailable. You can leave without saving.";
 var longReason = "Save failed. The checkpoint could not be confirmed at " + new string('W', 160) +
     ". The previous checkpoint was kept. Return to the menu and check storage access.\nEsc returns to the menu.";
-var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\nBrightness 100% (set by start option)\nAutosave On\nSky and hills Off\n" +
+var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\nBrightness 100% (set by start option)\nAutosave On\nSky and hills Off\nKeys Standard\n" +
     "Apply\nCancel\nReset\nSave failed; previous window size could not be restored";
 var controls = "Controls\nWASD move · Mouse look\nE remove terrain · Q add terrain\n1/2 fill material\nI inventory · B build\n" +
     "F6 flight\nF5 save · F10 save and leave\nF2 test actions · F1 diagnostics · F3 console\nEsc back";
 var skyEffects = "Sky and hills (preview)\nNight sky Stars (shown with other effects)\n> Clouds Layers\nGround fog On\nDistant hills On\nBack\n" +
     "Chosen: stars, cloud layers, ground fog, distant hills. Clouds, aurora and fog are not drawn: " + new string('W', 40) + "\n" +
     "Select Apply in Settings. Changes show when you next open a Far Horizon world\nUp/Down select; Left/Right edit; Esc back";
-var samples = new[] { catalogue, terminal, settings, skyEffects, controls, longReason, "Terrain edit held. Wait for coverage, then try again." };
+var keys = "Keys\nPage 3/7: Building\nPlace: E\nDismantle: X\n> Cable: C (also Second function (hold))\nTurn: R\nSnap: Tab\nNew grid: N\nCube: 1\nLong block: 2\n" +
+    "Generator: 3\nBattery: 4\nSmelter: 5\nJunction: 6\nStandard keys for this page\nBack\nLeft/Right page; Up/Down select; Enter change; Esc back";
+var samples = new[] { catalogue, terminal, settings, keys, skyEffects, controls, longReason, "Terrain edit held. Wait for coverage, then try again." };
 var cases = 0;
 var oldOverflow = 0;
 foreach (var scale in new[] { 100, 125, 150, 200 })

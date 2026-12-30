@@ -70,6 +70,40 @@ internal sealed class GameWindow : IGame
         Native.PostMessage(_window, down ? 0x100u : 0x101u, (nint)key, (nint)(down ? flags : flags | 0xC0000000L));
     }
 
+    public void Turn(double yaw, double pitch)
+    {
+        // Mouse look at sensitivity 100, in pixels of the smallest window. Windows may enlarge that window.
+        const double RadiansPerPixel = .0025, WindowWidth = 960;
+        Focus();
+        var (width, height) = ClientSize;
+        var centre = new Native.Point { X = width / 2, Y = height / 2 };
+        if (width <= 0 || height <= 0 || !Native.ClientToScreen(_window, ref centre))
+            throw new CheckFailedException("The game window cannot be aimed.");
+        var scale = width / WindowWidth / RadiansPerPixel;
+        var (right, down) = ((int)Math.Round(yaw * scale), (int)Math.Round(-pitch * scale));
+        WaitForCentre();
+        while (right != 0 || down != 0)
+        {
+            var (x, y) = (Math.Clamp(right, -width / 3, width / 3), Math.Clamp(down, -height / 3, height / 3));
+            _watch.MoveCursor(centre.X + x, centre.Y + y);
+            Wait(20);
+            WaitForCentre();
+            (right, down) = (right - x, down - y);
+        }
+
+        // The game takes a movement and puts the cursor back into the middle.
+        void WaitForCentre()
+        {
+            for (var waited = 0; waited < 1000; waited += 10)
+            {
+                if (Native.GetCursorPos(out var cursor) && Math.Abs(cursor.X - centre.X) <= 2 && Math.Abs(cursor.Y - centre.Y) <= 2)
+                    return;
+                Wait(10);
+            }
+            throw new CheckFailedException("The game did not take the mouse movement.");
+        }
+    }
+
     public Picture Capture()
     {
         Focus();
@@ -146,7 +180,7 @@ internal sealed class GameWindow : IGame
 /// <summary>Watches the computer for input from a person, from the start of the tool to its end.</summary>
 internal sealed class InputWatch : IDisposable
 {
-    private const int OwnInputMilliseconds = 300;
+    private const int OwnInputMilliseconds = 300, OwnTurnMilliseconds = 120;
     private readonly Thread _thread;
     private volatile bool _stop;
     private volatile string? _foreign;
@@ -193,6 +227,14 @@ internal sealed class InputWatch : IDisposable
         Native.mouse_event(2, 0, 0, 0, 0);
         Native.mouse_event(4, 0, 0, 0, 0);
         Native.SetCursorPos(before.X, before.Y);
+    }
+
+    /// <summary>Moves the cursor for one mouse-look step of the game.</summary>
+    internal void MoveCursor(int x, int y)
+    {
+        ThrowIfForeign();
+        Volatile.Write(ref _ownUntil, Environment.TickCount64 + OwnTurnMilliseconds);
+        Native.SetCursorPos(x, y);
     }
 
     public void Dispose()

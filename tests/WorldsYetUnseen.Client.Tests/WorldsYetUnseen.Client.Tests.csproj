@@ -9,11 +9,14 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/GameplayAudioEvidence.cs" Link="GameplayAudioEvidence.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/AlphaSettings.cs" Link="AlphaSettings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/DisplayScale.cs" Link="DisplayScale.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/KeyBindings.cs" Link="KeyBindings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SkyEffects.cs" Link="SkyEffects.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/ExplorationCancellation.cs" Link="ExplorationCancellation.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/AutosaveSchedule.cs" Link="AutosaveSchedule.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SaveTime.cs" Link="SaveTime.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PropReveal.cs" Link="PropReveal.cs" />
+    <Compile Include="../../scripts/PlayCheck/Aim.cs" Link="Aim.cs" />
+    <Compile Include="../../scripts/PlayCheck/Game.cs" Link="Game.cs" />
     <Compile Include="../../scripts/PlayCheck/InputGuard.cs" Link="InputGuard.cs" />
     <Compile Include="../../scripts/PlayCheck/MenuText.cs" Link="MenuText.cs" />
     <Compile Include="../../scripts/PlayCheck/Picture.cs" Link="Picture.cs" />

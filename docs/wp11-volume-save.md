@@ -44,6 +44,9 @@ shows it for each rescue mission.
 
 ## Editing and saving
 
+This page names the standard keys. **Settings > Keys** changes them. `settings.json` stores only the
+changed keys under `keys`, so files without this field keep the standard keys.
+
 - Aim at terrain 3.5–10 m away. Press **E** to remove or **Q** to add a small
   3D brush. Press **1** for basalt or **2** for ochre stone.
 - **F5** saves. **F10** saves and leaves only after confirming the current save.

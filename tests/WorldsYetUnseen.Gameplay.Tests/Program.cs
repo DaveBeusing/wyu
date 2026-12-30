@@ -64,6 +64,8 @@ internal static class Program
             (nameof(CaveExitTests.DeepShaftLeadsBackToTheSurface), CaveExitTests.DeepShaftLeadsBackToTheSurface),
             (nameof(CaveExitTests.TightPlacesLeadBackToTheSurface), CaveExitTests.TightPlacesLeadBackToTheSurface),
             (nameof(CaveExitTests.ChangedTerrainChangesTheRoute), CaveExitTests.ChangedTerrainChangesTheRoute),
+            (nameof(SpawnSearchTests.FirstPlacesKeepTheirOrder), SpawnSearchTests.FirstPlacesKeepTheirOrder),
+            (nameof(SpawnSearchTests.SteepSeedsFindAStart), SpawnSearchTests.SteepSeedsFindAStart),
             (nameof(OreScannerTests.ScannerFindsTheNearestOreInRange), OreScannerTests.ScannerFindsTheNearestOreInRange),
             (nameof(OreScannerTests.ScannerStopsAtItsReach), OreScannerTests.ScannerStopsAtItsReach),
             (nameof(HomeBeaconTests.BeaconShowsTheWayHome), HomeBeaconTests.BeaconShowsTheWayHome),
@@ -76,6 +78,7 @@ internal static class Program
             (nameof(ReferenceViewpointTests.WalkBetweenViewpoints), ReferenceViewpointTests.WalkBetweenViewpoints),
             (nameof(ReferenceViewpointTests.OpenGroundDoesNotHoldThePlayer), ReferenceViewpointTests.OpenGroundDoesNotHoldThePlayer),
             (nameof(ReferenceViewpointTests.SteepGroundStillStopsThePlayer), ReferenceViewpointTests.SteepGroundStillStopsThePlayer),
+            (nameof(ReferenceViewpointTests.SteepEdgesDoNotFreezeThePlayer), ReferenceViewpointTests.SteepEdgesDoNotFreezeThePlayer),
             (nameof(ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer), ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer),
         ];
         var previewOnly = args.Contains("--twilight-preview-only", StringComparer.Ordinal);

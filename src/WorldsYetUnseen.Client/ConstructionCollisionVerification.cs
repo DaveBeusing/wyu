@@ -23,6 +23,7 @@ internal static class ConstructionCollisionVerification
             (nameof(CrossAnchorOverlap), CrossAnchorOverlap),
             (nameof(InventoryContainerClearance), InventoryContainerClearance),
             (nameof(CapturedShallowWallSupport), CapturedShallowWallSupport),
+            (nameof(ShallowEdgeSupportAnswers), ShallowEdgeSupportAnswers),
             (nameof(DifferentEndpointWallCrossing), DifferentEndpointWallCrossing),
             (nameof(PlaneCertificateRefusesUncertainCoordinatesAndSkewOverlap), PlaneCertificateRefusesUncertainCoordinatesAndSkewOverlap),
             (nameof(PlaneBoundsRejectNonFiniteAndOverflow), PlaneBoundsRejectNonFiniteAndOverflow),
@@ -184,6 +185,28 @@ internal static class ConstructionCollisionVerification
         // Separating withdrawal is a distinct miss control, never a substitute for the captured input.
         RequireClear(QueryBox(boxes[1],start,new(Add(start.A,Scale(boxes[1].XAxis,-.01)),
             Add(start.B,Scale(boxes[1].XAxis,-.01)),start.Radius)),"captured wall withdrawal remains clear");
+    }
+
+    // Support probes of a player who slid along the edge of a placed block. Without an answer the pose never
+    // changes, so the player stayed held in every direction.
+    private static void ShallowEdgeSupportAnswers()
+    {
+        var box = new ConstructionBox(new(4145.1297866031055, 66.9580180328989, 23.59928672519225),
+            new(-0.005721820472267739, -9.277210154782334E-05, 0.9999836259478554),
+            new(0.9998522113498015, 0.016211342409943947, 0.005722572514148493),
+            new(-0.01621160785965639, 0.9998685832501214, 1.3552527156068805E-20), new(0.125, 0.125, 0.25));
+        VolumeCapsule[] probe =
+        [
+            new(new(4145.321229322664, 66.75293527487148, 23.970935397346594),
+                new(4146.521053709985, 66.77225628649815, 23.977873559984793), .25),
+            new(new(4145.301232249542, 66.75261325801102, 23.970819761302625),
+                new(4146.501056636863, 66.7719342696377, 23.977757923940825), .25),
+        ];
+        var hit = QueryBox(box, probe[0], probe[1]);
+        Verify(hit.Status == VolumeQueryStatus.Contact && hit.Fraction is > .9 and < 1, "shallow edge probe must answer Contact");
+        var stopped = new VolumeCapsule(Add(probe[0].A, Scale(Subtract(probe[1].A, probe[0].A), hit.Fraction)),
+            Add(probe[0].B, Scale(Subtract(probe[1].B, probe[0].B), hit.Fraction)), .25);
+        RequireClear(QueryBox(box, stopped, stopped), "pose at the edge contact");
     }
 
     private static void DifferentEndpointWallCrossing()

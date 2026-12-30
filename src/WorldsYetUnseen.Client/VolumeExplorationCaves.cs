@@ -71,12 +71,12 @@ internal sealed partial class VolumeExploration
                 };
         }
         return below
-            ? FormattableString.Invariant($"{PlanetName} | Ore {CaveOre}\n{_caveAim}\nE mine | Q fill | F scan\nEsc session menu | F5 save | F10 save and leave\n{CaveExitHint(state)}")
-            : FormattableString.Invariant($"{PlanetName} | Ore {CaveOre}\nCave mouth {Length(Subtract(CavePlanet.Entrance, state.Position)):F1} m\nFollow the ramp ahead | W to walk");
+            ? FormattableString.Invariant($"{PlanetName} | Ore {CaveOre}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
+            : FormattableString.Invariant($"{PlanetName} | Ore {CaveOre}\nCave mouth {Length(Subtract(CavePlanet.Entrance, state.Position)):F1} m\nFollow the ramp ahead | {Keys.Name(GameKey.MoveForward)} to walk");
     }
 
     private string CaveExitHint(PlanetWalkState state) =>
-        AtCaveExitRope(state) || IsUnderground(state) ? "Space climb to the surface" : "Walk up the ramp to leave";
+        AtCaveExitRope(state) || IsUnderground(state) ? $"{Keys.Name(GameKey.Climb)} climb to the surface" : "Walk up the ramp to leave";
 
     private static VolumeMovementDraft? PlanCaveMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
         double forward, double right, out VolumeQueryStatus status, ConstructionCollision? obstacles = null) =>

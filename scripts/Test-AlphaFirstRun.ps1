@@ -93,7 +93,7 @@ try {
     Send-Key 39
     Send-Key 40
     Send-Key 39
-    1..8 | ForEach-Object { Send-Key 40 }
+    1..9 | ForEach-Object { Send-Key 40 }
     Send-Key 13
     Wait-Title '*Settings saved*'
     $published = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
@@ -153,7 +153,7 @@ try {
     Send-Key 40
     Send-Key 13
     Wait-Title '*Mouse 100%*Invert Off*'
-    1..10 | ForEach-Object { Send-Key 40 }
+    1..11 | ForEach-Object { Send-Key 40 }
     Send-Key 13
     Wait-Title '*Settings saved*'
     $oversizedBackups = @(Get-ChildItem -LiteralPath $settings -Filter 'settings-rejected-*.json')
@@ -173,7 +173,7 @@ try {
     Send-Key 40
     Send-Key 13
     Wait-Title '*Mouse 100%*Invert Off*'
-    1..10 | ForEach-Object { Send-Key 40 }
+    1..11 | ForEach-Object { Send-Key 40 }
     Send-Key 13
     Wait-Title '*Settings saved*'
     $backup = @(Get-ChildItem -LiteralPath $settings -Filter 'settings-rejected-*.json')

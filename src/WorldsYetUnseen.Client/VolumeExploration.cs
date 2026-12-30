@@ -256,19 +256,24 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         else if (slot?.ReadOnly == true)
             Notice("Recovered checkpoint opened read-only.\nEsc for the session menu.");
         else if (cave is not null)
-            Notice("WASD to explore | E mine | Q fill\nEsc session menu | F5 save | F10 save and leave");
+            Notice($"{Keys.MoveNames()} to explore | {Keys.Name(GameKey.Dig)} mine | {Keys.Name(GameKey.Fill)} fill\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave");
         else if (slot is not null)
-            Notice("E remove | Q add | 1/2 material\nEsc session menu | F5 save | F6 flight | F10 save and leave");
+            Notice($"{Keys.Name(GameKey.Dig)} remove | {Keys.Name(GameKey.Fill)} add | {Keys.Name(GameKey.FirstMaterial)}/{Keys.Name(GameKey.SecondMaterial)} material\n" +
+                $"Esc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.Flight)} flight | {Keys.Name(GameKey.SaveAndLeave)} save and leave");
         if (freeTestWorld && slot?.ReadOnly != true)
-            Notice($"{PlanetName} | F1 diagnostics | F2 test actions | F3 console\nE remove | Q fill | Esc session menu | F5 save | F6 flight");
+            Notice($"{PlanetName} | {Keys.Name(GameKey.Diagnostics)} diagnostics | {Keys.Name(GameKey.TestActions)} test actions | {Keys.Name(GameKey.Console)} console\n" +
+                $"{Keys.Name(GameKey.Dig)} remove | {Keys.Name(GameKey.Fill)} fill | Esc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.Flight)} flight");
         else if (!scripted && overlay is not null)
-            Notice(CurrentNotice is { } controls ? $"{controls}\nF1 diagnostics · F3 console" : "F1 diagnostics · F3 console");
+        {
+            var tools = $"{Keys.Name(GameKey.Diagnostics)} diagnostics · {Keys.Name(GameKey.Console)} console";
+            Notice(CurrentNotice is { } controls ? $"{controls}\n{tools}" : tools);
+        }
         if (OrbitMaterialFallbackNotice is { } materialNotice)
             Notice(CurrentNotice is { } startupNotice ? $"{materialNotice}\n\n{startupNotice}" : materialNotice);
         if (!scripted && overlay is not null && CurrentNotice is { } initialNotice)
-            Notice($"{initialNotice}\nI inventory{(ConstructionRenderer is null ? "" : " · B build")}");
+            Notice($"{initialNotice}\n{Keys.Name(GameKey.Inventory)} inventory{(ConstructionRenderer is null ? "" : $" · {Keys.Name(GameKey.Build)} build")}");
         if (slot?.ResumesAutosave == true)
-            Notice($"Continued from the autosave. Press F5 to keep it as your save.{(CurrentNotice is { } autosaveNotice ? $"\n\n{autosaveNotice}" : "")}");
+            Notice($"Continued from the autosave. Press {Keys.Name(GameKey.Save)} to keep it as your save.{(CurrentNotice is { } autosaveNotice ? $"\n\n{autosaveNotice}" : "")}");
         var start = state.Position;
         if (placementGate is not null)
             VerifyPropCollisionCuts(start);
@@ -285,7 +290,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var exactStepPrepared = false;
         var previousFrame = Stopwatch.GetTimestamp();
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
-        await using var session = OpenSessionMenu(ExplorationControls(), token);
+        await using var session = OpenSessionMenu(ExplorationControls, token);
         await using var autosave = StartAutosave(scripted);
         (PlanetWalkState Pose, ulong LiveTick)? comparisonView = null;
         using var profile = !scripted && overlay is not null
@@ -318,9 +323,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var windowState = window.Read();
             var focused = windowState.Focused && !input.TransitionLoss;
             // Build mode keeps walking, so it keeps its sound. Only its refund question holds the world.
-            if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || PrototypeMenu.Pressed(input, InputControl.F6)) PauseAudio();
+            if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || Keys.Pressed(input, GameKey.Flight)) PauseAudio();
             else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
-                PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) SuspendAudio();
+                Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave)) SuspendAudio();
             var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits) == true;
             if (consoleInput)
             {
@@ -338,7 +343,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     comparisonView ??= (state, _environmentTick);
             }
             if (freeTestWorld && !session.Menu.IsOpen && !IsSpectating && !PanelOpen && !_constructionOpen &&
-                PrototypeMenu.Pressed(input, InputControl.F2))
+                Keys.Pressed(input, GameKey.TestActions))
             {
                 SuspendAudio();
                 _testMenu = !_testMenu;
@@ -354,7 +359,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             var sessionMenu = session.Menu.IsOpen || (!scripted && focused && !consoleInput && !stopSpectate &&
                 !_testMenu && !PanelOpen && !_constructionOpen && PrototypeMenu.Pressed(input, InputControl.Escape));
-            if (!sessionMenu && PrototypeMenu.Pressed(input, InputControl.F1))
+            if (!sessionMenu && Keys.Pressed(input, GameKey.Diagnostics))
                 _debug = !_debug;
             var rendered = renderer.Read();
             if (!scripted && rendered is { Lifecycle: RendererLifecycle.Stopping or RendererLifecycle.Stopped,
@@ -473,8 +478,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 // A new tick must capture focus, surface and keys after the potentially long load.
                 continue;
             }
-            var saveRequested = PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10);
-            if (!scripted && _caveExitWaypoint >= 0 && !loadHeld && PrototypeMenu.Pressed(input, InputControl.F))
+            var saveRequested = Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave);
+            if (!scripted && _caveExitWaypoint >= 0 && !loadHeld && !_constructionOpen && Keys.Pressed(input, GameKey.Scan))
                 Notice(ScanClimbNotice);
             if (!scripted && (!_constructionOpen || saveRequested) && (_caveExitWaypoint < 0 || loadHeld) &&
                 await HandleWorldCommandsAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
@@ -483,11 +488,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     return;
                 continue;
             }
-            if (!scripted && !_constructionOpen && PrototypeMenu.Pressed(input, InputControl.F6) && (cave is null || Connected))
+            if (!scripted && !_constructionOpen && Keys.Pressed(input, GameKey.Flight) && (cave is null || Connected))
             {
                 if (loadHeld)
                 {
-                    Notice("Movement held by carried load. Open inventory (I) to recover.");
+                    Notice($"Movement held by carried load. Open inventory ({Keys.Name(GameKey.Inventory)}) to recover.");
                     continue;
                 }
                 mouse?.Update(false, ref _yaw, ref _pitch);
@@ -502,12 +507,12 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
 
             if (!loadHeld && cave is not null && _caveExitWaypoint < 0 &&
-                PrototypeMenu.Pressed(input, InputControl.Space) && (AtCaveExitRope(state) || IsUnderground(state)))
+                Keys.Pressed(input, GameKey.Climb) && (AtCaveExitRope(state) || IsUnderground(state)))
                 StartCaveClimb(terrain, state);
             var speed = load?.SpeedScale ?? 1;
             var climb = !loadHeld && _caveExitWaypoint >= 0 ? NextCaveClimb(state) : null;
-            var forward = scripted ? 0 : Axis(input, InputControl.W, InputControl.S);
-            var right = scripted ? 1 : Axis(input, InputControl.D, InputControl.A);
+            var forward = scripted ? 0 : Keys.Axis(input, GameKey.MoveForward, GameKey.MoveBack);
+            var right = scripted ? 1 : Keys.Axis(input, GameKey.MoveRight, GameKey.MoveLeft);
             var angle = scripted ? 0 : _yaw;
             var x = Math.Cos(angle) * forward - Math.Sin(angle) * right;
             var z = Math.Sin(angle) * forward + Math.Cos(angle) * right;
@@ -534,11 +539,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             else
             {
-                var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
-                draft = cave is not null
-                    ? PlanCaveMovement(terrain, state, speed * x / divisor, speed * z / divisor, out status, obstacles)
-                    : ReferenceWalking.TryPlanMovement(terrain, state, speed * x / divisor, speed * z / divisor, out status,
-                        volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, obstacles is null ? null : obstacles.Query);
+                draft = PlanWalkingStep(terrain, state, speed * x / divisor, speed * z / divisor, out status);
             }
 
             ReportWalkingBudget(status, terrain, state, begin, forward, right, angle, speed, x, z, divisor);
@@ -644,12 +645,12 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (overlay is not null)
             {
-                var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? "Movement held by carried load\nI inventory" :
+                var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? $"Movement held by carried load\n{Keys.Name(GameKey.Inventory)} inventory" :
                     ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? null : CaveHint(terrain, state)));
                 overlay.Menu = JoinSidebar(JoinSidebar(sidebar, ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
-                    $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\nF2 test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}") : null;
+                    $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\n{Keys.Name(GameKey.TestActions)} test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}") : null;
                 overlay.Performance = AppendAuroraStatus(renderer, performance);
             }
             if (scripted && steps % 240 == 0)
@@ -1327,9 +1328,6 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         Console.WriteLine(FormattableString.Invariant(
             $"WP11 {label} seed={Descriptor.Seed} tick={_tick} foot={state.Position.X:F5},{state.Position.Y:F5},{state.Position.Z:F5} revision={_published.TerrainRevision} origin={_published.View.Frame.Revision} environment={_environmentTick}"));
 
-    private static int Axis(InputSnapshot input, InputControl positive, InputControl negative) =>
-        (input.HeldControls.Contains(positive) ? 1 : 0) - (input.HeldControls.Contains(negative) ? 1 : 0);
-
     private int Drain(VolumeStreamingCoordinator terrain)
     {
         var trace = _consoleTelemetry is { IsTracing: true } active ? active : null;
@@ -1510,7 +1508,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 : "Choose Ember Caves or Ember Ridges for cave mining and ore.";
             var selection = actions.Length == 0 ? "No setup actions available." : $"> {actions[_testAction]}";
             var active = WeatherStatus(state.Position) is { } weather ? $"Now: {weather}" : CurrentNotice;
-            overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{active}\n{profileHelp}\nUp / Down / Enter | F2 or Esc to resume";
+            overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{active}\n{profileHelp}\nUp / Down / Enter | {Keys.Name(GameKey.TestActions)} or Esc to resume";
         }
     }
 

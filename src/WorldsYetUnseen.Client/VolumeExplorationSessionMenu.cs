@@ -70,7 +70,7 @@ internal sealed partial class VolumeExploration
         return false;
     }
 
-    private ExplorationSessionMenu OpenSessionMenu(string controls, CancellationToken token) =>
+    private ExplorationSessionMenu OpenSessionMenu(Func<string> controls, CancellationToken token) =>
         new(new SessionMenu(new SettingsTarget(() => AudioSettings, ApplySettings,
             AudioSettingsStore is { } store ? store.Publish : null, skyStatus: ReadSkyEffectsStatus), controls), token);
 
@@ -84,11 +84,15 @@ internal sealed partial class VolumeExploration
     // Only keys that act in this world and session.
     private string ExplorationControls()
     {
-        var dig = cave is null ? "E remove terrain · Q add terrain | 1/2 fill material" : "E mine · Q fill | Space climb out of the cave";
-        var flight = cave is null || Connected ? "F6 flight | " : "";
-        var test = freeTestWorld ? "F2 test actions · " : "";
-        return $"WASD move · Mouse look | {dig} | F scan · I inventory · M waypoints{(ConstructionRenderer is null ? "" : " · B build · U use a device")} | {flight}" +
-            $"F5 save · F10 save and leave | {test}F1 diagnostics · F3 console";
+        var dig = cave is null
+            ? $"{Keys.Name(GameKey.Dig)} remove terrain · {Keys.Name(GameKey.Fill)} add terrain | {Keys.Name(GameKey.FirstMaterial)}/{Keys.Name(GameKey.SecondMaterial)} fill material"
+            : $"{Keys.Name(GameKey.Dig)} mine · {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Climb)} climb out of the cave";
+        var flight = cave is null || Connected ? $"{Keys.Name(GameKey.Flight)} flight | " : "";
+        var test = freeTestWorld ? $"{Keys.Name(GameKey.TestActions)} test actions · " : "";
+        var build = ConstructionRenderer is null ? "" : $" · {Keys.Name(GameKey.Build)} build · {Keys.Name(GameKey.UseDevice)} use a device";
+        return $"{Keys.MoveNames()} move · Mouse look | {dig} | {Keys.Name(GameKey.Scan)} scan · {Keys.Name(GameKey.Inventory)} inventory · " +
+            $"{Keys.Name(GameKey.Waypoints)} waypoints{build} | {flight}{Keys.Name(GameKey.Save)} save · {Keys.Name(GameKey.SaveAndLeave)} save and leave | " +
+            $"{test}{Keys.Name(GameKey.Diagnostics)} diagnostics · {Keys.Name(GameKey.Console)} console";
     }
 
     private SessionSaveHold SessionSaveHoldReason()
