@@ -13,7 +13,7 @@ WorldsYetUnseen.Client.exe --volume-aurora --preview-clouds --preview-night --pr
 Clouds, night sky, ground fog and distant hills can also be chosen in the game under **Settings**, **Sky and hills**.
 See [the settings](build-bootstrap.md). The start options below stay available and are never saved.
 
-Cloud illumination uses four bounded light samples. Full light density is the default; `--preview-cloud-shape-only` selects the measured coarse light-density option and requires `--preview-clouds`. View density retains both noise octaves.
+Cloud illumination uses four bounded light samples. Full light density is the default; `--preview-cloud-shape-only` selects the measured coarse light-density option and requires `--preview-clouds`. View density retains both noise octaves. Clouds and air use a quarter of the width and height (`RenderOpticalQuality.ReducedClouds`). Terrain, aurora, fog, stars and the solar disk keep full resolution.
 
 Add `--preview-tree-cutouts` for the existing terrain PBR maps and textured three-whorl tree crowns in the same Far Horizon preview. This reuses the twelve-target immutable appearance, texture residency and atomic publication owner. Existing unattributed rocks keep their ordinary fallback. The tree alpha recipe uses the same0.5 mask cutoff and coverage-adjusted mips; very small mips and equal-alpha groups can prevent exact coverage. This does not add prop shadow casting or qualify the twelve-map route under old six/nine-map R09 receipts. The isolated Audio preview keeps its own visual selection.
 
@@ -57,7 +57,7 @@ and not saved. Without it the recipe above stays in use.
 - It needs the default scene color output. With `WYU_SCENE_COLOR=0` the sky has no clouds.
 - `--preview-cloud-shape-only` has no effect on layers.
 - The march is spread over four frames (`RenderOpticalQuality.TemporalCloudLayers`). Groundwork measured about half the GPU
-  time of the full march. Close clouds are softer during fast flight. Other start options keep the full march.
+  time of the full march. Close clouds are softer during fast flight. The single layer uses its own reduced level.
 - The clouds do not shade the ground, and there is no rain.
 
 The [scene views](scene-views.md) `layers-fair`, `layers-rain` and `layers-storm` show three kinds of weather.
