@@ -11,6 +11,11 @@ public static class ReferenceWalking
     // Contact can leave a remainder of far less than a micrometre per step. The player does not move with it.
     private const double MinimumTravel = 0.0001;
 
+    // A way out of a gap may lead over an edge of this height within this many steps.
+    private const double MaximumClimbOut = 0.25;
+    private const double ObstacleReach = 0.3;
+    private const int MaximumClimbOutSteps = 16;
+
     /// <summary>
     /// Plans one exact step and drops it. The exact step is rare, so its code would otherwise be compiled in the middle of a
     /// walk and hold up that frame. Call it once within an open tick, before the player walks. Returns false while terrain
@@ -33,6 +38,8 @@ public static class ReferenceWalking
     /// On a steep edge without walkable ground below, the same contact also stops the fall, in every direction and on every
     /// later tick. There the exact step also counts without ground, as long as it does not lead upwards.
     /// A wall that leans a little under a falling player stops the fall in the same way, even without input.
+    /// Between steep ground and a wall every way out can lead upwards at first. The exact step may then rise, but only if the
+    /// same input soon leads to walkable ground or lower down. A wall or a long steep slope never does, so it is not climbed.
     /// An explicitly selected preview policy is used alone.
     /// </summary>
     public static VolumeMovementDraft? TryPlanMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
@@ -48,16 +55,56 @@ public static class ReferenceWalking
         if (policy != VolumeWalkingPolicy.None || !stopped && status is not (VolumeQueryStatus.BudgetExceeded or VolumeQueryStatus.Contact))
             return draft;
         var exact = Plan(VolumeWalkingPolicy.ExactSlide, out var exactStatus);
-        if (draft is not null && (exact is null || stopped && !exact.Result.Grounded && (draft.Result.Grounded || Rises(exact))))
+        if (draft is not null && (exact is null || stopped && !exact.Result.Grounded &&
+            (draft.Result.Grounded || Rises(exact) && !(BesideObstacle() && LeadsOut(exact)))))
             return draft;
         status = exactStatus;
         return exact;
 
         bool Rises(VolumeMovementDraft step) => Height(step.Result.State.Position) > Height(state.Position) + MaximumRise;
 
-        VolumeMovementDraft? Plan(VolumeWalkingPolicy selected, out VolumeQueryStatus result) => obstacles is null
-            ? terrain.TryPlanMovement(state, forward, right, selected, out result, queries)
-            : terrain.TryPlanMovementWithStaticObstacles(state, forward, right, obstacles, selected, out result, queries);
+        // Steep ground alone always leaves a way back down, and the look ahead costs many steps.
+        bool BesideObstacle()
+        {
+            if (obstacles is null)
+                return false;
+            var body = new VolumeCapsule(At(PlanetSurfaceWalker.BodyRadius), At(PlanetSurfaceWalker.BodyHeight - PlanetSurfaceWalker.BodyRadius),
+                PlanetSurfaceWalker.BodyRadius + ObstacleReach);
+            return obstacles(body, body).Status != VolumeQueryStatus.Clear;
+
+            PlanetVector At(double height)
+            {
+                var scale = 1 + height / Height(state.Position);
+                return new(state.Position.X * scale, state.Position.Y * scale, state.Position.Z * scale);
+            }
+        }
+
+        // Follows the same input ahead without taking the steps.
+        bool LeadsOut(VolumeMovementDraft first)
+        {
+            var start = Height(state.Position);
+            var from = state;
+            var step = first;
+            for (var count = 1; ; count++)
+            {
+                var next = step.Result.State;
+                var rise = Height(next.Position) - start;
+                if (rise > MaximumClimbOut || Distance(next.Position, from.Position) < MinimumTravel)
+                    return false;
+                if (step.Result.Grounded || rise < -MaximumRise)
+                    return true;
+                if (count >= MaximumClimbOutSteps || PlanFrom(next, VolumeWalkingPolicy.ExactSlide, out var ahead) is not { } following ||
+                    ahead != VolumeQueryStatus.Clear)
+                    return false;
+                (from, step) = (next, following);
+            }
+        }
+
+        VolumeMovementDraft? Plan(VolumeWalkingPolicy selected, out VolumeQueryStatus result) => PlanFrom(state, selected, out result);
+
+        VolumeMovementDraft? PlanFrom(PlanetWalkState from, VolumeWalkingPolicy selected, out VolumeQueryStatus result) => obstacles is null
+            ? terrain.TryPlanMovement(from, forward, right, selected, out result, queries)
+            : terrain.TryPlanMovementWithStaticObstacles(from, forward, right, obstacles, selected, out result, queries);
     }
 
     private static double Height(PlanetVector position) => Distance(position, default);
