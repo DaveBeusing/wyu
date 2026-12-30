@@ -60,7 +60,7 @@ Install an available, verified WYU Alpha offline setup and launch **Worlds Yet U
 | **New World** | Open the standard seeded planet world selector. |
 | **Free Test World** | Explore a seeded test world or isolated rescue mission; test saves remain separate from normal saves. |
 
-Supported test profiles include Ember Ridges, Ember Caves and Far Horizon. Far Horizon includes biome-dependent vegetation, sky, fog and time controls; Ember profiles offer ore through the setup menu. See [planet exploration](docs/wp11-exploration.md) and [reference planet](docs/wp11-reference-planet.md).
+Supported test profiles include Ember Seams, Ember Ridges, Ember Caves and Far Horizon. Far Horizon includes biome-dependent vegetation, sky, fog and time controls; Ember profiles offer ore through the setup menu. See [planet exploration](docs/wp11-exploration.md) and [reference planet](docs/wp11-reference-planet.md).
 
 ### Local settings recovery
 
@@ -123,7 +123,7 @@ For positioned propulsion sound, launch the isolated modular craft pilot:
 dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --modular-test-craft --preview-spatial-audio
 ```
 
-Footsteps follow committed grounded travel on published Basalt and Ochre Stone, and on every rock of the cave worlds: both basalts share one step, slate and the ore inside it another; unavailable, stale or refused material queries and constructed support produce no terrain footstep. Digging, filling, placing and dismantling each sound once after the change is confirmed and visible; refused actions stay silent. Exploration includes exterior ambience and a continuous transition to cave ambience in Ember Caves and Ember Ridges, measured from the uncarved ground above the player without terrain requests. Craft propulsion follows accepted actuator activity at the committed craft position. Sounds use original preloaded procedural PCM; the preview uses 32 voices, 48 kHz and blocks of at most 256 frames.
+Footsteps follow committed grounded travel on published Basalt and Ochre Stone, and on every rock of the cave worlds: both basalts share one step, slate and the ore and coal inside it another; unavailable, stale or refused material queries and constructed support produce no terrain footstep. Digging, filling, placing and dismantling each sound once after the change is confirmed and visible; refused actions stay silent. Exploration includes exterior ambience and a continuous transition to cave ambience in Ember Caves and Ember Ridges, measured from the uncarved ground above the player without terrain requests. Craft propulsion follows accepted actuator activity at the committed craft position. Sounds use original preloaded procedural PCM; the preview uses 32 voices, 48 kHz and blocks of at most 256 frames.
 
 Use the existing **Settings** menu for master/effects/environment levels and mute. In the isolated exploration preview, **F3** opens the console: `audio status`, `audio master 70`, `audio effects 80`, `audio environment 50`, and `audio mute on` / `audio mute off`. Levels are percentages from 0 to 100. Changes persist through the existing settings store; a session without that store reports settings unavailable. The modular craft pilot does not have the exploration F3 console; its levels come from its existing settings store. Device failure keeps gameplay running and is visible in exploration `audio status`.
 
@@ -137,7 +137,7 @@ These are the standard keys. **Settings > Keys** changes every key of the game o
 | --- | --- |
 | W / A / S / D, mouse | Move and look |
 | E | Interact |
-| F | Scan the ground around you for ore |
+| F | Scan the ground around you for ore and coal |
 | M | Set and manage your own waypoints |
 | Esc | Pause menu with save, settings and controls; flight has its own menu or exit |
 | Arrow keys / Enter | Navigate the rescue mission sidebar |

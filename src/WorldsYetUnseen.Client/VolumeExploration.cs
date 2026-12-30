@@ -67,11 +67,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     /// <summary>A cave world without a save slot, for checks that run without Windows storage.</summary>
     private CavePlanet? UnsavedCave { get; init; }
     private CavePlanet? cave => slot?.Cave ?? UnsavedCave;
-    private bool Connected => cave?.Descriptor.GeneratorVersion == PlanetGeologyField.ConnectedGeneratorVersion;
+    private bool Connected => cave?.Connected == true;
     private ReferencePlanet planet => reference ?? throw new InvalidOperationException("This world uses cave geology.");
     private PlanetDescriptor Descriptor => cave?.Descriptor ?? planet.Descriptor;
     private IPlanetBrickSource Field => (IPlanetBrickSource?)cave?.Field ?? planet.Field;
-    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave is null ? ReferencePlanet.DisplayName : Connected ? CavePlanet.ConnectedName : CavePlanet.Name;
+    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave?.DisplayName ?? ReferencePlanet.DisplayName;
 
     internal VolumeStreamingCoordinator CreateTerrain(bool restore = true)
     {
@@ -1505,7 +1505,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             var profileHelp = cave is not null
                 ? "Choose Far Horizon for time, weather, vegetation and lighting."
-                : "Choose Ember Caves or Ember Ridges for cave mining and ore.";
+                : "Choose an Ember world for cave mining and ore.";
             var selection = actions.Length == 0 ? "No setup actions available." : $"> {actions[_testAction]}";
             var active = WeatherStatus(state.Position) is { } weather ? $"Now: {weather}" : CurrentNotice;
             overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{active}\n{profileHelp}\nUp / Down / Enter | {Keys.Name(GameKey.TestActions)} or Esc to resume";

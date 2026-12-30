@@ -12,9 +12,9 @@ internal static class InventoryOrePreview
     private const long PreviouslyDepletedOrPlaced = (1L << 16) | (1L << 17);
 
     internal static bool TryCount(VolumeStreamingLease lease, PlanetGeologyField baseline, LatticeCoordinate center,
-        out int deposits)
+        out MinedDeposits deposits)
     {
-        deposits = 0;
+        deposits = default;
         var size = lease.EditOverlayBytes;
         if (size < 8 || lease.EditLineage != baseline.Descriptor)
             return false;
@@ -27,17 +27,22 @@ internal static class InventoryOrePreview
             var density = bytes[8..split];
             var material = bytes[split..];
 
+            var (ore, coal) = (0, 0);
             for (var x = -2; x <= 1; x++)
             for (var y = -2; y <= 1; y++)
             for (var z = -2; z <= 1; z++)
             {
                 var cell = new LatticeCoordinate(center.X + x, center.Y + y, center.Z + z);
-                if (baseline.SampleMaterial(cell) != CavePlanet.Ore ||
+                var rock = baseline.SampleMaterial(cell);
+                if (rock is not (CavePlanet.Ore or CavePlanet.Coal) ||
                     TryRead(material, cell, out var previous) && (previous & PreviouslyDepletedOrPlaced) != 0)
                     continue;
-                if (DepletesOre(density, baseline, center, cell))
-                    deposits++;
+                if (!DepletesOre(density, baseline, center, cell))
+                    continue;
+                if (rock == CavePlanet.Ore) ore++;
+                else coal++;
             }
+            deposits = new(ore, coal);
             return true;
         }
         finally
@@ -47,10 +52,10 @@ internal static class InventoryOrePreview
     }
 
     /// <summary>
-    /// Scans the published terrain around the feet. Mined ore and filled terrain do not count as ore. Returns false
+    /// Scans the published terrain around the feet for one deposit. Mined cells and filled terrain do not count. Returns false
     /// when a part of the range is not loaded, so that missing terrain never reads as "no ore".
     /// </summary>
-    internal static bool TryScan(VolumeStreamingLease lease, PlanetGeologyField baseline, PlanetVector foot, out OreScan scan)
+    internal static bool TryScan(VolumeStreamingLease lease, PlanetGeologyField baseline, PlanetVector foot, ushort deposit, out OreScan scan)
     {
         scan = default;
         var size = lease.EditOverlayBytes;
@@ -62,7 +67,7 @@ internal static class InventoryOrePreview
             if (!TryReadOverlay(lease, buffer.AsSpan(0, size), out var split))
                 return false;
             var material = buffer.AsMemory(split, size - split);
-            scan = OreScanner.Scan(baseline.Descriptor, foot, cell => baseline.SampleMaterial(cell) == CavePlanet.Ore &&
+            scan = OreScanner.Scan(baseline.Descriptor, foot, cell => baseline.SampleMaterial(cell) == deposit &&
                 !(TryRead(material.Span, cell, out var previous) && (previous & PreviouslyDepletedOrPlaced) != 0) &&
                 HasRock(lease, baseline.Descriptor, cell));
             return true;

@@ -8,20 +8,22 @@ using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
 namespace WorldsYetUnseen.Client;
 
 internal sealed record EditedCheckpointWitness(VolumeCheckpoint Checkpoint, LatticeCoordinate Center,
-    long[] Density, VolumeRayHit[] Hits, int Ore);
+    long[] Density, VolumeRayHit[] Hits, MinedDeposits Deposits);
 
 internal static partial class GameHost
 {
     internal static void VerifyEditedCheckpoints(string fixtureRoot)
     {
-        foreach (var profile in new[] { VolumeWorldSlot.WorldProfile.Reference, VolumeWorldSlot.WorldProfile.Connected })
+        foreach (var profile in new[] { VolumeWorldSlot.WorldProfile.Reference, VolumeWorldSlot.WorldProfile.Connected, VolumeWorldSlot.WorldProfile.Seamed })
         {
             var root = Path.Combine(fixtureRoot, "edited-continue", profile.ToString(), "v2");
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
             EditedCheckpointWitness saved;
             Guid id;
             ReferenceBiomeBlend[]? biomes;
-            using (var slot = VolumeWorldSlot.Create(root, 42, profile))
+            // Seed 42 has no coal in the collision window of the start.
+            var seed = profile == VolumeWorldSlot.WorldProfile.Seamed ? 20261111UL : 42;
+            using (var slot = VolumeWorldSlot.Create(root, seed, profile))
             {
                 id = VolumeWorldSlot.List(root).Single();
                 biomes = Biomes(slot.Planet);
@@ -129,21 +131,22 @@ internal sealed partial class VolumeExploration
         var before = Observe();
         if (previous is not null)
         {
-            Check(before.Density.SequenceEqual(previous.Density) && before.Hits.SequenceEqual(previous.Hits) && before.Ore == previous.Ore,
+            Check(before.Density.SequenceEqual(previous.Density) && before.Hits.SequenceEqual(previous.Hits) && before.Deposits == previous.Deposits,
                 "Continue changed published density, material-bearing rays or live ore inventory.");
-            if (slot.Cave is not null) Check(CountOre() == 0, "Continue resurrected a mined ore deposit.");
-            if (!editAgain) return new(slot.Checkpoint!, center, before.Density, before.Hits, before.Ore);
+            if (slot.Cave is not null) Check(CountDeposits().IsEmpty, "Continue resurrected a mined ore deposit.");
+            if (!editAgain) return new(slot.Checkpoint!, center, before.Density, before.Hits, before.Deposits);
         }
 
         var oldOverlay = Overlay();
         var oldRevision = exploration._published.TerrainRevision;
-        var oreBefore = exploration.CaveOre;
+        var carriedBefore = Carried();
         if (slot.Cave is not null && previous is null)
         {
-            var deposits = CountOre();
-            Check(deposits > 0, "V3 fixture has no natural ore to deplete.");
+            var deposits = CountDeposits();
+            Check(slot.Cave.HasCoal ? deposits.Coal > 0 : deposits is { Ore: > 0, Coal: 0 }, "The fixture has no natural deposit to deplete.");
             await Edit(VolumeBrushOperation.Remove, 0).ConfigureAwait(false);
-            Check(exploration.CaveOre == oreBefore + deposits && CountOre() == 0, "V3 mining did not award/deplete ore atomically.");
+            Check(Carried() == new MinedDeposits(carriedBefore.Ore + deposits.Ore, carriedBefore.Coal + deposits.Coal) && CountDeposits().IsEmpty,
+                "Mining did not award/deplete the deposits atomically.");
         }
         else if (slot.Cave is null && previous is not null)
         {
@@ -156,9 +159,9 @@ internal sealed partial class VolumeExploration
                 "The edited local material was not present in published collision.");
             if (slot.Cave is not null)
             {
-                Check(CountOre() == 0, "Filling a continued deposit reset depletion.");
+                Check(CountDeposits().IsEmpty, "Filling a continued deposit reset depletion.");
                 await Edit(VolumeBrushOperation.Remove, 0).ConfigureAwait(false);
-                Check(exploration.CaveOre == oreBefore && CountOre() == 0, "Remining after Continue awarded duplicate ore.");
+                Check(Carried() == carriedBefore && CountDeposits().IsEmpty, "Remining after Continue awarded duplicate ore.");
             }
         }
         Check(exploration._published.TerrainRevision > oldRevision && !Overlay().SequenceEqual(oldOverlay),
@@ -171,7 +174,7 @@ internal sealed partial class VolumeExploration
             throw new InvalidOperationException($"Edited Save did not commit ({result.Status}).");
         Check(saved.Generation == (previous?.Checkpoint.Generation ?? 0) + 1 && saved.TerrainRevision == exploration._published.TerrainRevision &&
             saved.Overlay.SequenceEqual(Overlay()) && saved.Planet == exploration.Descriptor, "Save missed the edited authoritative state.");
-        return new(saved, center, after.Density, after.Hits, after.Ore);
+        return new(saved, center, after.Density, after.Hits, after.Deposits);
 
         LatticeCoordinate FindCenter()
         {
@@ -184,7 +187,7 @@ internal sealed partial class VolumeExploration
                 for (var z = -10; z <= 10; z++)
                 {
                     var target = new LatticeCoordinate(origin.X + x, origin.Y + y, origin.Z + z);
-                    if (cave.Field.SampleMaterial(target) == CavePlanet.Ore &&
+                    if (cave.Field.SampleMaterial(target) == (cave.HasCoal ? CavePlanet.Coal : CavePlanet.Ore) &&
                         lease.TryReadDensity(new(cave.Descriptor.WorldId, cave.Descriptor.PlanetId, target), out var density) && density < 0 &&
                         (cave.Field.SampleDensity(target with { X = target.X + 1 }) > 0 ||
                          cave.Field.SampleDensity(target with { X = target.X - 1 }) > 0 ||
@@ -192,10 +195,10 @@ internal sealed partial class VolumeExploration
                          cave.Field.SampleDensity(target with { Y = target.Y - 1 }) > 0 ||
                          cave.Field.SampleDensity(target with { Z = target.Z + 1 }) > 0 ||
                          cave.Field.SampleDensity(target with { Z = target.Z - 1 }) > 0) &&
-                        InventoryOrePreview.TryCount(lease, cave.Field, target, out var count) && count > 0)
+                        InventoryOrePreview.TryCount(lease, cave.Field, target, out var count) && (cave.HasCoal ? count.Coal : count.Ore) > 0)
                         return target;
                 }
-                throw new InvalidOperationException("No bounded natural V3 ore witness in the published entrance window.");
+                throw new InvalidOperationException("No bounded natural deposit witness in the published entrance window.");
             }
             var hits = new VolumeRayHit[8];
             var start = position with { X = position.X + 6, Y = position.Y + 8, Z = position.Z + 6 };
@@ -206,7 +209,9 @@ internal sealed partial class VolumeExploration
                 hit.Position.Y + .75 * hit.Normal.Y, hit.Position.Z + .75 * hit.Normal.Z)).Vertex;
         }
 
-        int CountOre()
+        MinedDeposits Carried() => new(exploration.CaveOre, exploration.CarriedCoal);
+
+        MinedDeposits CountDeposits()
         {
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Ore preview read refused.");
             Check(InventoryOrePreview.TryCount(lease, slot.Cave!.Field, center, out var count), "Ore preview failed.");
@@ -221,7 +226,7 @@ internal sealed partial class VolumeExploration
             return bytes;
         }
 
-        (long[] Density, VolumeRayHit[] Hits, int Ore) Observe()
+        (long[] Density, VolumeRayHit[] Hits, MinedDeposits Deposits) Observe()
         {
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Edited witness read refused.");
             var density = new long[125];
@@ -242,7 +247,7 @@ internal sealed partial class VolumeExploration
                 Check(ray.Status is VolumeQueryStatus.Contact or VolumeQueryStatus.Clear, "Edited material ray was not answered.");
                 observed.AddRange(hits[..ray.Count]);
             }
-            return (density, observed.ToArray(), exploration.CaveOre);
+            return (density, observed.ToArray(), Carried());
         }
 
         async Task Edit(VolumeBrushOperation operation, ushort material)

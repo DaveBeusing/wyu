@@ -24,12 +24,21 @@ internal sealed partial class VolumeExploration
                 ReferenceTerrainMaterial.OchreStone => "ochre stone",
                 _ => "unknown rock",
             };
-            return $"Scanner: {rock}\nThis world has no ore. Ember Caves and Ember Ridges have some.";
+            return $"Scanner: {rock}\nThis world has no ore. The Ember worlds have some.";
         }
 
         using var lease = terrain.TryRead();
-        return lease is not null && lease.Info == _published && InventoryOrePreview.TryScan(lease, cave.Field, state.Position, out var scan)
-            ? DescribeScan(scan, state.Position, () => ReadLookDirection(state)) : ScanHeldNotice;
+        if (lease is null || lease.Info != _published ||
+            !InventoryOrePreview.TryScan(lease, cave.Field, state.Position, CavePlanet.Ore, out var ore))
+            return ScanHeldNotice;
+        OreScan? coal = null;
+        if (cave.HasCoal)
+        {
+            if (!InventoryOrePreview.TryScan(lease, cave.Field, state.Position, CavePlanet.Coal, out var seam))
+                return ScanHeldNotice;
+            coal = seam;
+        }
+        return DescribeScan(ore, coal, state.Position, () => ReadLookDirection(state));
     }
 
     private static string RefusedScanNotice(VolumeQueryStatus status, string scanKey) => status switch
@@ -40,16 +49,25 @@ internal sealed partial class VolumeExploration
         _ => $"Scan was refused. Move or aim elsewhere, then press {scanKey} again.",
     };
 
-    private static string DescribeScan(OreScan scan, PlanetVector foot, Func<PlanetVector> look)
+    /// <param name="coal">The coal in range, or null in a world without coal.</param>
+    private static string DescribeScan(OreScan ore, OreScan? coal, PlanetVector foot, Func<PlanetVector> look)
     {
-        if (scan.Nearest is not { } ore || PlanetBearing.Measure(foot, ore, look) is not { } bearing)
-            return FormattableString.Invariant($"Scanner: no ore within {OreScanner.ReachMeters:0} m");
+        var found = string.Join('\n', new[] { DescribeDeposit("Ember ore", "ore", ore, foot, look),
+            DescribeDeposit("Coal", "coal", coal ?? default, foot, look) }.OfType<string>());
+        return found.Length > 0 ? $"Scanner: {found}" : FormattableString.Invariant(
+            $"Scanner: no ore{(coal is null ? "" : " or coal")} within {OreScanner.ReachMeters:0} m");
+    }
+
+    private static string? DescribeDeposit(string name, string cells, OreScan scan, PlanetVector foot, Func<PlanetVector> look)
+    {
+        if (scan.Nearest is not { } nearest || PlanetBearing.Measure(foot, nearest, look) is not { } bearing)
+            return null;
         var direction = bearing.Direction?.TrimEnd('.') ?? "At your feet";
         // A straight direction already says above or below.
         if (direction.StartsWith("Bearing", StringComparison.Ordinal))
             direction += Math.Abs(bearing.Altitude) < .5 ? " · level with you" : FormattableString.Invariant(
                 $" · {Math.Abs(bearing.Altitude):0.0} m {(bearing.Altitude > 0 ? "above" : "below")}");
         return FormattableString.Invariant(
-            $"Scanner: Ember ore {bearing.Distance:0.0} m\n{direction}\n{scan.Cells} ore {(scan.Cells == 1 ? "cell" : "cells")} within {OreScanner.ReachMeters:0} m");
+            $"{name} {bearing.Distance:0.0} m\n{direction}\n{scan.Cells} {cells} {(scan.Cells == 1 ? "cell" : "cells")} within {OreScanner.ReachMeters:0} m");
     }
 }

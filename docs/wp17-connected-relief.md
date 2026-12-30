@@ -1,5 +1,7 @@
 # WP17 V3 workstation route
 
+> New World now opens **Ember Seams** (generator V4, profile 4 in the `WYUVOL05` manifest). It has the ground of Ember Ridges, so everything below also describes its relief. Coal replaces about a twentieth of its slate. Saved worlds keep their own generator.
+
 Select New V3 World in Planet worlds to open Ember Ridges, seed 42. Its WYUVOL03 manifest dispatches to the connected geology recipe. The existing V1 and Ember Caves V2 selections retain their own manifests and recipes. F6 checks the current published terrain for an exterior launch surface. The first contact from exterior air must be at the feet, face outward, and have clearance for the player capsule. Underground or unresolved coverage blocks takeoff. The slope under the player does not, because the craft starts from its own level pad within five metres, which is checked separately. A blocked takeoff names the reason and the next step. V3 saves the cave inventory, depletion, terrain edits and player pose. It does not store the separate V1 craft-touchdown receipt.
 
 WYU pins all ten packages to 0.1.0-dev.44118138137.1 from Groundwork master 0d77be0c5da2b9f3ff075a916ead7fa73ac3593f. [Immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.44118138137.1-immutable-complete)

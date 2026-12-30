@@ -183,6 +183,13 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         if (BiomeQueryCounters.Current is { } counters)
             _colorEvaluator = counters.Count(_colorEvaluator);
     }
+
+    internal void SetCaveColors()
+    {
+        _colorEvaluator = CavePlanet.Color;
+        if (WarpReadback is { } readback)
+            readback.ColorEvaluator = _colorEvaluator;
+    }
     internal D3D12Renderer Active => Current ?? throw new InvalidOperationException("No active planet renderer.");
 
     internal Task NearAsync(VolumeStreamingCoordinator terrain, CancellationToken token, Action? onStarted = null) =>
