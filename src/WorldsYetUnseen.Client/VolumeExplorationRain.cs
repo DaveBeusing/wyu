@@ -8,13 +8,12 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Reads resident collision and the committed blocks. It never requests terrain.</summary>
 internal readonly struct RainProbe(VolumeStreamingLease terrain, ConstructionCollision? buildings) : IRainProbe
 {
-    private static readonly VolumeQueryLimits Limits = new(65_536, 64);
-
     public RainColumn Probe(PlanetVector top, PlanetVector bottom, out double distance)
     {
         distance = 0;
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[16];
-        var ray = terrain.Raycast(top, bottom, hits, Limits);
+        // The limit counts every triangle of the window, also those that the hierarchy skips. A fine window has up to 75,000.
+        var ray = terrain.Raycast(top, bottom, hits, VolumeQueryLimits.Default);
         var range = Length(Subtract(bottom, top));
         var down = Scale(Subtract(bottom, top), 1 / range);
         var covered = ray.Status == VolumeQueryStatus.Contact && ray.Count > 0;

@@ -14,6 +14,7 @@ internal static partial class GameHost
     {
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         Console.WriteLine("PASS: " + RunEditProofWorld(world => VolumeExploration.VerifyRainAudioAsync(world, cancel.Token)));
+        Console.WriteLine("PASS: " + RunEditProofWorld(world => VolumeExploration.VerifyRainOnDenseGroundAsync(world, cancel.Token)));
     }
 }
 
@@ -26,6 +27,50 @@ internal sealed partial class VolumeExploration
             volumeAurora: new(FreeTestWorld: true, PreviewClouds: true, PreviewCloudLayers: true, PreviewRain: true));
         using var terrain = exploration.CreateTerrain(restore: false);
         return await exploration.HearRainAsync(terrain, planet, token).ConfigureAwait(false);
+    }
+
+    /// <summary>Away from the poles and the equator the ground lies across the grid, and a fine window has far more triangles.</summary>
+    internal static async Task<string> VerifyRainOnDenseGroundAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        const int earlierLimit = 65_536;
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 351);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, freeTestWorld: true,
+            volumeAurora: new(FreeTestWorld: true, PreviewClouds: true, PreviewCloudLayers: true, PreviewRain: true));
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var up = Unit(new PlanetVector(1, 1, 1));
+        var foot = Scale(up, exploration.FindGroundRadius(up));
+        _ = await exploration.PublishScanTerrainAsync(terrain, foot, token).ConfigureAwait(false);
+        int triangles;
+        using (var lease = terrain.TryRead()!)
+        {
+            var hits = new VolumeRayHit[16];
+            triangles = lease.Raycast(Add(foot, Scale(up, RainShelter.ProbeAbove)), Add(foot, Scale(up, -RainShelter.ProbeBelow)),
+                hits, VolumeQueryLimits.Default).TriangleTests;
+        }
+        Check(triangles > earlierLimit, $"The dense place has only {triangles} triangles.");
+        var times = new List<double>();
+        float exposure = 0;
+        for (var tick = 0; tick < 8 * RainShelter.Columns / RainColumnsPerTick; tick++)
+        {
+            // Every pass over the map measures all columns again.
+            if (tick % (RainShelter.Columns / RainColumnsPerTick) == 0) exploration._rainRevision = ulong.MaxValue;
+            var start = Stopwatch.GetTimestamp();
+            exposure = exploration.ReadRainExposure(terrain, foot);
+            times.Add(Stopwatch.GetElapsedTime(start).TotalMicroseconds);
+        }
+        times.Sort();
+        Check(exploration._rainShelter!.TopAbove(foot) is { } top && Math.Abs(top) < 3, "The dense ground is unknown to the map.");
+        Check(exposure > .4f, $"Rain on dense ground is silent ({exposure}).");
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        return FormattableString.Invariant($"rain among {triangles} triangles: exposure {exposure:F2}. The map takes {times[times.Count / 2]:F0} us (p95 {times[times.Count * 95 / 100]:F0} us) per tick.");
+    }
+
+    private double FindGroundRadius(PlanetVector up)
+    {
+        for (var radius = ReferencePlanet.RadiusMeters + 256; radius > ReferencePlanet.RadiusMeters - 256; radius--)
+            if (Field.SampleDensity(Descriptor.SampleAt(Scale(up, radius)).Vertex) < 0)
+                return radius + 1;
+        throw new InvalidOperationException("The direction has no ground.");
     }
 
     private async Task<string> HearRainAsync(VolumeStreamingCoordinator terrain, ReferencePlanet world, CancellationToken token)
