@@ -1,0 +1,401 @@
+using System.Diagnostics;
+using System.Numerics;
+using Groundwork.Core;
+using Groundwork.Persistence;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static System.Buffers.Binary.BinaryPrimitives;
+using static WorldsYetUnseen.Client.FlightVector;
+using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
+
+namespace WorldsYetUnseen.Client;
+
+/// <summary>Save section of the player's health and last bundle, without a world.</summary>
+internal static class PlayerLifeProof
+{
+    internal static void VerifySaves()
+    {
+        var planet = new ReferencePlanet(new Guid("00112233-4455-6677-8899-aabbccddeeff"), 42).Descriptor;
+        var player = new PlanetWalkState(new(0, planet.RadiusMeters, 0), new(1, 0, 0), default);
+        var craft = ModularCraftFixture.Create(new(0, planet.RadiusMeters + 3, 0), PlanetFlightOrientation.Identity);
+        var bodies = Enumerable.Range(0, LooseBodyCheckpoint.MaximumBodies).Select(slot => new LooseBodySnapshot(new(slot, 1),
+            new(new(slot, planet.RadiusMeters + 2, 0), Quaternion.Identity, default, default), new(.18, .8, .1), 5, false, VolumeQueryStatus.Contact)).ToArray();
+        var section = new byte[LooseBodyCheckpoint.Limit];
+        Check(LooseBodyCheckpoint.Write(bodies, section) == section.Length, "The loose body fixture is invalid.");
+        Check(WaypointState.Empty.TryAdd(new(0, planet.RadiusMeters, 0), "Camp", out var waypoints) == WaypointChangeStatus.Applied, "The waypoint fixture is invalid.");
+        var building = new ConstructionState(1, 3, [new(1, 8_000_000, 0, 0, 1)], [new(2, 1, 0, 0, 0, ConstructionBlockType.Battery, 0)]);
+        var power = new PowerState(4, [new(2, PowerDeviceKind.Battery, 17)], []);
+        var dropped = InventoryOperations.Relieve(InventoryState.Starter, new(0, planet.RadiusMeters, 1)).State;
+        var bundle = dropped.Containers[0].Id;
+        (PlayerLife Life, InventoryState Items)[] lives =
+        [
+            (new(new(5_432, -5_100, 7, 59), 0), InventoryState.Starter), (new(new(SurvivalState.FullHealth, 1, 0, 0), 0), InventoryState.Starter),
+            (new(default(SurvivalState) with { RestSeconds = 10 }, bundle), dropped), (new(SurvivalState.Healthy, bundle), dropped),
+        ];
+
+        foreach (var savedLanding in new ProceduralLanding?[] { null, new(player.Position, 5, 100) })
+        foreach (var savedCraft in new ModularCraftState?[] { null, craft })
+        foreach (var loose in new[] { [], section })
+        foreach (var savedWaypoints in new[] { WaypointState.Empty, waypoints })
+        foreach (var supplied in new[] { false, true })
+        foreach (var (life, items) in lives)
+        {
+            var plain = new byte[VolumeCheckpoint.MaximumGameBytes];
+            plain = plain[..InventoryCheckpoint.Write(items, Building(), savedLanding, player, 5, 123, savedCraft, loose, savedWaypoints, Power(), plain)];
+            // A healthy player leaves no trace, also with steps of the running second or a bundle that was emptied.
+            foreach (var trace in new[] { PlayerLife.New, new(SurvivalState.Healthy with { Steps = 31 }, 0), new(SurvivalState.Healthy, 77) })
+                Check(Encode(trace).AsSpan().SequenceEqual(plain), "A healthy player is saved in another format.");
+            Check(Decode(plain, out var none, out _) == SaveGameValidation.Valid && none == PlayerLife.New, "An older save does not start healthy.");
+
+            var bytes = Encode(life);
+            Check(bytes.Length == plain.Length + 28 && bytes.AsSpan().StartsWith("WYUGAME6"u8) && InventoryCheckpoint.IsCurrent(bytes) &&
+                bytes.AsSpan().EndsWith(plain.AsSpan(OtherStart(plain))), "The section does not hold the same world without it unchanged.");
+            var status = InventoryCheckpoint.Read(Save(bytes), out var readItems, out var blocks, out var readLanding, out var tick,
+                out var readCraft, out var readBodies, out var readWaypoints, out var readPower, out var read);
+            Check(status == SaveGameValidation.Valid && read == life, "Health or the bundle did not survive a save.");
+            var again = new byte[bytes.Length];
+            Check(readLanding == savedLanding && tick == 123 && readCraft == savedCraft && (readBodies?.Length ?? 0) == (loose.Length == 0 ? 0 : bodies.Length) &&
+                InventoryCheckpoint.Write(readItems!, blocks!, readLanding, player, 5, tick, readCraft, loose, readWaypoints, readPower, read, again) ==
+                bytes.Length && again.AsSpan().SequenceEqual(bytes), "Health changed another part of the save.");
+
+            ConstructionState Building() => supplied ? building : ConstructionState.Empty;
+            PowerState Power() => supplied ? power : PowerState.Empty;
+            byte[] Encode(PlayerLife written)
+            {
+                var result = new byte[VolumeCheckpoint.MaximumGameBytes];
+                var length = InventoryCheckpoint.Write(items, Building(), savedLanding, player, 5, 123, savedCraft, loose, savedWaypoints, Power(), written, result);
+                Check(length > 0, "The save exceeds its budget.");
+                return result[..length];
+            }
+        }
+
+        var hurt = lives[2];
+        var save = new byte[VolumeCheckpoint.MaximumGameBytes];
+        save = save[..InventoryCheckpoint.Write(hurt.Items, building, null, player, 5, 123, craft, [], waypoints, power, hurt.Life, save)];
+        var other = OtherStart(save);
+        var state = other + 12;
+        Damage(bytes => bytes[7] = (byte)'5', SaveGameValidation.Unsupported, "health in the format without it");
+        Damage(bytes => bytes[7] = (byte)'7', SaveGameValidation.Unsupported, "an unknown format");
+        Damage(bytes => bytes[other + 7] = (byte)'9', SaveGameValidation.Unsupported, "another section");
+        Damage(bytes => bytes[state + LifeCheckpoint.Bytes + 7] = (byte)'8', SaveGameValidation.Unsupported, "two sections of health");
+        Damage(bytes => bytes[other + 10] = 1, SaveGameValidation.Malformed, "a used reserved field");
+        Damage(bytes => WriteUInt16LittleEndian(bytes.AsSpan(other + 8), ushort.MaxValue), SaveGameValidation.Malformed, "a section longer than the save");
+        Damage(bytes => WriteUInt16LittleEndian(bytes.AsSpan(other + 8), 0), null, "an empty section");
+        Damage(bytes => bytes[state] = 2, SaveGameValidation.Unsupported, "a future version");
+        Damage(bytes => WriteUInt16LittleEndian(bytes.AsSpan(state + 2), SurvivalState.FullHealth + 1), SaveGameValidation.Malformed, "too much health");
+        Damage(bytes => WriteInt16LittleEndian(bytes.AsSpan(state + 4), -SurvivalState.WarmthLimit - 1), SaveGameValidation.Malformed, "too little warmth");
+        Damage(bytes => bytes[state + 6] = SurvivalState.RecoveryDelaySeconds + 1, SaveGameValidation.Malformed, "too long a rest");
+        Damage(bytes => bytes[state + 7] = SurvivalState.StepsPerSecond, SaveGameValidation.Malformed, "too many steps");
+        Damage(bytes => WriteUInt64LittleEndian(bytes.AsSpan(state + 8), bundle + 1), SaveGameValidation.Malformed, "a bundle that does not exist");
+        Damage(bytes =>
+        {
+            WriteUInt16LittleEndian(bytes.AsSpan(state + 2), SurvivalState.FullHealth);
+            bytes.AsSpan(state + 4, 12).Clear();
+        }, SaveGameValidation.Malformed, "nothing to say");
+        for (var length = 0; length < save.Length; length++)
+            Check(Decode(save[..length], out _, out _) != SaveGameValidation.Valid, $"A save of {length} bytes loaded.");
+        Check(LifeCheckpoint.Write(new(new(10_001, 0, 0, 0), 0), dropped, new byte[LifeCheckpoint.Bytes]) == -1, "Invalid health was saved.");
+        Console.WriteLine("PASS: health and the last bundle add 28 bytes to every save format; a healthy player adds none; damaged sections are rejected.");
+
+        void Damage(Action<byte[]> change, SaveGameValidation? expected, string what)
+        {
+            var bytes = save.ToArray();
+            change(bytes);
+            var status = Decode(bytes, out var damaged, out var items);
+            Check(status != SaveGameValidation.Valid && (expected is null || status == expected) && damaged == PlayerLife.New && items is null,
+                $"A save with {what} loaded ({status}).");
+        }
+
+        VolumeCheckpoint Save(byte[] game) => new(new(Guid.NewGuid(), 0, Guid.NewGuid()), Guid.NewGuid(), planet, 7, 5, new byte[8], game, player: player);
+
+        SaveGameValidation Decode(byte[] game, out PlayerLife life, out InventoryState? items) =>
+            InventoryCheckpoint.Read(Save(game), out items, out _, out _, out _, out _, out _, out _, out _, out life);
+    }
+
+    private static int OtherStart(ReadOnlySpan<byte> save) =>
+        InventoryCheckpoint.HeaderBytes + ReadUInt16LittleEndian(save[8..]) + ReadUInt16LittleEndian(save[10..]);
+}
+
+internal static partial class GameHost
+{
+    /// <summary>Falls, death and the way back in real worlds, without a renderer.</summary>
+    internal static void VerifyDeathAndReturn()
+    {
+        PlayerLifeProof.VerifySaves();
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        foreach (var caves in new[] { false, true })
+            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyDeathAndReturnAsync(world, caves, cancel.Token),
+                initialState: id => new CaveInventory(id, InventoryState.Starter)));
+        for (var stop = 0; stop <= VolumeExploration.DeathSteps; stop++)
+        {
+            // Without files, so it also runs outside Windows. The save section is the real one.
+            var saved = Continue(null, stop);
+            saved = Continue(saved, VolumeExploration.DeathSteps);
+            Continue(saved, VolumeExploration.DeathSteps);
+        }
+        Console.WriteLine("PASS: a game that ends before, during or after a death continues with one bundle that holds everything once.");
+
+        VolumeCheckpoint Continue(VolumeCheckpoint? from, int stop)
+        {
+            InventoryState? items = InventoryState.Starter;
+            var life = PlayerLife.New;
+            Check(from is null || InventoryCheckpoint.Read(from, out items, out _, out _, out _, out _, out _, out _, out _, out life) == SaveGameValidation.Valid,
+                "The save did not load.");
+            return RunEditProofWorld(world => VolumeExploration.ContinueDeathAsync(world, from?.Player, stop, cancel.Token),
+                initialState: id => new CaveInventory(id, items!) { Life = life });
+        }
+    }
+
+    /// <summary>Leaves the game after every step of a death and continues it from the save.</summary>
+    internal static void VerifyReturnThroughSaves(string fixtureRoot)
+    {
+        var root = Path.Combine(fixtureRoot, "return-worlds", "v2");
+        var known = new HashSet<Guid>();
+        for (var stop = 0; stop <= VolumeExploration.DeathSteps; stop++)
+        {
+            using (var slot = VolumeWorldSlot.Create(root, 42, VolumeWorldSlot.WorldProfile.Reference))
+                RunAutosaveSession(slot, async (exploration, terrain, token) =>
+                {
+                    await exploration.DieAndReturnAsync(terrain, stop, token).ConfigureAwait(false);
+                    await exploration.ProveManualSaveAsync(terrain, 1, token).ConfigureAwait(false);
+                });
+            var id = VolumeWorldSlot.List(root).Single(known.Add);
+            for (var visit = 0; visit < 2; visit++)
+            {
+                using var slot = VolumeWorldSlot.Open(root, id, out _);
+                RunAutosaveSession(slot!, async (exploration, terrain, token) =>
+                {
+                    if (visit == 0)
+                    {
+                        await exploration.DieAndReturnAsync(terrain, VolumeExploration.DeathSteps, token).ConfigureAwait(false);
+                        await exploration.ProveManualSaveAsync(terrain, 2, token).ConfigureAwait(false);
+                    }
+                    exploration.ProveReturned();
+                });
+            }
+        }
+        Console.WriteLine("PASS: a game that ends before, during or after a death continues from its save file with one bundle.");
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    /// <summary>Death with its bundle, the way to the start, and full health.</summary>
+    internal const int DeathSteps = 3;
+
+    internal static async Task<string> VerifyDeathAndReturnAsync(WorldSafetyPorts world, bool caves, CancellationToken token)
+    {
+        var planet = caves ? null : new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null)
+        {
+            UnsavedCave = caves ? new(new Guid("0d6fd1b4-7a55-4a5e-9f0c-3c1f3a0f5a11"), CavePlanet.Seed, true) : null
+        };
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var result = await exploration.ProveDeathAndReturnAsync(terrain, token).ConfigureAwait(false);
+        terrain.Stop();
+        return result;
+    }
+
+    internal static async Task<VolumeCheckpoint> ContinueDeathAsync(WorldSafetyPorts world, PlanetWalkState? saved, int stop, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var finished = saved is not null && stop == DeathSteps;
+        var player = saved ?? new(Add(exploration.FindHome()!.Value, new(0, 0.3, 0)), East, default);
+        await exploration.PublishScanTerrainAsync(terrain, player.Position, token).ConfigureAwait(false);
+        // The first step only places the player.
+        var draft = exploration.PlanWalkingStep(terrain, player, 0, 0, out _);
+        var cut = await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
+        Check(draft is not null && exploration.Finish(cut, terrain.TryPrepareMovement(draft, cut, [])).Status == BarrierStatus.Committed, "The saved player has no place.");
+        await exploration.DieAndReturnAsync(terrain, stop, token).ConfigureAwait(false);
+        if (finished)
+            exploration.ProveReturned();
+        var state = exploration.ReadInventory()!;
+        var game = new byte[VolumeCheckpoint.MaximumGameBytes];
+        var length = InventoryCheckpoint.Write(state.Items, state.Construction, null, exploration.SavedPlayer, 1, 5, null, [], state.Waypoints, state.Power, state.Life, game);
+        Check(length > 0, "The death cannot be saved.");
+        terrain.Stop();
+        return new(new(Guid.NewGuid(), 0, Guid.NewGuid()), Guid.NewGuid(), planet.Descriptor, 7, 1, new byte[8], game.AsSpan(0, length), player: exploration.SavedPlayer);
+    }
+
+    private async Task<string> ProveDeathAndReturnAsync(VolumeStreamingCoordinator terrain, CancellationToken token)
+    {
+        const double fall = 25;
+        var home = FindHome() ?? throw new InvalidOperationException("The fixture has no start.");
+        // Three kilometres away, over natural ground.
+        var there = Unit(Add(home, Scale(LevelHeading(default, Unit(home)), 3_000)));
+        var ground = Descriptor.RadiusMeters + 100;
+        while (Field.SampleDensity(Descriptor.SampleAt(Scale(there, ground)).Vertex) >= 0)
+            ground--;
+        var high = Scale(there, ground + fall);
+        await PublishScanTerrainAsync(terrain, high, token).ConfigureAwait(false);
+        Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        var player = new PlanetWalkState(high, LevelHeading(East, there), default);
+        var starter = World().Items;
+
+        var steps = 0;
+        var fastest = 0d;
+        while (World().Life.State.Health == SurvivalState.FullHealth)
+        {
+            Check(++steps < 300, "The player does not land.");
+            fastest = DownwardSpeed(player);
+            await StepAsync(null).ConfigureAwait(false);
+        }
+        var height = fastest * fastest / (2 * PlanetSurfaceWalker.GravityStrength);
+        var expected = SurvivalState.FullHealth - SurvivalOperations.FallDamage(fastest);
+        Check(Math.Abs(height - fall) < 3 && Math.Abs(World().Life.State.Health - expected) < 120 && CurrentNotice?.StartsWith("The fall cost ", StringComparison.Ordinal) == true,
+            $"A fall of {height:F1} m left {World().Life.State.Health} instead of about {expected} health.");
+        Check(DescribeLife() == $"Health {(World().Life.State.Health + 99) / 100}" && ReferenceEquals(World().Items, starter), "The damage is not shown or moved items.");
+        for (var step = 0; step < 60 * 12; step++)
+            await StepAsync(null).ConfigureAwait(false);
+        Check(World().Life.State.Health > expected + 20 && World().Life.State.Health < expected + 200, "The player does not recover after ten seconds.");
+
+        // In the air without a place to put it down, the last standing place takes the bundle, or else nobody.
+        var air = Add(player.Position, Scale(there, 20));
+        var weak = World() with { Life = World().Life with { State = World().Life.State with { Health = 0 } } };
+        Check(InventoryOperations.Relieve(starter, player.Position).Status == InventoryChangeStatus.Applied &&
+            LeaveBundle(terrain, weak, air).Items.Containers is [var fallback] && Length(Subtract(fallback.Position, player.Position)) < 3,
+            "The bundle did not move to the last standing place.");
+        var stand = _lastStand;
+        _lastStand = null;
+        Check(ReferenceEquals(LeaveBundle(terrain, weak, air), weak), "A bundle without ground was made.");
+        _lastStand = stand;
+
+        while (!World().Life.State.IsDead)
+        {
+            Check(World().Items.Containers.IsEmpty && ReferenceEquals(World().Items, starter), "A living player lost something.");
+            await StepAsync(60).ConfigureAwait(false);
+        }
+        CheckBundle(starter);
+        var died = player.Position;
+        Check(Length(Subtract(World().Items.Containers[0].Position, died)) < 3, "The bundle does not lie where the player died.");
+
+        // Build over the start: 3 m wide and 3 m high.
+        Check(ConstructionAnchor.TryCreate(home, out var anchor), "The start has no grid.");
+        var blocks = from x in Enumerable.Range(-1, 3) from z in Enumerable.Range(-1, 3) from y in Enumerable.Range(0, 3) select (x, y, z);
+        var building = new ConstructionState(1, 29, [anchor with { Id = 1 }], [.. blocks.Select((at, index) =>
+            new ConstructionBlock((uint)index + 2, 1, (short)(at.x * 4), (short)(at.y * 4), (short)(at.z * 4), ConstructionBlockType.Cube, 0))]);
+        Check(building.IsValid() && await CommitStateAsync(terrain, World(), World() with { Construction = building }, token).ConfigureAwait(false), "The start was not built over.");
+
+        var watch = Stopwatch.StartNew();
+        player = await ReturnForProofAsync(terrain, player, token).ConfigureAwait(false);
+        Check(!Collision(building).Intersects(CaveTerrain.Body(player.Position)) && Length(Subtract(player.Position, home)) < 12 &&
+            Length(Subtract(player.Position, died)) > 2_500, "The player did not come back to a free place at the start.");
+        Check(World().Life.State.IsDead && World().Items.Containers.Length == 1, "The way back changed the world.");
+        // A game that continues here stands on new terrain as well and goes the way again.
+        Check(!CanRelocate(terrain, player, out _), "New terrain does not hold the player.");
+        await OpenMovementAsync(terrain, token).ConfigureAwait(false);
+        Check(CanRelocate(terrain, player, out _), "A continued death cannot go back to the start.");
+        Check(await ReviveAsync(terrain, token).ConfigureAwait(false) && !await ReviveAsync(terrain, token).ConfigureAwait(false), "The player did not recover once.");
+        await StepAsync(null).ConfigureAwait(false);
+        CheckBundle(starter);
+        Check(World().Life.State.IsHealthy && DescribeLife() is null && DescribeBundle(player)?.StartsWith("Your bundle ", StringComparison.Ordinal) == true,
+            $"The display after the return is wrong: {DescribeLife()} {DescribeBundle(player)}");
+
+        // Emptying the bundle ends the way to it.
+        var emptied = InventoryOperations.MoveAll(World().Items, World().Life.Bundle, 0, allowOverload: true);
+        for (var move = 0; move < 4 && !emptied.State.Containers.IsEmpty; move++)
+        {
+            var worn = emptied.State.Carried.FirstOrDefault(static stack => stack.Item == InventoryItem.Backpack);
+            var equipped = worn.Quantity == 0 ? emptied.State : InventoryOperations.Equip(emptied.State, worn.Slot).State;
+            emptied = InventoryOperations.MoveAll(equipped, World().Life.Bundle, 0, allowOverload: true);
+        }
+        Check(emptied.State.Containers.IsEmpty && await PublishInventoryAsync(World(), emptied.State, token).ConfigureAwait(false) &&
+            DescribeBundle(player) is null && Same(World().Items, starter), "The bundle does not give everything back once.");
+        return $"PASS: {PlanetName}: a fall of {height:F0} m costs {(SurvivalState.FullHealth - expected) / 100} health; death leaves one bundle; " +
+            $"the player returns from 3 km to a free place beside the blocked start ({watch.Elapsed.TotalMilliseconds:F0} ms with terrain).";
+
+        CaveInventory World() => ReadInventory()!;
+
+        async Task StepAsync(double? impact)
+        {
+            player = await StepForProofAsync(terrain, player, impact, token).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>One step like in the game loop. An impact replaces the speed before the step.</summary>
+    private async Task<PlanetWalkState> StepForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, double? impact, CancellationToken token)
+    {
+        terrain.BeginTick(await BeginAsync(token).ConfigureAwait(false));
+        var draft = PlanWalkingStep(terrain, player, 0, 0, out var status);
+        Check(draft is not null, $"The step was held ({status}).");
+        var before = ReadInventory();
+        var life = PlanLife(terrain, impact is { } speed ? player with { Velocity = Scale(Unit(player.Position), -speed) } : player,
+            draft!.Result.State, falling: true);
+        var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
+        Check(Finish(cut, terrain.TryPrepareMovement(draft, cut, [], life)).Status == BarrierStatus.Committed, "The step did not commit.");
+        FinishLife(before, life, draft.Result);
+        Drain(terrain);
+        return draft.Result.State;
+    }
+
+    /// <summary>The way back with the game's own search for a place, but without a renderer.</summary>
+    private async Task<PlanetWalkState> ReturnForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, CancellationToken token)
+    {
+        var root = (VolumeWorldRoot)_ports.Committed.Read().Root;
+        var places = ReturnPlaces(FindHome()!.Value);
+        var first = places.First();
+        var selection = SelectTerrain(first, LevelHeading(player.Heading, Unit(first)));
+        // Near the start the player keeps the render origin, like in the game.
+        var view = terrain.ChangeView(terrain.View.Frame.TryRebase(first, out var frame) ? frame : terrain.View.Frame, 1);
+        Check(terrain.ConfirmMask(view), "The start has no mask.");
+        Check(terrain.TryStage(VolumeWorkClass.Movement, selection, _published.TerrainRevision, _published.TerrainRevision,
+            MeshBytes, Charge(selection), Field, out var staged) == VolumeAdmission.Accepted && staged is not null, "The terrain at the start was refused.");
+        using var work = staged!;
+        Check(await ExecuteTerrainAsync(work, token).ConfigureAwait(false), "The terrain at the start failed.");
+        var state = (CaveInventory)root.State;
+        var obstacles = state.Construction.Blocks.IsEmpty ? null : Collision(state.Construction);
+        var attempt = new ConsoleRelocationAttempt(root, new(root.Terrain, player, first), selection, obstacles, places);
+        _ = await BeginAsync(token).ConfigureAwait(false);
+        var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
+        var prepared = PrepareFirstPlace(attempt, (VolumeRelocationRequest request, out VolumeRelocationStatus status, out PlanetWalkState? pose) =>
+            terrain.TryPrepareRelocation(work.Generation, cut, [], request, out status, out pose, obstacles?.Query), out var stand);
+        Check(prepared is not null && Finish(cut, prepared).Status == BarrierStatus.Committed && stand is not null, $"No place to stand at the start ({attempt.Status}).");
+        using var registration = terrain.TryRegisterFrame(work.Generation, view, ++_sequence)
+            ?? throw new InvalidOperationException("The start has no frame registration.");
+        Check(terrain.AcknowledgeFrame(registration), "The start was not presented.");
+        Drain(terrain);
+        _published = ((VolumeWorldRoot)_ports.Committed.Read().Root).Terrain;
+        return stand!.Value;
+    }
+
+    /// <summary>Runs the rest of a death up to a step. A continued world starts where its save ended.</summary>
+    internal async Task DieAndReturnAsync(VolumeStreamingCoordinator terrain, int stop, CancellationToken token)
+    {
+        var player = SavedPlayer;
+        var life = ReadInventory()!.Life;
+        if (stop == 0 || life is { Bundle: not 0, State.IsDead: false })
+            return;
+        while (!ReadInventory()!.Life.State.IsDead)
+            player = await StepForProofAsync(terrain, player, 60, token).ConfigureAwait(false);
+        CheckBundle(InventoryState.Starter);
+        if (stop == 1)
+            return;
+        player = await ReturnForProofAsync(terrain, player, token).ConfigureAwait(false);
+        CheckBundle(InventoryState.Starter);
+        if (stop == 2)
+            return;
+        Check(await ReviveAsync(terrain, token).ConfigureAwait(false), "The player did not recover.");
+    }
+
+    internal void ProveReturned()
+    {
+        CheckBundle(InventoryState.Starter);
+        Check(ReadInventory()!.Life.State.IsHealthy && Length(Subtract(SavedPlayer.Position, FindHome()!.Value)) < 12, "The player is not healthy at the start.");
+    }
+
+    private void CheckBundle(InventoryState before)
+    {
+        var world = ReadInventory()!;
+        Check(world.Items is { Carried.IsEmpty: true, Equipped.IsEmpty: true, Containers: [{ Kind: InventoryContainerKind.ReliefDrop } bundle] } &&
+            world.Life.FindBundle(world.Items) == bundle && Same(world.Items, before), "The bundle does not hold everything once.");
+    }
+
+    /// <summary>Whether both hold the same amount of every item, wherever it is.</summary>
+    private static bool Same(InventoryState left, InventoryState right) =>
+        Enum.GetValues<InventoryItem>().All(item => Total(left, item) == Total(right, item));
+
+    private static int Total(InventoryState state, InventoryItem item) =>
+        state.Carried.Concat(state.Equipped).Concat(state.Containers.SelectMany(static owner => owner.Stacks)).Where(stack => stack.Item == item).Sum(static stack => stack.Quantity);
+}

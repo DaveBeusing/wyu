@@ -274,6 +274,29 @@ The scanner module is item 10 and recipe 2, and stands in equipment slot 4. It u
 records, so a world without it is saved byte for byte as before. Older clients reject both
 numbers as unsupported and leave the files unchanged.
 
+## Health, death and the last bundle
+
+A player who is hurt, or whose last bundle still lies somewhere, is saved as `WYUGAME6`. Its
+`WYUVOL08` section has a 12-byte header and 16 bytes: version, health, body warmth, seconds
+until recovery, steps of the running second and the ID of the bundle. Behind it stands the
+unchanged section that the same world has without it, `WYUVOL03` to `WYUVOL07`. Values outside
+the rules, and a bundle that is not in the inventory section, reject the save.
+
+A healthy player without a bundle adds nothing: the writer keeps the earlier encoding byte for
+byte, and older saves load with full health. Older clients reject `WYUGAME6` as unsupported and
+leave the files unchanged.
+
+A death is one change of the world state: health 0, the bundle with everything carried and worn,
+and the last step of the fall. A save holds all of it or nothing. Health stays 0 until the player
+stands at the start again. A game that ends in between finishes the way back on **Continue** and
+never drops anything a second time. The bundle uses the space that the inventory section
+always keeps free for it. If there is no free spot within 2 m of the place of death, it lies
+where the player last stood. If there is none either, the player keeps everything.
+
+The start can be dug away or built over. The player then stands at the nearest free place within
+8 m to the side and 12 m up or down. If there is none, the player recovers where the fall ended.
+A recovered read-only world costs no health.
+
 ## Stone
 
 Digging gives one stone for each terrain point that is no longer solid, and filling costs one

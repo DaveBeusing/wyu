@@ -44,7 +44,7 @@ internal sealed partial class VolumeExploration
             action = FitModule(current);
         if (action is { } chosen)
         {
-            _workbenchFeedback = chosen.Change is not { } applied || await CommitPowerAsync(terrain, current,
+            _workbenchFeedback = chosen.Change is not { } applied || await CommitStateAsync(terrain, current,
                 current with { Power = applied.Power, Items = applied.Inventory, OreApproval = null }, token).ConfigureAwait(false)
                 ? chosen.Message : "The change was held. Nothing changed. Try again.";
         }
