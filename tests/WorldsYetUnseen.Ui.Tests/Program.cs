@@ -36,7 +36,7 @@ var terminal = "WYU paused\n> Resume\nSave\nSettings\nControls\nLeave\nSave and 
     "Saving is unavailable. You can leave without saving.";
 var longReason = "Save failed. The checkpoint could not be confirmed at " + new string('W', 160) +
     ". The previous checkpoint was kept. Return to the menu and check storage access.\nEsc returns to the menu.";
-var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\nBrightness 100% (set by start option)\nSky and hills Off\n" +
+var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\nBrightness 100% (set by start option)\nAutosave On\nSky and hills Off\n" +
     "Apply\nCancel\nReset\nSave failed; previous window size could not be restored";
 var controls = "Controls\nWASD move · Mouse look\nE remove terrain · Q add terrain\n1/2 fill material\nI inventory · B build\n" +
     "F6 flight\nF5 save · F10 save and leave\nF2 test actions · F1 diagnostics · F3 console\nEsc back";

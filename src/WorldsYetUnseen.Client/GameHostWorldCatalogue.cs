@@ -136,7 +136,12 @@ internal static partial class GameHost
                 var opened = await Task.Run(() =>
                 {
                     var loaded = VolumeWorldSlot.OpenForCatalogue(root, choice.World, out var result);
-                    return (Slot: loaded, Status: result);
+                    if (loaded is null ? result is not (VolumeSlotStatus.Empty or VolumeSlotStatus.Corrupt) : loaded.NeedsInventoryImport)
+                        return (Slot: loaded, Status: result, Autosave: (AutosaveOffer?)null);
+                    var offer = VolumeWorldSlot.ReadAutosave(root, choice.World, loaded?.Checkpoint, settle: true);
+                    if (loaded is null && offer.Checkpoint is not null)
+                        loaded = VolumeWorldSlot.OpenWithoutSave(root, choice.World);
+                    return (Slot: loaded, Status: result, Autosave: (AutosaveOffer?)offer);
                 }).ConfigureAwait(false);
                 if (opened.Slot is { } slot)
                 {
@@ -151,6 +156,17 @@ internal static partial class GameHost
                     {
                         SetNotice(choice, "The craft pilot supports Far Horizon worlds. Choose New Test World; this slot was kept.");
                         slot.Dispose();
+                        await RefreshAsync(choice).ConfigureAwait(false);
+                        continue;
+                    }
+                    if (opened.Autosave is { } autosave)
+                    {
+                        var (chosen, failed) = await ChooseAutosaveAsync(window, overlay, root, choice.World, slot, autosave, token)
+                            .ConfigureAwait(false);
+                        if (chosen is not null)
+                            return chosen;
+                        if (failed is not null)
+                            SetNotice(choice, failed);
                         await RefreshAsync(choice).ConfigureAwait(false);
                         continue;
                     }
@@ -201,8 +217,11 @@ internal static partial class GameHost
                 var failure = opened.Status switch
                 {
                     VolumeSlotStatus.Incompatible => "This world has incompatible or missing metadata. Its files were kept.",
-                    VolumeSlotStatus.Corrupt => "This world has damaged checkpoint data. Its files were kept.",
-                    VolumeSlotStatus.Empty => "This world has no committed checkpoint yet.",
+                    VolumeSlotStatus.Corrupt => "This world has damaged checkpoint data. Its files were kept." +
+                        (opened.Autosave is { Unreadable: true } ? "\nIts autosave could not be read either. Press Enter to try again." : ""),
+                    VolumeSlotStatus.Empty => opened.Autosave is { Unreadable: true }
+                        ? "This world was never saved by hand and its autosave could not be read.\nIts files were kept. Press Enter to try again."
+                        : "This world has no committed checkpoint yet.",
                     VolumeSlotStatus.Busy or VolumeSlotStatus.Indeterminate => "This world could not be opened while busy or recovering. Try again.",
                     _ => "This world could not be opened. Check storage access, then try again.",
                 };
@@ -253,6 +272,54 @@ internal static partial class GameHost
             SelectionChanged();
             refreshNotice = retain.Kind == WorldCatalogueChoiceKind.Existing && selection.Selected != retain
                 ? "The previously selected world is no longer listed. F5 checks again; its remaining files were kept." : null;
+        }
+    }
+
+    // Returns the world to open, or null with an optional reason. Disposes the slot unless it is returned.
+    private static async Task<(VolumeWorldSlot? Slot, string? Failure)> ChooseAutosaveAsync(WindowsHostModule window, AlphaOverlay overlay,
+        string root, Guid world, VolumeWorldSlot slot, AutosaveOffer offer, CancellationToken token)
+    {
+        VolumeWorldSlot? result = null;
+        try
+        {
+            var lastSavedAt = slot.Checkpoint is { } last ? SaveTime.OfVolume(root, world, last.Generation) : null;
+            while (offer.Asks)
+            {
+                var prompt = new AutosavePrompt(offer, slot.Checkpoint is not null, lastSavedAt, damaged: slot.ReadOnly);
+                AutosaveChoice choice;
+                do
+                {
+                    overlay.Menu = prompt.Menu;
+                    await Task.Delay(16, token).ConfigureAwait(false);
+                } while ((choice = prompt.Handle(window.Capture())) == AutosaveChoice.None);
+
+                if (choice == AutosaveChoice.Back)
+                    return (null, null);
+                if (choice == AutosaveChoice.LastSave)
+                    break;
+                if (choice == AutosaveChoice.Retry)
+                {
+                    offer = await Task.Run(() => VolumeWorldSlot.ReadAutosave(root, world, slot.Checkpoint, settle: true)).ConfigureAwait(false);
+                    continue;
+                }
+                var autosave = offer.Checkpoint!;
+                if (slot.ReadOnly)
+                {
+                    result = await Task.Run(() => slot.CopyAutosave(autosave)).ConfigureAwait(false);
+                    return (result, result is null ? "The autosave could not be copied into a new world. All files were kept." : null);
+                }
+                if (!slot.TryResume(autosave))
+                    return (null, "The autosave does not match this world. All files were kept.");
+                break;
+            }
+            slot.ReplaceAutosaves(offer.Replaceable);
+            result = slot;
+            return (slot, null);
+        }
+        finally
+        {
+            if (!ReferenceEquals(result, slot))
+                slot.Dispose();
         }
     }
 
@@ -307,7 +374,8 @@ internal static partial class GameHost
         var checkpoint = confirmed
             ? $"Checkpoint generation {metadata.Generation}\nCheckpoint ID {CatalogueIdentity(metadata.OperationNonce!.Value)}"
             : "Checkpoint identity: unavailable";
-        return $"Saved {saved}\nSeed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
+        var autosaved = metadata.AutosavedAt is { } newer ? $"Newer autosave {SaveTime.Format(newer)}\n" : "";
+        return $"Saved {saved}\n{autosaved}Seed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
     }
 
     internal static string? CatalogueSlotHint(WorldCatalogueChoice choice, WorldCataloguePage page) =>

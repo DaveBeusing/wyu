@@ -51,6 +51,8 @@ internal static class Program
             (nameof(CaveExitTests.ChangedTerrainChangesTheRoute), CaveExitTests.ChangedTerrainChangesTheRoute),
             (nameof(SpawnSearchTests.FirstPlacesKeepTheirOrder), SpawnSearchTests.FirstPlacesKeepTheirOrder),
             (nameof(SpawnSearchTests.SteepSeedsFindAStart), SpawnSearchTests.SteepSeedsFindAStart),
+            (nameof(OreScannerTests.ScannerFindsTheNearestOreInRange), OreScannerTests.ScannerFindsTheNearestOreInRange),
+            (nameof(OreScannerTests.ScannerStopsAtItsReach), OreScannerTests.ScannerStopsAtItsReach),
         ];
         (string Name, Action Run)[] viewpoints =
         [
