@@ -362,6 +362,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
 
     private void Sharpness()
     {
+        const int EffectPixels = 1920 * 1080;
         using var game = OpenCopy("sharp", 100, clouds: true);
         Check("The game draws every pixel of its window", 377, "the window uses physical pixels, 960x540 at the display scale", () =>
         {
@@ -375,6 +376,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         // More pixels than the sky effects can draw must not switch them off.
         Check("Clouds stay in the largest window", 377, "the status names clouds as active at 1600x900", () =>
         {
+            RequireFeature(contains(FullResolution), "This build draws in the size that Windows reports.");
             var small = game.ClientSize;
             OpenPauseMenu(game);
             game.Select("Settings");
@@ -401,7 +403,9 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             game.Press(Key.Escape);
             game.UntilText("WYU paused");
             game.Press(Key.Escape);
-            return Invariant($"active at {game.ClientSize.Width}x{game.ClientSize.Height}");
+            var (width, height) = game.ClientSize;
+            RequireFeature(width * height > EffectPixels, Invariant($"active, but {width}x{height} is too small to need the limit"));
+            return Invariant($"active at {width}x{height}");
         });
         report.AddPicture("sharp", "High clouds in the largest window. Edges and text must be sharp", game.CaptureView());
         game.Close();
