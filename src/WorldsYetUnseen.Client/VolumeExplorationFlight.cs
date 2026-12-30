@@ -15,6 +15,7 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     private ProceduralRenderHost? _flightRenderHost;
+    private PlanetVector? _flightPad;
 
     private VolumePublicationInfo? ReadCurrentOrbitalSource() =>
         _ports.Committed.Read().Root is VolumeWorldRoot root ? root.Terrain : null;
@@ -134,6 +135,7 @@ internal sealed partial class VolumeExploration
         using var returnCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         FlightReturnTerrain? returnTerrain = null;
         _flightRenderHost = renderHost;
+        _flightPad = pad;
         try
         {
             while (flight.Phase != ProceduralFlightPhase.Landed)
@@ -516,6 +518,7 @@ internal sealed partial class VolumeExploration
         finally
         {
             _flightRenderHost = null;
+            _flightPad = null;
             renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {
