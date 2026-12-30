@@ -181,13 +181,13 @@ internal sealed partial class VolumeExploration
                             await CaptureHandoffAsync(warpReadback, "far-before-return", renderHost.Active, terrain, player,
                                 flight, digest, pad, (await globeTask.ConfigureAwait(false)).Meshes, token).ConfigureAwait(false);
                         var recoveryTiming = returnTerrain?.Timing;
-                        var stopStarted = BiomeMeasurements.Start();
+                        var stopStarted = BiomeMeasurements.StartStop();
                         if (recoveryTiming is not null)
                             recoveryTiming.FarRendererStopStarted = Stopwatch.GetTimestamp();
                         await renderHost.StopAsync(qualifyHandoff: scripted).ConfigureAwait(false);
                         if (recoveryTiming is not null)
                             recoveryTiming.FarRendererStopped = Stopwatch.GetTimestamp();
-                        BiomeMeasurements.Write("far-stop", stopStarted);
+                        BiomeMeasurements.WriteStop("far-stop", stopStarted);
                         var prepared = returnTerrain ?? throw new InvalidOperationException("Return terrain was not staged.");
                         if (recoveryTiming is not null)
                             recoveryTiming.GroundRendererStartupStarted = Stopwatch.GetTimestamp();
@@ -267,7 +267,9 @@ internal sealed partial class VolumeExploration
                                 admission = OrbitalOccluderAdmission.FromCommitted(source, Descriptor, farPredecessor,
                                     checked(farPredecessor.View.RendererEpoch + 1), renderHost.OrbitalProfile(globe));
                         }
+                        var stopStarted = BiomeMeasurements.StartStop();
                         await renderHost.StopAsync(qualifyHandoff: scripted).ConfigureAwait(false);
+                        BiomeMeasurements.WriteStop("near-stop", stopStarted);
                         if (terrain.Statistics is not { MovementHeld: true, Readers: 0 })
                             throw new InvalidOperationException("The near renderer retained collision readers during the far handoff.");
                         await renderHost.FarAsync(globe, Descriptor, farPredecessor, admission, ReadCurrentOrbitalSource, token).ConfigureAwait(false);
