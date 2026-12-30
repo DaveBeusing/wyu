@@ -82,6 +82,11 @@ internal static class PlayCheckTests
         Require(MenuText.ObservedFps("Profile 5.0 s | Observed FPS: 59.8 | Max poll gap") == 59.8, "The frame rate must be read.");
         Require(MenuText.NumberAfter("Scanner: Ember ore 1.5 m\nBearing", "Ember ore ") == 1.5 && MenuText.NumberAfter("Home beacon out of range", "Home beacon ") is null,
             "Only a number right after the text counts.");
+        const string Ways = "Home beacon 70 m\nBearing 0° ahead\n\nWaypoint 1 70 m\nBearing -90° left";
+        Require(MenuText.LineBelow(Ways, "Waypoint 1 ") == "Bearing -90° left" && MenuText.LineBelow(Ways, "Home beacon ") == "Bearing 0° ahead" &&
+            MenuText.LineBelow(Ways, "Waypoint 2 ").Length == 0, "Each place must have its own direction.");
+        Require(MenuText.Smelter("Smelter\nUses 1.0 of 1.0 kW\nOre 8/40 · metal 0/40 · next 12 %\n\nU add ore · Shift+U take metal or ore") == (8, 0, 12) &&
+            MenuText.Smelter("Coal generator\nCoal 3/40 · 16.0 kWh left") is null, "The content of a smelter must be read.");
     }
 
     internal static void AimFindsAThingBesideTheFirstView()

@@ -391,14 +391,14 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
                 // It stays hidden below 64 m. A little more keeps it visible after Continue.
                 WalkAround(game, aim, () => MenuText.NumberAfter(game.Sidebar, Home) >= 70);
                 RequireDistance(game, Home, start);
-                Require(game.Sidebar.Contains("behind", StringComparison.Ordinal), OneLine(game.Sidebar));
+                Require(MenuText.LineBelow(game.Sidebar, Home).EndsWith("behind", StringComparison.Ordinal), OneLine(game.Sidebar));
                 return OneLine(game.Sidebar);
             });
             Check("The chosen waypoint shows the way", 362, "distance within 3 m of the F1 position, ahead after half a turn", () =>
             {
                 RequireDistance(game, Own, start);
                 aim.To((Math.PI, -.2));
-                game.Until(() => game.Sidebar.Contains("ahead", StringComparison.Ordinal) && !game.Sidebar.Contains("behind", StringComparison.Ordinal), "the way ahead");
+                game.Until(() => MenuText.LineBelow(game.Sidebar, Own).EndsWith("ahead", StringComparison.Ordinal), "the way ahead");
                 return OneLine(game.Sidebar);
             });
             report.AddPicture("waypoint", "The way back, with home beacon and waypoint", game.Capture());
@@ -415,16 +415,18 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
                 Require(distance is { } seen && Math.Abs(seen - away) <= 5, Invariant($"{distance:0} m instead of {away:F1} m"));
                 return Invariant($"{distance:0} m, {away:F1} m before");
             });
-            Check("The waypoint is saved and can be deleted", 362, "still shown after Continue, then 0 of 16", () =>
+            Check("The waypoint is saved and can be deleted", 362, "after Continue still shown at the same distance within 5 m, then 0 of 16", () =>
             {
                 game.Press(Key.M);
                 game.UntilText("Waypoints 1/16");
                 game.Select(Own);
-                Require(MenuText.Selected(game.Sidebar)!.EndsWith("· shown", StringComparison.Ordinal), OneLine(game.Sidebar));
+                var row = MenuText.Selected(game.Sidebar)!;
+                Require(row.EndsWith("· shown", StringComparison.Ordinal) && MenuText.NumberAfter(row, "Waypoint 1 · ") is { } seen &&
+                    Math.Abs(seen - away) <= 5, Invariant($"\"{row}\", {away:F1} m before"));
                 game.Press(Key.X);
                 game.UntilText("Waypoint 1 deleted.");
                 game.UntilText("Waypoints 0/16");
-                return "deleted";
+                return $"{row}, then deleted";
             });
             CloseList(game);
             game.Close();
@@ -482,6 +484,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             return;
         }
         (double Yaw, double Pitch) generator = default, smelter = default;
+        (double Ore, double Metal, double Progress)? before = null;
         var built = false;
         using (var game = OpenCopy("power", 100))
         {
@@ -543,6 +546,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
                 game.Until(() => MenuText.NumberAfter(game.Sidebar, "next ") >= 2, "progress of at least 2 %", 6);
                 return OneLine(game.Sidebar);
             });
+            before = MenuText.Smelter(game.Sidebar);
             game.Press(Key.F1);
             report.AddPicture("power-smelter", "A running smelter and its panel", game.Capture());
             // Above and left of the devices, so that no panel appears and none covers them.
@@ -554,10 +558,14 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         }
         using (var game = OpenSaved("power"))
         {
-            Check("The supply runs on after Continue", 373, "same place, connected and working", () =>
+            Check("The supply runs on after Continue", 373, "same place, working, no ore or metal lost or added, progress kept", () =>
             {
                 new Aim(game).Find(Smelter, smelter);
                 game.UntilText(Working);
+                // Two ore become one metal, also when that happens during the check.
+                Require(before is { } old && MenuText.Smelter(game.Sidebar) is { } now && old.Ore + 2 * old.Metal == OreLeft &&
+                    now.Ore + 2 * now.Metal == OreLeft && 100 * now.Metal + now.Progress >= 100 * old.Metal + old.Progress,
+                    $"{before} became \"{OneLine(game.Sidebar)}\"");
                 return OneLine(game.Sidebar);
             });
             game.Close();

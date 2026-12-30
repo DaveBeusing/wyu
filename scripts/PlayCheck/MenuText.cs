@@ -35,6 +35,15 @@ internal static partial class MenuText
         return match.Success ? Number(match, 0) : null;
     }
 
+    /// <summary>The line below the first line that starts with a text, or an empty string.</summary>
+    internal static string LineBelow(string panel, string start) => Lines(panel)
+        .SkipWhile(line => !line.StartsWith(start, StringComparison.Ordinal)).Skip(1).FirstOrDefault() ?? "";
+
+    /// <summary>What the panel of a smelter shows: ore, finished metal and percent of the next metal.</summary>
+    internal static (double Ore, double Metal, double Progress)? Smelter(string panel) =>
+        NumberAfter(panel, "Ore ") is { } ore && NumberAfter(panel, "metal ") is { } metal && NumberAfter(panel, "next ") is { } progress
+            ? (ore, metal, progress) : null;
+
     private static double Number(Match match, int group) => double.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture);
 
     [GeneratedRegex(@"\bX (-?[0-9.]+) Y (-?[0-9.]+) Z (-?[0-9.]+) / origin")]
