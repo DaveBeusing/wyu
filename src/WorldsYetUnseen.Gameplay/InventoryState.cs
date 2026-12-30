@@ -11,7 +11,9 @@ public enum InventoryItem : ushort
     Backpack = 3,
     Coat = 4,
     Tool = 5,
-    Weapon = 6
+    Weapon = 6,
+    Coal = 7,
+    Metal = 8
 }
 
 public enum InventoryContainerKind : byte
@@ -36,6 +38,8 @@ public static class InventoryItems
             InventoryItem.Coat => new(1_250, 3_000, 1, 1, PackedVolumeOnly: true),
             InventoryItem.Tool => new(1_500, 2_000, 1, 2),
             InventoryItem.Weapon => new(2_000, 3_000, 1, 3),
+            InventoryItem.Coal => new(250, 200, 40),
+            InventoryItem.Metal => new(500, 100, 40),
             _ => default
         };
         return definition.StackLimit != 0;
@@ -98,16 +102,16 @@ public sealed record InventoryState(ulong Revision, ulong NextContainerId, Immut
 
     public bool HasBackpack => !Equipped.IsEmpty && Equipped[0].Item == InventoryItem.Backpack;
     public int CarriedSlots => BaseSlots + (HasBackpack ? BackpackSlots : 0);
-    public int OreCount
+    public int OreCount => Count(InventoryItem.Ore);
+
+    /// <summary>Quantity of one item in the carried inventory. Equipment and containers do not count.</summary>
+    public int Count(InventoryItem item)
     {
-        get
-        {
-            var ore = 0;
-            foreach (var stack in Carried)
-                if (stack.Item == InventoryItem.Ore)
-                    ore = checked(ore + stack.Quantity);
-            return ore;
-        }
+        var quantity = 0;
+        foreach (var stack in Carried)
+            if (stack.Item == item)
+                quantity = checked(quantity + stack.Quantity);
+        return quantity;
     }
 
     public InventoryLoad Load

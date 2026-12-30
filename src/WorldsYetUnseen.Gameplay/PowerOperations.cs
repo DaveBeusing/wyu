@@ -1,0 +1,157 @@
+using System.Collections.Immutable;
+
+namespace WorldsYetUnseen.Gameplay;
+
+public enum PowerChangeStatus
+{
+    Applied,
+    Invalid,
+    NotFound,
+    Limit,
+    AlreadyConnected,
+    NothingFits,
+    OverloadConfirmation,
+    CapacityExceeded,
+    SaveBudget
+}
+
+public readonly record struct PowerChange(PowerChangeStatus Status, PowerState Power, InventoryState Inventory,
+    InventoryLoad? ProjectedLoad = null);
+
+/// <summary>Stages power and inventory together. A caller can publish them only as one world change.</summary>
+public static class PowerOperations
+{
+    /// <summary>Adds an empty device for a placed construction block.</summary>
+    public static PowerChangeStatus Add(PowerState power, uint id, PowerDeviceKind kind, out PowerState changed)
+    {
+        changed = power;
+        var device = new PowerDevice(id, kind);
+        var index = power.DeviceIndex(id);
+        if (!CanEdit(power) || !device.IsValid() || index >= 0)
+            return PowerChangeStatus.Invalid;
+        if (power.Devices.Length == PowerState.MaximumDevices)
+            return PowerChangeStatus.Limit;
+        changed = Next(power) with { Devices = power.Devices.Insert(~index, device) };
+        return PowerChangeStatus.Applied;
+    }
+
+    /// <summary>
+    /// Removes a device with its cables and returns its coal, ore and metal together with the construction refund.
+    /// Battery charge, burning coal and unfinished progress are lost.
+    /// </summary>
+    public static PowerChange Remove(PowerState power, InventoryState inventory, uint id,
+        ImmutableArray<InventoryAmount> refund, bool allowOverload = false)
+    {
+        if (!CanEdit(power) || refund.IsDefault)
+            return new(PowerChangeStatus.Invalid, power, inventory);
+        if (!power.TryGetDevice(id, out var device))
+            return new(PowerChangeStatus.NotFound, power, inventory);
+        var returned = refund;
+        if (device.Input != 0)
+            returned = returned.Add(new(InputOf(device.Kind)!.Value, device.Input));
+        if (device.Output != 0)
+            returned = returned.Add(new(InventoryItem.Metal, device.Output));
+        var changed = Next(power) with
+        {
+            Devices = power.Devices.Remove(device),
+            Cables = power.Cables.RemoveAll(cable => cable.First == id || cable.Second == id)
+        };
+        return returned.IsEmpty ? new(PowerChangeStatus.Applied, changed, inventory) :
+            Finish(power, inventory, changed, InventoryOperations.Acquire(inventory, returned, allowOverload));
+    }
+
+    public static PowerChangeStatus Connect(PowerState power, uint from, uint to, out PowerState changed)
+    {
+        changed = power;
+        if (!CanEdit(power) || from == to)
+            return PowerChangeStatus.Invalid;
+        if (power.DeviceIndex(from) < 0 || power.DeviceIndex(to) < 0)
+            return PowerChangeStatus.NotFound;
+        var cable = Cable(from, to);
+        var index = 0;
+        while (index < power.Cables.Length && PowerState.Compare(power.Cables[index], cable) < 0)
+            index++;
+        if (index < power.Cables.Length && power.Cables[index] == cable)
+            return PowerChangeStatus.AlreadyConnected;
+        if (power.Cables.Length == PowerState.MaximumCables)
+            return PowerChangeStatus.Limit;
+        changed = Next(power) with { Cables = power.Cables.Insert(index, cable) };
+        return PowerChangeStatus.Applied;
+    }
+
+    public static PowerChangeStatus Disconnect(PowerState power, uint from, uint to, out PowerState changed)
+    {
+        changed = power;
+        if (!CanEdit(power))
+            return PowerChangeStatus.Invalid;
+        var cables = power.Cables.Remove(Cable(from, to));
+        if (cables.Length == power.Cables.Length)
+            return PowerChangeStatus.NotFound;
+        changed = Next(power) with { Cables = cables };
+        return PowerChangeStatus.Applied;
+    }
+
+    /// <summary>Puts up to <paramref name="quantity"/> carried coal into a generator or ore into a smelter.</summary>
+    public static PowerChange Fill(PowerState power, InventoryState inventory, uint id, int quantity)
+    {
+        if (!CanEdit(power) || quantity <= 0)
+            return new(PowerChangeStatus.Invalid, power, inventory);
+        if (!power.TryGetDevice(id, out var device))
+            return new(PowerChangeStatus.NotFound, power, inventory);
+        if (InputOf(device.Kind) is not { } item)
+            return new(PowerChangeStatus.Invalid, power, inventory);
+        var capacity = device.Kind == PowerDeviceKind.Smelter ? PowerRules.OreCapacity : PowerRules.CoalCapacity;
+        var moved = Math.Min(Math.Min(quantity, capacity - device.Input), inventory.Count(item));
+        return moved == 0 ? new(PowerChangeStatus.NothingFits, power, inventory) :
+            Finish(power, inventory, Replace(power, device, device with { Input = (byte)(device.Input + moved) }),
+                InventoryOperations.Spend(inventory, item, moved));
+    }
+
+    /// <summary>Takes up to <paramref name="quantity"/> coal, ore or metal out of a device.</summary>
+    public static PowerChange Take(PowerState power, InventoryState inventory, uint id, InventoryItem item, int quantity,
+        bool allowOverload = false)
+    {
+        if (!CanEdit(power) || quantity <= 0)
+            return new(PowerChangeStatus.Invalid, power, inventory);
+        if (!power.TryGetDevice(id, out var device))
+            return new(PowerChangeStatus.NotFound, power, inventory);
+        var output = device.Kind == PowerDeviceKind.Smelter && item == InventoryItem.Metal;
+        if (!output && InputOf(device.Kind) != item)
+            return new(PowerChangeStatus.Invalid, power, inventory);
+        var moved = Math.Min(quantity, output ? device.Output : device.Input);
+        if (moved == 0)
+            return new(PowerChangeStatus.NothingFits, power, inventory);
+        var changed = output ? device with { Output = (byte)(device.Output - moved) } :
+            device with { Input = (byte)(device.Input - moved) };
+        return Finish(power, inventory, Replace(power, device, changed),
+            InventoryOperations.Acquire(inventory, [new(item, moved)], allowOverload));
+    }
+
+    private static InventoryItem? InputOf(PowerDeviceKind kind) => kind switch
+    {
+        PowerDeviceKind.FuelGenerator => InventoryItem.Coal,
+        PowerDeviceKind.Smelter => InventoryItem.Ore,
+        _ => null
+    };
+
+    private static PowerCable Cable(uint from, uint to) => new(Math.Min(from, to), Math.Max(from, to));
+
+    private static bool CanEdit(PowerState power) => power.Revision < ulong.MaxValue;
+
+    private static PowerState Next(PowerState power) => power with { Revision = power.Revision + 1 };
+
+    private static PowerState Replace(PowerState power, PowerDevice before, PowerDevice after) =>
+        Next(power) with { Devices = power.Devices.Replace(before, after) };
+
+    private static PowerChange Finish(PowerState before, InventoryState inventory, PowerState changed, InventoryChange stock) =>
+        stock.Status == InventoryChangeStatus.Applied
+            ? new(PowerChangeStatus.Applied, changed, stock.State, stock.ProjectedLoad)
+            : new(stock.Status switch
+            {
+                InventoryChangeStatus.NothingFits => PowerChangeStatus.NothingFits,
+                InventoryChangeStatus.OverloadConfirmation => PowerChangeStatus.OverloadConfirmation,
+                InventoryChangeStatus.CapacityExceeded => PowerChangeStatus.CapacityExceeded,
+                InventoryChangeStatus.SaveBudget => PowerChangeStatus.SaveBudget,
+                _ => PowerChangeStatus.Invalid
+            }, before, inventory, stock.ProjectedLoad);
+}

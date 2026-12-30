@@ -82,6 +82,8 @@ internal sealed partial class VolumeExploration
             _material = ReferenceTerrainMaterial.OchreStone;
             Notice("Material: ochre stone");
         }
+        if (!_constructionOpen && PrototypeMenu.Pressed(input, InputControl.F))
+            Notice(ScanTerrain(terrain, state));
         var saveAndQuit = PrototypeMenu.Pressed(input, InputControl.F10);
         if (saveAndQuit || PrototypeMenu.Pressed(input, InputControl.F5))
         {

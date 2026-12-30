@@ -135,6 +135,7 @@ Actual listening, gameplay and installed qualification remain open. Pause/hold c
 | --- | --- |
 | W / A / S / D, mouse | Move and look |
 | E | Interact |
+| F | Scan the ground around you for ore |
 | Esc | Pause menu with save, settings and controls; flight has its own menu or exit |
 | Arrow keys / Enter | Navigate the rescue mission sidebar |
 | F1 | Toggle diagnostics |
@@ -181,7 +182,8 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Underground geology | Installed cave route verified |
 | Biomes, fog and atmosphere | Workstation integration verified |
 | Sunlight and shadows | On by default on Far Horizon worlds; `WYU_WP15=off` disables them |
-| Props and vegetation | Integrated; stress and reference qualification open; boulder UV materials remain opt-in |
+| Props and vegetation | Integrated; CPU time in the dense scene passed; GPU and streaming qualification open; textured rocks, scree and gravel remain opt-in |
+| Night sky, clouds, aurora, ground fog and distant hills | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open |
 | Modular craft and Twilight | Isolated, unqualified previews |
 | Orbital renderer evolution | Fixed grouped CPU preview and current-world admission foundations; installed acceptance remains blocked |
 
