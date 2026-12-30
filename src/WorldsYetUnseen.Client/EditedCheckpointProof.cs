@@ -66,18 +66,17 @@ internal static partial class GameHost
 
 internal sealed partial class VolumeExploration
 {
-    internal static async Task<EditedCheckpointWitness> ProveEditedCheckpoint(WorldSafetyPorts world, VolumeWorldSlot slot,
-        EditedCheckpointWitness? previous, CancellationToken token, bool editAgain = true)
+    /// <summary>Publishes the terrain of a new or continued world and commits its standing player.</summary>
+    private static async Task<PlanetVector> OpenSavedFixtureAsync(WorldSafetyPorts world, VolumeExploration exploration,
+        VolumeStreamingCoordinator terrain, VolumeWorldSlot slot, CancellationToken token)
     {
-        using var exploration = new VolumeExploration(world, slot.Planet, null!, null, null, slot, null);
-        using var terrain = exploration.CreateTerrain();
         var position = slot.Planet?.FindSpawnCandidates().First() ?? CavePlanet.SurfaceProbe;
         var heading = slot.Cave is null ? East : CavePlanet.Heading;
         var selection = exploration.SelectTerrain(position, heading);
         Check(terrain.View.Frame.TryRebase(position, out var frame), "Edited fixture frame refused.");
         var view = terrain.ChangeView(frame, 1);
         Check(terrain.ConfirmMask(view), "Edited fixture mask refused.");
-        var revision = slot.Checkpoint?.TerrainRevision ?? 1;
+        var revision = slot.Resume?.TerrainRevision ?? 1;
         Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, revision, exploration.MeshBytes,
             exploration.Charge(selection), exploration.Field, out var staged) == VolumeAdmission.Accepted && staged is not null,
             "Edited fixture terrain refused.");
@@ -87,7 +86,7 @@ internal sealed partial class VolumeExploration
             await exploration.PublishLocalEditCpuWork(terrain, work, view, token).ConfigureAwait(false);
         }
 
-        if (previous is null)
+        if (slot.Resume is null)
         {
             PlanetWalkState player;
             if (slot.Planet is { } planet)
@@ -110,10 +109,21 @@ internal sealed partial class VolumeExploration
         }
         else
         {
-            Check(world.Publication.Committed.Read().Root is VolumeWorldRoot { Player: { } actor } && actor == previous.Checkpoint.Player,
+            Check(world.Publication.Committed.Read().Root is VolumeWorldRoot { Player: { } actor } && actor == slot.Resume.Player,
                 "Continued edited pose was not published.");
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         }
+
+        return position;
+    }
+
+    internal static async Task<EditedCheckpointWitness> ProveEditedCheckpoint(WorldSafetyPorts world, VolumeWorldSlot slot,
+        EditedCheckpointWitness? previous, CancellationToken token, bool editAgain = true)
+    {
+        using var exploration = new VolumeExploration(world, slot.Planet, null!, null, null, slot, null);
+        using var terrain = exploration.CreateTerrain();
+        var position = await OpenSavedFixtureAsync(world, exploration, terrain, slot, token).ConfigureAwait(false);
+        var heading = slot.Cave is null ? East : CavePlanet.Heading;
 
         var center = previous?.Center ?? FindCenter();
         var before = Observe();

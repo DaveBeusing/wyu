@@ -9,6 +9,7 @@ internal sealed partial class VolumeExploration
         InputSnapshot input, bool acceptsInput, CancellationToken token)
     {
         var save = session.Save;
+        await ReportAutosaveAsync().ConfigureAwait(false);
         if (acceptsInput)
         {
             var hasUnsavedProgress = save is not null || slot?.HasPendingWrite == true ||
@@ -61,7 +62,7 @@ internal sealed partial class VolumeExploration
                     ? "This recovered world is read-only. You can leave without saving."
                     : slot?.HasPendingWrite == true
                         ? "Previous save is uncertain. Select Save to check the pending write."
-                        : null);
+                        : AudioSettings.Autosave ? _autosaveStatus : null);
             overlay.Menu = session.Menu.Caption(status);
         }
         return false;
