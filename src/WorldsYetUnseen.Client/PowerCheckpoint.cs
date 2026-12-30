@@ -14,11 +14,11 @@ internal static class PowerCheckpoint
     private const int CableBytes = 2;
     internal const int BytesLimit = HeaderBytes + PowerState.MaximumDevices * DeviceBytes + PowerState.MaximumCables * CableBytes;
 
-    /// <summary>Writes the section and returns its size. A world without devices has no section. An invalid supply, or a
-    /// device without its construction block, returns -1.</summary>
+    /// <summary>Writes the section and returns its size. A world without devices has no section. An invalid supply, or one
+    /// that does not match the device blocks, returns -1.</summary>
     internal static int Write(PowerState power, ConstructionState construction, Span<byte> destination)
     {
-        if (!power.IsValid())
+        if (!power.IsValid() || !BaseOperations.Matches(construction, power))
             return -1;
         if (power.Devices.IsEmpty)
             return 0;
@@ -32,8 +32,6 @@ internal static class PowerCheckpoint
         {
             var device = power.Devices[index];
             ids[index] = device.Id;
-            if (!construction.TryGetBlock(device.Id, out _))
-                return -1;
             var row = destination.Slice(length, DeviceBytes);
             WriteUInt32LittleEndian(row, device.Id);
             WriteInt32LittleEndian(row[4..], device.Energy);
@@ -71,7 +69,7 @@ internal static class PowerCheckpoint
             var device = new PowerDevice(ReadUInt32LittleEndian(row), (PowerDeviceKind)row[8], ReadInt32LittleEndian(row[4..]), row[9], row[10]);
             if (!Enum.IsDefined(device.Kind))
                 return SaveGameValidation.Unsupported;
-            if (row[11] != 0 || !construction.TryGetBlock(device.Id, out _))
+            if (row[11] != 0)
                 return SaveGameValidation.Malformed;
             devices.Add(device);
         }
@@ -83,7 +81,7 @@ internal static class PowerCheckpoint
             cables.Add(new(devices[row[0]].Id, devices[row[1]].Id));
         }
         var loaded = new PowerState(ReadUInt64LittleEndian(bytes[4..]), devices.MoveToImmutable(), cables.MoveToImmutable());
-        if (!loaded.IsValid())
+        if (!loaded.IsValid() || !BaseOperations.Matches(construction, loaded))
             return SaveGameValidation.Malformed;
         power = loaded;
         return SaveGameValidation.Valid;

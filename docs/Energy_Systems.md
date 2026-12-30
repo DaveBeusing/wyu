@@ -73,7 +73,16 @@ Die Basisübersicht zeigt bei fehlender Kommunikation ausdrücklich veraltete/of
 - Im Mangel erhalten alle Verbraucher denselben Anteil ihres Bedarfs. Fortschritt und Material bleiben erhalten.
 - Kohle und Metall lassen sich zu 40 stapeln. Ein Stück Kohle wiegt 250 g und belegt 200 ml, ein Stück Metall 500 g und 100 ml.
 
-Die Regeln stehen in `PowerRules`, `PowerGrid` und `PowerOperations`. Bauen, Kabelverlegung, Speichern und Anzeige folgen in eigenen Schritten.
+Die Regeln stehen in `PowerRules`, `PowerGrid` und `PowerOperations`. `BaseOperations` ändert Block, Gerät, Kabel und Inventar immer gemeinsam. Der Spielstand steht in `wp11-volume-save.md`. Bedienung und Anzeige folgen in einem eigenen Schritt.
+
+| Bauteil | Größe (Länge × Höhe × Tiefe) |
+|---|---|
+| Generator | 1,00 × 0,75 × 0,75 m |
+| Batterie | 0,50 × 0,75 × 0,50 m |
+| Schmelze | 0,75 × 1,00 × 0,75 m |
+| Verteiler | 0,25 × 0,25 × 0,25 m |
+
+Ein Kabel zählt von Mitte zu Mitte der beiden Geräte. Der Abbau gibt die vollen Baukosten, das Erz der Kabel und den Inhalt zurück.
 
 ## 6. Technologische Einordnung
 

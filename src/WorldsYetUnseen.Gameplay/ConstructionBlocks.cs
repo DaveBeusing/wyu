@@ -1,0 +1,35 @@
+using System.Collections.Immutable;
+
+namespace WorldsYetUnseen.Gameplay;
+
+/// <param name="Device">Power device that a block of this type carries, or null.</param>
+/// <param name="SizeX">Length in grid cells of 25 cm before rotation.</param>
+public readonly record struct ConstructionBlockDefinition(PowerDeviceKind? Device, byte SizeX, byte SizeY, byte SizeZ,
+    ImmutableArray<InventoryAmount> Cost);
+
+/// <summary>Size and cost of every block type. Placed blocks depend on the sizes, so a type never changes its size.</summary>
+public static class ConstructionBlocks
+{
+    private static readonly ConstructionBlockDefinition Cube = new(null, 1, 1, 1, [new(InventoryItem.Ore, 1)]);
+    private static readonly ConstructionBlockDefinition LongBlock = new(null, 2, 1, 1, [new(InventoryItem.Ore, 2)]);
+    private static readonly ConstructionBlockDefinition Generator = new(PowerDeviceKind.FuelGenerator, 4, 3, 3, [new(InventoryItem.Ore, 12)]);
+    private static readonly ConstructionBlockDefinition Battery = new(PowerDeviceKind.Battery, 2, 3, 2,
+        [new(InventoryItem.Ore, 4), new(InventoryItem.Metal, 4)]);
+    private static readonly ConstructionBlockDefinition Smelter = new(PowerDeviceKind.Smelter, 3, 4, 3, [new(InventoryItem.Ore, 16)]);
+    private static readonly ConstructionBlockDefinition Junction = new(PowerDeviceKind.Junction, 1, 1, 1, [new(InventoryItem.Ore, 1)]);
+
+    public static bool TryGet(ConstructionBlockType type, out ConstructionBlockDefinition definition)
+    {
+        definition = type switch
+        {
+            ConstructionBlockType.Cube => Cube,
+            ConstructionBlockType.Long => LongBlock,
+            ConstructionBlockType.FuelGenerator => Generator,
+            ConstructionBlockType.Battery => Battery,
+            ConstructionBlockType.Smelter => Smelter,
+            ConstructionBlockType.Junction => Junction,
+            _ => default
+        };
+        return definition.SizeX != 0;
+    }
+}

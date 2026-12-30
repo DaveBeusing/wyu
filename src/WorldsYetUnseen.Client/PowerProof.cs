@@ -28,17 +28,15 @@ internal static class PowerProof
             Check(waypoints.TryAdd(new(index, planet.RadiusMeters, -index), new string((char)('\u4e00' + index), WorldName.MaximumLength), out waypoints) ==
                 WaypointChangeStatus.Applied, "The full waypoint list is invalid.");
 
-        var construction = new ConstructionState(1, FirstDevice + PowerState.MaximumDevices, [new(1, 8_000_000, 0, 0, 1)],
-            [.. Enumerable.Range(0, PowerState.MaximumDevices).Select(index =>
-                new ConstructionBlock(FirstDevice + (uint)index, 1, (short)(index * 3), 0, 0, ConstructionBlockType.Cube, 0))]);
+        var cubes = Construction(PowerState.Empty);
         var one = new PowerState(4, [new(FirstDevice, PowerDeviceKind.FuelGenerator, 17, 3), new(FirstDevice + 1, PowerDeviceKind.Battery, PowerRules.BatteryCapacity),
             new(FirstDevice + 2, PowerDeviceKind.Smelter, 5, 6, 7), new(FirstDevice + 3, PowerDeviceKind.Junction)],
             [new(FirstDevice, FirstDevice + 3), new(FirstDevice + 1, FirstDevice + 3), new(FirstDevice + 2, FirstDevice + 3)]);
-        var full = new PowerState(ulong.MaxValue, [.. construction.Blocks.Select(block => new PowerDevice(block.Id, PowerDeviceKind.Smelter,
+        var full = new PowerState(ulong.MaxValue, [.. cubes.Blocks.Select(block => new PowerDevice(block.Id, PowerDeviceKind.Smelter,
             PowerRules.MetalEnergy - 1, PowerRules.OreCapacity, PowerRules.MetalCapacity))],
-            [.. (from first in construction.Blocks from second in construction.Blocks where first.Id < second.Id select new PowerCable(first.Id, second.Id))
+            [.. (from first in cubes.Blocks from second in cubes.Blocks where first.Id < second.Id select new PowerCable(first.Id, second.Id))
                 .Take(PowerState.MaximumCables)]);
-        Check(construction.IsValid() && one.IsValid() && full.IsValid() && full.Cables.Length == PowerState.MaximumCables, "The power fixture is invalid.");
+        Check(cubes.IsValid() && Construction(one).IsValid() && Construction(full).IsValid() && one.IsValid() && full.IsValid() && full.Cables.Length == PowerState.MaximumCables, "The power fixture is invalid.");
 
         var (largest, otherBytes) = (0, 0);
         foreach (var savedLanding in new ProceduralLanding?[] { null, landing })
@@ -48,7 +46,7 @@ internal static class PowerProof
         {
             var plain = Encode(PowerState.Empty);
             var old = new byte[VolumeCheckpoint.MaximumGameBytes];
-            var oldLength = InventoryCheckpoint.Write(InventoryState.Starter, construction, savedLanding, player, 5, 123, savedCraft, loose, savedWaypoints, old);
+            var oldLength = InventoryCheckpoint.Write(InventoryState.Starter, cubes, savedLanding, player, 5, 123, savedCraft, loose, savedWaypoints, old);
             Check(plain.AsSpan().SequenceEqual(old.AsSpan(0, oldLength)) && plain[7] == (savedWaypoints.Items.IsEmpty
                 ? loose.Length != 0 ? '3' : savedCraft is null ? '1' : '2' : '4'), "A world without power is saved in another format.");
             Check(Decode(plain, out var none) == SaveGameValidation.Valid && ReferenceEquals(none, PowerState.Empty), "An older save has a power supply.");
@@ -63,7 +61,7 @@ internal static class PowerProof
                 var status = InventoryCheckpoint.Read(Save(bytes), out var items, out var blocks, out var readLanding, out var tick,
                     out var readCraft, out var readBodies, out var readWaypoints, out var read);
                 Check(status == SaveGameValidation.Valid && Same(read, power), "The power supply did not survive a save.");
-                Check(items is not null && items.OreCount == InventoryState.Starter.OreCount && blocks!.Blocks.SequenceEqual(construction.Blocks) &&
+                Check(items is not null && items.OreCount == InventoryState.Starter.OreCount && blocks!.Blocks.SequenceEqual(Construction(power).Blocks) &&
                     readLanding == savedLanding && tick == 123 && readCraft == savedCraft && WaypointProof.Same(readWaypoints, savedWaypoints) &&
                     (readBodies?.Length ?? 0) == (loose.Length == 0 ? 0 : bodies.Length), "The power supply changed another part of the save.");
                 var again = new byte[bytes.Length];
@@ -74,7 +72,7 @@ internal static class PowerProof
             byte[] Encode(PowerState power)
             {
                 var bytes = new byte[VolumeCheckpoint.MaximumGameBytes];
-                var length = InventoryCheckpoint.Write(InventoryState.Starter, construction, savedLanding, player, 5, 123, savedCraft, loose, savedWaypoints, power, bytes);
+                var length = InventoryCheckpoint.Write(InventoryState.Starter, Construction(power), savedLanding, player, 5, 123, savedCraft, loose, savedWaypoints, power, bytes);
                 Check(length > 0, "The save exceeds its budget.");
                 return bytes[..length];
             }
@@ -86,6 +84,7 @@ internal static class PowerProof
 
         void VerifyDamage()
         {
+            var construction = Construction(one);
             var buffer = new byte[PowerCheckpoint.BytesLimit];
             var valid = buffer[..PowerCheckpoint.Write(one, construction, buffer)];
             Check(PowerCheckpoint.Read(valid, construction, out var read) == SaveGameValidation.Valid && Same(read, one), "The section did not load.");
@@ -99,6 +98,7 @@ internal static class PowerProof
             Damage(bytes => bytes[3] = PowerState.MaximumCables + 1, SaveGameValidation.Malformed, "too many cables");
             Damage(bytes => bytes.AsSpan(4, 8).Clear(), SaveGameValidation.Malformed, "no revision");
             Damage(bytes => WriteUInt32LittleEndian(bytes.AsSpan(device), 1), SaveGameValidation.Malformed, "a device without its block");
+            Damage(bytes => (bytes[device + 8], bytes[device + 9]) = ((byte)PowerDeviceKind.Battery, 0), SaveGameValidation.Malformed, "a device in another block");
             Damage(bytes => WriteUInt32LittleEndian(bytes.AsSpan(device), FirstDevice + 1), SaveGameValidation.Malformed, "two devices in one block");
             Damage(bytes => WriteInt32LittleEndian(bytes.AsSpan(device + 4), PowerRules.CoalEnergy), SaveGameValidation.Malformed, "too much energy");
             Damage(bytes => WriteInt32LittleEndian(bytes.AsSpan(device + 4), -1), SaveGameValidation.Malformed, "negative energy");
@@ -110,8 +110,8 @@ internal static class PowerProof
             Damage(bytes => bytes[cable] = 3, SaveGameValidation.Malformed, "a cable to itself");
             Damage(bytes => bytes[cable + 2] = 0, SaveGameValidation.Malformed, "a cable laid twice");
 
-            Check(PowerCheckpoint.Write(one, ConstructionState.Empty, buffer) == -1 && PowerCheckpoint.Write(one with { Revision = 0 }, construction, buffer) == -1,
-                "A supply without its blocks or its revision was saved.");
+            Check(PowerCheckpoint.Write(one, ConstructionState.Empty, buffer) == -1 && PowerCheckpoint.Write(one with { Revision = 0 }, construction, buffer) == -1 &&
+                PowerCheckpoint.Write(PowerState.Empty, construction, buffer) == -1, "A supply without its blocks, its revision or its devices was saved.");
 
             void Damage(Action<byte[]> change, SaveGameValidation expected, string what)
             {
@@ -124,7 +124,7 @@ internal static class PowerProof
         void VerifyEnvelope()
         {
             var save = new byte[VolumeCheckpoint.MaximumGameBytes];
-            save = save[..InventoryCheckpoint.Write(InventoryState.Starter, construction, landing, player, 5, 123, craft, [], waypoints, one, save)];
+            save = save[..InventoryCheckpoint.Write(InventoryState.Starter, Construction(one), landing, player, 5, 123, craft, [], waypoints, one, save)];
             var other = OtherStart(save);
             Damage(bytes => WriteUInt16LittleEndian(bytes.AsSpan(other + 8), ushort.MaxValue), SaveGameValidation.Malformed, "a section longer than the save");
             Damage(bytes => bytes[other + 10] = 1, SaveGameValidation.Malformed, "a used reserved field");
@@ -133,14 +133,21 @@ internal static class PowerProof
             Damage(bytes => bytes[7] = (byte)'6', SaveGameValidation.Unsupported, "an unknown format");
             var inner = other + 12 + ReadUInt16LittleEndian(save.AsSpan(other + 8));
             Damage(bytes => bytes[inner + 7] = (byte)'7', SaveGameValidation.Unsupported, "a second power supply");
+            // The same world without its power section: the generator block has no device any more.
+            Damage(bytes =>
+            {
+                bytes[7] = (byte)'4';
+                WriteUInt16LittleEndian(bytes.AsSpan(12), (ushort)(save.Length - inner));
+                save.AsSpan(inner).CopyTo(bytes.AsSpan(other));
+            }, SaveGameValidation.Malformed, "device blocks without a power supply", save.Length - (inner - other));
             for (var length = 0; length < save.Length; length++)
                 Check(Decode(save[..length], out _) != SaveGameValidation.Valid, $"A save of {length} bytes loaded.");
 
-            void Damage(Action<byte[]> change, SaveGameValidation expected, string what)
+            void Damage(Action<byte[]> change, SaveGameValidation expected, string what, int? length = null)
             {
                 var bytes = save.ToArray();
                 change(bytes);
-                Check(Decode(bytes, out var damaged) == expected && ReferenceEquals(damaged, PowerState.Empty), $"A save with {what} loaded.");
+                Check(Decode(bytes[..(length ?? bytes.Length)], out var damaged) == expected && ReferenceEquals(damaged, PowerState.Empty), $"A save with {what} loaded.");
             }
         }
 
@@ -149,6 +156,22 @@ internal static class PowerProof
         SaveGameValidation Decode(byte[] game, out PowerState power) =>
             InventoryCheckpoint.Read(Save(game), out _, out _, out _, out _, out _, out _, out _, out power);
     }
+
+    /// <summary>One block per possible device; blocks without a device in <paramref name="power"/> are cubes.</summary>
+    private static ConstructionState Construction(PowerState power) =>
+        new(1, FirstDevice + PowerState.MaximumDevices, [new(1, 8_000_000, 0, 0, 1)],
+            [.. Enumerable.Range(0, PowerState.MaximumDevices).Select(index =>
+            {
+                var id = FirstDevice + (uint)index;
+                var type = !power.TryGetDevice(id, out var device) ? ConstructionBlockType.Cube : device.Kind switch
+                {
+                    PowerDeviceKind.FuelGenerator => ConstructionBlockType.FuelGenerator,
+                    PowerDeviceKind.Battery => ConstructionBlockType.Battery,
+                    PowerDeviceKind.Smelter => ConstructionBlockType.Smelter,
+                    _ => ConstructionBlockType.Junction
+                };
+                return new ConstructionBlock(id, 1, (short)(index * 5), 0, 0, type, 0);
+            })]);
 
     private static int OtherStart(ReadOnlySpan<byte> save) =>
         InventoryCheckpoint.HeaderBytes + ReadUInt16LittleEndian(save[8..]) + ReadUInt16LittleEndian(save[10..]);

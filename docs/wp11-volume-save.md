@@ -211,7 +211,8 @@ section that the same world has without power, `WYUVOL03` to `WYUVOL06`.
 The power section holds a version, both counts and the revision in 12 bytes. Each device
 takes 12 bytes for ID, energy, kind, input and output. Each cable takes two bytes, the
 positions of its ends in the device list. A full supply adds 792 bytes. A device without
-its block, an unordered or repeated entry and any value outside the rules reject the save.
+its block, a device block without its device, an unordered or repeated entry and any value
+outside the rules reject the save.
 The writer refuses such a state too.
 
 Without devices the writer keeps the earlier encoding byte for byte, and older saves load

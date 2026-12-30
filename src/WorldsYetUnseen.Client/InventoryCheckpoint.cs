@@ -192,8 +192,14 @@ internal static class InventoryCheckpoint
         if (constructionStatus != SaveGameValidation.Valid)
             return constructionStatus;
         var restoredPower = PowerState.Empty;
-        if (powerEnvelope && PowerCheckpoint.Read(powerSection, buildings!, out restoredPower) is not SaveGameValidation.Valid and var powerStatus)
-            return powerStatus;
+        if (powerEnvelope)
+        {
+            var powerStatus = PowerCheckpoint.Read(powerSection, buildings!, out restoredPower);
+            if (powerStatus != SaveGameValidation.Valid)
+                return powerStatus;
+        }
+        else if (!BaseOperations.Matches(buildings!, restoredPower))
+            return SaveGameValidation.Malformed;
         var environment = ProceduralLanding.Read(checkpoint, other, out landing, out environmentTick);
         if (environment != SaveGameValidation.Valid)
             return environment;

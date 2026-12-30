@@ -22,6 +22,9 @@ internal static class Program
         ];
         (string Name, Action Run)[] power =
         [
+            (nameof(BaseTests.EveryBlockHasItsSizeAndCost), BaseTests.EveryBlockHasItsSizeAndCost),
+            (nameof(BaseTests.DevicesCablesAndCostsChangeTogether), BaseTests.DevicesCablesAndCostsChangeTogether),
+            (nameof(BaseTests.RefusalsChangeNothing), BaseTests.RefusalsChangeNothing),
             (nameof(PowerTests.StartingValuesGiveTheDocumentedStart), PowerTests.StartingValuesGiveTheDocumentedStart),
             (nameof(PowerTests.EveryStepBalancesForAnyCallLengthAndBuildOrder), PowerTests.EveryStepBalancesForAnyCallLengthAndBuildOrder),
             (nameof(PowerTests.NetworksStaySeparateAndShortageKeepsProgress), PowerTests.NetworksStaySeparateAndShortageKeepsProgress),

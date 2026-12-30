@@ -118,7 +118,7 @@ internal static class ConstructionCheckpoint
             if (block.Id <= previous || block.Id >= nextId ||
                 anchorIndex < 0 || AnchorIndex(anchors, block.Id) >= 0)
                 return SaveGameValidation.Malformed;
-            if (block.Type is not (ConstructionBlockType.Cube or ConstructionBlockType.Long))
+            if (!ConstructionBlocks.TryGet(block.Type, out _))
                 return SaveGameValidation.Unsupported;
             if (!block.TryGetGridBounds(out _))
                 return SaveGameValidation.Malformed;
