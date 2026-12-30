@@ -149,7 +149,8 @@ internal static class ReferenceViewpointTests
         Check(held == 0 && released > 0, $"{held} of {walks} walks were held on open ground, {released} steps were released.");
     }
 
-    /// <summary>The release must not become a climb. On a planet of steep ridges the exact step may free a stopped player only onto walkable ground.</summary>
+    /// <summary>The release must not become a climb. On a planet of steep ridges the exact step may free a stopped player onto walkable
+    /// ground. A player who hangs on a steep edge without ground below may also come loose, but never upwards.</summary>
     internal static void SteepGroundStillStopsThePlayer()
     {
         const int units = PlanetDensityField.UnitsPerCell;
@@ -158,7 +159,7 @@ internal static class ReferenceViewpointTests
             PlanetDensityField.GeneratorVersion, PlanetDensityField.TerrainSchemaVersion, 1, recipe.ParameterSha256,
             ReferencePlanet.RadiusMeters), recipe);
         var top = new PlanetVector(0, ReferencePlanet.RadiusMeters + 20, 0);
-        var (released, loose, stops) = (0, 0, 0);
+        var (released, loose, climbed, stops) = (0, 0, 0, 0);
         ConnectedPlanetTests.PublishAsync(field, VolumeStreamingSelection.Select(field.Descriptor, top, East, width: 4).WithFineMeshes(), terrain =>
         {
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing steep collision");
@@ -176,17 +177,55 @@ internal static class ReferenceViewpointTests
                         break;
                     if (draft.Result.Status == PlanetWalkStatus.Held)
                         stops++;
-                    else if (terrain.TryPlanMovement(state, cosine, sine, out _) is { Result.Status: PlanetWalkStatus.Held })
+                    else if (terrain.TryPlanMovement(state, cosine, sine, out _) is { } ordinary &&
+                        Length(Subtract(ordinary.Result.State.Position, state.Position)) < 0.0001)
                     {
                         released++;
-                        if (!draft.Result.Grounded) loose++;
+                        if (!draft.Result.Grounded)
+                        {
+                            loose++;
+                            if (ordinary.Result.Grounded || Length(draft.Result.State.Position) > Length(state.Position) + 0.00001)
+                                climbed++;
+                        }
                     }
                     state = draft.Result.State;
                 }
             }
         }).GetAwaiter().GetResult();
         Console.WriteLine($"Steep ground: {stops} stopped steps, {released} released by the exact step, {loose} of them off walkable ground.");
-        Check(stops > 0 && loose == 0, $"{loose} released steps left the player on steep ground, {stops} steps were stopped.");
+        Check(stops > 0 && climbed == 0, $"{climbed} released steps led up steep ground, {stops} steps were stopped.");
+    }
+
+    /// <summary>Captured places on the natural ground of the default cave world. The plain step stopped the player there in the air
+    /// beside a steep edge for good, or on walkable ground for one step with a remainder far below a micrometre. In a dug pit the
+    /// second case lasts as well. The first step must already move the player.</summary>
+    internal static void SteepEdgesDoNotFreezeThePlayer()
+    {
+        var planet = new CavePlanet(Planet.Descriptor.WorldId, 42, connected: false);
+        foreach (var (name, state, forward, right) in new (string, PlanetWalkState, double, double)[]
+        {
+            ("steep edge", new(new(4077.691271352348, -43.79078364133358, 27.266392137008722),
+                new(-0.010736857279183455, -0.9999423283739994, -0.00024458485454707476), default), 0.6558609974897412, 0.7548816807763729),
+            ("walkable ground", new(new(4107.983511906478, -30.64522269403643, 29.959087655214198),
+                new(-0.007458092881845125, -0.999972163424517, -0.00022187081166721436),
+                new(0.15978679507883348, -0.0011919964879519931, 0.0011653081337930898)), 0.5860912236447687, -0.8102450725345868),
+        })
+            ConnectedPlanetTests.PublishAsync(planet.Field, CaveTerrain.Select(planet.Descriptor, state.Position, state.Heading), terrain =>
+            {
+                Check(terrain.TryPlanMovement(state, forward, right, VolumeWalkingPolicy.None, out _, CaveTerrain.Queries) is { } plain &&
+                    Length(Subtract(plain.Result.State.Position, state.Position)) < 0.0001, $"The plain step no longer stops at the {name}.");
+                var player = state;
+                var first = 0d;
+                for (var tick = 0; tick < 30; tick++)
+                {
+                    player = CaveTerrain.TryPlanMovement(terrain, player, forward, right, out var status)?.Result.State
+                        ?? throw new InvalidOperationException($"A step at the {name} got no answer ({status}).");
+                    if (tick == 0) first = Length(Subtract(player.Position, state.Position));
+                }
+                var way = Length(Subtract(player.Position, state.Position));
+                Console.WriteLine(FormattableString.Invariant($"The player left the {name} by {way:F2} m in 30 steps, {first:F3} m in the first."));
+                Check(first > 0.03 && way > 0.3, $"The {name} froze the player.");
+            }).GetAwaiter().GetResult();
     }
 
     /// <summary>The same for the default world with caves, from its start beside the cave mouth.</summary>

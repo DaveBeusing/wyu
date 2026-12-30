@@ -3,8 +3,10 @@ namespace WorldsYetUnseen.PlayCheck;
 /// <summary>Virtual key codes that the checks use.</summary>
 internal enum Key
 {
-    Backspace = 0x08, Enter = 0x0D, Escape = 0x1B, Space = 0x20, Left = 0x25, Up = 0x26, Right = 0x27, Down = 0x28,
-    K = 0x4B, S = 0x53, W = 0x57, F1 = 0x70, F2 = 0x71, F3 = 0x72, F5 = 0x74, F6 = 0x75, F10 = 0x79,
+    Backspace = 0x08, Tab = 0x09, Enter = 0x0D, Escape = 0x1B, Space = 0x20, Left = 0x25, Up = 0x26, Right = 0x27, Down = 0x28,
+    Digit3 = 0x33, Digit5 = 0x35,
+    B = 0x42, C = 0x43, E = 0x45, F = 0x46, I = 0x49, K = 0x4B, M = 0x4D, N = 0x4E, S = 0x53, U = 0x55, W = 0x57, X = 0x58,
+    F1 = 0x70, F2 = 0x71, F3 = 0x72, F5 = 0x74, F6 = 0x75, F10 = 0x79,
 }
 
 /// <summary>One running game: what it shows, and the keys that reach it.</summary>
@@ -15,6 +17,8 @@ internal interface IGame : IDisposable
     string Console { get; }
     (int Width, int Height) ClientSize { get; }
     void Send(Key key, bool down);
+    /// <summary>Turns the view with the mouse, by angles in radians: to the right and up.</summary>
+    void Turn(double yaw, double pitch);
     Picture Capture();
     /// <summary>Waits and stops the run when a person uses the computer or the game fails.</summary>
     void Wait(int milliseconds);
@@ -111,11 +115,15 @@ internal static class GameDriver
         MenuText.Position(game.Performance) ?? throw new CheckFailedException("The F1 diagnostics show no position.");
 
     /// <summary>Holds a key and repeats it like a keyboard does.</summary>
-    internal static void Hold(this IGame game, Key key, double seconds)
+    internal static void Hold(this IGame game, Key key, double seconds) => game.HoldUntil(key, static () => false, seconds);
+
+    /// <summary>Holds a key until a condition is met or the time is over.</summary>
+    internal static bool HoldUntil(this IGame game, Key key, Func<bool> condition, double seconds)
     {
+        var met = false;
         try
         {
-            for (var waited = 0; waited < seconds * 1000; waited += PollMilliseconds)
+            for (var waited = 0; waited < seconds * 1000 && !(met = condition()); waited += PollMilliseconds)
             {
                 game.Send(key, true);
                 game.Wait(PollMilliseconds);
@@ -123,6 +131,22 @@ internal static class GameDriver
         }
         finally { game.Send(key, false); }
         game.Wait(200);
+        return met;
+    }
+
+    /// <summary>Runs one command of the F3 console and waits for its result.</summary>
+    internal static void Command(this IGame game, string command, string expected)
+    {
+        game.Press(Key.F3);
+        game.Until(() => game.Console.Length != 0, "the console");
+        game.Type(command);
+        game.Press(Key.Enter);
+        var done = game.TryUntil(() => game.Console.Contains(expected, StringComparison.Ordinal));
+        var seen = OneLine(game.Console);
+        game.Press(Key.F3);
+        game.Until(() => game.Console.Length == 0, "the closed console");
+        if (!done)
+            throw new CheckFailedException($"\"{command}\" did not answer \"{expected}\". Console: \"{seen}\"");
     }
 
     /// <summary>Switches the F1 diagnostics off, waits until the start notice is gone and takes a picture.
