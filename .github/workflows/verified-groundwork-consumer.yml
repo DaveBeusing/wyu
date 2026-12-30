@@ -22,13 +22,13 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '52720354029'
+      GROUNDWORK_RUN_ID: '52753902547'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: '69943b7129c9d6c04965031c9a1897290e499305'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: 'AAC25D8A9EDA3E5D29376D289279A3BF5AB38A579AFFCED8DFF65595B0993168'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.52720354029.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.52720354029.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'F3164DF8FEABE6AC554948D115C524F0DBD4159507CFEF3A5E5F869916C4BAEB'
+      GROUNDWORK_EXPECTED_HEAD_SHA: 'ae59ebea5839e0156029128ab76f5da78dd68a62'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: 'B7654175352FC86CE1B17E6D18B1E9F765B61814C72323C5EE9FA238FBE70717'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.52753902547.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.52753902547.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'E090857281AD67EF71F8ED8FD03478BABA416413F9539103E31984D55ED5B9F9'
       GROUNDWORK_LICENSE_SHA256: 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -247,7 +247,7 @@ jobs:
         # Two short runs per scenario prove the harness and exact playback. They never evaluate the gate.
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: |
-          # Each scenario has its own process, settings and output. Two at a time fit the runner, longest first.
+          # Each scenario has its own process, settings and output. Three at a time fit the runner, longest first.
           $scenarios = [ordered]@{
             protected = @('-Scenario', 'protected', '-Terrain', 'reference')
             coverage = @('-Scenario', 'coverage')
@@ -256,7 +256,7 @@ jobs:
             active = @()
             reference = @('-Terrain', 'reference')
           }
-          $results = @($scenarios.GetEnumerator() | ForEach-Object -ThrottleLimit 2 -Parallel {
+          $results = @($scenarios.GetEnumerator() | ForEach-Object -ThrottleLimit 3 -Parallel {
             $output = Join-Path $env:RUNNER_TEMP "wp18-frame-gate-$($_.Key)"
             $options = $_.Value
             $watch = [Diagnostics.Stopwatch]::StartNew()

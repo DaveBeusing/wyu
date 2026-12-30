@@ -50,6 +50,14 @@ triangle tests. Most of their time is the ordinary sweep that ends without an
 answer. The longest run of consecutive exhausted steps was 103. The slowest step
 took 21 percent of a 60 Hz tick.
 
+### First step after a start
+
+The first exact step of a process also compiles its code. The game therefore plans one exact step right after
+a world opens and drops it, before the player walks (`ReferenceWalking.TryPrepareExactStep`). In five
+alternating pairs of fresh processes (Linux container, 30 December 2026), the first exact step at the saved
+position took 9.5 to 9.8 ms without this and 0.09 to 0.10 ms with it. The preparation itself took 9.7 to
+11.5 ms. It moves the cost to the first tick of a session and does not remove it.
+
 ## First portable witness
 
 The explicit Gameplay.Tests option `--cave-fallback-first-witness` runs only the

@@ -16,18 +16,25 @@ check, so a successful metadata observation does not promise that saving is
 currently available.
 
 Use **Up/Down** to select, **Enter** to open and **Esc** to leave the selector.
-**F5** refreshes while retaining the selected world identity when it still
-exists. **More worlds** continues the bounded scan. Each page contains at most
-32 worlds and examines at most 256 filesystem entries. A sparse segment may
-therefore be empty while more entries remain. Missing-manifest directories and
+**F2** names the selected world. A name has up to 24 letters, digits, spaces and
+`.` `,` `-`; an empty name removes it. **F5** refreshes while retaining the
+selected world identity when it still exists. **More worlds** continues the
+bounded scan. Each page contains at most 32 worlds and examines at most 256
+filesystem entries. A sparse segment may therefore be empty while more entries
+remain. Missing-manifest directories and
 orphaned manifests stay visible so an unavailable world is not silently hidden.
 
 The list also refreshes after a failed open or returning from seed/import
 confirmation. Normal and Free Test World catalogues keep their separate roots;
-this does not add rename, delete or import actions or change session exits.
+this does not add delete or import actions or change session exits.
 Checkpoint information is inspected only for the selected entry, with at most
 one outstanding read and no queued work for every row. Stale completions never
 replace another world's metadata or notice.
+
+The name is stored as UTF-8 text in `<world identity>.name` beside the world
+manifest and is replaced atomically. It is display text only: naming changes
+neither the manifest nor the checkpoint, and a missing or damaged name file
+shows the world without a name. Importing a world into a new slot keeps its name.
 
 The save time is the last write time of the committed checkpoint file. The save
 format does not store it, so existing worlds show it too. Copying a save with a
@@ -54,6 +61,43 @@ generation. A checkpoint takes the finalized cut, then the I/O worker
 writes it through the two-member NTFS protocol. The restore path rebuilds
 terrain from the saved seed and overlay before admitting movement at the
 saved position.
+
+## Autosave
+
+Worlds opened from the planet or Free Test World selector are saved automatically
+every five minutes. Settings → **Autosave** switches this off. A due autosave
+waits up to one minute for a moment without walking, then runs anyway. It never
+runs in flight, in a menu, during a terrain edit, a cave climb or a pending
+construction update, and not in read-only worlds. After a landing a due
+autosave follows on the ground. **F5** restarts the interval. Missions, the craft
+pilot, loose-rock sessions, scene views and worlds opened with a slot argument
+have no autosave.
+
+An autosave never touches the manual save. It has its own slot in
+`autosave/<world identity>/v2` beside the world list, in the same format and with
+the same two-member protocol. The game loop only takes the committed cut between
+two ticks; encoding, flushing and publishing run on one worker. Each session
+reserves a new slot and lists it after its first commit. It then removes only
+autosaves that were read when the world was opened, still hold the same state,
+and were either offered to the player or passed by a manual save. Unreadable
+autosaves and those of another running game stay.
+
+When an autosave holds progress beyond the manual save, the selector shows its
+time, and opening the world asks which state to continue. The world tick decides
+this, so a computer clock that was set back does not hide an autosave. Continuing the
+autosave leaves the manual save unchanged until the next **F5**. A world that was
+never saved by hand can continue from its autosave. Leaving without saving
+keeps the last autosave, so that choice can still be reversed.
+
+If the manual save is damaged, an intact autosave can continue in a new world.
+The damaged files are kept, and a surviving older save still opens read-only. If
+an autosave cannot be read, for example while another program uses it, the
+selector says so and can read it again.
+
+A failed autosave shows one notice, keeps the previous autosave and retries every
+minute. The session menu shows the time of the last autosave or that autosave is
+failing. With diagnostics enabled, `autosave-capture` records the time on the game
+loop and `autosave` the time on the worker.
 
 ## Action feedback
 

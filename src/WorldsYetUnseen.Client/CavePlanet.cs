@@ -1,4 +1,5 @@
 using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
@@ -37,6 +38,20 @@ internal sealed class CavePlanet
 
     internal PlanetDescriptor Descriptor { get; }
     internal PlanetGeologyField Field { get; }
+
+    /// <summary>Metres below the uncarved ground, negative above it. Reads the landform recipe, never published terrain.</summary>
+    internal double Depth(PlanetVector position) => Radius - FlightVector.Length(position) +
+        Field.SampleLandform(Descriptor.SampleAt(position).Vertex).Elevation / (double)PlanetDensityField.UnitsPerCell;
+
+    /// <summary>Share of the cave sound: silent down to half a metre below the ground, full from two and a half.</summary>
+    internal float Enclosure(PlanetVector position) => (float)Math.Clamp((Depth(position) - .5) / 2, 0, 1);
+
+    /// <summary>Both basalts share the basalt step. Ember ore sits in slate and sounds like it.</summary>
+    internal static bool TryFootstep(ushort publishedMaterial, out GameplaySound sound)
+    {
+        sound = publishedMaterial is MiddleRock or Ore ? GameplaySound.SlateFootstep : GameplaySound.BasaltFootstep;
+        return SupportsMaterial(publishedMaterial);
+    }
 
     internal static bool SupportsMaterial(ushort material) => material is ShallowRock or MiddleRock or DeepRock or Ore;
 }

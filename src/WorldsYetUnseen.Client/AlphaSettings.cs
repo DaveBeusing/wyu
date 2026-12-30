@@ -3,14 +3,20 @@ using System.Text.Json;
 namespace WorldsYetUnseen.Client;
 
 internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bool InvertVertical,
-    float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false)
+    float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false,
+    SkyEffects Sky = default, int Brightness = AlphaSettings.StandardBrightness, bool Autosave = true)
 {
+    /// <summary>Percent of the authored exposure. The range keeps nights darker than days and highlights readable.</summary>
+    internal const int StandardBrightness = 100;
+    internal const int MinimumBrightness = 50;
+    internal const int MaximumBrightness = 200;
     private static readonly (int Width, int Height)[] Sizes = [(960, 540), (1280, 720), (1600, 900)];
     internal static AlphaSettings Defaults => new(0, 100, false);
     internal static int SizeCount => Sizes.Length;
     internal (int Width, int Height) Size => Sizes[SizeIndex];
     internal bool IsValid => SizeIndex >= 0 && SizeIndex < SizeCount && Sensitivity is >= 25 and <= 300 &&
-        ValidVolume(MasterVolume) && ValidVolume(EffectsVolume) && ValidVolume(EnvironmentVolume);
+        ValidVolume(MasterVolume) && ValidVolume(EffectsVolume) && ValidVolume(EnvironmentVolume) && Sky.IsValid &&
+        Brightness is >= MinimumBrightness and <= MaximumBrightness;
     private static bool ValidVolume(float value) => float.IsFinite(value) && value is >= 0 and <= 1;
 }
 
@@ -95,7 +101,13 @@ internal sealed class AlphaSettingsStore(string directory)
                     masterVolume = settings.MasterVolume,
                     effectsVolume = settings.EffectsVolume,
                     environmentVolume = settings.EnvironmentVolume,
-                    muted = settings.Muted
+                    muted = settings.Muted,
+                    nightSky = settings.Sky.NightSky.ToString(),
+                    clouds = settings.Sky.Clouds.ToString(),
+                    groundFog = settings.Sky.GroundFog,
+                    distantHills = settings.Sky.DistantHills,
+                    brightness = settings.Brightness,
+                    autosave = settings.Autosave
                 });
                 stream.Flush(flushToDisk: true);
             }
@@ -149,13 +161,14 @@ internal sealed class AlphaSettingsStore(string directory)
 
         if (!ReadVolume("masterVolume", out var master) || !ReadVolume("effectsVolume", out var effects) ||
             !ReadVolume("environmentVolume", out var environment)) return null;
-        bool muted = false;
-        if (root.TryGetProperty("muted", out var mute))
-        {
-            if (mute.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) return null;
-            muted = mute.GetBoolean();
-        }
-        var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted);
+        // Files from before these settings existed keep effects off and autosave on.
+        if (!ReadFlag("muted", out var muted) || !ReadFlag("groundFog", out var fog) || !ReadFlag("distantHills", out var hills) ||
+            !ReadFlag("autosave", out var autosave, missing: true) ||
+            !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
+        var brightness = AlphaSettings.StandardBrightness;
+        if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
+        var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
+            new(night, clouds, fog, hills), brightness, autosave);
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)
@@ -164,6 +177,26 @@ internal sealed class AlphaSettingsStore(string directory)
             return !root.TryGetProperty(name, out var property) ||
                 property.ValueKind == JsonValueKind.Number && property.TryGetSingle(out value) &&
                 float.IsFinite(value) && value is >= 0 and <= 1;
+        }
+
+        bool ReadFlag(string name, out bool value, bool missing = false)
+        {
+            value = missing;
+            if (!root.TryGetProperty(name, out var property)) return true;
+            value = property.ValueKind == JsonValueKind.True;
+            return property.ValueKind is JsonValueKind.True or JsonValueKind.False;
+        }
+
+        // Exact names only: the enum parser would also take numbers and combinations.
+        bool ReadName<T>(string name, out T value) where T : struct, Enum
+        {
+            value = default;
+            if (!root.TryGetProperty(name, out var property)) return true;
+            if (property.ValueKind != JsonValueKind.String) return false;
+            var index = Array.IndexOf(Enum.GetNames<T>(), property.GetString());
+            if (index < 0) return false;
+            value = Enum.GetValues<T>()[index];
+            return true;
         }
 
         bool ReadInt(string name, out int value)

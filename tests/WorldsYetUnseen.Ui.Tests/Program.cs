@@ -25,22 +25,25 @@ Console.WriteLine("PASS: optional telemetry refuses an incomplete 12-pixel viewp
 
 // Real menu wording, with a failed-open notice and full checkpoint identity.
 // This checks presentation only; it makes no persistence/outcome-authority claim.
-var catalogue = "WYU · Free Test World\n> Continue world (1/1 on this page)\n0123456789abcdef 0123456789abcdef\n" +
+var catalogue = "WYU · Free Test World\n> Continue WWWWWWWWWWWWWWWWWWWWWWWW (32/32)\n0123456789abcdef 0123456789abcdef\n" +
     "Saved 2026-12-27 12:34\nSeed 18446744073709551615\nProfile Far Horizon\nCheckpoint generation 18446744073709551615\n" +
     "Checkpoint ID 0123456789abcdef 0123456789abcdef\n" +
     "This world has damaged checkpoint data. Its files were kept.\nStatus is from the last check; F5 checks again.\n\n" +
     "This world could not be opened while busy or recovering. Try again.\nChoose a new world for a separate slot.\n\n" +
-    "Up / Down to choose · Enter to open\nF5 refreshes this list · Esc exits";
+    "Up / Down to choose · Enter to open\nF2 names this world · F5 refreshes · Esc exits";
 var terminal = "WYU paused\n> Resume\nSave\nSettings\nControls\nLeave\nSave and Leave\n" +
     "The terrain session is closed. Return to the menu and reopen this world. " +
     "Saving is unavailable. You can leave without saving.";
 var longReason = "Save failed. The checkpoint could not be confirmed at " + new string('W', 160) +
     ". The previous checkpoint was kept. Return to the menu and check storage access.\nEsc returns to the menu.";
-var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\n" +
+var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\nBrightness 100% (set by start option)\nAutosave On\nSky and hills Off\n" +
     "Apply\nCancel\nReset\nSave failed; previous window size could not be restored";
 var controls = "Controls\nWASD move · Mouse look\nE remove terrain · Q add terrain\n1/2 fill material\nI inventory · B build\n" +
     "F6 flight\nF5 save · F10 save and leave\nF2 test actions · F1 diagnostics · F3 console\nEsc back";
-var samples = new[] { catalogue, terminal, settings, controls, longReason, "Terrain edit held. Wait for coverage, then try again." };
+var skyEffects = "Sky and hills (preview)\nNight sky Stars (shown with other effects)\n> Clouds Layers\nGround fog On\nDistant hills On\nBack\n" +
+    "Chosen: stars, cloud layers, ground fog, distant hills. Clouds, aurora and fog are not drawn: " + new string('W', 40) + "\n" +
+    "Select Apply in Settings. Changes show when you next open a Far Horizon world\nUp/Down select; Left/Right edit; Esc back";
+var samples = new[] { catalogue, terminal, settings, skyEffects, controls, longReason, "Terrain edit held. Wait for coverage, then try again." };
 var cases = 0;
 var oldOverflow = 0;
 foreach (var scale in new[] { 100, 125, 150, 200 })

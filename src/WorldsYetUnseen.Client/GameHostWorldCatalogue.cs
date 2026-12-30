@@ -40,18 +40,20 @@ internal static partial class GameHost
                     var requestedWorld = choice.World;
                     inspection = Task.Run(() => VolumeWorldSlot.ReadCatalogueMetadata(root, requestedWorld));
                 }
-                var label = CatalogueChoiceLabel(choice, page, defaultProfile, freeTestWorld, referenceAurora);
+                var label = CatalogueChoiceLabel(choice, page, defaultProfile, freeTestWorld, referenceAurora, metadata?.Name);
                 var details = choice.Kind == WorldCatalogueChoiceKind.Existing
                     ? CatalogueMetadataCaption(metadata) : null;
                 var slotHint = CatalogueSlotHint(choice, page);
                 var status = notice?.ForChoice(choice) ?? refreshNotice ?? CataloguePageNotice(page);
                 var guidance = !craftPilot && !referenceAurora && choice.Kind == WorldCatalogueChoiceKind.NewDefault
                     ? "Up for Far Horizon\n" : "";
+                var refreshHint = choice.Kind == WorldCatalogueChoiceKind.Existing
+                    ? "F2 names this world · F5 refreshes" : "F5 refreshes this list";
                 overlay.Menu = $"WYU · {menuTitle}\n> {label}" +
                     (details is null ? "" : $"\n{details}") +
                     (slotHint is null ? "" : $"\n{slotHint}") +
                     (status is null ? "" : $"\n\n{status}") +
-                    $"\n\n{guidance}Up / Down to choose · Enter to open\nF5 refreshes this list · Esc exits";
+                    $"\n\n{guidance}Up / Down to choose · Enter to open\n{refreshHint} · Esc exits";
                 await Task.Delay(16, token).ConfigureAwait(false);
                 var prior = selection.Selected;
                 var action = selection.Handle(window.Capture());
@@ -81,6 +83,22 @@ internal static partial class GameHost
                     notice = null;
                     SelectionChanged();
                     refreshNotice = null;
+                    continue;
+                }
+                if (action == WorldCatalogueAction.Rename)
+                {
+                    choice = selection.Selected;
+                    // Wait for the current name, and leave no read open that could block replacing its file.
+                    await DrainInspectionAsync().ConfigureAwait(false);
+                    var known = metadata is not null ? metadata.Name
+                        : await Task.Run(() => WorldName.Read(root, choice.World)).ConfigureAwait(false);
+                    if (await ChooseWorldNameAsync(window, overlay, known, token).ConfigureAwait(false) is not { } name ||
+                        name.Trim() == (known ?? ""))
+                        continue;
+                    var written = await Task.Run(() => WorldName.TryWrite(root, choice.World, name)).ConfigureAwait(false);
+                    SetNotice(choice, written ? "World name saved."
+                        : "The name could not be saved. Its world files were kept. Check storage access, then try again.");
+                    await RefreshAsync(choice).ConfigureAwait(false);
                     continue;
                 }
                 if (action != WorldCatalogueAction.Open)
@@ -118,7 +136,12 @@ internal static partial class GameHost
                 var opened = await Task.Run(() =>
                 {
                     var loaded = VolumeWorldSlot.OpenForCatalogue(root, choice.World, out var result);
-                    return (Slot: loaded, Status: result);
+                    if (loaded is null ? result is not (VolumeSlotStatus.Empty or VolumeSlotStatus.Corrupt) : loaded.NeedsInventoryImport)
+                        return (Slot: loaded, Status: result, Autosave: (AutosaveOffer?)null);
+                    var offer = VolumeWorldSlot.ReadAutosave(root, choice.World, loaded?.Checkpoint, settle: true);
+                    if (loaded is null && offer.Checkpoint is not null)
+                        loaded = VolumeWorldSlot.OpenWithoutSave(root, choice.World);
+                    return (Slot: loaded, Status: result, Autosave: (AutosaveOffer?)offer);
                 }).ConfigureAwait(false);
                 if (opened.Slot is { } slot)
                 {
@@ -133,6 +156,17 @@ internal static partial class GameHost
                     {
                         SetNotice(choice, "The craft pilot supports Far Horizon worlds. Choose New Test World; this slot was kept.");
                         slot.Dispose();
+                        await RefreshAsync(choice).ConfigureAwait(false);
+                        continue;
+                    }
+                    if (opened.Autosave is { } autosave)
+                    {
+                        var (chosen, failed) = await ChooseAutosaveAsync(window, overlay, root, choice.World, slot, autosave, token)
+                            .ConfigureAwait(false);
+                        if (chosen is not null)
+                            return chosen;
+                        if (failed is not null)
+                            SetNotice(choice, failed);
                         await RefreshAsync(choice).ConfigureAwait(false);
                         continue;
                     }
@@ -183,8 +217,11 @@ internal static partial class GameHost
                 var failure = opened.Status switch
                 {
                     VolumeSlotStatus.Incompatible => "This world has incompatible or missing metadata. Its files were kept.",
-                    VolumeSlotStatus.Corrupt => "This world has damaged checkpoint data. Its files were kept.",
-                    VolumeSlotStatus.Empty => "This world has no committed checkpoint yet.",
+                    VolumeSlotStatus.Corrupt => "This world has damaged checkpoint data. Its files were kept." +
+                        (opened.Autosave is { Unreadable: true } ? "\nIts autosave could not be read either. Press Enter to try again." : ""),
+                    VolumeSlotStatus.Empty => opened.Autosave is { Unreadable: true }
+                        ? "This world was never saved by hand and its autosave could not be read.\nIts files were kept. Press Enter to try again."
+                        : "This world has no committed checkpoint yet.",
                     VolumeSlotStatus.Busy or VolumeSlotStatus.Indeterminate => "This world could not be opened while busy or recovering. Try again.",
                     _ => "This world could not be opened. Check storage access, then try again.",
                 };
@@ -238,8 +275,73 @@ internal static partial class GameHost
         }
     }
 
-    private static string CatalogueChoiceLabel(WorldCatalogueChoice choice, WorldCataloguePage page,
-        VolumeWorldSlot.WorldProfile defaultProfile, bool freeTestWorld, bool referenceAurora) => choice.Kind switch
+    // Returns the world to open, or null with an optional reason. Disposes the slot unless it is returned.
+    private static async Task<(VolumeWorldSlot? Slot, string? Failure)> ChooseAutosaveAsync(WindowsHostModule window, AlphaOverlay overlay,
+        string root, Guid world, VolumeWorldSlot slot, AutosaveOffer offer, CancellationToken token)
+    {
+        VolumeWorldSlot? result = null;
+        try
+        {
+            var lastSavedAt = slot.Checkpoint is { } last ? SaveTime.OfVolume(root, world, last.Generation) : null;
+            while (offer.Asks)
+            {
+                var prompt = new AutosavePrompt(offer, slot.Checkpoint is not null, lastSavedAt, damaged: slot.ReadOnly);
+                AutosaveChoice choice;
+                do
+                {
+                    overlay.Menu = prompt.Menu;
+                    await Task.Delay(16, token).ConfigureAwait(false);
+                } while ((choice = prompt.Handle(window.Capture())) == AutosaveChoice.None);
+
+                if (choice == AutosaveChoice.Back)
+                    return (null, null);
+                if (choice == AutosaveChoice.LastSave)
+                    break;
+                if (choice == AutosaveChoice.Retry)
+                {
+                    offer = await Task.Run(() => VolumeWorldSlot.ReadAutosave(root, world, slot.Checkpoint, settle: true)).ConfigureAwait(false);
+                    continue;
+                }
+                var autosave = offer.Checkpoint!;
+                if (slot.ReadOnly)
+                {
+                    result = await Task.Run(() => slot.CopyAutosave(autosave)).ConfigureAwait(false);
+                    return (result, result is null ? "The autosave could not be copied into a new world. All files were kept." : null);
+                }
+                if (!slot.TryResume(autosave))
+                    return (null, "The autosave does not match this world. All files were kept.");
+                break;
+            }
+            slot.ReplaceAutosaves(offer.Replaceable);
+            result = slot;
+            return (slot, null);
+        }
+        finally
+        {
+            if (!ReferenceEquals(result, slot))
+                slot.Dispose();
+        }
+    }
+
+    private static async Task<string?> ChooseWorldNameAsync(WindowsHostModule window, AlphaOverlay overlay, string? name,
+        CancellationToken token)
+    {
+        var editor = new WorldNameEditor(name);
+        while (true)
+        {
+            overlay.Menu = editor.Menu;
+            await Task.Delay(16, token).ConfigureAwait(false);
+            switch (editor.Handle(window.Capture()))
+            {
+                case WorldNameAction.Cancel: return null;
+                case WorldNameAction.Accept: return editor.Text;
+            }
+        }
+    }
+
+    internal static string CatalogueChoiceLabel(WorldCatalogueChoice choice, WorldCataloguePage page,
+        VolumeWorldSlot.WorldProfile defaultProfile, bool freeTestWorld, bool referenceAurora,
+        string? name = null) => choice.Kind switch
     {
         WorldCatalogueChoiceKind.NewDefault => referenceAurora ? "New Far Horizon World" :
             freeTestWorld ? $"New Test World\n{VolumeWorldSlot.ProfileName(defaultProfile)}" : "New World",
@@ -248,6 +350,7 @@ internal static partial class GameHost
         WorldCatalogueChoiceKind.Orbit => $"New {OrbitDemoPreset.DisplayName}\nSeed {OrbitDemoPreset.Seed} · sunset lighting",
         WorldCatalogueChoiceKind.Reference => "New Far Horizon World\nBiomes, weather, sky, shadows and vegetation",
         WorldCatalogueChoiceKind.More => "More worlds\nShow the next group of worlds",
+        _ when name is not null => $"Continue {name} ({page.Slots.IndexOf(choice.World) + 1}/{page.Slots.Length})\n{CatalogueIdentity(choice.World)}",
         _ => $"Continue world ({page.Slots.IndexOf(choice.World) + 1}/{page.Slots.Length} on this page)\n{CatalogueIdentity(choice.World)}",
     };
 
@@ -271,7 +374,8 @@ internal static partial class GameHost
         var checkpoint = confirmed
             ? $"Checkpoint generation {metadata.Generation}\nCheckpoint ID {CatalogueIdentity(metadata.OperationNonce!.Value)}"
             : "Checkpoint identity: unavailable";
-        return $"Saved {saved}\nSeed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
+        var autosaved = metadata.AutosavedAt is { } newer ? $"Newer autosave {SaveTime.Format(newer)}\n" : "";
+        return $"Saved {saved}\n{autosaved}Seed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
     }
 
     internal static string? CatalogueSlotHint(WorldCatalogueChoice choice, WorldCataloguePage page) =>

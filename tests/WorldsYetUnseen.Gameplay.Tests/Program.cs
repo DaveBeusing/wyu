@@ -20,6 +20,14 @@ internal static class Program
             (nameof(ConstructionTests.AtomicOwnershipAndOverlap), ConstructionTests.AtomicOwnershipAndOverlap),
             (nameof(ConstructionTests.RecordLimitsAndRestoreValidation), ConstructionTests.RecordLimitsAndRestoreValidation),
         ];
+        (string Name, Action Run)[] power =
+        [
+            (nameof(PowerTests.StartingValuesGiveTheDocumentedStart), PowerTests.StartingValuesGiveTheDocumentedStart),
+            (nameof(PowerTests.EveryStepBalancesForAnyCallLengthAndBuildOrder), PowerTests.EveryStepBalancesForAnyCallLengthAndBuildOrder),
+            (nameof(PowerTests.NetworksStaySeparateAndShortageKeepsProgress), PowerTests.NetworksStaySeparateAndShortageKeepsProgress),
+            (nameof(PowerTests.TransfersAndRemovalMoveEveryItemOnce), PowerTests.TransfersAndRemovalMoveEveryItemOnce),
+            (nameof(PowerTests.LimitsAndRestoredStatesAreChecked), PowerTests.LimitsAndRestoredStatesAreChecked),
+        ];
         (string Name, Action Run)[] craft =
         [
             (nameof(ModularCraftTests.AggregateFixtureAndGrid), ModularCraftTests.AggregateFixtureAndGrid),
@@ -45,6 +53,14 @@ internal static class Program
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),
             (nameof(ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo), ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo),
             (nameof(ConnectedPlanetTests.PublishedSpawnWalkAndLanding), ConnectedPlanetTests.PublishedSpawnWalkAndLanding),
+            (nameof(CaveExitTests.SurfaceIsNotUnderground), CaveExitTests.SurfaceIsNotUnderground),
+            (nameof(CaveExitTests.DeepShaftLeadsBackToTheSurface), CaveExitTests.DeepShaftLeadsBackToTheSurface),
+            (nameof(CaveExitTests.TightPlacesLeadBackToTheSurface), CaveExitTests.TightPlacesLeadBackToTheSurface),
+            (nameof(CaveExitTests.ChangedTerrainChangesTheRoute), CaveExitTests.ChangedTerrainChangesTheRoute),
+            (nameof(OreScannerTests.ScannerFindsTheNearestOreInRange), OreScannerTests.ScannerFindsTheNearestOreInRange),
+            (nameof(OreScannerTests.ScannerStopsAtItsReach), OreScannerTests.ScannerStopsAtItsReach),
+            (nameof(HomeBeaconTests.BeaconShowsTheWayHome), HomeBeaconTests.BeaconShowsTheWayHome),
+            (nameof(HomeBeaconTests.BeaconMarksTheRealStart), HomeBeaconTests.BeaconMarksTheRealStart),
         ];
         (string Name, Action Run)[] viewpoints =
         [
@@ -79,6 +95,7 @@ internal static class Program
             (nameof(GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership), GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership),
             (nameof(GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct), GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct),
             (nameof(GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion), GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion),
+            (nameof(GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt), GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt),
         ];
         (string Name, Action Run)[] tests = args.Contains("--cave-fallback-first-witness", StringComparer.Ordinal)
             ? [(nameof(ConnectedPlanetTests.CaveFallbackFirstWitness), ConnectedPlanetTests.CaveFallbackFirstWitness)] :
@@ -91,6 +108,7 @@ internal static class Program
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
+            args.Contains("--power-only", StringComparer.Ordinal) ? power :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
         [
@@ -102,6 +120,9 @@ internal static class Program
             (nameof(ReferenceBiomeSurfaceTests.NearFieldAndOrbitalSurfacesShareBiomes), ReferenceBiomeSurfaceTests.NearFieldAndOrbitalSurfacesShareBiomes),
             (nameof(ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes), ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes),
             (nameof(ReferenceWeatherTests.TransitionsAndBudget), ReferenceWeatherTests.TransitionsAndBudget),
+            (nameof(ReferenceWeatherStatusTests.DenseFogHidesTheTerrainEdge), ReferenceWeatherStatusTests.DenseFogHidesTheTerrainEdge),
+            (nameof(ReferenceWeatherStatusTests.DenseFogStaysThickAtHighStarts), ReferenceWeatherStatusTests.DenseFogStaysThickAtHighStarts),
+            (nameof(ReferenceWeatherStatusTests.StatusNamesTheActiveChoice), ReferenceWeatherStatusTests.StatusNamesTheActiveChoice),
             (nameof(ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions), ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions),
             (nameof(ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather), ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather),
             (nameof(ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase), ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase),
@@ -116,10 +137,13 @@ internal static class Program
             .. viewpoints,
             .. inventory,
             .. construction,
+            .. power,
             .. craft,
         ];
         if (args.Contains("--measure-construction", StringComparer.Ordinal))
             tests = [.. tests, (nameof(ConstructionTests.MeasureStaging), ConstructionTests.MeasureStaging)];
+        if (args.Contains("--measure-power", StringComparer.Ordinal))
+            tests = [.. tests, (nameof(PowerTests.MeasureFullSupply), PowerTests.MeasureFullSupply)];
         if (args.Contains("--measure-inventory", StringComparer.Ordinal))
             tests = [.. tests, (nameof(InventoryTests.MeasureMoves), InventoryTests.MeasureMoves)];
         var failed = 0;

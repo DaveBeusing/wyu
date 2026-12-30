@@ -55,6 +55,8 @@ internal static class NativeOrbitFalseRejectionOracle
     internal const string ReviewedDeclaredSkyOrdinaryRenderer = "0.1.0+03048a562dc97e4bf9de8125e251bf679d410893";
     // Exact successor: only sky pixel shading changed; the terrain shaders are unchanged.
     internal const string ReviewedFarCloudDetailOrdinaryRenderer = "0.1.0+69943b7129c9d6c04965031c9a1897290e499305";
+    // Exact successor: cloud and prop passes changed; the terrain shaders and draws are unchanged.
+    internal const string ReviewedForegroundPropOrdinaryRenderer = "0.1.0+ae59ebea5839e0156029128ab76f5da78dd68a62";
 
     // Classify once from the actual assembly identity (or the provenance-bound inventory).
     // Legacy eligibility is deliberately unchanged; the reviewed successor is path-restricted.
@@ -77,6 +79,7 @@ internal static class NativeOrbitFalseRejectionOracle
         string.Equals(renderer, ReviewedCloudEdgeOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedDeclaredSkyOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedFarCloudDetailOrdinaryRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, ReviewedForegroundPropOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedNaturalCloudOrdinaryRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain : NativeOrbitVertexTransformProfile.Unsupported;
 

@@ -311,7 +311,7 @@ internal sealed partial class VolumeExploration
         terrain.BeginTick(begin);
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
         string? reason = "Placement changed. Confirm the refreshed preview.";
-        if (slot?.ReadOnly == false && ReferenceEquals(ReadInventory(), command.Base) &&
+        if ((slot?.ReadOnly == false || UnsavedCave is not null) && ReferenceEquals(ReadInventory(), command.Base) &&
             _ports.Committed.Read().Root is VolumeWorldRoot { Player: { } player })
         {
             ConstructionChange? change;
@@ -332,6 +332,7 @@ internal sealed partial class VolumeExploration
                 var next = command.Base with { Items = plan.Inventory, Construction = plan.Construction, OreApproval = null };
                 if (CommitInventoryRoot(cut, command.Base, next, token))
                 {
+                    ObserveConstructionAudio(command);
                     _collision = collision;
                     _collisionState = plan.Construction;
                     if (command.Target is not null)

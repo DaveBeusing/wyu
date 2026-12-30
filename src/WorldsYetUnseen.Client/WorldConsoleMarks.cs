@@ -1,6 +1,5 @@
 using System.Globalization;
 using Groundwork.Voxels;
-using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
 
@@ -10,13 +9,10 @@ internal sealed class WorldConsoleMarks(Func<string> world, Func<ulong> seed, Fu
     internal const string Usage = "mark save <name>\nmark list [page]\nmark show / locate <name>\nmark copy <name>\nmark rename <old> <new>\nmark delete <name>\nmark track <name|off>\nmark track name <name>";
     private const int MarkLimit = 16;
     private const int MarksPerPage = 2;
-    private const double LocationTolerance = 0.05;
-    private const double DirectionTolerance = 1e-6;
     private readonly Dictionary<string, Mark> _marks = new(StringComparer.Ordinal);
     private string? _trackedName;
 
     private readonly record struct Mark(string World, ulong Seed, PlanetVector Position);
-    private readonly record struct Location(double Distance, double Altitude, string Bearing);
 
     internal string Handle(string value)
     {
@@ -96,7 +92,7 @@ internal sealed class WorldConsoleMarks(Func<string> world, Func<ulong> seed, Fu
         if (_trackedName is not { } name || !TryGetPosition(name, out var target) || Measure(target) is not { } location)
             return null;
 
-        return FormattableString.Invariant($"Mark {name}\n{location.Distance:0.0} m · {location.Bearing}");
+        return FormattableString.Invariant($"Mark {name}\n{location.Distance:0.0} m · {location.Direction ?? "At mark."}");
     }
 
     private string Save(string name)
@@ -182,62 +178,15 @@ internal sealed class WorldConsoleMarks(Func<string> world, Func<ulong> seed, Fu
             return "Mark location unavailable.";
 
         return FormattableString.Invariant(
-            $"Locate\n{name}\nDirect {location.Distance:0.0} m\nAltitude Δ {location.Altitude:+0.0;-0.0;0.0} m\n{location.Bearing}");
+            $"Locate\n{name}\nDirect {location.Distance:0.0} m\nAltitude Δ {location.Altitude:+0.0;-0.0;0.0} m\n{location.Direction ?? "At mark."}");
     }
 
-    private Location? Measure(PlanetVector target)
-    {
-        var current = position();
-        var offset = Subtract(target, current);
-        var distance = Length(offset);
-        var currentRadius = Length(current);
-        var markRadius = Length(target);
-        if (!double.IsFinite(distance) || !double.IsFinite(currentRadius) || !double.IsFinite(markRadius))
-            return null;
-
-        var altitude = markRadius - currentRadius;
-        var bearing = distance < LocationTolerance ? "At mark."
-            : Bearing(current, currentRadius, markRadius, offset, altitude);
-        return new(distance, altitude, bearing);
-    }
+    private PlanetBearing? Measure(PlanetVector target) => PlanetBearing.Measure(position(), target, forward);
 
     private bool IsCurrentWorld(Mark mark) => string.Equals(mark.World, world(), StringComparison.Ordinal) && mark.Seed == seed();
 
     private static bool ValidName(string name) => name.Length is >= 1 and <= 24 &&
         name.All(character => character is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
-
-    private string Bearing(PlanetVector current, double currentRadius, double markRadius, PlanetVector offset, double altitude)
-    {
-        if (currentRadius <= DirectionTolerance || markRadius <= DirectionTolerance)
-            return "Bearing unavailable.";
-
-        var up = Scale(current, 1 / currentRadius);
-        var target = Tangent(offset, up);
-        if (Length(target) < LocationTolerance)
-        {
-            // The opposite radial line has no unique tangent bearing.
-            if (Dot(offset, up) < -currentRadius)
-                return "Bearing n/a (opposite).";
-            return altitude >= 0 ? "Directly above." : "Directly below.";
-        }
-
-        if (forward is null)
-            return "Bearing unavailable.";
-        var view = Tangent(forward(), up);
-        var viewLength = Length(view);
-        if (!double.IsFinite(viewLength) || viewLength <= DirectionTolerance)
-            return "Bearing n/a (view angle).";
-
-        var right = new PlanetVector(view.Y * up.Z - view.Z * up.Y, view.Z * up.X - view.X * up.Z,
-            view.X * up.Y - view.Y * up.X);
-        var angle = Math.Atan2(Dot(target, right), Dot(target, view)) * (180 / Math.PI);
-        var direction = Math.Abs(angle) <= 45 ? "ahead" : Math.Abs(angle) >= 135 ? "behind"
-            : angle > 0 ? "right" : "left";
-        return FormattableString.Invariant($"Bearing {angle:+0;-0;0}° {direction}");
-    }
-
-    private static PlanetVector Tangent(PlanetVector vector, PlanetVector up) =>
-        Subtract(vector, Scale(up, Dot(vector, up)));
 
     private string List(string argument)
     {

@@ -22,6 +22,7 @@ public static class TreeCutoutMaterialProof
         Require(!OrbitTerrainMaterials.IsFilteringRequested(null) && !OrbitTerrainMaterials.IsFilteringRequested("on") &&
             OrbitTerrainMaterials.IsFilteringRequested("1"), "Terrain filtering must stay an explicit startup selection.");
         appearance.VerifyFilteredTierBudgets();
+        GravelGroundProof.Verify(appearance);
         ReferenceSceneColor.Verify();
         ReferenceSunlight.Verify();
         VolumeExploration.VerifyPresentationTimeContract();

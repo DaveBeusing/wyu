@@ -27,9 +27,10 @@ required; legacy assets, PBR-off or Boulder-off retain the existing untextured p
 Selection is captured once at startup. No default, save format, placement, stable
 model/material ID, collision, culling radius, LOD distance or terrain factory changes.
 
-The original cooked Boulder geometry contains no authored UVs. Mapping recipe v1
+The original cooked Boulder geometry contains no authored UVs. Mapping recipe v2
 creates one cached dominant-plane chart per triangle, one tile per metre in object
-coordinates, with flat geometric normals and UV-derived tangent handedness. It
+coordinates, with UV-derived tangent handedness and normals rounded across edges
+below about 53 degrees (v1 used flat normals). It
 duplicates corners once per LOD, preserving every triangle position and winding;
 this is not recovered artist UV data. Complete GWVA normals/UVs/tangents are checked
 by the engine reader before native admission. Both LODs share scale and pivot.
@@ -114,6 +115,26 @@ WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-tree-cuto
 ```
 
 `Measure-OrbitTerrainPbr.ps1 -CompareFiltering` alternates the default and filtered paths in the same textured Orbit scene. Pass `-PresentMon` as well to record GPU busy time. The integrated comparison is NOT RUN.
+
+### Gravel ground
+
+`WYU_GRAVEL_GROUND=1` replaces Rocks Ground 05 on ochre stone with plain gravel at startup, in the textured Far Horizon world
+only (`--preview-tree-cutouts` and the scene views that use it). It is off by default and not saved. Rocks Ground 05 has large
+bright rock slabs that return every 4 m. The gravel maps are derived from the gravel between those slabs, so they contain no
+new image data. Color, relief and roughness come from the same source texel, and only the broad tone of the color is evened out.
+
+```powershell
+$env:WYU_GRAVEL_GROUND = '1'
+WorldsYetUnseen.Client.exe --scene-view detail
+```
+
+Three of the twelve maps change; their number, size and credits stay the same. The installed client grows by 4.2 MB.
+`--tree-cutout-material-contract-proof` checks the swap, the tile edges and the lower broad contrast. Native pictures and GPU
+time are NOT RUN. To cook the maps again from the repository root:
+
+```powershell
+dotnet run --project scripts/GravelGroundCooker -c Release -- src/WorldsYetUnseen.Client/Assets/OrbitDemo src/WorldsYetUnseen.Client/Assets/GravelGround
+```
 
 Landform and conifer composition tuning, the other two camera viewpoints, and final installed production qualification remain open. Workstation smoke and images give review evidence for the unqualified preview. Reference measurement is optional for merge and preview under the [reference measurement policy](../reference-measurement-policy.md). Production qualification requires four asset configurations, five matched pairs, at least 2,000 frames per phase, and the installed acceptance in [WYU #67](https://github.com/DaveBeusing/wyu/issues/67). Use the designated WP11 machine or accepted representative evidence under that policy. Actual 1080p/60 Hz GPU and display timing remains required. The owner waived 144 Hz display timing, which remains unmeasured. [Owner decision](https://github.com/DaveBeusing/wyu/issues/67#issuecomment-7039204005)
 
