@@ -185,3 +185,16 @@ widen only when required to fit, and wrap long
 paths without discarding text. DPI geometry tests are not evidence of actual
 OS scale transitions, real save outcomes, or complete #74 acceptance in the
 running game. No reference workstation is needed for these UI checks.
+
+## Waypoints
+
+The list behind **M** holds up to 16 own waypoints per world and the choice which one
+the display shows. It is part of the committed world state, so F5 and the autosave
+keep it together with inventory and terrain.
+
+A world with waypoints is saved as `WYUGAME4`. Its `WYUVOL06` section holds the
+waypoints and, behind them, the unchanged `WYUVOL03`, `WYUVOL04` or `WYUVOL05` section.
+A full list adds at most 1,568 bytes, which fits beside a craft and 32 loose bodies.
+Without waypoints the writer keeps the earlier encoding byte for byte, and older saves
+load with an empty list. Older clients reject `WYUGAME4` as unsupported and leave the
+files unchanged.
