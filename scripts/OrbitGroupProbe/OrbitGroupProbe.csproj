@@ -9,7 +9,7 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/FlightPresentationWaitProof.cs" Link="FlightPresentationWaitProof.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/OrbitGroupPartition.cs" Link="OrbitGroupPartition.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/NativeOrbitFalseRejectionOracle.cs" Link="NativeOrbitFalseRejectionOracle.cs" />
-    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.52720354029.1]" />
-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.52720354029.1]" />
+    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.52753902547.1]" />
+    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.52753902547.1]" />
   </ItemGroup>
 </Project>
