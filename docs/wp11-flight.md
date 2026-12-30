@@ -32,6 +32,11 @@ return, the near renderer binds a newer epoch and rebuilds the same terrain
 revision and edit overlay before admitting the descent. The capsule sweep
 sets contact position and rejects unsafe speed, slope or missing coverage.
 
+Every camera frame near the ground adds an event to the terrain journal of
+256 records, and a full journal stops the terrain. The flight therefore reads
+these events before each near frame, so it can stay near the ground for any
+time. `--walking-preview-proof` checks this without a renderer.
+
 The current recipe and flight envelope are deliberately bounded. The far
 globe is a visual approximation of the baseline surface. Landing support,
 including edits, is taken from the committed volume. Flight refuses edited
