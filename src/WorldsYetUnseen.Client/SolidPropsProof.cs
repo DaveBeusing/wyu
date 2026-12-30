@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using Groundwork.Core;
 using Groundwork.Rendering;
 using Groundwork.Voxels;
@@ -17,14 +18,16 @@ internal static partial class GameHost
         foreach (var seed in seeds)
         {
             using var cancel = new CancellationTokenSource(TimeSpan.FromMinutes(5));
-            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifySolidProps(world, seed, steps, cancel.Token)));
+            // Textured rocks lean with the ground. The plain ones stand upright.
+            foreach (var (textured, steep) in new[] { (false, false), (true, false), (true, true) })
+                Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifySolidProps(world, seed, textured, steep, steps, cancel.Token)));
         }
     }
 }
 
 internal sealed partial class VolumeExploration
 {
-    internal static async Task<string> VerifySolidProps(WorldSafetyPorts world, ulong seed, int steps, CancellationToken token)
+    internal static async Task<string> VerifySolidProps(WorldSafetyPorts world, ulong seed, bool textured, bool steep, int steps, CancellationToken token)
     {
         const int directions = 12;
         // Props farther out can stand at the edge of the terrain window.
@@ -32,23 +35,28 @@ internal sealed partial class VolumeExploration
         var planet = new ReferencePlanet(new Guid("5e0a5b0e-6b7c-4a55-9d0c-51a1b3f2c417"), seed);
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
         using var terrain = exploration.CreateTerrain(restore: false);
-        var position = planet.PredictSpawn() ?? throw new InvalidOperationException("Solid prop proof has no start.");
+        var position = (steep ? SteepPlace(planet) : planet.PredictSpawn()) ?? throw new InvalidOperationException("Solid prop proof has no start.");
         var selection = exploration.SelectTerrain(position, East);
         _ = await exploration.PublishPropProofTerrain(terrain, planet, position, selection, 1, token).ConfigureAwait(false);
-        Check(planet.TryConfirmSpawn(terrain, position, out var spawn), "Solid prop proof spawn failed.");
         // No pose is committed here, so every step can start anywhere.
-        var start = new PlanetWalkState(spawn.Foot, East, default);
+        var start = Stand(position) ?? throw new InvalidOperationException("Solid prop proof start is blocked.");
+        if (!steep)
+        {
+            Check(planet.TryConfirmSpawn(terrain, position, out var spawn), "Solid prop proof spawn failed.");
+            start = new(spawn.Foot, East, default);
+        }
 
-        var props = ReferenceProps.ForProof(planet, solid: true);
+        var props = ReferenceProps.ForProof(planet, solid: true, texturedStones: textured);
         exploration.Props = props;
         try
         {
             // The boxes come first: they must not need drawn props.
-            var early = Boxes(spawn.Foot);
+            var early = Boxes(start.Position);
             var placed = ReferenceProps.Read((await props.PlaceForProofAsync(terrain, exploration._published, selection, position, null, token)
-                .ConfigureAwait(false)).Receipts.Values).Where(prop => Distance(prop.Position, spawn.Foot) < range).ToArray();
-            Check(early.SequenceEqual(Boxes(spawn.Foot)), "Showing props changed their collision.");
+                .ConfigureAwait(false)).Receipts.Values).Where(prop => Distance(prop.Position, start.Position) < range).ToArray();
+            Check(early.SequenceEqual(Boxes(start.Position)), "Showing props changed their collision.");
             int trees = 0, rocks = 0;
+            var upright = 1d;
             var solid = new List<ConstructionBox>();
             foreach (var prop in placed)
             {
@@ -57,10 +65,29 @@ internal sealed partial class VolumeExploration
                     $"A drawn prop of model {prop.Model} has {box.Length} boxes.");
                 if (box.Length == 0)
                     continue;
+                Check(Follows(box[0].XAxis, Vector3.UnitX) && Follows(box[0].YAxis, Vector3.UnitY) && Follows(box[0].ZAxis, Vector3.UnitZ),
+                    $"The box of model {prop.Model} is turned differently than the drawn prop.");
+                upright = Math.Min(upright, FlightVector.Dot(box[0].YAxis, FlightVector.Unit(prop.Position)));
                 solid.Add(box[0]);
+
+                bool Follows(PlanetVector axis, Vector3 model)
+                {
+                    var drawn = Vector3.Transform(model, prop.Placement.Orientation);
+                    return axis.X * drawn.X + axis.Y * drawn.Y + axis.Z * drawn.Z > 0.99999;
+                }
                 if (prop.Model == 1) rocks++; else trees++;
             }
-            Check(trees > 0 && rocks > 0, $"Seed {seed} has {trees} trees and {rocks} rocks near the start.");
+            Check((steep || trees > 0) && rocks > 0, $"Seed {seed} has {trees} trees and {rocks} rocks near the start.");
+            // The walks below must not begin inside a prop.
+            for (var turn = 0; !FreeOfProps(start); turn++)
+            {
+                Check(turn < directions, "Solid prop proof found no free start.");
+                var (sin, cos) = Math.SinCos(turn * Math.Tau / directions);
+                if (Stand(FlightVector.Add(position, new(cos * 3, 0, sin * 3))) is { } beside)
+                    start = beside;
+            }
+            // Without leaning rocks the slope would prove nothing.
+            Check(!steep || upright < 0.96, $"Seed {seed} has no leaning rock on its slope.");
 
             int blocked = 0, passed = 0;
             foreach (var box in solid)
@@ -107,7 +134,7 @@ internal sealed partial class VolumeExploration
             Check(contacts > 0, "The random walk touched no prop.");
             Check(stuckSolid <= stuckOpen, $"The player was stuck {stuckSolid} times with solid props and {stuckOpen} times without.");
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-            return FormattableString.Invariant($"PASS: solid props seed {seed}: {trees} trees and {rocks} rocks match the drawn ones, ") +
+            return FormattableString.Invariant($"PASS: solid props seed {seed}, {(textured ? "textured" : "plain")}{(steep ? " on a slope" : "")}: {trees} trees and {rocks} rocks match the drawn ones, lean up to {Math.Acos(Math.Min(1, upright)) * 180 / Math.PI:F0}°, ") +
                 FormattableString.Invariant($"{blocked} straight walks stopped and {passed} slid past, every start inside a prop led out. ") +
                 FormattableString.Invariant($"{steps} random steps, {contacts} beside a prop, stuck {stuckSolid} (without collision {stuckOpen}). ") +
                 FormattableString.Invariant($"Step p50/p99/max {solidTime} µs, without collision {openTime} µs. No renderer.");
@@ -116,7 +143,7 @@ internal sealed partial class VolumeExploration
             {
                 var random = new Random(unchecked((int)seed));
                 var pose = start;
-                var target = spawn.Foot;
+                var target = start.Position;
                 var angle = 0d;
                 int stuck = 0, contacts = 0;
                 var times = new double[steps];
@@ -156,10 +183,13 @@ internal sealed partial class VolumeExploration
         ConstructionBox[] Boxes(PlanetVector foot) =>
             props.FindSolid(terrain, exploration._published, foot) is { } near ? near.Boxes.ToArray() : [];
 
+        // A contact can end some nanometres inside the side by rounding.
         bool FreeOfProps(PlanetWalkState pose)
         {
+            const double rounding = 1e-6;
+            var body = ConstructionCollision.Body(pose);
             foreach (var box in Boxes(pose.Position))
-                if (!Outside(box, pose)) return false;
+                if (ConstructionCollision.Intersects(box, body with { Radius = body.Radius - rounding })) return false;
             return true;
         }
 
@@ -191,6 +221,42 @@ internal sealed partial class VolumeExploration
             if (ray.Status != VolumeQueryStatus.Contact) return null;
             var pose = new PlanetWalkState(FlightVector.Add(hits[0].Position, FlightVector.Scale(up, 0.15)), East, default);
             return lease.Sweep(ConstructionCollision.Body(pose), default).Status == VolumeQueryStatus.Clear ? pose : null;
+        }
+
+        // The hillside with the steepest ground on which rocks and the player can stand, by the generated landform.
+        static PlanetVector? SteepPlace(ReferencePlanet planet)
+        {
+            const double apart = 4;
+            const int places = 3_000;
+            var random = new Random(unchecked((int)planet.Descriptor.Seed));
+            PlanetVector? best = null;
+            var lowest = 0.95;
+            for (var index = 0; index < places; index++)
+            {
+                var place = Lift(new(random.Next(-1_500, 1_500), 3_500, random.Next(-1_500, 1_500)));
+                var (sum, count) = (0d, 0);
+                for (var x = -2; x <= 2; x++)
+                for (var z = -2; z <= 2; z++)
+                {
+                    var here = Lift(FlightVector.Add(place, new(x * apart, 0, z * apart)));
+                    var a = FlightVector.Subtract(Lift(FlightVector.Add(here, new(apart, 0, 0))), here);
+                    var b = FlightVector.Subtract(Lift(FlightVector.Add(here, new(0, 0, apart))), here);
+                    var level = FlightVector.Dot(FlightVector.Unit(Cross(b, a)), FlightVector.Unit(here));
+                    if (level < 0.77) goto Next;
+                    (sum, count) = (sum + level, count + 1);
+                }
+                if (sum / count < lowest)
+                    (best, lowest) = (place, sum / count);
+            Next:;
+            }
+            return best;
+
+            PlanetVector Lift(PlanetVector place)
+            {
+                var up = FlightVector.Unit(place);
+                var elevation = planet.Field.SampleLandform(planet.Descriptor.SampleAt(FlightVector.Scale(up, ReferencePlanet.RadiusMeters)).Vertex).Elevation;
+                return FlightVector.Scale(up, ReferencePlanet.RadiusMeters + elevation / (double)PlanetDensityField.UnitsPerCell);
+            }
         }
 
         static bool Outside(ConstructionBox box, PlanetWalkState pose) => !ConstructionCollision.Intersects(box, ConstructionCollision.Body(pose));
