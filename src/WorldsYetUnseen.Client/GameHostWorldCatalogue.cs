@@ -48,7 +48,7 @@ internal static partial class GameHost
                 var guidance = !craftPilot && !referenceAurora && choice.Kind == WorldCatalogueChoiceKind.NewDefault
                     ? "Up for Far Horizon\n" : "";
                 var refreshHint = choice.Kind == WorldCatalogueChoiceKind.Existing
-                    ? "F2 names this world · F5 refreshes" : "F5 refreshes this list";
+                    ? "F2 names · F3 copies · F5 refreshes" : "F5 refreshes this list";
                 overlay.Menu = $"WYU · {menuTitle}\n> {label}" +
                     (details is null ? "" : $"\n{details}") +
                     (slotHint is null ? "" : $"\n{slotHint}") +
@@ -98,6 +98,21 @@ internal static partial class GameHost
                     var written = await Task.Run(() => WorldName.TryWrite(root, choice.World, name)).ConfigureAwait(false);
                     SetNotice(choice, written ? "World name saved."
                         : "The name could not be saved. Its world files were kept. Check storage access, then try again.");
+                    await RefreshAsync(choice).ConfigureAwait(false);
+                    continue;
+                }
+                if (action == WorldCatalogueAction.Copy)
+                {
+                    choice = selection.Selected;
+                    await DrainInspectionAsync().ConfigureAwait(false);
+                    overlay.Menu = $"WYU · {menuTitle}\n\nCopying this world…";
+                    // Not cancelled halfway: a started copy is completed or removed.
+                    var copied = await Task.Run(() => VolumeWorldSlot.CopyWorld(root, choice.World)).ConfigureAwait(false);
+                    // Keys pressed meanwhile were meant for the original, not for the copy that is selected next.
+                    _ = window.Capture();
+                    if (copied.World is { } copy)
+                        choice = new(WorldCatalogueChoiceKind.Existing, copy);
+                    SetNotice(choice, copied.Message);
                     await RefreshAsync(choice).ConfigureAwait(false);
                     continue;
                 }

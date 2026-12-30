@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Client;
 
 internal enum WorldCatalogueChoiceKind { NewDefault, Existing, Cave, Connected, Orbit, Reference, More }
 internal readonly record struct WorldCatalogueChoice(WorldCatalogueChoiceKind Kind, Guid World = default);
-internal enum WorldCatalogueAction { None, Exit, Refresh, Open, NextPage, Rename }
+internal enum WorldCatalogueAction { None, Exit, Refresh, Open, NextPage, Rename, Copy }
 
 internal readonly record struct WorldCatalogueNotice(WorldCatalogueChoice Choice, string Message)
 {
@@ -60,11 +60,13 @@ internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricte
             return WorldCatalogueAction.None;
         if (Pressed(input, InputControl.Escape))
             return WorldCatalogueAction.Exit;
-        // Refresh, rename and navigation consume the snapshot; same-frame Enter cannot open a different row.
+        // Refresh, rename, copy and navigation consume the snapshot; same-frame Enter cannot open a different row.
         if (Pressed(input, InputControl.F5))
             return WorldCatalogueAction.Refresh;
         if (Selected.Kind == WorldCatalogueChoiceKind.Existing && Pressed(input, InputControl.F2))
             return WorldCatalogueAction.Rename;
+        if (Selected.Kind == WorldCatalogueChoiceKind.Existing && Pressed(input, InputControl.F3))
+            return WorldCatalogueAction.Copy;
         if (Pressed(input, InputControl.Up))
         {
             _selected = (_selected + _choices.Length - 1) % _choices.Length;
