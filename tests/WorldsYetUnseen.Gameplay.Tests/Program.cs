@@ -107,6 +107,7 @@ internal static class Program
             (nameof(ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes), ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes),
             (nameof(ReferenceWeatherTests.TransitionsAndBudget), ReferenceWeatherTests.TransitionsAndBudget),
             (nameof(ReferenceWeatherStatusTests.DenseFogHidesTheTerrainEdge), ReferenceWeatherStatusTests.DenseFogHidesTheTerrainEdge),
+            (nameof(ReferenceWeatherStatusTests.DenseFogStaysThickAtHighStarts), ReferenceWeatherStatusTests.DenseFogStaysThickAtHighStarts),
             (nameof(ReferenceWeatherStatusTests.StatusNamesTheActiveChoice), ReferenceWeatherStatusTests.StatusNamesTheActiveChoice),
             (nameof(ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions), ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions),
             (nameof(ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather), ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather),

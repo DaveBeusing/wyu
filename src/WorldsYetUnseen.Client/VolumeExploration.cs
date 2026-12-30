@@ -1069,8 +1069,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private ReferenceAtmosphere? Atmosphere(PlanetVector position, ulong tick, double fraction = 0) =>
         _weather?.Evaluate(position, tick, fraction, orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null) is { } weather
-            ? ReferenceWeatherStatus.Apply(weather, _testFog, Length(position) - Descriptor.RadiusMeters)
+            ? ReferenceWeatherStatus.Apply(weather, _testFog, Length(position) - Descriptor.RadiusMeters,
+                _testFog == true ? GroundHeight(position) : 0)
             : null;
+
+    // The landform also varies with height, so it is read at the camera. That is exact on the ground.
+    private double GroundHeight(PlanetVector position) => planet.Field.SampleLandform(
+        Descriptor.SampleAt(position).Vertex).Elevation / (double)PlanetDensityField.UnitsPerCell;
 
     private string? WeatherStatus(PlanetVector foot)
     {

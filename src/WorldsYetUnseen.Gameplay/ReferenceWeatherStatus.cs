@@ -9,22 +9,37 @@ public static class ReferenceWeatherStatus
     public const float DenseFogEnd = 60;
     private const float DenseFogStart = 2;
     private const float DenseFogOpacity = .96f;
+    private const double FadeStart = 32;
+    private const double FadeEnd = 72;
+    private const double AboveGround = 4;
+    private const double MinimumFade = 6;
     private const ulong DayTicks = 36_000;
     private const ulong SixOClock = 6 * 60;
 
     /// <summary>Applies the fog choice of the test actions: dense, none, or the regional weather for null.
-    /// Dense fog fades above 32 m and ends at 72 m, like regional fog.</summary>
-    public static ReferenceAtmosphere Apply(ReferenceAtmosphere weather, bool? fog, double altitude) => fog switch
+    /// Dense fog ends at 72 m, like regional fog. It fades from 32 m, or from 4 m above higher ground, so that a walker
+    /// stands in full fog up to a ground height of 62 m.</summary>
+    /// <param name="weather">Regional weather at the camera.</param>
+    /// <param name="fog">The choice.</param>
+    /// <param name="altitude">Camera height above the reference radius in metres.</param>
+    /// <param name="ground">Height of the ground below the camera above the same radius.</param>
+    public static ReferenceAtmosphere Apply(ReferenceAtmosphere weather, bool? fog, double altitude, double ground) => fog switch
     {
         true => weather with
         {
-            FogOpacity = DenseFogOpacity * (float)Math.Clamp((72 - altitude) / 40, 0, 1),
+            FogOpacity = DenseFogOpacity * DenseShare(altitude, ground),
             FogStart = DenseFogStart,
             FogEnd = DenseFogEnd,
         },
         false => weather with { FogOpacity = 0 },
         null => weather,
     };
+
+    private static float DenseShare(double altitude, double ground)
+    {
+        var start = Math.Clamp(ground + AboveGround, FadeStart, FadeEnd - MinimumFade);
+        return (float)Math.Clamp((FadeEnd - altitude) / (FadeEnd - start), 0, 1);
+    }
 
     /// <summary>Share of the fog colour at a view depth, with the same linear ramp as the terrain shader.</summary>
     public static float FogAmount(ReferenceAtmosphere atmosphere, float depth) =>
