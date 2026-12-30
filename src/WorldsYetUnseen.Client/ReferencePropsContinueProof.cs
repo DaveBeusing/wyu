@@ -205,6 +205,16 @@ internal sealed partial class ReferenceProps
     internal async Task<PropPlacementWitness> PlaceForProofAsync(VolumeStreamingCoordinator terrain, VolumePublicationInfo publication,
         VolumeStreamingSelection selection, PlanetVector position, VolumeBrushIntent? edit, CancellationToken token)
     {
+        // Cells with props that this publication places again.
+        var placed = _supports.Keys.ToHashSet();
+        var again = 0;
+        StagedForProof = (request, fadeIn) =>
+        {
+            if (!placed.Contains(request.Cell))
+                return;
+            again++;
+            Check(!fadeIn, "Props that were just visible fade in again.");
+        };
         Refresh(terrain, publication, selection, position, edit, token);
         var requested = _running?.Requests.Select(request => request.Cell).ToHashSet() ?? [];
         while (PlacementActive)
@@ -212,7 +222,9 @@ internal sealed partial class ReferenceProps
             await Task.Delay(1, token).ConfigureAwait(false);
             Pump();
         }
+        StagedForProof = null;
         Check(Failed == 0, "The prop placement worker failed.");
+        Check(edit is null || placed.Count == 0 || again > 0, "The edit placed no visible cell again.");
         return new(requested.Count, requested, new(_qualificationReceipts!));
     }
 
