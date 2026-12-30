@@ -58,10 +58,10 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
 /// <summary>Edits a draft of the settings by keyboard. Shared by the start menu and the pause menu.</summary>
 internal sealed class SettingsEditor(SettingsTarget target)
 {
-    private const int SkyRow = 8;
-    private const int ApplyRow = 9;
-    private const int CancelRow = 10;
-    private const int ResetRow = 11;
+    private const int SkyRow = 9;
+    private const int ApplyRow = 10;
+    private const int CancelRow = 11;
+    private const int ResetRow = 12;
     private const int SkyBackRow = 4;
     private AlphaSettings _draft = target.Current;
     private int _row;
@@ -85,6 +85,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
                 $"Master {_draft.MasterVolume:P0}", $"Effects {_draft.EffectsVolume:P0}",
                 $"Environment {_draft.EnvironmentVolume:P0}", $"Mute {(_draft.Muted ? "On" : "Off")}",
                 $"Brightness {_draft.Brightness}%{(ReferenceSceneColor.BrightnessNote is { } note ? $" ({note})" : "")}",
+                $"Autosave {(_draft.Autosave ? "On" : "Off")}",
                 $"Sky and hills {(_draft.Sky.Any ? "On" : "Off")}",
                 "Apply", "Cancel", "Reset"
             ];
@@ -118,6 +119,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
                 5 => _draft with { EnvironmentVolume = Step(_draft.EnvironmentVolume, direction) },
                 6 => _draft with { Muted = !_draft.Muted },
                 7 => _draft with { Brightness = Math.Clamp(_draft.Brightness + 10 * direction, AlphaSettings.MinimumBrightness, AlphaSettings.MaximumBrightness) },
+                8 => _draft with { Autosave = !_draft.Autosave },
                 _ => _draft
             };
             return true;
