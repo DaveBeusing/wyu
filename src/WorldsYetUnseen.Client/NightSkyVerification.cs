@@ -11,8 +11,8 @@ internal static class NightSkyVerification
         Require(first.Catalogue == Environment.GetEnvironmentVariable("WYU_NIGHT_SKY_CATALOGUE") switch
         {
             "1" => RenderCelestialCatalogue.BrightStarsJ2000V1,
-            "3" => RenderCelestialCatalogue.BrightStarsJ2000V3,
-            _ => RenderCelestialCatalogue.BrightStarsJ2000V2,
+            "2" => RenderCelestialCatalogue.BrightStarsJ2000V2,
+            _ => RenderCelestialCatalogue.BrightStarsJ2000V3,
         },
             "The night sky did not select the declared catalogue.");
         for (ulong tick = 0; tick < 36_000; tick += 3_000)

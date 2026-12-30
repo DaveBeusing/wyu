@@ -2,7 +2,7 @@
 
 Refs #114 and #81. Engine source `69943b7129c9d6c04965031c9a1897290e499305`
 drops stale detail from far thin clouds and adds a night sky catalogue with nebulae
-and galaxies, which the game does not select yet.
+and galaxies.
 The [regular producer](https://github.com/DaveBeusing/Groundwork/actions/runs/52720354029)
 built exact package `0.1.0-dev.52720354029.1`. Manifest SHA256:
 `AAC25D8A9EDA3E5D29376D289279A3BF5AB38A579AFFCED8DFF65595B0993168`.

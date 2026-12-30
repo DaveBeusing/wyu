@@ -101,7 +101,7 @@ function Invoke-Arm([int]$Pair, [string]$Mode) {
         $memory.Add([pscustomobject]@{ Pair=$Pair; Mode=$Mode; Phase=$phase; SceneColorBytes=[long]$target[0].LiveBytes })
 
         if ($NightSky) {
-            $catalogue = if ($Mode -ceq 'on') { 'BrightStarsJ2000V2' } else { 'BrightStarsJ2000V1' }
+            $catalogue = if ($Mode -ceq 'on') { 'BrightStarsJ2000V3' } else { 'BrightStarsJ2000V1' }
             $sky = @($rows | Where-Object { $_.kind -ceq 'celestial' -and $_.phase -ceq $phase })
             if ($sky.Count -ne 1 -or $sky[0].catalogue -cne $catalogue) { throw "Arm $key drew the wrong night sky in $phase." }
             if ($phase -ceq 'surface' -and -not ($sky[0].starRadiance -gt 0)) { throw "Arm $key shows no stars on the surface." }
