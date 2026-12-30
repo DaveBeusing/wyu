@@ -87,8 +87,6 @@ public static class InventoryOperations
         return AdmitIntake(state, state with { Carried = [.. carried] }, amounts, [], allowOverload);
     }
 
-    internal static InventoryChange SpendOre(InventoryState state, int quantity) => Spend(state, InventoryItem.Ore, quantity);
-
     internal static InventoryChange Spend(InventoryState state, InventoryItem item, int quantity)
     {
         if (quantity <= 0 || !CanEdit(state))

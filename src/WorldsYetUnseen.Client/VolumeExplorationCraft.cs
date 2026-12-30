@@ -127,7 +127,8 @@ internal sealed partial class VolumeExploration
             var current = ReadInventory()!.Craft!.Value;
             Props?.Pump(); Drain(terrain);
             if (ConstructionRenderer is { } visuals)
-                visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, craft: current);
+                visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, craft: current,
+                    power: ReadInventory()!.Power);
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                 SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
             if (overlay is not null)

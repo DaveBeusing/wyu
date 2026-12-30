@@ -64,7 +64,7 @@ internal sealed partial class VolumeExploration
         // Show every rock before the warm-up, so its first upload is not part of either arm.
         while (RequireHealthyRenderer(renderHost.Active.Read()).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
             !ConstructionRenderer!.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction,
-                looseBodies: visible.AsSpan(0, LooseBodyFleet.MaximumSleeping), looseSequence: ulong.MaxValue))
+                looseBodies: visible.AsSpan(0, LooseBodyFleet.MaximumSleeping), looseSequence: ulong.MaxValue, power: ReadInventory()!.Power))
         {
             Props?.Pump(); Drain(terrain);
             await cadence.WaitForNextTickAsync(token).ConfigureAwait(false);
@@ -136,7 +136,7 @@ internal sealed partial class VolumeExploration
             }
             Props?.Pump(); Drain(terrain);
             bool updated = ConstructionRenderer.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction,
-                looseBodies: visible.AsSpan(0, count), looseSequence: (ulong)frame + 1);
+                looseBodies: visible.AsSpan(0, count), looseSequence: (ulong)frame + 1, power: ReadInventory()!.Power);
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                 SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
             double work = measurement.EndFrame();
@@ -159,7 +159,7 @@ internal sealed partial class VolumeExploration
         var presented = renderHost.Active.Read().LastPresentedSequence - firstPresented;
         Console.WriteLine(FormattableString.Invariant(
             $"WP18 GATE ROUTE scenario={schedule.Scenario switch { LooseBodyGateScenario.Wake => "wake", LooseBodyGateScenario.Coverage => "coverage", LooseBodyGateScenario.Protected => "protected", LooseBodyGateScenario.Rebase => "rebase", _ => "sustained" }} terrain={(schedule.ReferenceMesh ? "reference" : "game")} arm={(playback ? "playback" : "live")} projected={(fleet.ProjectedContact ? 1 : 0)} verified={(verify ? 1 : 0)} ticks={schedule.Ticks} frames={recording.Frames} presented={presented} skippedUpdates={skippedUpdates}"));
-        Console.WriteLine($"WP18 GATE MEMORY {LooseBodyMemory.OnReferencePlanet(SelectTerrain(player.Position, player.Heading))}");
+        Console.WriteLine($"WP18 GATE MEMORY {LooseBodyMemory.OnReferencePlanet(SelectTerrain(player.Position, player.Heading), demo: false)}");
         Console.WriteLine($"WP18 GATE HOST {DescribeHost()}");
         if (schedule.Rebase) Console.WriteLine($"WP18 GATE REBASES {rebases}");
         if (!playback && paths is not null) Console.WriteLine($"WP18 GATE PATHS {paths}");

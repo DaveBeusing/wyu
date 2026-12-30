@@ -73,7 +73,23 @@ Die Basisübersicht zeigt bei fehlender Kommunikation ausdrücklich veraltete/of
 - Im Mangel erhalten alle Verbraucher denselben Anteil ihres Bedarfs. Fortschritt und Material bleiben erhalten.
 - Kohle und Metall lassen sich zu 40 stapeln. Ein Stück Kohle wiegt 250 g und belegt 200 ml, ein Stück Metall 500 g und 100 ml.
 
-Die Regeln stehen in `PowerRules`, `PowerGrid` und `PowerOperations`. Bauen, Kabelverlegung, Speichern und Anzeige folgen in eigenen Schritten.
+Die Regeln stehen in `PowerRules`, `PowerGrid` und `PowerOperations`. `BaseOperations` ändert Block, Gerät, Kabel und Inventar immer gemeinsam. Der Spielstand steht in `wp11-volume-save.md`.
+
+| Bauteil | Größe (Länge × Höhe × Tiefe) |
+|---|---|
+| Generator | 1,00 × 0,75 × 0,75 m |
+| Batterie | 0,50 × 0,75 × 0,50 m |
+| Schmelze | 0,75 × 1,00 × 0,75 m |
+| Verteiler | 0,25 × 0,25 × 0,25 m |
+
+Ein Kabel zählt von Mitte zu Mitte der beiden Geräte. Der Abbau gibt die vollen Baukosten, das Erz der Kabel und den Inhalt zurück.
+
+Bedienung im Spiel:
+
+- **B** öffnet das Bauen, **1** bis **6** wählen das Bauteil. **C** markiert ein Gerät, **C** am zweiten Gerät legt das Kabel oder entfernt es. Fels und andere Blöcke dürfen nicht im Weg sein. Was später dazwischen gebaut wird, trennt ein Kabel nicht.
+- Der Blick auf ein Gerät bis 4 m Entfernung zeigt Leistung, Ladung, Inhalt und einen Mangel. **U** füllt Kohle oder Erz ein, **Umschalt+U** nimmt Metall, sonst Kohle oder Erz.
+- Die Anlage läuft mit jedem Schritt des Spielers und nach einem Flug um dessen Dauer weiter. In Menüs, Listen und geschlossener Welt steht sie still. Der Weltzustand übernimmt sie einmal pro Sekunde, ein Spielstand kann also bis zu einer Sekunde Arbeit auslassen.
+- Kohle gibt es bis zu den Adern nur in Testwelten über die Konsole mit `give coal`.
 
 ## 6. Technologische Einordnung
 
