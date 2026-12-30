@@ -69,9 +69,10 @@ internal sealed partial class VolumeExploration
             var second = await ShowAsync().ConfigureAwait(false);
             var plan = props.VerifyDistantPlan(selection, second, token);
             screen.VerifyKept(first, second);
+            await ReferenceProps.VerifyDistantRevealAsync(planet, terrain, exploration._published, selection, position, second, token).ConfigureAwait(false);
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
             return $"PASS: distant props seed {planet.Descriptor.Seed}: {plan}. {added} cells staged at first, " +
-                $"{screen.Staged} after the window moved, no shared prop disappeared. No renderer.";
+                $"{screen.Staged} after the window moved, no shared prop disappeared. A landing shows all in 12 waves. No renderer.";
 
             async Task<Dictionary<(PropCellKey, uint), ReferenceProps.PlacedProp>> ShowAsync()
             {
@@ -149,6 +150,41 @@ internal sealed partial class ReferenceProps
         Check(same > 50 && worst < 0.5, $"Trees move by up to {worst:F2} m when the window reaches them ({same} compared).");
         return $"{hills} on {plan.Cells.Length} hill cells, {plan.Window.Length} cells in the window, {same} shared props move at most {worst:F2} m, " +
             $"{elapsed.TotalMilliseconds:F0} ms";
+    }
+
+    /// <summary>A landing shows near ground and hills in the same waves and ends with the direct placement.</summary>
+    internal static async Task VerifyDistantRevealAsync(ReferencePlanet planet, VolumeStreamingCoordinator terrain,
+        VolumePublicationInfo publication, VolumeStreamingSelection selection, PlanetVector position,
+        Dictionary<(PropCellKey, uint), PlacedProp> direct, CancellationToken token)
+    {
+        var clock = new ProofClock();
+        var props = ForProof(planet, clock, distant: true);
+        try
+        {
+            var screen = new DistantScreen(props);
+            await props.PrepareDistant(selection, token).ConfigureAwait(false);
+            props.Refresh(terrain, publication, selection, position, null, token, gradual: true);
+            await props._running!.Result.WaitAsync(token).ConfigureAwait(false);
+            var cells = props.CoverageCount + props._distantRevealCells;
+            var staged = 0;
+            var waves = 0;
+            for (; props.PlacementActive || props.DistantStagingPending || waves == 0; waves++)
+            {
+                Check(waves < PropReveal.Waves, "The hills appear later than the near ground.");
+                props.Pump();
+                Check(screen.Staged > staged && screen.Staged - staged <= cells / PropReveal.Waves + 2, "A landing wave showed no cell or too many cells.");
+                staged = screen.Staged;
+                props.Pump();
+                Check(screen.Staged == staged, "A landing wave came before its time.");
+                screen.Present(position);
+                clock.Advance(PropReveal.Interval);
+            }
+            var shown = screen.Read();
+            Check(waves == PropReveal.Waves && props.Failed == 0 && shown.Count == direct.Count && direct.All(prop =>
+                shown.TryGetValue(prop.Key, out var other) && other.Model == prop.Value.Model &&
+                FlightVector.Length(FlightVector.Subtract(other.Position, prop.Value.Position)) < 0.001), "The landing ended with other props.");
+        }
+        finally { await props.StopAsync().ConfigureAwait(false); }
     }
 
     /// <summary>Installs staged cells like a frame does and records what each frame could draw.</summary>

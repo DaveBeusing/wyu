@@ -11,5 +11,6 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/SkyEffects.cs" Link="SkyEffects.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/ExplorationCancellation.cs" Link="ExplorationCancellation.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SaveTime.cs" Link="SaveTime.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/PropReveal.cs" Link="PropReveal.cs" />
   </ItemGroup>
 </Project>

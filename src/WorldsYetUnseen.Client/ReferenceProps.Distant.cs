@@ -58,6 +58,9 @@ internal sealed partial class ReferenceProps
     private readonly List<PropCellKey> _distantUnconfirmed = [];
     private readonly Queue<DistantCell> _distantAdditions = [];
     private readonly Queue<DistantCell> _distantChanges = [];
+    // A landing shows the hills in the same waves as the near props.
+    private PropReveal? _distantReveal;
+    private int _distantRevealCells;
 
     internal int CellCapacity => distant ? WindowCellCapacity + DistantCellCapacity : CellCount;
     internal int InstanceCapacity => distant ? WindowCellCapacity * Candidates + DistantInstanceCapacity : CellCount * Candidates;
@@ -219,7 +222,7 @@ internal sealed partial class ReferenceProps
 
     // Returns the near coverage and appends the distant cells that this publication may hold.
     private List<PropCellKey> DistantCoverage(PlanetVector position, VolumeStreamingSelection selection, VolumePublicationInfo publication,
-        List<PropCellKey> held)
+        List<PropCellKey> held, bool gradual)
     {
         ConfirmDistant(publication);
         _distantAdditions.Clear();
@@ -256,6 +259,10 @@ internal sealed partial class ReferenceProps
             else
                 _distantStaged.Remove(key);
         }
+        // A later publication of the same landing continues the running reveal.
+        if (gradual)
+            _distantReveal ??= new(Clock);
+        _distantRevealCells = _distantAdditions.Count;
         return plan.Window.OrderBy(cell => Length(Subtract(cell.Center, position))).ThenBy(cell => cell.Key.X)
             .ThenBy(cell => cell.Key.Y).ThenBy(cell => cell.Key.Z).Take(WindowCellCapacity).Select(cell => cell.Key).ToList();
     }
@@ -281,10 +288,13 @@ internal sealed partial class ReferenceProps
     {
         if (_stream is not { } stream)
             return;
+        var hidden = _distantReveal is { } reveal && _distantRevealCells != 0 ? _distantRevealCells - reveal.Due(_distantRevealCells) : 0;
+        if (_distantAdditions.Count == 0)
+            _distantReveal = null;
         for (var count = 0; count < DistantCellsPerPump; count++)
         {
             // Additions cover new ground. Changes wait until the near placement stands.
-            var next = _distantAdditions.Count != 0 ? _distantAdditions
+            var next = _distantAdditions.Count > hidden ? _distantAdditions : _distantAdditions.Count != 0 ? null
                 : _distantChanges.Count != 0 && _running is null && _pending is null ? _distantChanges : null;
             if (next is null)
                 return;
