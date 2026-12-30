@@ -28,7 +28,8 @@ internal static partial class GameHost
                 ? VolumeWorldSlot.Create(Path.Combine(storage, "v2"), 42, VolumeWorldSlot.WorldProfile.Reference) : null;
             Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyLongSession(world, slot, cycles, cancel.Token),
                 initialState: static id => new CaveInventory(id,
-                    InventoryOperations.AcquireOre(InventoryOperations.Equip(InventoryState.Starter, 3).State, 8).State)));
+                    InventoryOperations.Acquire(InventoryOperations.Equip(InventoryState.Starter, 3).State,
+                        [new(InventoryItem.Stone, VolumeExploration.EnduranceStone)]).State)));
         }
         finally
         {
@@ -41,6 +42,8 @@ internal static partial class GameHost
 internal sealed partial class VolumeExploration
 {
     internal const int EnduranceCycles = 24;
+    // One full brush in open air, which the following dig returns.
+    internal const int EnduranceStone = 27;
 
     internal static async Task<string> VerifyLongSession(WorldSafetyPorts world, VolumeWorldSlot? slot, int cycles, CancellationToken token)
     {
@@ -178,6 +181,7 @@ internal sealed partial class VolumeExploration
                 Check(changed, $"Endurance edit {edits + 1} was not built.");
                 edits++;
             }
+            Check(exploration.ReadInventory()?.Items.Count(InventoryItem.Stone) == EnduranceStone, "Filling and digging one place changed the carried stone.");
         }
 
         async Task BuildAsync()
@@ -185,7 +189,7 @@ internal sealed partial class VolumeExploration
             Check(ConstructionAnchor.TryCreate(FlightVector.Add(state.Position, FlightVector.Scale(FlightVector.Unit(state.Position), 3)), out var anchor),
                 "Endurance anchor refused.");
             await ChangeBlocksAsync(items => ConstructionOperations.Place(items.Construction, items.Items,
-                new(anchor, 0, 0, 0, ConstructionBlockType.Cube, default))).ConfigureAwait(false);
+                new(anchor, 0, 0, 0, ConstructionBlockType.StoneCube, default))).ConfigureAwait(false);
             await ChangeBlocksAsync(static items => ConstructionOperations.Remove(items.Construction, items.Items,
                 items.Construction.Blocks[^1].Id)).ConfigureAwait(false);
         }

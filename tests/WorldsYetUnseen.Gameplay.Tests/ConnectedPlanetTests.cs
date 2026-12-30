@@ -30,8 +30,42 @@ internal static class ConnectedPlanetTests
             ridges.GeneratorVersion == PlanetGeologyField.ConnectedGeneratorVersion &&
             new[] { horizon.GeneratorVersion, caves.GeneratorVersion, ridges.GeneratorVersion }.Distinct().Count() == 3,
             "The V1, V2 and V3 generators are no longer distinct.");
+        var seams = new CavePlanet(World, CavePlanet.Seed, coal: true).Descriptor;
+        Check(seams.ParameterSha256 == "c99cfcfc6eaaf90497d7a6abc8d3d8b8c46e531a64ea230badc5ff6d00abd5e4", $"V4 recipe hash changed to {seams.ParameterSha256}.");
         Check(caves.ParameterSha256 == "6bdb11c8c473f22ad2a7904981e10ddb481eded2c5c8fca3ff9c5dfafbabbac6", $"V2 recipe hash changed to {caves.ParameterSha256}.");
         Check(ridges.ParameterSha256 == "5cce6d88258ad2859b581c1f7b98cb62ebc8bbb78e12f807aee109e5a1bcb12e", $"V3 recipe hash changed to {ridges.ParameterSha256}.");
+    }
+
+    /// <summary>Ember Seams keeps the ground of Ember Ridges, so the start, walk and landing checks of V3 hold for it.</summary>
+    internal static void SeamsOnlyReplaceTheRockOfOre()
+    {
+        foreach (var seed in Seeds)
+        {
+            var ridges = new CavePlanet(World, seed, connected: true);
+            var seams = new CavePlanet(World, seed, coal: true);
+            Check(seams.Connected && seams.HasCoal && !ridges.HasCoal &&
+                seams.Descriptor.GeneratorVersion == PlanetGeologyField.SeamGeneratorVersion, "The V4 world is not a V3 world with coal.");
+            var origin = seams.Descriptor.SampleAt(CavePlanet.Entrance).Vertex;
+            var (rock, ore, coal, nearest) = (0, 0, 0, double.PositiveInfinity);
+            for (var x = -96; x <= 8; x += 2)
+            for (var y = -48; y <= 48; y += 2)
+            for (var z = -48; z <= 48; z += 2)
+            {
+                var cell = new LatticeCoordinate(origin.X + x, origin.Y + y, origin.Z + z);
+                var (before, after) = (ridges.Field.SampleMaterial(cell), seams.Field.SampleMaterial(cell));
+                Check(ridges.Field.SampleDensity(cell) == seams.Field.SampleDensity(cell), "Coal changed the shape of the ground.");
+                Check(before == after || before is CavePlanet.MiddleRock or CavePlanet.Ore && after == CavePlanet.Coal,
+                    $"Material {before} became {after}.");
+                if (before is not (CavePlanet.MiddleRock or CavePlanet.Ore) || seams.Field.SampleDensity(cell) >= 0) continue;
+                rock++;
+                if (after == CavePlanet.Ore) ore++;
+                if (after != CavePlanet.Coal) continue;
+                coal++;
+                nearest = Math.Min(nearest, Math.Sqrt(x * x + y * y + z * z) * seams.Descriptor.CellSizeMeters);
+            }
+            Console.WriteLine(FormattableString.Invariant($"Ember Seams seed {seed}: {100.0 * coal / rock:F1} % of the slate is coal and {100.0 * ore / rock:F1} % ore, nearest coal {nearest:F0} m from the cave mouth"));
+            Check(coal * 50 > rock && coal * 10 < rock && ore > coal, "Coal is no longer rare but present near the cave.");
+        }
     }
 
     internal static void PublishedSpawnWalkAndLanding()

@@ -25,7 +25,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         new("sharp", 15, static checks => checks.Sharpness()),
         new("waypoints", 45, static checks => checks.Waypoints()),
         new("power", 30, static checks => checks.Power()),
-        new("cave", 20, static checks => checks.CaveDown()),
+        new("cave", 26, static checks => checks.CaveDown()),
         new("cave-continue", 15, static checks => checks.CaveUp()),
         new("coal", 15, static checks => checks.Coal()),
         new("fog", 8, static checks => checks.Fog()),
@@ -143,6 +143,34 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             game.Press(Key.Escape);
             game.Until(() => MenuText.Selected(game.Sidebar) == "Controls", "the pause menu");
             return "shown";
+        });
+        Check("Full screen and back without a restart", 378, "the picture covers the monitor, then 1280x720 again", () =>
+        {
+            var windowed = game.ClientSize;
+            var monitor = game.MonitorSize;
+            ApplyWindow("Full screen", Key.Right);
+            game.TryUntil(() => Covers(game.ClientSize, monitor), 3);
+            var full = game.ClientSize;
+            Require(Covers(full, monitor), $"{full.Width}x{full.Height} on a monitor of {monitor.Width}x{monitor.Height}");
+            ApplyWindow("1280x720", Key.Left);
+            game.TryUntil(() => game.ClientSize == windowed, 3);
+            Require(game.ClientSize == windowed, $"{windowed.Width}x{windowed.Height} came back as {game.ClientSize.Width}x{game.ClientSize.Height}");
+            return $"{full.Width}x{full.Height} and back";
+
+            void ApplyWindow(string value, Key direction)
+            {
+                game.Select("Settings", Key.Up);
+                game.Press(Key.Enter);
+                game.UntilText("Settings | ");
+                game.Adjust("Window", value, direction);
+                game.Select("Apply", Key.Up);
+                game.Press(Key.Enter);
+                game.UntilText("Settings saved");
+            }
+
+            // Windows can round sizes by one pixel when it enlarges the picture.
+            static bool Covers((int Width, int Height) client, (int Width, int Height) monitor) =>
+                Math.Abs(client.Width - monitor.Width) <= 1 && Math.Abs(client.Height - monitor.Height) <= 1;
         });
         game.Select("Resume", Key.Up);
         game.Press(Key.Enter);
@@ -392,6 +420,30 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         if (game.Console.Length != 0)
             game.Press(Key.F3);
         game.Until(() => game.Console.Length == 0, "the closed console");
+        Check("Digging gives stone and filling uses it", 368, "up to three digs add stone, one fill takes some of it", () =>
+        {
+            game.UntilText("E mine", 6);
+            RequireFeature(MenuText.Stone(game.Sidebar) is not null, "This build has no stone.");
+            // Terrain closer than 3.5 m cannot be edited.
+            for (var step = 0; step < 4 && !game.TryUntil(() => game.Sidebar.Contains("Target: ", StringComparison.Ordinal), 1); step++)
+                game.Hold(Key.S, .4);
+            var before = MenuText.Stone(game.Sidebar) ?? 0;
+            var dug = before;
+            for (var dig = 0; dig < 3; dig++)
+                dug = Edit(Key.E, dug);
+            Require(dug > before, $"stone stayed at {dug}");
+            var filled = Edit(Key.Q, dug);
+            Require(filled < dug, $"stone went from {dug} to {filled}, panel \"{OneLine(game.Sidebar)}\"");
+            File.WriteAllText(Path.Combine(Caves, "stone.txt"), filled.ToString(CultureInfo.InvariantCulture));
+            return $"stone {before}, {dug} after digging, {filled} after filling";
+
+            int Edit(Key key, int carried)
+            {
+                game.Press(key);
+                game.TryUntil(() => MenuText.Stone(game.Sidebar) is { } now && now != carried, 3);
+                return MenuText.Stone(game.Sidebar) ?? carried;
+            }
+        });
         Check("Saving works deep in the cave", 338, "F10 saves and closes with exit code 0", () =>
         {
             game.Press(Key.F10);
@@ -410,6 +462,15 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         SelectSavedWorld(game);
         game.Press(Key.Enter);
         game.EnterWorld();
+        var stone = Path.Combine(Caves, "stone.txt");
+        if (File.Exists(stone))
+            Check("Stone is saved with the world", 368, "the same amount as before the save", () =>
+            {
+                var saved = File.ReadAllText(stone);
+                game.Until(() => MenuText.Stone(game.Sidebar) is not null, "the carried stone", 8);
+                Require(MenuText.Stone(game.Sidebar) == int.Parse(saved, CultureInfo.InvariantCulture), $"saved {saved}, now {MenuText.Stone(game.Sidebar)}");
+                return $"{saved} stone";
+            });
         Check("Space leads back to the surface after Continue", 338, "less than 3 m below the start within 35 s", () =>
         {
             var depth = surface - Radius(game);
@@ -858,13 +919,13 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     // Backwards from this view the way leads into a prop after about 9 m. A solid one pushes the player a metre aside.
     private void SolidTrees()
     {
-        const string option = "WYU_SOLID_PROPS";
+        const string option = "WYU_SOLID_PROPS", standard = "SolidUnlessOff";
         const double free = .4, pushed = .6;
-        Check("Trees and rocks stop the player with the option", 380, Invariant($"at least {pushed} m aside, without the option at most {free} m"), () =>
+        Check("Trees and rocks stop the player", 380, Invariant($"at least {pushed} m aside, switched off at most {free} m"), () =>
         {
-            RequireFeature(contains(option), "This build has no solid trees and rocks.");
-            var (open, solid) = (Aside([]), Aside(new() { [option] = "1" }));
-            var seen = Invariant($"{solid:F1} m aside, without the option {open:F1} m");
+            RequireFeature(contains(standard), "Trees and rocks are not solid by default in this build.");
+            var (open, solid) = (Aside(new() { [option] = "off" }), Aside([]));
+            var seen = Invariant($"{solid:F1} m aside, switched off {open:F1} m");
             Require(solid >= pushed && open <= free, seen);
             return seen;
         });
@@ -924,12 +985,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         var source = Path.Combine(Worlds, "worlds");
         if (!Directory.Exists(source))
             throw new CheckFailedException("The menu run did not leave a saved world.");
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(copy, "worlds", Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target);
-        }
+        WorldFolder.Copy(source, Path.Combine(copy, "worlds"));
         WriteSettings(copy, brightness, clouds);
         return OpenSaved(name);
     }

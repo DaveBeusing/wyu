@@ -13,6 +13,7 @@ internal static class WalkingPreviewProof
             GameHost.VerifyTakeoffTerrainPrebuild();
             GameHost.VerifyNearFlightFrames();
             GameHost.VerifyEditLimit();
+            GameHost.VerifyGroundStone();
             GameHost.VerifyLongSession();
             GameHost.VerifyWalkAhead();
             GameHost.VerifySolidProps();

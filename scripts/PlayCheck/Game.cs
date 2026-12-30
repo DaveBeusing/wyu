@@ -5,7 +5,7 @@ internal enum Key
 {
     Backspace = 0x08, Tab = 0x09, Enter = 0x0D, Escape = 0x1B, Space = 0x20, Left = 0x25, Up = 0x26, Right = 0x27, Down = 0x28,
     Digit3 = 0x33, Digit5 = 0x35,
-    B = 0x42, C = 0x43, E = 0x45, F = 0x46, I = 0x49, K = 0x4B, M = 0x4D, N = 0x4E, S = 0x53, U = 0x55, W = 0x57, X = 0x58,
+    B = 0x42, C = 0x43, E = 0x45, F = 0x46, I = 0x49, K = 0x4B, M = 0x4D, N = 0x4E, Q = 0x51, S = 0x53, U = 0x55, W = 0x57, X = 0x58,
     F1 = 0x70, F2 = 0x71, F3 = 0x72, F5 = 0x74, F6 = 0x75, F10 = 0x79,
 }
 
@@ -16,6 +16,8 @@ internal interface IGame : IDisposable
     string Performance { get; }
     string Console { get; }
     (int Width, int Height) ClientSize { get; }
+    /// <summary>The whole monitor that shows the game.</summary>
+    (int Width, int Height) MonitorSize { get; }
     /// <summary>The scale of the display, and whether the game draws physical pixels instead of being enlarged by Windows.</summary>
     (double Scale, bool Physical) Display { get; }
     void Send(Key key, bool down);
@@ -166,7 +168,8 @@ internal static class GameDriver
     {
         var code = game.WaitForExit((int)(seconds * 1000));
         if (code != 0)
-            throw new CheckFailedException(code is null ? $"The game did not close within {seconds:0} s." : $"The game closed with code {code}.");
+            throw new CheckFailedException(code is null
+                ? $"The game did not close within {seconds:0} s. Panel: \"{OneLine(game.Sidebar)}\"" : $"The game closed with code {code}.");
     }
 
     internal static void Close(this IGame game)

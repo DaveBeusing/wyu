@@ -8,8 +8,9 @@ internal enum GameKey
 {
     MoveForward, MoveBack, MoveLeft, MoveRight, Climb, Second,
     Dig, Fill, FirstMaterial, SecondMaterial, Scan, Inventory, Waypoints, Build, UseDevice, Flight,
-    Place, Dismantle, Cable, Turn, Snap, NewGrid, Block1, Block2, Block3, Block4, Block5, Block6,
+    Place, Dismantle, Cable, Turn, Snap, NewGrid, Block1, Block2, Block3, Block4, Block5, Block6, Block7,
     NextContainer, LessAmount, MoreAmount, Transfer, MoveAll, Drop, Equip, PlaceChest, DismantleChest, SetDown,
+    TakePieces, CancelOrder, FitModule,
     NewWaypoint, RenameWaypoint, DeleteWaypoint, ViewUp, ViewDown,
     CraftUp, CraftDown, YawLeft, YawRight, PitchUp, PitchDown, RollLeft, RollRight, PauseCraft,
     Save, SaveAndLeave, TestActions, Diagnostics, Console,
@@ -19,10 +20,10 @@ internal enum GameKey
 [Flags]
 internal enum KeyPlaces
 {
-    None = 0, OnFoot = 1, Building = 2, Inventory = 4, Waypoints = 8, Spectate = 16, Craft = 32, Menus = 64,
+    None = 0, OnFoot = 1, Building = 2, Inventory = 4, Waypoints = 8, Spectate = 16, Craft = 32, Menus = 64, Workbench = 128,
     Walking = OnFoot | Building,
     Moving = Walking | Spectate | Craft,
-    Everywhere = Moving | Inventory | Waypoints | Menus,
+    Everywhere = Moving | Inventory | Waypoints | Menus | Workbench,
 }
 
 /// <summary>The key of every action. Escape, Enter and the arrow keys in menus stay fixed, so every menu can always be used.</summary>
@@ -57,7 +58,7 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
             InputControl.ScrollLock or InputControl.PrintScreen or InputControl.Pause or >= InputControl.LeftSystem and <= InputControl.Menu or
             >= InputControl.PointerPrimary and <= InputControl.WheelHorizontal || !Enum.IsDefined(control))
             return "This key is reserved. Choose another one.";
-        if (IsArrow(control) && (Actions[(int)key].Places & (KeyPlaces.Inventory | KeyPlaces.Waypoints | KeyPlaces.Menus)) != 0)
+        if (IsArrow(control) && (Actions[(int)key].Places & (KeyPlaces.Inventory | KeyPlaces.Waypoints | KeyPlaces.Menus | KeyPlaces.Workbench)) != 0)
             return "The arrow keys move through lists here. Choose another key.";
         // Both also work while a text is typed.
         return key is GameKey.Diagnostics or GameKey.Console && IsTextKey(control)
@@ -127,8 +128,12 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
             if (index < 0)
                 continue;
             var key = (GameKey)index;
-            if (entry.Value.ValueKind != JsonValueKind.String || !TryReadControl(entry.Value.GetString(), out var control) ||
-                control != InputControl.None && Refuse(key, control) is not null || !chosen.Add(key))
+            if (entry.Value.ValueKind != JsonValueKind.String || !TryReadControl(entry.Value.GetString(), out var control))
+                return false;
+            // An action that now also works in a list loses an earlier arrow key, but costs no other key.
+            if (IsArrow(control) && Refuse(key, control) is not null)
+                continue;
+            if (control != InputControl.None && Refuse(key, control) is not null || !chosen.Add(key))
                 return false;
             controls[index] = Unify(control);
         }
@@ -177,7 +182,7 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
     private static KeyAction[] CreateActions()
     {
         const string Movement = "Movement", World = "World", Building = "Building", Inventory = "Inventory",
-            Lists = "Waypoints and spectator", Craft = "Craft", General = "General";
+            Lists = "Waypoints and spectator", Craft = "Craft", Workbench = "Workbench", General = "General";
         var actions = new KeyAction[Enum.GetValues<GameKey>().Length];
         void Add(string page, KeyPlaces places, params (GameKey Key, InputControl Control, string Label)[] entries)
         {
@@ -191,7 +196,8 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
             (GameKey.Second, InputControl.LeftShift, "Second function (hold)"));
         Add(World, KeyPlaces.OnFoot, (GameKey.Dig, InputControl.E, "Dig, mine, interact"), (GameKey.Fill, InputControl.Q, "Fill"),
             (GameKey.FirstMaterial, InputControl.Digit1, "Fill with basalt"), (GameKey.SecondMaterial, InputControl.Digit2, "Fill with ochre stone"),
-            (GameKey.Scan, InputControl.F, "Scan"), (GameKey.UseDevice, InputControl.U, "Use a device"), (GameKey.Flight, InputControl.F6, "Flight"));
+            (GameKey.Scan, InputControl.F, "Scan"), (GameKey.Flight, InputControl.F6, "Flight"));
+        Add(World, KeyPlaces.OnFoot | KeyPlaces.Workbench, (GameKey.UseDevice, InputControl.U, "Use a device"));
         Add(World, KeyPlaces.OnFoot | KeyPlaces.Inventory, (GameKey.Inventory, InputControl.I, "Inventory"));
         Add(World, KeyPlaces.OnFoot | KeyPlaces.Waypoints, (GameKey.Waypoints, InputControl.M, "Waypoints"));
         Add(World, KeyPlaces.Walking, (GameKey.Build, InputControl.B, "Build"));
@@ -199,12 +205,16 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
             (GameKey.Cable, InputControl.C, "Cable"), (GameKey.Turn, InputControl.R, "Turn"), (GameKey.Snap, InputControl.Tab, "Snap"),
             (GameKey.NewGrid, InputControl.N, "New grid"), (GameKey.Block1, InputControl.Digit1, "Cube"), (GameKey.Block2, InputControl.Digit2, "Long block"),
             (GameKey.Block3, InputControl.Digit3, "Generator"), (GameKey.Block4, InputControl.Digit4, "Battery"),
-            (GameKey.Block5, InputControl.Digit5, "Smelter"), (GameKey.Block6, InputControl.Digit6, "Junction"));
+            (GameKey.Block5, InputControl.Digit5, "Smelter"), (GameKey.Block6, InputControl.Digit6, "Junction"),
+            (GameKey.Block7, InputControl.Digit7, "Workbench"));
         Add(Inventory, KeyPlaces.Inventory, (GameKey.NextContainer, InputControl.Tab, "Nearby container"),
             (GameKey.LessAmount, InputControl.Minus, "Smaller amount"), (GameKey.MoreAmount, InputControl.Equals, "Larger amount"),
             (GameKey.Transfer, InputControl.T, "Transfer"), (GameKey.MoveAll, InputControl.A, "Move all"), (GameKey.Drop, InputControl.G, "Drop"),
             (GameKey.Equip, InputControl.E, "Equip, unequip"), (GameKey.PlaceChest, InputControl.B, "Place chest"),
             (GameKey.DismantleChest, InputControl.X, "Dismantle chest"), (GameKey.SetDown, InputControl.R, "Set down everything"));
+        Add(Workbench, KeyPlaces.Workbench, (GameKey.TakePieces, InputControl.T, "Take finished pieces"),
+            (GameKey.CancelOrder, InputControl.X, "Cancel the order"),
+            (GameKey.FitModule, InputControl.E, "Fit or remove the module"));
         Add(Lists, KeyPlaces.Waypoints, (GameKey.NewWaypoint, InputControl.N, "Set waypoint here"),
             (GameKey.RenameWaypoint, InputControl.R, "Rename waypoint"), (GameKey.DeleteWaypoint, InputControl.X, "Delete waypoint"));
         Add(Lists, KeyPlaces.Spectate, (GameKey.ViewUp, InputControl.E, "Spectator up"), (GameKey.ViewDown, InputControl.Q, "Spectator down"));

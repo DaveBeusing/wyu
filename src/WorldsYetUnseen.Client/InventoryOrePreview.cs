@@ -12,9 +12,9 @@ internal static class InventoryOrePreview
     private const long PreviouslyDepletedOrPlaced = (1L << 16) | (1L << 17);
 
     internal static bool TryCount(VolumeStreamingLease lease, PlanetGeologyField baseline, LatticeCoordinate center,
-        out int deposits)
+        out MinedDeposits deposits)
     {
-        deposits = 0;
+        deposits = default;
         var size = lease.EditOverlayBytes;
         if (size < 8 || lease.EditLineage != baseline.Descriptor)
             return false;
@@ -27,17 +27,22 @@ internal static class InventoryOrePreview
             var density = bytes[8..split];
             var material = bytes[split..];
 
+            var (ore, coal) = (0, 0);
             for (var x = -2; x <= 1; x++)
             for (var y = -2; y <= 1; y++)
             for (var z = -2; z <= 1; z++)
             {
                 var cell = new LatticeCoordinate(center.X + x, center.Y + y, center.Z + z);
-                if (baseline.SampleMaterial(cell) != CavePlanet.Ore ||
+                var rock = baseline.SampleMaterial(cell);
+                if (rock is not (CavePlanet.Ore or CavePlanet.Coal) ||
                     TryRead(material, cell, out var previous) && (previous & PreviouslyDepletedOrPlaced) != 0)
                     continue;
-                if (DepletesOre(density, baseline, center, cell))
-                    deposits++;
+                if (!DepletesOre(density, baseline, center, cell))
+                    continue;
+                if (rock == CavePlanet.Ore) ore++;
+                else coal++;
             }
+            deposits = new(ore, coal);
             return true;
         }
         finally
@@ -47,14 +52,15 @@ internal static class InventoryOrePreview
     }
 
     /// <summary>
-    /// Scans the published terrain around the feet. Mined ore and filled terrain do not count as ore. Returns false
+    /// Scans the published terrain around the feet for ore and coal. Mined cells and filled terrain do not count. Returns false
     /// when a part of the range is not loaded, so that missing terrain never reads as "no ore".
     /// </summary>
-    internal static bool TryScan(VolumeStreamingLease lease, PlanetGeologyField baseline, PlanetVector foot, out OreScan scan)
+    internal static bool TryScan(VolumeStreamingLease lease, PlanetGeologyField baseline, PlanetVector foot, double reach,
+        out OreScan ore, out OreScan coal)
     {
-        scan = default;
+        ore = coal = default;
         var size = lease.EditOverlayBytes;
-        if (size < 8 || lease.EditLineage != baseline.Descriptor || !Covers(lease, baseline.Descriptor, foot))
+        if (size < 8 || lease.EditLineage != baseline.Descriptor || !Covers(lease, baseline.Descriptor, foot, reach + 1))
             return false;
         var buffer = ArrayPool<byte>.Shared.Rent(size);
         try
@@ -62,9 +68,14 @@ internal static class InventoryOrePreview
             if (!TryReadOverlay(lease, buffer.AsSpan(0, size), out var split))
                 return false;
             var material = buffer.AsMemory(split, size - split);
-            scan = OreScanner.Scan(baseline.Descriptor, foot, cell => baseline.SampleMaterial(cell) == CavePlanet.Ore &&
-                !(TryRead(material.Span, cell, out var previous) && (previous & PreviouslyDepletedOrPlaced) != 0) &&
-                HasRock(lease, baseline.Descriptor, cell));
+            Span<OreScan> scans = stackalloc OreScan[2];
+            OreScanner.Scan(baseline.Descriptor, foot, reach, cell =>
+            {
+                var deposit = baseline.SampleMaterial(cell) switch { CavePlanet.Ore => 0, CavePlanet.Coal => 1, _ => -1 };
+                return deposit >= 0 && !(TryRead(material.Span, cell, out var previous) && (previous & PreviouslyDepletedOrPlaced) != 0) &&
+                    HasRock(lease, baseline.Descriptor, cell) ? deposit : -1;
+            }, scans);
+            (ore, coal) = (scans[0], scans[1]);
             return true;
         }
         finally
@@ -87,9 +98,8 @@ internal static class InventoryOrePreview
     }
 
     // The loaded window is a box, so it holds the range when it holds the corners around it.
-    private static bool Covers(VolumeStreamingLease lease, PlanetDescriptor planet, PlanetVector foot)
+    private static bool Covers(VolumeStreamingLease lease, PlanetDescriptor planet, PlanetVector foot, double reach)
     {
-        const double reach = OreScanner.ReachMeters + 1;
         for (var corner = 0; corner < 8; corner++)
             if (!lease.TryReadDensity(planet.SampleAt(new(foot.X + ((corner & 1) == 0 ? -reach : reach),
                 foot.Y + ((corner & 2) == 0 ? -reach : reach), foot.Z + ((corner & 4) == 0 ? -reach : reach))), out _))

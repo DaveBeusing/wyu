@@ -137,8 +137,79 @@ internal sealed partial class VolumeExploration
         Check(await CommitAsync(new(_buildSession, ++sequence, before, _published, null, generator, false)).ConfigureAwait(false) == "Block dismantled. Materials returned." &&
             World().Items.OreCount == before.Items.OreCount + 13 && World().Items.Count(InventoryItem.Coal) == before.Items.Count(InventoryItem.Coal) + 1 &&
             World().Power is { Devices.Length: 2, Cables.Length: 1 } && BaseOperations.Matches(World().Construction, World().Power), "Dismantling lost something.");
+        await ProveWorkbenchAsync().ConfigureAwait(false);
         _pitch = 1.5f;
         Check(await UsePressAsync(take: false).ConfigureAwait(false) == "Aim at a device within 4 m to use it.", "A device out of view was used.");
+
+        async Task ProveWorkbenchAsync()
+        {
+            await GiveAsync(InventoryItem.Stone, 28).ConfigureAwait(false);
+            await GiveAsync(InventoryItem.Metal, 7).ConfigureAwait(false);
+            var (ore, metal) = (World().Items.OreCount, World().Items.Count(InventoryItem.Metal));
+            var bench = await PlaceAsync(ConstructionBlockType.Workbench, -6).ConfigureAwait(false);
+            Check(World().Items.OreCount == ore - 8 && World().Items.Count(InventoryItem.Stone) == 8, "The workbench has another price.");
+            await UseAsync(bench, "Nothing is finished yet.", take: true).ConfigureAwait(false);
+            await UseAsync(bench, null).ConfigureAwait(false);
+            Check(PanelOpen && _workbench == bench, "U does not open the recipes.");
+            Check(Menu().Contains("No order\nNot connected", StringComparison.Ordinal) &&
+                Menu().Contains(FormattableString.Invariant($"> Chest · 10 s\n    4 metal · you carry {metal}\n    5 stone · you carry 8\n"), StringComparison.Ordinal), $"The recipes show: {Menu()}");
+            Check(await PressAsync(InputControl.X).ConfigureAwait(false) == "There is no order to cancel.", "An empty bench has an order.");
+            Check(await PressAsync(InputControl.Enter).ConfigureAwait(false) == "Chest ordered." && World().Items.Count(InventoryItem.Metal) == metal - 4 &&
+                World().Items.Count(InventoryItem.Stone) == 3 && Menu().Contains("5 stone · you carry 3, 2 missing", StringComparison.Ordinal), $"An order costs something else: {Menu()}");
+            var held = World();
+            Check(await PressAsync(InputControl.Enter).ConfigureAwait(false) == "You do not carry enough material." && ReferenceEquals(held, World()), "An order without stone changed something.");
+            Check(await PressAsync(InputControl.X).ConfigureAwait(false) == "Order canceled. Material returned." && Device(bench) == new PowerDevice(bench, PowerDeviceKind.Workbench) &&
+                World().Items.Count(InventoryItem.Metal) == metal && World().Items.Count(InventoryItem.Stone) == 8, "A canceled order lost material.");
+            Check(await PressAsync(InputControl.Enter).ConfigureAwait(false) == "Chest ordered.", "A second order is refused.");
+            await PressAsync(InputControl.U).ConfigureAwait(false);
+            Check(!PanelOpen, "U does not close the recipes.");
+
+            // Without a backpack a full order does not fit at once. What fits comes back, and the rest follows after making room.
+            var crowded = World() with
+            {
+                Items = InventoryState.Empty with { Equipped = [new(1, InventoryItem.Coat, 1), new(2, InventoryItem.Tool, 1)] },
+                Power = PowerState.Empty with { Devices = [new(1, PowerDeviceKind.Workbench, 9, 8, 0, WorkbenchRecipe.Chest)] }
+            };
+            var (some, told) = CancelOrder(crowded, crowded.Power.Devices[0]);
+            Check(some is { Power.Devices: [{ Input: 2, Energy: 9 }] } && some.Value.Inventory.Count(InventoryItem.Metal) == 24 &&
+                told == "6 canceled, material returned. 2 stay, your load is full.", $"A full order cannot be canceled in parts: {told}");
+
+            // The battery still holds two hours of work.
+            Check(await CableAsync(bench, battery).ConfigureAwait(false) == "Cable connected.", "The workbench takes no cable.");
+            await RunAsync(300).ConfigureAwait(false);
+            Check(DescribePowerDevice(World().Power, Device(bench), KeyBindings.Standard).StartsWith(
+                "Workbench\nUses 1.0 of 1.0 kW\nChest: 0 finished · 1 to do · next 50 %\n", StringComparison.Ordinal), "The workbench shows another state.");
+            await RunAsync(300).ConfigureAwait(false);
+            var chests = World().Items.Count(InventoryItem.Chest);
+            await UseAsync(bench, "Took 1 chest.", take: true).ConfigureAwait(false);
+            Check(World().Items.Count(InventoryItem.Chest) == chests + 1 && Device(bench).Recipe == WorkbenchRecipe.None, "The finished chest is gone.");
+            await UseAsync(bench, null).ConfigureAwait(false);
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "You carry no scanner module." && Menu().Contains("\nScanner reaches 5 m\n", StringComparison.Ordinal),
+                "A missing module is not named.");
+            await GiveAsync(InventoryItem.ScannerModule, 1).ConfigureAwait(false);
+            Check(Menu().Contains("Scanner reaches 5 m · E fit the module", StringComparison.Ordinal), $"A carried module is not offered: {Menu()}");
+            var power = World().Power;
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Scanner module fitted. The scanner reaches 10 m." && World().Items.HasScannerModule &&
+                ScanTerrain(terrain, player).EndsWith("within 10 m", StringComparison.Ordinal), $"A fitted module does not scan 10 m: {ScanTerrain(terrain, player)}");
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Scanner module removed. The scanner reaches 5 m." && !World().Items.HasScannerModule &&
+                World().Items.Count(InventoryItem.ScannerModule) == 1 && ReferenceEquals(power, World().Power) &&
+                ScanTerrain(terrain, player).EndsWith("within 5 m", StringComparison.Ordinal), "A removed module still scans or is gone.");
+            await PressAsync(InputControl.Down).ConfigureAwait(false);
+            Check(Menu().Contains("> Scanner module · 20 s\n    6 metal", StringComparison.Ordinal) &&
+                await PressAsync(InputControl.Enter).ConfigureAwait(false) == "You do not carry enough material.", $"The second recipe cannot be chosen: {Menu()}");
+            await PressAsync(InputControl.Escape).ConfigureAwait(false);
+            Check(!PanelOpen, "Escape does not close the recipes.");
+
+            string Menu() => WorkbenchMenu(World(), Device(bench), _workbenchRow, _workbenchFeedback, KeyBindings.Standard);
+
+            async Task<string?> PressAsync(InputControl control)
+            {
+                _workbenchFeedback = null;
+                await HandleWorkbenchAsync(terrain, new InputSnapshot(++sequence, [new(InputEventKind.Pressed, InputDevice.Keyboard, control, sequence, 0, default, 0)],
+                    [control], null, false), token).ConfigureAwait(false);
+                return _workbenchFeedback;
+            }
+        }
 
         CaveInventory World() => ReadInventory()!;
         PowerDevice Device(uint id) => World().Power.TryGetDevice(id, out var device) ? device : throw new InvalidOperationException("The device is gone.");
@@ -188,7 +259,7 @@ internal sealed partial class VolumeExploration
         async Task GiveAsync(InventoryItem item, int quantity) =>
             Check(await PublishInventoryAsync(World(), InventoryOperations.Acquire(World().Items, [new(item, quantity)]).State, token).ConfigureAwait(false), "The fixture cannot give items.");
 
-        async Task UseAsync(uint id, string expected, bool take = false)
+        async Task UseAsync(uint id, string? expected, bool take = false)
         {
             AimAt(id);
             var result = await UsePressAsync(take).ConfigureAwait(false);

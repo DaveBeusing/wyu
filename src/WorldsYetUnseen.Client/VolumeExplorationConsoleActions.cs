@@ -20,12 +20,13 @@ internal sealed partial class VolumeExploration
             "ore" => InventoryItem.Ore,
             "coal" => InventoryItem.Coal,
             "metal" => InventoryItem.Metal,
+            "stone" => InventoryItem.Stone,
             _ => null
         } : null;
         if (item is not { } granted ||
             !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var count) ||
             count is not (>= 1 and <= 64))
-            return "Usage: give ore|coal|metal <1–64>";
+            return "Usage: give ore|coal|metal|stone <1–64>";
         if (HasQueuedConsoleAction)
             return "Console action already queued.";
         _queuedConsoleItems = new(granted, count);

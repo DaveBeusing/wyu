@@ -70,9 +70,11 @@ internal static class NightSkyVerification
             catch (ArgumentOutOfRangeException) { continue; }
             throw new InvalidOperationException("Invalid celestial time was admitted.");
         }
+        GlobeHorizonVerification.Run();
         VerifyTwilight();
         VerifyCapturePresentation();
-        Console.WriteLine("PASS: night-sky reference profile, saved/large ticks, pause, day continuity and invalid time.");
+        FlightSkyVerification.Run();
+        Console.WriteLine("PASS: night-sky reference profile, saved/large ticks, pause, day continuity, a whole flight and invalid time.");
         return 0;
     }
 

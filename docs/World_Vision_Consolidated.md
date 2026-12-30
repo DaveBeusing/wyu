@@ -101,7 +101,7 @@ Early evidence comprises ambiguous anomalies, abandoned structures, artifacts an
 - Resource deposits are finite; starting areas must contain reachable basic resources.
 - The map is discovered through exploration/scanning, not fully revealed at start. Landmarks are procedurally placed, without guaranteed fixed nearby wrecks.
 - The rescue capsule emits a limited-range home beacon. Players may create local waypoints and optionally transmit them over radio.
-- The starting multitool scanner identifies materials and detects shallow subsurface resources to approximately **5 m**; upgrades extend depth.
+- The starting multitool scanner identifies materials and detects shallow subsurface resources to approximately **5 m**; upgrades extend depth. The first scanner module, made and fitted at a workbench, reaches 10 m.
 
 ## Inventory, storage and manual transfers
 
@@ -172,6 +172,17 @@ The former weight-only statement and the automatic-transport rules below are ret
 - Health, hunger, temperature, radiation and injuries are relevant; keep feedback explicit and understandable.
 - Use a small number of distinct injury types with clear effects (e.g. fractures affect movement, burns, radiation injuries).
 - Minor injuries and health recover slowly naturally; first-aid supplies speed treatment; severe injuries require appropriate medical treatment, with advanced medical stations later.
+
+### Approved starting values — 30 December 2026
+
+These values are a start for play tests. Hunger, injuries, first aid, radiation, wetness, seasons, thin air and heated rooms are not part of them.
+
+- **Health:** 100 points. After 10 seconds without damage it recovers by 0.25 points per second, unless body warmth is at a warning.
+- **Falls:** 2 points for each metre above 11 m, at most 70 for one fall. The height follows from the speed lost at the impact. Falling is the usual way into the cave worlds, so one fall must not kill a healthy player.
+- **Body warmth:** from -100 (hypothermia) to +100 (heat stroke), normally 0. Between 5 and 35 °C it returns to 0 by 1 point per second. Beyond that it changes by the square of the distance divided by 75, at most by 2 points per second. Up to 0.6 °C beyond a limit still counts as comfortable. It warns from 50 points. At 100 it costs 0.5 health points per second and a fifth of the walking speed.
+- **Air temperature:** middle value plus swing times the height of the sun, minus 0.1 °C for each metre of altitude, minus up to 4 °C in rain. Meadow 16 ± 6 °C, steppe 23 ± 12 °C, highland 5 ± 7 °C. The cave worlds have 14 °C on the surface, because their clock stands still. From 2.5 m below the ground it is always 12 °C. A dry highland night without a coat leaves a third of the health at 14 m and is deadly from about 28 m upwards.
+- **Coat:** a worn coat adds 10 °C, in the cold and in the heat.
+- **Death:** everything carried and worn stays in one bundle at the place of death. The player returns to the start of the world until capsules and chosen places exist. The rules also apply in existing worlds.
 
 ## UX principle
 - Do not make players guess why crafting, building, machines or other actions fail: show explicit actionable reasons such as missing material, missing power, invalid connection. Mystery belongs to world exploration, not opaque interface failures.

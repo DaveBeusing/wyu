@@ -81,6 +81,9 @@ internal static class PlayCheckTests
         Require(MenuText.Position("Aurora status") is null, "Other diagnostics have no position.");
         Require(Math.Abs(MenuText.Aside((0, 4148, 0), (6, 4149, 0), (20, 4147, -1.5)) - 1.5) < 1e-9, "Only the way beside the line must count.");
         Require(MenuText.ObservedFps("Profile 5.0 s | Observed FPS: 59.8 | Max poll gap") == 59.8, "The frame rate must be read.");
+        Require(MenuText.Stone("Terrain changed (revision 3)\nStone -9 | Inventory 45") == 45, "The stone after an edit must be read.");
+        Require(MenuText.Stone("Ember | Ore 2 | Stone 54\nTarget: Slate") == 54, "The stone in the cave status must be read.");
+        Require(MenuText.Stone("Ore +2 | Inventory 7") is null, "Ore is not stone.");
         Require(MenuText.NumberAfter("Scanner: Ember ore 1.5 m\nBearing", "Ember ore ") == 1.5 && MenuText.NumberAfter("Home beacon out of range", "Home beacon ") is null,
             "Only a number right after the text counts.");
         const string Ways = "Home beacon 70 m\nBearing 0° ahead\n\nWaypoint 1 70 m\nBearing -90° left";
@@ -107,6 +110,22 @@ internal static class PlayCheckTests
         throw new InvalidOperationException("A thing out of view must not be found.");
     }
 
+    internal static void CopiedWorldsKeepEmptyFolders()
+    {
+        var root = Directory.CreateTempSubdirectory("wyu-play-check-").FullName;
+        try
+        {
+            var source = Path.Combine(root, "source");
+            Directory.CreateDirectory(Path.Combine(source, "v2", "slot", "staging"));
+            File.WriteAllText(Path.Combine(source, "v2", "slot", "volume.a"), "world");
+            var target = Path.Combine(root, "copy", "worlds");
+            WorldFolder.Copy(source, target);
+            Require(Directory.Exists(Path.Combine(target, "v2", "slot", "staging")), "The copy lacks the empty staging folder.");
+            Require(File.ReadAllText(Path.Combine(target, "v2", "slot", "volume.a")) == "world", "The copy lacks the saved world.");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     // Shows one thing a little to the right and above of the direction (0.4, -0.2).
     private sealed class ViewGame : IGame
     {
@@ -116,6 +135,7 @@ internal static class PlayCheckTests
         public string Performance => "";
         public string Console => "";
         public (int Width, int Height) ClientSize => (960, 540);
+        public (int Width, int Height) MonitorSize => (1920, 1080);
         public (double Scale, bool Physical) Display => (1, true);
         public void Turn(double yaw, double pitch) => (Yaw, Pitch) = (Yaw + yaw, Pitch + pitch);
         public void Send(Key key, bool down) => throw new NotSupportedException();

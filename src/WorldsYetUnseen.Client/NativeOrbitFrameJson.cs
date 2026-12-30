@@ -1,0 +1,24 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Groundwork.Rendering;
+
+namespace WorldsYetUnseen.Client;
+
+/// <summary>Writes submitted frames for the native orbit capture and its offline verifier.</summary>
+internal static class NativeOrbitFrameJson
+{
+    internal static JsonSerializerOptions CreateOptions() => new() { IncludeFields = true, Converters = { new RainGround() } };
+
+    /// <summary>
+    /// The serializer rejects every frame because the constructor of the rain map takes a span. The orbital capture has no
+    /// scene color output and so never draws rain. A frame with rain still fails, since its map would be missing from the hash.
+    /// </summary>
+    private sealed class RainGround : JsonConverter<RenderRainGround>
+    {
+        public override RenderRainGround Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new NotSupportedException("The native orbit capture does not read rain.");
+
+        public override void Write(Utf8JsonWriter writer, RenderRainGround value, JsonSerializerOptions options) =>
+            throw new NotSupportedException("The native orbit capture does not admit rain.");
+    }
+}

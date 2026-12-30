@@ -67,11 +67,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     /// <summary>A cave world without a save slot, for checks that run without Windows storage.</summary>
     private CavePlanet? UnsavedCave { get; init; }
     private CavePlanet? cave => slot?.Cave ?? UnsavedCave;
-    private bool Connected => cave?.Descriptor.GeneratorVersion == PlanetGeologyField.ConnectedGeneratorVersion;
+    private bool Connected => cave?.Connected == true;
     private ReferencePlanet planet => reference ?? throw new InvalidOperationException("This world uses cave geology.");
     private PlanetDescriptor Descriptor => cave?.Descriptor ?? planet.Descriptor;
     private IPlanetBrickSource Field => (IPlanetBrickSource?)cave?.Field ?? planet.Field;
-    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave is null ? ReferencePlanet.DisplayName : Connected ? CavePlanet.ConnectedName : CavePlanet.Name;
+    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave?.DisplayName ?? ReferencePlanet.DisplayName;
 
     internal VolumeStreamingCoordinator CreateTerrain(bool restore = true)
     {
@@ -444,6 +444,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (!scripted && !PanelOpen && await HandleConstructionAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
                 continue;
+            if (!scripted && _workbench != 0)
+            {
+                await HandleWorkbenchAsync(terrain, input, token).ConfigureAwait(false);
+                continue;
+            }
             if (!scripted && !_constructionOpen && !_waypointsOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
                 continue;
             if (!scripted && !_constructionOpen && await HandleWaypointsAsync(terrain, state, input, token).ConfigureAwait(false))
@@ -1155,6 +1160,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             sky = VolumeAuroraProfile.SelectBackground(sky, tick, fraction, orbitDemo);
             var actualClock = auroraClock ?? (tick, fraction);
+            var weatherPosition = WeatherPosition(camera.Position, _flightPad);
             sky = VolumeAuroraProfile.Apply(sky, Descriptor.Seed, actualClock.Item1, actualClock.Item2, volumeAurora);
             // Reuse the current canonical weather footprint and actual saved clock. The engine alone
             // decides whether this below-layer sky request has current terrain/actor coverage.
@@ -1166,17 +1172,22 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 Math.Abs(camera.Position.Z) <= 2d * sky.PlanetRadiusMeters &&
                 (camera.Position.X != 0 || camera.Position.Y != 0 || camera.Position.Z != 0) &&
                 VolumeCloudProfile.TryApply(sky, Descriptor.Seed, cloudTick, cloudFraction,
-                    (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather, camera.Position, cloudTick, cloudFraction),
-                    _opticalWeather.EvaluateCloudBiome(camera.Position),
+                    (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather, weatherPosition, cloudTick, cloudFraction),
+                    _opticalWeather.EvaluateCloudBiome(weatherPosition),
                     volumeAurora, out var cloudSky))
                 sky = cloudSky;
             if (volumeAurora.PreviewGroundFog && _opticalWeather is not null &&
-                VolumeGroundFogProfile.TryApply(sky, camera.Position, actualClock.Item1, actualClock.Item2, _opticalWeather,
+                VolumeGroundFogProfile.TryApply(sky, weatherPosition, actualClock.Item1, actualClock.Item2, _opticalWeather,
                     out var fogSky, fogOverride: _testFog, orbitDemo))
                 sky = fogSky;
         }
         return camera with { Sky = sky };
     }
+
+    /// <summary>The place whose weather the sky shows. One recipe covers every visible cloud, and an orbit crosses a weather
+    /// region within a few frames. A flight therefore keeps the weather above its landing pad.</summary>
+    internal static PlanetVector WeatherPosition(PlanetVector eye, PlanetVector? flightPad) =>
+        flightPad is { } pad ? Scale(Unit(pad), Length(eye)) : eye;
 
     private static VolumeCamera ApplyAtmosphere(VolumeCamera camera, ReferenceAtmosphere? weather)
     {
@@ -1505,7 +1516,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             var profileHelp = cave is not null
                 ? "Choose Far Horizon for time, weather, vegetation and lighting."
-                : "Choose Ember Caves or Ember Ridges for cave mining and ore.";
+                : "Choose an Ember world for cave mining and ore.";
             var selection = actions.Length == 0 ? "No setup actions available." : $"> {actions[_testAction]}";
             var active = WeatherStatus(state.Position) is { } weather ? $"Now: {weather}" : CurrentNotice;
             overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{active}\n{profileHelp}\nUp / Down / Enter | {Keys.Name(GameKey.TestActions)} or Esc to resume";

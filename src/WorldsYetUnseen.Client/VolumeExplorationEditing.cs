@@ -117,10 +117,16 @@ internal sealed partial class VolumeExploration
             return true;
         }
 
+        if (add && FillHold(terrain, center) is { } hold)
+        {
+            Notice(hold);
+            return true;
+        }
+
         OrePreview? approval = null;
         if (!add && cave is not null && ReadInventory() is { } inventory &&
             // A 3-vertex-wide brush can affect at most four cells on each axis.
-            InventoryOperations.AcquireOre(inventory.Items, 64).Status != InventoryChangeStatus.Applied)
+            InventoryOperations.Acquire(inventory.Items, new MinedDeposits(64, cave.HasCoal ? 64 : 0).Amounts).Status != InventoryChangeStatus.Applied)
         {
             using var lease = terrain.TryRead();
             if (lease is null || lease.Info != _published || !InventoryOrePreview.TryCount(lease, cave.Field, center, out var deposits))
@@ -128,9 +134,9 @@ internal sealed partial class VolumeExploration
                 Notice(terrain.Statistics.Stopped ? TerrainClosedNotice : "Mining held. Wait for confirmed terrain coverage.");
                 return true;
             }
-            if (deposits > 0)
+            if (!deposits.IsEmpty)
             {
-                var preview = InventoryOperations.AcquireOre(inventory.Items, deposits);
+                var preview = InventoryOperations.Acquire(inventory.Items, deposits.Amounts);
                 if (preview is { Status: InventoryChangeStatus.OverloadConfirmation, ProjectedLoad: { } projected })
                 {
                     var confirmation = new OrePreview(center, _published.TerrainRevision, inventory.Items.Revision, deposits);
@@ -145,7 +151,7 @@ internal sealed partial class VolumeExploration
                 }
                 else if (preview.Status != InventoryChangeStatus.Applied)
                 {
-                    Notice($"Ore acquisition blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}");
+                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}");
                     return true;
                 }
             }
@@ -159,7 +165,8 @@ internal sealed partial class VolumeExploration
         D3D12Renderer renderer, PlanetWalkState state, TerrainEditAim target, VolumeBrushOperation operation,
         OrePreview? approval, CancellationToken token)
     {
-        var beforeOre = CaveOre;
+        var (beforeOre, beforeCoal) = (CaveOre, CarriedCoal);
+        var beforeRevision = ReadInventory()?.Items.Revision ?? 0;
         var result = await EditAsync(terrain, renderer, state, target.Center, operation,
             cave is null ? (ushort)_material : CavePlanet.ShallowRock, token, approvedOre: approval,
             expectedRevision: target.Revision).ConfigureAwait(false);
@@ -167,8 +174,49 @@ internal sealed partial class VolumeExploration
             $"operation={operation} revision={_published.TerrainRevision} outcome={result}");
         ObserveTerrainEditAudio(result, operation, target.Center);
         var acquired = CaveOre - beforeOre;
-        Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre));
+        Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre) +
+            (CarriedCoal > beforeCoal ? FormattableString.Invariant($"\nCoal +{CarriedCoal - beforeCoal} | Inventory {CarriedCoal}") : "") +
+            (result == TerrainPublicationOutcome.Presented && ReadInventory() is { FreeGround: false } moved
+                ? GroundNotice(moved.GroundSince(beforeRevision), moved.Items.Count(InventoryItem.Stone)) : ""));
         return result;
+    }
+
+    /// <summary>The reason why the player cannot pay for a fill, or null.</summary>
+    private string? FillHold(VolumeStreamingCoordinator terrain, LatticeCoordinate center)
+    {
+        if (ReadInventory() is not { FreeGround: false } supply)
+            return null;
+        using var lease = terrain.TryRead();
+        if (lease is null || lease.Info != _published || !TryCountOpenPoints(lease, center, out var needed))
+            return terrain.Statistics.Stopped ? TerrainClosedNotice : "Terrain fill held. Wait for confirmed terrain coverage.";
+        var stone = supply.Items.Count(InventoryItem.Stone);
+        return needed > stone ? $"Filling here needs {needed} stone. You carry {stone}.\nDig the ground to get stone." : null;
+    }
+
+    /// <summary>Counts the points that a fill turns solid. The edit itself counts again and is the authority.</summary>
+    private bool TryCountOpenPoints(VolumeStreamingLease lease, LatticeCoordinate center, out int points)
+    {
+        points = 0;
+        for (var x = -1; x <= 1; x++)
+        for (var y = -1; y <= 1; y++)
+        for (var z = -1; z <= 1; z++)
+        {
+            if (!lease.TryReadDensity(new(Descriptor.WorldId, Descriptor.PlanetId, new(center.X + x, center.Y + y, center.Z + z)),
+                    out var density))
+                return false;
+            if (density >= 0)
+                points++;
+        }
+        return true;
+    }
+
+    private static string GroundNotice(GroundMove ground, int inventory)
+    {
+        if (ground.Points == 0)
+            return "";
+        var text = FormattableString.Invariant($"\nStone {ground.Stone:+0;-0;+0} | Inventory {inventory}");
+        var lost = -ground.Points - ground.Stone;
+        return lost > 0 ? $"{text}\n{lost} stone did not fit and {(lost == 1 ? "is" : "are")} lost." : text;
     }
 
     private static string TerrainAimNotice(TerrainEditAim target) => target.Status switch
@@ -192,7 +240,8 @@ internal sealed partial class VolumeExploration
         TerrainPublicationOutcome.WorkRejected => "Terrain work did not complete. No edit was confirmed.\nOpen the session menu before continuing.",
         TerrainPublicationOutcome.EditLimit => "This world cannot hold more terrain changes. The terrain was kept.\nPlaces you already changed can still be edited.",
         TerrainPublicationOutcome.InvalidRegion => "Terrain data could not be staged. No edit was confirmed.\nReopen the world from its last checkpoint.",
-        TerrainPublicationOutcome.PublicationRejected => "Terrain publication was rejected. No edit was confirmed.\nReopen the world from its last checkpoint.",
+        // The usual reason is new ground that would touch the player. The world is intact, so nobody needs to reopen it.
+        TerrainPublicationOutcome.PublicationRejected => "The terrain was kept. New ground must not touch you.\nStep back and aim again.",
         _ => "Terrain edit rejected. The terrain was kept.",
     };
 
@@ -331,6 +380,7 @@ internal sealed partial class VolumeExploration
         SuspendAudio();
         _testMenu = _inventoryOpen = _constructionOpen = false;
         CloseWaypoints();
+        _workbench = 0;
         Notice(TerrainClosedNotice);
         return true;
     }
@@ -430,5 +480,5 @@ internal sealed partial class VolumeExploration
         Rejected, Presented, Busy, Stale, Closed, InvalidRequest, WorkRejected, InvalidRegion, PublicationRejected, EditLimit
     }
 
-    private readonly record struct OrePreview(LatticeCoordinate Center, ulong TerrainRevision, ulong InventoryRevision, int Deposits);
+    private readonly record struct OrePreview(LatticeCoordinate Center, ulong TerrainRevision, ulong InventoryRevision, MinedDeposits Deposits);
 }

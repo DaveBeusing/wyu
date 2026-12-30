@@ -9,17 +9,20 @@ internal static class BaseTests
 
     internal static void EveryBlockHasItsSizeAndCost()
     {
-        (ConstructionBlockType Type, PlanetVector Half, int Ore, int Metal)[] expected =
+        (ConstructionBlockType Type, PlanetVector Half, int Ore, int Metal, int Stone)[] expected =
         [
-            (ConstructionBlockType.Cube, new(0.125, 0.125, 0.125), 1, 0),
-            (ConstructionBlockType.Long, new(0.25, 0.125, 0.125), 2, 0),
-            (ConstructionBlockType.FuelGenerator, new(0.5, 0.375, 0.375), 12, 0),
-            (ConstructionBlockType.Battery, new(0.25, 0.375, 0.25), 4, 4),
-            (ConstructionBlockType.Smelter, new(0.375, 0.5, 0.375), 16, 0),
-            (ConstructionBlockType.Junction, new(0.125, 0.125, 0.125), 1, 0)
+            (ConstructionBlockType.Cube, new(0.125, 0.125, 0.125), 1, 0, 0),
+            (ConstructionBlockType.Long, new(0.25, 0.125, 0.125), 2, 0, 0),
+            (ConstructionBlockType.FuelGenerator, new(0.5, 0.375, 0.375), 12, 0, 0),
+            (ConstructionBlockType.Battery, new(0.25, 0.375, 0.25), 4, 4, 0),
+            (ConstructionBlockType.Smelter, new(0.375, 0.5, 0.375), 16, 0, 0),
+            (ConstructionBlockType.Junction, new(0.125, 0.125, 0.125), 1, 0, 0),
+            (ConstructionBlockType.StoneCube, new(0.125, 0.125, 0.125), 0, 0, 1),
+            (ConstructionBlockType.StoneLong, new(0.25, 0.125, 0.125), 0, 0, 2),
+            (ConstructionBlockType.Workbench, new(0.5, 0.5, 0.375), 8, 0, 20)
         ];
         Require(expected.Select(static row => row.Type).SequenceEqual(Enum.GetValues<ConstructionBlockType>()), "Every type is covered.");
-        foreach (var (type, half, ore, metal) in expected)
+        foreach (var (type, half, ore, metal, stone) in expected)
         {
             for (byte orientation = 0; orientation < ConstructionOrientation.Count; orientation++)
             {
@@ -29,16 +32,17 @@ internal static class BaseTests
                 Require(turned.Order().SequenceEqual(new[] { half.X * 8, half.Y * 8, half.Z * 8 }.Order()), "Turning keeps the size.");
             }
             Require(new ConstructionTarget(Draft, 0, 0, 0, type, 0).Box.HalfExtent == half, "The unturned block has its documented size.");
-            var stock = Stock(ore, metal);
+            var stock = Stock(ore, metal, stone: stone);
             var placed = BaseOperations.Place(ConstructionState.Empty, PowerState.Empty, stock, new(Draft, 0, 0, 0, type, 0));
             Require(placed.Status == ConstructionStatus.Applied && placed.Inventory.OreCount == 0 &&
-                    placed.Inventory.Count(InventoryItem.Metal) == 0 && placed.Construction.IsValid() && placed.Power.IsValid() &&
+                    placed.Inventory.Count(InventoryItem.Metal) == 0 && placed.Inventory.Count(InventoryItem.Stone) == 0 && placed.Construction.IsValid() && placed.Power.IsValid() &&
                     BaseOperations.Matches(placed.Construction, placed.Power), $"{type} takes its cost.");
             Require((ConstructionOperations.Place(ConstructionState.Empty, stock, new(Draft, 0, 0, 0, type, 0)).Status ==
                     ConstructionStatus.Applied) == placed.Power.Devices.IsEmpty, "A device is never placed without its power state.");
             var removed = BaseOperations.Remove(placed.Construction, placed.Power, placed.Inventory, placed.Construction.Blocks[0].Id);
             Require(removed.Status == ConstructionStatus.Applied && removed.Construction.Blocks.IsEmpty && removed.Power.Devices.IsEmpty &&
-                    removed.Inventory.OreCount == ore && removed.Inventory.Count(InventoryItem.Metal) == metal, $"{type} returns its cost.");
+                    removed.Inventory.OreCount == ore && removed.Inventory.Count(InventoryItem.Metal) == metal &&
+                    removed.Inventory.Count(InventoryItem.Stone) == stone, $"{type} returns its cost.");
         }
     }
 
@@ -105,6 +109,8 @@ internal static class BaseTests
         Refused(BaseOperations.Disconnect(construction, laid.Power, InventoryState.Starter, 2, 3), construction, laid.Power,
             InventoryState.Starter, ConstructionStatus.ToolRequired);
 
+        Refused(BaseOperations.Place(construction, power, stock, new(construction.Anchors[0], 60, 0, 0, ConstructionBlockType.StoneLong, 0)),
+            construction, power, stock, ConstructionStatus.InsufficientStone);
         var battery = new ConstructionTarget(construction.Anchors[0], 50, 0, 0, ConstructionBlockType.Battery, 0);
         var ore = Stock(4, 3);
         Refused(BaseOperations.Place(construction, power, ore, battery), construction, power, ore, ConstructionStatus.InsufficientMetal);
@@ -131,10 +137,10 @@ internal static class BaseTests
         static ConstructionBlock Junction(uint id, short x) => new(id, 1, x, 0, 0, ConstructionBlockType.Junction, 0);
     }
 
-    private static InventoryState Stock(int ore, int metal, int coal = 0)
+    private static InventoryState Stock(int ore, int metal, int coal = 0, int stone = 0)
     {
         var state = Tool;
-        foreach (var (item, quantity) in new[] { (InventoryItem.Ore, ore), (InventoryItem.Metal, metal), (InventoryItem.Coal, coal) })
+        foreach (var (item, quantity) in new[] { (InventoryItem.Ore, ore), (InventoryItem.Metal, metal), (InventoryItem.Coal, coal), (InventoryItem.Stone, stone) })
             if (quantity != 0)
                 state = InventoryOperations.Acquire(state, [new(item, quantity)], allowOverload: true).State;
         Require(state.OreCount == ore && state.Count(InventoryItem.Metal) == metal, "The stock fits.");

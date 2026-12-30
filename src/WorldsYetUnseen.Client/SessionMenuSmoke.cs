@@ -18,6 +18,7 @@ internal static class SessionMenuSmoke
     {
         VerifySession();
         VerifySettings();
+        VerifyFullScreen();
         VerifySettingsFailures();
         VerifyControls();
         VerifyKeys();
@@ -59,12 +60,12 @@ internal static class SessionMenuSmoke
         var live = new AlphaSettings(0, 100, false, 0.5f);
         var directory = Path.Combine(Path.GetTempPath(), $"wyu-session-settings-{Guid.NewGuid():N}");
         var store = new AlphaSettingsStore(directory);
-        var resized = new List<(int Width, int Height)>();
+        var resized = new List<WindowLayout>();
         try
         {
             // The middle size does not fit this display and must be skipped.
             var menu = new SessionMenu(new SettingsTarget(() => live, applied => live = applied, store.Publish,
-                static size => size.Width != 1280, size => { resized.Add(size); return true; }), Controls);
+                static size => size.Width != 1280, layout => { resized.Add(layout); return true; }), Controls);
             OpenSettings(menu);
             RequireCaption(menu, "> Window 960x540", "Mouse 100%", "Invert Off");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
@@ -95,7 +96,7 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "> Apply");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             var expected = new AlphaSettings(2, 125, false, 0.5f, Muted: true, Autosave: false);
-            if (live != expected || store.Load() != (expected, null) || !resized.SequenceEqual([(1600, 900)]))
+            if (live != expected || store.Load() != (expected, null) || !resized.SequenceEqual([new((1600, 900), false)]))
                 throw new InvalidOperationException("Applied settings must reach the window, the file and the session once.");
             RequireCaption(menu, "> Settings", "Settings saved");
             Expect(menu, SessionMenuAction.Resume, Keys(InputControl.Escape));
@@ -107,16 +108,58 @@ internal static class SessionMenuSmoke
         }
     }
 
+    private static void VerifyFullScreen()
+    {
+        var live = AlphaSettings.Defaults;
+        var applied = new List<WindowLayout>();
+        var accepts = true;
+        var menu = new SessionMenu(new SettingsTarget(() => live, settings => live = settings, null,
+            static size => size.Width != 1600, layout => { applied.Add(layout); return accepts; }), Controls);
+        OpenSettings(menu);
+        // Full screen follows the largest size that fits this display, and the size stays chosen.
+        Select(menu, InputControl.Right, 3);
+        RequireCaption(menu, "> Window Full screen");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
+        RequireCaption(menu, "> Window 1280x720");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
+        Select(menu, InputControl.Down, 11);
+        accepts = false;
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "Window Full screen", "> Apply", "Full screen rejected; previous settings kept");
+        if (live != AlphaSettings.Defaults)
+            throw new InvalidOperationException("A rejected full screen must keep the session settings.");
+        accepts = true;
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        if (live != AlphaSettings.Defaults with { SizeIndex = 1, FullScreen = true } ||
+            !applied.SequenceEqual([new((1280, 720), true), new((1280, 720), true)]))
+            throw new InvalidOperationException("Full screen must reach the window and the session.");
+
+        // A minimized window refuses full screen while a world opens. The settings then name the window, so Apply works later.
+        var saved = live;
+        if (!AlphaWindow.TryOpen(ref live, static _ => true) || live != saved)
+            throw new InvalidOperationException("Opened full screen changed the settings.");
+        if (AlphaWindow.TryOpen(ref live, static _ => false) || live != saved with { FullScreen = false })
+            throw new InvalidOperationException("Refused full screen stays in the settings.");
+        applied.Clear();
+        OpenSettings(menu = new SessionMenu(new SettingsTarget(() => live, settings => live = settings, null,
+            static size => size.Width != 1600, layout => { applied.Add(layout); return true; }), Controls));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
+        Select(menu, InputControl.Down, 11);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        if (live != saved || !applied.SequenceEqual([saved.Window]))
+            throw new InvalidOperationException("Full screen cannot be chosen again after it was refused.");
+    }
+
     private static void VerifySettingsFailures()
     {
         var live = AlphaSettings.Defaults;
-        var resized = new List<(int Width, int Height)>();
+        var resized = new List<WindowLayout>();
         var accepts = true;
         var target = new SettingsTarget(() => live, applied => live = applied, static _ => throw new IOException("denied"),
-            static _ => true, size => { resized.Add(size); return accepts; });
+            static _ => true, layout => { resized.Add(layout); return accepts; });
         var draft = AlphaSettings.Defaults with { SizeIndex = 1, Sensitivity = 200 };
         if (target.TryApply(draft, out var error) || error != "Settings could not be saved" ||
-            !resized.SequenceEqual([(1280, 720), (960, 540)]) || live != AlphaSettings.Defaults)
+            !resized.SequenceEqual([new((1280, 720), false), new((960, 540), false)]) || live != AlphaSettings.Defaults)
             throw new InvalidOperationException("A failed settings write must restore the window and keep the session settings.");
         accepts = false;
         if (target.TryApply(draft, out error) || error != "Resize rejected; previous settings kept" || live != AlphaSettings.Defaults)
@@ -158,7 +201,7 @@ internal static class SessionMenuSmoke
         Select(menu, InputControl.Down, 10);
         RequireCaption(menu, "> Keys Standard");
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-        RequireCaption(menu, "> Page 1/7: Movement", "Forward: W", "Second function (hold): Shift");
+        RequireCaption(menu, "> Page 1/8: Movement", "Forward: W", "Second function (hold): Shift");
         // The step to the page consumes its frame. A reserved key keeps waiting and Escape keeps the old key.
         Select(menu, InputControl.Down, 1);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));

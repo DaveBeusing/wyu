@@ -119,7 +119,7 @@ internal static partial class GameHost
             if (!scripted)
             {
                 overlay = new AlphaOverlay(activateOwner: true);
-                AlphaWindowSize.TryApply(settings.Size);
+                AlphaWindow.TryOpen(ref settings);
             }
             if (constructionContinue || terrainEditFeedback)
             {
@@ -197,7 +197,8 @@ internal static partial class GameHost
             if (slot?.Resume is { } checkpoint &&
                 InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
-            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power };
+            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power,
+                FreeGround = scripted };
             var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;
             var world = runtime.OpenWorld(id, worldQuota,
                 new BarrierSupervisorPolicy(worldQuota.Diagnostics.RequiredEvidenceRecords), initial,
@@ -283,12 +284,15 @@ internal static partial class GameHost
                     distant: volumeAurora?.PreviewDistantTerrain == true)
                 {
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
+                    Solid = !scripted && ReferenceProps.SolidUnlessOff,
                 };
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
                 !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
             if (planet is not null && (!scripted || BiomeMeasurements.UseBiomes || propsSmoke))
                 renderHost.SetBiomes(new ReferenceBiomes(planet));
+            if (slot?.Cave is { HasCoal: true })
+                renderHost.SetCaveColors();
             if (measureR09)
                 terrain = exploration.CreateTerrain();
             await using var earlyTerrain = terrain is null ? null

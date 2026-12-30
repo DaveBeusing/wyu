@@ -254,7 +254,7 @@ internal sealed partial class VolumeExploration
             if (operation == VolumeBrushOperation.Add || cave is null)
                 return true;
             using var lease = terrain.TryRead();
-            return lease is not null && InventoryOrePreview.TryCount(lease, cave.Field, center, out var count) && count == 0;
+            return lease is not null && InventoryOrePreview.TryCount(lease, cave.Field, center, out var count) && count.IsEmpty;
         }
 
         byte[] ReadOverlay()

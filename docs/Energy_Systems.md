@@ -67,6 +67,7 @@ Die Basisübersicht zeigt bei fehlender Kommunikation ausdrücklich veraltete/of
 | Generator | bis 2 kW, Fach für 40 Kohle |
 | Batterie | 8 kWh, lädt und entlädt mit bis zu 2 kW, ohne Umwandlungsverluste |
 | Schmelzofen | 1 kW, macht mit 2 kWh aus 2 Erz 1 Metall |
+| Werkbank | 1 kW, hält bis zu 8 Stück eines Rezepts |
 
 - Eine kWh zählt in Spielzeit. Eine Spielstunde hat 1.500 Simulationsschritte oder 25 Sekunden.
 - Ein Generator verbrennt nur, was Verbraucher und Batterien abnehmen. Verbraucher gehen vor.
@@ -81,15 +82,35 @@ Die Regeln stehen in `PowerRules`, `PowerGrid` und `PowerOperations`. `BaseOpera
 | Batterie | 0,50 × 0,75 × 0,50 m |
 | Schmelze | 0,75 × 1,00 × 0,75 m |
 | Verteiler | 0,25 × 0,25 × 0,25 m |
+| Werkbank | 1,00 × 1,00 × 0,75 m |
 
 Ein Kabel zählt von Mitte zu Mitte der beiden Geräte. Der Abbau gibt die vollen Baukosten, das Erz der Kabel und den Inhalt zurück.
 
 Bedienung im Spiel:
 
-- **B** öffnet das Bauen, **1** bis **6** wählen das Bauteil. **C** markiert ein Gerät, **C** am zweiten Gerät legt das Kabel oder entfernt es. Fels und andere Blöcke dürfen nicht im Weg sein. Was später dazwischen gebaut wird, trennt ein Kabel nicht.
-- Der Blick auf ein Gerät bis 4 m Entfernung zeigt Leistung, Ladung, Inhalt und einen Mangel. **U** füllt Kohle oder Erz ein, **Umschalt+U** nimmt Metall, sonst Kohle oder Erz.
+- **B** öffnet das Bauen, **1** bis **7** wählen das Bauteil. **C** markiert ein Gerät, **C** am zweiten Gerät legt das Kabel oder entfernt es. Fels und andere Blöcke dürfen nicht im Weg sein. Was später dazwischen gebaut wird, trennt ein Kabel nicht.
+- Der Blick auf ein Gerät bis 4 m Entfernung zeigt Leistung, Ladung, Inhalt und einen Mangel. **U** füllt Kohle oder Erz ein, **Umschalt+U** nimmt Metall, sonst Kohle oder Erz. An der Werkbank öffnet **U** die Rezepte, **Umschalt+U** nimmt fertige Stücke.
 - Die Anlage läuft mit jedem Schritt des Spielers und nach einem Flug um dessen Dauer weiter. In Menüs, Listen und geschlossener Welt steht sie still. Der Weltzustand übernimmt sie einmal pro Sekunde, ein Spielstand kann also bis zu einer Sekunde Arbeit auslassen.
-- Kohle gibt es bis zu den Adern nur in Testwelten über die Konsole mit `give coal`.
+- Kohle liegt in den Höhlen von **Ember Seams**, der Welt hinter **New World**. **E** baut sie ab, **F** zeigt die nächste im Umkreis von 5 m, mit dem Scanner-Modul von 10 m. Sie nimmt etwa ein Zwanzigstel des Schiefers ab 10 m Tiefe ein und wächst nicht nach.
+- Vorhandene Welten behalten ihren Boden und bekommen keine Kohle. In Testwelten hilft dort die Konsole mit `give coal`.
+
+### Werkbank und erste Rezepte vom 30. Dezember 2026
+
+**Beschlossen:** Die Werkbank kostet 8 Erz und 20 Stein. Rezepte sind ohne Forschung verfügbar, bis es Forschung gibt.
+
+| Rezept | Material je Stück | Arbeit |
+| --- | --- | --- |
+| Kiste | 4 Metall, 5 Stein | 0,4 kWh, 10 Sekunden bei 1 kW |
+| Scanner-Modul | 6 Metall, 4 Kohle | 0,8 kWh, 20 Sekunden bei 1 kW |
+
+- Die Liste zeigt je Rezept Kosten, getragenes Material und was fehlt. **Eingabe** bestellt ein Stück, **T** nimmt fertige Stücke, **X** bricht ab. Während die Liste offen ist, steht die Anlage still.
+- Das Material verlässt das getragene Inventar mit der Bestellung. Abgestellte Kisten zählen nicht mit.
+- Eine Werkbank macht ein Rezept zur Zeit. Fertige und offene Stücke zählen zusammen bis 8.
+- Abbrechen gibt das Material aller offenen Stücke zurück, nur der Fortschritt geht verloren. Passt nicht alles in die Traglast, bleiben die übrigen Stücke im Auftrag.
+- Der Abbau gibt Baukosten, Material und fertige Stücke zurück.
+- Das Scanner-Modul hat einen eigenen Platz in der Ausrüstung. **E** in der Liste setzt es ein oder nimmt es heraus, und nur an einer Werkbank. Eingesetzt sucht der Scanner 10 m statt 5 m weit. Es wiegt 1 kg und belegt 1 l.
+
+Die Regeln stehen in `WorkbenchRecipes` und `WorkbenchOperations`.
 
 ## 6. Technologische Einordnung
 

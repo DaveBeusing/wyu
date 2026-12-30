@@ -1,0 +1,99 @@
+using Groundwork.Core;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
+
+namespace WorldsYetUnseen.Client;
+
+// Digs and fills in a real world with the real terrain worker. There is no renderer.
+internal static partial class GameHost
+{
+    internal static void VerifyGroundStone()
+    {
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyGroundStoneAsync(world, cancel.Token),
+            initialState: static id => new CaveInventory(id, InventoryState.Starter)));
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    internal static async Task<string> VerifyGroundStoneAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(new Guid("9b0b8cfe-00e1-42e7-b651-709edf108998"), 42);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var position = planet.FindSpawnCandidates().First();
+        var begin = await exploration.PublishPropProofTerrain(terrain, planet, position, exploration.SelectTerrain(position, East), 1, token)
+            .ConfigureAwait(false);
+        var up = FlightVector.Unit(position);
+        var ground = At(-1);
+        var air = At(8);
+
+        Check(OpenPoints(air) == 27 && exploration.FillHold(terrain, air) == "Filling here needs 27 stone. You carry 0.\nDig the ground to get stone.",
+            "A fill without stone was offered.");
+
+        // The carried stone always equals the ground taken out of the world, also after repeated and overlapping edits.
+        var taken = 0;
+        var most = 0;
+        var unchanged = false;
+        foreach (var (center, operation) in new[]
+        {
+            (ground, VolumeBrushOperation.Remove), (ground, VolumeBrushOperation.Remove),
+            (ground with { X = ground.X + 1 }, VolumeBrushOperation.Remove), (ground with { Z = ground.Z + 2 }, VolumeBrushOperation.Remove),
+            (air, VolumeBrushOperation.Add), (air with { Y = air.Y + 3 }, VolumeBrushOperation.Add),
+            (air, VolumeBrushOperation.Remove), (air with { Y = air.Y + 3 }, VolumeBrushOperation.Remove)
+        })
+        {
+            var open = OpenPoints(center);
+            var points = operation == VolumeBrushOperation.Add ? open : open - 27;
+            Check(operation != VolumeBrushOperation.Add || exploration.FillHold(terrain, center) is null, "A fill was held although there is enough stone.");
+            var revision = exploration.ReadInventory()!.Items.Revision;
+            Check(await EditAsync(center, operation).ConfigureAwait(false), $"A paid edit was refused ({operation} at {center}, {points} points, {Stone()} stone).");
+            taken -= points;
+            most = Math.Max(most, taken);
+            unchanged |= points == 0;
+            Check(Stone() == taken && exploration.ReadInventory()!.GroundSince(revision) == new GroundMove(points, -points),
+                $"The world lost {taken} points of ground, but the player carries {Stone()} stone.");
+        }
+        Check(unchanged, "No edit left the ground as it was.");
+        Check(most > 27 && taken == most, "Filling and digging the same place changed the stone.");
+
+        // A full bag loses stone but never stops the shovel.
+        var before = exploration.ReadInventory()!;
+        var load = before.Items.Load;
+        var ore = (int)((load.WeightCapacity - load.Weight - 500) / 250);
+        var cut = await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
+        Check(exploration.CommitInventoryRoot(cut, before, before with { Items = InventoryOperations.AcquireOre(before.Items, ore).State }, token),
+            "The bag was not filled.");
+        begin = await exploration.BeginAsync(token).ConfigureAwait(false);
+        terrain.BeginTick(begin);
+        Check(await EditAsync(ground with { X = ground.X - 3 }, VolumeBrushOperation.Remove).ConfigureAwait(false), "A full bag stopped digging.");
+        var full = exploration.ReadInventory()!;
+        Check(!full.Items.Load.Overloaded && full.LastGround.Stone is > 0 and < 10 && full.LastGround.Stone < -full.LastGround.Points &&
+            Stone() == taken + full.LastGround.Stone, "A full bag took the wrong amount of stone.");
+        Check(GroundNotice(new(-18, 7), 40) == "\nStone +7 | Inventory 40\n11 stone did not fit and are lost." &&
+            GroundNotice(new(-18, 18), 18) == "\nStone +18 | Inventory 18" && GroundNotice(new(9, -9), 0) == "\nStone -9 | Inventory 0" &&
+            GroundNotice(default, 5).Length == 0, "A ground change has the wrong text.");
+
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        return $"PASS: digging gave {most} stone, one for each point, filling cost the same, a fill without stone was refused and a full bag kept digging. No renderer.";
+
+        LatticeCoordinate At(double height) => planet.Descriptor.SampleAt(FlightVector.Add(position, FlightVector.Scale(up, height))).Vertex;
+
+        int Stone() => exploration.ReadInventory()!.Items.Count(InventoryItem.Stone);
+
+        int OpenPoints(LatticeCoordinate center)
+        {
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("The terrain cannot be read.");
+            Check(exploration.TryCountOpenPoints(lease, center, out var points), "The terrain at the edit is not loaded.");
+            return points;
+        }
+
+        async Task<bool> EditAsync(LatticeCoordinate center, VolumeBrushOperation operation)
+        {
+            (var changed, begin) = await exploration.EditWithoutRendererAsync(terrain, begin, position, center, operation, token).ConfigureAwait(false);
+            return changed;
+        }
+    }
+}

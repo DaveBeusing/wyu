@@ -18,6 +18,10 @@ internal static partial class MenuText
         PositionLine().Match(performance) is { Success: true } match
             ? (Number(match, 1), Number(match, 2), Number(match, 3)) : null;
 
+    /// <summary>The carried stone after a dig or fill, or in the cave status.</summary>
+    internal static int? Stone(string text) =>
+        StoneLine().Match(text) is { Success: true } match ? (int)Number(match, match.Groups[1].Success ? 1 : 2) : null;
+
     internal static double Distance((double X, double Y, double Z) a, (double X, double Y, double Z) b) =>
         Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
 
@@ -77,4 +81,7 @@ internal static partial class MenuText
 
     [GeneratedRegex(@"Observed FPS: ([0-9.]+)")]
     private static partial Regex FpsLine();
+
+    [GeneratedRegex(@"Stone [+-][0-9]+ \| Inventory ([0-9]+)|\| Stone ([0-9]+)")]
+    private static partial Regex StoneLine();
 }
