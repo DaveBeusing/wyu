@@ -68,7 +68,7 @@ internal static class ReferenceWeatherTests
                 samples[i] = Stopwatch.GetTimestamp() - began;
             }
             allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
-            Require(allocated == 0, "Weather allocated after warm-up.");
+            Require(allocated == 0, $"Weather allocated {allocated} bytes after warm-up.");
             Array.Sort(samples);
             var p99 = 1000d * samples[9899] / Stopwatch.Frequency;
             Console.WriteLine(FormattableString.Invariant(

@@ -4,11 +4,38 @@ Far Horizon displays instanced rocks, scree, grass and trees. Set the environmen
 
 Placement recipe 1 keys candidates by seed, signed dominant planet face, half-open 8 m cells and candidate ordinal. One bounded placement task reserves up to 128 nearby cells and eight candidates per cell, in distance order. It samples the published terrain lease for height and slope, reuses the existing biome rules, and settles its reservations after releasing the lease. Placement work issues no terrain requests. Prop residency is regenerated from committed terrain on load. A near renderer receives a fresh stream after a renderer handoff.
 
+After the return from orbit, the finished placement appears in 12 waves at 60 ms intervals, nearest cells first, so it is complete after 0.66 s. Each cell still appears at once, without a fade. After a long frame, all missed waves appear together. A later publication during the same landing continues the sequence. Every other placement, such as loading a world, walking or editing, still appears as soon as it is sampled.
+
 Rocks, scree and trees have a 128 m render cutoff and separate LOD enter and exit distances. Grass uses a 32 m cutoff and lower density in highlands. Placement availability depends on the active terrain window and the 128-cell admission cap. A single cancellable placement job runs independently of movement. New publications supersede pending work and the game stages completed results only for the current publication. Same-revision publications in the same renderer, such as a moved render origin, resample every cell against the new collision geometry. Placed props stay visible from the first frame of the new origin until their cell is replaced, because the ground of a revision does not change, only its detail. After an edit, support outside the edit halo is reused only when the collision window and every brick stride match. A changed window or stride invalidates the old placements.
+
+## Textured rocks and scree
+
+`--volume-aurora --preview-tree-cutouts` and the scene views that use it, such as `detail` and `banner`, draw rocks as the
+textured Boulder 01 and scree as six chipped stones instead of single-colored cones. Both use the Rock 01 maps that this
+world already loads, so the twelve texture targets stay the same. Normals are rounded across edges below about 53 degrees and
+stay hard at sharper ones. Each stone lies on the ground plane under it, slightly sunk in, with a small seeded variation in
+brightness and warmth. Prop IDs, models, positions on the ground, scales, LOD distances and saves do not change.
+
+| Mesh | Triangles near / far | Upload near / far |
+| --- | ---: | ---: |
+| Rock, before | 7 / 4 | 212 / 128 B |
+| Rock, textured | 2,496 / 496 | 419,328 / 83,328 B |
+| Scree, before | 6 / 3 | 184 / 100 B |
+| Scree, textured | 960 / 120 | 161,280 / 20,160 B |
+
+The meshes are uploaded once per renderer. The number of models, and with it the upper bound of prop draws, is unchanged.
+GPU time and native pictures are NOT RUN. The ordinary world without texture maps keeps its cones, and the Orbit Demo keeps
+its scree and its upright boulders. The rounded normals are mapping version 2 and also apply to `WYU_PROP_UV_MATERIALS=1` and
+the tree previews; earlier captures belong to version 1.
+
+`--cooked-static-asset-proof` checks meshes, shading and alignment. `--world-catalogue-proof` checks that the textured world
+places the same props.
+
+## Checks
 
 Run the guarded NVIDIA route after the verified consumer build with `pwsh -File scripts/Test-ReferenceProps.ps1`. The smoke holds placement while 12 movement ticks commit, rejects reuse under shifted coverage or changed LOD, and checks native draws from mixed LODs, cell staging and retirement, and zero payload uploads during the camera sweep. It also validates the NVIDIA adapter, Debug Layer, DRED and native shutdown.
 
-`--world-catalogue-proof` runs in Windows CI without a renderer and covers three placement cases. After the ground under a tree is removed, reused and resampled cells must equal a complete resample. Saving that edit and opening it in a new world must reproduce every prop ID, model, transform and tint. One sampled prop of each model crosses its game LOD distances, including cell replacement and unload. These cases check placement and selection, not native uploads, drawn images or timing.
+`--world-catalogue-proof` runs in Windows CI without a renderer and covers four placement cases. After the ground under a tree is removed, reused and resampled cells must equal a complete resample. Saving that edit and opening it in a new world must reproduce every prop ID, model, transform and tint. The waves of a landing must end with the same props as a direct placement, and stopping them halfway must release every reservation. One sampled prop of each model crosses its game LOD distances, including cell replacement and unload. These cases check placement and selection, not native uploads, drawn images or timing.
 
 `pwsh -File scripts/Measure-PropSelection.ps1 -OutputDirectory <new directory>` compares the per-instance selection (arm `default`) and the packed engine selection on the native dense route with 52,001 visible instances. It runs three phases with five pairs of 2,000 frames each. The gate is render CPU p99 of at most 500 µs for visibility, LOD selection and draw recording together in every packed run. The route uses the D3D12 debug layer. The default arm is measured by an instrumented two-pass selection, so only the absolute packed value decides. The script sets the selection in both arms. In normal play the pinned engine package decides, and `GROUNDWORK_WP16_PACKED_SELECTION=0` or `1` overrides it. `-Comparison debug-layer` runs the packed selection with and without the debug layer to measure its share. That comparison never evaluates the gate. Windows CI runs one short pair of each comparison on WARP to check the route and equal draws, never the gate.
 

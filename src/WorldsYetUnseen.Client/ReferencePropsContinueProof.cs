@@ -78,10 +78,18 @@ internal sealed partial class VolumeExploration
             Check(repeated.Requests == before.Requests && ReferenceProps.SameReceipts(before.Receipts, repeated.Receipts),
                 "Sampling the same terrain twice changed prop placement.");
 
+            // A landing shows the same props in waves.
+            var gradual = await ReferenceProps.PlaceGraduallyForProofAsync(planet, terrain, exploration._published, selection,
+                position, token).ConfigureAwait(false);
+            Check(gradual.Requests == before.Requests && ReferenceProps.SameReceipts(before.Receipts, gradual.Receipts),
+                "Showing props in waves changed prop placement.");
+
             // The nearest tree stays inside the editable terrain window; the clearance keeps the ground under the player.
             var tree = ReferenceProps.Read(before.Receipts.Values)
                 .Where(prop => prop.Model == ReferenceProps.TreeModelIndex && Distance(prop) > 6).MinBy(Distance);
             Check(tree.Id != default, "The reference sampler placed no tree near the player.");
+            ReferenceStonesVerification.VerifyPlacement(before.Receipts,
+                (await PlaceCompletely(selection, texturedStones: true).ConfigureAwait(false)).Receipts);
             var center = planet.Descriptor.SampleAt(tree.Position).Vertex;
             begin = await exploration.BeginAsync(token).ConfigureAwait(false);
             _ = terrain.BeginTick(begin);
@@ -129,9 +137,9 @@ internal sealed partial class VolumeExploration
         Task<PropPlacementWitness> Place(VolumeStreamingSelection selected, VolumeBrushIntent? edit) =>
             props.PlaceForProofAsync(terrain, exploration._published, selected, position, edit, token);
 
-        async Task<PropPlacementWitness> PlaceCompletely(VolumeStreamingSelection selected)
+        async Task<PropPlacementWitness> PlaceCompletely(VolumeStreamingSelection selected, bool texturedStones = false)
         {
-            var fresh = ReferenceProps.ForProof(planet);
+            var fresh = texturedStones ? ReferenceProps.ForTexturedStonesProof(planet) : ReferenceProps.ForProof(planet);
             try { return await fresh.PlaceForProofAsync(terrain, exploration._published, selected, position, null, token).ConfigureAwait(false); }
             finally { await fresh.StopAsync().ConfigureAwait(false); }
         }
@@ -185,9 +193,9 @@ internal sealed partial class ReferenceProps
     }
 
     // The stream only accepts placements here. Without a renderer nothing is uploaded or drawn.
-    internal static ReferenceProps ForProof(ReferencePlanet planet)
+    internal static ReferenceProps ForProof(ReferencePlanet planet, TimeProvider? clock = null)
     {
-        var props = new ReferenceProps(planet) { EnableQualificationReceipts = true };
+        var props = new ReferenceProps(planet) { EnableQualificationReceipts = true, Clock = clock ?? TimeProvider.System };
         props.UseAttachedStream(new D3D12PropCells(new(CellCount, CellCount, CellCount * Candidates, CellCount * Candidates, 8),
             Candidates, planet.Descriptor.Seed, Recipe, props._assets));
         return props;
@@ -205,6 +213,62 @@ internal sealed partial class ReferenceProps
         }
         Check(Failed == 0, "The prop placement worker failed.");
         return new(requested.Count, requested, new(_qualificationReceipts!));
+    }
+
+    // Show one placement in waves and return its cells. Then stop a second reveal halfway.
+    internal static async Task<PropPlacementWitness> PlaceGraduallyForProofAsync(ReferencePlanet planet,
+        VolumeStreamingCoordinator terrain, VolumePublicationInfo publication, VolumeStreamingSelection selection,
+        PlanetVector position, CancellationToken token)
+    {
+        var clock = new ProofClock();
+        var props = ForProof(planet, clock);
+        try
+        {
+            props.Refresh(terrain, publication, selection, position, null, token, gradual: true);
+            var requested = props._running!.Requests.Select(request => request.Cell).ToHashSet();
+            await Sampled().ConfigureAwait(false);
+            var waves = 0;
+            for (var expected = PropReveal.Waves; props.PlacementActive; expected--)
+            {
+                var before = props._running!.Handled;
+                props.Pump();
+                var after = props._running?.Handled ?? requested.Count;
+                Check(expected > 0 && after > before && after - before <= CellCount / PropReveal.Waves + 1,
+                    "A reveal wave showed no cell or too many cells.");
+                // Without elapsed time, another frame shows nothing more.
+                props.Pump();
+                Check((props._running?.Handled ?? requested.Count) == after, "A reveal wave came before its time.");
+                clock.Advance(PropReveal.Interval);
+                waves++;
+            }
+            Check(waves == PropReveal.Waves && props.Failed == 0, $"The reveal took {waves} waves.");
+            var witness = new PropPlacementWitness(requested.Count, requested, new(props._qualificationReceipts!));
+
+            // A new renderer starts over. Stopping it halfway releases every reservation.
+            props.UseAttachedStream(new D3D12PropCells(new(CellCount, CellCount, CellCount * Candidates, CellCount * Candidates, 8),
+                Candidates, planet.Descriptor.Seed, Recipe, props._assets));
+            props.Refresh(terrain, publication, selection, position, null, token, gradual: true);
+            await Sampled().ConfigureAwait(false);
+            props.Pump();
+            var requests = props._running?.Requests ?? [];
+            var handled = props._running?.Handled ?? 0;
+            Check(handled > 0 && handled < CellCount, "A new renderer did not start a new reveal.");
+            await props.StopAsync().ConfigureAwait(false);
+            Check(!props.PlacementActive && requests.Skip(handled).All(request =>
+                props._stream!.TryRequest(request.Cell, Candidates, out _) == PropCellResult.Accepted), "A stopped reveal kept reservations.");
+            return witness;
+        }
+        finally { await props.StopAsync().ConfigureAwait(false); }
+
+        Task Sampled() => props._running!.Result.WaitAsync(token);
+    }
+
+    private sealed class ProofClock : TimeProvider
+    {
+        private long _now;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _now;
+        internal void Advance(TimeSpan time) => _now += time.Ticks;
     }
 
     internal static bool SameReceipts(Dictionary<PropCellKey, byte[]> left, Dictionary<PropCellKey, byte[]> right) =>

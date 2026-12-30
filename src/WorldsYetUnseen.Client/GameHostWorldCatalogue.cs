@@ -40,18 +40,20 @@ internal static partial class GameHost
                     var requestedWorld = choice.World;
                     inspection = Task.Run(() => VolumeWorldSlot.ReadCatalogueMetadata(root, requestedWorld));
                 }
-                var label = CatalogueChoiceLabel(choice, page, defaultProfile, freeTestWorld, referenceAurora);
+                var label = CatalogueChoiceLabel(choice, page, defaultProfile, freeTestWorld, referenceAurora, metadata?.Name);
                 var details = choice.Kind == WorldCatalogueChoiceKind.Existing
                     ? CatalogueMetadataCaption(metadata) : null;
                 var slotHint = CatalogueSlotHint(choice, page);
                 var status = notice?.ForChoice(choice) ?? refreshNotice ?? CataloguePageNotice(page);
                 var guidance = !craftPilot && !referenceAurora && choice.Kind == WorldCatalogueChoiceKind.NewDefault
                     ? "Up for Far Horizon\n" : "";
+                var refreshHint = choice.Kind == WorldCatalogueChoiceKind.Existing
+                    ? "F2 names this world · F5 refreshes" : "F5 refreshes this list";
                 overlay.Menu = $"WYU · {menuTitle}\n> {label}" +
                     (details is null ? "" : $"\n{details}") +
                     (slotHint is null ? "" : $"\n{slotHint}") +
                     (status is null ? "" : $"\n\n{status}") +
-                    $"\n\n{guidance}Up / Down to choose · Enter to open\nF5 refreshes this list · Esc exits";
+                    $"\n\n{guidance}Up / Down to choose · Enter to open\n{refreshHint} · Esc exits";
                 await Task.Delay(16, token).ConfigureAwait(false);
                 var prior = selection.Selected;
                 var action = selection.Handle(window.Capture());
@@ -81,6 +83,22 @@ internal static partial class GameHost
                     notice = null;
                     SelectionChanged();
                     refreshNotice = null;
+                    continue;
+                }
+                if (action == WorldCatalogueAction.Rename)
+                {
+                    choice = selection.Selected;
+                    // Wait for the current name, and leave no read open that could block replacing its file.
+                    await DrainInspectionAsync().ConfigureAwait(false);
+                    var known = metadata is not null ? metadata.Name
+                        : await Task.Run(() => WorldName.Read(root, choice.World)).ConfigureAwait(false);
+                    if (await ChooseWorldNameAsync(window, overlay, known, token).ConfigureAwait(false) is not { } name ||
+                        name.Trim() == (known ?? ""))
+                        continue;
+                    var written = await Task.Run(() => WorldName.TryWrite(root, choice.World, name)).ConfigureAwait(false);
+                    SetNotice(choice, written ? "World name saved."
+                        : "The name could not be saved. Its world files were kept. Check storage access, then try again.");
+                    await RefreshAsync(choice).ConfigureAwait(false);
                     continue;
                 }
                 if (action != WorldCatalogueAction.Open)
@@ -238,8 +256,25 @@ internal static partial class GameHost
         }
     }
 
-    private static string CatalogueChoiceLabel(WorldCatalogueChoice choice, WorldCataloguePage page,
-        VolumeWorldSlot.WorldProfile defaultProfile, bool freeTestWorld, bool referenceAurora) => choice.Kind switch
+    private static async Task<string?> ChooseWorldNameAsync(WindowsHostModule window, AlphaOverlay overlay, string? name,
+        CancellationToken token)
+    {
+        var editor = new WorldNameEditor(name);
+        while (true)
+        {
+            overlay.Menu = editor.Menu;
+            await Task.Delay(16, token).ConfigureAwait(false);
+            switch (editor.Handle(window.Capture()))
+            {
+                case WorldNameAction.Cancel: return null;
+                case WorldNameAction.Accept: return editor.Text;
+            }
+        }
+    }
+
+    internal static string CatalogueChoiceLabel(WorldCatalogueChoice choice, WorldCataloguePage page,
+        VolumeWorldSlot.WorldProfile defaultProfile, bool freeTestWorld, bool referenceAurora,
+        string? name = null) => choice.Kind switch
     {
         WorldCatalogueChoiceKind.NewDefault => referenceAurora ? "New Far Horizon World" :
             freeTestWorld ? $"New Test World\n{VolumeWorldSlot.ProfileName(defaultProfile)}" : "New World",
@@ -248,6 +283,7 @@ internal static partial class GameHost
         WorldCatalogueChoiceKind.Orbit => $"New {OrbitDemoPreset.DisplayName}\nSeed {OrbitDemoPreset.Seed} · sunset lighting",
         WorldCatalogueChoiceKind.Reference => "New Far Horizon World\nBiomes, weather, sky, shadows and vegetation",
         WorldCatalogueChoiceKind.More => "More worlds\nShow the next group of worlds",
+        _ when name is not null => $"Continue {name} ({page.Slots.IndexOf(choice.World) + 1}/{page.Slots.Length})\n{CatalogueIdentity(choice.World)}",
         _ => $"Continue world ({page.Slots.IndexOf(choice.World) + 1}/{page.Slots.Length} on this page)\n{CatalogueIdentity(choice.World)}",
     };
 

@@ -25,12 +25,12 @@ Console.WriteLine("PASS: optional telemetry refuses an incomplete 12-pixel viewp
 
 // Real menu wording, with a failed-open notice and full checkpoint identity.
 // This checks presentation only; it makes no persistence/outcome-authority claim.
-var catalogue = "WYU · Free Test World\n> Continue world (1/1 on this page)\n0123456789abcdef 0123456789abcdef\n" +
+var catalogue = "WYU · Free Test World\n> Continue WWWWWWWWWWWWWWWWWWWWWWWW (32/32)\n0123456789abcdef 0123456789abcdef\n" +
     "Saved 2026-12-27 12:34\nSeed 18446744073709551615\nProfile Far Horizon\nCheckpoint generation 18446744073709551615\n" +
     "Checkpoint ID 0123456789abcdef 0123456789abcdef\n" +
     "This world has damaged checkpoint data. Its files were kept.\nStatus is from the last check; F5 checks again.\n\n" +
     "This world could not be opened while busy or recovering. Try again.\nChoose a new world for a separate slot.\n\n" +
-    "Up / Down to choose · Enter to open\nF5 refreshes this list · Esc exits";
+    "Up / Down to choose · Enter to open\nF2 names this world · F5 refreshes · Esc exits";
 var terminal = "WYU paused\n> Resume\nSave\nSettings\nControls\nLeave\nSave and Leave\n" +
     "The terrain session is closed. Return to the menu and reopen this world. " +
     "Saving is unavailable. You can leave without saving.";

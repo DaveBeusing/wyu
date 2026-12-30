@@ -27,9 +27,10 @@ required; legacy assets, PBR-off or Boulder-off retain the existing untextured p
 Selection is captured once at startup. No default, save format, placement, stable
 model/material ID, collision, culling radius, LOD distance or terrain factory changes.
 
-The original cooked Boulder geometry contains no authored UVs. Mapping recipe v1
+The original cooked Boulder geometry contains no authored UVs. Mapping recipe v2
 creates one cached dominant-plane chart per triangle, one tile per metre in object
-coordinates, with flat geometric normals and UV-derived tangent handedness. It
+coordinates, with UV-derived tangent handedness and normals rounded across edges
+below about 53 degrees (v1 used flat normals). It
 duplicates corners once per LOD, preserving every triangle position and winding;
 this is not recovered artist UV data. Complete GWVA normals/UVs/tangents are checked
 by the engine reader before native admission. Both LODs share scale and pivot.

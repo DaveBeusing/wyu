@@ -19,6 +19,8 @@ internal static class WorldCatalogueProof
             ("bounded discovery and continuation", () => VerifyPages(root)),
             ("stable selection and input rejection", VerifySelection),
             ("caption rejects unconfirmed identity", VerifyCaptions),
+            ("world name input and decoding", VerifyNameInput),
+            ("world name storage", () => VerifyNameStorage(root)),
             ("existing slots remain discoverable from new-world choice", VerifySlotHint),
             ("verified actual checkpoint projection", () => VerifyHealthy(root)),
             ("biomes after Save and Continue", () => GameHost.VerifyBiomeContinue(root)),
@@ -224,6 +226,90 @@ internal static class WorldCatalogueProof
             GameHost.CatalogueMetadataCaption(incomplete with { SavedAt = saved }).StartsWith("Saved unavailable\n", StringComparison.Ordinal),
             "missing or unconfirmed save time was presented as known");
     }
+    private static void VerifyNameInput()
+    {
+        var id = Guid.NewGuid();
+        var page = new WorldCataloguePage([id], false, WorldCatalogueScanStatus.Ready, 1);
+        var existing = new WorldCatalogueChoice(WorldCatalogueChoiceKind.Existing, id);
+        var selection = new WorldCatalogueSelection(freeTestWorld: false, restricted: true);
+        selection.ApplyPage(page);
+        Check(selection.Handle(Keys(InputControl.F2)) == WorldCatalogueAction.None, "a new-world row could be renamed");
+        selection.ApplyPage(page, existing);
+        Check(selection.Handle(Keys(InputControl.F2, InputControl.Enter)) == WorldCatalogueAction.Rename && selection.Selected == existing,
+            "rename did not target the selected world or allowed a same-frame open");
+        Check(selection.Handle(Keys(InputControl.F2, InputControl.F5)) == WorldCatalogueAction.Refresh &&
+            selection.Handle(Keys(InputControl.F2) with { TransitionLoss = true }) == WorldCatalogueAction.None,
+            "rename bypassed refresh precedence or input rejection");
+        Check(Label(null).StartsWith("Continue world (1/1 on this page)\n", StringComparison.Ordinal) &&
+            Label("Red Moon").StartsWith("Continue Red Moon (1/1)\n", StringComparison.Ordinal) &&
+            Label("Red Moon").Replace(" ", "", StringComparison.Ordinal).EndsWith(id.ToString("N"), StringComparison.Ordinal),
+            "named world lost its name, fallback or identity");
+
+        var editor = new WorldNameEditor(null);
+        InputEvent[] shifted =
+        [
+            Key(InputEventKind.Pressed, InputControl.LeftShift), Key(InputEventKind.Pressed, InputControl.R),
+            Key(InputEventKind.Released, InputControl.LeftShift), Key(InputEventKind.Pressed, InputControl.E),
+        ];
+        Check(editor.Handle(new(1, [.. shifted], [], null, false)) == WorldNameAction.None && editor.Text == "Re",
+            "Shift did not follow the order of the key events");
+        editor.Handle(Keys(InputControl.D, InputControl.Space, InputControl.Digit7, InputControl.Minus, InputControl.Backspace, InputControl.F5));
+        Check(editor.Text == "Red 7", "typed name differed from its keys");
+        Check(editor.Handle(Keys(InputControl.A, InputControl.Enter) with { TransitionLoss = true }) == WorldNameAction.None &&
+            editor.Text == "Red 7", "lost input changed or accepted the name");
+        editor.Handle(Keys(Enumerable.Repeat(InputControl.W, WorldName.MaximumLength * 2).ToArray()));
+        Check(editor.Text.Length == WorldName.MaximumLength, "typed name exceeded its limit");
+        Check(editor.Handle(Keys(InputControl.Escape, InputControl.Enter)) == WorldNameAction.Cancel &&
+            editor.Handle(Keys(InputControl.NumpadEnter)) == WorldNameAction.Accept, "name editor ignored cancel or confirm");
+
+        Check(WorldName.Decode("Käse 7"u8) == "Käse 7", "a valid name was rejected");
+        foreach (var bytes in new byte[][] { [], [0xff, 0xfe], "a\nb"u8.ToArray(), "a | b"u8.ToArray(), " a"u8.ToArray(), "a "u8.ToArray(),
+            [.. Enumerable.Repeat((byte)'a', WorldName.MaximumLength + 1)] })
+            Check(WorldName.Decode(bytes) is null, "an empty, damaged, multi-line or oversized name was shown");
+
+        string Label(string? name) => GameHost.CatalogueChoiceLabel(existing, page, VolumeWorldSlot.WorldProfile.Reference, false, false, name);
+        static InputEvent Key(InputEventKind kind, InputControl control) => new(kind, InputDevice.Keyboard, control, 1, 0, default, 0);
+    }
+
+    private static void VerifyNameStorage(string root)
+    {
+        var fixture = Create(root, "named");
+        fixture.Write(2);
+        var world = Snapshot(fixture.Root);
+        var path = Path.Combine(fixture.Root, $"{fixture.Id:N}.name");
+        Check(Name() is null, "an unnamed world had a name");
+        Check(WorldName.TryWrite(fixture.Root, fixture.Id, "  Red Moon ") && Name() == "Red Moon", "a saved name was not read back");
+        File.WriteAllText(path + ".pending", "interrupted");
+        Check(Name() == "Red Moon" && WorldName.TryWrite(fixture.Root, fixture.Id, "Blue Moon") && Name() == "Blue Moon" &&
+            !File.Exists(path + ".pending"), "an interrupted rename hid the name or blocked the next one");
+        Check(!WorldName.TryWrite(fixture.Root, fixture.Id, "two\nlines") &&
+            !WorldName.TryWrite(fixture.Root, fixture.Id, new string('a', WorldName.MaximumLength + 1)) && Name() == "Blue Moon",
+            "an invalid name replaced the current one");
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Check(!WorldName.TryWrite(fixture.Root, fixture.Id, "Green Moon"), "a blocked rename was reported as saved");
+        Check(Name() == "Blue Moon", "a failed rename lost the previous name");
+        using (var reader = new WorldCatalogueReader(fixture.Root))
+            Check(reader.ReadNext().Slots.SequenceEqual([fixture.Id]), "a name file was listed as a world");
+        var named = Snapshot(fixture.Root);
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, fixture.Id, out var status))
+            Check(opened is not null && status == VolumeSlotStatus.Loaded && Name() == "Blue Moon", "a named world could not be opened");
+        Preserved(named, fixture.Root);
+
+        using (var file = File.Create(path)) file.SetLength(4 * 1024 * 1024);
+        Check(Name() is null && VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id).Generation == 2,
+            "an oversized name was shown or hid its world");
+        Check(WorldName.TryWrite(fixture.Root, fixture.Id, "") && WorldName.TryWrite(fixture.Root, fixture.Id, "") && Name() is null,
+            "an empty name did not remove the current one");
+        File.Delete(path + ".pending");
+        Preserved(world, fixture.Root);
+
+        var missing = Guid.NewGuid();
+        Check(!WorldName.TryWrite(fixture.Root, missing, "Nowhere"), "a missing world was named");
+        Preserved(world, fixture.Root);
+
+        string? Name() => VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id).Name;
+    }
+
     private static void VerifyHealthy(string root)
     {
         var fixture = Create(root, "healthy");
