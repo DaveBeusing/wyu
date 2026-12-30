@@ -651,7 +651,14 @@ to check both dialogs, rotation and native close during a controlled load.
 
 During surface play in a Planet world or Free Test World, and during the
 rescue mission, press **Esc** to pause and release mouse look. Use **Up/Down**
-and **Enter** to select **Resume**, **Save**, **Leave**, or **Save and Leave**.
+and **Enter** to select **Resume**, **Save**, **Settings**, **Controls**, **Leave**,
+or **Save and Leave**.
+**Settings** offers the same options as the start menu: window size, mouse
+sensitivity and inversion, volumes and mute. **Apply** saves them and uses them
+at once, without leaving the world. If the window size or the file cannot be
+changed, the previous settings stay in use. Sessions without a settings directory
+apply changes until you leave. **Controls** lists the keys that work in the current
+session. **Esc** returns from both pages to the pause menu.
 **Leave** asks for confirmation when progress may be unsaved. **Save and Leave**
 exits after its requested checkpoint is confirmed. A failed or uncertain save
 keeps the session open and displays the available recovery action. While a save

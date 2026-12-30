@@ -279,7 +279,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var exercisedWindow = false;
         var previousFrame = Stopwatch.GetTimestamp();
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
-        await using var session = new ExplorationSessionMenu(token);
+        await using var session = OpenSessionMenu(ExplorationControls(), token);
         (PlanetWalkState Pose, ulong LiveTick)? comparisonView = null;
         using var profile = !scripted && overlay is not null
             ? new ConsoleFrameProfile(TimeProvider.System,

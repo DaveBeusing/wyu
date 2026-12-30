@@ -85,6 +85,8 @@ try {
     Send-Key 13
     Wait-Title '*Saved generation 2*'
     Send-Key 40
+    Send-Key 40
+    Send-Key 40
     Send-Key 13
     Wait-Exit
 

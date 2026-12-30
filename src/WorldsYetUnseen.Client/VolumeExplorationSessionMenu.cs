@@ -67,6 +67,27 @@ internal sealed partial class VolumeExploration
         return false;
     }
 
+    private ExplorationSessionMenu OpenSessionMenu(string controls, CancellationToken token) =>
+        new(new SessionMenu(new SettingsTarget(() => AudioSettings, ApplySettings,
+            AudioSettingsStore is { } store ? store.Publish : null), controls), token);
+
+    private void ApplySettings(AlphaSettings value)
+    {
+        ApplyAudioSettings(value);
+        if (mouse is not null)
+            mouse.Settings = value;
+    }
+
+    // Only keys that act in this world and session.
+    private string ExplorationControls()
+    {
+        var dig = cave is null ? "E remove terrain · Q add terrain | 1/2 fill material" : "E mine · Q fill | Space climb at the exit rope";
+        var flight = cave is null || Connected ? "F6 flight | " : "";
+        var test = freeTestWorld ? "F2 test actions · " : "";
+        return $"WASD move · Mouse look | {dig} | I inventory{(ConstructionRenderer is null ? "" : " · B build")} | {flight}" +
+            $"F5 save · F10 save and leave | {test}F1 diagnostics · F3 console";
+    }
+
     private SessionSaveHold SessionSaveHoldReason()
     {
         if (slot is null || slot.ReadOnly)
@@ -88,9 +109,9 @@ internal sealed partial class VolumeExploration
 
     private enum SessionSaveHold { None, CaveClimb, ConstructionPresentation }
 
-    private sealed class ExplorationSessionMenu(CancellationToken token) : IAsyncDisposable
+    private sealed class ExplorationSessionMenu(SessionMenu menu, CancellationToken token) : IAsyncDisposable
     {
-        internal SessionMenu Menu { get; } = new();
+        internal SessionMenu Menu { get; } = menu;
         internal Task<ManualSaveCompletion>? Save { get; set; }
         internal bool LeaveAfterSave { get; set; }
         internal string Command { get; set; } = "Save";
