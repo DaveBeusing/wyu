@@ -8,7 +8,8 @@ using static WorldsYetUnseen.Client.FlightVector;
 namespace WorldsYetUnseen.Client;
 
 /// <summary>Versioned Far Horizon placement in a planet-centred lattice.</summary>
-internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false, bool texturedStones = false)
+internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false, bool texturedStones = false,
+    bool distant = false)
 {
     static ReferenceProps() { }
     private const uint Recipe = 1;
@@ -16,6 +17,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private const int Radius = 12;
     private const int CellCount = 128;
     private const int Candidates = 8;
+    private const int StoneModelIndex = 1;
+    // The sampling ray reaches this far above and below the expected ground.
+    private const double SampleReach = 7;
+    private const double MinimumSlope = 0.75;
     internal const int RenderCellCapacity = CellCount;
     internal const int RenderInstancesPerCell = Candidates;
     private static readonly Lazy<D3D12PropAsset[]> Assets = new(CreateAssets);
@@ -23,8 +28,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
     private static readonly Lazy<D3D12PropAsset[]> StoneAssets = new(() =>
         [Assets.Value[0], ReferenceStones.Boulder, Assets.Value[2], ReferenceStones.ScreeAsset]);
-    private readonly D3D12PropAsset[] _assets = texturedStones ? StoneAssets.Value : orbitBoulder
-        ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
+    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant);
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
     private readonly Dictionary<PropCellKey, PlanetVector>? _observedBoulders = orbitBoulder && observeBoulder ? [] : null;
@@ -34,8 +38,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private PlacementWork? _pending;
     private PlacementRun? _running;
     private PropReveal? _reveal;
+    private int _revealNear;
     private PropCellKey[] _renderCoverage = [];
     internal Task? PlacementGateForSmoke { get; set; }
+    /// <summary>Lets a proof without a renderer install what a frame would install.</summary>
+    internal Action<PropCellRequest>? StagedForProof { get; set; }
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
     /// <summary>A placement is sampled, or its cells are still being shown.</summary>
     internal bool PlacementActive => _running is not null;
@@ -57,8 +64,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
 
     internal void Attach(D3D12Renderer renderer)
     {
-        var stream = new D3D12PropCells(new(CellCount, CellCount, CellCount * Candidates, CellCount * Candidates, 8),
-            Candidates, planet.Descriptor.Seed, Recipe, _assets);
+        var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 8),
+            InstancesPerCell, planet.Descriptor.Seed, Recipe, _assets);
         renderer.AttachPropCells(stream);
         UseAttachedStream(stream);
     }
@@ -73,6 +80,12 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         Supersede();
         _supports.Clear();
         _observedBoulders?.Clear();
+        _distantStaged.Clear();
+        _distantVersion++;
+        _distantUnconfirmed.Clear();
+        _distantAdditions.Clear();
+        _distantChanges.Clear();
+        (_revealNear, _distantRevealed) = (0, 0);
     }
 
     internal void Refresh(VolumeStreamingCoordinator terrain, VolumePublicationInfo publication,
@@ -87,7 +100,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
 
         QualificationReset();
         Supersede();
-        var cells = Coverage(position);
+        // Cells on the hills never belong to an edit: they stand outside the terrain window.
+        var held = new List<PropCellKey>();
+        var cells = distant ? DistantCoverage(position, selection, publication, held) : Coverage(position);
         var carried = CanCarry(publication);
         var coverage = cells.ToArray();
         // A coverage change can change collision detail, so every cell is sampled again. The ground itself is the same
@@ -107,9 +122,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         }
         else if (!carried)
             invalidated = new(coverage);
+        PropCellKey[] published = held.Count == 0 ? coverage : [.. coverage, .. held];
         stream.Publish(new(terrain.WorldIdentity, publication.View.RendererEpoch, publication.TerrainRevision, publication.Generation),
-            coverage, invalidated);
-        _renderCoverage = coverage;
+            published, invalidated);
+        _renderCoverage = published;
         Hidden = invalidated;
         var next = new Dictionary<PropCellKey, LatticeCoordinate[]>();
         var wanted = new List<PropCellKey>(coverage.Length);
@@ -136,6 +152,18 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     }
 
     internal void Pump()
+    {
+        PumpPlacement();
+        StageDistant();
+        // The reveal of a landing ends when near ground and hills stand.
+        if (_running is null && _pending is null && _distantAdditions.Count == 0)
+        {
+            _reveal = null;
+            (_revealNear, _distantRevealed) = (0, 0);
+        }
+    }
+
+    private void PumpPlacement()
     {
         if (_running is { } run)
         {
@@ -198,12 +226,18 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             if (run.Cancel.IsCancellationRequested || run.Work.Publication != _previous ||
                 run.Work.Stream != _stream || sample.Count == 0)
                 return;
-            var due = _reveal?.Due(sample.Count) ?? sample.Count;
+            _revealNear = sample.Count;
+            var due = _reveal is { } reveal
+                ? Math.Min(sample.Count, reveal.Due(sample.Count + _distantRevealed + _distantAdditions.Count))
+                : sample.Count;
             while (run.Handled < due)
             {
                 var cell = sample[run.Handled++];
                 if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), cell.Placements)
-                    != PropCellResult.Accepted || cell.Placements.Length == 0)
+                    != PropCellResult.Accepted)
+                    continue;
+                StagedForProof?.Invoke(cell.Request);
+                if (cell.Placements.Length == 0)
                     continue;
                 QualificationRecord(cell);
                 _supports[cell.Request.Cell] = cell.Supports;
@@ -220,8 +254,6 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             }
             if (run.Handled < sample.Count)
                 _running = run;
-            else
-                _reveal = null;
         }
         catch (OperationCanceledException) when (run.Cancel.IsCancellationRequested) { }
         catch (Exception)
@@ -329,73 +361,91 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             var origin = default(PlanetVector);
             for (uint ordinal = 0; ordinal < Candidates; ordinal++)
             {
-                var hash = Mix(planet.Descriptor.Seed ^ Mix((ulong)key.X) ^ Mix((ulong)key.Y + 31) ^
-                    Mix((ulong)key.Z + 67) ^ Mix(ordinal + 101));
-                var u = key.X * CellSize + ((ordinal % 4) + 0.15 + (hash & 255) / 366d) * (CellSize / 4d);
-                var v = key.Y * CellSize + ((ordinal / 4) + 0.15 + ((hash >> 8) & 255) / 366d) * (CellSize / 2d);
+                if (!TryCandidate(key, ordinal, out var hash, out var surface))
+                    continue;
                 var radius = planet.Descriptor.RadiusMeters;
-                var normal = radius * radius - u * u - v * v;
-                if (normal <= 0)
-                    continue;
-                var axis = Math.Sqrt(normal) * ((key.Z & 1) == 0 ? 1 : -1);
-                var surface = (key.Z / 2) switch
-                {
-                    0 => new PlanetVector(axis, u, v),
-                    1 => new PlanetVector(u, axis, v),
-                    _ => new PlanetVector(u, v, axis),
-                };
-                if (Face(surface) != key.Z)
-                    continue;
                 var up = Unit(surface);
-                var land = planet.Field.SampleLandform(planet.Descriptor.SampleAt(surface).Vertex);
-                var elevation = land.Elevation / (double)PlanetDensityField.UnitsPerCell;
+                var elevation = ExpectedElevation(surface);
                 supports.Add(planet.Descriptor.SampleAt(Scale(up, radius + elevation)).Vertex);
-                var ray = lease.Raycast(Scale(up, radius + elevation + 7), Scale(up, radius + elevation - 7), hits);
-                if (ray.Status != VolumeQueryStatus.Contact || Dot(up, hits[0].Normal) < 0.75)
+                var ray = lease.Raycast(Scale(up, radius + elevation + SampleReach), Scale(up, radius + elevation - SampleReach), hits);
+                if (ray.Status != VolumeQueryStatus.Contact || Dot(up, hits[0].Normal) < MinimumSlope)
                     continue;
                 var foot = hits[0].Position;
-                // Keep the initial landing/launch footprint clear.
-                if (Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0)
+                if (ClearsLandingPad(foot))
                     continue;
                 var biome = _biomes.Evaluate(foot).Dominant;
-                var kind = ordinal < 5 ? 0 : ordinal == 5 ? 1 : biome switch
-                {
-                    ReferenceBiome.Meadow => 2,
-                    ReferenceBiome.Steppe => ordinal == 6 ? 2 : 3,
-                    _ => 3,
-                };
+                var kind = Kind(ordinal, biome);
                 if (kind == 0 && biome == ReferenceBiome.Highland && (hash & 1) == 0)
                     continue;
                 if (placements.Count == 0)
                     origin = foot;
-                var normalVector = Vector3.Normalize(new((float)up.X, (float)up.Y, (float)up.Z));
-                var tilt = ReferenceStones.Tilt(normalVector);
-                var spin = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)((hash >> 16 & 255) * (Math.Tau / 256)));
-                var delta = Subtract(foot, origin);
-                var tint = kind switch
-                {
-                    0 => 0xff397b57u,
-                    1 => 0xff8d8e99u,
-                    2 => 0xff286933u,
-                    _ => 0xff71788du,
-                };
-                tint = PropUvMaterials.InstanceTint(_assets[kind], tint);
-                tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
-                var rotation = tilt * spin;
-                var offset = Vector3.Zero;
-                var scale = 0.7f + (hash >> 24 & 255) / 512f;
-                if (texturedStones && kind is (1 or 3))
-                {
-                    var ground = hits[0].Normal;
-                    (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
-                    tint = ReferenceStones.Tint(hash);
-                }
-                placements.Add(new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset,
-                    rotation, scale, tint));
+                placements.Add(Place(ordinal, kind, hash, up, foot, origin, hits[0].Normal));
             }
             result.Add(new(request, origin, placements.ToArray(), supports.ToArray()));
         }
         return result;
+    }
+
+    /// <summary>The place of one candidate on the sphere. A candidate outside its own planet face does not exist.</summary>
+    private bool TryCandidate(PropCellKey key, uint ordinal, out ulong hash, out PlanetVector surface)
+    {
+        hash = Mix(planet.Descriptor.Seed ^ Mix((ulong)key.X) ^ Mix((ulong)key.Y + 31) ^
+            Mix((ulong)key.Z + 67) ^ Mix(ordinal + 101));
+        surface = default;
+        var u = key.X * CellSize + ((ordinal % 4) + 0.15 + (hash & 255) / 366d) * (CellSize / 4d);
+        var v = key.Y * CellSize + ((ordinal / 4) + 0.15 + ((hash >> 8) & 255) / 366d) * (CellSize / 2d);
+        var radius = planet.Descriptor.RadiusMeters;
+        var normal = radius * radius - u * u - v * v;
+        if (normal <= 0)
+            return false;
+        var axis = Math.Sqrt(normal) * ((key.Z & 1) == 0 ? 1 : -1);
+        surface = OnFace(key.Z, axis, u, v);
+        return Face(surface) == key.Z;
+    }
+
+    private static PlanetVector OnFace(long face, double axis, double u, double v) => (face / 2) switch
+    {
+        0 => new(axis, u, v),
+        1 => new(u, axis, v),
+        _ => new(u, v, axis),
+    };
+
+    private static int Kind(uint ordinal, ReferenceBiome biome) => ordinal < 5 ? 0 : ordinal == 5 ? 1 : biome switch
+    {
+        ReferenceBiome.Meadow => 2,
+        ReferenceBiome.Steppe => ordinal == 6 ? 2 : 3,
+        _ => 3,
+    };
+
+    // Keep the initial landing/launch footprint clear.
+    private static bool ClearsLandingPad(PlanetVector foot) =>
+        Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
+
+    private PropPlacement Place(uint ordinal, int kind, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin,
+        PlanetVector ground)
+    {
+        var normalVector = Vector3.Normalize(new((float)up.X, (float)up.Y, (float)up.Z));
+        var tilt = ReferenceStones.Tilt(normalVector);
+        var spin = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)((hash >> 16 & 255) * (Math.Tau / 256)));
+        var delta = Subtract(foot, origin);
+        var tint = kind switch
+        {
+            0 => 0xff397b57u,
+            1 => 0xff8d8e99u,
+            2 => 0xff286933u,
+            _ => 0xff71788du,
+        };
+        tint = PropUvMaterials.InstanceTint(_assets[kind], tint);
+        tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
+        var rotation = tilt * spin;
+        var offset = Vector3.Zero;
+        var scale = 0.7f + (hash >> 24 & 255) / 512f;
+        if (texturedStones && kind is (1 or 3))
+        {
+            (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
+            tint = ReferenceStones.Tint(hash);
+        }
+        return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
     }
 
     private static bool Affects(LatticeCoordinate point, VolumeBrushIntent edit)
@@ -422,6 +472,12 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9UL;
         value = (value ^ (value >> 27)) * 0x94d049bb133111ebUL;
         return value ^ (value >> 31);
+    }
+
+    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant)
+    {
+        var assets = texturedStones ? StoneAssets.Value : orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
+        return distant ? WithDistantRange(assets) : assets;
     }
 
     private static D3D12PropAsset[] CreateAssets() =>
