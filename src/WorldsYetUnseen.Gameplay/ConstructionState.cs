@@ -9,12 +9,12 @@ public readonly record struct ConstructionBlock(uint Id, uint AnchorId, short X,
     public bool TryGetGridBounds(out ConstructionGridBounds bounds)
     {
         bounds = default;
-        if (Orientation >= ConstructionOrientation.Count || Type is not (ConstructionBlockType.Cube or ConstructionBlockType.Long))
+        if (Orientation >= ConstructionOrientation.Count || !ConstructionBlocks.TryGet(Type, out var definition))
             return false;
 
-        // Both block types pivot on the origin corner. A disk orientation is a signed permutation,
+        // Every block type pivots on the origin corner. A disk orientation is a signed permutation,
         // so the transformed opposite corner supplies all extrema on the construction grid.
-        var opposite = ConstructionOrientation.Transform(Orientation, new(Type == ConstructionBlockType.Long ? 2 : 1, 1, 1));
+        var opposite = ConstructionOrientation.Transform(Orientation, new(definition.SizeX, definition.SizeY, definition.SizeZ));
         var x = checked(X + (int)opposite.X);
         var y = checked(Y + (int)opposite.Y);
         var z = checked(Z + (int)opposite.Z);
@@ -33,7 +33,6 @@ public sealed record ConstructionState(ulong Revision, uint NextId, ImmutableArr
 {
     public const int MaximumAnchors = 32;
     public const int MaximumBlocks = 1440;
-    public const int MaximumOccupiedCells = 2 * MaximumBlocks;
     public static ConstructionState Empty { get; } = new(1, 1, [], []);
 
     internal bool HasBoundedRecords => Revision != 0 && NextId != 0 && !Anchors.IsDefault && !Blocks.IsDefault &&

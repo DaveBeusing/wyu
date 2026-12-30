@@ -64,7 +64,7 @@ internal sealed partial class VolumeExploration
         // Show every rock before the warm-up, so its first upload is not part of either arm.
         while (RequireHealthyRenderer(renderHost.Active.Read()).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
             !ConstructionRenderer!.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction,
-                looseBodies: visible.AsSpan(0, LooseBodyFleet.MaximumSleeping), looseSequence: ulong.MaxValue))
+                looseBodies: visible.AsSpan(0, LooseBodyFleet.MaximumSleeping), looseSequence: ulong.MaxValue, power: ReadInventory()!.Power))
         {
             Props?.Pump(); Drain(terrain);
             await cadence.WaitForNextTickAsync(token).ConfigureAwait(false);
@@ -136,7 +136,7 @@ internal sealed partial class VolumeExploration
             }
             Props?.Pump(); Drain(terrain);
             bool updated = ConstructionRenderer.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction,
-                looseBodies: visible.AsSpan(0, count), looseSequence: (ulong)frame + 1);
+                looseBodies: visible.AsSpan(0, count), looseSequence: (ulong)frame + 1, power: ReadInventory()!.Power);
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                 SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
             double work = measurement.EndFrame();

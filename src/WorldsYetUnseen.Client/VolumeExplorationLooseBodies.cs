@@ -124,7 +124,8 @@ internal sealed partial class VolumeExploration
                 demo.RefreshCommitted();
                 Props?.Pump(); Drain(terrain);
                 ConstructionRenderer?.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction,
-                    looseBodies: snapshots.AsSpan(0,demo.CommittedCount), looseSequence: fleet.Publication.Sequence);
+                    looseBodies: snapshots.AsSpan(0,demo.CommittedCount), looseSequence: fleet.Publication.Sequence,
+                    power: ReadInventory()!.Power);
                 RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                     SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
                 if (overlay is not null)

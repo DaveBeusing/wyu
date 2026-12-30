@@ -200,7 +200,7 @@ internal static class ConstructionTests
         }
     }
 
-    private static InventoryState EquippedTool() => InventoryOperations.Equip(InventoryState.Empty with
+    internal static InventoryState EquippedTool() => InventoryOperations.Equip(InventoryState.Empty with
     {
         Carried = [new(0, InventoryItem.Tool, 1)]
     }, 0).State;

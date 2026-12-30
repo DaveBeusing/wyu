@@ -113,7 +113,7 @@ internal static class WaypointProof
             var other = InventoryCheckpoint.HeaderBytes + ReadUInt16LittleEndian(save.AsSpan(8)) + ReadUInt16LittleEndian(save.AsSpan(10));
             WriteUInt16LittleEndian(save.AsSpan(other + 8), ushort.MaxValue);
             Check(Decode(save, out _) == SaveGameValidation.Malformed, "A section longer than the save loaded.");
-            save[7] = (byte)'5';
+            save[7] = (byte)'9';
             Check(Decode(save, out _) == SaveGameValidation.Unsupported, "An unknown save format loaded.");
 
             void Damage(Action<byte[]> change, SaveGameValidation expected, string what)

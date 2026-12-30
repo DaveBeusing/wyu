@@ -118,7 +118,7 @@ internal sealed partial class VolumeExploration
         }
     }
 
-    private static ConstructionChange PrepareMeasuredPlacement(VolumeStreamingCoordinator terrain, PlanetWalkState player, BuildCommand command)
+    private static BaseChange PrepareMeasuredPlacement(VolumeStreamingCoordinator terrain, PlanetWalkState player, BuildCommand command)
     {
         using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Construction proof lost its terrain lease.");
         var plan = PlanConstruction(lease, command.Base, player, command, out var reason);

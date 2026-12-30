@@ -209,3 +209,23 @@ A full list adds at most 1,568 bytes, which fits beside a craft and 32 loose bod
 Without waypoints the writer keeps the earlier encoding byte for byte, and older saves
 load with an empty list. Older clients reject `WYUGAME4` as unsupported and leave the
 files unchanged.
+
+## Power supply
+
+The state holds up to 48 devices and 96 cables. A device belongs to the construction
+block with the same ID, so its place and size stay in the construction section.
+
+A world with devices is saved as `WYUGAME5`. Its `WYUVOL07` section has a 12-byte header
+with the length of the power section, then that section, and behind it the unchanged
+section that the same world has without power, `WYUVOL03` to `WYUVOL06`.
+
+The power section holds a version, both counts and the revision in 12 bytes. Each device
+takes 12 bytes for ID, energy, kind, input and output. Each cable takes two bytes, the
+positions of its ends in the device list. A full supply adds 792 bytes. A device without
+its block, a device block without its device, an unordered or repeated entry and any value
+outside the rules reject the save.
+The writer refuses such a state too.
+
+Without devices the writer keeps the earlier encoding byte for byte, and older saves load
+with an empty supply. Older clients reject `WYUGAME5` as unsupported and leave the files
+unchanged.

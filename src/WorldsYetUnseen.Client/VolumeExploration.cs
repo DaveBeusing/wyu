@@ -427,10 +427,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 ReportConsole("teleport", relocated.Result);
                 continue;
             }
-            if (_queuedConsoleOre is { } count)
+            if (_queuedConsoleItems is { } given)
             {
-                _queuedConsoleOre = null;
-                ReportConsole("give", await GiveConsoleOreAsync(count, token).ConfigureAwait(false));
+                _queuedConsoleItems = null;
+                ReportConsole("give", await GiveConsoleItemsAsync(given, token).ConfigureAwait(false));
                 continue;
             }
             if (IsSpectating)
@@ -444,6 +444,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 continue;
             if (!scripted && !_constructionOpen && await HandleWaypointsAsync(terrain, state, input, token).ConfigureAwait(false))
                 continue;
+            if (!scripted && !_constructionOpen && await HandlePowerAsync(terrain, state, input, token).ConfigureAwait(false))
+                continue;
+            if (!scripted)
+                await AdvancePowerAsync(terrain, token).ConfigureAwait(false);
             var load = scripted ? null : ReadInventory()?.Items.Load;
             var loadHeld = load?.MovementHeld == true;
             if (scripted && steps == 120 && !exercisedWindow)
@@ -558,6 +562,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 state = draft!.Result.State;
                 PrepareWalkTerrain(terrain, previousPosition, state, token);
                 _environmentTick = nextEnvironmentTick;
+                _powerSteps++;
                 steps++;
                 if (steps == 12 && placementGate is not null)
                 {
@@ -593,9 +598,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 : prepared is not null && outcome.Status == BarrierStatus.Committed && cave is null
                     ? (_environmentTick - 1, fraction) : null);
             Props?.Pump();
-            if (!scripted && ConstructionRenderer is { } buildVisuals && ReadInventory()?.Construction is { } renderConstruction)
+            if (!scripted && ConstructionRenderer is { } buildVisuals && ReadInventory() is { Construction: var renderConstruction, Power: var renderPower })
                 buildVisuals.Update(terrain.WorldIdentity, _published, renderConstruction, _buildPreview?.Box,
-                    _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint);
+                    _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint, power: renderPower);
             var frame = ++_sequence;
             OrbitMaterialHost?.RetryMaterials(renderer, frame);
             var presentStarted = scripted ? BiomeMeasurements.Start() : 0;
@@ -640,7 +645,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (overlay is not null)
             {
-                var sidebar = (_constructionOpen ? _buildPanel : null) ?? CurrentNotice ?? (loadHeld ? "Movement held by carried load\nI inventory" :
+                var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? "Movement held by carried load\nI inventory" :
                     ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? null : CaveHint(terrain, state)));
                 overlay.Menu = JoinSidebar(JoinSidebar(sidebar, ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
