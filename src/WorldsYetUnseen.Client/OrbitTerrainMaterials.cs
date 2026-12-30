@@ -16,7 +16,13 @@ internal sealed class OrbitTerrainMaterials
 
     internal static bool IsFilteringRequested(string? value) => value == "1";
 
-    private const string ResourcePrefix = "WorldsYetUnseen.Client.Assets.OrbitDemo.";
+    // Startup preview for the textured Far Horizon world: gravel instead of Rocks Ground 05 on ochre stone.
+    internal static readonly bool GravelRequested = IsGravelRequested(Environment.GetEnvironmentVariable("WYU_GRAVEL_GROUND"));
+
+    internal static bool IsGravelRequested(string? value) => value == "1";
+
+    private const string OrbitAssets = "WorldsYetUnseen.Client.Assets.OrbitDemo.";
+    private const string GravelAssets = "WorldsYetUnseen.Client.Assets.GravelGround.";
     private const string ManifestName = "manifest.json";
     private const int MapsPerMaterial = 3;
     internal static readonly int MapCount = 2 * MapsPerMaterial + (PropUvMaterials.Enabled ? MapsPerMaterial : 0) + (TreeUvMaterials.Enabled ? MapsPerMaterial : 0);
@@ -50,21 +56,23 @@ internal sealed class OrbitTerrainMaterials
 
     internal static OrbitTerrainMaterials Load() => LoadWithPropMaterials(PropUvMaterials.Enabled, TreeUvMaterials.Enabled);
 
-    internal static OrbitTerrainMaterials LoadWithPropMaterials(bool propMaterials, bool treeMaterials = false)
+    internal static OrbitTerrainMaterials LoadWithPropMaterials(bool propMaterials, bool treeMaterials = false, bool gravel = false)
     {
         if (treeMaterials && !propMaterials)
             throw new InvalidOperationException("Tree atlas materials require the existing prop UV route.");
-        using var manifest = ReadManifest();
-        var root = manifest.RootElement;
-        if (!TryReadManifestProperty(root, "assets", out var entries) ||
-            entries.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException($"Invalid Orbit texture manifest {ManifestName}: expected an assets list.");
+        using var manifest = ReadManifest(OrbitAssets);
+        using var gravelManifest = gravel ? ReadManifest(GravelAssets) : null;
+        var entries = ReadEntries(manifest);
+        var assets = OrbitAssets;
         var targets = new D3D12TextureTarget[2 * MapsPerMaterial + (propMaterials ? MapsPerMaterial : 0) + (treeMaterials ? MapsPerMaterial : 0)];
         var maps = new CookedTexture[targets.Length];
         var scratch = new byte[MaximumCookedBytes];
         var rock = LoadMaterial(ReferenceTerrainMaterial.Basalt, "rock_01", new(0.33f, 0.25f, 0.17f), 0);
-        var scree = LoadMaterial(ReferenceTerrainMaterial.OchreStone, "rocks_ground_05", new(0.43f, 0.32f, 0.20f),
-            MapsPerMaterial);
+        if (gravelManifest is not null)
+            (assets, entries) = (GravelAssets, ReadEntries(gravelManifest));
+        var scree = gravel
+            ? LoadMaterial(ReferenceTerrainMaterial.OchreStone, "gravel", new(0.21f, 0.18f, 0.15f), MapsPerMaterial)
+            : LoadMaterial(ReferenceTerrainMaterial.OchreStone, "rocks_ground_05", new(0.43f, 0.32f, 0.20f), MapsPerMaterial);
         var marker = new MaterialPaletteEntry(OrbitalMarkerMaterial,
             new(Vector3.Zero, 0, 1, 1, new(1f, 0.9f, 0.1f), 0));
         PropMaterialPalette? props = null;
@@ -118,7 +126,7 @@ internal sealed class OrbitTerrainMaterials
             MaterialTextureSemantic materialSemantic, TextureSemantic textureSemantic, TextureColorSpace colorSpace, int index)
         {
             var digest = FindDigest(entries, name);
-            using var source = Open(name);
+            using var source = Open(assets, name);
             if (source.Length is <= 0 or > MaximumCookedBytes)
                 throw new InvalidDataException($"Invalid Orbit texture size: {name}.");
             var bytes = scratch.AsSpan(0, (int)source.Length);
@@ -246,6 +254,7 @@ internal sealed class OrbitTerrainMaterials
     }
 
     internal ReadOnlySpan<D3D12TextureTarget> Targets => _targets;
+    internal ReadOnlySpan<CookedTexture> Maps => _maps;
     internal PropMaterialPalette? PropPalette => _propPalette;
 
     private bool PublishCombined(D3D12TextureHandoff stream, D3D12TextureView view, MaterialPalette terrain,
@@ -308,13 +317,18 @@ internal sealed class OrbitTerrainMaterials
         return pending ? Scheduling.Retry : Scheduling.Scheduled;
     }
 
-    private static Stream Open(string name) =>
-        typeof(OrbitTerrainMaterials).Assembly.GetManifestResourceStream(ResourcePrefix + name)
+    private static Stream Open(string prefix, string name) =>
+        typeof(OrbitTerrainMaterials).Assembly.GetManifestResourceStream(prefix + name)
         ?? throw new InvalidDataException($"Missing Orbit terrain resource: {name}.");
 
-    private static JsonDocument ReadManifest()
+    private static JsonElement ReadEntries(JsonDocument manifest) =>
+        TryReadManifestProperty(manifest.RootElement, "assets", out var entries) && entries.ValueKind == JsonValueKind.Array
+            ? entries
+            : throw new InvalidDataException($"Invalid Orbit texture manifest {ManifestName}: expected an assets list.");
+
+    private static JsonDocument ReadManifest(string prefix)
     {
-        using var stream = Open(ManifestName);
+        using var stream = Open(prefix, ManifestName);
         if (stream.Length is <= 0 or > MaximumManifestBytes)
             throw new InvalidDataException($"Invalid Orbit texture manifest size: {ManifestName}.");
 

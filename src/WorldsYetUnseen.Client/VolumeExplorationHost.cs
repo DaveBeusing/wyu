@@ -211,7 +211,7 @@ internal static partial class GameHost
                 try
                 {
                     var preparedMaterials = worldTreeMaterials
-                        ? await Task.Run(() => OrbitTerrainMaterials.LoadWithPropMaterials(true, true), token).ConfigureAwait(false)
+                        ? await Task.Run(() => OrbitTerrainMaterials.LoadWithPropMaterials(true, true, OrbitTerrainMaterials.GravelRequested), token).ConfigureAwait(false)
                         : await Task.Run(OrbitTerrainMaterials.Load, token).ConfigureAwait(false);
                     if ((treeMaterialPreview || worldTreeMaterials) && preparedMaterials.Targets.Length != 12)
                         throw new InvalidDataException("Tree preview requires twelve atomic material targets.");

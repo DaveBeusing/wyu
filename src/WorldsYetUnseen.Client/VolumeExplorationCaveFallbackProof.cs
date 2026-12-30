@@ -124,6 +124,7 @@ internal sealed partial class VolumeExploration
                 await OpenCaveFallbackTickAsync(terrain, token).ConfigureAwait(false);
             Check(_ports.Committed.Read().Root is VolumeWorldRoot { Player: { } player } && player == state,
                 "The replayed player is not the published player.");
+            Check(step > 0 || ReferenceWalking.TryPrepareExactStep(terrain, state, CaveQueries), "The exact step was not prepared.");
             var (draft, exhausted, milliseconds) = PlanCaveFallbackStep(terrain, state);
             Check(step > 0 || exhausted, "The saved position no longer uses up the ordinary budget.");
             if (exhausted)
