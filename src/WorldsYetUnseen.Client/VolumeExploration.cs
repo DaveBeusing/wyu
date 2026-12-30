@@ -29,7 +29,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private long NativeBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 8 * 1024 * 1024 : 32 * 1024 * 1024;
     private long PackingBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
     private const int RouteSteps = 480;
-    private const int OverlayLimit = 8192;
+    // Changed terrain points of one world. This is the engine's limit for a checkpoint. Each point needs 32 bytes in a save.
+    private const int OverlayLimit = VolumeStreamingCoordinator.MaximumOverlaySamples;
+    // One edit covers 3 x 3 x 3 density points and the 4 x 4 x 4 cells around them.
+    private const int MaximumEditPoints = 27 + 64;
     private static readonly PlanetVector East = new(1, 0, 0);
     private static readonly Vector4 Sky = new(0.18f, 0.28f, 0.42f, 1);
     private readonly WorldPublicationPorts _ports = world.Publication;

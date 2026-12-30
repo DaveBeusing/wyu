@@ -46,6 +46,8 @@ internal sealed partial class VolumeExploration
         {
             session.Save = null;
             var completion = await save.ConfigureAwait(false);
+            // The paused loop reads no terrain events, and a full journal closes the terrain.
+            Drain(terrain);
             session.Status = ManualSaveNotice(completion, session.Command, sessionMenu: true);
             var leave = session.LeaveAfterSave && completion.CanLeave;
             session.LeaveAfterSave = false;

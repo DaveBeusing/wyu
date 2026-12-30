@@ -193,9 +193,9 @@ internal sealed partial class ReferenceProps
     }
 
     // The stream only accepts placements here. Without a renderer nothing is uploaded or drawn.
-    internal static ReferenceProps ForProof(ReferencePlanet planet, TimeProvider? clock = null)
+    internal static ReferenceProps ForProof(ReferencePlanet planet, TimeProvider? clock = null, bool receipts = true)
     {
-        var props = new ReferenceProps(planet) { EnableQualificationReceipts = true, Clock = clock ?? TimeProvider.System };
+        var props = new ReferenceProps(planet) { EnableQualificationReceipts = receipts, Clock = clock ?? TimeProvider.System };
         props.UseAttachedStream(new D3D12PropCells(new(CellCount, CellCount, CellCount * Candidates, CellCount * Candidates, 8),
             Candidates, planet.Descriptor.Seed, Recipe, props._assets));
         return props;
