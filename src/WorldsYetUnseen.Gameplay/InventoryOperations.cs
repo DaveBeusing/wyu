@@ -57,41 +57,55 @@ public static class InventoryOperations
         return plan.Complete(plan.Stage(stack, quantity), allowOverload);
     }
 
-    public static InventoryChange AcquireOre(InventoryState state, int quantity, bool allowOverload = false)
+    public static InventoryChange AcquireOre(InventoryState state, int quantity, bool allowOverload = false) =>
+        Acquire(state, [new(InventoryItem.Ore, quantity)], allowOverload);
+
+    /// <summary>Adds all amounts to the carried inventory or none.</summary>
+    public static InventoryChange Acquire(InventoryState state, ImmutableArray<InventoryAmount> amounts,
+        bool allowOverload = false)
     {
-        if (quantity <= 0 || !CanEdit(state))
+        if (amounts.IsDefaultOrEmpty || !CanEdit(state))
             return Reject(state, InventoryChangeStatus.Invalid);
         var load = state.Load;
-        var ore = InventoryItems.Get(InventoryItem.Ore);
-        if (!InventoryLoad.Fits(checked(load.Weight + (long)quantity * ore.Grams),
-                checked(load.Volume + (long)quantity * ore.Milliliters), load.WeightCapacity, load.VolumeCapacity,
-                overload: true))
+        var (weight, volume) = (load.Weight, load.Volume);
+        foreach (var (item, quantity) in amounts)
+        {
+            if (quantity <= 0 || !InventoryItems.TryGet(item, out var definition))
+                return Reject(state, InventoryChangeStatus.Invalid);
+            weight = checked(weight + (long)quantity * definition.Grams);
+            volume = checked(volume + (long)quantity * definition.Milliliters);
+        }
+        if (!InventoryLoad.Fits(weight, volume, load.WeightCapacity, load.VolumeCapacity, overload: true))
             return Reject(state, InventoryChangeStatus.CapacityExceeded);
         var carried = state.Carried.ToList();
-        if (quantity > Available(carried, state.CarriedSlots, InventoryItem.Ore, out _))
-            return Reject(state, InventoryChangeStatus.CapacityExceeded);
-        Insert(carried, state.CarriedSlots, InventoryItem.Ore, quantity);
-        return AdmitIntake(state, state with { Carried = [.. carried] }, [new(InventoryItem.Ore, quantity)], [],
-            allowOverload);
+        foreach (var (item, quantity) in amounts)
+        {
+            if (quantity > Available(carried, state.CarriedSlots, item, out _))
+                return Reject(state, InventoryChangeStatus.CapacityExceeded);
+            Insert(carried, state.CarriedSlots, item, quantity);
+        }
+        return AdmitIntake(state, state with { Carried = [.. carried] }, amounts, [], allowOverload);
     }
 
-    internal static InventoryChange SpendOre(InventoryState state, int quantity)
+    internal static InventoryChange SpendOre(InventoryState state, int quantity) => Spend(state, InventoryItem.Ore, quantity);
+
+    internal static InventoryChange Spend(InventoryState state, InventoryItem item, int quantity)
     {
         if (quantity <= 0 || !CanEdit(state))
             return Reject(state, InventoryChangeStatus.Invalid);
-        if (quantity > state.OreCount)
+        if (quantity > state.Count(item))
             return Reject(state, InventoryChangeStatus.NothingFits);
 
         var remaining = quantity;
         var carried = ImmutableArray.CreateBuilder<InventoryStack>(state.Carried.Length);
         foreach (var stack in state.Carried)
         {
-            var used = stack.Item == InventoryItem.Ore ? Math.Min(remaining, stack.Quantity) : 0;
+            var used = stack.Item == item ? Math.Min(remaining, stack.Quantity) : 0;
             if (used < stack.Quantity)
                 carried.Add(stack with { Quantity = (ushort)(stack.Quantity - used) });
             remaining -= used;
         }
-        return Commit(state, state with { Carried = carried.ToImmutable() }, [new(InventoryItem.Ore, quantity)], []);
+        return Commit(state, state with { Carried = carried.ToImmutable() }, [new(item, quantity)], []);
     }
 
     public static InventoryChange Equip(InventoryState state, ushort slot)

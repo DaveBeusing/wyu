@@ -57,6 +57,24 @@ Die beschlossene Reihenfolge ist **Brennstoffgeneratoren → Solarenergie → Wi
 
 Die Basisübersicht zeigt bei fehlender Kommunikation ausdrücklich veraltete/offline Daten. Die Stromdetailansicht unterscheidet momentane Leistung in kW, Energie über einen bezeichneten Zeitraum in kWh und Batteriespeicher in kWh/Prozent. Reparaturen erfolgen manuell pro beschädigtem Block aus dem getragenen Inventar. Nachfüllen verbrauchter Betriebsstoffe und Schadensreparatur sind getrennte Vorgänge.
 
+### Erste Anfangswerte vom 30. Dezember 2026
+
+**Beschlossen:** Der erste Brennstoff ist **Kohle** aus endlichen Adern im Fels neuer Welten. Die Werte sind der Startpunkt für das Balancing.
+
+| Teil | Anfangswert |
+| --- | --- |
+| Kohle | 4 kWh je Stück |
+| Generator | bis 2 kW, Fach für 40 Kohle |
+| Batterie | 8 kWh, lädt und entlädt mit bis zu 2 kW, ohne Umwandlungsverluste |
+| Schmelzofen | 1 kW, macht mit 2 kWh aus 2 Erz 1 Metall |
+
+- Eine kWh zählt in Spielzeit. Eine Spielstunde hat 1.500 Simulationsschritte oder 25 Sekunden.
+- Ein Generator verbrennt nur, was Verbraucher und Batterien abnehmen. Verbraucher gehen vor.
+- Im Mangel erhalten alle Verbraucher denselben Anteil ihres Bedarfs. Fortschritt und Material bleiben erhalten.
+- Kohle und Metall lassen sich zu 40 stapeln. Ein Stück Kohle wiegt 250 g und belegt 200 ml, ein Stück Metall 500 g und 100 ml.
+
+Die Regeln stehen in `PowerRules`, `PowerGrid` und `PowerOperations`. Bauen, Kabelverlegung, Speichern und Anzeige folgen in eigenen Schritten.
+
 ## 6. Technologische Einordnung
 
 - **WYU** definiert Energiequellen, Rezepte, Verbrauch, Fortschrittsbedingungen und Balancing.
