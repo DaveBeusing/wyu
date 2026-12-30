@@ -6,6 +6,31 @@ Placement recipe 1 keys candidates by seed, signed dominant planet face, half-op
 
 Rocks, scree and trees have a 128 m render cutoff and separate LOD enter and exit distances. Grass uses a 32 m cutoff and lower density in highlands. Placement availability depends on the active terrain window and the 128-cell admission cap. A single cancellable placement job runs independently of movement. New publications supersede pending work and the game stages completed results only for the current publication. Same-revision publications in the same renderer, such as a moved render origin, resample every cell against the new collision geometry. Placed props stay visible from the first frame of the new origin until their cell is replaced, because the ground of a revision does not change, only its detail. After an edit, support outside the edit halo is reused only when the collision window and every brick stride match. A changed window or stride invalidates the old placements.
 
+## Textured rocks and scree
+
+`--volume-aurora --preview-tree-cutouts` and the scene views that use it, such as `detail` and `banner`, draw rocks as the
+textured Boulder 01 and scree as six chipped stones instead of single-colored cones. Both use the Rock 01 maps that this
+world already loads, so the twelve texture targets stay the same. Normals are rounded across edges below about 53 degrees and
+stay hard at sharper ones. Each stone lies on the ground plane under it, slightly sunk in, with a small seeded variation in
+brightness and warmth. Prop IDs, models, positions on the ground, scales, LOD distances and saves do not change.
+
+| Mesh | Triangles near / far | Upload near / far |
+| --- | ---: | ---: |
+| Rock, before | 7 / 4 | 212 / 128 B |
+| Rock, textured | 2,496 / 496 | 419,328 / 83,328 B |
+| Scree, before | 6 / 3 | 184 / 100 B |
+| Scree, textured | 960 / 120 | 161,280 / 20,160 B |
+
+The meshes are uploaded once per renderer. The number of models, and with it the upper bound of prop draws, is unchanged.
+GPU time and native pictures are NOT RUN. The ordinary world without texture maps keeps its cones, and the Orbit Demo keeps
+its scree and its upright boulders. The rounded normals are mapping version 2 and also apply to `WYU_PROP_UV_MATERIALS=1` and
+the tree previews; earlier captures belong to version 1.
+
+`--cooked-static-asset-proof` checks meshes, shading and alignment. `--world-catalogue-proof` checks that the textured world
+places the same props.
+
+## Checks
+
 Run the guarded NVIDIA route after the verified consumer build with `pwsh -File scripts/Test-ReferenceProps.ps1`. The smoke holds placement while 12 movement ticks commit, rejects reuse under shifted coverage or changed LOD, and checks native draws from mixed LODs, cell staging and retirement, and zero payload uploads during the camera sweep. It also validates the NVIDIA adapter, Debug Layer, DRED and native shutdown.
 
 `--world-catalogue-proof` runs in Windows CI without a renderer and covers three placement cases. After the ground under a tree is removed, reused and resampled cells must equal a complete resample. Saving that edit and opening it in a new world must reproduce every prop ID, model, transform and tint. One sampled prop of each model crosses its game LOD distances, including cell replacement and unload. These cases check placement and selection, not native uploads, drawn images or timing.
