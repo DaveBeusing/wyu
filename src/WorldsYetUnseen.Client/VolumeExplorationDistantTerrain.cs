@@ -11,8 +11,9 @@ internal sealed partial class VolumeExploration
     // Flights near the ground see farther. The hills must reach the horizon up to the change to the globe,
     // or the horizon jumps there.
     private const double FlightDistantTerrainRangeMeters = 800;
-    // The eye can stand up to one half window diagonal from the centre of the sheet. The flight window stays after a landing.
-    private const float DistantTerrainFarPlane = (float)FlightDistantTerrainRangeMeters + 120;
+    // The composite shows haze only where a depth lies surely in front of the far plane. With a near plane of 8 cm it is
+    // no longer sure near the far plane: at 920 m, hills beyond 580 m stayed without haze.
+    private const float DistantTerrainFarPlane = 3 * (float)FlightDistantTerrainRangeMeters;
     private PlanetDistantTerrain? _distantTerrain;
 
     private bool DrawsDistantTerrain => volumeAurora?.PreviewDistantTerrain == true && reference is not null;
