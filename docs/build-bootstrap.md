@@ -682,7 +682,9 @@ sensitivity and inversion, volumes, mute, brightness, and sky and hills. **Apply
 them and uses them at once, without leaving the world. Only brightness, sky and hills
 wait until you next open a world. If the window size or the file cannot be
 changed, the previous settings stay in use. Sessions without a settings directory
-apply changes until you leave. The game draws in the full resolution of the display.
+apply changes until you leave. The game draws in physical pixels of the display.
+In windows larger than 1920x1080 pixels, the world is drawn with at most that many
+pixels and enlarged. Texts and menus keep the full resolution.
 Window sizes, texts and mouse movement follow the Windows display scale: 1280x720 is a
 window of 1920x1080 pixels at 150 %. **Controls** lists the keys that work in the current
 session. **Esc** returns from both pages to the pause menu.
