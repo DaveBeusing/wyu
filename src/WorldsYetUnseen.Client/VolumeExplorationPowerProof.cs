@@ -174,6 +174,19 @@ internal sealed partial class VolumeExploration
             await UseAsync(bench, "Took 1 chest.", take: true).ConfigureAwait(false);
             Check(World().Items.Count(InventoryItem.Chest) == chests + 1 && Device(bench).Recipe == WorkbenchRecipe.None, "The finished chest is gone.");
             await UseAsync(bench, null).ConfigureAwait(false);
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "You carry no scanner module." && Menu().Contains("\nScanner reaches 5 m\n", StringComparison.Ordinal),
+                "A missing module is not named.");
+            await GiveAsync(InventoryItem.ScannerModule, 1).ConfigureAwait(false);
+            Check(Menu().Contains("Scanner reaches 5 m · E fit the module", StringComparison.Ordinal), $"A carried module is not offered: {Menu()}");
+            var power = World().Power;
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Scanner module fitted. The scanner reaches 10 m." && World().Items.HasScannerModule &&
+                ScanTerrain(terrain, player).EndsWith("within 10 m", StringComparison.Ordinal), $"A fitted module does not scan 10 m: {ScanTerrain(terrain, player)}");
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Scanner module removed. The scanner reaches 5 m." && !World().Items.HasScannerModule &&
+                World().Items.Count(InventoryItem.ScannerModule) == 1 && ReferenceEquals(power, World().Power) &&
+                ScanTerrain(terrain, player).EndsWith("within 5 m", StringComparison.Ordinal), "A removed module still scans or is gone.");
+            await PressAsync(InputControl.Down).ConfigureAwait(false);
+            Check(Menu().Contains("> Scanner module · 20 s\n    6 metal", StringComparison.Ordinal) &&
+                await PressAsync(InputControl.Enter).ConfigureAwait(false) == "You do not carry enough material.", $"The second recipe cannot be chosen: {Menu()}");
             await PressAsync(InputControl.Escape).ConfigureAwait(false);
             Check(!PanelOpen, "Escape does not close the recipes.");
 

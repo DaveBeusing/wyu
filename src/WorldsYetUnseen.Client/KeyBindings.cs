@@ -10,7 +10,7 @@ internal enum GameKey
     Dig, Fill, FirstMaterial, SecondMaterial, Scan, Inventory, Waypoints, Build, UseDevice, Flight,
     Place, Dismantle, Cable, Turn, Snap, NewGrid, Block1, Block2, Block3, Block4, Block5, Block6, Block7,
     NextContainer, LessAmount, MoreAmount, Transfer, MoveAll, Drop, Equip, PlaceChest, DismantleChest, SetDown,
-    TakePieces, CancelOrder,
+    TakePieces, CancelOrder, FitModule,
     NewWaypoint, RenameWaypoint, DeleteWaypoint, ViewUp, ViewDown,
     CraftUp, CraftDown, YawLeft, YawRight, PitchUp, PitchDown, RollLeft, RollRight, PauseCraft,
     Save, SaveAndLeave, TestActions, Diagnostics, Console,
@@ -213,7 +213,8 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
             (GameKey.Equip, InputControl.E, "Equip, unequip"), (GameKey.PlaceChest, InputControl.B, "Place chest"),
             (GameKey.DismantleChest, InputControl.X, "Dismantle chest"), (GameKey.SetDown, InputControl.R, "Set down everything"));
         Add(Workbench, KeyPlaces.Workbench, (GameKey.TakePieces, InputControl.T, "Take finished pieces"),
-            (GameKey.CancelOrder, InputControl.X, "Cancel the order"));
+            (GameKey.CancelOrder, InputControl.X, "Cancel the order"),
+            (GameKey.FitModule, InputControl.E, "Fit or remove the module"));
         Add(Lists, KeyPlaces.Waypoints, (GameKey.NewWaypoint, InputControl.N, "Set waypoint here"),
             (GameKey.RenameWaypoint, InputControl.R, "Rename waypoint"), (GameKey.DeleteWaypoint, InputControl.X, "Delete waypoint"));
         Add(Lists, KeyPlaces.Spectate, (GameKey.ViewUp, InputControl.E, "Spectator up"), (GameKey.ViewDown, InputControl.Q, "Spectator down"));

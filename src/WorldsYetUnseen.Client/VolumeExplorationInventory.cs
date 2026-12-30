@@ -96,14 +96,15 @@ internal sealed partial class VolumeExploration
         var source = _inventoryPage == 2 ? target?.Id ?? 0 : 0;
         var destination = _inventoryPage == 0 ? target?.Id ?? 0 : 0;
         var canTransfer = target is not null && (_inventoryPage == 2 || _inventoryPage == 0 && target.Kind == InventoryContainerKind.Chest);
-        var canEquip = _inventoryPage == 0 && InventoryItems.TryGet(selected.Item, out var item) && item.EquipmentSlot is not null;
+        var canEquip = _inventoryPage == 0 && InventoryItems.TryGet(selected.Item, out var item) && item is { EquipmentSlot: not null, NeedsWorkbench: false };
+        var needsWorkbench = _inventoryPage < 2 && InventoryItems.TryGet(selected.Item, out var fitted) && fitted.NeedsWorkbench;
         var canPlace = _inventoryPage == 0 && selected.Item == InventoryItem.Chest;
         InventoryAction? action = null;
         if (canTransfer && Pressed(GameKey.MoveAll)) action = InventoryAction.MoveAll;
         else if (canTransfer && quantity > 0 && Pressed(GameKey.Transfer)) action = InventoryAction.Transfer;
         else if (_inventoryPage == 0 && quantity > 0 && Pressed(GameKey.Drop)) action = InventoryAction.Drop;
         else if (canPlace && Pressed(GameKey.PlaceChest)) action = InventoryAction.PlaceChest;
-        else if (quantity > 0 && Pressed(GameKey.Equip) && (canEquip || _inventoryPage == 1))
+        else if (quantity > 0 && Pressed(GameKey.Equip) && (canEquip || _inventoryPage == 1 && !needsWorkbench))
             action = canEquip ? InventoryAction.Equip : InventoryAction.Unequip;
         else if (_inventoryPage == 2 && target?.Kind == InventoryContainerKind.Chest && Pressed(GameKey.DismantleChest)) action = InventoryAction.Dismantle;
         else if (root.Items.Load.MovementHeld && Pressed(GameKey.SetDown)) action = InventoryAction.Relieve;
@@ -138,13 +139,14 @@ internal sealed partial class VolumeExploration
         var panel = _inventoryPage switch { 0 => "Carried", 1 => "Equipped", _ => "Nearby" };
         var nearby = target is null ? "No container or bundle in reach" :
             $"{(target.Kind == InventoryContainerKind.Chest ? "Chest" : "Bundle")} {_inventoryNearby + 1}/{near.Length}";
-        var row = selected.Quantity == 0 ? "Empty" : $"{_inventoryRow + 1}/{stacks.Length}  {selected.Item} ×{selected.Quantity} ({quantity} selected)";
+        var row = selected.Quantity == 0 ? "Empty" : $"{_inventoryRow + 1}/{stacks.Length}  {ItemName(selected.Item)} ×{selected.Quantity} ({quantity} selected)";
         var actions = string.Join(" · ", new[]
         {
             canEquip ? $"{Keys.Name(GameKey.Equip)} equip" : null,
             canPlace ? $"{Keys.Name(GameKey.PlaceChest)} place chest" : null,
             _inventoryPage == 0 && quantity > 0 ? $"{Keys.Name(GameKey.Drop)} drop" : null,
-            _inventoryPage == 1 && quantity > 0 ? $"{Keys.Name(GameKey.Equip)} unequip" : null,
+            needsWorkbench ? "fit and remove at a workbench" : null,
+            _inventoryPage == 1 && quantity > 0 && !needsWorkbench ? $"{Keys.Name(GameKey.Equip)} unequip" : null,
             _inventoryPage == 2 && target?.Kind == InventoryContainerKind.Chest ? $"{Keys.Name(GameKey.DismantleChest)} dismantle chest" : null,
         }.OfType<string>());
         overlay.Menu = $"Inventory · {panel}\n{InventoryLoadText(root.Items.Load)}\n{nearby}\n\n{row}\n\n" +
@@ -298,7 +300,7 @@ internal sealed partial class VolumeExploration
     private static string InventoryResultText(InventoryChange result, InventoryAction action)
     {
         static string Format(ImmutableArray<InventoryAmount> amounts) => amounts.Length == 0 ? "none" :
-            string.Join(", ", amounts.Select(amount => $"{amount.Item} ×{amount.Quantity}"));
+            string.Join(", ", amounts.Select(amount => $"{ItemName(amount.Item)} ×{amount.Quantity}"));
         return result.Status switch
         {
             InventoryChangeStatus.Applied when action is InventoryAction.Transfer or InventoryAction.MoveAll =>

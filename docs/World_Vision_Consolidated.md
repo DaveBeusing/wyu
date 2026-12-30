@@ -101,7 +101,7 @@ Early evidence comprises ambiguous anomalies, abandoned structures, artifacts an
 - Resource deposits are finite; starting areas must contain reachable basic resources.
 - The map is discovered through exploration/scanning, not fully revealed at start. Landmarks are procedurally placed, without guaranteed fixed nearby wrecks.
 - The rescue capsule emits a limited-range home beacon. Players may create local waypoints and optionally transmit them over radio.
-- The starting multitool scanner identifies materials and detects shallow subsurface resources to approximately **5 m**; upgrades extend depth.
+- The starting multitool scanner identifies materials and detects shallow subsurface resources to approximately **5 m**; upgrades extend depth. The first scanner module, made and fitted at a workbench, reaches 10 m.
 
 ## Inventory, storage and manual transfers
 

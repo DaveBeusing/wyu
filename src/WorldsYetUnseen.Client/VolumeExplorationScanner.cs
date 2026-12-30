@@ -28,17 +28,11 @@ internal sealed partial class VolumeExploration
         }
 
         using var lease = terrain.TryRead();
+        var reach = ReadInventory() is { } current ? OreScanner.ReachOf(current.Items) : OreScanner.ReachMeters;
         if (lease is null || lease.Info != _published ||
-            !InventoryOrePreview.TryScan(lease, cave.Field, state.Position, CavePlanet.Ore, out var ore))
+            !InventoryOrePreview.TryScan(lease, cave.Field, state.Position, reach, out var ore, out var coal))
             return ScanHeldNotice;
-        OreScan? coal = null;
-        if (cave.HasCoal)
-        {
-            if (!InventoryOrePreview.TryScan(lease, cave.Field, state.Position, CavePlanet.Coal, out var seam))
-                return ScanHeldNotice;
-            coal = seam;
-        }
-        return DescribeScan(ore, coal, state.Position, () => ReadLookDirection(state));
+        return DescribeScan(reach, ore, cave.HasCoal ? coal : null, state.Position, () => ReadLookDirection(state));
     }
 
     private static string RefusedScanNotice(VolumeQueryStatus status, string scanKey) => status switch
@@ -50,15 +44,15 @@ internal sealed partial class VolumeExploration
     };
 
     /// <param name="coal">The coal in range, or null in a world without coal.</param>
-    private static string DescribeScan(OreScan ore, OreScan? coal, PlanetVector foot, Func<PlanetVector> look)
+    private static string DescribeScan(double reach, OreScan ore, OreScan? coal, PlanetVector foot, Func<PlanetVector> look)
     {
-        var found = string.Join('\n', new[] { DescribeDeposit("Ember ore", "ore", ore, foot, look),
-            DescribeDeposit("Coal", "coal", coal ?? default, foot, look) }.OfType<string>());
+        var found = string.Join('\n', new[] { DescribeDeposit(reach, "Ember ore", "ore", ore, foot, look),
+            DescribeDeposit(reach, "Coal", "coal", coal ?? default, foot, look) }.OfType<string>());
         return found.Length > 0 ? $"Scanner: {found}" : FormattableString.Invariant(
-            $"Scanner: no ore{(coal is null ? "" : " or coal")} within {OreScanner.ReachMeters:0} m");
+            $"Scanner: no ore{(coal is null ? "" : " or coal")} within {reach:0} m");
     }
 
-    private static string? DescribeDeposit(string name, string cells, OreScan scan, PlanetVector foot, Func<PlanetVector> look)
+    private static string? DescribeDeposit(double reach, string name, string cells, OreScan scan, PlanetVector foot, Func<PlanetVector> look)
     {
         if (scan.Nearest is not { } nearest || PlanetBearing.Measure(foot, nearest, look) is not { } bearing)
             return null;
@@ -68,6 +62,6 @@ internal sealed partial class VolumeExploration
             direction += Math.Abs(bearing.Altitude) < .5 ? " · level with you" : FormattableString.Invariant(
                 $" · {Math.Abs(bearing.Altitude):0.0} m {(bearing.Altitude > 0 ? "above" : "below")}");
         return FormattableString.Invariant(
-            $"{name} {bearing.Distance:0.0} m\n{direction}\n{scan.Cells} {cells} {(scan.Cells == 1 ? "cell" : "cells")} within {OreScanner.ReachMeters:0} m");
+            $"{name} {bearing.Distance:0.0} m\n{direction}\n{scan.Cells} {cells} {(scan.Cells == 1 ? "cell" : "cells")} within {reach:0} m");
     }
 }

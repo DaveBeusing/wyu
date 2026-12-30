@@ -143,11 +143,11 @@ public static class InventoryOperations
         return Commit(state, state with { Carried = carried.ToImmutable() }, [new(item, quantity)], []);
     }
 
-    public static InventoryChange Equip(InventoryState state, ushort slot)
+    public static InventoryChange Equip(InventoryState state, ushort slot, bool atWorkbench = false)
     {
         var stack = Find(state.Carried, slot);
         if (!CanEdit(state) || stack.Quantity != 1 || !InventoryItems.TryGet(stack.Item, out var item) ||
-            item.EquipmentSlot is not { } equipmentSlot)
+            item.EquipmentSlot is not { } equipmentSlot || item.NeedsWorkbench && !atWorkbench)
             return Reject(state, InventoryChangeStatus.Invalid);
         if (Find(state.Equipped, equipmentSlot).Quantity != 0)
             return Reject(state, InventoryChangeStatus.CapacityExceeded);
@@ -157,10 +157,10 @@ public static class InventoryOperations
         return Commit(state, state with { Carried = [.. carried], Equipped = equipped }, [new(stack.Item, 1)], []);
     }
 
-    public static InventoryChange Unequip(InventoryState state, ushort slot)
+    public static InventoryChange Unequip(InventoryState state, ushort slot, bool atWorkbench = false)
     {
         var stack = Find(state.Equipped, slot);
-        if (!CanEdit(state) || stack.Quantity != 1)
+        if (!CanEdit(state) || stack.Quantity != 1 || InventoryItems.Get(stack.Item).NeedsWorkbench && !atWorkbench)
             return Reject(state, InventoryChangeStatus.Invalid);
         var carried = state.Carried.ToList();
         // Worn items remain owned even when removing a backpack shrinks the usable slots.

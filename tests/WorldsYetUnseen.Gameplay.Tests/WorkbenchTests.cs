@@ -29,6 +29,25 @@ internal static class WorkbenchTests
             "An empty bench is free for another recipe.");
     }
 
+    internal static void AModuleTakesItsTimeAndMaterial()
+    {
+        Require(WorkbenchRecipes.TryGet(WorkbenchRecipe.ScannerModule, out var module) && module.Product == InventoryItem.ScannerModule &&
+                module.Cost.SequenceEqual([new(InventoryItem.Metal, 6), new(InventoryItem.Coal, 4)]), "A module costs 6 metal and 4 coal.");
+        var stock = InventoryOperations.Acquire(Stock(10, 5), [new(InventoryItem.Coal, 4)]).State;
+        var ordered = Applied(WorkbenchOperations.Order(Supply(coal: 1), stock, Bench, WorkbenchRecipe.ScannerModule, 1));
+        Require(ordered.Inventory.Count(InventoryItem.Metal) == 4 && ordered.Inventory.Count(InventoryItem.Coal) == 0, "The order takes another material.");
+        Require(WorkbenchOperations.Order(ordered.Power, ordered.Inventory, Bench, WorkbenchRecipe.Chest, 1).Status == PowerChangeStatus.OtherRecipe,
+            "A bench mixes two recipes.");
+        Require(Device(PowerGrid.Advance(ordered.Power, 1_199)).Output == 0, "A module takes 20 seconds at 1 kW.");
+        var done = PowerGrid.Advance(ordered.Power, 1_200);
+        Require(PowerOperations.Take(done, ordered.Inventory, Bench, InventoryItem.Chest, 1).Status == PowerChangeStatus.Invalid, "The bench gives another item.");
+        var taken = Applied(PowerOperations.Take(done, ordered.Inventory, Bench, InventoryItem.ScannerModule, 1));
+        Require(taken.Inventory.Count(InventoryItem.ScannerModule) == 1, "The module is gone.");
+        Applied(WorkbenchOperations.Order(taken.Power, taken.Inventory, Bench, WorkbenchRecipe.Chest, 1));
+        var canceled = Applied(WorkbenchOperations.Cancel(PowerGrid.Advance(ordered.Power, 700), ordered.Inventory, Bench));
+        Require(canceled.Inventory.Count(InventoryItem.Metal) == 10 && canceled.Inventory.Count(InventoryItem.Coal) == 4, "A canceled module lost material.");
+    }
+
     internal static void AShortageSlowsAndKeepsTheWork()
     {
         // Four benches share 2 kW, so each gets half and needs twice the time.

@@ -6,7 +6,8 @@ namespace WorldsYetUnseen.Gameplay;
 public enum WorkbenchRecipe : byte
 {
     None = 0,
-    Chest = 1
+    Chest = 1,
+    ScannerModule = 2
 }
 
 /// <param name="Energy">Work for one piece in the unit of <see cref="PowerRules"/>.</param>
@@ -18,14 +19,17 @@ public static class WorkbenchRecipes
 {
     private static readonly WorkbenchRecipeDefinition Chest = new(InventoryItem.Chest, 2 * PowerRules.KilowattHour / 5,
         [new(InventoryItem.Metal, 4), new(InventoryItem.Stone, 5)]);
+    private static readonly WorkbenchRecipeDefinition ScannerModule = new(InventoryItem.ScannerModule, 4 * PowerRules.KilowattHour / 5,
+        [new(InventoryItem.Metal, 6), new(InventoryItem.Coal, 4)]);
 
-    public static ImmutableArray<WorkbenchRecipe> All { get; } = [WorkbenchRecipe.Chest];
+    public static ImmutableArray<WorkbenchRecipe> All { get; } = [WorkbenchRecipe.Chest, WorkbenchRecipe.ScannerModule];
 
     public static bool TryGet(WorkbenchRecipe recipe, out WorkbenchRecipeDefinition definition)
     {
         definition = recipe switch
         {
             WorkbenchRecipe.Chest => Chest,
+            WorkbenchRecipe.ScannerModule => ScannerModule,
             _ => default
         };
         return definition.Energy != 0;
