@@ -780,6 +780,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             : pressure.RunProtectedAsync(work, timing!, terrain, selection, revision, token, earlyPrebuild, independentCopy));
         if (edit is not null)
             _editStageForProof?.Invoke(TerrainEditStage.Generating);
+        var holdsOrbitalImage = false;
         if (rendererReady is not null)
         {
             try
@@ -789,8 +790,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 BiomeMeasurements.Write("near-startup-wait", startupStarted);
                 if (timing is not null && handoffStarted != 0)
                     timing.RecoveryMask = (mask, Stopwatch.GetTimestamp());
-                SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
-                RequireFrame(renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky));
+                // The globe stays in the window until the ground replaces it. The timed R09 routes measure the mask.
+                holdsOrbitalImage = timing is null && renderer.TryHoldOrbitalImage(view, mask);
+                if (!holdsOrbitalImage)
+                {
+                    SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
+                    RequireFrame(renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky));
+                }
             }
             catch
             {
@@ -805,9 +811,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.WorkRejected;
             throw new InvalidOperationException("Terrain generation did not complete.");
         }
-        await WaitForPresentationAsync(renderer, mask,
-            pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
-                new(timing.Path, "mask", terrain, view, work.Generation, mask), token: token).ConfigureAwait(false);
+        if (!holdsOrbitalImage)
+            await WaitForPresentationAsync(renderer, mask,
+                pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
+                    new(timing.Path, "mask", terrain, view, work.Generation, mask), token: token).ConfigureAwait(false);
         if (independentCopy is not null)
             await independentCopy.ObserveRetirementAsync(timing!.Path, mask, token).ConfigureAwait(false);
         if (timing is null)
