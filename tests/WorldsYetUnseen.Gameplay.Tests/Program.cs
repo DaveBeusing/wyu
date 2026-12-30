@@ -37,6 +37,7 @@ internal static class Program
             (nameof(SurvivalTests.FallsCostTheDocumentedHealth), SurvivalTests.FallsCostTheDocumentedHealth),
             (nameof(SurvivalTests.HealthRecoversAfterRest), SurvivalTests.HealthRecoversAfterRest),
             (nameof(SurvivalTests.ColdAndHeatFollowTheDocumentedTimes), SurvivalTests.ColdAndHeatFollowTheDocumentedTimes),
+            (nameof(SurvivalTests.NoTemperatureHoldsThePlayerExhausted), SurvivalTests.NoTemperatureHoldsThePlayerExhausted),
             (nameof(SurvivalTests.ADayInEachRegionIsAsDangerousAsPlanned), SurvivalTests.ADayInEachRegionIsAsDangerousAsPlanned),
             (nameof(SurvivalTests.CallLengthDoesNotChangeTheResult), SurvivalTests.CallLengthDoesNotChangeTheResult),
             (nameof(SurvivalTests.TemperatureFollowsPlaceAndTime), SurvivalTests.TemperatureFollowsPlaceAndTime),

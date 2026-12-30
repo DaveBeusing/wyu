@@ -73,6 +73,18 @@ internal static class SurvivalTests
             SurvivalOperations.AfterSecond(SurvivalState.Healthy, 26, true).Warmth > 0, "The coat does not count as ten degrees.");
     }
 
+    internal static void NoTemperatureHoldsThePlayerExhausted()
+    {
+        for (var tenths = -100; tenths <= 500; tenths++)
+            foreach (var limit in new short[] { -SurvivalState.WarmthLimit, SurvivalState.WarmthLimit })
+            {
+                var temperature = tenths / 10d;
+                var next = SurvivalOperations.AfterSecond(SurvivalState.Healthy with { Warmth = limit }, temperature, false);
+                var worse = SurvivalOperations.AfterSecond(SurvivalState.Healthy, temperature, false).Warmth * Math.Sign(limit) > 0;
+                Check(next.IsExhausted == worse, $"{temperature} °C holds a player at {limit / 100} without cooling or heating.");
+            }
+    }
+
     // One dry day from noon at 14 m, as in the approved design.
     internal static void ADayInEachRegionIsAsDangerousAsPlanned()
     {
@@ -81,7 +93,8 @@ internal static class SurvivalTests
         Check(Live(Steppe, 14, true) is { LowestHealth: SurvivalState.FullHealth, Warned: true }, "A coat has no price at noon in the steppe.");
         Check(Live(Highland, 14, true) is { LowestHealth: SurvivalState.FullHealth, Warned: false }, "The coat does not protect in the highland.");
         var night = Live(Highland, 14, false);
-        Check(night.Last is { IsDead: false } && night.LowestHealth < 6_000, $"A highland night leaves {night.LowestHealth / 100d} health.");
+        Check(night.Last.Health is > 5_300 and < 5_450 && night.LowestHealth is > 3_000 and < 3_300, $"A highland night leaves {night.LowestHealth / 100d} health.");
+        Check(!Live(Highland, 26, false).Last.IsDead, "A highland night is deadly below 28 m.");
         Check(Live(Highland, 30, false).Last.IsDead, "A night on high ground is survived without a coat.");
 
         static (SurvivalState Last, int LowestHealth, bool Warned) Live(ReferenceBiomeBlend biome, double altitude, bool coat)

@@ -96,10 +96,12 @@ public static class SurvivalOperations
     private static int NextWarmth(int warmth, double felt)
     {
         var beyond = felt < ColdLimit ? felt - ColdLimit : felt > HeatLimit ? felt - HeatLimit : 0;
-        if (beyond == 0)
-            return warmth > 0 ? Math.Max(0, warmth - ReturnPerSecond) : Math.Min(0, warmth + ReturnPerSecond);
         // The square keeps a little cold harmless for long and makes hard frost dangerous quickly.
         var change = (int)Math.Min(MaximumWarmthPerSecond, Math.Round(beyond * beyond * 100 / 75));
+        // Up to 0.6 °C beyond a limit changes nothing that can be counted. That is still comfortable, or an exhausted
+        // player would stay exhausted there until death.
+        if (change == 0)
+            return warmth > 0 ? Math.Max(0, warmth - ReturnPerSecond) : Math.Min(0, warmth + ReturnPerSecond);
         return Math.Clamp(warmth + Math.Sign(beyond) * change, -SurvivalState.WarmthLimit, SurvivalState.WarmthLimit);
     }
 
