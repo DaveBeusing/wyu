@@ -266,7 +266,8 @@ internal static partial class GameHost
                 if (alphaFlight)
                     flight!.EnterAlpha(alphaDiagnostics);
                 (success, launchFlight) = await DriveAsync(mode, context, runtime, world, input, renderer, terrain, walkable, save,
-                    prototypeSave, smokeClock, flight, settings, overlay, performance, hostCancellation).ConfigureAwait(false);
+                    prototypeSave, smokeClock, flight, settings,
+                    settingsDirectory is null ? null : new AlphaSettingsStore(settingsDirectory), overlay, performance, hostCancellation).ConfigureAwait(false);
             }
             stopReason = mode == HostMode.FaultSmoke ? HostStopReason.RuntimeFault : HostStopReason.ExternalCancellation;
         }
@@ -345,19 +346,24 @@ internal static partial class GameHost
     private static async Task<(string? Success, bool LaunchFlight)> DriveAsync(HostMode mode, EngineModuleContext context, RuntimeSafetyAuthority runtime,
         EcsWorld world, IInputSource input, D3D12Renderer? renderer, TerrainScene? terrain,
         WalkableScene? walkable, WorldSave? save, PrototypeSave? prototypeSave, SmokeClock? smokeClock,
-        FlightMission? flight, AlphaSettings settings, AlphaOverlay? overlay, AlphaPerformance? performance,
+        FlightMission? flight, AlphaSettings settings, AlphaSettingsStore? settingsStore, AlphaOverlay? overlay, AlphaPerformance? performance,
         CancellationToken cancellationToken)
     {
         var injectedFault = mode == HostMode.FaultSmoke ? new InvalidOperationException("Controlled tick failure.") : null;
         var route = mode == HostMode.WalkableSmoke ? new WalkableRouteSmoke() : null;
         var prototype = mode is HostMode.Prototype or HostMode.PrototypeSmoke
             ? new PrototypeSession(walkable!, prototypeSave?.Checkpoint?.Progress ?? default) : null;
-        var menu = prototypeSave is null ? null : new PrototypeMenu(prototypeSave);
         var prototypeRoute = mode == HostMode.PrototypeSmoke ? new PrototypeRouteSmoke() : null;
         var planet = mode is HostMode.Planet or HostMode.PlanetSmoke ? new PlanetRoute(mode == HostMode.PlanetSmoke) : null;
         var caption = mode == HostMode.Prototype ? new PrototypeCaption() : null;
         using var mouseLook = mode == HostMode.Prototype && input is IHostWindowStateSource windowState
             ? new PrototypeMouseLook(windowState, settings) : null;
+        var menu = prototypeSave is null ? null : new PrototypeMenu(prototypeSave, new SettingsTarget(() => settings, applied =>
+        {
+            settings = applied;
+            if (mouseLook is not null)
+                mouseLook.Settings = applied;
+        }, settingsStore is null ? null : settingsStore.Publish));
         var yaw = 0f;
         var pitch = -0.20f;
         var launchPending = false;

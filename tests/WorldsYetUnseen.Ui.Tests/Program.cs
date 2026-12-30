@@ -31,12 +31,16 @@ var catalogue = "WYU · Free Test World\n> Continue world (1/1 on this page)\n01
     "This world has damaged checkpoint data. Its files were kept.\nStatus is from the last check; F5 checks again.\n\n" +
     "This world could not be opened while busy or recovering. Try again.\nChoose a new world for a separate slot.\n\n" +
     "Up / Down to choose · Enter to open\nF5 refreshes this list · Esc exits";
-var terminal = "WYU paused\n> Resume\nSave\nLeave\nSave and Leave\n" +
+var terminal = "WYU paused\n> Resume\nSave\nSettings\nControls\nLeave\nSave and Leave\n" +
     "The terrain session is closed. Return to the menu and reopen this world. " +
     "Saving is unavailable. You can leave without saving.";
 var longReason = "Save failed. The checkpoint could not be confirmed at " + new string('W', 160) +
     ". The previous checkpoint was kept. Return to the menu and check storage access.\nEsc returns to the menu.";
-var samples = new[] { catalogue, terminal, longReason, "Terrain edit held. Wait for coverage, then try again." };
+var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\n" +
+    "Apply\nCancel\nReset\nSave failed; previous window size could not be restored";
+var controls = "Controls\nWASD move · Mouse look\nE remove terrain · Q add terrain\n1/2 fill material\nI inventory · B build\n" +
+    "F6 flight\nF5 save · F10 save and leave\nF2 test actions · F1 diagnostics · F3 console\nEsc back";
+var samples = new[] { catalogue, terminal, settings, controls, longReason, "Terrain edit held. Wait for coverage, then try again." };
 var cases = 0;
 var oldOverflow = 0;
 foreach (var scale in new[] { 100, 125, 150, 200 })

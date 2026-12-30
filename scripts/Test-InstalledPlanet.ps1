@@ -294,6 +294,8 @@ try {
     Wait-Panel '*WYU paused*'
     Press 40
     Press 40
+    Press 40
+    Press 40
     Press 13
     Wait-Panel '*Leave without saving?*'
     Press 27

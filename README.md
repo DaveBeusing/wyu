@@ -135,7 +135,7 @@ Actual listening, gameplay and installed qualification remain open. Pause/hold c
 | --- | --- |
 | W / A / S / D, mouse | Move and look |
 | E | Interact |
-| Esc | Session-specific menu or exit |
+| Esc | Pause menu with save, settings and controls; flight has its own menu or exit |
 | Arrow keys / Enter | Navigate the rescue mission sidebar |
 | F1 | Toggle diagnostics |
 | F2 | Setup actions in Free Test World |

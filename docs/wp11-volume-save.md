@@ -40,7 +40,8 @@ shows it for each rescue mission.
 - Aim at terrain 3.5–10 m away. Press **E** to remove or **Q** to add a small
   3D brush. Press **1** for basalt or **2** for ochre stone.
 - **F5** saves. **F10** saves and leaves only after confirming the current save.
-  **Esc** opens the session menu: Resume, Save, Save and Leave, or Leave.
+  **Esc** opens the session menu: Resume, Save, Settings, Controls, Leave,
+  or Save and Leave.
   Cancel a pending leave with Esc; an uncertain save keeps the session open.
 - An incompatible slot stays protected. **New World** allocates a distinct
   slot. A recovered checkpoint can be explored read-only. The alpha mission

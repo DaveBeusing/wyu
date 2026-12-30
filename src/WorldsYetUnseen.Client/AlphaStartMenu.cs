@@ -163,89 +163,15 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
 
     private async Task EditSettingsAsync(CancellationToken cancellationToken)
     {
-        var draft = Settings;
-        var row = 0;
-        string? error = null;
-        while (IsOpen)
+        var target = new SettingsTarget(() => Settings, applied => Settings = applied, store.Publish);
+        var editor = new SettingsEditor(target);
+        do
         {
-            var (width, height) = draft.Size;
-            string[] labels =
-            [
-                $"Window {width}x{height}", $"Mouse {draft.Sensitivity}%", $"Invert {(draft.InvertVertical ? "On" : "Off")}",
-                $"Master {draft.MasterVolume:P0}", $"Effects {draft.EffectsVolume:P0}",
-                $"Environment {draft.EnvironmentVolume:P0}", $"Mute {(draft.Muted ? "On" : "Off")}",
-                "Apply", "Cancel", "Reset"
-            ];
-            labels[row] = "> " + labels[row];
-            // Keep the focused value readable at the smallest supported window.
-            overlay.Menu = $"Settings {row + 1}/{labels.Length} | {labels[row]} | {error ?? "Up/Down select; Left/Right edit; Enter; Esc cancel"}";
-            var input = await ReadAsync(cancellationToken).ConfigureAwait(false);
-            if (Pressed(input, InputControl.Escape))
+            if (!IsOpen)
                 return;
-            if (TryNavigate(input, ref row, labels.Length))
-                continue;
-            var direction = Pressed(input, InputControl.Left) ? -1 : Pressed(input, InputControl.Right) ? 1 : 0;
-            if (direction != 0)
-            {
-                draft = row switch
-                {
-                    0 => SelectSize(draft, direction),
-                    1 => draft with { Sensitivity = Math.Clamp(draft.Sensitivity + 25 * direction, 25, 300) },
-                    2 => draft with { InvertVertical = !draft.InvertVertical },
-                    3 => draft with { MasterVolume = Math.Clamp(draft.MasterVolume + direction * 0.1f, 0, 1) },
-                    4 => draft with { EffectsVolume = Math.Clamp(draft.EffectsVolume + direction * 0.1f, 0, 1) },
-                    5 => draft with { EnvironmentVolume = Math.Clamp(draft.EnvironmentVolume + direction * 0.1f, 0, 1) },
-                    6 => draft with { Muted = !draft.Muted },
-                    _ => draft
-                };
-                continue;
-            }
-            if (!ConfirmPressed(input))
-                continue;
-            if (row == 8)
-                return;
-            if (row == 9)
-            {
-                draft = AlphaSettings.Defaults;
-                error = null;
-            }
-            if (row == 7 && TryApply(draft, out error))
-                return;
-        }
-    }
-
-    private bool TryApply(AlphaSettings draft, out string? error)
-    {
-        var resize = draft.SizeIndex != Settings.SizeIndex;
-        if (resize && !AlphaWindowSize.TryApply(draft.Size))
-        {
-            error = "Resize rejected; previous settings kept";
-            return false;
-        }
-        try
-        {
-            store.Publish(draft);
-        }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
-        {
-            error = resize && !AlphaWindowSize.TryApply(Settings.Size)
-                ? "Save failed; previous window size could not be restored" : "Settings could not be saved";
-            return false;
-        }
-        Settings = draft;
-        _notice = "Settings saved";
-        error = null;
-        return true;
-    }
-
-    private static AlphaSettings SelectSize(AlphaSettings settings, int direction)
-    {
-        for (var index = settings.SizeIndex + direction; index >= 0 && index < AlphaSettings.SizeCount; index += direction)
-        {
-            var candidate = settings with { SizeIndex = index };
-            if (AlphaWindowSize.Fits(candidate.Size))
-                return candidate;
-        }
-        return settings;
+            overlay.Menu = editor.Caption;
+        } while (editor.Handle(await ReadAsync(cancellationToken).ConfigureAwait(false)));
+        if (editor.Applied)
+            _notice = target.AppliedNotice;
     }
 }

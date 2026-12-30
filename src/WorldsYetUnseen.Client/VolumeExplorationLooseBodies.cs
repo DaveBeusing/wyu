@@ -10,6 +10,9 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
+    private const string LooseRockControls = "Mouse look · Space drop · R reset · E remove first rock support\n" +
+        "P pause · B rebase · F5 save · F10 save and leave";
+
     internal LooseBodyFleetOwner? LooseBodiesOwner { get; set; }
     /// <summary>Fixes the terrain's level-of-detail map for the WP18 reference mesh. Set before the first terrain is created.</summary>
     internal bool LooseBodyReferenceTerrain { get; init; }
@@ -60,7 +63,7 @@ internal sealed partial class VolumeExploration
         }
         bool paused = false; int attempts = 0, accepted = 0; string status = "Preparing";
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
-        await using var session = new ExplorationSessionMenu(token);
+        await using var session = OpenSessionMenu(LooseRockControls, token);
         try
         {
             if (slot is not null) slot.CaptureLooseBodies = demo.CaptureCommitted;
@@ -127,7 +130,7 @@ internal sealed partial class VolumeExploration
                 if (overlay is not null)
                 {
                     var stats = fleet.Statistics;
-                    overlay.Menu = $"Loose rocks · {status}\n{demo.CommittedCount}/{LooseBodyCheckpoint.MaximumBodies} rocks · active {stats.Active} · resting {stats.Sleeping} · support checks pending {stats.WakeDebt}\nMouse look · Space drop · R reset · E remove first rock support\nP pause · B rebase · F5 save · F10 save and leave · Esc menu\nRocks use terrain collision; rock–rock collision is not simulated.";
+                    overlay.Menu = $"Loose rocks · {status}\n{demo.CommittedCount}/{LooseBodyCheckpoint.MaximumBodies} rocks · active {stats.Active} · resting {stats.Sleeping} · support checks pending {stats.WakeDebt}\n{LooseRockControls} · Esc menu\nRocks use terrain collision; rock–rock collision is not simulated.";
                 }
                 attempts++;
                 if (measurement is not null)

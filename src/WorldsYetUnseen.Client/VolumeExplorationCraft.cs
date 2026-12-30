@@ -12,6 +12,9 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
+    private const string CraftControls = "W/S forward/back · A/D strafe · Space/Ctrl up/down\n" +
+        "Q/E yaw · arrows pitch/roll · P pause · F5 save · F10 save and leave";
+
     private async Task RunCraftAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         PlanetWalkState player, bool scripted, CancellationToken token)
     {
@@ -52,7 +55,7 @@ internal sealed partial class VolumeExploration
         CraftSolverStep lastStep = default;
         bool heldReported = false;
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
-        await using var session = new ExplorationSessionMenu(token);
+        await using var session = OpenSessionMenu(CraftControls, token);
         while (await cadence.WaitForNextTickAsync(token).ConfigureAwait(false))
         {
             using var audioIteration = _audioEvidence?.MeasureIteration();
@@ -128,7 +131,7 @@ internal sealed partial class VolumeExploration
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                 SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
             if (overlay is not null)
-                overlay.Menu = $"Modular craft pilot · manual · {status}\nCharge: {current.EnergyMilliJoules} mJ | accepted step {current.Body.Tick}\nW/S forward/back · A/D strafe · Space/Ctrl up/down\nQ/E yaw · arrows pitch/roll · P pause · F5 save · F10 save and leave\nNo stabilization or Flight Computer. Releasing thrust coasts.";
+                overlay.Menu = $"Modular craft pilot · manual · {status}\nCharge: {current.EnergyMilliJoules} mJ | accepted step {current.Body.Tick}\n{CraftControls}\nNo stabilization or Flight Computer. Releasing thrust coasts.";
             attempts++;
             if (scripted && attempts >= 240)
             {

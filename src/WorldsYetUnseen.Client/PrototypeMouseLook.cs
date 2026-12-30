@@ -16,6 +16,7 @@ internal sealed partial class PrototypeMouseLook(IHostWindowStateSource windowSt
     private const uint ClientHit = 1;
     private const uint AbortIfHung = 0x0002;
     private const uint NativeMoveOrMenu = 0x0002 | 0x0004 | 0x0008 | 0x0010;
+    internal AlphaSettings Settings { get; set; } = settings;
     private nint _window;
     private nint _originalCursor;
     private nint _activeWindow;
@@ -65,10 +66,10 @@ internal sealed partial class PrototypeMouseLook(IHostWindowStateSource windowSt
             return;
         }
 
-        var scale = RadiansPerPixel * (settings.Sensitivity / 100f);
+        var scale = RadiansPerPixel * (Settings.Sensitivity / 100f);
         yaw = MathF.IEEERemainder(yaw + (pointer.X - center.X) * scale, MathF.Tau);
         var vertical = (pointer.Y - center.Y) * scale;
-        pitch = Math.Clamp(pitch + (settings.InvertVertical ? vertical : -vertical), -MaximumPitch, MaximumPitch);
+        pitch = Math.Clamp(pitch + (Settings.InvertVertical ? vertical : -vertical), -MaximumPitch, MaximumPitch);
     }
 
     public void Dispose() => Release();

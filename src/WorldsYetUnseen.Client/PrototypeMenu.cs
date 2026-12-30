@@ -3,9 +3,11 @@ using Groundwork.Persistence;
 
 namespace WorldsYetUnseen.Client;
 
-internal sealed class PrototypeMenu(PrototypeSave save)
+internal sealed class PrototypeMenu(PrototypeSave save, SettingsTarget settings)
 {
-    private readonly SessionMenu _menu = new();
+    private const string Controls = "WASD move · Mouse look | E mine, build or activate | Enter guided flight, once the beacon is online | " +
+        "Esc pause · F1 diagnostics";
+    private readonly SessionMenu _menu = new(settings, Controls);
     private PendingLeave? _pendingLeave;
     private string? _notice;
 
