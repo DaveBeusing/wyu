@@ -166,6 +166,7 @@ internal sealed partial class VolumeExploration
         OrePreview? approval, CancellationToken token)
     {
         var beforeOre = CaveOre;
+        var beforeRevision = ReadInventory()?.Items.Revision ?? 0;
         var result = await EditAsync(terrain, renderer, state, target.Center, operation,
             cave is null ? (ushort)_material : CavePlanet.ShallowRock, token, approvedOre: approval,
             expectedRevision: target.Revision).ConfigureAwait(false);
@@ -175,7 +176,7 @@ internal sealed partial class VolumeExploration
         var acquired = CaveOre - beforeOre;
         Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre) +
             (result == TerrainPublicationOutcome.Presented && ReadInventory() is { FreeGround: false } moved
-                ? GroundNotice(moved.LastGround, moved.Items.Count(InventoryItem.Stone)) : ""));
+                ? GroundNotice(moved.GroundSince(beforeRevision), moved.Items.Count(InventoryItem.Stone)) : ""));
         return result;
     }
 

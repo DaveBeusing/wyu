@@ -36,6 +36,7 @@ internal sealed partial class VolumeExploration
         // The carried stone always equals the ground taken out of the world, also after repeated and overlapping edits.
         var taken = 0;
         var most = 0;
+        var unchanged = false;
         foreach (var (center, operation) in new[]
         {
             (ground, VolumeBrushOperation.Remove), (ground, VolumeBrushOperation.Remove),
@@ -47,12 +48,15 @@ internal sealed partial class VolumeExploration
             var open = OpenPoints(center);
             var points = operation == VolumeBrushOperation.Add ? open : open - 27;
             Check(operation != VolumeBrushOperation.Add || exploration.FillHold(terrain, center) is null, "A fill was held although there is enough stone.");
+            var revision = exploration.ReadInventory()!.Items.Revision;
             Check(await EditAsync(center, operation).ConfigureAwait(false), $"A paid edit was refused ({operation} at {center}, {points} points, {Stone()} stone).");
             taken -= points;
             most = Math.Max(most, taken);
-            Check(Stone() == taken && (points == 0 || exploration.ReadInventory()!.LastGround == new GroundMove(points, -points)),
+            unchanged |= points == 0;
+            Check(Stone() == taken && exploration.ReadInventory()!.GroundSince(revision) == new GroundMove(points, -points),
                 $"The world lost {taken} points of ground, but the player carries {Stone()} stone.");
         }
+        Check(unchanged, "No edit left the ground as it was.");
         Check(most > 27 && taken == most, "Filling and digging the same place changed the stone.");
 
         // A full bag loses stone but never stops the shovel.

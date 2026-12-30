@@ -33,6 +33,12 @@ internal sealed record CaveInventory(WorldId World, InventoryState Items, Proced
     /// <summary>The ground that the last terrain edit moved. It is feedback for the player and is not saved.</summary>
     internal GroundMove LastGround { get; init; }
 
+    // An edit that changes no terrain point does not reach the inventory, so an older move can still be here.
+    private ulong LastGroundRevision { get; init; }
+
+    /// <summary>The ground that was moved after an inventory revision, or nothing.</summary>
+    internal GroundMove GroundSince(ulong revision) => LastGroundRevision > revision ? LastGround : default;
+
     public IWorldStateRoot? StageOreDepletion(in VolumeOreDepletion depletion)
     {
         // Seams of generator V4 have no item here yet.
@@ -52,7 +58,8 @@ internal sealed record CaveInventory(WorldId World, InventoryState Items, Proced
             return depletion.Deposits > 0 ? this with { Items = items, OreApproval = null } : null;
         var ground = InventoryOperations.ApplyGround(items, depletion.SolidPointChange, out var stone);
         return ground.Status == InventoryChangeStatus.Applied
-            ? this with { Items = ground.State with { Revision = Items.Revision + 1 }, OreApproval = null, LastGround = new(depletion.SolidPointChange, stone) } : null;
+            ? this with { Items = ground.State with { Revision = Items.Revision + 1 }, OreApproval = null,
+                LastGround = new(depletion.SolidPointChange, stone), LastGroundRevision = Items.Revision + 1 } : null;
     }
 
     internal static SaveGameValidation Read(VolumeCheckpoint checkpoint, out int ore, out ulong revision)
