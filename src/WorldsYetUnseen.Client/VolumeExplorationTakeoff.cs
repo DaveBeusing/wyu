@@ -19,7 +19,7 @@ internal sealed partial class VolumeExploration
         if (work is null)
             return null;
         var build = ExecuteTerrainAsync(work, token, "takeoff-prebuild");
-        var distantTerrain = PrepareDistantTerrain(selection, token);
+        var distantTerrain = PrepareDistantTerrain(selection, LandingFootprint.SupportCells, token);
         Task ready = distantTerrain is null ? build : Task.WhenAll(build, distantTerrain);
         try
         {
