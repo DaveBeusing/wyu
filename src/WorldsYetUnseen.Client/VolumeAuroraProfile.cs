@@ -146,7 +146,9 @@ internal static partial class VolumeAuroraProfile
             Aurora = new(MagneticToPlanet, visual.SimulationTimeSeconds, visual.Seed, visual.Activity,
                 BaseAltitudeMeters, ThicknessMeters, 4),
             // Only cloud layers have a level that spreads their march over four frames.
-            Optical = new(1, options.PreviewCloudLayers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.FullResolution128) { VolumeSky = true, VolumeForeground = options.RequiresForegroundOptics },
+            Optical = new(1, options.PreviewCloudLayers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.FullResolution128) { VolumeSky = true, VolumeForeground = options.RequiresForegroundOptics,
+                // A raised eye sees over the installed terrain. Pixels without terrain show the sky there.
+                ClearDepthIsSky = options.PreviewCloudLayers },
         };
     }
 
