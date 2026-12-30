@@ -13,28 +13,66 @@ internal sealed partial class VolumeExploration
     private const double WalkPredictionToleranceMeters = 4;
     private static readonly bool WalkPrebuild = Environment.GetEnvironmentVariable("WYU_WALK_PREBUILD") != "off";
 
+    // A player who turns around needs another window. The limit bounds the background work of a restless player.
+    private const int WalkPredictionsPerOrigin = 3;
+    private const int WalkPredictionMissSteps = 10;
     private WalkAheadTerrain? _walkAhead;
     private ulong _walkAheadOrigin;
+    private int _walkPredictions, _walkMisses;
+    private bool _walkStagePending;
     private (PlanetVector Target, VolumeStreamingSelection Selection)? _walkPrediction;
 
     private sealed record WalkAheadTerrain(VolumeStreamingWork Work, Task<bool> Build);
 
     /// <summary>Builds the terrain of the next render origin while the player keeps walking.</summary>
-    /// <remarks>The result is only a donor, at most one per origin. The load at the new origin selects, admits and
+    /// <remarks>The result is only a donor, at most one at a time. The load at the new origin selects, admits and
     /// publishes its own terrain, and builds whatever the donor does not match.</remarks>
     private void PrepareWalkTerrain(VolumeStreamingCoordinator terrain, PlanetVector previous, PlanetWalkState state,
         CancellationToken token)
     {
-        var origin = terrain.View.Frame;
-        if (!WalkPrebuild || MeasureR09 || LooseBodySession || _walkAhead is not null || _walkAheadOrigin == origin.Revision ||
+        if (!WalkPrebuild || MeasureR09 || LooseBodySession)
+            return;
+        PredictWalkTerrain(terrain.View.Frame, previous, state);
+        if (!_walkStagePending || _walkPrediction is not { } next)
+            return;
+        if (_walkAhead is { } outdated)
+        {
+            // Its reservation returns when the cancelled build ends. A later step continues here.
+            outdated.Work.Dispose();
+            if (!outdated.Build.IsCompleted)
+                return;
+            _walkAhead = null;
+        }
+        _walkStagePending = false;
+        PrepareDistantAhead(next.Selection, token);
+        if (TryStageAhead(terrain, next.Selection) is { } work)
+            _walkAhead = new(work, ExecuteTerrainAsync(work, token, "walk-prebuild"));
+    }
+
+    // Uses only the walked path, never the progress of a build.
+    private void PredictWalkTerrain(PlanetLocalFrame origin, PlanetVector previous, PlanetWalkState state)
+    {
+        if (_walkAheadOrigin != origin.Revision)
+        {
+            _walkAheadOrigin = origin.Revision;
+            _walkPredictions = _walkMisses = 0;
+            _walkPrediction = null;
+            _walkStagePending = false;
+        }
+        if (_walkPredictions == WalkPredictionsPerOrigin ||
             !TryPredictRebase(origin.Origin, previous, state.Position, out var target))
             return;
-        _walkAheadOrigin = origin.Revision;
-        var selection = SelectTerrain(target, state.Heading);
-        _walkPrediction = (target, selection);
-        PrepareDistantAhead(selection, token);
-        if (TryStageAhead(terrain, selection) is { } work)
-            _walkAhead = new(work, ExecuteTerrainAsync(work, token, "walk-prebuild"));
+        if (_walkPrediction is { } known)
+        {
+            // A single step beside an obstacle is not a turn.
+            _walkMisses = cave is not null || SupportsWalker(known.Selection, known.Target, target) ? 0 : _walkMisses + 1;
+            if (_walkMisses < WalkPredictionMissSteps)
+                return;
+        }
+        _walkMisses = 0;
+        _walkPredictions++;
+        _walkPrediction = (target, SelectTerrain(target, state.Heading));
+        _walkStagePending = true;
     }
 
     /// <summary>Keeps the predicted terrain window if it still supports the player, so that nothing has to be built again.</summary>

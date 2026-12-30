@@ -20,8 +20,9 @@ reopens at a later BeginTick after D3D12 acknowledges the matching frame.
 Camera frames use the same view and origin as the committed terrain.
 
 The render origin moves after 12 m. From 8 m on, the client builds the terrain
-for the expected crossing in the background while the player keeps walking, at
-most once per origin and within the speculative share of the streaming budget.
+for the expected crossing in the background while the player keeps walking,
+within the speculative share of the streaming budget. A player who turns away
+gets a new prediction, at most three per origin and one build at a time.
 The load at the crossing then takes over matching bricks and meshes, so the
 neutral mask no longer covers their generation. A missing, unfinished or
 outdated build only costs time: the load selects, admits and publishes its own
