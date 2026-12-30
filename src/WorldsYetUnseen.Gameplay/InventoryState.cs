@@ -103,6 +103,8 @@ public sealed record InventoryState(ulong Revision, ulong NextContainerId, Immut
     };
 
     public bool HasBackpack => !Equipped.IsEmpty && Equipped[0].Item == InventoryItem.Backpack;
+    /// <summary>A coat in the bag does not warm.</summary>
+    public bool WearsCoat => Equipped.Any(static stack => stack.Item == InventoryItem.Coat);
     public int CarriedSlots => BaseSlots + (HasBackpack ? BackpackSlots : 0);
     public int OreCount => Count(InventoryItem.Ore);
 
