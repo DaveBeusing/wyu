@@ -7,7 +7,7 @@ namespace WorldsYetUnseen.Client;
 internal enum GameKey
 {
     MoveForward, MoveBack, MoveLeft, MoveRight, Climb, Second,
-    Dig, Fill, FirstMaterial, SecondMaterial, Scan, Inventory, Waypoints, Build, UseDevice, Flight,
+    Dig, Fill, FirstMaterial, SecondMaterial, Scan, HoleSize, Inventory, Waypoints, Build, UseDevice, Flight,
     Place, Dismantle, Cable, Turn, Snap, NewGrid, Block1, Block2, Block3, Block4, Block5, Block6, Block7,
     NextContainer, LessAmount, MoreAmount, Transfer, MoveAll, Drop, Equip, PlaceChest, DismantleChest, SetDown,
     TakePieces, CancelOrder, FitModule,
@@ -195,6 +195,7 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
         Add(Movement, KeyPlaces.Walking, (GameKey.Climb, InputControl.Space, "Climb out, launch"),
             (GameKey.Second, InputControl.LeftShift, "Second function (hold)"));
         Add(World, KeyPlaces.OnFoot, (GameKey.Dig, InputControl.E, "Dig, mine, interact"), (GameKey.Fill, InputControl.Q, "Fill"),
+            (GameKey.HoleSize, InputControl.H, "Small or large hole"),
             (GameKey.FirstMaterial, InputControl.Digit1, "Fill with basalt"), (GameKey.SecondMaterial, InputControl.Digit2, "Fill with ochre stone"),
             (GameKey.Scan, InputControl.F, "Scan"), (GameKey.Flight, InputControl.F6, "Flight"));
         Add(World, KeyPlaces.OnFoot | KeyPlaces.Workbench, (GameKey.UseDevice, InputControl.U, "Use a device"));
@@ -214,7 +215,7 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
             (GameKey.DismantleChest, InputControl.X, "Dismantle chest"), (GameKey.SetDown, InputControl.R, "Set down everything"));
         Add(Workbench, KeyPlaces.Workbench, (GameKey.TakePieces, InputControl.T, "Take finished pieces"),
             (GameKey.CancelOrder, InputControl.X, "Cancel the order"),
-            (GameKey.FitModule, InputControl.E, "Fit or remove the module"));
+            (GameKey.FitModule, InputControl.E, "Fit or remove a module"));
         Add(Lists, KeyPlaces.Waypoints, (GameKey.NewWaypoint, InputControl.N, "Set waypoint here"),
             (GameKey.RenameWaypoint, InputControl.R, "Rename waypoint"), (GameKey.DeleteWaypoint, InputControl.X, "Delete waypoint"));
         Add(Lists, KeyPlaces.Spectate, (GameKey.ViewUp, InputControl.E, "Spectator up"), (GameKey.ViewDown, InputControl.Q, "Spectator down"));

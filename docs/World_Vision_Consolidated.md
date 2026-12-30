@@ -131,7 +131,7 @@ The former weight-only statement and the automatic-transport rules below are ret
 
 ## Multitool and research
 - The multitool starts with basic modules. Interchangeable upgrades can improve efficiency and unlock functions, swapped instantly at a workbench.
-- Initial upgrades: enhanced mining module, energy-efficiency module, precision-building module. No use-based leveling requirement was confirmed.
+- Initial upgrades: enhanced mining module, energy-efficiency module, precision-building module. No use-based leveling requirement was confirmed. The first dig module digs holes of 5 × 5 × 5 instead of 3 × 3 × 3 terrain points.
 - Research combines exploration/scanning and a discovery-gated research tree. Discovery gives immediate information; development at research equipment consumes approved finds and takes time. The 13 November clarification removes an additional generic resource charge for discovery-led research. Crafting, station construction and specific technology requirements may still consume ordinary materials. No abstract research-point currency.
 - Research continues while the player is away, provided the required power and approved research inputs remain available. Discovered blueprints remain unlocked.
 - Initial research takes place using the damaged rescue capsule; a separate research station comes later. Initial technology candidates: basic workbench, enhanced mining module, simple generator.

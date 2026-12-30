@@ -41,7 +41,7 @@ internal sealed partial class VolumeExploration
         else if (Keys.Pressed(input, GameKey.CancelOrder))
             action = CancelOrder(current, device);
         else if (Keys.Pressed(input, GameKey.FitModule))
-            action = FitModule(current);
+            action = FitModule(current, WorkbenchRecipes.All[_workbenchRow]);
         if (action is { } chosen)
         {
             _workbenchFeedback = chosen.Change is not { } applied || await CommitPowerAsync(terrain, current,
@@ -88,19 +88,21 @@ internal sealed partial class VolumeExploration
         return (null, "Your load is full. Make room first.");
     }
 
-    /// <summary>Fits the carried module, or removes the fitted one.</summary>
-    internal static (PowerChange? Change, string Message) FitModule(CaveInventory current)
+    /// <summary>Fits the carried module of the selected recipe, or removes the fitted one.</summary>
+    internal static (PowerChange? Change, string Message) FitModule(CaveInventory current, WorkbenchRecipe recipe)
     {
-        var fitted = current.Items.HasScannerModule;
-        var stack = (fitted ? current.Items.Equipped : current.Items.Carried).FirstOrDefault(static stack => stack.Item == InventoryItem.ScannerModule);
+        if (!IsModule(recipe, out var module))
+            return (null, "Select a module in the list first.");
+        var fitted = IsFitted(current.Items, module);
+        var stack = (fitted ? current.Items.Equipped : current.Items.Carried).FirstOrDefault(stack => stack.Item == module);
         if (stack.Quantity == 0)
-            return (null, "You carry no scanner module.");
+            return (null, $"You carry no {LowerName(module)}.");
         var moved = fitted ? InventoryOperations.Unequip(current.Items, stack.Slot, atWorkbench: true)
             : InventoryOperations.Equip(current.Items, stack.Slot, atWorkbench: true);
         return moved.Status switch
         {
             InventoryChangeStatus.Applied => (new(PowerChangeStatus.Applied, current.Power, moved.State),
-                FormattableString.Invariant($"Scanner module {(fitted ? "removed" : "fitted")}. The scanner reaches {OreScanner.ReachOf(moved.State):0} m.")),
+                $"{ItemName(module)} {(fitted ? "removed" : "fitted")}. {DescribeModule(module, moved.State)}."),
             InventoryChangeStatus.CapacityExceeded => (null, "No free slot for the module. Make room first."),
             _ => (null, "The module cannot be moved now.")
         };
@@ -125,12 +127,29 @@ internal sealed partial class VolumeExploration
                     .Append(carried < quantity ? FormattableString.Invariant($", {quantity - carried} missing") : "").Append('\n');
             }
         }
-        text.Append(FormattableString.Invariant($"\nScanner reaches {OreScanner.ReachOf(current.Items):0} m"));
-        if (current.Items.HasScannerModule || current.Items.Count(InventoryItem.ScannerModule) != 0)
-            text.Append(FormattableString.Invariant($" · {keys.Name(GameKey.FitModule)} {(current.Items.HasScannerModule ? "remove" : "fit")} the module"));
+        if (IsModule(WorkbenchRecipes.All[row], out var module))
+        {
+            text.Append('\n').Append(DescribeModule(module, current.Items));
+            var fitted = IsFitted(current.Items, module);
+            if (fitted || current.Items.Count(module) != 0)
+                text.Append(FormattableString.Invariant($" · {keys.Name(GameKey.FitModule)} {(fitted ? "remove" : "fit")} the module"));
+        }
         return text.Append('\n').Append(FormattableString.Invariant($"\nUp/Down select · Enter make one\n{keys.Name(GameKey.TakePieces)} take finished · {keys.Name(GameKey.CancelOrder)} cancel, material returns\n{keys.Name(GameKey.UseDevice)}/Esc close"))
             .Append(feedback is null ? "" : $"\n\n{feedback}").ToString();
     }
+
+    private static bool IsModule(WorkbenchRecipe recipe, out InventoryItem module)
+    {
+        module = WorkbenchRecipes.TryGet(recipe, out var definition) ? definition.Product : default;
+        return InventoryItems.TryGet(module, out var item) && item.NeedsWorkbench;
+    }
+
+    private static bool IsFitted(InventoryState items, InventoryItem module) => items.Equipped.Any(stack => stack.Item == module);
+
+    /// <summary>What the multitool can do now in the place of a module.</summary>
+    private static string DescribeModule(InventoryItem module, InventoryState items) => module == InventoryItem.DigModule
+        ? $"The tool digs {(items.HasDigModule ? "small and large" : "small")} holes"
+        : FormattableString.Invariant($"The scanner reaches {OreScanner.ReachOf(items):0} m");
 
     private static string DescribeOrder(PowerDevice device) => device.Recipe == WorkbenchRecipe.None ? "No order" :
         WorkbenchRecipes.TryGet(device.Recipe, out var definition) && device.Input != 0

@@ -7,7 +7,8 @@ public enum WorkbenchRecipe : byte
 {
     None = 0,
     Chest = 1,
-    ScannerModule = 2
+    ScannerModule = 2,
+    DigModule = 3
 }
 
 /// <param name="Energy">Work for one piece in the unit of <see cref="PowerRules"/>.</param>
@@ -21,8 +22,10 @@ public static class WorkbenchRecipes
         [new(InventoryItem.Metal, 4), new(InventoryItem.Stone, 5)]);
     private static readonly WorkbenchRecipeDefinition ScannerModule = new(InventoryItem.ScannerModule, 4 * PowerRules.KilowattHour / 5,
         [new(InventoryItem.Metal, 6), new(InventoryItem.Coal, 4)]);
+    private static readonly WorkbenchRecipeDefinition DigModule = new(InventoryItem.DigModule, PowerRules.KilowattHour,
+        [new(InventoryItem.Metal, 8), new(InventoryItem.Coal, 6)]);
 
-    public static ImmutableArray<WorkbenchRecipe> All { get; } = [WorkbenchRecipe.Chest, WorkbenchRecipe.ScannerModule];
+    public static ImmutableArray<WorkbenchRecipe> All { get; } = [WorkbenchRecipe.Chest, WorkbenchRecipe.ScannerModule, WorkbenchRecipe.DigModule];
 
     public static bool TryGet(WorkbenchRecipe recipe, out WorkbenchRecipeDefinition definition)
     {
@@ -30,6 +33,7 @@ public static class WorkbenchRecipes
         {
             WorkbenchRecipe.Chest => Chest,
             WorkbenchRecipe.ScannerModule => ScannerModule,
+            WorkbenchRecipe.DigModule => DigModule,
             _ => default
         };
         return definition.Energy != 0;

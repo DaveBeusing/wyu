@@ -88,6 +88,7 @@ internal static class Program
             (nameof(OreScannerTests.ScannerFindsTheNearestOreInRange), OreScannerTests.ScannerFindsTheNearestOreInRange),
             (nameof(OreScannerTests.ScannerStopsAtItsReach), OreScannerTests.ScannerStopsAtItsReach),
             (nameof(OreScannerTests.DepositsAreFoundInOnePass), OreScannerTests.DepositsAreFoundInOnePass),
+            (nameof(TerrainDiggingTests.OnlyAFittedModuleDigsLargeHoles), TerrainDiggingTests.OnlyAFittedModuleDigsLargeHoles),
             (nameof(HomeBeaconTests.BeaconShowsTheWayHome), HomeBeaconTests.BeaconShowsTheWayHome),
             (nameof(HomeBeaconTests.BeaconMarksTheRealStart), HomeBeaconTests.BeaconMarksTheRealStart),
         ];
