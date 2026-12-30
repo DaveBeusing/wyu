@@ -1,7 +1,8 @@
 namespace WorldsYetUnseen.Gameplay;
 
-public enum GameplaySound { BasaltFootstep, OchreStoneFootstep, CraftThruster, ExteriorAir, CaveAir }
-public enum GameplayAudioBus { Footsteps, Machinery, Environment }
+public enum GameplaySound { BasaltFootstep, OchreStoneFootstep, CraftThruster, ExteriorAir, CaveAir,
+    TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep }
+public enum GameplayAudioBus { Footsteps, Machinery, Environment, Actions }
 public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loop);
 
 /// <summary>
@@ -11,7 +12,7 @@ public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loo
 /// </summary>
 public static class GameplayAudioRecipes
 {
-    public const string ContentRecipe = "wyu.original-audio.v1";
+    public const string ContentRecipe = "wyu.original-audio.v3";
 
     // Material IDs belong to the existing reference world's published material catalogue.
     // Missing/stale publication and unknown materials must not invent a footstep sound.
@@ -27,9 +28,11 @@ public static class GameplayAudioRecipes
 
     public static GameplaySoundRecipe Describe(GameplaySound sound) => sound switch
     {
-        GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep => new(GameplayAudioBus.Footsteps, false),
+        GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep or GameplaySound.SlateFootstep => new(GameplayAudioBus.Footsteps, false),
         GameplaySound.CraftThruster => new(GameplayAudioBus.Machinery, true),
         GameplaySound.ExteriorAir or GameplaySound.CaveAir => new(GameplayAudioBus.Environment, true),
+        GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockPlace or GameplaySound.BlockDismantle =>
+            new(GameplayAudioBus.Actions, false),
         _ => throw new ArgumentOutOfRangeException(nameof(sound)),
     };
 
@@ -48,7 +51,7 @@ public static class GameplayAudioRecipes
     /// </summary>
     public static float[] CreatePcm(GameplaySound sound, int sampleRate)
     {
-        _ = Describe(sound);
+        var recipe = Describe(sound);
         if (sampleRate is < 8_000 or > 192_000)
             throw new ArgumentOutOfRangeException(nameof(sampleRate));
         int count = sound switch
@@ -56,8 +59,13 @@ public static class GameplayAudioRecipes
             GameplaySound.BasaltFootstep => sampleRate / 8,
             GameplaySound.OchreStoneFootstep => sampleRate / 6,
             GameplaySound.CraftThruster => sampleRate / 2,
+            GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockDismantle => sampleRate / 4,
+            GameplaySound.BlockPlace => sampleRate / 6,
+            GameplaySound.SlateFootstep => sampleRate / 10,
             _ => sampleRate,
         };
+        // Dismantling is two strikes, every other one-shot is a single one.
+        int strike = sound == GameplaySound.BlockDismantle ? (count + 1) / 2 : count;
         var samples = new float[count];
         uint random = 0x57595531u + (uint)sound;
         int filtered = 0;
@@ -73,11 +81,17 @@ public static class GameplayAudioRecipes
                 GameplaySound.CraftThruster => (Triangle(frame, sampleRate, 60) * 3 + Triangle(frame, sampleRate, 180)) / 4,
                 GameplaySound.ExteriorAir => filtered / 4,
                 GameplaySound.CaveAir => (filtered + Triangle(frame, sampleRate, 40)) / 8,
+                // Digging chops the noise into grains. Filling is a dull thud without them.
+                GameplaySound.TerrainDig => (int)((long)noise * Math.Abs(Triangle(frame, sampleRate, 23)) / 32768 + Triangle(frame, sampleRate, 55)) / 2,
+                GameplaySound.TerrainFill => (filtered * 3 + Triangle(frame, sampleRate, 70)) / 4,
+                GameplaySound.BlockPlace => (Triangle(frame, sampleRate, 220) * 2 + Triangle(frame, sampleRate, 587) + noise) / 4,
+                GameplaySound.BlockDismantle => (Triangle(frame, sampleRate, frame < strike ? 440 : 294) * 2 + noise) / 3,
+                GameplaySound.SlateFootstep => (noise * 2 + Triangle(frame, sampleRate, 190)) / 3,
                 _ => 0,
             };
-            if (sound is GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep)
+            if (!recipe.Loop)
             {
-                int envelope = (int)((long)(count - frame - 1) * 32768 / (count - 1));
+                int envelope = (int)((long)(strike - frame % strike - 1) * 32768 / (strike - 1));
                 signal = (int)((long)signal * envelope * envelope / (32768L * 32768));
             }
             // Every clip has silent endpoints; short fades also bound looping joins.

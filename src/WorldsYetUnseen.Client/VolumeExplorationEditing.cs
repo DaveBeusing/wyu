@@ -163,6 +163,7 @@ internal sealed partial class VolumeExploration
             expectedRevision: target.Revision).ConfigureAwait(false);
         diagnostics?.Write(result == TerrainPublicationOutcome.Presented ? "edit" : "edit-held",
             $"operation={operation} revision={_published.TerrainRevision} outcome={result}");
+        ObserveTerrainEditAudio(result, operation, target.Center);
         var acquired = CaveOre - beforeOre;
         Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre));
         return result;
