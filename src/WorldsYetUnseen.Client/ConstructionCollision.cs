@@ -160,7 +160,7 @@ internal sealed class ConstructionCollision
             new(1, 0, 0), new(0, 1, 0), new(0, 0, 1), new(half, half, half));
     }
 
-    private static VolumeSweepResult SweepBox(ConstructionBox box, VolumeCapsule start, VolumeCapsule end)
+    internal static VolumeSweepResult SweepBox(ConstructionBox box, VolumeCapsule start, VolumeCapsule end)
     {
         if (OutsideFace(box.XAxis, box.HalfExtent.X) || OutsideFace(box.YAxis, box.HalfExtent.Y) ||
             OutsideFace(box.ZAxis, box.HalfExtent.Z))
