@@ -748,7 +748,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var mask = ++_sequence;
         var presentationTick = flightTick ?? _environmentTick;
         var camera = flightCamera is { } craft
-            ? ApplySunlight(FlightCamera(view, craft, heading, presentationTick), presentationTick, 0)
+            ? ApplyFlightSunlight(FlightCamera(view, craft, heading, presentationTick), presentationTick, 0)
             : Camera(view, position, heading);
         if (overlay is not null)
             overlay.Menu = ActiveCaveClimbHint ?? $"Loading planet terrain\n\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation";
