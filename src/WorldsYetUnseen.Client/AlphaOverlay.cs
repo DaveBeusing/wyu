@@ -336,6 +336,9 @@ internal sealed partial class AlphaOverlay : IDisposable
     private static bool DrawReticle(nint window, Point origin, DisplayScale display)
     {
         var size = display.Pixels(ReticleUnits);
+        // At custom scales such as 105 %, rounding must not remove the bright line or its outline.
+        var line = Math.Min(display.Pixels(10), (size - 1) / 2);
+        var outline = Math.Min(display.Pixels(9), line - 1);
         return DrawLayer(window, origin, new Size(size, size), byte.MaxValue, 1, dc =>
         {
             const uint Paint = 0x00F00021;
@@ -348,7 +351,7 @@ internal sealed partial class AlphaOverlay : IDisposable
             {
                 // Black is transparent. The four outlined arms leave the aim point clear.
                 return previous != 0 &&
-                    DrawArms(1, 8, 9, Paint) && DrawArms(2, 7, 10, White);
+                    DrawArms(1, 8, outline, Paint) && DrawArms(2, 7, line, White);
             }
             finally
             {
@@ -358,13 +361,10 @@ internal sealed partial class AlphaOverlay : IDisposable
             }
 
             // Measured from the near edges only, so the arms stay symmetrical after rounding.
-            bool DrawArms(int from, int to, int side, uint raster)
+            bool DrawArms(int from, int to, int left, uint raster)
             {
                 var start = display.Pixels(from);
                 var length = display.Pixels(to) - start;
-                var left = display.Pixels(side);
-                if (size == 2 * left)
-                    left--; // Rounding must not remove the bright line, as at 105 %.
                 var width = size - 2 * left;
                 var far = size - start - length;
                 return PatBlt(dc, left, start, width, length, raster) != 0 && PatBlt(dc, left, far, width, length, raster) != 0 &&
