@@ -277,6 +277,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
         var steps = 0;
         var exercisedWindow = false;
+        var exactStepPrepared = false;
         var previousFrame = Stopwatch.GetTimestamp();
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
         await using var session = OpenSessionMenu(ExplorationControls(), token);
@@ -499,6 +500,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var audioCoreTick = _audioEvidence?.BeginCoreTick(_tick) ?? default;
             var begin = await BeginAsync(token).ConfigureAwait(false);
             terrain.BeginTick(begin);
+            if (!exactStepPrepared)
+                exactStepPrepared = ReferenceWalking.TryPrepareExactStep(terrain, state, cave is null ? null : CaveQueries);
             VolumeQueryStatus status;
             VolumeMovementDraft? draft;
             if (climb is { } displacement)
