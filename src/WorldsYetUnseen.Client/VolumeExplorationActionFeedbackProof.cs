@@ -51,7 +51,7 @@ internal sealed partial class VolumeExploration
             var completion = new ManualSaveCompletion(new(status), settling);
             if (completion.Confirmed is not null || completion.CanLeave)
                 throw new InvalidOperationException($"Unconfirmed {status} allowed save success or leaving.");
-            var notice = SaveFailureNotice(status, sessionMenu);
+            var notice = SaveFailureNotice(status, sessionMenu, "F5");
             if (notice.StartsWith("Saved generation", StringComparison.Ordinal) ||
                 notice.StartsWith("Previous save confirmed", StringComparison.Ordinal))
                 throw new InvalidOperationException($"Unconfirmed {status} displayed success.");
@@ -67,9 +67,9 @@ internal sealed partial class VolumeExploration
                 throw new InvalidOperationException($"Incorrect command guidance for {status}.");
             cases++;
         }
-        if (SaveFailureNotice(VolumeSlotStatus.ReadOnlyRecovery, false) == SaveFailureNotice(VolumeSlotStatus.Incompatible, false) ||
-            SaveFailureNotice(VolumeSlotStatus.Busy, false) == SaveFailureNotice(VolumeSlotStatus.Indeterminate, false) ||
-            SaveFailureNotice(VolumeSlotStatus.Stale, false) == SaveFailureNotice(VolumeSlotStatus.Canceled, false) ||
+        if (SaveFailureNotice(VolumeSlotStatus.ReadOnlyRecovery, false, "F5") == SaveFailureNotice(VolumeSlotStatus.Incompatible, false, "F5") ||
+            SaveFailureNotice(VolumeSlotStatus.Busy, false, "F5") == SaveFailureNotice(VolumeSlotStatus.Indeterminate, false, "F5") ||
+            SaveFailureNotice(VolumeSlotStatus.Stale, false, "F5") == SaveFailureNotice(VolumeSlotStatus.Canceled, false, "F5") ||
             SessionSaveHoldNotice(SessionSaveHold.None) is not null ||
             SessionSaveHoldNotice(SessionSaveHold.CaveClimb) != "Resume and finish the cave climb before saving." ||
             SessionSaveHoldNotice(SessionSaveHold.ConstructionPresentation) != "Resume and wait for the construction view to update before saving.")

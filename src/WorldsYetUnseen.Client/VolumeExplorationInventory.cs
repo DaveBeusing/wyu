@@ -29,12 +29,13 @@ internal sealed partial class VolumeExploration
     private async Task<bool> HandleInventoryAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player,
         InputSnapshot input, CancellationToken token)
     {
-        bool Pressed(InputControl control) => PrototypeMenu.Pressed(input, control);
-        if (!_inventoryOpen && !Pressed(InputControl.I))
+        bool Pressed(GameKey key) => Keys.Pressed(input, key);
+        bool Fixed(InputControl control) => PrototypeMenu.Pressed(input, control);
+        if (!_inventoryOpen && !Pressed(GameKey.Inventory))
             return false;
-        if (_inventoryOpen && (Pressed(InputControl.I) || Pressed(InputControl.Escape)))
+        if (_inventoryOpen && (Pressed(GameKey.Inventory) || Fixed(InputControl.Escape)))
         {
-            if (Pressed(InputControl.Escape) && _inventoryConfirmation is not null)
+            if (Fixed(InputControl.Escape) && _inventoryConfirmation is not null)
             {
                 _inventoryConfirmation = null;
                 _inventoryFeedback = "Transfer canceled.";
@@ -53,7 +54,7 @@ internal sealed partial class VolumeExploration
 
         if (_inventoryConfirmation is { } pending)
         {
-            if (!Pressed(InputControl.Enter))
+            if (!Fixed(InputControl.Enter))
                 return true;
             _inventoryConfirmation = null;
             _inventoryFeedback = await SubmitInventoryAsync(terrain, pending, token).ConfigureAwait(false);
@@ -62,14 +63,14 @@ internal sealed partial class VolumeExploration
         }
 
         var near = root.Items.Containers.Where(owner => InReach(player.Position, owner.Position)).ToArray();
-        if (Pressed(InputControl.Tab) && near.Length > 0)
+        if (Pressed(GameKey.NextContainer) && near.Length > 0)
         {
             if (_inventoryPage == 2)
                 _inventoryNearby = (_inventoryNearby + 1) % near.Length;
             SelectInventoryPage(2);
         }
-        if (Pressed(InputControl.Left)) SelectInventoryPage((_inventoryPage + 2) % 3);
-        if (Pressed(InputControl.Right)) SelectInventoryPage((_inventoryPage + 1) % 3);
+        if (Fixed(InputControl.Left)) SelectInventoryPage((_inventoryPage + 2) % 3);
+        if (Fixed(InputControl.Right)) SelectInventoryPage((_inventoryPage + 1) % 3);
         _inventoryNearby = Math.Clamp(_inventoryNearby, 0, Math.Max(0, near.Length - 1));
         var target = near.Length == 0 ? null : near[_inventoryNearby];
         var stacks = _inventoryPage switch
@@ -78,17 +79,17 @@ internal sealed partial class VolumeExploration
             1 => root.Items.Equipped,
             _ => target?.Stacks ?? [],
         };
-        if (Pressed(InputControl.Up) || Pressed(InputControl.Down))
+        if (Fixed(InputControl.Up) || Fixed(InputControl.Down))
         {
-            _inventoryRow += Pressed(InputControl.Up) ? -1 : 1;
+            _inventoryRow += Fixed(InputControl.Up) ? -1 : 1;
             _inventoryQuantity = int.MaxValue;
         }
         _inventoryRow = Math.Clamp(_inventoryRow, 0, Math.Max(0, stacks.Length - 1));
         var selected = stacks.Length == 0 ? default : stacks[_inventoryRow];
         var quantity = Math.Min(_inventoryQuantity, selected.Quantity);
-        if (selected.Quantity != 0 && (Pressed(InputControl.Minus) || Pressed(InputControl.Equals)))
+        if (selected.Quantity != 0 && (Pressed(GameKey.LessAmount) || Pressed(GameKey.MoreAmount)))
         {
-            quantity = Math.Clamp(quantity + (Pressed(InputControl.Minus) ? -1 : 1), 1, selected.Quantity);
+            quantity = Math.Clamp(quantity + (Pressed(GameKey.LessAmount) ? -1 : 1), 1, selected.Quantity);
             _inventoryQuantity = quantity;
         }
 
@@ -98,14 +99,14 @@ internal sealed partial class VolumeExploration
         var canEquip = _inventoryPage == 0 && InventoryItems.TryGet(selected.Item, out var item) && item.EquipmentSlot is not null;
         var canPlace = _inventoryPage == 0 && selected.Item == InventoryItem.Chest;
         InventoryAction? action = null;
-        if (canTransfer && Pressed(InputControl.A)) action = InventoryAction.MoveAll;
-        else if (canTransfer && quantity > 0 && Pressed(InputControl.T)) action = InventoryAction.Transfer;
-        else if (_inventoryPage == 0 && quantity > 0 && Pressed(InputControl.G)) action = InventoryAction.Drop;
-        else if (canPlace && Pressed(InputControl.B)) action = InventoryAction.PlaceChest;
-        else if (quantity > 0 && Pressed(InputControl.E) && (canEquip || _inventoryPage == 1))
+        if (canTransfer && Pressed(GameKey.MoveAll)) action = InventoryAction.MoveAll;
+        else if (canTransfer && quantity > 0 && Pressed(GameKey.Transfer)) action = InventoryAction.Transfer;
+        else if (_inventoryPage == 0 && quantity > 0 && Pressed(GameKey.Drop)) action = InventoryAction.Drop;
+        else if (canPlace && Pressed(GameKey.PlaceChest)) action = InventoryAction.PlaceChest;
+        else if (quantity > 0 && Pressed(GameKey.Equip) && (canEquip || _inventoryPage == 1))
             action = canEquip ? InventoryAction.Equip : InventoryAction.Unequip;
-        else if (_inventoryPage == 2 && target?.Kind == InventoryContainerKind.Chest && Pressed(InputControl.X)) action = InventoryAction.Dismantle;
-        else if (root.Items.Load.MovementHeld && Pressed(InputControl.R)) action = InventoryAction.Relieve;
+        else if (_inventoryPage == 2 && target?.Kind == InventoryContainerKind.Chest && Pressed(GameKey.DismantleChest)) action = InventoryAction.Dismantle;
+        else if (root.Items.Load.MovementHeld && Pressed(GameKey.SetDown)) action = InventoryAction.Relieve;
 
         if (action is { } operation)
         {
@@ -140,16 +141,16 @@ internal sealed partial class VolumeExploration
         var row = selected.Quantity == 0 ? "Empty" : $"{_inventoryRow + 1}/{stacks.Length}  {selected.Item} ×{selected.Quantity} ({quantity} selected)";
         var actions = string.Join(" · ", new[]
         {
-            canEquip ? "E equip" : null,
-            canPlace ? "B place chest" : null,
-            _inventoryPage == 0 && quantity > 0 ? "G drop" : null,
-            _inventoryPage == 1 && quantity > 0 ? "E unequip" : null,
-            _inventoryPage == 2 && target?.Kind == InventoryContainerKind.Chest ? "X dismantle chest" : null,
+            canEquip ? $"{Keys.Name(GameKey.Equip)} equip" : null,
+            canPlace ? $"{Keys.Name(GameKey.PlaceChest)} place chest" : null,
+            _inventoryPage == 0 && quantity > 0 ? $"{Keys.Name(GameKey.Drop)} drop" : null,
+            _inventoryPage == 1 && quantity > 0 ? $"{Keys.Name(GameKey.Equip)} unequip" : null,
+            _inventoryPage == 2 && target?.Kind == InventoryContainerKind.Chest ? $"{Keys.Name(GameKey.DismantleChest)} dismantle chest" : null,
         }.OfType<string>());
         overlay.Menu = $"Inventory · {panel}\n{InventoryLoadText(root.Items.Load)}\n{nearby}\n\n{row}\n\n" +
-            "Left/Right view · Up/Down item · +/- amount\nTab nearby · I/Esc close\n" +
-            (canTransfer ? "T transfer · A move all\n" : "") + actions +
-            (root.Items.Load.MovementHeld ? "\nMovement held · R set down pack and equipment" : "") + $"\n\n{_inventoryFeedback}";
+            $"Left/Right view · Up/Down item · {Keys.Name(GameKey.MoreAmount)}/{Keys.Name(GameKey.LessAmount)} amount\n{Keys.Name(GameKey.NextContainer)} nearby · {Keys.Name(GameKey.Inventory)}/Esc close\n" +
+            (canTransfer ? $"{Keys.Name(GameKey.Transfer)} transfer · {Keys.Name(GameKey.MoveAll)} move all\n" : "") + actions +
+            (root.Items.Load.MovementHeld ? $"\nMovement held · {Keys.Name(GameKey.SetDown)} set down pack and equipment" : "") + $"\n\n{_inventoryFeedback}";
         return true;
     }
 

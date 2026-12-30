@@ -5,7 +5,7 @@ using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
-internal sealed class PrototypeSession(WalkableScene scene, PrototypeProgress initialProgress = default)
+internal sealed class PrototypeSession(WalkableScene scene, Func<KeyBindings> keys, PrototypeProgress initialProgress = default)
 {
     private PrototypeProgress? _pending;
     private string? _notice;
@@ -94,6 +94,8 @@ internal sealed class PrototypeSession(WalkableScene scene, PrototypeProgress in
             _notice = "Wait for terrain";
     }
 
+    private string InteractKey => keys().Name(GameKey.Dig);
+
     private string Describe(PrototypeTarget target, float yaw)
     {
         if (Progress.BeaconOnline)
@@ -105,13 +107,13 @@ internal sealed class PrototypeSession(WalkableScene scene, PrototypeProgress in
 
         var action = _pending is not null ? "Updating terrain"
             : scene.TerrainChangePending ? "Waiting for terrain"
-            : target.Deposit is not null ? "E: mine stone"
+            : target.Deposit is not null ? $"{InteractKey}: mine stone"
             : target.IsPad && Progress.NextModule is { } module
-                ? Progress.Stone == 0 ? "Mine more stone" : $"E: build {ModuleName(module)} (1 stone)"
-            : target.IsPad ? "E: send rescue signal"
+                ? Progress.Stone == 0 ? "Mine more stone" : $"{InteractKey}: build {ModuleName(module)} (1 stone)"
+            : target.IsPad ? $"{InteractKey}: send rescue signal"
             : Guidance(yaw);
         var suffix = _notice is not null && _pending is null
-            ? $" | {_notice}" : " | WASD move / mouse aim / E interact / Esc pause";
+            ? $" | {_notice}" : $" | {keys().MoveNames()} move / mouse aim / {InteractKey} interact / Esc pause";
         return $"Rescue beacon | Stone {Progress.Stone} | Deposits {collected}/3 | {action}{suffix}";
     }
 
@@ -141,8 +143,8 @@ internal sealed class PrototypeSession(WalkableScene scene, PrototypeProgress in
     {
         var objective = Progress.NextModule is null ? "Next: activate rescue beacon" : "Next: build at cyan pad";
         var action = _pending is not null || scene.TerrainChangePending ? "Updating terrain"
-            : target.IsPad && Progress.NextModule is { } module ? $"E: build {ModuleName(module)} (1 stone)"
-            : target.IsPad ? "E: send rescue signal"
+            : target.IsPad && Progress.NextModule is { } module ? $"{InteractKey}: build {ModuleName(module)} (1 stone)"
+            : target.IsPad ? $"{InteractKey}: send rescue signal"
             : $"{DirectionTo(PrototypeWorld.PadAnchor - PrototypeWorld.Eye(scene.Pose), yaw)} | Aim at the floating diamond";
         return $"{objective} | {action} | {_notice ?? $"Stone {Progress.Stone}"}";
     }

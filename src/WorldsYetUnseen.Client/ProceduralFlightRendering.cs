@@ -25,6 +25,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     private readonly ProcessResourceBudget _budget = new(new ProcessResourceLimits(1, quota));
     private RuntimeSafetyAuthority? _runtime;
     private D3D12DeviceSession? _device;
+    private readonly D3D12PipelineTrace? _pipelineTrace = BiomeMeasurements.Enabled ? new() : null;
     private D3D12NativePresentTrace? _nativePresentTrace = SkyHandoffDiagnostics.Enabled &&
         Environment.GetEnvironmentVariable("WYU_NATIVE_PRESENT_TRACE") == "1"
         ? new D3D12NativePresentTrace()
@@ -54,6 +55,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
                 TextureCopyQualification = TexturePressure?.Qualification,
                 NativePresentTrace = _nativePresentTrace,
+                PipelineTrace = _pipelineTrace,
                 OrbitalCapture = _orbitalCapture?.Trace,
                 FrameMeasurements = _orbitalCapture?.FullFrameTiming?.Trace,
             }, warp, reuseDirectQueue: true);
@@ -326,6 +328,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     public void Dispose()
     {
         EndSession();
+        BiomeMeasurements.WritePipelines(_pipelineTrace);
         _orbitalCapture?.Dispose();
         var trace = Interlocked.Exchange(ref _nativePresentTrace, null);
         if (trace is null)

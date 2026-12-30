@@ -5,7 +5,7 @@ internal enum Key
 {
     Backspace = 0x08, Tab = 0x09, Enter = 0x0D, Escape = 0x1B, Space = 0x20, Left = 0x25, Up = 0x26, Right = 0x27, Down = 0x28,
     Digit3 = 0x33, Digit5 = 0x35,
-    B = 0x42, C = 0x43, E = 0x45, F = 0x46, I = 0x49, M = 0x4D, N = 0x4E, S = 0x53, U = 0x55, W = 0x57, X = 0x58,
+    B = 0x42, C = 0x43, E = 0x45, F = 0x46, I = 0x49, K = 0x4B, M = 0x4D, N = 0x4E, S = 0x53, U = 0x55, W = 0x57, X = 0x58,
     F1 = 0x70, F2 = 0x71, F3 = 0x72, F5 = 0x74, F6 = 0x75, F10 = 0x79,
 }
 
@@ -16,6 +16,8 @@ internal interface IGame : IDisposable
     string Performance { get; }
     string Console { get; }
     (int Width, int Height) ClientSize { get; }
+    /// <summary>The scale of the display, and whether the game draws physical pixels instead of being enlarged by Windows.</summary>
+    (double Scale, bool Physical) Display { get; }
     void Send(Key key, bool down);
     /// <summary>Turns the view with the mouse, by angles in radians: to the right and up.</summary>
     void Turn(double yaw, double pitch);
@@ -135,13 +137,13 @@ internal static class GameDriver
     }
 
     /// <summary>Runs one command of the F3 console and waits for its result.</summary>
-    internal static void Command(this IGame game, string command, string expected)
+    internal static void Command(this IGame game, string command, string expected, double seconds = MenuSeconds)
     {
         game.Press(Key.F3);
         game.Until(() => game.Console.Length != 0, "the console");
         game.Type(command);
         game.Press(Key.Enter);
-        var done = game.TryUntil(() => game.Console.Contains(expected, StringComparison.Ordinal));
+        var done = game.TryUntil(() => game.Console.Contains(expected, StringComparison.Ordinal), seconds);
         var seen = OneLine(game.Console);
         game.Press(Key.F3);
         game.Until(() => game.Console.Length == 0, "the closed console");

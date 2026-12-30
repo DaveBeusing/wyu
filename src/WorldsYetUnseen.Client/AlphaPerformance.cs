@@ -10,10 +10,12 @@ internal sealed class AlphaPerformance(AlphaOverlay overlay)
     private ulong _lastSequence;
     private int _presents;
     private bool _visible;
+    private string _hideKey = "";
 
-    internal void Handle(InputSnapshot input)
+    internal void Handle(InputSnapshot input, KeyBindings keys)
     {
-        if (!PrototypeMenu.Pressed(input, InputControl.F1))
+        _hideKey = keys.Name(GameKey.Diagnostics);
+        if (!keys.Pressed(input, GameKey.Diagnostics))
             return;
         _visible = !_visible;
         _lastSample = 0;
@@ -39,7 +41,7 @@ internal sealed class AlphaPerformance(AlphaOverlay overlay)
         var fps = renderer is null || elapsed == TimeSpan.Zero ? "—" :
             (_presents / elapsed.TotalSeconds).ToString("F1", System.Globalization.CultureInfo.CurrentCulture);
         var heap = GC.GetGCMemoryInfo().HeapSizeBytes / (1024d * 1024);
-        overlay.Performance = $"Engine performance · F1 hide | FPS (observed): {fps} | " +
+        overlay.Performance = $"Engine performance · {_hideKey} hide | FPS (observed): {fps} | " +
             $"GC collections (0/1/2): {GC.CollectionCount(0)} / {GC.CollectionCount(1)} / {GC.CollectionCount(2)} | " +
             $"GC heap at last collection: {heap:F1} MiB | " +
             $"Frames replaced/skipped: {renderer?.ReplacedFrames ?? 0} / {renderer?.SkippedFrames ?? 0}";

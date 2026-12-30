@@ -10,7 +10,7 @@ namespace WorldsYetUnseen.Client;
 
 internal static class SessionMenuSmoke
 {
-    private const string Controls = "WASD move";
+    private static readonly Func<string> Controls = static () => "WASD move";
 
     internal static void Run()
     {
@@ -18,6 +18,7 @@ internal static class SessionMenuSmoke
         VerifySettings();
         VerifySettingsFailures();
         VerifyControls();
+        VerifyKeys();
         VerifySkyEffects();
         VerifySkyEffectsMode();
         VerifyForegroundSky();
@@ -88,7 +89,7 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "> Autosave On");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
             RequireCaption(menu, "> Autosave Off");
-            Select(menu, InputControl.Down, 2);
+            Select(menu, InputControl.Down, 3);
             RequireCaption(menu, "> Apply");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             var expected = new AlphaSettings(2, 125, false, 0.5f, Muted: true, Autosave: false);
@@ -122,7 +123,7 @@ internal static class SessionMenuSmoke
         // A rejected Apply keeps the draft open and names the reason.
         var menu = new SessionMenu(target, Controls);
         OpenSettings(menu);
-        Select(menu, InputControl.Down, 10);
+        Select(menu, InputControl.Down, 11);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
         RequireCaption(menu, "> Apply", "Settings could not be saved");
 
@@ -144,6 +145,67 @@ internal static class SessionMenuSmoke
         if (!menu.IsOpen)
             throw new InvalidOperationException("Closing Controls must return to the pause menu.");
         RequireCaption(menu, "> Controls");
+    }
+
+    private static void VerifyKeys()
+    {
+        var live = AlphaSettings.Defaults;
+        var menu = new SessionMenu(new SettingsTarget(() => live, applied => live = applied, null, static _ => true, static _ => true),
+            () => $"{live.KeyMap.MoveNames()} move, {live.KeyMap.Name(GameKey.Dig)} dig");
+        OpenSettings(menu);
+        Select(menu, InputControl.Down, 10);
+        RequireCaption(menu, "> Keys Standard");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "> Page 1/7: Movement", "Forward: W", "Second function (hold): Shift");
+        // The step to the page consumes its frame. A reserved key keeps waiting and Escape keeps the old key.
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "Press the new key for \"Forward\"", "Now W");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "Press the new key for \"Forward\"", "This key is reserved. Choose another one.");
+        Expect(menu, SessionMenuAction.None, FocusLoss(InputControl.K));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
+        RequireCaption(menu, "> Forward: W");
+
+        // World, Dig: F is already the scanner.
+        Select(menu, InputControl.Right, 1);
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.F));
+        RequireCaption(menu, "> Dig, mine, interact: F (also Scan)", "Scan: F (also Dig, mine, interact)");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
+        RequireCaption(menu, "> Keys Changed");
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "> Apply", "F is set for \"Dig, mine, interact\" and \"Scan\". Change one under Keys");
+        if (live != AlphaSettings.Defaults)
+            throw new InvalidOperationException("Keys with a conflict were applied.");
+
+        // The other half of the swap solves it.
+        Select(menu, InputControl.Up, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        Select(menu, InputControl.Right, 1);
+        Select(menu, InputControl.Down, 5);
+        RequireCaption(menu, "> Scan: F (also Dig, mine, interact)");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.E));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        if (live != AlphaSettings.Defaults with { Keys = KeyBindings.Standard.With(GameKey.Dig, InputControl.F).With(GameKey.Scan, InputControl.E) })
+            throw new InvalidOperationException("Swapped keys did not reach the session.");
+        var keys = live.KeyMap;
+        if (!keys.Pressed(Keys(InputControl.F), GameKey.Dig) || keys.Pressed(Keys(InputControl.E), GameKey.Dig) || !keys.Pressed(Keys(InputControl.E), GameKey.Place) ||
+            keys.Pressed(Keys(InputControl.F) with { TransitionLoss = true }, GameKey.Dig) ||
+            !keys.Held(new(1, [], [InputControl.RightShift], null, false), GameKey.Second))
+            throw new InvalidOperationException("The game does not read the chosen keys.");
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        if (menu.Caption(null) != "Controls | WASD move, F dig | Esc back")
+            throw new InvalidOperationException($"Hints do not name the chosen keys: {menu.Caption(null)}");
+        var arrows = KeyBindings.Standard.With(GameKey.MoveForward, InputControl.Up);
+        if (arrows.MoveNames() != "Up/A/S/D")
+            throw new InvalidOperationException($"Long key names run together: {arrows.MoveNames()}");
     }
 
     private static void VerifySkyEffects()
@@ -176,7 +238,7 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "> Sky and hills On");
             if (live != AlphaSettings.Defaults || Directory.Exists(directory))
                 throw new InvalidOperationException("Sky effects must wait for Apply.");
-            Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
+            Select(menu, InputControl.Down, 2);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             var expected = AlphaSettings.Defaults with { Sky = new(Clouds: CloudEffect.High, DistantHills: true, Rain: true) };
             if (live != expected || store.Load() != (expected, null))
@@ -191,7 +253,7 @@ internal static class SessionMenuSmoke
             Select(menu, InputControl.Right, 20);
             RequireCaption(menu, $"> Brightness 200%{note}");
             Select(menu, InputControl.Left, 7);
-            Select(menu, InputControl.Down, 3);
+            Select(menu, InputControl.Down, 4);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             if (live != expected with { Brightness = 130 } || store.Load() != (live, null))
                 throw new InvalidOperationException("Applied brightness must reach the session and the settings file.");

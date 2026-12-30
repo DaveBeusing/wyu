@@ -165,7 +165,7 @@ internal static class WorldInspectionProof
     private static void VerifyConsoleFocus()
     {
         var calls = 0;
-        var console = new WorldConsole([new("inspect", "inspect", "Read-only inspection", _ => { calls++; return "ok"; })]);
+        var console = new WorldConsole([new("inspect", "inspect", "Read-only inspection", _ => { calls++; return "ok"; })], static () => KeyBindings.Standard);
         Check(console.Handle(Keys(InputControl.F3), focused: true, fits: true), "Console did not consume open.");
         console.Handle(Keys(InputControl.I, InputControl.N, InputControl.S, InputControl.P, InputControl.E, InputControl.C, InputControl.T), true, true);
         var lost = Keys(InputControl.Enter) with { Events = [new(InputEventKind.FocusCleared, InputDevice.Keyboard, InputControl.Enter, 0, 0, default, 0), .. Keys(InputControl.Enter).Events] };

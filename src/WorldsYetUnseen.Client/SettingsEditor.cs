@@ -59,14 +59,16 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
 internal sealed class SettingsEditor(SettingsTarget target)
 {
     private const int SkyRow = 9;
-    private const int ApplyRow = 10;
-    private const int CancelRow = 11;
-    private const int ResetRow = 12;
+    private const int KeysRow = 10;
+    private const int ApplyRow = 11;
+    private const int CancelRow = 12;
+    private const int ResetRow = 13;
     private const int SkyBackRow = 5;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
     private int _skySelection;
+    private KeyEditor? _keys;
     private string? _error;
 
     /// <summary>True once the draft was applied. The editor is closed then.</summary>
@@ -76,6 +78,8 @@ internal sealed class SettingsEditor(SettingsTarget target)
     {
         get
         {
+            if (_keys is { } keys)
+                return keys.Caption;
             if (_skyOpen)
                 return SkyCaption();
             var (width, height) = _draft.Size;
@@ -87,6 +91,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
                 $"Brightness {_draft.Brightness}%{(ReferenceSceneColor.BrightnessNote is { } note ? $" ({note})" : "")}",
                 $"Autosave {(_draft.Autosave ? "On" : "Off")}",
                 $"Sky and hills {(_draft.Sky.Any ? "On" : "Off")}",
+                $"Keys {(_draft.Keys is null ? "Standard" : "Changed")}",
                 "Apply", "Cancel", "Reset"
             ];
             labels[_row] = "> " + labels[_row];
@@ -97,6 +102,16 @@ internal sealed class SettingsEditor(SettingsTarget target)
     /// <summary>Returns false when the editor closes, after Apply or without changes.</summary>
     internal bool Handle(InputSnapshot input)
     {
+        if (_keys is { } keys)
+        {
+            if (!keys.Handle(input))
+            {
+                _draft = _draft with { Keys = keys.Keys.OrStandard() };
+                _keys = null;
+                _error = null;
+            }
+            return true;
+        }
         if (_skyOpen)
         {
             HandleSky(input);
@@ -131,6 +146,12 @@ internal sealed class SettingsEditor(SettingsTarget target)
             case SkyRow:
                 _skyOpen = true;
                 _skySelection = 0;
+                return true;
+            case KeysRow:
+                _keys = new KeyEditor(_draft.KeyMap);
+                return true;
+            case ApplyRow when _draft.KeyMap.FindConflict() is { } conflict:
+                _error = KeyEditor.DescribeConflict(_draft.KeyMap, conflict);
                 return true;
             case ApplyRow:
                 Applied = target.TryApply(_draft, out _error);

@@ -21,6 +21,20 @@ internal static partial class MenuText
     internal static double Distance((double X, double Y, double Z) a, (double X, double Y, double Z) b) =>
         Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
 
+    /// <summary>How far a place lies beside the line through two others. Height does not count.</summary>
+    internal static double Aside((double X, double Y, double Z) from, (double X, double Y, double Z) towards, (double X, double Y, double Z) place)
+    {
+        var (line, way) = (Difference(towards, from), Difference(place, from));
+        var side = Cross(from, line);
+        return Math.Abs(Dot(way, side)) / Math.Sqrt(Dot(side, side));
+
+        static (double X, double Y, double Z) Difference((double X, double Y, double Z) a, (double X, double Y, double Z) b) =>
+            (a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+        static double Dot((double X, double Y, double Z) a, (double X, double Y, double Z) b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+        static (double X, double Y, double Z) Cross((double X, double Y, double Z) a, (double X, double Y, double Z) b) =>
+            (a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+    }
+
     /// <summary>The result of the console command "profile", or null while it still runs.</summary>
     internal static double? ObservedFps(string console) =>
         FpsLine().Match(console) is { Success: true } match ? Number(match, 1) : null;
