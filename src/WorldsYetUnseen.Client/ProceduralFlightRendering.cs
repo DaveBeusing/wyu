@@ -459,7 +459,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     }
 }
 
-internal static class ProceduralGlobe
+internal static partial class ProceduralGlobe
 {
     private const int Level = 2;
     private const int TilesPerAxis = 1 << Level;
@@ -527,8 +527,15 @@ internal static class ProceduralGlobe
         };
 
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline) =>
-        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null)
+    {
+        var globe = Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        // The textured and the grouped globe have their own bounds and keep the plain surface.
+        if (hills is null || textured || mode != MeshMode.Baseline)
+            return globe;
+        var pair = AddHills(globe.Meshes, hills, planet, biomes, token);
+        return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
+    }
 
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
         Func<LatticeCoordinate, ushort> material, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
@@ -660,9 +667,7 @@ internal static class ProceduralGlobe
         }
 
         var material = sampleMaterial(vertex);
-        var color = biomes?.Color(position, material) ??
-            (material == (ushort)ReferenceTerrainMaterial.Basalt ? 0xff6f806au : 0xff76a3c4u);
-        return new(position, material, color);
+        return new(position, material, SurfaceColor(position, material, biomes));
     }
 
     private static RenderMesh BuildHalf(HalfPlan half, GlobeSample[] samples, PlanetVector pad, bool marker,

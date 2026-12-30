@@ -70,6 +70,7 @@ internal static class NightSkyVerification
             catch (ArgumentOutOfRangeException) { continue; }
             throw new InvalidOperationException("Invalid celestial time was admitted.");
         }
+        GlobeHorizonVerification.Run();
         VerifyTwilight();
         VerifyCapturePresentation();
         FlightSkyVerification.Run();
