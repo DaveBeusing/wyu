@@ -6,6 +6,18 @@ namespace WorldsYetUnseen.Gameplay;
 public static class ReferenceWalking
 {
     /// <summary>
+    /// Plans one exact step and drops it. The exact step is rare, so its code would otherwise be compiled in the middle of a
+    /// walk and hold up that frame. Call it once within an open tick, before the player walks. Returns false while terrain
+    /// queries are held, so that the caller can try again.
+    /// </summary>
+    public static bool TryPrepareExactStep(VolumeStreamingCoordinator terrain, PlanetWalkState state, VolumeQueryLimits? limits = null)
+    {
+        ArgumentNullException.ThrowIfNull(terrain);
+        _ = terrain.TryPlanMovement(state, 1, 0, VolumeWalkingPolicy.ExactSlide, out var status, limits ?? VolumeQueryLimits.Default);
+        return status is not (VolumeQueryStatus.CoverageUnavailable or VolumeQueryStatus.Invalid);
+    }
+
+    /// <summary>
     /// Plans one walking step. Close to several surfaces the ordinary sweep can use up its budget without an answer.
     /// It can also end in contact at its final clearance check. That holds the player without gravity, so the same input
     /// would hold them again on every later tick. The exact time-of-impact step then decides the same input within the

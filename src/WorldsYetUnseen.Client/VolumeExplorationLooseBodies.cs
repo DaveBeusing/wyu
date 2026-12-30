@@ -41,7 +41,7 @@ internal sealed partial class VolumeExploration
             await RunLooseBodyGateAsync(terrain, renderHost, owner, player, token).ConfigureAwait(false);
             return;
         }
-        if (slot?.Checkpoint is { } saved)
+        if (slot?.Resume is { } saved)
         {
             if (InventoryCheckpoint.Read(saved, out _, out _, out _, out _, out _, out var restored) != SaveGameValidation.Valid)
                 throw new InvalidDataException("Invalid loose body save.");

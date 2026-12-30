@@ -24,6 +24,9 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     internal bool OrbitDemo { get; } = orbitDemo;
     internal bool ReadOnly { get; private set; }
     internal bool HasPendingWrite => _retry;
+    private ulong Seed => (Cave?.Descriptor ?? Planet!.Descriptor).Seed;
+    private WorldProfile Profile => OrbitDemo ? WorldProfile.OrbitDemo : Cave is null ? WorldProfile.Reference :
+        Cave.Descriptor.GeneratorVersion == PlanetGeologyField.ConnectedGeneratorVersion ? WorldProfile.Connected : WorldProfile.Cave;
     internal bool NeedsInventoryImport => Checkpoint is { } cut && !InventoryCheckpoint.IsCurrent(cut.Game);
     internal string? InventoryImportError => NeedsInventoryImport && Checkpoint is { } cut &&
         InventoryCheckpoint.Read(cut, out _, out _, out _) != SaveGameValidation.Valid
@@ -81,18 +84,8 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
         try
         {
             using var manifest = new FileStream(ManifestPath(root, id), FileMode.Open, FileAccess.Read, FileShare.Read);
-            var length = manifest.Length;
-            if (length is not (LegacyManifestBytes or ManifestBytes))
+            if (DescribeStored(root, id, manifest) is not { } slot)
                 return null;
-            Span<byte> bytes = stackalloc byte[(int)length];
-            manifest.ReadExactly(bytes);
-            var slotLineage = new Guid(bytes.Slice(16, 16));
-            if (slotLineage == Guid.Empty || !TryReadProfile(bytes, id, out var profile, out var worldIdentity))
-                return null;
-            var seed = BinaryPrimitives.ReadUInt64LittleEndian(bytes[8..]);
-            if (profile == WorldProfile.Cave && seed != CavePlanet.Seed)
-                return null;
-            var slot = Describe(root, id, slotLineage, worldIdentity, seed, profile);
             var loaded = slot.Storage.Load();
             status = loaded.Status;
             if (loaded.Status is not (VolumeSlotStatus.Loaded or VolumeSlotStatus.ReadOnlyRecovery) || loaded.Checkpoint is null)
@@ -114,6 +107,22 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
         }
     }
 
+    private static VolumeWorldSlot? DescribeStored(string root, Guid id, FileStream manifest)
+    {
+        var length = manifest.Length;
+        if (length is not (LegacyManifestBytes or ManifestBytes))
+            return null;
+        Span<byte> bytes = stackalloc byte[(int)length];
+        manifest.ReadExactly(bytes);
+        var slotLineage = new Guid(bytes.Slice(16, 16));
+        if (slotLineage == Guid.Empty || !TryReadProfile(bytes, id, out var profile, out var worldIdentity))
+            return null;
+        var seed = BinaryPrimitives.ReadUInt64LittleEndian(bytes[8..]);
+        if (profile == WorldProfile.Cave && seed != CavePlanet.Seed)
+            return null;
+        return Describe(root, id, slotLineage, worldIdentity, seed, profile);
+    }
+
     internal static Guid[] List(string root) => Directory.Exists(root)
         ? Directory.EnumerateDirectories(root).Select(Path.GetFileName)
             .Where(static name => Guid.TryParseExact(name, "N", out _)).Select(static name => Guid.ParseExact(name!, "N"))
@@ -131,23 +140,13 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
                 return new(VolumeSlotStatus.Incompatible);
             if (token.IsCancellationRequested)
                 return new(VolumeSlotStatus.Canceled);
-            if (_writer is null)
-            {
-                _writer = Storage.OpenWriter(out var opened);
-                if (_writer is null)
-                    return opened;
-                if (opened.Checkpoint?.Generation != Checkpoint?.Generation)
-                {
-                    _writer.Dispose();
-                    _writer = null;
-                    return new(VolumeSlotStatus.Stale);
-                }
-            }
+            if (OpenWriter() is { } refused)
+                return refused;
 
             var looseSection = CaptureLooseBodies?.Invoke() ?? SavedLooseBodySection();
-            var admitted = _writer.TryAdmit(cut, 1, (root, buffer) => root.State is CaveInventory state
+            var admitted = _writer!.TryAdmit(cut, 1, (root, buffer) => root.State is CaveInventory state
                 ? InventoryCheckpoint.Write(state.Items, state.Construction, state.Landing, root.Player, root.Terrain.TerrainRevision,
-                    environmentTick, state.Craft, looseSection, buffer.Span)
+                    environmentTick, state.Craft, looseSection, state.Waypoints, buffer.Span)
                 : -1);
             if (admitted != VolumeCaptureAdmission.Accepted)
                 return new(admitted switch
@@ -167,9 +166,24 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
         }
     }
 
+    /// <summary>Claims the slot for writing. Returns the reason when it cannot be claimed.</summary>
+    internal VolumeSlotResult? OpenWriter()
+    {
+        if (_writer is not null)
+            return null;
+        _writer = Storage.OpenWriter(out var opened);
+        if (_writer is null)
+            return opened;
+        if (opened.Checkpoint?.Generation == Checkpoint?.Generation)
+            return null;
+        _writer.Dispose();
+        _writer = null;
+        return new(VolumeSlotStatus.Stale);
+    }
+
     private byte[] SavedLooseBodySection()
     {
-        if (Checkpoint is not { } checkpoint) return [];
+        if (Resume is not { } checkpoint) return [];
         if (InventoryCheckpoint.Read(checkpoint, out _, out _, out _, out _, out _, out var bodies) != SaveGameValidation.Valid)
             throw new InvalidDataException("Invalid loose-body checkpoint.");
         return EncodeLooseBodies(bodies);
@@ -208,8 +222,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
             var length = InventoryCheckpoint.Write(inventory, construction, landing, source.Player, source.TerrainRevision, environmentTick, craft, EncodeLooseBodies(looseBodies), expected);
             if (length < 0)
                 return new(null, VolumeSlotStatus.InvalidCheckpoint, "The imported game state exceeds its save budget.");
-            var profile = OrbitDemo ? WorldProfile.OrbitDemo : Cave is null ? WorldProfile.Reference :
-                Cave.Descriptor.GeneratorVersion == PlanetGeologyField.ConnectedGeneratorVersion ? WorldProfile.Connected : WorldProfile.Cave;
+            var profile = Profile;
 
             // Keep terrain identity, but reserve a different save ID and lineage. Publish its menu entry only after readback.
             using var target = Reserve(root, source.Planet.Seed, profile, terrainWorld);
@@ -229,6 +242,9 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
             }
 
             target.PublishManifest(source.Planet.Seed, profile);
+            // The name is presentation only; failing to copy it must not fail a verified import.
+            if (WorldName.Read(root, id) is { } name)
+                WorldName.TryWrite(root, restored.Operation.SlotId, name);
             var verified = Open(root, restored.Operation.SlotId, out var verifiedStatus);
             return verified is not null && verifiedStatus == VolumeSlotStatus.Loaded
                 ? new(verified, VolumeSlotStatus.Committed)
@@ -260,8 +276,16 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
         var id = Guid.NewGuid();
         var lineage = Guid.NewGuid();
         var slot = Describe(root, id, lineage, worldIdentity ?? id, seed, profile);
-        slot.Storage = VolumeCheckpointSlot.Reserve(root, id, lineage, slot.Cave?.Descriptor ?? slot.Planet!.Descriptor,
-            InventoryCheckpoint.Validate);
+        try
+        {
+            slot.Storage = VolumeCheckpointSlot.Reserve(root, id, lineage, slot.Cave?.Descriptor ?? slot.Planet!.Descriptor,
+                InventoryCheckpoint.Validate);
+        }
+        catch
+        {
+            slot.RemoveUnused();
+            throw;
+        }
         return slot;
     }
 

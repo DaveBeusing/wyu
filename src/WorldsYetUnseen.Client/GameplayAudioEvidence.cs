@@ -243,7 +243,7 @@ internal sealed class GameplayAudioEvidence
     }
 }
 
-internal enum AudioCommandKind { Listener, Footstep, Ambience, MachineStart, MachinePosition, MachineStop, Levels, Suspend }
+internal enum AudioCommandKind { Listener, Footstep, Ambience, MachineStart, MachinePosition, MachineStop, Levels, Suspend, Action }
 internal readonly record struct AudioCommandObservation(AudioCommandKind Kind, long Timestamp, ulong Tick, bool Accepted,
     int Sound, double X, double Y, double Z, double First, double Second, double Third, bool Finite);
 internal readonly record struct AudioStateObservation(long Timestamp, ulong Tick, int State, int LastError, long QueueRefusals);

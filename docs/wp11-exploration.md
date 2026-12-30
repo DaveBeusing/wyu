@@ -20,13 +20,21 @@ reopens at a later BeginTick after D3D12 acknowledges the matching frame.
 Camera frames use the same view and origin as the committed terrain.
 
 The render origin moves after 12 m. From 8 m on, the client builds the terrain
-for the expected crossing in the background while the player keeps walking, at
-most once per origin and within the speculative share of the streaming budget.
+for the expected crossing in the background while the player keeps walking,
+within the speculative share of the streaming budget. A player who turns away
+gets a new prediction, at most three per origin and one build at a time.
 The load at the crossing then takes over matching bricks and meshes, so the
 neutral mask no longer covers their generation. A missing, unfinished or
 outdated build only costs time: the load selects, admits and publishes its own
 terrain as before. R09 measurements and sessions with loose rocks never build
-ahead. `WYU_WALK_PREBUILD=off` restores the previous load for comparisons. With
+ahead. Distant hills with their trees and rocks are built at the same time if
+the terrain window will move, at most one window ahead. A load that comes
+earlier waits for the rest of that build. A walker who turns crosses beside
+the expected point. The load keeps the expected terrain window up to 4 m away
+if all bricks in the support halo of the player are present at full detail.
+This depends only on the walked path, not on the progress of the background
+build. Caves keep their exact window.
+`WYU_WALK_PREBUILD=off` restores the previous load for comparisons. With
 `WYU_WP13_MEASURE=on`, `walk-prebuild` and `walk-hold` separate the
 background build from the time without a walking view.
 `--walking-preview-proof` walks across render origins without a renderer and

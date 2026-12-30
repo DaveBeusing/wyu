@@ -72,6 +72,8 @@ internal sealed partial class VolumeExploration
             throw new InvalidOperationException("Target feedback lost its query reason or supplied incorrect recovery guidance.");
         SessionMenuSmoke.Run();
         GameHost.VerifyClosedTerrainFeedback();
+        GameHost.VerifyOreScanner();
+        GameHost.VerifyWaypointList();
         Console.WriteLine($"PASS: {cases} typed save feedback cases; null checkpoints never confirm or leave; retry guidance is bounded and status-specific.");
         Console.WriteLine("PASS: authoritative edit admission/query reasons and nonconfirming outcomes never report edit success or ore acquisition.");
         Console.WriteLine("PASS: session settings reach window, file and running game together or not at all; Controls lists the session keys.");

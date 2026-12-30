@@ -33,8 +33,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private static readonly PlanetVector East = new(1, 0, 0);
     private static readonly Vector4 Sky = new(0.18f, 0.28f, 0.42f, 1);
     private readonly WorldPublicationPorts _ports = world.Publication;
-    private ulong _tick = slot?.Checkpoint?.Tick ?? 0;
-    private ulong _environmentTick = ReadEnvironmentTick(slot?.Checkpoint);
+    private ulong _tick = slot?.Resume?.Tick ?? 0;
+    private ulong _environmentTick = ReadEnvironmentTick(slot?.Resume);
     private readonly ReferenceWeather? _weather = reference is null ||
         Environment.GetEnvironmentVariable("WYU_PACKAGE_E") == "off" ? null : new(reference);
     // Clouds and ground fog read the weather at a slower clock. Their own 16-entry cache keeps both clocks warm.
@@ -81,7 +81,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var limits = new VolumeStreamingLimits(_streamingBudget,
             baseline, movement, unit, unit, unit, 12, 12, 256);
         var intervalMode = MeasureR09 ? R09DensityComparison.Mode : DensityIntervalMode.ConservativeProof;
-        var terrain = restore && slot?.Checkpoint is { } checkpoint
+        var terrain = restore && slot?.Resume is { } checkpoint
             ? checkpoint.RestoreTerrain(world, Field, limits, OverlayLimit,
                 cave is null ? VolumeWorldSlot.SupportsMaterial : CavePlanet.SupportsMaterial)
             : new VolumeStreamingCoordinator(world, Field, limits, OverlayLimit, intervalMode);
@@ -140,7 +140,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private async Task<PlanetWalkState> OpenTerrainAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         CancellationToken token)
     {
-        if (slot?.Checkpoint?.Player is { } saved)
+        if (slot?.Resume?.Player is { } saved)
         {
             // Keep both the avatar and the nearby saved landing footprint in the fine support halo.
             var landing = ReadInventory()?.Landing;
@@ -157,13 +157,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
 
         if (cave is not null)
-            return await OpenCaveTerrainAsync(terrain, renderer, token).ConfigureAwait(false);
+            return StartAtHome(await OpenCaveTerrainAsync(terrain, renderer, token).ConfigureAwait(false));
 
         foreach (var candidate in _sceneView?.Starts(planet) ?? planet.FindSpawnCandidates())
         {
             await LoadAsync(terrain, renderer, candidate, East, PlanetLocalFrame.Create(candidate), token).ConfigureAwait(false);
             if (planet.TryConfirmSpawn(terrain, candidate, out var site) && site.Terrain == _published)
-                return new PlanetWalkState(site.Foot, East, default);
+                return StartAtHome(new(site.Foot, East, default));
         }
         throw new InvalidOperationException("The seed has no collision-verified spawn.");
     }
@@ -218,8 +218,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
         diagnostics?.Enter("Exploration");
         var restoredState = ReadInventory();
-        diagnostics?.Write(slot?.Checkpoint is null ? "spawn" : "continue", FormattableString.Invariant(
-            $"seed={Descriptor.Seed} generator={Descriptor.GeneratorVersion} revision={_published.TerrainRevision} generation={slot?.Checkpoint?.Generation ?? 0} blocks={restoredState?.Construction.Blocks.Length ?? 0} anchors={restoredState?.Construction.Anchors.Length ?? 0} ore={restoredState?.Ore ?? 0}"));
+        diagnostics?.Write(slot?.Resume is null ? "spawn" : slot.ResumesAutosave ? "continue-autosave" : "continue", FormattableString.Invariant(
+            $"seed={Descriptor.Seed} generator={Descriptor.GeneratorVersion} revision={_published.TerrainRevision} generation={slot?.Resume?.Generation ?? 0} blocks={restoredState?.Construction.Blocks.Length ?? 0} anchors={restoredState?.Construction.Anchors.Length ?? 0} ore={restoredState?.Ore ?? 0}"));
         if (terrainEditProof != TerrainEditFeedbackMode.None)
         {
             await VerifyTerrainEditFeedbackAsync(terrain, renderHost.Active, state, terrainEditProof, token).ConfigureAwait(false);
@@ -243,7 +243,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 await MeasureConstructionAsync(terrain, renderHost.Active, state, token).ConfigureAwait(false);
             return;
         }
-        if (slot?.Checkpoint is { } checkpoint && InventoryCheckpoint.Read(checkpoint, out _, out var landed, out _) == SaveGameValidation.Valid &&
+        if (slot?.Resume is { } checkpoint && InventoryCheckpoint.Read(checkpoint, out _, out var landed, out _) == SaveGameValidation.Valid &&
             landed is { } restored)
         {
             ConfirmRestoredLanding(terrain, restored);
@@ -264,6 +264,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             Notice(CurrentNotice is { } startupNotice ? $"{materialNotice}\n\n{startupNotice}" : materialNotice);
         if (!scripted && overlay is not null && CurrentNotice is { } initialNotice)
             Notice($"{initialNotice}\nI inventory{(ConstructionRenderer is null ? "" : " · B build")}");
+        if (slot?.ResumesAutosave == true)
+            Notice($"Continued from the autosave. Press F5 to keep it as your save.{(CurrentNotice is { } autosaveNotice ? $"\n\n{autosaveNotice}" : "")}");
         var start = state.Position;
         if (placementGate is not null)
             VerifyPropCollisionCuts(start);
@@ -277,9 +279,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
         var steps = 0;
         var exercisedWindow = false;
+        var exactStepPrepared = false;
         var previousFrame = Stopwatch.GetTimestamp();
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
         await using var session = OpenSessionMenu(ExplorationControls(), token);
+        await using var autosave = StartAutosave(scripted);
         (PlanetWalkState Pose, ulong LiveTick)? comparisonView = null;
         using var profile = !scripted && overlay is not null
             ? new ConsoleFrameProfile(TimeProvider.System,
@@ -310,14 +314,15 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var renderer = renderHost.Active;
             var windowState = window.Read();
             var focused = windowState.Focused && !input.TransitionLoss;
-            if (!focused || session.Menu.IsOpen || _testMenu || _inventoryOpen || _constructionOpen ||
-                PrototypeMenu.Pressed(input, InputControl.Escape) || PrototypeMenu.Pressed(input, InputControl.F5) ||
-                PrototypeMenu.Pressed(input, InputControl.F10) || PrototypeMenu.Pressed(input, InputControl.F6)) SuspendAudio();
-            var consoleInput = !session.Menu.IsOpen && !_testMenu && !_inventoryOpen && !_constructionOpen && terminal?.Handle(input, focused,
+            // Build mode keeps walking, so it keeps its sound. Only its refund question holds the world.
+            if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || PrototypeMenu.Pressed(input, InputControl.F6)) PauseAudio();
+            else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
+                PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) SuspendAudio();
+            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused,
                 WorldConsole.Fits(windowState.ClientWidth, windowState.ClientHeight)) == true;
             if (consoleInput)
             {
-                SuspendAudio();
+                PauseAudio();
                 overlay!.Console = terminal!.View;
                 input = input with { Events = [], HeldControls = [] };
             }
@@ -330,7 +335,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 else
                     comparisonView ??= (state, _environmentTick);
             }
-            if (freeTestWorld && !session.Menu.IsOpen && !IsSpectating && !_inventoryOpen && !_constructionOpen &&
+            if (freeTestWorld && !session.Menu.IsOpen && !IsSpectating && !PanelOpen && !_constructionOpen &&
                 PrototypeMenu.Pressed(input, InputControl.F2))
             {
                 SuspendAudio();
@@ -346,7 +351,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 input = input with { Events = [], HeldControls = [] };
             }
             var sessionMenu = session.Menu.IsOpen || (!scripted && focused && !consoleInput && !stopSpectate &&
-                !_testMenu && !_inventoryOpen && !_constructionOpen && PrototypeMenu.Pressed(input, InputControl.Escape));
+                !_testMenu && !PanelOpen && !_constructionOpen && PrototypeMenu.Pressed(input, InputControl.Escape));
             if (!sessionMenu && PrototypeMenu.Pressed(input, InputControl.F1))
                 _debug = !_debug;
             var rendered = renderer.Read();
@@ -355,19 +360,19 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 (token.IsCancellationRequested || window.Read().Phase is HostWindowPhase.Closing or HostWindowPhase.Closed))
                 return;
             var drawable = RequireHealthyRenderer(rendered).Surface == RenderSurfaceState.Drawable;
-            if (!drawable || IsSpectating) SuspendAudio();
-            ReportProfile(profile?.Observe(renderer, rendered, drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen));
+            if (!drawable || IsSpectating) PauseAudio();
+            ReportProfile(profile?.Observe(renderer, rendered, drawable && focused && !sessionMenu && !_testMenu && !PanelOpen));
             if (telemetry is { IsActive: true })
             {
                 var command = telemetry.IsTracing ? "profile trace" : "stream watch";
-                var result = drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen && !_constructionOpen
+                var result = drawable && focused && !sessionMenu && !_testMenu && !PanelOpen && !_constructionOpen
                     ? telemetry.Observe(renderer, terrain.Statistics, rendered)
                     : telemetry.Interrupt();
                 ReportConsole(command, result);
             }
             if (profile?.IsComparing != true)
                 comparisonView = null;
-            mouse?.Update(drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen && _buildRefund is null && !consoleInput && !stopSpectate,
+            mouse?.Update(drawable && focused && !sessionMenu && !_testMenu && !PanelOpen && _buildRefund is null && !consoleInput && !stopSpectate,
                 ref _yaw, ref _pitch);
             if (sessionMenu)
             {
@@ -383,7 +388,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
             if (_testMenu)
             {
-                await HandleTestMenuAsync(input, token).ConfigureAwait(false);
+                await HandleTestMenuAsync(terrain, renderer, state, input, token).ConfigureAwait(false);
                 continue;
             }
 
@@ -401,7 +406,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (_queuedConsoleTeleport is { } target)
             {
-                SuspendAudio();
+                PauseAudio();
                 _queuedConsoleTeleport = null;
                 if (IsSpectating || _caveExitWaypoint >= 0 || ReadInventory()?.Items.Load.MovementHeld == true)
                 {
@@ -430,9 +435,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 RenderSpectate(terrain, renderer, state, input, frameTime, !consoleInput);
                 continue;
             }
-            if (!scripted && !_inventoryOpen && await HandleConstructionAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
+            if (!scripted && !PanelOpen && await HandleConstructionAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
                 continue;
-            if (!scripted && !_constructionOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
+            if (!scripted && !_constructionOpen && !_waypointsOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
+                continue;
+            if (!scripted && !_constructionOpen && await HandleWaypointsAsync(terrain, state, input, token).ConfigureAwait(false))
                 continue;
             var load = scripted ? null : ReadInventory()?.Items.Load;
             var loadHeld = load?.MovementHeld == true;
@@ -450,15 +457,19 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
                     ? Stopwatch.GetTimestamp() : 0;
                 var holdStarted = BiomeMeasurements.Start();
+                var predicted = TakeWalkSelection(next.Revision, state.Position);
                 using (var prebuilt = await TakeWalkTerrainAsync().ConfigureAwait(false))
                     await LoadAsync(terrain, renderer, state.Position, state.Heading, rebased, token,
-                        reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt).ConfigureAwait(false);
+                        reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt,
+                        predicted: predicted).ConfigureAwait(false);
                 BiomeMeasurements.Write("walk-hold", holdStarted);
                 OrbitPbrMeasurements.WriteCrossing(steps, _published.Generation, crossingStarted);
                 // A new tick must capture focus, surface and keys after the potentially long load.
                 continue;
             }
             var saveRequested = PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10);
+            if (!scripted && _caveExitWaypoint >= 0 && !loadHeld && PrototypeMenu.Pressed(input, InputControl.F))
+                Notice(ScanClimbNotice);
             if (!scripted && (!_constructionOpen || saveRequested) && (_caveExitWaypoint < 0 || loadHeld) &&
                 await HandleWorldCommandsAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
             {
@@ -484,9 +495,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 continue;
             }
 
-            if (!loadHeld && cave is not null && _caveExitWaypoint < 0 && AtCaveExitRope(state) &&
-                PrototypeMenu.Pressed(input, InputControl.Space))
-                _caveExitWaypoint = 0;
+            if (!loadHeld && cave is not null && _caveExitWaypoint < 0 &&
+                PrototypeMenu.Pressed(input, InputControl.Space) && (AtCaveExitRope(state) || IsUnderground(state)))
+                StartCaveClimb(terrain, state);
             var speed = load?.SpeedScale ?? 1;
             var climb = !loadHeld && _caveExitWaypoint >= 0 ? NextCaveClimb(state) : null;
             var forward = scripted ? 0 : Axis(input, InputControl.W, InputControl.S);
@@ -496,9 +507,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var z = Math.Sin(angle) * forward + Math.Cos(angle) * right;
             var divisor = Math.Max(1, Math.Sqrt(x * x + z * z));
             var nextEnvironmentTick = cave is null ? checked(_environmentTick + 1) : _environmentTick;
+            if (climb is null)
+                await UpdateAutosaveAsync(terrain, quiet: x == 0 && z == 0, token).ConfigureAwait(false);
             var audioCoreTick = _audioEvidence?.BeginCoreTick(_tick) ?? default;
             var begin = await BeginAsync(token).ConfigureAwait(false);
             terrain.BeginTick(begin);
+            if (!exactStepPrepared)
+                exactStepPrepared = ReferenceWalking.TryPrepareExactStep(terrain, state, cave is null ? null : CaveQueries);
             VolumeQueryStatus status;
             VolumeMovementDraft? draft;
             if (climb is { } displacement)
@@ -624,11 +639,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             {
                 var sidebar = (_constructionOpen ? _buildPanel : null) ?? CurrentNotice ?? (loadHeld ? "Movement held by carried load\nI inventory" :
                     ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? null : CaveHint(terrain, state)));
-                var tracked = _consoleMarks?.ReadTrackedHint();
-                overlay.Menu = tracked is null ? sidebar : sidebar is null ? tracked : $"{sidebar}\n\n{tracked}";
+                overlay.Menu = JoinSidebar(JoinSidebar(sidebar, ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
-                    $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\nF2 test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}") : null;
+                    $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\nF2 test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}") : null;
                 overlay.Performance = AppendAuroraStatus(renderer, performance);
             }
             if (scripted && steps % 240 == 0)
@@ -685,7 +699,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         bool recovery = false, long? operationStarted = null, long handoffStarted = 0,
         R09EarlyPrebuild? earlyPrebuild = null, FlightReturnReadback? warpReturn = null,
         ConsoleRelocationAttempt? relocation = null, bool reusePublishedRebase = false,
-        PlanetVector? restoredLandingFoot = null, VolumeStreamingWork? prebuilt = null)
+        PlanetVector? restoredLandingFoot = null, VolumeStreamingWork? prebuilt = null,
+        VolumeStreamingSelection? predicted = null)
     {
         if (prebuilt is null)
             await DropWalkTerrainAsync().ConfigureAwait(false);
@@ -745,14 +760,14 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.Closed;
             RequireFrame(masked);
         }
-        var selection = returnTerrain?.Selection ?? relocation?.Selection ??
+        var selection = returnTerrain?.Selection ?? relocation?.Selection ?? predicted ??
             (restoredLandingFoot is { } restoredFoot && volumeAurora is not null && reference is not null && cave is null
                 ? VolumeAuroraProfile.SelectRestoredLanding(Descriptor, position, restoredFoot)
                 : SelectTerrain(coverageCenter ?? position, heading, edit, supportCells));
         if (_selection is null || selection.Minimum != _selection.Minimum)
             _windows++;
         var revision = _published.TerrainRevision;
-        var targetRevision = revision == 0 ? slot?.Checkpoint?.TerrainRevision ?? 1 : revision;
+        var targetRevision = revision == 0 ? slot?.Resume?.TerrainRevision ?? 1 : revision;
         var work = returnTerrain?.Work;
         if (work is null)
         {
@@ -909,7 +924,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             throw new InvalidOperationException("Movement reopened before the next BeginTick.");
         OrbitMaterialHost?.PublishSurfaceMaterials(renderer, terrain.WorldIdentity, _published, presented: true);
         if (!propsCarried && Props is { } props)
-            props.Refresh(terrain, _published, selection, position, edit, token);
+            props.Refresh(terrain, _published, selection, position, edit, token, gradual: flightCamera.HasValue);
         _selection = selection;
         _fineBricks = CountFineBricks(selection);
         _views++;
@@ -1069,13 +1084,20 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private ReferenceAtmosphere? Atmosphere(PlanetVector position, ulong tick, double fraction = 0) =>
         _weather?.Evaluate(position, tick, fraction, orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null) is { } weather
-            ? _testFog switch
-            {
-                true => weather with { FogOpacity = 0.9f * (float)Math.Clamp((72 - (Length(position) - Descriptor.RadiusMeters)) / 40, 0, 1), FogStart = 24, FogEnd = 128 },
-                false => weather with { FogOpacity = 0 },
-                null => weather,
-            }
+            ? ReferenceWeatherStatus.Apply(weather, _testFog, Length(position) - Descriptor.RadiusMeters,
+                _testFog == true ? GroundHeight(position) : 0)
             : null;
+
+    // The landform also varies with height, so it is read at the camera. That is exact on the ground.
+    private double GroundHeight(PlanetVector position) => planet.Field.SampleLandform(
+        Descriptor.SampleAt(position).Vertex).Elevation / (double)PlanetDensityField.UnitsPerCell;
+
+    private string? WeatherStatus(PlanetVector foot)
+    {
+        var tick = _previewTime ?? _environmentTick;
+        return Atmosphere(WalkingEye(foot), tick) is { } weather
+            ? ReferenceWeatherStatus.Describe(weather, _testFog, tick) : null;
+    }
 
     private VolumeCamera ApplyNearEnvironment(VolumeCamera camera, ulong tick, double fraction,
         (ulong Tick, double Fraction)? auroraClock = null)
@@ -1411,7 +1433,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         ["Sunset", "Night", "Clear weather", "Dense fog", "Regional weather"];
     private static readonly string[] CaveTestActions = ["Grant 16 Ember ore"];
 
-    private async Task HandleTestMenuAsync(InputSnapshot input, CancellationToken token)
+    private async Task HandleTestMenuAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState state,
+        InputSnapshot input, CancellationToken token)
     {
         if (PrototypeMenu.Pressed(input, InputControl.Escape))
         {
@@ -1435,7 +1458,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (PrototypeMenu.Pressed(input, InputControl.Down))
                 _testAction = (_testAction + 1) % actions.Length;
             if (PrototypeMenu.Pressed(input, InputControl.Enter))
+            {
                 await ApplyTestActionAsync(token).ConfigureAwait(false);
+                // The world stands still behind the menu. One new frame shows the chosen light and weather.
+                if (_weather is not null)
+                    RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
+                        Camera(terrain.View, state.Position, state.Heading)));
+            }
         }
 
         if (overlay is not null)
@@ -1444,7 +1473,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 ? "Choose Far Horizon for time, weather, vegetation and lighting."
                 : "Choose Ember Caves or Ember Ridges for cave mining and ore.";
             var selection = actions.Length == 0 ? "No setup actions available." : $"> {actions[_testAction]}";
-            overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{CurrentNotice}\n{profileHelp}\nUp / Down / Enter | F2 or Esc to resume";
+            var active = WeatherStatus(state.Position) is { } weather ? $"Now: {weather}" : CurrentNotice;
+            overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{active}\n{profileHelp}\nUp / Down / Enter | F2 or Esc to resume";
         }
     }
 
@@ -1461,6 +1491,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 case 4: _testFog = null; break;
                 case 5: _environmentTick = SunriseTick; break;
             }
+            // A light preview from the console would hide the chosen time of day.
+            if (_testAction is 0 or 1 or 5)
+                _previewTime = null;
             return;
         }
 

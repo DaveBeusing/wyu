@@ -48,7 +48,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 TerrainMipTailPreview = TerrainFilteringEnabled,
                 // R09 receipts, native orbit captures and exact pixel readbacks keep the display route they were defined with.
                 SceneColorOutput = qualifyR09 || _orbitalCapture is not null || WarpReadback is not null
-                    ? null : ReferenceSceneColor.Requested,
+                    ? null : SceneColor,
                 VolumeForegroundOpticalPreview = groundFogPreview,
                 ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
@@ -62,6 +62,18 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         }
     }
     internal D3D12Renderer? Current { get; private set; }
+
+    /// <summary>The device reads this once, when it is created.</summary>
+    internal D3D12SceneColorOutput? SceneColor { get; set; } = ReferenceSceneColor.Requested;
+
+    /// <summary>Selects the effects of the opened world. The device reads them once, when it is created.</summary>
+    internal void EnableSkyEffects(VolumeAuroraOptions options)
+    {
+        if (_device is not null)
+            throw new InvalidOperationException("Sky effects must be selected before the graphics device starts.");
+        volumeAurora = true;
+        groundFogPreview = options.RequiresForegroundOptics;
+    }
     internal Wp11WarpReadback? WarpReadback { get; init; }
     internal R09NativeUploadGate? R09UploadGate { get; private set; }
     internal R09IndependentTexturePressure? TexturePressure { get; } = qualifyR09 && R09IndependentTexturePressure.Requested

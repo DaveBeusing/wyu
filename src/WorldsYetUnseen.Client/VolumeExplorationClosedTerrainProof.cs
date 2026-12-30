@@ -65,6 +65,7 @@ internal sealed partial class VolumeExploration
         Check(target.Status == TerrainEditAimStatus.Target, "Closed terrain fixture found no real edit target.");
         Check(!HoldClosedTerrain(terrain), "Open terrain was held as closed.");
 
+        using var audio = _audio = new GameplayAudioRuntime(openDevice: false);
         var root = _ports.Committed.Read().Root;
         var published = _published;
         var inventory = ReadInventory();
@@ -102,6 +103,8 @@ internal sealed partial class VolumeExploration
         var known = terrain.TryReadEdit(editTick, 1, out var status, out var receipt);
         Check(known == (name != "aim") && receipt is null && (!known || status == VolumeEditStatus.Rejected),
             $"A closed edit kept receipt state {status}.");
+
+        Check(audio.PendingActions == 0, "A closed edit was heard.");
 
         // An open panel must not trap the player behind the terminal notice.
         _inventoryOpen = _constructionOpen = _testMenu = true;

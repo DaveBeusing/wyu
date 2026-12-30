@@ -36,6 +36,9 @@ The existing script also accepts the frozen seeds `20261111` and
 `18446744073709551615`; each invocation owns a fresh isolated fixture.
 The fixed entrance/exit route is deliberately retained: a failing seed remains
 a failing route and does not change terrain, walking or collision limits.
+Players are not bound to it: **Space** searches a way to the surface from any place
+in the cave. `--connected-only` in the gameplay tests walks into the deep shaft
+and climbs back out for V2 and three V3 seeds.
 
 These are executable acceptance controls, not evidence that every seed or an
 installed candidate passed. Use a coordinated exclusive native window and the

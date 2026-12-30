@@ -1,3 +1,5 @@
+using Groundwork.Rendering.D3D12;
+
 namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
@@ -6,9 +8,12 @@ internal sealed partial class VolumeExploration
     private static readonly string[] RenderFeatures = ["sky", "textures", "clouds", "output"];
     private bool? _renderSkyOverride;
 
+    /// <summary>The output this world was opened with.</summary>
+    internal D3D12SceneColorOutput? SceneColor { get; init; } = ReferenceSceneColor.Requested;
+
     private bool RenderSkyEnabled => reference is not null && (_renderSkyOverride ?? ReferenceSky.Enabled);
 
-    private string ReadRenderOptions() => $"{ReadRenderSky()}\n{ReadTerrainTextures()}\n{VolumeCloudProfile.FormatConsoleStatus(volumeAurora, RenderSkyEnabled)}\n{ReferenceSceneColor.Status}";
+    private string ReadRenderOptions() => $"{ReadRenderSky()}\n{ReadTerrainTextures()}\n{VolumeCloudProfile.FormatConsoleStatus(volumeAurora, RenderSkyEnabled)}\n{ReferenceSceneColor.Describe(SceneColor)}";
 
     private string[] CompleteRenderOption(string value)
     {
@@ -48,7 +53,7 @@ internal sealed partial class VolumeExploration
             "sky" => SetRenderSky(value, measuring),
             "textures" => SetRenderTextures(value, measuring),
             "clouds" => VolumeCloudProfile.FormatConsoleStatus(volumeAurora, RenderSkyEnabled, value),
-            "output" => ReferenceSceneColor.Status,
+            "output" => ReferenceSceneColor.Describe(SceneColor),
             _ => RenderUsage,
         };
     }
