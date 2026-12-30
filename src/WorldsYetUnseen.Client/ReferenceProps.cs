@@ -42,7 +42,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private PropCellKey[] _renderCoverage = [];
     internal Task? PlacementGateForSmoke { get; set; }
     /// <summary>Lets a proof without a renderer install what a frame would install.</summary>
-    internal Action<PropCellRequest>? StagedForProof { get; set; }
+    internal Action<PropCellRequest, bool>? StagedForProof { get; set; }
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
     /// <summary>A placement is sampled, or its cells are still being shown.</summary>
     internal bool PlacementActive => _running is not null;
@@ -65,7 +65,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     internal void Attach(D3D12Renderer renderer)
     {
         var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 8),
-            InstancesPerCell, planet.Descriptor.Seed, Recipe, _assets);
+            InstancesPerCell, planet.Descriptor.Seed, Recipe, _assets, Fade);
         renderer.AttachPropCells(stream);
         UseAttachedStream(stream);
     }
@@ -80,6 +80,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         Supersede();
         _supports.Clear();
         _observedBoulders?.Clear();
+        ForgetShown();
         _distantStaged.Clear();
         _distantVersion++;
         _distantUnconfirmed.Clear();
@@ -95,8 +96,13 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         if (_stream is not { } stream)
             return;
         // A later publication of the same landing continues the running reveal.
-        if (gradual)
-            _reveal ??= new(Clock);
+        if (gradual && _reveal is null)
+        {
+            _reveal = new(Clock);
+            ForgetShown();
+        }
+        if (_previous.View.RendererEpoch != publication.View.RendererEpoch)
+            ForgetShown();
 
         QualificationReset();
         Supersede();
@@ -105,6 +111,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         var cells = distant ? DistantCoverage(position, selection, publication, held) : Coverage(position);
         var carried = CanCarry(publication);
         var coverage = cells.ToArray();
+        LeaveNear(coverage);
         // A coverage change can change collision detail, so every cell is sampled again. The ground itself is the same
         // within one revision: the old placement stays visible until the renderer replaces it.
         var sameCut = SameCollisionCut(_selection, selection);
@@ -155,6 +162,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     {
         PumpPlacement();
         StageDistant();
+        if (_distantAdditions.Count == 0)
+            _leavingNear.Clear();
+        ReportPeakDraws();
         // The reveal of a landing ends when near ground and hills stand.
         if (_running is null && _pending is null && _distantAdditions.Count == 0)
         {
@@ -233,10 +243,12 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             while (run.Handled < due)
             {
                 var cell = sample[run.Handled++];
-                if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), cell.Placements)
+                var fadeIn = FadesInNear(cell.Request.Cell);
+                if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), cell.Placements, fadeIn)
                     != PropCellResult.Accepted)
                     continue;
-                StagedForProof?.Invoke(cell.Request);
+                ShowNear(cell.Request.Cell, cell.Placements.Length != 0);
+                StagedForProof?.Invoke(cell.Request, fadeIn);
                 if (cell.Placements.Length == 0)
                     continue;
                 QualificationRecord(cell);
@@ -262,7 +274,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             // Without a new sample, a carried placement has no confirmed support.
             if (run.Work.Publication == _previous && run.Work.Stream == _stream)
                 foreach (var request in run.Requests)
+                {
                     run.Work.Stream.TryEvict(request.Cell);
+                    ShowNear(request.Cell, false);
+                }
         }
         finally
         {

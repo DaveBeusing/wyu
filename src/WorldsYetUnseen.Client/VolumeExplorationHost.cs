@@ -277,7 +277,10 @@ internal static partial class GameHost
             if (planet is not null && (propsSmoke || !scripted && Environment.GetEnvironmentVariable("WYU_WP16") != "off"))
                 exploration.Props = renderHost.Props = new ReferenceProps(planet,
                     orbitDemo && OrbitDemoPreset.BoulderEnabled, observeBoulder: orbitPressure, texturedStones: worldTreeMaterials,
-                    distant: volumeAurora?.PreviewDistantTerrain == true);
+                    distant: volumeAurora?.PreviewDistantTerrain == true)
+                {
+                    Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
+                };
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
                 !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");

@@ -88,6 +88,10 @@ internal static class PlayCheckTests
             MenuText.LineBelow(Ways, "Waypoint 2 ").Length == 0, "Each place must have its own direction.");
         Require(MenuText.Smelter("Smelter\nUses 1.0 of 1.0 kW\nOre 8/40 · metal 0/40 · next 12 %\n\nU add ore · Shift+U take metal or ore") == (8, 0, 12) &&
             MenuText.Smelter("Coal generator\nCoal 3/40 · 16.0 kWh left") is null, "The content of a smelter must be read.");
+        const string Log = "12:00:00 start --scene-view a\n12:00:01.000 WP16 most prop draws so far: 9 for 20 props, landing=False.\n" +
+            "12:00:02.000 WP16 most prop draws so far: 310 for 900 props, landing=False.\n12:00:09.000 bye\n";
+        Require(MenuText.PeakPropDraws(Log) == 310 && MenuText.PeakPropDraws(Log + "12:01:00 start --scene-view b\n") is null,
+            "Only the last value of the last game counts.");
     }
 
     internal static void AimFindsAThingBesideTheFirstView()
