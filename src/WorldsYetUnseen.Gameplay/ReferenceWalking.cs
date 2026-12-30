@@ -32,6 +32,7 @@ public static class ReferenceWalking
     /// exact step then follows the surface. It counts only if it ends on walkable ground, so it never climbs steep ground.
     /// On a steep edge without walkable ground below, the same contact also stops the fall, in every direction and on every
     /// later tick. There the exact step also counts without ground, as long as it does not lead upwards.
+    /// A wall that leans a little under a falling player stops the fall in the same way, even without input.
     /// An explicitly selected preview policy is used alone.
     /// </summary>
     public static VolumeMovementDraft? TryPlanMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
@@ -42,8 +43,8 @@ public static class ReferenceWalking
         ArgumentNullException.ThrowIfNull(terrain);
         var queries = limits ?? VolumeQueryLimits.Default;
         var draft = Plan(policy, out status);
-        var stopped = status == VolumeQueryStatus.Clear && draft is not null && (forward != 0 || right != 0) &&
-            Distance(draft.Result.State.Position, state.Position) < MinimumTravel;
+        var stopped = status == VolumeQueryStatus.Clear && draft is not null &&
+            (forward != 0 || right != 0 || !draft.Result.Grounded) && Distance(draft.Result.State.Position, state.Position) < MinimumTravel;
         if (policy != VolumeWalkingPolicy.None || !stopped && status is not (VolumeQueryStatus.BudgetExceeded or VolumeQueryStatus.Contact))
             return draft;
         var exact = Plan(VolumeWalkingPolicy.ExactSlide, out var exactStatus);
