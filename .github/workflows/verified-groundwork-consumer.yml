@@ -247,7 +247,7 @@ jobs:
         # Two short runs per scenario prove the harness and exact playback. They never evaluate the gate.
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: |
-          # Each scenario has its own process, settings and output. Two at a time fit the runner, longest first.
+          # Each scenario has its own process, settings and output. Three at a time fit the runner, longest first.
           $scenarios = [ordered]@{
             protected = @('-Scenario', 'protected', '-Terrain', 'reference')
             coverage = @('-Scenario', 'coverage')
@@ -256,7 +256,7 @@ jobs:
             active = @()
             reference = @('-Terrain', 'reference')
           }
-          $results = @($scenarios.GetEnumerator() | ForEach-Object -ThrottleLimit 2 -Parallel {
+          $results = @($scenarios.GetEnumerator() | ForEach-Object -ThrottleLimit 3 -Parallel {
             $output = Join-Path $env:RUNNER_TEMP "wp18-frame-gate-$($_.Key)"
             $options = $_.Value
             $watch = [Diagnostics.Stopwatch]::StartNew()
