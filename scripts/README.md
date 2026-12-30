@@ -55,7 +55,8 @@ For a diagnostic GPU trace of one Twilight flight, run `pwsh -File scripts/Trace
 `PlayCheck` starts the real game, uses its menus by keyboard, reads the panel texts, takes pictures and compares them
 with fixed limits. It covers the pause menu, window size, sky and brightness settings, world names, both ridge viewpoints,
 the way out of the caves, dense fog, the ground at close range, the scanner, waypoints and home beacon, and a power supply
-with generator, smelter and cable. The last three also turn the view with the mouse.
+with generator, smelter and cable. It also reads how many draws the fading plants need. The scanner,
+waypoints and power supply also turn the view with the mouse.
 
 ```powershell
 dotnet run --project scripts/PlayCheck -c Release -- <WorldsYetUnseen.Client.exe> <new output directory>
