@@ -192,7 +192,8 @@ internal sealed partial class VolumeExploration
         TerrainPublicationOutcome.WorkRejected => "Terrain work did not complete. No edit was confirmed.\nOpen the session menu before continuing.",
         TerrainPublicationOutcome.EditLimit => "This world cannot hold more terrain changes. The terrain was kept.\nPlaces you already changed can still be edited.",
         TerrainPublicationOutcome.InvalidRegion => "Terrain data could not be staged. No edit was confirmed.\nReopen the world from its last checkpoint.",
-        TerrainPublicationOutcome.PublicationRejected => "Terrain publication was rejected. No edit was confirmed.\nReopen the world from its last checkpoint.",
+        // The usual reason is new ground that would touch the player. The world is intact, so nobody needs to reopen it.
+        TerrainPublicationOutcome.PublicationRejected => "The terrain was kept. New ground must not touch you.\nStep back and aim again.",
         _ => "Terrain edit rejected. The terrain was kept.",
     };
 

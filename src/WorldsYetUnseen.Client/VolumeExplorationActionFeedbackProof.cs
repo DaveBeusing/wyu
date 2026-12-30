@@ -96,6 +96,9 @@ internal sealed partial class VolumeExploration
             var retrySameRequest = notice.Contains("try again", StringComparison.Ordinal) || notice.Contains("retry", StringComparison.Ordinal);
             if (retrySameRequest != (outcome == TerrainPublicationOutcome.Busy))
                 throw new InvalidOperationException($"Edit feedback {outcome} invented retry guidance.");
+            if (outcome == TerrainPublicationOutcome.PublicationRejected &&
+                (notice.Contains("Reopen", StringComparison.Ordinal) || !notice.Contains("Step back", StringComparison.Ordinal)))
+                throw new InvalidOperationException("A rejected edit must tell the player to step back, not to reopen the world.");
         }
         var budget = new TerrainEditAim(TerrainEditAimStatus.QueryBudgetExceeded, QueryStatus: VolumeQueryStatus.BudgetExceeded);
         var invalid = new TerrainEditAim(TerrainEditAimStatus.InvalidQuery, QueryStatus: VolumeQueryStatus.Invalid);
