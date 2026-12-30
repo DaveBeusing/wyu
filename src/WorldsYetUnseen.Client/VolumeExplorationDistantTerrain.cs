@@ -35,6 +35,7 @@ internal sealed partial class VolumeExploration
     {
         if (!DrawsDistantTerrain)
             return null;
+        _ = Props?.PrepareDistant(selection, token);
         var range = DistantTerrainRange(supportCells);
         return _distantTerrain is { } current && current.RangeMeters >= range &&
             current.Surrounds(Descriptor, selection.Minimum, selection.Width)
@@ -67,6 +68,8 @@ internal sealed partial class VolumeExploration
         if (distantTerrain is not null)
         {
             _distantTerrain = await distantTerrain.ConfigureAwait(false);
+            if (Props is { } props)
+                await props.DistantReady.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             return renderer.TryStageVolumeTerrain(generation, fog, _distantTerrain, out _);
         }
         return fog is { } prepared ? renderer.TryStageVolumeTerrain(generation, prepared) : renderer.TryStageVolumeTerrain(generation);

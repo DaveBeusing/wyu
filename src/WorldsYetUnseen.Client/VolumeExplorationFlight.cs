@@ -346,7 +346,7 @@ internal sealed partial class VolumeExploration
                 var orbitSubmit = frameStarted != 0 && orbitDemo && OrbitPbrMeasurements.Enabled
                     ? Stopwatch.GetTimestamp() : 0;
                 if (!far)
-                    Props?.Pump();
+                    PumpNearFlight(terrain);
                 SkyHandoffDiagnostics.Mark(far ? "far-frame-submit" : "near-frame-submit", sequence);
                 if (SkyMeasurements.RouteGpuEnabled)
                     SkyMeasurements.RegisterRoute(renderer, sequence, flight.Phase.ToString(), presentationTick,
@@ -547,6 +547,14 @@ internal sealed partial class VolumeExploration
         if (scripted && Connected)
             await GameHost.VerifyConnectedProfilesAsync(window, slot!, (await globeTask.ConfigureAwait(false)).Meshes, token).ConfigureAwait(false);
         return (position, false);
+    }
+
+    // Every camera frame near the ground adds a terrain event. Unread events fill the journal, which stops the terrain.
+    // The far leg keeps its events for the timing of the return.
+    private void PumpNearFlight(VolumeStreamingCoordinator terrain)
+    {
+        Props?.Pump();
+        Drain(terrain);
     }
 
     private sealed record FlightReturnTerrain(VolumeViewIdentity View, ulong Revision, VolumeStreamingSelection Selection,

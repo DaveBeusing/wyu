@@ -622,6 +622,9 @@ or Esc discards the draft.
 when you next open a world and does not change the time of day, the weather or the
 save. `WYU_SCENE_EXPOSURE` takes precedence. The rescue mission does not use it.
 
+**Autosave** saves planet worlds every five minutes beside the manual save. It is on by default.
+See [terrain edits and checkpoints](wp11-volume-save.md#autosave).
+
 **Sky and hills** opens a page with the preview effects. All are off by default:
 
 | Setting | Values | Same as the start option |

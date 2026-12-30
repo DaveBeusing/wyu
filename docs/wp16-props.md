@@ -41,6 +41,21 @@ Run the guarded NVIDIA route after the verified consumer build with `pwsh -File 
 
 The full WP16 acceptance in WYU #44 also includes a passing dense stress run, native edit and hysteresis evidence, and reference-class performance budgets. Those remain open. The [reference measurement policy](reference-measurement-policy.md) keeps the applicable functional and safety checks binding for merge and preview and the reference-class budgets binding for production qualification.
 
+## Props on distant terrain
+
+With `--preview-distant-terrain`, trees and rocks also stand on the hills around the terrain window. Without the option, placement, models and limits stay the same.
+
+- **Same places:** the hills use the candidates, sizes, rotations and tints of recipe 1. When the window reaches a tree, only its foot moves from the generated landform to the terrain mesh.
+- **Whole window:** the near placement covers all cells of the terrain window, up to 320 instead of 128. Otherwise a bare ring would stay in front of the hills. Grass and scree appear only there.
+- **Thinning:** up to 112 m from the window centre every tree and rock stands. Farther out the share falls with the square of the distance. Trees end at 400 m, rocks at 192 m. The window moves with the player, so some thinned props can appear or disappear beyond 112 m.
+- **Limits:** at most 6,144 props in 576 groups of 32 m on the hills. A frame stages at most 96 groups.
+- **Landing:** near props and hills appear in one sequence of 12 waves over 0.66 s, from the near ground outwards. The hills wait for the near placement, so no bare ring shows in between.
+- **No gaps:** when the window moves, props that left it are staged first. Props that it reached stay until the near placement stands.
+- **Short hold:** movement waits while the window moves. A worker places the hills and also compares them with what is shown.
+- **Not shown:** the hills ignore caves, digging and buildings. Their props have no collision.
+
+`--world-catalogue-proof` checks places, limits and the change of the window for a straight and a slanted cut of the window, without a renderer. Frame time, uploads and images on the reference machine are not measured yet.
+
 ## Workstation evidence
 
 The Windows x64 Release route used Groundwork 0.1.0-dev.43590571564.1 from commit 8382269. Both seeds completed 480 movement ticks on the NVIDIA RTX PRO 5000 Blackwell Generation Laptop GPU (driver 32.0.15.9653) with Debug Layer and DRED at a 944 × 501 presented extent.

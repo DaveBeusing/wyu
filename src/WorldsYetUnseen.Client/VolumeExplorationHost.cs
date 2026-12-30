@@ -146,8 +146,12 @@ internal static partial class GameHost
                 slot = await Task.Run(() => VolumeWorldSlot.Create(SceneView.SaveRoot, sceneView.Seed,
                     VolumeWorldSlot.WorldProfile.Reference), token).ConfigureAwait(false);
             else if (!scripted)
+            {
                 slot = await ChooseVolumeSlotAsync(window, overlay!, interactiveRoot,
                     token, freeTestWorld, modularCraft, referenceAurora: volumeAurora is not null).ConfigureAwait(false);
+                // Only worlds from the selector: other starts cannot offer the autosave that a new one would replace.
+                slot?.EnableAutosave();
+            }
             else if (caveSmoke is not null)
                 slot = await OpenCaveSmokeSlotAsync(saveRoot!, caveSmoke, token).ConfigureAwait(false);
             else if (saveSmoke is not null)
@@ -185,14 +189,14 @@ internal static partial class GameHost
             ConstructionState? construction = ConstructionState.Empty;
             ProceduralLanding? landed = null;
             ModularCraftState? restoredCraft = null;
-            if (slot?.Checkpoint is { } checkpoint &&
+            if (slot?.Resume is { } checkpoint &&
                 InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
             var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft };
             var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;
             var world = runtime.OpenWorld(id, worldQuota,
                 new BarrierSupervisorPolicy(worldQuota.Diagnostics.RequiredEvidenceRecords), initial,
-                measureR09 ? new R09JobScope() : new ExplorationJobScope(), slot?.Checkpoint?.Tick ?? 0);
+                measureR09 ? new R09JobScope() : new ExplorationJobScope(), slot?.Resume?.Tick ?? 0);
             var planet = slot?.Planet ?? (slot?.Cave is null
                 ? new ReferencePlanet(new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), smokeSeed!.Value) : null);
             if (!scripted)
@@ -270,7 +274,8 @@ internal static partial class GameHost
             var propsSmoke = scripted && (orbitDemo || Environment.GetEnvironmentVariable("WYU_WP16_SMOKE") == "1");
             if (planet is not null && (propsSmoke || !scripted && Environment.GetEnvironmentVariable("WYU_WP16") != "off"))
                 exploration.Props = renderHost.Props = new ReferenceProps(planet,
-                    orbitDemo && OrbitDemoPreset.BoulderEnabled, observeBoulder: orbitPressure, texturedStones: worldTreeMaterials);
+                    orbitDemo && OrbitDemoPreset.BoulderEnabled, observeBoulder: orbitPressure, texturedStones: worldTreeMaterials,
+                    distant: volumeAurora?.PreviewDistantTerrain == true);
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
                 !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
@@ -306,6 +311,7 @@ internal static partial class GameHost
                 }
                 slot.Dispose();
                 slot = importedSlot;
+                slot.EnableAutosave();
             }
             diagnostics?.Enter("PlanetTerrain");
             reason = HostStopReason.RuntimeFault;
