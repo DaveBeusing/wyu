@@ -215,16 +215,16 @@ internal static class LaunchSurface
             ? TakeoffStatus.Ready : TakeoffStatus.NoClearance;
     }
 
-    internal static string Describe(TakeoffStatus status) => status switch
+    internal static string Describe(TakeoffStatus status, string flightKey) => status switch
     {
-        TakeoffStatus.TerrainPending => "Takeoff blocked. Wait for terrain to finish loading, then press F6 again.",
+        TakeoffStatus.TerrainPending => $"Takeoff blocked. Wait for terrain to finish loading, then press {flightKey} again.",
         TakeoffStatus.TerrainClosed => "Takeoff blocked. Terrain has stopped. Leave this world and reopen it.",
-        TakeoffStatus.UnderRoof => "Takeoff blocked. There is ground above you. Walk into the open, then press F6 again.",
-        TakeoffStatus.OffGround => "Takeoff blocked. Stand on solid ground, then press F6 again.",
-        TakeoffStatus.NoClearance => "Takeoff blocked. Step away from the terrain beside you, then press F6 again.",
-        TakeoffStatus.NoLevelGround => "Takeoff blocked. The craft needs level ground within 5 m. Walk to flatter ground, then press F6 again.",
-        TakeoffStatus.ConstructionInTheWay => "Takeoff blocked. A built block is in the way. Move away from it, then press F6 again.",
-        TakeoffStatus.CorridorObstructed => "Takeoff blocked. Terrain is in the way of the craft. Walk into the open, then press F6 again.",
+        TakeoffStatus.UnderRoof => $"Takeoff blocked. There is ground above you. Walk into the open, then press {flightKey} again.",
+        TakeoffStatus.OffGround => $"Takeoff blocked. Stand on solid ground, then press {flightKey} again.",
+        TakeoffStatus.NoClearance => $"Takeoff blocked. Step away from the terrain beside you, then press {flightKey} again.",
+        TakeoffStatus.NoLevelGround => $"Takeoff blocked. The craft needs level ground within 5 m. Walk to flatter ground, then press {flightKey} again.",
+        TakeoffStatus.ConstructionInTheWay => $"Takeoff blocked. A built block is in the way. Move away from it, then press {flightKey} again.",
+        TakeoffStatus.CorridorObstructed => $"Takeoff blocked. Terrain is in the way of the craft. Walk into the open, then press {flightKey} again.",
         TakeoffStatus.TerrainRaisedTooHigh => "Takeoff blocked. Raised terrain nearby is too high for the flight. Remove the highest part first.",
         _ => throw new ArgumentOutOfRangeException(nameof(status)),
     };

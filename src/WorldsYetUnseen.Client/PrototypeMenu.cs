@@ -5,11 +5,12 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed class PrototypeMenu(PrototypeSave save, SettingsTarget settings)
 {
-    private const string Controls = "WASD move · Mouse look | E mine, build or activate | Enter guided flight, once the beacon is online | " +
-        "Esc pause · F1 diagnostics";
-    private readonly SessionMenu _menu = new(settings, Controls);
+    private readonly SessionMenu _menu = new(settings, () => Controls(settings.Current.KeyMap));
     private PendingLeave? _pendingLeave;
     private string? _notice;
+
+    private static string Controls(KeyBindings keys) => $"{keys.MoveNames()} move · Mouse look | {keys.Name(GameKey.Dig)} mine, build or activate | " +
+        $"Enter guided flight, once the beacon is online | Esc pause · {keys.Name(GameKey.Diagnostics)} diagnostics";
 
     internal bool QuitRequested { get; private set; }
 

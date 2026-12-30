@@ -52,7 +52,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"V3 takeoff requires a confirmed surface position ({held}).");
             diagnostics?.Write("flight-held", $"launch surface {held}");
-            Notice(LaunchSurface.Describe(held));
+            Notice(LaunchSurface.Describe(held, Keys.Name(GameKey.Flight)));
             return (player, false);
         }
 
@@ -85,7 +85,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"Takeoff blocked: {blocked}.");
             diagnostics?.Write("flight-held", blocked);
-            Notice(LaunchSurface.Describe(padStatus));
+            Notice(LaunchSurface.Describe(padStatus, Keys.Name(GameKey.Flight)));
             return (player, false);
         }
         var flightObserverEnabled = R09ReadinessObserver.FlightEnabled(
@@ -538,7 +538,7 @@ internal sealed partial class VolumeExploration
                 "landing", false, _environmentTick, token).ConfigureAwait(false);
         diagnostics?.Write("touchdown", FormattableString.Invariant(
             $"tick={landing.FlightTick} revision={revision} overlay={digest}"));
-        Notice("Touchdown confirmed. F5 saves this landing.");
+        Notice($"Touchdown confirmed. {Keys.Name(GameKey.Save)} saves this landing.");
         if (scripted)
             BiomeQueryCounters.Current?.Write("flight-near", "orbit");
         route?.Write();
@@ -832,10 +832,17 @@ internal sealed partial class VolumeExploration
         double right, out VolumeQueryStatus status)
     {
         var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
-        return cave is not null
-            ? PlanCaveMovement(terrain, state, forward, right, out status, obstacles)
-            : ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out status,
-                volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, obstacles is null ? null : obstacles.Query);
+        if (cave is not null)
+            return PlanCaveMovement(terrain, state, forward, right, out status, obstacles);
+        var query = obstacles?.Query;
+        if (Props?.FindSolid(terrain, _published, state.Position) is { } solid)
+        {
+            if (forward != 0 || right != 0)
+                (forward, right) = solid.Follow(state, ReferenceProps.FindSlope(terrain, state), forward, right);
+            query = solid.With(query);
+        }
+        return ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out status,
+            volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, query);
     }
 
     private async Task<PlanetWalkState> PublishLandingAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player,
@@ -874,7 +881,7 @@ internal sealed partial class VolumeExploration
             throw new InvalidDataException("The saved touchdown could not be revalidated against rebuilt collision.");
         var bytes = new byte[lease.EditOverlayBytes];
         if (!lease.TryWriteEditOverlay(bytes, out var written) || written != bytes.Length ||
-            slot?.Checkpoint is not { } checkpoint || !bytes.AsSpan().SequenceEqual(checkpoint.Overlay))
+            slot?.Resume is not { } checkpoint || !bytes.AsSpan().SequenceEqual(checkpoint.Overlay))
             throw new InvalidDataException("The saved touchdown overlay differs from the rebuilt terrain.");
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }

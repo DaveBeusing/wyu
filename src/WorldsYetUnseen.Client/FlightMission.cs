@@ -27,6 +27,7 @@ internal sealed class FlightMission : IDisposable
     private bool _startRequested;
     private bool _departureSaved;
     private bool _landingSaved;
+    private KeyBindings _keys = KeyBindings.Standard;
     private bool _alpha;
     private AlphaDiagnostics? _diagnostics;
     private double _orbitAngle;
@@ -58,8 +59,9 @@ internal sealed class FlightMission : IDisposable
         return new(new FlightLandingSite(result.Checkpoint), slot, ownership, scripted, reload);
     }
 
-    internal void EnterAlpha(AlphaDiagnostics? diagnostics)
+    internal void EnterAlpha(AlphaDiagnostics? diagnostics, KeyBindings keys)
     {
+        _keys = keys;
         if (_site.Generation > 2)
             throw new InvalidDataException("Unexpected WP10 flight checkpoint generation.");
         _alpha = true;
@@ -76,8 +78,7 @@ internal sealed class FlightMission : IDisposable
 
     internal void Tick(TickContext tick, bool drawable)
     {
-        _startRequested |= tick.Input.Events.Any(static e => e is
-            { Kind: InputEventKind.Pressed, Device: InputDevice.Keyboard, Control: InputControl.Space });
+        _startRequested |= _keys.Pressed(tick.Input, GameKey.Climb);
         if (!drawable)
             return;
 
@@ -164,8 +165,8 @@ internal sealed class FlightMission : IDisposable
         }
 
         var hint = _phase == FlightPhase.Ready
-            ? _alpha ? "Space to launch · Follow the amber pad on approach · Esc menu"
-                : "Space to begin guided flight · Esc to exit"
+            ? _alpha ? $"{_keys.Name(GameKey.Climb)} to launch · Follow the amber pad on approach · Esc menu"
+                : $"{_keys.Name(GameKey.Climb)} to begin guided flight · Esc to exit"
             : _alpha && _phase == FlightPhase.Landed ? "Saving landing checkpoint"
                 : _alpha ? "Guided flight · Esc menu" : "Guided flight · Esc to exit";
         _caption.Update($"WYU {(_alpha ? "WP10" : "WP09")} | {_phase} | " +

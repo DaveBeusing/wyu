@@ -382,23 +382,32 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 var up = Unit(surface);
                 var elevation = ExpectedElevation(surface);
                 supports.Add(planet.Descriptor.SampleAt(Scale(up, radius + elevation)).Vertex);
-                var ray = lease.Raycast(Scale(up, radius + elevation + SampleReach), Scale(up, radius + elevation - SampleReach), hits);
-                if (ray.Status != VolumeQueryStatus.Contact || Dot(up, hits[0].Normal) < MinimumSlope)
-                    continue;
-                var foot = hits[0].Position;
-                if (ClearsLandingPad(foot))
-                    continue;
-                var biome = _biomes.Evaluate(foot).Dominant;
-                var kind = Kind(ordinal, biome);
-                if (kind == 0 && biome == ReferenceBiome.Highland && (hash & 1) == 0)
+                if (!TryStand(lease, ordinal, hash, up, elevation, hits, out var kind, out var foot, out var ground))
                     continue;
                 if (placements.Count == 0)
                     origin = foot;
-                placements.Add(Place(ordinal, kind, hash, up, foot, origin, hits[0].Normal));
+                placements.Add(Place(ordinal, kind, hash, up, foot, origin, ground));
             }
             result.Add(new(request, origin, placements.ToArray(), supports.ToArray()));
         }
         return result;
+    }
+
+    /// <summary>What a candidate becomes on the published ground, if anything. Drawing and collision share this answer.</summary>
+    private bool TryStand(VolumeStreamingLease lease, uint ordinal, ulong hash, PlanetVector up, double elevation,
+        Span<VolumeRayHit> hits, out int kind, out PlanetVector foot, out PlanetVector ground)
+    {
+        (kind, foot, ground) = (0, default, default);
+        var radius = planet.Descriptor.RadiusMeters;
+        var ray = lease.Raycast(Scale(up, radius + elevation + SampleReach), Scale(up, radius + elevation - SampleReach), hits);
+        if (ray.Status != VolumeQueryStatus.Contact || Dot(up, hits[0].Normal) < MinimumSlope)
+            return false;
+        (foot, ground) = (hits[0].Position, hits[0].Normal);
+        if (ClearsLandingPad(foot))
+            return false;
+        var biome = _biomes.Evaluate(foot).Dominant;
+        kind = Kind(ordinal, biome);
+        return kind != 0 || biome != ReferenceBiome.Highland || (hash & 1) != 0;
     }
 
     /// <summary>The place of one candidate on the sphere. A candidate outside its own planet face does not exist.</summary>
@@ -441,7 +450,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     {
         var normalVector = Vector3.Normalize(new((float)up.X, (float)up.Y, (float)up.Z));
         var tilt = ReferenceStones.Tilt(normalVector);
-        var spin = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)((hash >> 16 & 255) * (Math.Tau / 256)));
+        var spin = Spin(hash);
         var delta = Subtract(foot, origin);
         var tint = kind switch
         {
@@ -454,7 +463,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
         var rotation = tilt * spin;
         var offset = Vector3.Zero;
-        var scale = 0.7f + (hash >> 24 & 255) / 512f;
+        var scale = Size(hash);
         if (texturedStones && kind is (1 or 3))
         {
             (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
@@ -462,6 +471,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         }
         return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
     }
+
+    private static Quaternion Spin(ulong hash) =>
+        Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)((hash >> 16 & 255) * (Math.Tau / 256)));
+
+    private static float Size(ulong hash) => 0.7f + (hash >> 24 & 255) / 512f;
 
     private static bool Affects(LatticeCoordinate point, VolumeBrushIntent edit)
     {

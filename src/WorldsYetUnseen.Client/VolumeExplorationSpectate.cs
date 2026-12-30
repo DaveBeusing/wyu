@@ -10,7 +10,7 @@ internal sealed partial class VolumeExploration
 {
     private const double SpectateRangeMeters = 24;
     private const double SpectateSpeedMetersPerSecond = 8;
-    private const string SpectateControls = "WASD move · E up · Q down\nMouse look · Esc return";
+    private string SpectateControls => $"{Keys.MoveNames()} move · {Keys.Name(GameKey.ViewUp)} up · {Keys.Name(GameKey.ViewDown)} down\nMouse look · Esc return";
     private SpectateCamera? _spectate;
 
     private sealed class SpectateCamera(VolumeViewIdentity view, PlanetVector eye, float yaw, float pitch)
@@ -79,9 +79,9 @@ internal sealed partial class VolumeExploration
         var heldAtBoundary = false;
         if (allowMovement)
         {
-            var forward = Axis(input, InputControl.W, InputControl.S);
-            var strafe = Axis(input, InputControl.D, InputControl.A);
-            var rise = Axis(input, InputControl.E, InputControl.Q);
+            var forward = Keys.Axis(input, GameKey.MoveForward, GameKey.MoveBack);
+            var strafe = Keys.Axis(input, GameKey.MoveRight, GameKey.MoveLeft);
+            var rise = Keys.Axis(input, GameKey.ViewUp, GameKey.ViewDown);
             if (forward != 0 || strafe != 0 || rise != 0)
             {
                 var right = Vector3.Normalize(Vector3.Cross(direction, up));
