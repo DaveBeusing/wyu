@@ -68,6 +68,8 @@ internal static class GameplayAudioProof
             VerifyStrideGaps();
             VerifyActions(player);
             GameHost.VerifyGameplayActionAudio();
+            VerifyRain(player);
+            GameHost.VerifyRainAudio();
             Console.WriteLine("PASS: CPU-only game audio mixer command fixture: original PCM, mute, suspension, machinery, canonical stride and discontinuity guards. Native/publication/save acceptance remains open.");
             return 0;
         }
@@ -106,6 +108,24 @@ internal static class GameplayAudioProof
         try { audio.QueueAction(GameplaySound.CaveAir,player.Position); }
         catch(ArgumentOutOfRangeException) { return; }
         throw new InvalidOperationException("A loop was accepted as an action");
+    }
+    private static void VerifyRain(PlanetWalkState player)
+    {
+        using var audio=new GameplayAudioRuntime(openDevice:false);
+        var samples=new float[512];
+        audio.SetLevels(1,1,1,false); audio.ObserveListener(player); audio.Rain(0); audio.RenderProof(samples);
+        Check(!Nonzero(samples) && audio.StatisticsProof().StartedVoices==0,"Dry weather started a rain voice");
+        for(int i=0;i<4;i++) { audio.Rain(.5f); audio.RenderProof(samples); }
+        Check(Nonzero(samples) && audio.StatisticsProof().StartedVoices==2,"Rain did not start its two loops once");
+        audio.SetLevels(1,1,0,false); audio.Rain(.5f); audio.RenderProof(samples); audio.RenderProof(samples);
+        Check(!Nonzero(samples),"Rain ignored the environment level");
+        audio.SetLevels(1,1,1,false); audio.Rain(.5f); audio.RenderProof(samples); audio.RenderProof(samples);
+        Check(Nonzero(samples),"Rain did not return with the environment level");
+        // A refused silence must be sent again instead of leaving the rain on.
+        audio.SaturateQueueProof(); audio.Rain(0);
+        for(int i=0;i<2;i++) { audio.RenderProof(samples); audio.Rain(0); }
+        audio.RenderProof(samples); audio.RenderProof(samples);
+        Check(!Nonzero(samples),"Rain kept sounding after a full queue");
     }
     private static void VerifyListenerStereo()
     {

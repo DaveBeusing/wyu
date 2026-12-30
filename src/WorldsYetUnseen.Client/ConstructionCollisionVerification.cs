@@ -19,6 +19,7 @@ internal static class ConstructionCollisionVerification
             (nameof(WallAndFloorContacts), WallAndFloorContacts),
             (nameof(TangentFaceAndDiagonalClearance), TangentFaceAndDiagonalClearance),
             (nameof(NearestRayAndRebase), NearestRayAndRebase),
+            (nameof(RangeOnlyShortensTheRay), RangeOnlyShortensTheRay),
             (nameof(CrossAnchorOverlap), CrossAnchorOverlap),
             (nameof(InventoryContainerClearance), InventoryContainerClearance),
             (nameof(CapturedShallowWallSupport), CapturedShallowWallSupport),
@@ -110,6 +111,30 @@ internal static class ConstructionCollisionVerification
         var end = Capsule(0.75, 0.0625, 0.125, 0.0625);
         Verify(scene.Sweep(start, end) == scene.Sweep(ThroughFrame(start, rebased), ThroughFrame(end, rebased)),
             "planet-space collision result survives render-origin translation");
+    }
+
+    // A long ray skips hardly any block by its bounds. Every shorter ray must find the same block or none.
+    private static void RangeOnlyShortensTheRay()
+    {
+        var random = new Random(366);
+        var scene = Scene([.. Enumerable.Range(0, 48).Select(i => Cube with
+        {
+            Id = (uint)i + 2, X = (short)(i % 7 * 2), Y = (short)(i / 7 % 3 * 3), Z = (short)(i / 21 * 2),
+            Type = i % 2 == 0 ? ConstructionBlockType.Cube : ConstructionBlockType.Long,
+        })]);
+        var hits = 0;
+        for (var i = 0; i < 20_000; i++)
+        {
+            var origin = Anchor.Frame.ToWorld(new(random.NextDouble() * 4.5 - .5, random.NextDouble() * 3 - .5, random.NextDouble() * 1.75 - .5));
+            // Every fourth ray follows an axis, where its bounds have no width.
+            var direction = i % 4 == 0 ? Anchor.Frame.YAxis : FlightVector.Unit(new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5));
+            var range = random.NextDouble() * 4 + .01;
+            var all = scene.Raycast(origin, direction, 1_000);
+            var near = scene.Raycast(origin, direction, range);
+            Verify(near == (all is { } hit && hit.Distance <= range ? all : null), "a ray lost its block");
+            if (near is not null) hits++;
+        }
+        Verify(hits > 2_000, $"only {hits} rays met a block");
     }
 
     private static void CrossAnchorOverlap()

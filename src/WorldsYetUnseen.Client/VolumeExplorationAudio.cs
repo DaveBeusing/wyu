@@ -63,6 +63,7 @@ internal sealed partial class VolumeExploration : IDisposable
             var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
             audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
             audio.Ambience(cave?.Enclosure(after.Position) ?? 0);
+            ObserveRainAudio(terrain, after.Position);
             if (!audio.AdvanceStride(before.Position,after.Position,result.Status==PlanetWalkStatus.Moved,result.Grounded)) return;
             if (ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings)
             {
@@ -78,12 +79,16 @@ internal sealed partial class VolumeExploration : IDisposable
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }
 
-    private void ObserveCraftAudio(PlanetWalkState player,ModularCraftState craft,bool active)
+    private void ObserveCraftAudio(VolumeStreamingCoordinator terrain,PlanetWalkState player,ModularCraftState craft,bool active)
     {
         var (direction, up) = WalkingView(player.Position, player.Heading);
         if (_audio is not { } audio) return;
         var audioObservation = _audioEvidence?.BeginAudioUpdate() ?? default;
-        try { audio.ObserveCommittedCraft(player, craft, active, Vector3.Cross(direction, up)); }
+        try
+        {
+            audio.ObserveCommittedCraft(player, craft, active, Vector3.Cross(direction, up));
+            ObserveRainAudio(terrain, player.Position);
+        }
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }
 }
@@ -92,7 +97,9 @@ internal sealed class GameplayAudioRuntime : IDisposable
     private readonly SpatialAudioMixer mixer;
     private readonly WindowsAudioOutput? output;
     private readonly GameplayAudioEvidence? evidence;
-    private AudioVoiceId machine, exterior, cave;
+    private AudioVoiceId machine, exterior, cave, rainWash, rainPatter;
+    private const int RainBus = 4;
+    private bool rainAudible;
     private const int ActionCapacity = 8;
     private readonly (GameplaySound Sound, PlanetVector Position)[] actions = new (GameplaySound, PlanetVector)[ActionCapacity];
     private int actionCount;
@@ -109,7 +116,7 @@ internal sealed class GameplayAudioRuntime : IDisposable
     {
         this.evidence = evidence;
         var clips=Enum.GetValues<GameplaySound>().Select(s=>new PcmClip(GameplayAudioRecipes.CreatePcm(s,48_000),48_000)).ToArray();
-        mixer=new SpatialAudioMixer(new(32,48_000,256,256,4),clips);
+        mixer=new SpatialAudioMixer(new(32,48_000,256,256,RainBus + 1),clips);
         mixer.SetOutputSilenced(true);
         mixer.TrySetMasterGain(0); if (openDevice) output=new WindowsAudioOutput(mixer);
     }
@@ -217,6 +224,22 @@ internal sealed class GameplayAudioRuntime : IDisposable
         bool caveAdmitted = mixer.TrySetBusGain(3,gains.Cave*environment);
         evidence?.Observe(AudioCommandKind.Ambience, exteriorAdmitted && caveAdmitted,
             first: gains.Exterior*environment, second: gains.Cave*environment);
+    }
+    /// <summary>Rain around the listener. Without rain it starts no voice and sends no command.</summary>
+    internal void Rain(float level)
+    {
+        if (suspended || level <= 0 && !rainAudible) return;
+        bool admitted = mixer.TrySetBusGain(RainBus, level * environment);
+        // A refused gain keeps the last one, so silence has to be sent again.
+        rainAudible = level > 0 || !admitted;
+        if (level > 0)
+        {
+            if (rainWash.Value == 0) mixer.TryPlay((int)GameplaySound.RainWash, listener, 100, 1, RainBus, 32, true, out rainWash);
+            if (rainPatter.Value == 0) mixer.TryPlay((int)GameplaySound.RainPatter, listener, 100, 1, RainBus, 32, true, out rainPatter);
+            mixer.TrySetPosition(rainWash, listener);
+            mixer.TrySetPosition(rainPatter, listener);
+        }
+        evidence?.Observe(AudioCommandKind.Rain, admitted, first: level * environment);
     }
     internal void Machine(PlanetVector p,bool active)
     {

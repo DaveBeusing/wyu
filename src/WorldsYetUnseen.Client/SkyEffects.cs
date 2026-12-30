@@ -4,15 +4,21 @@ internal enum NightSkyEffect { Off, Stars, Aurora }
 /// <summary>Low uses coarser cloud light than High. Layers replaces the single cloud layer by up to three.</summary>
 internal enum CloudEffect { Off, Low, High, Layers }
 
-/// <summary>The sky and terrain effects a player saved. All are off by default. They change the picture only.</summary>
+/// <summary>The sky and terrain effects a player saved. All are off by default. They change the picture and the sound only.</summary>
 internal readonly record struct SkyEffects(NightSkyEffect NightSky = NightSkyEffect.Off, CloudEffect Clouds = CloudEffect.Off,
-    bool GroundFog = false, bool DistantHills = false)
+    bool GroundFog = false, bool DistantHills = false, bool Rain = false)
 {
-    internal bool Any => this != default;
+    /// <summary>Rain alone shows nothing, because it falls from the cloud layers.</summary>
+    internal bool Any => this with { Rain = false } != default;
+    internal bool RainFalls => Rain && Clouds == CloudEffect.Layers;
     internal bool IsValid => Enum.IsDefined(NightSky) && Enum.IsDefined(Clouds);
 
-    /// <summary>What a world shows. The other effects are drawn together with the stars.</summary>
-    internal SkyEffects Shown => Any && NightSky == NightSkyEffect.Off ? this with { NightSky = NightSkyEffect.Stars } : this;
+    /// <summary>What a world shows. The other effects are drawn together with the stars, and rain needs cloud layers.</summary>
+    internal SkyEffects Shown => this with
+    {
+        NightSky = Any && NightSky == NightSkyEffect.Off ? NightSkyEffect.Stars : NightSky,
+        Rain = RainFalls,
+    };
 
     internal string Describe()
     {
@@ -29,6 +35,7 @@ internal readonly record struct SkyEffects(NightSkyEffect NightSky = NightSkyEff
             },
             shown.GroundFog ? "ground fog" : null,
             shown.DistantHills ? "distant hills" : null,
+            shown.Rain ? "rain (sound only)" : null,
         ];
         return shown.Any ? string.Join(", ", names.Where(static name => name is not null)) : "none";
     }

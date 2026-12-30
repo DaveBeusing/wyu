@@ -23,13 +23,13 @@ internal static class SkyEffectsMode
         PreviewActivity: effects.NightSky == NightSkyEffect.Aurora ? null : 0, FreeTestWorld: freeTestWorld,
         PreviewClouds: effects.Clouds != CloudEffect.Off, PreviewCloudShapeOnly: effects.Clouds == CloudEffect.Low,
         PreviewCloudLayers: effects.Clouds == CloudEffect.Layers, PreviewGroundFog: effects.GroundFog,
-        PreviewDistantTerrain: effects.DistantHills);
+        PreviewDistantTerrain: effects.DistantHills, PreviewRain: effects.RainFalls);
 
     internal static SkyEffects FromOptions(VolumeAuroraOptions options) => new(
         options.PreviewActivity == 0 ? NightSkyEffect.Stars : NightSkyEffect.Aurora,
         !options.PreviewClouds ? CloudEffect.Off : options.PreviewCloudLayers ? CloudEffect.Layers :
             options.PreviewCloudShapeOnly ? CloudEffect.Low : CloudEffect.High,
-        options.PreviewGroundFog, options.PreviewDistantTerrain);
+        options.PreviewGroundFog, options.PreviewDistantTerrain, options.PreviewRain);
 
     /// <summary>The effects of this session and whether the renderer draws them.</summary>
     /// <param name="status">The last observed optical status, or null before the first one.</param>
@@ -75,6 +75,8 @@ internal sealed partial class VolumeExploration
             (status, reason) = (snapshot.OpticalStatus, snapshot.VolumeOpticalReason.ToString());
         var text = SkyEffectsMode.Describe(volumeAurora, SkyEffectsReason, RenderSkyEnabled,
             SceneColor is not null, status, reason);
+        if (RainEnabled && _audio is null)
+            text += ". Rain is silent without the audio preview";
         return volumeAurora is null || SkyEffectsFromSettings ? text : $"{text}. Chosen by start options";
     }
 }

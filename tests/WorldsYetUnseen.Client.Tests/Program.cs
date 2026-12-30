@@ -9,7 +9,7 @@ internal static class Program
     private static readonly AlphaSettings Expected = new(2, 175, true);
     private static readonly string[] AudioFields = ["masterVolume", "effectsVolume", "environmentVolume"];
     private static readonly string[] InvalidAudioVolumes = ["-0.1", "1.1", "1e100", "null", "true", "\"0.5\""];
-    private static readonly string[] InvalidPictureFields = ["\"nightSky\":\"Moon\"", "\"nightSky\":\"1\"", "\"nightSky\":1", "\"clouds\":\"low\"", "\"clouds\":\"Low, High\"", "\"clouds\":null", "\"groundFog\":\"true\"", "\"distantHills\":0",
+    private static readonly string[] InvalidPictureFields = ["\"nightSky\":\"Moon\"", "\"nightSky\":\"1\"", "\"nightSky\":1", "\"clouds\":\"low\"", "\"clouds\":\"Low, High\"", "\"clouds\":null", "\"groundFog\":\"true\"", "\"distantHills\":0", "\"rain\":\"On\"",
         "\"brightness\":49", "\"brightness\":201", "\"brightness\":100.5", "\"brightness\":\"100\"", "\"brightness\":null", "\"autosave\":1", "\"autosave\":\"false\"", "\"autosave\":null"];
     private static readonly string[] InvalidAudioMutes = ["null", "0", "\"true\""];
 
@@ -144,7 +144,7 @@ internal static class Program
         foreach (var night in Enum.GetValues<NightSkyEffect>())
         foreach (var clouds in Enum.GetValues<CloudEffect>())
         {
-            var settings = Expected with { Sky = new(night, clouds, clouds == CloudEffect.Low, night == NightSkyEffect.Stars), Brightness = 50 + 50 * (int)clouds, Autosave = clouds != CloudEffect.Low };
+            var settings = Expected with { Sky = new(night, clouds, clouds == CloudEffect.Low, night == NightSkyEffect.Stars, night == NightSkyEffect.Off), Brightness = 50 + 50 * (int)clouds, Autosave = clouds != CloudEffect.Low };
             store.Publish(settings);
             Check(store.Load() == (settings, null), $"Sky effects lost: {settings.Sky}");
         }

@@ -115,7 +115,7 @@ internal sealed class GameplayAudioEvidence
             previousLevels.X == x && previousLevels.Y == y && previousLevels.First == first &&
             previousLevels.Second == second && previousLevels.Third == third) return;
         // Continuous positions/envelopes are sampled, never presented as a complete event trace.
-        bool continuous = kind is AudioCommandKind.Listener or AudioCommandKind.MachinePosition or AudioCommandKind.Ambience;
+        bool continuous = kind is AudioCommandKind.Listener or AudioCommandKind.MachinePosition or AudioCommandKind.Ambience or AudioCommandKind.Rain;
         if (continuous && calls != 1 && (calls & 7) != 0) return;
         if (commandCount == commands.Length) { droppedCommands++; return; }
         bool finite = double.IsFinite(x) && double.IsFinite(y) && double.IsFinite(z) && double.IsFinite(first) && double.IsFinite(second) && double.IsFinite(third);
@@ -243,7 +243,7 @@ internal sealed class GameplayAudioEvidence
     }
 }
 
-internal enum AudioCommandKind { Listener, Footstep, Ambience, MachineStart, MachinePosition, MachineStop, Levels, Suspend, Action }
+internal enum AudioCommandKind { Listener, Footstep, Ambience, MachineStart, MachinePosition, MachineStop, Levels, Suspend, Action, Rain }
 internal readonly record struct AudioCommandObservation(AudioCommandKind Kind, long Timestamp, ulong Tick, bool Accepted,
     int Sound, double X, double Y, double Z, double First, double Second, double Third, bool Finite);
 internal readonly record struct AudioStateObservation(long Timestamp, ulong Tick, int State, int LastError, long QueueRefusals);
