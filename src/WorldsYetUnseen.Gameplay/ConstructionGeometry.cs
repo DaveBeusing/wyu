@@ -15,7 +15,8 @@ public enum ConstructionBlockType : byte
     Smelter = 5,
     Junction = 6,
     StoneCube = 7,
-    StoneLong = 8
+    StoneLong = 8,
+    Workbench = 9
 }
 
 public readonly record struct ConstructionAnchor(uint Id, long XMillimeters, long YMillimeters, long ZMillimeters,

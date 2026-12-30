@@ -12,7 +12,9 @@ public enum PowerChangeStatus
     NothingFits,
     OverloadConfirmation,
     CapacityExceeded,
-    SaveBudget
+    SaveBudget,
+    MissingMaterial,
+    OtherRecipe
 }
 
 public readonly record struct PowerChange(PowerChangeStatus Status, PowerState Power, InventoryState Inventory,
@@ -36,7 +38,7 @@ public static class PowerOperations
     }
 
     /// <summary>
-    /// Removes a device with its cables and returns its coal, ore and metal together with the construction refund.
+    /// Removes a device with its cables and returns its coal, ore, metal, material and pieces together with the construction refund.
     /// Battery charge, burning coal and unfinished progress are lost.
     /// </summary>
     public static PowerChange Remove(PowerState power, InventoryState inventory, uint id,
@@ -47,10 +49,12 @@ public static class PowerOperations
         if (!power.TryGetDevice(id, out var device))
             return new(PowerChangeStatus.NotFound, power, inventory);
         var returned = refund;
-        if (device.Input != 0)
+        if (device.Kind == PowerDeviceKind.Workbench)
+            returned = returned.AddRange(WorkbenchOperations.Material(device));
+        else if (device.Input != 0)
             returned = returned.Add(new(InputOf(device.Kind)!.Value, device.Input));
         if (device.Output != 0)
-            returned = returned.Add(new(InventoryItem.Metal, device.Output));
+            returned = returned.Add(new(OutputOf(device)!.Value, device.Output));
         var changed = Next(power) with
         {
             Devices = power.Devices.Remove(device),
@@ -107,7 +111,7 @@ public static class PowerOperations
                 InventoryOperations.Spend(inventory, item, moved));
     }
 
-    /// <summary>Takes up to <paramref name="quantity"/> coal, ore or metal out of a device.</summary>
+    /// <summary>Takes up to <paramref name="quantity"/> coal, ore, metal or finished pieces out of a device.</summary>
     public static PowerChange Take(PowerState power, InventoryState inventory, uint id, InventoryItem item, int quantity,
         bool allowOverload = false)
     {
@@ -115,13 +119,13 @@ public static class PowerOperations
             return new(PowerChangeStatus.Invalid, power, inventory);
         if (!power.TryGetDevice(id, out var device))
             return new(PowerChangeStatus.NotFound, power, inventory);
-        var output = device.Kind == PowerDeviceKind.Smelter && item == InventoryItem.Metal;
+        var output = OutputOf(device) == item;
         if (!output && InputOf(device.Kind) != item)
             return new(PowerChangeStatus.Invalid, power, inventory);
         var moved = Math.Min(quantity, output ? device.Output : device.Input);
         if (moved == 0)
             return new(PowerChangeStatus.NothingFits, power, inventory);
-        var changed = output ? device with { Output = (byte)(device.Output - moved) } :
+        var changed = output ? WorkbenchOperations.Emptied(device with { Output = (byte)(device.Output - moved) }) :
             device with { Input = (byte)(device.Input - moved) };
         return Finish(power, inventory, Replace(power, device, changed),
             InventoryOperations.Acquire(inventory, [new(item, moved)], allowOverload));
@@ -134,16 +138,24 @@ public static class PowerOperations
         _ => null
     };
 
+    /// <summary>What a device makes, or null.</summary>
+    public static InventoryItem? OutputOf(in PowerDevice device) => device.Kind switch
+    {
+        PowerDeviceKind.Smelter => InventoryItem.Metal,
+        PowerDeviceKind.Workbench when WorkbenchRecipes.TryGet(device.Recipe, out var recipe) => recipe.Product,
+        _ => null
+    };
+
     private static PowerCable Cable(uint from, uint to) => new(Math.Min(from, to), Math.Max(from, to));
 
-    private static bool CanEdit(PowerState power) => power.Revision < ulong.MaxValue;
+    internal static bool CanEdit(PowerState power) => power.Revision < ulong.MaxValue;
 
     private static PowerState Next(PowerState power) => power with { Revision = power.Revision + 1 };
 
-    private static PowerState Replace(PowerState power, PowerDevice before, PowerDevice after) =>
+    internal static PowerState Replace(PowerState power, PowerDevice before, PowerDevice after) =>
         Next(power) with { Devices = power.Devices.Replace(before, after) };
 
-    private static PowerChange Finish(PowerState before, InventoryState inventory, PowerState changed, InventoryChange stock) =>
+    internal static PowerChange Finish(PowerState before, InventoryState inventory, PowerState changed, InventoryChange stock) =>
         stock.Status == InventoryChangeStatus.Applied
             ? new(PowerChangeStatus.Applied, changed, stock.State, stock.ProjectedLoad)
             : new(stock.Status switch

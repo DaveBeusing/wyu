@@ -102,7 +102,7 @@ public static class PowerGrid
                     charge += Charge(device);
                     room += Room(device);
                     break;
-                case PowerDeviceKind.Smelter:
+                case PowerDeviceKind.Smelter or PowerDeviceKind.Workbench:
                     demand += Demand(device);
                     break;
             }
@@ -143,6 +143,12 @@ public static class PowerGrid
                             Output = (byte)(device.Output + 1)
                         };
                     break;
+                case PowerDeviceKind.Workbench:
+                    flow = -supplied.Next(Demand(device));
+                    var work = device.Energy - flow;
+                    device = device.Input == 0 || work < WorkbenchRecipes.EnergyOf(device.Recipe) ? device with { Energy = work } :
+                        device with { Energy = 0, Input = (byte)(device.Input - 1), Output = (byte)(device.Output + 1) };
+                    break;
             }
             flows[index] = flow;
         }
@@ -158,8 +164,9 @@ public static class PowerGrid
     private static int Room(in PowerDevice device) =>
         Math.Min(PowerRules.BatteryWatts, PowerRules.BatteryCapacity - device.Energy);
 
-    private static int Demand(in PowerDevice device) =>
-        device.Input >= PowerRules.OrePerMetal && device.Output < PowerRules.MetalCapacity
+    private static int Demand(in PowerDevice device) => device.Kind == PowerDeviceKind.Workbench
+        ? device.Input == 0 ? 0 : Math.Min(PowerRules.WorkbenchWatts, WorkbenchRecipes.EnergyOf(device.Recipe) - device.Energy)
+        : device.Input >= PowerRules.OrePerMetal && device.Output < PowerRules.MetalCapacity
             ? Math.Min(PowerRules.SmelterWatts, PowerRules.MetalEnergy - device.Energy) : 0;
 
     /// <summary>Divides a total in proportion to the limits. The parts add up exactly and none exceeds its limit.</summary>

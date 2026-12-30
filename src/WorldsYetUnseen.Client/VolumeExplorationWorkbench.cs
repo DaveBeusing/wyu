@@ -1,0 +1,116 @@
+using System.Text;
+using Groundwork.Core;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+
+namespace WorldsYetUnseen.Client;
+
+internal sealed partial class VolumeExploration
+{
+    /// <summary>The workbench whose recipes are open, or zero.</summary>
+    private uint _workbench;
+    private int _workbenchRow;
+    private string? _workbenchFeedback;
+
+    private void OpenWorkbench(uint id)
+    {
+        _workbench = id;
+        _workbenchFeedback = null;
+        ShowWorkbench();
+    }
+
+    private async Task HandleWorkbenchAsync(VolumeStreamingCoordinator terrain, InputSnapshot input, CancellationToken token)
+    {
+        if (Keys.Pressed(input, GameKey.UseDevice) || PrototypeMenu.Pressed(input, InputControl.Escape))
+        {
+            _workbench = 0;
+            if (overlay is not null)
+                overlay.Menu = null;
+            return;
+        }
+        if (ReadInventory() is not { } current || !current.Power.TryGetDevice(_workbench, out var device))
+            return;
+        if (PrototypeMenu.Pressed(input, InputControl.Up) || PrototypeMenu.Pressed(input, InputControl.Down))
+            _workbenchRow = Math.Clamp(_workbenchRow + (PrototypeMenu.Pressed(input, InputControl.Up) ? -1 : 1), 0, WorkbenchRecipes.All.Length - 1);
+
+        (PowerChange? Change, string Message)? action = null;
+        if (PrototypeMenu.Pressed(input, InputControl.Enter) || PrototypeMenu.Pressed(input, InputControl.NumpadEnter))
+            action = OrderPiece(current, device, WorkbenchRecipes.All[_workbenchRow]);
+        else if (Keys.Pressed(input, GameKey.TakePieces))
+            action = UsePowerDevice(current, device, take: true);
+        else if (Keys.Pressed(input, GameKey.CancelOrder))
+            action = CancelOrder(current, device);
+        if (action is { } chosen)
+        {
+            _workbenchFeedback = chosen.Change is not { } applied || await CommitPowerAsync(terrain, current,
+                current with { Power = applied.Power, Items = applied.Inventory, OreApproval = null }, token).ConfigureAwait(false)
+                ? chosen.Message : "The change was held. Nothing changed. Try again.";
+        }
+        ShowWorkbench();
+    }
+
+    private void ShowWorkbench()
+    {
+        if (overlay is not null && ReadInventory() is { } current && current.Power.TryGetDevice(_workbench, out var device))
+            overlay.Menu = WorkbenchMenu(current, device, _workbenchRow, _workbenchFeedback, Keys);
+    }
+
+    internal static (PowerChange? Change, string Message) OrderPiece(CaveInventory current, PowerDevice device, WorkbenchRecipe recipe)
+    {
+        var ordered = WorkbenchOperations.Order(current.Power, current.Items, device.Id, recipe, 1);
+        return ordered.Status switch
+        {
+            PowerChangeStatus.Applied => (ordered, $"{recipe} ordered."),
+            PowerChangeStatus.MissingMaterial => (null, "You do not carry enough material."),
+            PowerChangeStatus.OtherRecipe => (null, $"The workbench still holds {Name(device.Recipe)}. Take or cancel it first."),
+            PowerChangeStatus.NothingFits => (null, device.Output == 0 ? $"The workbench holds up to {PowerRules.WorkbenchPieces} pieces."
+                : $"The workbench holds up to {PowerRules.WorkbenchPieces} pieces. Take the finished ones first."),
+            _ => (null, "Nothing can be ordered now.")
+        };
+    }
+
+    internal static (PowerChange? Change, string Message) CancelOrder(CaveInventory current, PowerDevice device)
+    {
+        if (device.Input == 0)
+            return (null, "There is no order to cancel.");
+        var canceled = WorkbenchOperations.Cancel(current.Power, current.Items, device.Id);
+        return canceled.Status switch
+        {
+            PowerChangeStatus.Applied => (canceled, "Order canceled. Material returned."),
+            PowerChangeStatus.SaveBudget => (null, "The inventory save budget would be exceeded. The order stays."),
+            PowerChangeStatus.OverloadConfirmation or PowerChangeStatus.CapacityExceeded =>
+                (null, "The returned material does not fit your load. Make room first."),
+            _ => (null, "The order cannot be canceled now.")
+        };
+    }
+
+    internal static string WorkbenchMenu(CaveInventory current, PowerDevice device, int row, string? feedback, KeyBindings keys)
+    {
+        var text = new StringBuilder("Workbench\n").Append(DescribeOrder(device));
+        if (!current.Power.Cables.Any(cable => cable.First == device.Id || cable.Second == device.Id))
+            text.Append("\nNot connected to a generator or battery");
+        text.Append("\n\n");
+        for (var index = 0; index < WorkbenchRecipes.All.Length; index++)
+        {
+            var recipe = WorkbenchRecipes.All[index];
+            WorkbenchRecipes.TryGet(recipe, out var definition);
+            text.Append(index == row ? "> " : "  ").Append(recipe)
+                .Append(FormattableString.Invariant($" · {definition.Energy / (PowerRules.WorkbenchWatts * 60)} s\n"));
+            foreach (var (item, quantity) in definition.Cost)
+            {
+                var carried = current.Items.Count(item);
+                text.Append(FormattableString.Invariant($"    {quantity} {item.ToString().ToLowerInvariant()} · you carry {carried}"))
+                    .Append(carried < quantity ? FormattableString.Invariant($", {quantity - carried} missing") : "").Append('\n');
+            }
+        }
+        return text.Append(FormattableString.Invariant($"\nUp/Down select · Enter make one\n{keys.Name(GameKey.TakePieces)} take finished · {keys.Name(GameKey.CancelOrder)} cancel, material returns\n{keys.Name(GameKey.UseDevice)}/Esc close"))
+            .Append(feedback is null ? "" : $"\n\n{feedback}").ToString();
+    }
+
+    private static string DescribeOrder(PowerDevice device) => device.Recipe == WorkbenchRecipe.None ? "No order" :
+        WorkbenchRecipes.TryGet(device.Recipe, out var definition) && device.Input != 0
+            ? FormattableString.Invariant($"{device.Recipe}: {device.Output} finished · {device.Input} to do · next {100L * device.Energy / definition.Energy} %")
+            : FormattableString.Invariant($"{device.Recipe}: {device.Output} finished");
+
+    private static string Name(WorkbenchRecipe recipe) => recipe.ToString().ToLowerInvariant();
+}

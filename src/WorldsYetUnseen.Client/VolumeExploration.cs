@@ -444,6 +444,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (!scripted && !PanelOpen && await HandleConstructionAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
                 continue;
+            if (!scripted && _workbench != 0)
+            {
+                await HandleWorkbenchAsync(terrain, input, token).ConfigureAwait(false);
+                continue;
+            }
             if (!scripted && !_constructionOpen && !_waypointsOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
                 continue;
             if (!scripted && !_constructionOpen && await HandleWaypointsAsync(terrain, state, input, token).ConfigureAwait(false))
