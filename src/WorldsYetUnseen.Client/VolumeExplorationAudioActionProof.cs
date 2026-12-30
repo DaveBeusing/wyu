@@ -52,6 +52,10 @@ internal sealed partial class VolumeExploration
         using var audio = _audio = new GameplayAudioRuntime(openDevice: false);
         audio.SetLevels(1, 1, 1, false);
 
+        // Away from the mouth and back to it.
+        await StepsAsync(2, _ => (-1, 0), 120).ConfigureAwait(false);
+        await StepsAsync(2, _ => (1, 0), 120).ConfigureAwait(false);
+        Check(events.All(name => name == "step on rock 21"), "The surface of the cave world has the wrong steps.");
         Check(cave!.Enclosure(state.Position) == 0, "The surface beside the cave mouth sounds like a cave.");
         var largest = 0f;
         var before = cave.Enclosure(state.Position);
@@ -100,7 +104,28 @@ internal sealed partial class VolumeExploration
         ObserveTerrainEditAudio(TerrainPublicationOutcome.Presented, VolumeBrushOperation.Remove, center);
         PauseAudio();
         await SilentAsync("an action before a pause").ConfigureAwait(false);
+
+        // Uneven cave ground breaks contact all the time. Steps must sound there too.
+        await StepsAsync(2, tick => Math.SinCos(tick / 40 * 2.4) is var turn ? (turn.Cos, turn.Sin) : default, 900).ConfigureAwait(false);
+        Check(events[^1] is "step on rock 22" or "step on rock 26", $"The cave floor has the wrong steps: {events[^1]}");
         return [.. events];
+
+        async Task StepsAsync(int count, Func<int, (double Forward, double Right)> route, int limit)
+        {
+            for (var tick = 0; count > 0; tick++)
+            {
+                Check(tick < limit, "Walking on cave rock makes no sound.");
+                var started = audio.StatisticsProof().StartedVoices;
+                var (forward, right) = route(tick);
+                await WalkAsync(forward, right).ConfigureAwait(false);
+                // The first tick also starts the two ambience loops.
+                if (started < 2 || audio.StatisticsProof().StartedVoices == started) continue;
+                Check(PublishedFootstepMaterial.TryRead(terrain, _ports, _published, state.Position, state, out var material) &&
+                    CavePlanet.TryFootstep(material, out _), "A step sounded without published rock below it.");
+                events.Add($"step on rock {material}");
+                count--;
+            }
+        }
 
         async Task PublishAsync(PlanetVector position, PlanetVector heading)
         {
@@ -117,7 +142,7 @@ internal sealed partial class VolumeExploration
             Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         }
 
-        async Task WalkAsync(double forward)
+        async Task WalkAsync(double forward, double right = 0)
         {
             if (terrain.View.Frame.TryRebase(state.Position, out _))
             {
@@ -126,7 +151,7 @@ internal sealed partial class VolumeExploration
             }
             var begin = await BeginAsync(token).ConfigureAwait(false);
             terrain.BeginTick(begin);
-            var draft = PlanCaveMovement(terrain, state, forward, 0, out var status);
+            var draft = PlanCaveMovement(terrain, state, forward, right, out var status);
             var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
             var prepared = draft is null ? null : terrain.TryPrepareMovement(draft, cut, []);
             Check(Finish(cut, prepared).Status == BarrierStatus.Committed && draft is not null, $"Audio route held ({status}).");
@@ -137,6 +162,7 @@ internal sealed partial class VolumeExploration
             Check(terrain.Statistics.Generations == generations && terrain.Statistics.Used == used, "Sound requested terrain.");
             state = draft.Result.State;
             audio.RenderProof(samples);
+            Drain(terrain);
         }
 
         async Task HearAsync(string name)

@@ -18,6 +18,11 @@ internal static class GameplayAudioRecipesTests
             "Unknown material invented a recipe");
         Check(GameplayAudioRecipes.Describe(basalt) == new GameplaySoundRecipe(GameplayAudioBus.Footsteps, false), "Footsteps must finish");
         Check(GameplayAudioRecipes.Describe(GameplaySound.CraftThruster) == new GameplaySoundRecipe(GameplayAudioBus.Machinery, true), "Craft owns machinery loop");
+        foreach (var (rock, step) in new[] { (CavePlanet.ShallowRock, GameplaySound.BasaltFootstep), (CavePlanet.DeepRock, GameplaySound.BasaltFootstep),
+            (CavePlanet.MiddleRock, GameplaySound.SlateFootstep), (CavePlanet.Ore, GameplaySound.SlateFootstep) })
+            Check(CavePlanet.TryFootstep(rock, out var heard) && heard == step, "Cave rock mapping");
+        Check(!CavePlanet.TryFootstep(0, out _) && !CavePlanet.TryFootstep((ushort)ReferenceTerrainMaterial.Basalt, out _), "Unknown cave rock invented a step");
+        Check(GameplayAudioRecipes.Describe(GameplaySound.SlateFootstep) == new GameplaySoundRecipe(GameplayAudioBus.Footsteps, false), "Slate step must finish");
         foreach (var action in new[] { GameplaySound.TerrainDig, GameplaySound.TerrainFill, GameplaySound.BlockPlace, GameplaySound.BlockDismantle })
             Check(GameplayAudioRecipes.Describe(action) == new GameplaySoundRecipe(GameplayAudioBus.Actions, false), "Actions must finish");
         Reject(() => GameplayAudioRecipes.Describe((GameplaySound)999));

@@ -63,7 +63,7 @@ internal sealed partial class VolumeExploration : IDisposable
             var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
             audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
             audio.Ambience(cave?.Enclosure(after.Position) ?? 0);
-            if (!audio.AdvanceStride(before.Position,after.Position,result.Grounded && result.Status==PlanetWalkStatus.Moved)) return;
+            if (!audio.AdvanceStride(before.Position,after.Position,result.Status==PlanetWalkStatus.Moved,result.Grounded)) return;
             if (ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings)
             {
                 var up = Unit(after.Position);
@@ -73,7 +73,7 @@ internal sealed partial class VolumeExploration : IDisposable
                 if (Collision(buildings).Sweep(ConstructionCollision.Body(after),ConstructionCollision.Body(below)).Status != VolumeQueryStatus.Clear) return;
             }
             if (PublishedFootstepMaterial.TryRead(terrain, _ports, _published, after.Position, after, out var material) &&
-                GameplayAudioRecipes.TryFootstep(material, out var sound)) audio.Footstep(sound, after.Position);
+                (cave is null ? GameplayAudioRecipes.TryFootstep(material, out var sound) : CavePlanet.TryFootstep(material, out sound))) audio.Footstep(sound, after.Position);
         }
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }
@@ -98,7 +98,10 @@ internal sealed class GameplayAudioRuntime : IDisposable
     private int actionCount;
     private bool suspended=true, muted, settingsDirty, silencePending;
     private float master=1,effects=1,environment=1;
+    // Uneven rock breaks contact for a few ticks between two steps. A longer gap is a fall.
+    private const int StrideAirTicks = 6;
     private float stride;
+    private int airTicks;
     private bool observed;
     private PlanetVector lastFoot;
     private Vector3 listener;
@@ -147,13 +150,19 @@ internal sealed class GameplayAudioRuntime : IDisposable
         PlayActions();
         ObserveOutput();
     }
-    internal bool AdvanceStride(PlanetVector before,PlanetVector after,bool moved)
+    internal bool AdvanceStride(PlanetVector before,PlanetVector after,bool moved,bool grounded=true)
     {
         double dx=after.X-before.X,dy=after.Y-before.Y,dz=after.Z-before.Z;
         double distance=Math.Sqrt(dx*dx+dy*dy+dz*dz);
         bool gap=!observed || before!=lastFoot;
         observed=true; lastFoot=after;
-        if(!moved || gap || distance>.2) { stride=0; return false; }
+        if(!moved || gap || distance>.2) { stride=0; airTicks=0; return false; }
+        if(!grounded)
+        {
+            if(++airTicks>StrideAirTicks) stride=0;
+            return false;
+        }
+        airTicks=0;
         stride+=(float)distance;
         if(stride<.65f) return false;
         stride=0; return true;
@@ -295,6 +304,9 @@ internal sealed class GameplayAudioRuntime : IDisposable
 
 internal static class PublishedFootstepMaterial
 {
+    // On a slope the round body rests beside the foot point, which then hangs above the ground.
+    // This is that height on the steepest walkable ground (45 degrees), with the 2 cm support reach.
+    private const double Reach = PlanetSurfaceWalker.BodyRadius * 0.41421356237309515 + 0.02 * 1.4142135623730951;
     // The nullable player supports fixture worlds without a player; the live caller
     // always supplies its exact committed walking result. No terrain work is admitted.
     internal static bool TryRead(VolumeStreamingCoordinator terrain, WorldPublicationPorts ports,
@@ -314,14 +326,14 @@ internal static class PublishedFootstepMaterial
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
         var queryLimits = limits ?? new VolumeQueryLimits(65_536,64);
         var probe = lease.Raycast(new(foot.X+up.X*.04,foot.Y+up.Y*.04,foot.Z+up.Z*.04),
-            new(foot.X-up.X*.04,foot.Y-up.Y*.04,foot.Z-up.Z*.04),hits,queryLimits);
+            new(foot.X-up.X*Reach,foot.Y-up.Y*Reach,foot.Z-up.Z*Reach),hits,queryLimits);
         var current = ports.Committed.Read();
         if(probe.Status != VolumeQueryStatus.Contact || probe.Count == 0 || probe.Terrain != expected ||
             !ReferenceEquals(cut.Root,current.Root) || cut.Stamp != current.Stamp) return false;
         var hit = hits[0];
         double dx=hit.Position.X-foot.X, dy=hit.Position.Y-foot.Y, dz=hit.Position.Z-foot.Z;
         if(hit.Normal.X*up.X+hit.Normal.Y*up.Y+hit.Normal.Z*up.Z < .7071067811865476 ||
-            dx*dx+dy*dy+dz*dz > .041*.041) return false;
+            dx*dx+dy*dy+dz*dz > (Reach+.001)*(Reach+.001)) return false;
         material = hit.Material;
         return true;
     }

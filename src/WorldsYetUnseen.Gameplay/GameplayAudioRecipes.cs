@@ -1,7 +1,7 @@
 namespace WorldsYetUnseen.Gameplay;
 
 public enum GameplaySound { BasaltFootstep, OchreStoneFootstep, CraftThruster, ExteriorAir, CaveAir,
-    TerrainDig, TerrainFill, BlockPlace, BlockDismantle }
+    TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep }
 public enum GameplayAudioBus { Footsteps, Machinery, Environment, Actions }
 public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loop);
 
@@ -12,7 +12,7 @@ public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loo
 /// </summary>
 public static class GameplayAudioRecipes
 {
-    public const string ContentRecipe = "wyu.original-audio.v2";
+    public const string ContentRecipe = "wyu.original-audio.v3";
 
     // Material IDs belong to the existing reference world's published material catalogue.
     // Missing/stale publication and unknown materials must not invent a footstep sound.
@@ -28,7 +28,7 @@ public static class GameplayAudioRecipes
 
     public static GameplaySoundRecipe Describe(GameplaySound sound) => sound switch
     {
-        GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep => new(GameplayAudioBus.Footsteps, false),
+        GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep or GameplaySound.SlateFootstep => new(GameplayAudioBus.Footsteps, false),
         GameplaySound.CraftThruster => new(GameplayAudioBus.Machinery, true),
         GameplaySound.ExteriorAir or GameplaySound.CaveAir => new(GameplayAudioBus.Environment, true),
         GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockPlace or GameplaySound.BlockDismantle =>
@@ -61,6 +61,7 @@ public static class GameplayAudioRecipes
             GameplaySound.CraftThruster => sampleRate / 2,
             GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockDismantle => sampleRate / 4,
             GameplaySound.BlockPlace => sampleRate / 6,
+            GameplaySound.SlateFootstep => sampleRate / 10,
             _ => sampleRate,
         };
         // Dismantling is two strikes, every other one-shot is a single one.
@@ -85,6 +86,7 @@ public static class GameplayAudioRecipes
                 GameplaySound.TerrainFill => (filtered * 3 + Triangle(frame, sampleRate, 70)) / 4,
                 GameplaySound.BlockPlace => (Triangle(frame, sampleRate, 220) * 2 + Triangle(frame, sampleRate, 587) + noise) / 4,
                 GameplaySound.BlockDismantle => (Triangle(frame, sampleRate, frame < strike ? 440 : 294) * 2 + noise) / 3,
+                GameplaySound.SlateFootstep => (noise * 2 + Triangle(frame, sampleRate, 190)) / 3,
                 _ => 0,
             };
             if (!recipe.Loop)
