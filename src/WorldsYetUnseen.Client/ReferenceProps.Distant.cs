@@ -229,17 +229,19 @@ internal sealed partial class ReferenceProps
                 var kind = Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant);
                 if (kind is not (StoneModelIndex or TreeModelIndex))
                     continue;
-                var owner = new PropCellKey(key.X >> 2, key.Y >> 2, key.Z + DistantLayer);
+                var owner = DistantGroup(key);
                 if (!groups.TryGetValue(owner, out var group))
                     groups.Add(owner, group = []);
-                var member = (uint)((key.Y & 3) * DistantCellSpan + (key.X & 3));
-                group.Add((member * Candidates + (uint)ordinal, kind, hash, up, foot, normal));
+                group.Add((DistantMember(key) * Candidates + (uint)ordinal, kind, hash, up, foot, normal));
             }
         }
 
         bool Inside(PlanetVector point) => point.X >= minimum.X && point.X <= maximum.X && point.Y >= minimum.Y &&
             point.Y <= maximum.Y && point.Z >= minimum.Z && point.Z <= maximum.Z;
     }
+
+    private static PropCellKey DistantGroup(PropCellKey cell) => new(cell.X >> 2, cell.Y >> 2, cell.Z + DistantLayer);
+    private static uint DistantMember(PropCellKey cell) => (uint)((cell.Y & 3) * DistantCellSpan + (cell.X & 3));
 
     private bool TryCellCenter(PropCellKey key, out PlanetVector middle)
     {
@@ -370,13 +372,14 @@ internal sealed partial class ReferenceProps
             if (stream.TryRequest(cell.Key, Math.Max(1, cell.Placements.Length), out var request) != PropCellResult.Accepted)
                 return;
             next.Dequeue();
-            if (stream.TryStage(request, cell.Origin, cell.Placements) != PropCellResult.Accepted)
+            var fadeIn = !_leavingNear.Contains(cell.Key);
+            if (stream.TryStage(request, cell.Origin, cell.Placements, fadeIn) != PropCellResult.Accepted)
             {
                 stream.CompleteWorker(request);
                 Failed++;
                 continue;
             }
-            StagedForProof?.Invoke(request);
+            StagedForProof?.Invoke(request, fadeIn);
             _distantVersion++;
             if (cell.Placements.Length == 0)
                 _distantStaged.Remove(cell.Key);

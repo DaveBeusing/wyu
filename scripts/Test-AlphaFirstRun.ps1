@@ -20,7 +20,16 @@ public static class WyuAlphaTestNative
 {
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    // The client draws in physical pixels. The window sizes in its settings are units of the display scale.
+    public static double ClientWidth(IntPtr hwnd)
+    {
+        var previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
+        try { return GetClientRect(hwnd, out Rect rect) ? (rect.Right - rect.Left) * 96d / GetDpiForWindow(hwnd) : 0; }
+        finally { if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous); }
+    }
     [DllImport("user32.dll", SetLastError = true)] public static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr key, IntPtr flags);
 }
 '@
@@ -48,9 +57,9 @@ function Send-Key([int]$Key) {
 }
 
 function Get-ClientWidth {
-    $rect = [WyuAlphaTestNative+Rect]::new()
-    if (![WyuAlphaTestNative]::GetClientRect($process.MainWindowHandle, [ref]$rect)) { throw 'Cannot read client size.' }
-    $rect.Right - $rect.Left
+    $width = [WyuAlphaTestNative]::ClientWidth($process.MainWindowHandle)
+    if ($width -le 0) { throw 'Cannot read client size.' }
+    [Math]::Round($width)
 }
 
 function Stop-Client {

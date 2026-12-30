@@ -35,6 +35,16 @@ internal static partial class BiomeMeasurements
     [LibraryImport("kernel32.dll")]
     private static partial int QueryThreadCycleTime(nint thread, out ulong cycles);
 
+    internal static void WritePipelines(Groundwork.Rendering.D3D12.D3D12PipelineTrace? trace)
+    {
+        if (trace is null)
+            return;
+        var records = trace.Read(out var dropped);
+        Console.WriteLine(FormattableString.Invariant($"WP13 PIPELINES {records.Length} dropped {dropped}"));
+        foreach (var record in records)
+            WriteInterval("pipeline:" + record.Shader, record.StartedQpc, record.FinishedQpc);
+    }
+
     internal static void Write(string phase, long start)
     {
         if (start != 0)

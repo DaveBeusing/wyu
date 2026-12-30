@@ -91,7 +91,7 @@ internal sealed class ConstructionVisuals
         var maxInstances = (props?.InstanceCapacity ?? 0) + ConstructionState.MaximumBlocks + cableInstances + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
         var perCell = Math.Max(CablePlacements, props?.InstancesPerCell ?? 1);
         _stream = new(new(maxCells, maxCells, maxInstances, maxInstances, assets.Length * 2),
-            perCell, props?.RenderSeed ?? 0, 1, assets);
+            perCell, props?.RenderSeed ?? 0, 1, assets, props?.Fade ?? default);
         _props = props;
         _publication = default;
         _built = null;
@@ -241,7 +241,7 @@ internal sealed class ConstructionVisuals
             Span<PropPlacement> placement = [new(0, _looseModel, Vector3.Zero, body.State.Orientation,
                 (float)(body.Settings.Radius / 0.18), uint.MaxValue)];
             var p = body.State.Position;
-            if (stream.TryStage(request, new(p.X,p.Y,p.Z), placement) != PropCellResult.Accepted)
+            if (stream.TryStage(request, new(p.X,p.Y,p.Z), placement, fadeIn: false) != PropCellResult.Accepted)
             { stream.CompleteWorker(request); return false; }
         }
         _shownLoose.Clear();
@@ -286,7 +286,8 @@ internal sealed class ConstructionVisuals
             0, 0, 0, 1);
         var orientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(basis));
         Span<PropPlacement> placement = [new(0, model, Vector3.Zero, orientation, 1, tint)];
-        if (stream.TryStage(request, center, placement) == PropCellResult.Accepted)
+        // Plants and stones on this stream fade in. Blocks, cables, craft parts and loose rocks are solid at once.
+        if (stream.TryStage(request, center, placement, fadeIn: false) == PropCellResult.Accepted)
             return true;
         stream.CompleteWorker(request);
         return false;
@@ -303,7 +304,7 @@ internal sealed class ConstructionVisuals
         var count = PlaceCable(FlightVector.Subtract(end, start), FirstCableModel, pieces);
         if (stream.TryRequest(key, count, out var request) != PropCellResult.Accepted)
             return false;
-        if (stream.TryStage(request, new(start.X, start.Y, start.Z), pieces[..count]) == PropCellResult.Accepted)
+        if (stream.TryStage(request, new(start.X, start.Y, start.Z), pieces[..count], fadeIn: false) == PropCellResult.Accepted)
             return true;
         stream.CompleteWorker(request);
         return false;
