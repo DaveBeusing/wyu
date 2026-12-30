@@ -50,7 +50,7 @@ internal static partial class GameHost
         {
             Check(InventoryCheckpoint.Read(checkpoint, out var items, out var construction, out var landing, out _, out var craft) ==
                 SaveGameValidation.Valid && items is not null && construction is not null, "Edited inventory decode failed.");
-            return new(world, items!, landing) { Construction = construction!, Craft = craft };
+            return new(world, items!, landing) { Construction = construction!, Craft = craft, FreeGround = true };
         }
 
         static ReferenceBiomeBlend[]? Biomes(ReferencePlanet? planet)
