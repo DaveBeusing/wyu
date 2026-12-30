@@ -92,6 +92,8 @@ internal static class VolumeTreeMaterialProof
             day.View == camera.View && day.Fog == camera.Fog && day.Tint == Vector4.One,
             "Tree lighting changed sky, canonical camera, publication or fog inputs.");
         Require(day == ReferenceSunlight.Apply(camera, 9000, 0), "Tree preview forked the existing lighting implementation.");
+        Require(ReferenceSunlight.Apply(camera, 9000, 0, propShadows: true) == day with { PropShadows = true } &&
+            ReferenceSunlight.Apply(nightCamera, 9000, 0, propShadows: true) == night, "Prop shadows must follow direct sunlight and change no other input.");
     }
 
     private static void Require(bool condition, string message)

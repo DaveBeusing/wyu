@@ -32,6 +32,7 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
         new("relief", "Strongest nearby relief behind lower ground, morning light", 43, 3_000, -2.75f, -.05f, Scene),
         // One world: the two places are 110 m apart.
         new("open-valley", "Open valley with several ridges behind it, low morning sun on the right", ReferenceViewpoints.OpenValley, Ridges),
+        new("open-valley-shadows", "The same place and camera with shadows of trees and rocks", ReferenceViewpoints.OpenValley, [.. Ridges, "--preview-prop-shadows"]),
         new("ridge-layers", "Ridges behind each other up to the horizon, a walk away from open-valley", ReferenceViewpoints.RidgeLayers, Ridges),
         new("valley-dawn", "Moist lowland at sunrise, dense mist", 33, Day, Sunrise, .05f, Scene),
         new("valley-noon", "The same place and camera at noon", 33, Noon, Sunrise, .05f, Scene),

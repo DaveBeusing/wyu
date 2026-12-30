@@ -31,6 +31,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         new("fog", 8, static checks => checks.Fog()),
         new("brightness", 22, static checks => checks.Brightness()),
         new("ground", 22, static checks => checks.Ground()),
+        new("shadows", 22, static checks => checks.PropShadows()),
         new("solid", 24, static checks => checks.SolidTrees()),
         new("ridge-layers", 13, static checks => checks.Viewpoint("ridge-layers", measure: false)),
         new("autosave", 340, static checks => checks.AutosaveAfterLanding(), OnRequest: true),
@@ -41,13 +42,17 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     private const string FullResolution = "DisplayScale", Autosave = "AutosavePrompt", CoalWorlds = "HasCoal";
     private const string DistantProps = "DistantInstanceCapacity";
     private const string FadeOption = "WYU_WP16_FADE", DrawPeakOption = "WYU_WP16_DRAW_PEAK";
-    private const string GravelOption = "WYU_GRAVEL_GROUND";
+    private const string GravelOption = "WYU_GRAVEL_GROUND", ShadowOption = "--preview-prop-shadows", ShadowRow = "Tree and rock shadows";
     private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
     // The engine drops the fade above 2,048 fading runs. Every run is one draw, so this keeps a margin.
     private const double MaximumFadeDraws = 1500;
     // Text panels cover the left side, at 150 % display scale up to 56 % of the width. Pictures are measured to the right of them.
     private const double Left = .58, Right = .98;
     private static readonly Region View = new(Left, .1, Right, .95), GroundArea = new(Left, .7, Right, .95);
+    // Trees and rocks stand in the lower half of open-valley, and the low sun throws their shadows towards the eye.
+    private static readonly Region ShadowArea = new(Left, .5, Right, .95);
+    // An estimate until the first run on the reference machine: one near tree shadow alone covers more.
+    private const double ShadowLevels = 8, MinimumShadowShare = .02;
     private string _run = "";
 
     private string Worlds => Path.Combine(data, "horizon");
@@ -98,6 +103,8 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             game.UntilText("Night sky");
             game.Adjust("Clouds", "High");
             game.Adjust("Distant hills", "On");
+            if (contains(ShadowOption))
+                game.Adjust(ShadowRow, "On");
             game.Press(Key.Escape);
             game.UntilText("Sky and hills On");
             return "chosen";
@@ -131,6 +138,14 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             Require(saved.RootElement.GetProperty("sizeIndex").GetInt32() == 1 && saved.RootElement.GetProperty("clouds").GetString() == "High" &&
                 saved.RootElement.GetProperty("distantHills").GetBoolean(), "settings.json does not contain the chosen values");
             return $"{large.Width}x{large.Height}";
+        });
+        Check("Shadows of trees and rocks can be chosen", 44, "the choice is saved", () =>
+        {
+            RequireFeature(contains(ShadowOption), "This build has no shadows of trees and rocks.");
+            using var saved = JsonDocument.Parse(File.ReadAllBytes(SettingsFile(Worlds)));
+            Require(saved.RootElement.TryGetProperty("propShadows", out var shadows) && shadows.ValueKind == JsonValueKind.True,
+                "settings.json does not contain the choice");
+            return "saved";
         });
         Check("Hints show the changed key", 379, "settings.json and the Controls page name K", () =>
         {
@@ -223,7 +238,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             game.Press(Key.Enter);
             game.Select("Sky and hills");
             game.Press(Key.Enter);
-            game.UntilText("Active now: stars, clouds (high quality), distant hills", 10);
+            game.UntilText($"Active now: stars, clouds (high quality), distant hills{(contains(ShadowOption) ? ", tree and rock shadows" : "")}", 10);
             game.Press(Key.Escape);
             game.UntilText("Settings | ");
             game.Press(Key.Escape);
@@ -897,6 +912,31 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             var change = pictures[0].Difference(pictures[1], GroundArea);
             Require(change >= MinimumGravelChange, Invariant($"change {change:F1}"));
             return Invariant($"change {change:F1}");
+        });
+    }
+
+    private void PropShadows()
+    {
+        const string shown = "Shadows of trees and rocks are drawn", counted = "Trees and rocks around the player cast shadows";
+        var limit = Invariant($"at least {MinimumShadowShare:0%} more of the ground is darker by {ShadowLevels:0} of 255");
+        if (!contains(ShadowOption))
+        {
+            Check(shown, 44, limit, () => throw new FeatureMissingException("This build has no shadows of trees and rocks."));
+            return;
+        }
+        var without = Show("open-valley", "shadows-off", "Trees and rocks without shadows, the default", []);
+        var with = Show("open-valley-shadows", "shadows-on", "The same place with shadows of trees and rocks", new() { [DrawPeakOption] = "1" });
+        Check(shown, 44, limit, () =>
+        {
+            var share = with.Darkened(without, ShadowArea, ShadowLevels);
+            Require(share >= MinimumShadowShare, Invariant($"{share:0.0%} darker"));
+            return Invariant($"{share:0.0%} darker");
+        });
+        Check(counted, 44, "at least one prop in the shadow maps", () =>
+        {
+            var props = MenuText.PeakPropShadows(File.ReadAllText(Path.Combine(report.Root, "client.log")));
+            Require(props is > 0, "none");
+            return Invariant($"at most {props:0} in one frame");
         });
     }
 

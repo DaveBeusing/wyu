@@ -14,6 +14,7 @@ Without a valid name the program lists all views and exits.
 | `detail` | plants and ground at close range | 478 | 12,000 | -1.57 / -0.50 |
 | `relief` | strongest nearby relief behind lower ground, morning light | 43 | 3,000 | -2.75 / -0.05 |
 | `open-valley` | open valley with several ridges behind it, low morning sun on the right | 18 | 900 | 1.05 / -0.05 |
+| `open-valley-shadows` | same place and camera with shadows of trees and rocks | 18 | 900 | 1.05 / -0.05 |
 | `ridge-layers` | ridges behind each other up to the horizon, same world | 18 | 900 | 0.21 / -0.05 |
 | `valley-dawn` | moist lowland at sunrise, dense mist | 33 | 36,000 | 1.57 / 0.05 |
 | `valley-noon` | same place and camera at noon | 33 | 9,000 | 1.57 / 0.05 |
@@ -32,6 +33,7 @@ Without a valid name the program lists all views and exits.
 
 `banner`, `detail` and `relief` are the three viewpoints for #67. `open-valley` and `ridge-layers` add the ridge layers.
 They use `--preview-distant-terrain` and stand 110 m apart in one world, so a player can walk from one to the other.
+`open-valley-shadows` differs from `open-valley` only by `--preview-prop-shadows`.
 The exact options of each view are in `src/WorldsYetUnseen.Client/SceneView.cs`.
 
 The three `layers-` views use the places and cameras of the `clouds-` views with `--preview-cloud-layers`. A flight to

@@ -23,13 +23,13 @@ internal static class SkyEffectsMode
         PreviewActivity: effects.NightSky == NightSkyEffect.Aurora ? null : 0, FreeTestWorld: freeTestWorld,
         PreviewClouds: effects.Clouds != CloudEffect.Off, PreviewCloudShapeOnly: effects.Clouds == CloudEffect.Low,
         PreviewCloudLayers: effects.Clouds == CloudEffect.Layers, PreviewGroundFog: effects.GroundFog,
-        PreviewDistantTerrain: effects.DistantHills, PreviewRain: effects.RainFalls);
+        PreviewDistantTerrain: effects.DistantHills, PreviewRain: effects.RainFalls, PreviewPropShadows: effects.PropShadows);
 
     internal static SkyEffects FromOptions(VolumeAuroraOptions options) => new(
         options.PreviewActivity == 0 ? NightSkyEffect.Stars : NightSkyEffect.Aurora,
         !options.PreviewClouds ? CloudEffect.Off : options.PreviewCloudLayers ? CloudEffect.Layers :
             options.PreviewCloudShapeOnly ? CloudEffect.Low : CloudEffect.High,
-        options.PreviewGroundFog, options.PreviewDistantTerrain, options.PreviewRain);
+        options.PreviewGroundFog, options.PreviewDistantTerrain, options.PreviewRain, options.PreviewPropShadows);
 
     /// <summary>The effects of this session and whether the renderer draws them.</summary>
     /// <param name="status">The last observed optical status, or null before the first one.</param>
@@ -40,12 +40,12 @@ internal static class SkyEffectsMode
             return reason is null ? "Active now: none" : $"Not active: {reason}";
         var effects = FromOptions(options);
         if (!skyEnabled)
-            return effects.DistantHills ? "Active now: distant hills. The sky is switched off in the console"
+            return effects.DescribeGround() is { } ground ? $"Active now: {ground}. The sky is switched off in the console"
                 : "Not active: The sky is switched off in the console";
         var active = $"Active now: {effects.Describe()}";
         if (effects.Clouds == CloudEffect.Layers && !sceneColor)
             return $"{active}. Cloud layers are not drawn without scene color output";
-        // Stars and hills do not use the optical pass that this status describes.
+        // Stars, hills and shadows do not use the optical pass that this status describes.
         if (effects is { NightSky: not NightSkyEffect.Aurora, Clouds: CloudEffect.Off, GroundFog: false })
             return active;
         return status switch

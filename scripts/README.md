@@ -58,13 +58,14 @@ the way out of the caves, digging and filling with stone, dense fog, the ground 
 and a power supply with generator, smelter and cable. The last three also turn the view with the mouse.
 
 It also compares the window with the display scale, looks for clouds in the largest window, scans for coal and can check
-that an autosave opens again after a flight. In the open valley it reads how many draws the fading plants need.
+that an autosave opens again after a flight. In the open valley it reads how many draws the fading plants need
+and compares the ground with and without the shadows of trees and rocks.
 
 ```powershell
 dotnet run --project scripts/PlayCheck -c Release -- <WorldsYetUnseen.Client.exe> <new output directory>
 ```
 
-Without arguments it lists the runs and their expected time, about 4.5 minutes in the foreground in total. `--only fog,cave`
+Without arguments it lists the runs and their expected time, about 5 minutes in the foreground in total. `--only fog,cave`
 starts single runs. `fog`, `brightness`, `waypoints` and `power` use the world of `menus`; `cave-continue` uses the world of `cave`.
 `sharp` also uses the world of `menus`. `autosave` starts only when it is named: the game saves by itself after five minutes,
 so the run takes almost six.

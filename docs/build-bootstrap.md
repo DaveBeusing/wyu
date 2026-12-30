@@ -633,6 +633,7 @@ See [terrain edits and checkpoints](wp11-volume-save.md#autosave).
 | Clouds | Off, Low, High, Layers | `--preview-clouds` (Low: with `--preview-cloud-shape-only`; Layers: with `--preview-cloud-layers`) |
 | Ground fog | Off, On | `--preview-ground-fog` |
 | Distant hills | Off, On | `--preview-distant-terrain` |
+| Tree and rock shadows | Off, On | `--preview-prop-shadows` |
 | Rain sound | Off, On | `--preview-rain` (needs `--preview-cloud-layers`) |
 
 Any effect also shows the stars. The effects need a Far Horizon world (**New Far

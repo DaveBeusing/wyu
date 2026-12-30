@@ -63,7 +63,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
     private const int ApplyRow = 11;
     private const int CancelRow = 12;
     private const int ResetRow = 13;
-    private const int SkyBackRow = 5;
+    private const int SkyBackRow = 6;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
@@ -188,7 +188,8 @@ internal sealed class SettingsEditor(SettingsTarget target)
                     1 => sky with { Clouds = (CloudEffect)Math.Clamp((int)sky.Clouds + direction, 0, (int)CloudEffect.Layers) },
                     2 => sky with { GroundFog = !sky.GroundFog },
                     3 => sky with { DistantHills = !sky.DistantHills },
-                    4 => sky with { Rain = !sky.Rain },
+                    4 => sky with { PropShadows = !sky.PropShadows },
+                    5 => sky with { Rain = !sky.Rain },
                     _ => sky,
                 },
             };
@@ -209,6 +210,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
         [
             $"Night sky {night}", $"Clouds {sky.Clouds}", $"Ground fog {(sky.GroundFog ? "On" : "Off")}",
             $"Distant hills {(sky.DistantHills ? "On" : "Off")}",
+            $"Tree and rock shadows {(sky.PropShadows ? "On" : "Off")}",
             $"Rain sound {(!sky.Rain ? "Off" : sky.RainFalls ? "On" : "On (needs Clouds Layers)")}", "Back",
         ];
         labels[_skySelection] = "> " + labels[_skySelection];
