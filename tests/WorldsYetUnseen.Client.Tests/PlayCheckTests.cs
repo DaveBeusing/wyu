@@ -103,6 +103,22 @@ internal static class PlayCheckTests
         throw new InvalidOperationException("A thing out of view must not be found.");
     }
 
+    internal static void CopiedWorldsKeepEmptyFolders()
+    {
+        var root = Directory.CreateTempSubdirectory("wyu-play-check-").FullName;
+        try
+        {
+            var source = Path.Combine(root, "source");
+            Directory.CreateDirectory(Path.Combine(source, "v2", "slot", "staging"));
+            File.WriteAllText(Path.Combine(source, "v2", "slot", "volume.a"), "world");
+            var target = Path.Combine(root, "copy", "worlds");
+            WorldFolder.Copy(source, target);
+            Require(Directory.Exists(Path.Combine(target, "v2", "slot", "staging")), "The copy lacks the empty staging folder.");
+            Require(File.ReadAllText(Path.Combine(target, "v2", "slot", "volume.a")) == "world", "The copy lacks the saved world.");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     // Shows one thing a little to the right and above of the direction (0.4, -0.2).
     private sealed class ViewGame : IGame
     {

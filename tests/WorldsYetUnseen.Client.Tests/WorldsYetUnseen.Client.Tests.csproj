@@ -19,5 +19,6 @@
     <Compile Include="../../scripts/PlayCheck/InputGuard.cs" Link="InputGuard.cs" />
     <Compile Include="../../scripts/PlayCheck/MenuText.cs" Link="MenuText.cs" />
     <Compile Include="../../scripts/PlayCheck/Picture.cs" Link="Picture.cs" />
+    <Compile Include="../../scripts/PlayCheck/WorldFolder.cs" Link="WorldFolder.cs" />
   </ItemGroup>
 </Project>

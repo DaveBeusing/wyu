@@ -52,6 +52,7 @@ internal static class Program
             (nameof(PlayCheckTests.PicturesAreMeasuredAndWritten), PlayCheckTests.PicturesAreMeasuredAndWritten),
             (nameof(PlayCheckTests.PanelTextsAreRead), PlayCheckTests.PanelTextsAreRead),
             (nameof(PlayCheckTests.AimFindsAThingBesideTheFirstView), PlayCheckTests.AimFindsAThingBesideTheFirstView),
+            (nameof(PlayCheckTests.CopiedWorldsKeepEmptyFolders), PlayCheckTests.CopiedWorldsKeepEmptyFolders),
             (nameof(AutosaveScheduleTests.WaitsForIntervalAndQuietMoment), AutosaveScheduleTests.WaitsForIntervalAndQuietMoment),
             (nameof(AutosaveScheduleTests.SavesAndRetriesRestartTheWait), AutosaveScheduleTests.SavesAndRetriesRestartTheWait),
             (nameof(SaveTimeTests.MissionUsesNewestCommittedSave), SaveTimeTests.MissionUsesNewestCommittedSave),
