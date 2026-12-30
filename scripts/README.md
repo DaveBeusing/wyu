@@ -60,7 +60,7 @@ the way out of the caves, dense fog, and the ground at close range.
 dotnet run --project scripts/PlayCheck -c Release -- <WorldsYetUnseen.Client.exe> <new output directory>
 ```
 
-Without arguments it lists the runs and their expected time, about 6 minutes in the foreground in total. `--only fog,cave`
+Without arguments it lists the runs and their expected time, about 2.5 minutes in the foreground in total. `--only fog,cave`
 starts single runs. `fog` and `brightness` use the world of `menus`; `cave-continue` uses the world of `cave`.
 
 - The game needs the foreground. The tool first waits for 60 seconds without input. When somebody uses the computer it stops

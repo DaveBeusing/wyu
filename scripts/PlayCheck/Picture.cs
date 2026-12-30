@@ -58,6 +58,10 @@ internal sealed class Picture
         return sum / (double)count;
     }
 
+    /// <summary>The largest difference in any band of a tenth of the height. The horizon moves with the slope of the ground.</summary>
+    internal double LargestBandDifference(Picture other, double left, double right) =>
+        Enumerable.Range(0, 19).Max(step => Difference(other, new(left, step / 20d, right, step / 20d + .1)));
+
     internal void WritePng(Stream stream)
     {
         stream.Write([137, 80, 78, 71, 13, 10, 26, 10]);

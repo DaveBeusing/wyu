@@ -14,23 +14,24 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     // The most telling runs come first, so an early stop loses little. Later runs may use the world of an earlier one.
     internal static readonly PlayRun[] All =
     [
-        new("menus", 45, static checks => checks.Menus()),
-        new("name", 40, static checks => checks.NameAndEffects()),
-        new("open-valley", 45, static checks => checks.Viewpoint("open-valley", measure: true)),
-        new("cave", 40, static checks => checks.CaveDown()),
-        new("cave-continue", 45, static checks => checks.CaveUp()),
-        new("fog", 30, static checks => checks.Fog()),
-        new("brightness", 45, static checks => checks.Brightness()),
-        new("ground", 40, static checks => checks.Ground()),
-        new("ridge-layers", 35, static checks => checks.Viewpoint("ridge-layers", measure: false)),
+        new("menus", 12, static checks => checks.Menus()),
+        new("name", 12, static checks => checks.NameAndEffects()),
+        new("open-valley", 20, static checks => checks.Viewpoint("open-valley", measure: true)),
+        new("cave", 18, static checks => checks.CaveDown()),
+        new("cave-continue", 15, static checks => checks.CaveUp()),
+        new("fog", 8, static checks => checks.Fog()),
+        new("brightness", 22, static checks => checks.Brightness()),
+        new("ground", 22, static checks => checks.Ground()),
+        new("ridge-layers", 13, static checks => checks.Viewpoint("ridge-layers", measure: false)),
     ];
 
     internal const string WorldName = "testwelt";
     private const string DistantProps = "DistantInstanceCapacity";
     private const string GravelOption = "WYU_GRAVEL_GROUND";
     private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
-    // Text panels cover the left side, so pictures are measured on the right.
-    private static readonly Region View = new(.55, .1, .98, .95), Distance = new(.55, .5, .98, .6), GroundArea = new(.55, .5, .98, .95);
+    // Text panels cover the left side, at 150 % display scale up to 56 % of the width. Pictures are measured to the right of them.
+    private const double Left = .58, Right = .98;
+    private static readonly Region View = new(Left, .1, Right, .95), GroundArea = new(Left, .7, Right, .95);
     private string _run = "";
 
     private string Worlds => Path.Combine(data, "horizon");
@@ -173,12 +174,12 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         report.AddPicture("fog-clear", "Clear weather, chosen with F2", clear);
         report.AddPicture("fog-dense", "Dense fog, chosen with F2. The menu is still open", dense);
         // The world stands still behind the menu, so only the weather differs.
-        Check("Dense fog is visible behind the open menu", 347, Invariant($"distant ground changes by at least {MinimumFogChange:0} of 255"), () =>
+        Check("Dense fog is visible behind the open menu", 347, Invariant($"a tenth of the height changes by at least {MinimumFogChange:0} of 255"), () =>
         {
             RequireFeature(game.Sidebar.Contains("Now: ", StringComparison.Ordinal), "This build does not name the active weather.");
-            var change = clear.Difference(dense, Distance);
+            var change = clear.LargestBandDifference(dense, Left, Right);
             Require(change >= MinimumFogChange, Invariant($"change {change:F1}"));
-            return Invariant($"change {change:F1}, contrast {clear.Brightness(Distance).Deviation:F1} to {dense.Brightness(Distance).Deviation:F1}");
+            return Invariant($"change {change:F1}");
         });
         Check("The menu names the weather", 347, "\"Dense fog (test) · fog 96%\"", () =>
         {
@@ -296,6 +297,8 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             Require(depth >= 10, Invariant($"{depth:F1} m deep"));
             return Invariant($"{depth:F1} m deep");
         });
+        // The walk ends at a wall that would fill the whole picture.
+        game.Hold(Key.S, 1);
         report.AddPicture("cave-deep", "At the bottom of the cave shaft", game.Capture());
         Check("Sound output runs in the cave", 345, "no device error and no refused sounds", () =>
         {
@@ -343,16 +346,14 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
 
     private void Ground()
     {
-        var pictures = new List<Picture>();
+        Show("detail", "detail", "Plants, textured rocks and scree at close range", []);
         var gravelKnown = contains(GravelOption);
-        foreach (var gravel in gravelKnown ? (bool[])[false, true] : [false])
+        var pictures = new List<Picture>();
+        if (gravelKnown)
         {
-            using var game = start(["--scene-view", "detail"], gravel ? new() { [GravelOption] = "1" } : []);
-            game.UntilText("F3 console", 60);
-            pictures.Add(game.CaptureView());
-            report.AddPicture(gravel ? "detail-gravel" : "detail", gravel ? "Plants and stones at close range with the gravel ground"
-                : "Plants, textured rocks and scree at close range", pictures[^1]);
-            game.Close();
+            // Unlike "detail", this view shows ochre stone all over the foreground.
+            pictures.Add(Show("open-valley", "ground", "The ground with its ordinary texture", []));
+            pictures.Add(Show("open-valley", "ground-gravel", "The same place with the gravel option", new() { [GravelOption] = "1" }));
         }
         Check("The gravel option changes the ground", 348, Invariant($"ground changes by at least {MinimumGravelChange:0} of 255"), () =>
         {
@@ -361,6 +362,16 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             Require(change >= MinimumGravelChange, Invariant($"change {change:F1}"));
             return Invariant($"change {change:F1}");
         });
+    }
+
+    private Picture Show(string view, string name, string shows, Dictionary<string, string> environment)
+    {
+        using var game = start(["--scene-view", view], environment);
+        game.UntilText("F3 console", 60);
+        var picture = game.CaptureView();
+        report.AddPicture(name, shows, picture);
+        game.Close();
+        return picture;
     }
 
     /// <summary>Records one result. A failed check does not stop the run: what follows restores its own menu state or fails too.</summary>

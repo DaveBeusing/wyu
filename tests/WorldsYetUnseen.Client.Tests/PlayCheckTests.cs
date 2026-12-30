@@ -52,6 +52,11 @@ internal static class PlayCheckTests
         Require(Math.Abs(right.Mean - luminance) < 1e-9 && right.Deviation < 1e-6, "One color must have its own brightness and no contrast.");
         Require(Math.Abs(picture.Brightness(Whole).Deviation - luminance / 2) < 1e-9, "Two halves must differ by half their distance.");
         Require(picture.Difference(black, Whole) == 10 && picture.Difference(picture, Whole) == 0, "The difference must be the mean of all channels.");
+        // Only the lowest of 20 rows changes, which is half of one band.
+        var row20 = new byte[2 * 20 * 4];
+        row20.AsSpan(19 * 8).Fill(40);
+        Require(new Picture(2, 20, row20).LargestBandDifference(new Picture(2, 20, new byte[160]), 0, 1) == 20,
+            "The strongest band must decide.");
 
         using var stream = new MemoryStream();
         picture.WritePng(stream);
