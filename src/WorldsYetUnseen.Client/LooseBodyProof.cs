@@ -23,6 +23,7 @@ internal static class LooseBodyProof
             var original = Replay(false, projectedContact: false);
             Check(original == Replay(true, projectedContact: false), "Rebase/recreation changed original contact replay");
             LooseBodyContactSwitchProof.Run();
+            LooseBodyRockContactProof.Run();
             Console.WriteLine($"PASS: loose body Core/terrain holds, canceled-stage rejection, stale/session proposal, capacity, checkpoint and deterministic replay {a}");
             LooseBodyGateProof.Run();
             Console.WriteLine("PASS: serial loose-body publication, held-state, checkpoint and replay contracts.");

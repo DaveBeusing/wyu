@@ -12,11 +12,16 @@ internal sealed class LooseBodyFleetOwner : IDisposable
     private bool disposed;
     /// <summary>Projected contact is the default. WYU_WP18_PROJECTED_CONTACT=0 selects the original path for comparisons; its trajectories differ.</summary>
     internal static bool ProjectedContactRequested { get; } = Environment.GetEnvironmentVariable("WYU_WP18_PROJECTED_CONTACT") != "0";
+    /// <summary>Rocks of the demo collide with each other. WYU_WP18_BODY_CONTACTS=0 turns this off for comparisons, and the original path cannot do it.
+    /// The frame gate stacks its sleepers on reused resting places, so its rocks must pass through each other.</summary>
+    internal static bool BodyContactsRequested { get; } = ProjectedContactRequested && !LooseBodyGate.Enabled &&
+        Environment.GetEnvironmentVariable("WYU_WP18_BODY_CONTACTS") != "0";
     internal LooseBodyFleet Fleet { get; }
-    internal LooseBodyFleetOwner(VolumeStreamingCoordinator terrain, bool projectedContact)
+    internal LooseBodyFleetOwner(VolumeStreamingCoordinator terrain, bool projectedContact, bool bodyContacts = false)
     {
+        if (bodyContacts && !projectedContact) throw new ArgumentException("Rocks collide with each other only with projected contact.", nameof(bodyContacts));
         this.terrain = terrain;
-        Fleet = projectedContact ? LooseBodyFleet.CreateWithProjectedContact() : LooseBodyFleet.CreateWithOriginalContact();
+        Fleet = bodyContacts ? LooseBodyFleet.CreateWithBodyContacts() : projectedContact ? LooseBodyFleet.CreateWithProjectedContact() : LooseBodyFleet.CreateWithOriginalContact();
         if (!Fleet.TryBindPublicationValues(terrain))
             throw new InvalidOperationException("Loose body value participant must bind before the first BeginTick.");
     }

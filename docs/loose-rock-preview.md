@@ -46,7 +46,7 @@ registers a two-lane batch nor adds a worker queue or per-tick completion source
 `--loose-body-proof` exercises the portable consumer contract: committed-state
 holds, canceled/stale/session proposal rejection, bounded checkpoint validation,
 32-body membership/restore, deterministic replay and rebase, and motion after
-support removal before terrain restoration. It creates no renderer or game window.
+support removal before terrain restoration, and the contacts between rocks described below. It creates no renderer or game window.
 `--loose-body-smoke <fixture-root> hardware|warp` is a bounded native correctness
 route requiring a fresh isolated directory with a `wyu-volume-smoke.fixture` marker.
 
@@ -70,6 +70,31 @@ and proposal. Frame time covers host work from the tick to the submitted camera 
 excludes the wait for the next tick and GPU time. The route has no recorded-playback arm
 and does not evaluate the WP18 gate.
 
+## Contacts between rocks
+
+The rocks of `--loose-body-demo` collide with each other and can be piled up. `WYU_WP18_BODY_CONTACTS=0`
+turns this off for comparisons. The original contact path cannot do it, so `WYU_WP18_PROJECTED_CONTACT=0`
+turns it off as well. The frame gate below and `Measure-LooseRocks.ps1` always run without it, because the
+gate reuses resting places and its results describe rocks that pass through each other. The WP18 gate is
+NOT RUN with contacts between rocks.
+
+The save format is unchanged. Older demo worlds can hold rocks inside each other, because every drop starts
+at the same place. Such rocks separate when the world is continued. `--loose-body-proof` checks on the game's
+own terrain:
+
+- 32 rocks dropped every 20 ticks onto one spot overlap by at most 1.13 % of their combined radii, and the
+  limit is 2 %. Some come to rest on others. A moved rendering origin does not change any rock.
+- Four rocks dropped in the same tick, at exactly the same place, separate.
+- A save from the middle of the drop and an older save with rocks inside each other settle without an
+  overlap above the limit. No rock is thrown further than 5 m.
+
+Single rocks still creep down the slightest slope at about 2 cm/s, as they do without contacts.
+
+The contacts need 265,728 more bytes. The demo holds at most 32 rocks, so it needs smaller snapshot copies
+than the frame gate: eight copies with together 39,168 bytes cover the committed, displayed, saved and
+restored rocks. The memory bound explained below is therefore 7,587,696 bytes for the demo on the
+reference planet.
+
 ## Frame gate with 128 active and 1,024 sleeping rocks
 
 `scripts/Measure-LooseRockFrameGate.ps1 -OutputDirectory <new directory>` compares live
@@ -83,7 +108,7 @@ omits the physics read, proposal, staging and adoption. The first live run write
 recording. Every later live run must reproduce it exactly or the script stops.
 
 - **Sleepers:** 1,024 rocks drop onto the terrain and must come to rest before the run. Where
-  level places run out, proven resting places are reused, because rocks do not collide.
+  level places run out, proven resting places are reused, because rocks do not collide in this gate.
 - **Active rocks:** 128 frictionless, spinning rocks stay awake. They drift downhill, so they
   are replaced every 240 frames. The two frames without all 128 are not measured.
 - **Physics time:** the synchronous read and proposal. Limits are p95 1 ms and p99 2 ms.
@@ -139,7 +164,8 @@ game does not have.
 **Cave worlds** have denser meshes and an ordinary budget of 32 MiB for each generation. Six such
 generations could need 18,643,120 bytes. The rocks of `--loose-body-demo` therefore run there with less
 terrain at once. At most three generations are admitted, two retained and one new, with 22 MiB of mesh
-each. This lowers the bound to **8,114,152 bytes**. `--loose-body-proof` checks it, loads both cave
+each. This lowers the bound to **8,068,776 bytes**, including the contacts between rocks, which is
+319,832 bytes below the limit. `--loose-body-proof` checks it, loads both cave
 worlds and confirms that a fourth generation waits for a release.
 
 - The host changes terrain one step at a time, so three generations are enough and nothing waits in play.
@@ -674,6 +700,6 @@ the fixed amounts above, and this run was not evaluated again.
 This is a functional preview, not full WP18 acceptance. The game keeps its 32-body cap.
 All p95/p99, allocation, physical
 peak, streaming, protected-work, integrated-frame, installed/reference and Runtime
-#214/#226 gates remain unchanged. Two-lane adoption remains NO-GO. Rock–rock and
-player–rock collision, vehicles and fracture are not implemented. Ordinary game,
+#214/#226 gates remain unchanged. Two-lane adoption remains NO-GO. Player–rock
+collision, vehicles and fracture are not implemented. Ordinary game,
 Aurora, Night Sky, Tree and Capture routes do not enable this Fleet implicitly.
