@@ -9,12 +9,21 @@ internal static partial class AlphaWindowSize
     private const uint KeepOrderAndActivation = 0x0014;
     private const uint NearestMonitor = 2;
 
+    /// <summary>Checks a size from the settings, in units of the display scale.</summary>
     internal static bool Fits((int Width, int Height) size) =>
-        TryMeasure(size, out _, out _, out _, out _);
+        TryFindWindow(out var window) && TryMeasure(window, WindowDpi.Of(window).Pixels(size), out _, out _, out _);
 
-    internal static bool TryApply((int Width, int Height) size)
+    /// <summary>Applies a size from the settings, so a window looks equally large at every display scale.</summary>
+    internal static bool TryApply((int Width, int Height) size) =>
+        TryFindWindow(out var window) && TryApply(window, WindowDpi.Of(window).Pixels(size));
+
+    /// <summary>Applies an exact client size in pixels, for measurements.</summary>
+    internal static bool TryApplyPixels((int Width, int Height) size) =>
+        TryFindWindow(out var window) && TryApply(window, size);
+
+    private static bool TryApply(nint window, (int Width, int Height) size)
     {
-        if (!TryMeasure(size, out var window, out var outer, out var work, out var requested))
+        if (!TryMeasure(window, size, out var outer, out var work, out var requested))
             return false;
 
         var x = Math.Clamp(outer.Left, work.Left, work.Right - requested.Width);
@@ -29,7 +38,7 @@ internal static partial class AlphaWindowSize
         return false;
     }
 
-    // Explicit native-reference capture only; ordinary user/probe sizing retains TryApply semantics.
+    // Explicit native-reference capture only; ordinary user/probe sizing retains TryApply and TryApplyPixels semantics.
     internal static unsafe bool TryApplyReference((int Width, int Height) size)
     {
         using var process = Process.GetCurrentProcess();
@@ -63,6 +72,18 @@ internal static partial class AlphaWindowSize
             return false;
         }
         var applied = SetWindowPos(window, 0, selected.X, selected.Y, (int)width, (int)height, KeepOrderAndActivation);
+        // On a monitor with another scale the host takes the size that Windows suggests during the move, and the
+        // frame has another width. Set the size once more with the frame that the window has there.
+        if (applied && GetWindowRect(window, out var moved) && GetClientRect(window, out client) &&
+            (client.Width != size.Width || client.Height != size.Height))
+        {
+            var outerWidth = size.Width + moved.Width - client.Width;
+            var outerHeight = size.Height + moved.Height - client.Height;
+            applied = SetWindowPos(window, 0,
+                Math.Max(selected.Area.Left, Math.Min(selected.X, selected.Area.Right - outerWidth)),
+                Math.Max(selected.Area.Top, Math.Min(selected.Y, selected.Area.Bottom - outerHeight)),
+                outerWidth, outerHeight, KeepOrderAndActivation);
+        }
         Rect actualOuter = default;
         var actualInfo = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
         var actualMonitor = MonitorFromWindow(window, NearestMonitor);
@@ -77,7 +98,9 @@ internal static partial class AlphaWindowSize
             WriteReferenceSizing("applied", size, selected, actualOuter, client, null);
             return true;
         }
+        // The second call restores the size after a move back across a scale change.
         var rollback = SetWindowPos(window, 0, original.Left, original.Top, original.Width, original.Height, KeepOrderAndActivation) &&
+            SetWindowPos(window, 0, original.Left, original.Top, original.Width, original.Height, KeepOrderAndActivation) &&
             GetWindowRect(window, out var restored) && restored.Left == original.Left && restored.Top == original.Top &&
             restored.Right == original.Right && restored.Bottom == original.Bottom;
         WriteReferenceSizing("rejected-actual-extent", size, selected, actualOuter, client, rollback);
@@ -171,14 +194,19 @@ internal static partial class AlphaWindowSize
             throw new InvalidOperationException("Reference monitor selection failed: " + label);
     }
 
-    private static bool TryMeasure((int Width, int Height) size, out nint window, out Rect outer, out Rect work,
-        out (int Width, int Height) requested)
+    private static bool TryFindWindow(out nint window)
     {
         using var process = Process.GetCurrentProcess();
         window = process.MainWindowHandle;
+        return window != 0;
+    }
+
+    private static bool TryMeasure(nint window, (int Width, int Height) size, out Rect outer, out Rect work,
+        out (int Width, int Height) requested)
+    {
         outer = work = default;
         requested = default;
-        if (window == 0 || IsZoomed(window) || IsIconic(window) || !GetWindowRect(window, out outer) ||
+        if (IsZoomed(window) || IsIconic(window) || !GetWindowRect(window, out outer) ||
             !GetClientRect(window, out var client))
             return false;
 

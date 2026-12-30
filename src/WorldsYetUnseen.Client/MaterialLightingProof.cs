@@ -65,7 +65,7 @@ internal static partial class GameHost
             throw new InvalidOperationException("The lighting proof requires prop UV, opaque Pine Bark tree UV, cutout off and brown bark off at startup.");
         TreeAtlas.VerifySourceHashes();
         if (reference1080p)
-            MaterialReferenceDpi.RequirePhysicalPixels();
+            WindowDpi.RequirePhysicalPixels();
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(180));
         var token = deadline.Token;
         var clock = TimeProvider.System;
