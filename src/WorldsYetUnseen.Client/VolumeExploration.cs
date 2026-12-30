@@ -835,17 +835,27 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.WorkRejected;
             throw new InvalidOperationException("Terrain generation did not complete.");
         }
+        // The renderer packs private terrain beside the mask. Only the publication below needs the presented mask.
+        // The timed R09 routes keep both steps apart.
+        var upload = MeshReplacementSubmissionResult.Accepted;
+        if (timing is null)
+        {
+            var packSample = BiomeMeasurements.StartBuild();
+            upload = await StageNearTerrainAsync(renderer, work.Generation, position, distantTerrain).ConfigureAwait(false);
+            BiomeMeasurements.WriteBuild("near-pack", packSample);
+        }
         if (!holdsOrbitalImage)
+        {
+            var maskStarted = BiomeMeasurements.Start();
             await WaitForPresentationAsync(renderer, mask,
                 pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
                     new(timing.Path, "mask", terrain, view, work.Generation, mask), token: token).ConfigureAwait(false);
+            BiomeMeasurements.Write("near-mask-wait", maskStarted);
+        }
         if (independentCopy is not null)
             await independentCopy.ObserveRetirementAsync(timing!.Path, mask, token).ConfigureAwait(false);
         if (timing is null)
         {
-            var packSample = BiomeMeasurements.StartBuild();
-            var upload = await StageNearTerrainAsync(renderer, work.Generation, position, distantTerrain).ConfigureAwait(false);
-            BiomeMeasurements.WriteBuild("near-pack", packSample);
             BiomeQueryCounters.Current?.AddUpload();
             if (upload != MeshReplacementSubmissionResult.Accepted && EditClosed())
                 return TerrainPublicationOutcome.Closed;
@@ -860,7 +870,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             RequireMesh(upload);
             // A closed coordinator never becomes ready. Publication below then refuses the edit.
+            var uploadStarted = BiomeMeasurements.Start();
             await WaitForNativeTerrainAsync(renderer, work.Generation, token, abandoned: EditClosed).ConfigureAwait(false);
+            BiomeMeasurements.Write("near-upload-wait", uploadStarted);
             await BeginAsync(token).ConfigureAwait(false);
         }
         else
