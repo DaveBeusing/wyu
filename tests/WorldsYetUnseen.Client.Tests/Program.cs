@@ -9,6 +9,7 @@ internal static class Program
     private static readonly AlphaSettings Expected = new(2, 175, true);
     private static readonly string[] AudioFields = ["masterVolume", "effectsVolume", "environmentVolume"];
     private static readonly string[] InvalidAudioVolumes = ["-0.1", "1.1", "1e100", "null", "true", "\"0.5\""];
+    private static readonly string[] InvalidSkyEffects = ["\"nightSky\":\"Moon\"", "\"nightSky\":\"1\"", "\"nightSky\":1", "\"clouds\":\"low\"", "\"clouds\":\"Low, High\"", "\"clouds\":null", "\"groundFog\":\"true\"", "\"distantHills\":0"];
     private static readonly string[] InvalidAudioMutes = ["null", "0", "\"true\""];
 
     private static int Main()
@@ -28,6 +29,7 @@ internal static class Program
             (nameof(AudioConsoleGuardTests.MeasuredStatesKeepDiskAndLiveSettings), AudioConsoleGuardTests.MeasuredStatesKeepDiskAndLiveSettings),
             (nameof(AudioSettingsLegacyRoundTripAndValidation), AudioSettingsLegacyRoundTripAndValidation),
             (nameof(AudioSettingsInvalidOriginalIsPreserved), AudioSettingsInvalidOriginalIsPreserved),
+            (nameof(SkyEffectsRoundTripAndValidation), SkyEffectsRoundTripAndValidation),
             (nameof(ExactByteBoundaryAndShortReads), ExactByteBoundaryAndShortReads),
             (nameof(GrowingAndHugeStreamsStayBounded), GrowingAndHugeStreamsStayBounded),
             (nameof(MalformedDepthAndVersionRecovery), MalformedDepthAndVersionRecovery),
@@ -124,6 +126,29 @@ internal static class Program
         store.Publish(Expected);
         Check(Directory.GetFiles(directory, "settings-rejected-*.json").Any(p => File.ReadAllBytes(p).AsSpan().SequenceEqual(original)),
             "Invalid audio original was not preserved on replacement");
+    });
+
+    private static void SkyEffectsRoundTripAndValidation() => WithDirectory(directory =>
+    {
+        // A file from before the effects existed keeps its values and starts with all effects off.
+        using (var legacy = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + ",\"masterVolume\":0.5,\"muted\":true}")))
+            Check(AlphaSettingsStore.LoadFrom(legacy) == (Expected with { MasterVolume = 0.5f, Muted = true }, null) &&
+                !AlphaSettings.Defaults.Sky.Any, "Legacy settings changed or enabled effects");
+        var store = new AlphaSettingsStore(directory);
+        foreach (var night in Enum.GetValues<NightSkyEffect>())
+        foreach (var clouds in Enum.GetValues<CloudEffect>())
+        {
+            var settings = Expected with { Sky = new(night, clouds, clouds == CloudEffect.Low, night == NightSkyEffect.Stars) };
+            store.Publish(settings);
+            Check(store.Load() == (settings, null), $"Sky effects lost: {settings.Sky}");
+        }
+        foreach (string field in InvalidSkyEffects)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + "," + field + "}"));
+            Rejected(AlphaSettingsStore.LoadFrom(input));
+        }
+        Check(!(Expected with { Sky = new((NightSkyEffect)9) }).IsValid && !(Expected with { Sky = new(Clouds: (CloudEffect)9) }).IsValid,
+            "Unknown sky effects accepted");
     });
 
     private static void ExactByteBoundaryAndShortReads()

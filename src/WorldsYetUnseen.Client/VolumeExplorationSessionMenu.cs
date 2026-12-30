@@ -69,7 +69,7 @@ internal sealed partial class VolumeExploration
 
     private ExplorationSessionMenu OpenSessionMenu(string controls, CancellationToken token) =>
         new(new SessionMenu(new SettingsTarget(() => AudioSettings, ApplySettings,
-            AudioSettingsStore is { } store ? store.Publish : null), controls), token);
+            AudioSettingsStore is { } store ? store.Publish : null, skyStatus: ReadSkyEffectsStatus), controls), token);
 
     private void ApplySettings(AlphaSettings value)
     {
