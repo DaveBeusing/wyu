@@ -15,6 +15,7 @@ internal static class WalkingPreviewProof
             GameHost.VerifyEditLimit();
             GameHost.VerifyGroundStone();
             GameHost.VerifyLongSession();
+            GameHost.VerifyFeatureSoak();
             GameHost.VerifyWalkAhead();
             GameHost.VerifySolidProps();
             BiomeBudgetProof.Run();

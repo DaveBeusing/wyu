@@ -73,7 +73,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private IPlanetBrickSource Field => (IPlanetBrickSource?)cave?.Field ?? planet.Field;
     private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave?.DisplayName ?? ReferencePlanet.DisplayName;
 
-    internal VolumeStreamingCoordinator CreateTerrain(bool restore = true)
+    internal VolumeStreamingCoordinator CreateTerrain(bool restore = true) => CreateTerrain(restore ? slot?.Resume : null);
+
+    private VolumeStreamingCoordinator CreateTerrain(VolumeCheckpoint? resume)
     {
         var unit = Charge(SelectTerrain(cave is null ? new(16, ReferencePlanet.RadiusMeters, 16) : CavePlanet.SurfaceProbe, East));
         // These six generation credits also bound the memory of loose rocks, see LooseBodyMemory.
@@ -84,7 +86,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var limits = new VolumeStreamingLimits(_streamingBudget,
             baseline, movement, unit, unit, unit, 12, 12, 256);
         var intervalMode = MeasureR09 ? R09DensityComparison.Mode : DensityIntervalMode.ConservativeProof;
-        var terrain = restore && slot?.Resume is { } checkpoint
+        var terrain = resume is { } checkpoint
             ? checkpoint.RestoreTerrain(world, Field, limits, OverlayLimit,
                 cave is null ? VolumeWorldSlot.SupportsMaterial : CavePlanet.SupportsMaterial)
             : new VolumeStreamingCoordinator(world, Field, limits, OverlayLimit, intervalMode);
