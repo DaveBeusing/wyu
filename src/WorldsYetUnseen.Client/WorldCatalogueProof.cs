@@ -29,6 +29,7 @@ internal static class WorldCatalogueProof
             ("props after support edits and LOD changes", GameHost.VerifyReferencePropEdits),
             ("props after Save and Continue", () => GameHost.VerifyReferencePropContinue(root)),
             ("autosave beside the manual save", () => GameHost.VerifyAutosave(root)),
+            ("waypoints through Save, autosave and Continue", () => GameHost.VerifyWaypoints(root)),
             ("verified read-only recovery", () => VerifyRecovery(root)),
             ("retained and unresolved intents", () => VerifyIntents(root)),
             ("existing lock and observed contention", () => VerifyLocks(root)),

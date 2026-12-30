@@ -314,10 +314,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var windowState = window.Read();
             var focused = windowState.Focused && !input.TransitionLoss;
             // Build mode keeps walking, so it keeps its sound. Only its refund question holds the world.
-            if (!focused || session.Menu.IsOpen || _testMenu || _inventoryOpen || PrototypeMenu.Pressed(input, InputControl.F6)) PauseAudio();
+            if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || PrototypeMenu.Pressed(input, InputControl.F6)) PauseAudio();
             else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
                 PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) SuspendAudio();
-            var consoleInput = !session.Menu.IsOpen && !_testMenu && !_inventoryOpen && !_constructionOpen && terminal?.Handle(input, focused,
+            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused,
                 WorldConsole.Fits(windowState.ClientWidth, windowState.ClientHeight)) == true;
             if (consoleInput)
             {
@@ -334,7 +334,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 else
                     comparisonView ??= (state, _environmentTick);
             }
-            if (freeTestWorld && !session.Menu.IsOpen && !IsSpectating && !_inventoryOpen && !_constructionOpen &&
+            if (freeTestWorld && !session.Menu.IsOpen && !IsSpectating && !PanelOpen && !_constructionOpen &&
                 PrototypeMenu.Pressed(input, InputControl.F2))
             {
                 SuspendAudio();
@@ -350,7 +350,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 input = input with { Events = [], HeldControls = [] };
             }
             var sessionMenu = session.Menu.IsOpen || (!scripted && focused && !consoleInput && !stopSpectate &&
-                !_testMenu && !_inventoryOpen && !_constructionOpen && PrototypeMenu.Pressed(input, InputControl.Escape));
+                !_testMenu && !PanelOpen && !_constructionOpen && PrototypeMenu.Pressed(input, InputControl.Escape));
             if (!sessionMenu && PrototypeMenu.Pressed(input, InputControl.F1))
                 _debug = !_debug;
             var rendered = renderer.Read();
@@ -360,18 +360,18 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return;
             var drawable = RequireHealthyRenderer(rendered).Surface == RenderSurfaceState.Drawable;
             if (!drawable || IsSpectating) PauseAudio();
-            ReportProfile(profile?.Observe(renderer, rendered, drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen));
+            ReportProfile(profile?.Observe(renderer, rendered, drawable && focused && !sessionMenu && !_testMenu && !PanelOpen));
             if (telemetry is { IsActive: true })
             {
                 var command = telemetry.IsTracing ? "profile trace" : "stream watch";
-                var result = drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen && !_constructionOpen
+                var result = drawable && focused && !sessionMenu && !_testMenu && !PanelOpen && !_constructionOpen
                     ? telemetry.Observe(renderer, terrain.Statistics, rendered)
                     : telemetry.Interrupt();
                 ReportConsole(command, result);
             }
             if (profile?.IsComparing != true)
                 comparisonView = null;
-            mouse?.Update(drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen && _buildRefund is null && !consoleInput && !stopSpectate,
+            mouse?.Update(drawable && focused && !sessionMenu && !_testMenu && !PanelOpen && _buildRefund is null && !consoleInput && !stopSpectate,
                 ref _yaw, ref _pitch);
             if (sessionMenu)
             {
@@ -434,9 +434,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 RenderSpectate(terrain, renderer, state, input, frameTime, !consoleInput);
                 continue;
             }
-            if (!scripted && !_inventoryOpen && await HandleConstructionAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
+            if (!scripted && !PanelOpen && await HandleConstructionAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
                 continue;
-            if (!scripted && !_constructionOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
+            if (!scripted && !_constructionOpen && !_waypointsOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
+                continue;
+            if (!scripted && !_constructionOpen && await HandleWaypointsAsync(terrain, state, input, token).ConfigureAwait(false))
                 continue;
             var load = scripted ? null : ReadInventory()?.Items.Load;
             var loadHeld = load?.MovementHeld == true;
@@ -632,7 +634,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             {
                 var sidebar = (_constructionOpen ? _buildPanel : null) ?? CurrentNotice ?? (loadHeld ? "Movement held by carried load\nI inventory" :
                     ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? null : CaveHint(terrain, state)));
-                overlay.Menu = JoinSidebar(JoinSidebar(sidebar, ReadHomeBeacon(state)), _consoleMarks?.ReadTrackedHint());
+                overlay.Menu = JoinSidebar(JoinSidebar(sidebar, ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
                     $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\nF2 test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}") : null;
