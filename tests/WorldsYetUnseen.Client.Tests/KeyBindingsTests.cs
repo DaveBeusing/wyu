@@ -87,6 +87,10 @@ internal static class KeyBindingsTests
             "A new action took a chosen key or rejected the settings.");
         Check(settings.KeyMap.Write()[nameof(GameKey.Waypoints)] == "None" && Load("{\"Inventory\":\"M\",\"Waypoints\":\"None\"}") == (settings, null),
             "An action without a key does not survive a restart.");
+        // Devices once accepted arrow keys. The use key now also closes the recipes, where arrows select.
+        (settings, notice) = Load("{\"UseDevice\":\"Up\",\"Dig\":\"G\"}");
+        Check(notice is null && settings.KeyMap[GameKey.UseDevice] == InputControl.U && settings.KeyMap[GameKey.Dig] == InputControl.G,
+            "An arrow key that a list needs cost the other keys.");
     }
 
     internal static void ReservedKeysAreRefused()
