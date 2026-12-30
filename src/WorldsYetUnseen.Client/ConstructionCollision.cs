@@ -187,7 +187,7 @@ internal sealed class ConstructionCollision
             if (separation <= Tolerance)
                 return Result(VolumeQueryStatus.Contact, time, normal);
             var nextTime = time + (separation - Tolerance / 2) / speed;
-            if (iteration == 1 && TryPlaneAdvance(box, start, end, normal, time, nextTime, out var certifiedTime))
+            if (iteration > 0 && TryPlaneAdvance(box, start, end, normal, time, nextTime, out var certifiedTime))
                 nextTime = certifiedTime;
             time = nextTime;
             if (time > 1)
@@ -207,7 +207,8 @@ internal sealed class ConstructionCollision
         }
     }
 
-    // Independent geometric skip proof, attempted once. No computed Distance value is evidence here.
+    // Independent geometric skip proof. Every step after the first may use it: at a shallow angle past an edge
+    // the ordinary step shrinks with the separation and would not arrive in time. No computed Distance value is evidence here.
     // Interval operations enclose real arithmetic at EVERY operation; any overflow/uncertainty refuses.
     // RN error <= one largest spacing in the bounded result range, including subnormal operations.
     // True endpoint velocity is E-S; WorldError also encloses the rounded stored delta, multiply and add.

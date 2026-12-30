@@ -535,11 +535,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             else
             {
-                var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
-                draft = cave is not null
-                    ? PlanCaveMovement(terrain, state, speed * x / divisor, speed * z / divisor, out status, obstacles)
-                    : ReferenceWalking.TryPlanMovement(terrain, state, speed * x / divisor, speed * z / divisor, out status,
-                        volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, obstacles is null ? null : obstacles.Query);
+                draft = PlanWalkingStep(terrain, state, speed * x / divisor, speed * z / divisor, out status);
             }
 
             ReportWalkingBudget(status, terrain, state, begin, forward, right, angle, speed, x, z, divisor);
