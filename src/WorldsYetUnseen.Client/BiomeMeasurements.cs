@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime;
 using System.Runtime.InteropServices;
 
 namespace WorldsYetUnseen.Client;
@@ -27,6 +28,24 @@ internal static partial class BiomeMeasurements
         WriteInterval(phase, sample.Started, end);
         Console.WriteLine(FormattableString.Invariant($"WP13 ALLOC {phase} {bytes}"));
         Console.WriteLine(FormattableString.Invariant($"WP13 CPU {phase} {cycles} {collections}"));
+    }
+
+    internal readonly record struct StopSample(long Started, long Methods, TimeSpan Compilation);
+
+    internal static StopSample StartStop() => !Enabled ? default :
+        new(Stopwatch.GetTimestamp(), JitInfo.GetCompiledMethodCount(), JitInfo.GetCompilationTime());
+
+    /// <summary>Also counts compiled methods, because the first stop of a process runs code that was never compiled. The counts
+    /// include every thread, so they are an upper bound.</summary>
+    internal static void WriteStop(string phase, StopSample sample)
+    {
+        if (sample.Started == 0)
+            return;
+        var end = Stopwatch.GetTimestamp();
+        var methods = JitInfo.GetCompiledMethodCount() - sample.Methods;
+        var compilation = JitInfo.GetCompilationTime() - sample.Compilation;
+        WriteInterval(phase, sample.Started, end);
+        Console.WriteLine(FormattableString.Invariant($"WP13 JIT {phase} {methods} {compilation.TotalMilliseconds:F6}"));
     }
 
     private static int Collections() => GC.CollectionCount(0);
