@@ -38,7 +38,9 @@ passable. The option is off by default until it is accepted in the running game.
 
 - **Same places:** collision and drawing use the same recipe and the same published ground. Collision does not wait for a prop to appear.
 - **Shape:** an upright box per trunk or rock, in the size and direction of the drawn prop. The rock box follows the textured
-  Boulder 01, so the rim of the plain cone and rounded corners differ by some centimetres. A player can stand on top of a rock.
+  Boulder 01, so the rim of the plain cone and rounded corners differ by some centimetres.
+  Textured rocks lean with the ground while the box stays upright. Its top edge is then usually 4 to 14 cm off near the start
+  places, and by calculation more than 50 cm on the steepest slope with rocks. A player can stand on top of a rock.
 - **Walking past:** close to a prop the input turns along its side and the slope of the ground. Head-on the player stops.
 - **Never enclosed:** a player who is inside a prop after loading, landing, teleporting or digging can walk out. Someone who
   only touches it cannot push in.
