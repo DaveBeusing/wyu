@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
@@ -21,13 +22,8 @@ internal static class InventoryOrePreview
         try
         {
             var bytes = buffer.AsSpan(0, size);
-            if (!lease.TryWriteEditOverlay(bytes, out var written) || written != size)
+            if (!TryReadOverlay(lease, bytes, out var split))
                 return false;
-            var densityCount = BinaryPrimitives.ReadInt32LittleEndian(bytes);
-            var materialCount = BinaryPrimitives.ReadInt32LittleEndian(bytes[4..]);
-            if (densityCount < 0 || materialCount < 0 || 8L + RowBytes * ((long)densityCount + materialCount) != size)
-                return false;
-            var split = 8 + RowBytes * densityCount;
             var density = bytes[8..split];
             var material = bytes[split..];
 
@@ -48,6 +44,66 @@ internal static class InventoryOrePreview
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
+    }
+
+    /// <summary>
+    /// Scans the published terrain around the feet. Mined ore and filled terrain do not count as ore. Returns false
+    /// when a part of the range is not loaded, so that missing terrain never reads as "no ore".
+    /// </summary>
+    internal static bool TryScan(VolumeStreamingLease lease, PlanetGeologyField baseline, PlanetVector foot, out OreScan scan)
+    {
+        scan = default;
+        var size = lease.EditOverlayBytes;
+        if (size < 8 || lease.EditLineage != baseline.Descriptor || !Covers(lease, baseline.Descriptor, foot))
+            return false;
+        var buffer = ArrayPool<byte>.Shared.Rent(size);
+        try
+        {
+            if (!TryReadOverlay(lease, buffer.AsSpan(0, size), out var split))
+                return false;
+            var material = buffer.AsMemory(split, size - split);
+            scan = OreScanner.Scan(baseline.Descriptor, foot, cell => baseline.SampleMaterial(cell) == CavePlanet.Ore &&
+                !(TryRead(material.Span, cell, out var previous) && (previous & PreviouslyDepletedOrPlaced) != 0) &&
+                HasRock(lease, baseline.Descriptor, cell));
+            return true;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static bool TryReadOverlay(VolumeStreamingLease lease, Span<byte> bytes, out int split)
+    {
+        split = 0;
+        if (!lease.TryWriteEditOverlay(bytes, out var written) || written != bytes.Length)
+            return false;
+        var densityCount = BinaryPrimitives.ReadInt32LittleEndian(bytes);
+        var materialCount = BinaryPrimitives.ReadInt32LittleEndian(bytes[4..]);
+        if (densityCount < 0 || materialCount < 0 || 8L + RowBytes * ((long)densityCount + materialCount) != bytes.Length)
+            return false;
+        split = 8 + RowBytes * densityCount;
+        return true;
+    }
+
+    // The loaded window is a box, so it holds the range when it holds the corners around it.
+    private static bool Covers(VolumeStreamingLease lease, PlanetDescriptor planet, PlanetVector foot)
+    {
+        const double reach = OreScanner.ReachMeters + 1;
+        for (var corner = 0; corner < 8; corner++)
+            if (!lease.TryReadDensity(planet.SampleAt(new(foot.X + ((corner & 1) == 0 ? -reach : reach),
+                foot.Y + ((corner & 2) == 0 ? -reach : reach), foot.Z + ((corner & 4) == 0 ? -reach : reach))), out _))
+                return false;
+        return true;
+    }
+
+    private static bool HasRock(VolumeStreamingLease lease, PlanetDescriptor planet, LatticeCoordinate cell)
+    {
+        for (var corner = 0; corner < 8; corner++)
+            if (lease.TryReadDensity(new(planet.WorldId, planet.PlanetId, new(cell.X + (corner & 1),
+                cell.Y + (corner >> 1 & 1), cell.Z + (corner >> 2))), out var density) && density < 0)
+                return true;
+        return false;
     }
 
     // Preview only. The authoritative edit recomputes depletion and accepts the warning
