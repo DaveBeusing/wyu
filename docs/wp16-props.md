@@ -35,20 +35,15 @@ places the same props.
 
 ## Solid trees and rocks
 
-Set `WYU_SOLID_PROPS=1` before launch to make tree trunks and rocks stop the player in Far Horizon. Grass, scree and tree crowns stay
-passable. The option is off by default until it is accepted in the running game. `WYU_WP16=off` also removes the collision.
+Tree trunks and rocks stop the player in Far Horizon. Grass, scree and tree crowns stay passable. Set `WYU_SOLID_PROPS=off` before
+launch to walk through them. `WYU_WP16=off` also removes the collision. Scripted routes walk without it.
 
-- **Same places:** collision and drawing use the same recipe and the same published ground. Collision does not wait for a prop to appear.
 - **Shape:** a box per trunk or rock, in the size, place and rotation of the drawn prop. The box of a textured rock leans with the
   ground like the rock. Trunks and plain rocks stand upright. The rock box follows the textured Boulder 01, so the rim of the plain
   cone and rounded corners differ by some centimetres. A player can stand on top of a rock.
 - **Same places:** collision and drawing use the same recipe and the same published ground. Collision does not wait for a prop to appear. After loading or
   landing a prop near the player can therefore stop them until its cell is placed, and for the 0.25 s in which it still dissolves in.
   Cells near the player come first.
-- **Shape:** an upright box per trunk or rock, in the size and direction of the drawn prop. The rock box follows the textured
-  Boulder 01, so the rim of the plain cone and rounded corners differ by some centimetres.
-  Textured rocks lean with the ground while the box stays upright. Its top edge is then usually 4 to 14 cm off near the start
-  places, and by calculation more than 50 cm on the steepest slope with rocks. A player can stand on top of a rock.
 - **Walking past:** close to a prop the input turns along its side and the slope of the ground. Head-on the player stops.
 - **Never enclosed:** a player who is inside a prop after loading, landing, teleporting or digging can walk out. Someone who
   only touches it cannot push in.

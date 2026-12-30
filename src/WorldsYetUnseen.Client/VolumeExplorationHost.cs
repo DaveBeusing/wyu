@@ -283,6 +283,7 @@ internal static partial class GameHost
                     distant: volumeAurora?.PreviewDistantTerrain == true)
                 {
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
+                    Solid = !scripted && ReferenceProps.SolidUnlessOff,
                 };
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
                 !ReferenceSunlight.Enabled))

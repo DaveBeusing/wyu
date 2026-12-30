@@ -903,13 +903,13 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     // Backwards from this view the way leads into a prop after about 9 m. A solid one pushes the player a metre aside.
     private void SolidTrees()
     {
-        const string option = "WYU_SOLID_PROPS";
+        const string option = "WYU_SOLID_PROPS", standard = "SolidUnlessOff";
         const double free = .4, pushed = .6;
-        Check("Trees and rocks stop the player with the option", 380, Invariant($"at least {pushed} m aside, without the option at most {free} m"), () =>
+        Check("Trees and rocks stop the player", 380, Invariant($"at least {pushed} m aside, switched off at most {free} m"), () =>
         {
-            RequireFeature(contains(option), "This build has no solid trees and rocks.");
-            var (open, solid) = (Aside([]), Aside(new() { [option] = "1" }));
-            var seen = Invariant($"{solid:F1} m aside, without the option {open:F1} m");
+            RequireFeature(contains(standard), "Trees and rocks are not solid by default in this build.");
+            var (open, solid) = (Aside(new() { [option] = "off" }), Aside([]));
+            var seen = Invariant($"{solid:F1} m aside, switched off {open:F1} m");
             Require(solid >= pushed && open <= free, seen);
             return seen;
         });
