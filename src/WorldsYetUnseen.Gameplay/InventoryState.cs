@@ -13,7 +13,8 @@ public enum InventoryItem : ushort
     Tool = 5,
     Weapon = 6,
     Coal = 7,
-    Metal = 8
+    Metal = 8,
+    Stone = 9
 }
 
 public enum InventoryContainerKind : byte
@@ -40,6 +41,7 @@ public static class InventoryItems
             InventoryItem.Weapon => new(2_000, 3_000, 1, 3),
             InventoryItem.Coal => new(250, 200, 40),
             InventoryItem.Metal => new(500, 100, 40),
+            InventoryItem.Stone => new(100, 40, 100),
             _ => default
         };
         return definition.StackLimit != 0;

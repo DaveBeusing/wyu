@@ -13,6 +13,7 @@ internal static class Program
             (nameof(InventoryTests.LoadAndRecovery), InventoryTests.LoadAndRecovery),
             (nameof(InventoryTests.TransfersAndSupport), InventoryTests.TransfersAndSupport),
             (nameof(InventoryTests.SaveBudgetRelief), InventoryTests.SaveBudgetRelief),
+            (nameof(InventoryTests.GroundMovesStone), InventoryTests.GroundMovesStone),
         ];
         (string Name, Action Run)[] construction =
         [

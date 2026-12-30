@@ -27,7 +27,7 @@ internal sealed partial class VolumeExploration
     private bool _forceNewAnchor;
     private uint _buildAnchorId;
     private byte _buildOrientation;
-    private ConstructionBlockType _buildType = ConstructionBlockType.Cube;
+    private ConstructionBlockType _buildType = ConstructionBlockType.StoneCube;
     private BuildPreview? _buildPreview;
     private BuildCommand? _buildRefund;
     private string? _buildPanel;
@@ -148,7 +148,9 @@ internal sealed partial class VolumeExploration
             return true;
         }
 
-        var chosen = BuildTypes.IndexOf(BuildTypes.FirstOrDefault(type => Pressed(GameKey.Block1 + (int)type - 1)));
+        var chosen = BuildTypes.Length - 1;
+        while (chosen >= 0 && !Pressed(GameKey.Block1 + chosen))
+            chosen--;
         var changed = chosen >= 0 || Pressed(GameKey.Turn) || Pressed(GameKey.Snap) || Pressed(GameKey.NewGrid);
         if (chosen >= 0) _buildType = BuildTypes[chosen];
         if (Pressed(GameKey.Snap)) _constructionSnap = !_constructionSnap;
@@ -430,6 +432,7 @@ internal sealed partial class VolumeExploration
         ConstructionStatus.CapacityExceeded => "The returned materials would exceed carried capacity. Nothing was removed.",
         ConstructionStatus.SaveBudget => "The full change exceeds the save budget.",
         ConstructionStatus.OverloadConfirmation => "The returned materials would overload you. Make room first.",
+        ConstructionStatus.InsufficientStone => "Carry the stone required by the block. Dig the ground to get some.",
         ConstructionStatus.InsufficientMetal => "Carry the metal required by the block.",
         ConstructionStatus.PowerLimit => $"The world holds up to {PowerState.MaximumDevices} devices and {PowerState.MaximumCables} cables.",
         ConstructionStatus.CableTooLong => FormattableString.Invariant($"A cable reaches {BaseOperations.CableMeters:0} m. Place a junction in between."),

@@ -81,6 +81,9 @@ internal static class PlayCheckTests
         Require(MenuText.Position("Aurora status") is null, "Other diagnostics have no position.");
         Require(Math.Abs(MenuText.Aside((0, 4148, 0), (6, 4149, 0), (20, 4147, -1.5)) - 1.5) < 1e-9, "Only the way beside the line must count.");
         Require(MenuText.ObservedFps("Profile 5.0 s | Observed FPS: 59.8 | Max poll gap") == 59.8, "The frame rate must be read.");
+        Require(MenuText.Stone("Terrain changed (revision 3)\nStone -9 | Inventory 45") == 45, "The stone after an edit must be read.");
+        Require(MenuText.Stone("Ember | Ore 2 | Stone 54\nTarget: Slate") == 54, "The stone in the cave status must be read.");
+        Require(MenuText.Stone("Ore +2 | Inventory 7") is null, "Ore is not stone.");
         Require(MenuText.NumberAfter("Scanner: Ember ore 1.5 m\nBearing", "Ember ore ") == 1.5 && MenuText.NumberAfter("Home beacon out of range", "Home beacon ") is null,
             "Only a number right after the text counts.");
         const string Ways = "Home beacon 70 m\nBearing 0° ahead\n\nWaypoint 1 70 m\nBearing -90° left";

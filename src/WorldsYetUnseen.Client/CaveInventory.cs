@@ -24,13 +24,35 @@ internal sealed record CaveInventory(WorldId World, InventoryState Items, Proced
 
     public ComponentTarget OreInventoryTarget => new(new(World, 1, 1), new(1));
 
+    /// <summary>Digging gives stone and filling costs it, so every edit that moves ground reaches the inventory.</summary>
+    public bool TracksSolidPoints => !FreeGround;
+
+    /// <summary>Scripted runs change terrain to set up their scene. They neither get nor pay stone.</summary>
+    internal bool FreeGround { get; init; }
+
+    /// <summary>The ground that the last terrain edit moved. It is feedback for the player and is not saved.</summary>
+    internal GroundMove LastGround { get; init; }
+
     public IWorldStateRoot? StageOreDepletion(in VolumeOreDepletion depletion)
     {
-        if (depletion.Material != CavePlanet.Ore || depletion.Deposits <= 0)
+        // Seams of generator V4 have no item here yet.
+        if (depletion.SeamDeposits != 0 || depletion.Deposits > 0 && depletion.Material != CavePlanet.Ore)
             return null;
-        var change = InventoryOperations.AcquireOre(Items, depletion.Deposits,
-            OreApproval == new InventoryOreApproval(depletion.Edit, Items.Revision, depletion.Deposits));
-        return change.Status == InventoryChangeStatus.Applied ? this with { Items = change.State, OreApproval = null } : null;
+        var items = Items;
+        if (depletion.Deposits > 0)
+        {
+            // Ore goes first. Stone only takes the room that is left.
+            var ore = InventoryOperations.AcquireOre(items, depletion.Deposits,
+                OreApproval == new InventoryOreApproval(depletion.Edit, Items.Revision, depletion.Deposits));
+            if (ore.Status != InventoryChangeStatus.Applied)
+                return null;
+            items = ore.State;
+        }
+        if (depletion.SolidPointChange == 0 || FreeGround)
+            return depletion.Deposits > 0 ? this with { Items = items, OreApproval = null } : null;
+        var ground = InventoryOperations.ApplyGround(items, depletion.SolidPointChange, out var stone);
+        return ground.Status == InventoryChangeStatus.Applied
+            ? this with { Items = ground.State with { Revision = Items.Revision + 1 }, OreApproval = null, LastGround = new(depletion.SolidPointChange, stone) } : null;
     }
 
     internal static SaveGameValidation Read(VolumeCheckpoint checkpoint, out int ore, out ulong revision)
@@ -56,5 +78,9 @@ internal sealed record CaveInventory(WorldId World, InventoryState Items, Proced
             ? SaveGameValidation.Valid : SaveGameValidation.Malformed;
     }
 }
+
+/// <param name="Points">Change of the number of solid terrain points.</param>
+/// <param name="Stone">Change of the carried stone. It is smaller than the removed ground when the bag was full.</param>
+internal readonly record struct GroundMove(int Points, int Stone);
 
 internal readonly record struct InventoryOreApproval(VolumeBrushIntent Edit, ulong InventoryRevision, int Deposits);

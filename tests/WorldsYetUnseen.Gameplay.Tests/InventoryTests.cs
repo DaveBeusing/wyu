@@ -163,6 +163,45 @@ internal static class InventoryTests
         return change.State;
     }
 
+    internal static void GroundMovesStone()
+    {
+        var state = Dig(InventoryState.Empty, 27, 27);
+        state = Dig(state, 18, 18);
+        Require(state.Carried is [{ Item: InventoryItem.Stone, Quantity: 45 }] && state.Load is { Weight: 4_500, Volume: 1_800 },
+            "One stone per point weighs 100 g and takes 40 ml.");
+        var missing = InventoryOperations.ApplyGround(state, 46, out var stone);
+        Require(missing.Status == InventoryChangeStatus.NothingFits && ReferenceEquals(missing.State, state) && stone == 0,
+            "Filling without enough stone changes nothing.");
+        var spent = Applied(InventoryOperations.ApplyGround(state, 45, out stone));
+        Require(spent.Carried.IsEmpty && stone == -45, "Filling takes one stone for each point.");
+
+        // Pockets hold 200 stones. The rest is lost, and digging goes on.
+        state = InventoryState.Empty;
+        for (var dig = 0; dig < 7; dig++)
+            state = Dig(state, 27, 27);
+        state = Dig(state, 27, 11);
+        Require(state.Count(InventoryItem.Stone) == 200 && state.Carried.Length == 2 && state.Load is { Relative: 1, Overloaded: false },
+            "Stone fills the normal load and never more.");
+        state = Dig(state, 27, 0);
+
+        // An overloaded player and a bag without a free slot lose the stone too.
+        Dig(Applied(InventoryOperations.AcquireOre(InventoryState.Empty, 90, allowOverload: true)), 27, 0);
+        var slots = InventoryState.Empty with
+        {
+            Carried = [.. Enumerable.Range(0, InventoryState.BaseSlots).Select(static slot => new InventoryStack((ushort)slot, InventoryItem.Ore, 1))]
+        };
+        Dig(slots, 27, 0);
+        Dig(slots with { Carried = slots.Carried.SetItem(3, new(3, InventoryItem.Stone, 95)) }, 27, 5);
+
+        static InventoryState Dig(InventoryState before, int points, int expected)
+        {
+            var after = Applied(InventoryOperations.ApplyGround(before, -points, out var gained));
+            Require(gained == expected && after.Count(InventoryItem.Stone) == before.Count(InventoryItem.Stone) + expected &&
+                after.OreCount == before.OreCount && after.Revision == before.Revision + 1, $"Digging gave {gained} stone instead of {expected}.");
+            return after;
+        }
+    }
+
     private static void Require(bool condition, string message)
     {
         if (!condition)

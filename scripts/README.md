@@ -54,7 +54,7 @@ For a diagnostic GPU trace of one Twilight flight, run `pwsh -File scripts/Trace
 
 `PlayCheck` starts the real game, uses its menus by keyboard, reads the panel texts, takes pictures and compares them
 with fixed limits. It covers the pause menu, window size, sky and brightness settings, world names, both ridge viewpoints,
-the way out of the caves, dense fog, the ground at close range, solid trees and rocks, the scanner, waypoints and home beacon,
+the way out of the caves, digging and filling with stone, dense fog, the ground at close range, solid trees and rocks, the scanner, waypoints and home beacon,
 and a power supply with generator, smelter and cable. The last three also turn the view with the mouse.
 
 It also compares the window with the display scale, looks for clouds in the largest window, scans for coal and can check

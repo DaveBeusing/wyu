@@ -20,8 +20,8 @@ internal static partial class GameHost
             Console.WriteLine($"PASS: {(connected ? CavePlanet.ConnectedName : CavePlanet.Name)} walk into the cave, two repetitions: {string.Join(", ", first)}.");
 
             string[] Run() => RunEditProofWorld(world => VolumeExploration.VerifyActionAudioAsync(world, connected, cancel.Token),
-                initialState: id => new CaveInventory(id, InventoryOperations.AcquireOre(InventoryOperations.Equip(
-                    InventoryState.Empty with { Carried = [new(0, InventoryItem.Tool, 1)] }, 0).State, 2).State));
+                initialState: id => new CaveInventory(id, InventoryOperations.Acquire(InventoryOperations.Equip(
+                    InventoryState.Empty with { Carried = [new(0, InventoryItem.Tool, 1)] }, 0).State, [new(InventoryItem.Stone, 2)]).State));
         }
     }
 }

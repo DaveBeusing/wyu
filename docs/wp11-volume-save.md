@@ -232,3 +232,16 @@ The writer refuses such a state too.
 Without devices the writer keeps the earlier encoding byte for byte, and older saves load
 with an empty supply. Older clients reject `WYUGAME5` as unsupported and leave the files
 unchanged.
+
+## Stone
+
+Digging gives one stone for each terrain point that is no longer solid, and filling costs one
+stone for each point that becomes solid. Both are part of the publication that changes the
+terrain. Stone only fills the bag up to the normal load, and what does not fit is lost. A fill
+without enough stone changes nothing and names the missing amount. The rule also applies to
+existing worlds. Scripted runs change terrain without stone.
+
+Stone is item 9 and stone blocks are the block types 7 and 8 in the existing records, so there
+is no new save version. A world without stone is saved byte for byte as before. Older clients
+reject the new numbers as unsupported and leave the files unchanged. Cubes and long blocks of
+earlier saves keep the types 1 and 2 and return ore when they are removed.

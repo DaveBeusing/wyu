@@ -11,7 +11,11 @@ internal sealed partial class VolumeExploration
 {
     // The supply runs in simulation steps, but one world change a second is enough to show and save it.
     private const int PowerCommitSteps = 60;
-    private static readonly ImmutableArray<ConstructionBlockType> BuildTypes = [.. Enum.GetValues<ConstructionBlockType>()];
+    private static readonly ImmutableArray<ConstructionBlockType> BuildTypes =
+    [
+        ConstructionBlockType.StoneCube, ConstructionBlockType.StoneLong, ConstructionBlockType.FuelGenerator,
+        ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction
+    ];
     private int _powerSteps;
     private bool _powerShort;
     private uint _cableFrom;
@@ -232,7 +236,7 @@ internal sealed partial class VolumeExploration
 
     private static string BlockName(ConstructionBlockType type) =>
         ConstructionBlocks.TryGet(type, out var block) && block.Device is { } device ? DeviceName(device) :
-            type == ConstructionBlockType.Long ? "long block" : "cube";
+            type is ConstructionBlockType.Long or ConstructionBlockType.StoneLong ? "long block" : "cube";
 
     private static string BlockCost(ConstructionBlockType type) => ConstructionBlocks.TryGet(type, out var block)
         ? string.Join(" + ", block.Cost.Select(static cost => FormattableString.Invariant($"{cost.Quantity} {cost.Item.ToString().ToLowerInvariant()}"))) : "";

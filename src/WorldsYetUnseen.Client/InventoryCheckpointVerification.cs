@@ -15,7 +15,8 @@ internal static class InventoryCheckpointVerification
         ConstructionRoundTripAndCompatibility();
         VerifyLegacyMapping();
         VerifyOreAdmission();
-        Console.WriteLine("Inventory checkpoint proof passed: round trip, malformed data, shared limits, legacy mapping and ore admission.");
+        VerifyStone();
+        Console.WriteLine("Inventory checkpoint proof passed: round trip, malformed data, shared limits, legacy mapping, ore and stone admission.");
         Console.WriteLine("Construction checkpoint proof passed: 32 anchors, 1,440 blocks, mixed round trip, format limits and compatibility.");
         return 0;
     }
@@ -223,6 +224,42 @@ internal static class InventoryCheckpointVerification
         var denied = ore with { Deposits = 17 };
         Check((source with { OreApproval = new(edit, source.Items.Revision, denied.Deposits) }).StageOreDepletion(denied) is null,
             "confirmed ore exceeded the 120% ceiling");
+    }
+
+    private static void VerifyStone()
+    {
+        var edit = new VolumeBrushIntent(5, 1, 3, new(0, 0, 0), new(2, 2, 2), VolumeBrushOperation.Remove);
+        var source = new CaveInventory(new Groundwork.Core.WorldId(1), InventoryState.Starter);
+        Check(source.TracksSolidPoints && !(source with { FreeGround = true }).TracksSolidPoints, "the wrong worlds track ground");
+        var mixed = (source.StageOreDepletion(new(edit, CavePlanet.Ore, 2) { SolidPointChange = -18 }) as CaveInventory)!;
+        Check(mixed.Ore == 2 && Stone(mixed) == 18 && mixed.LastGround == new GroundMove(-18, 18) &&
+            mixed.OreInventoryRevision > source.OreInventoryRevision, "one edit did not give its ore and stone together");
+        Check(source.StageOreDepletion(new(edit, CavePlanet.Ore, 2) { SolidPointChange = -18, SeamMaterial = 5, SeamDeposits = 1 }) is null,
+            "an unknown deposit was mined without a yield");
+        var free = (source with { FreeGround = true }).StageOreDepletion(new(edit, CavePlanet.Ore, 2) { SolidPointChange = -18 }) as CaveInventory;
+        Check(free is { Ore: 2 } && Stone(free) == 0, "a scripted run received stone");
+
+        var fill = edit with { Operation = VolumeBrushOperation.Add, Material = 1 };
+        Check(mixed.StageOreDepletion(new(fill, 0, 0) { SolidPointChange = 19 }) is null && Stone(mixed) == 18, "a fill ran without enough stone");
+        Check(mixed.StageOreDepletion(new(fill, 0, 0) { SolidPointChange = 18 }) is CaveInventory { Ore: 2 } empty && Stone(empty) == 0,
+            "a fill did not take its stone");
+
+        // Stone and stone blocks use new numbers in the unchanged records. Older versions reject both numbers as unsupported.
+        var planet = new ReferencePlanet(Guid.NewGuid(), 42).Descriptor;
+        var player = Pose(planet);
+        var construction = new ConstructionState(1, 5, [new(1, 8_000_000, 0, 0, 1)],
+        [
+            new(2, 1, 0, 0, 0, ConstructionBlockType.Cube, 0), new(3, 1, 3, 0, 0, ConstructionBlockType.StoneCube, 0),
+            new(4, 1, 6, 0, 0, ConstructionBlockType.StoneLong, 0)
+        ]);
+        var bytes = new byte[1024];
+        var length = InventoryCheckpoint.Write(mixed.Items, construction, null, player, 5, 123, bytes);
+        var saved = Checkpoint(planet, player, bytes.AsSpan(0, length));
+        Check(saved.Game.StartsWith("WYUGAME1"u8) && InventoryCheckpoint.Read(saved, out var items, out var blocks, out _, out _) ==
+            SaveGameValidation.Valid && items!.Count(InventoryItem.Stone) == 18 && blocks!.Blocks.SequenceEqual(construction.Blocks),
+            "stone or its blocks did not round trip");
+
+        static int Stone(CaveInventory inventory) => inventory.Items.Count(InventoryItem.Stone);
     }
 
     private static VolumeCheckpoint Checkpoint(PlanetDescriptor planet, PlanetWalkState player, ReadOnlySpan<byte> bytes) =>

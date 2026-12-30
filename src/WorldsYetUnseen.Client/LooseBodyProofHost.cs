@@ -54,7 +54,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         runtime = RuntimeSafetyAuthority.Create(clock, new RuntimeTimingLimits(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2)), reservation);
         Check(runtime.TryAllocateWorldId(out var id), "World ID");
         var worldQuota = quota with { OutstandingOperations = 8, Diagnostics = quota.Diagnostics with { EmergencyRecords = 9, EmergencyBytes = 28672 } };
-        World = runtime.OpenWorld(id, worldQuota, new ContinuePolicy(), new CaveInventory(id), new ScopePolicy());
+        World = runtime.OpenWorld(id, worldQuota, new ContinuePolicy(), new CaveInventory(id) { FreeGround = true }, new ScopePolicy());
         selection = Select(descriptor, planet is null ? new(0, 0, 16) : focus);
         // Only the game's own terrain can be edited; the flat fixture has no stable edit baseline.
         const int EditSamples = 4096;

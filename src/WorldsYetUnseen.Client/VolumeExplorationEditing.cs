@@ -117,6 +117,12 @@ internal sealed partial class VolumeExploration
             return true;
         }
 
+        if (add && FillHold(terrain, center) is { } hold)
+        {
+            Notice(hold);
+            return true;
+        }
+
         OrePreview? approval = null;
         if (!add && cave is not null && ReadInventory() is { } inventory &&
             // A 3-vertex-wide brush can affect at most four cells on each axis.
@@ -167,8 +173,48 @@ internal sealed partial class VolumeExploration
             $"operation={operation} revision={_published.TerrainRevision} outcome={result}");
         ObserveTerrainEditAudio(result, operation, target.Center);
         var acquired = CaveOre - beforeOre;
-        Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre));
+        Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre) +
+            (result == TerrainPublicationOutcome.Presented && ReadInventory() is { FreeGround: false } moved
+                ? GroundNotice(moved.LastGround, moved.Items.Count(InventoryItem.Stone)) : ""));
         return result;
+    }
+
+    /// <summary>The reason why the player cannot pay for a fill, or null.</summary>
+    private string? FillHold(VolumeStreamingCoordinator terrain, LatticeCoordinate center)
+    {
+        if (ReadInventory() is not { FreeGround: false } supply)
+            return null;
+        using var lease = terrain.TryRead();
+        if (lease is null || lease.Info != _published || !TryCountOpenPoints(lease, center, out var needed))
+            return terrain.Statistics.Stopped ? TerrainClosedNotice : "Terrain fill held. Wait for confirmed terrain coverage.";
+        var stone = supply.Items.Count(InventoryItem.Stone);
+        return needed > stone ? $"Filling here needs {needed} stone. You carry {stone}.\nDig the ground to get stone." : null;
+    }
+
+    /// <summary>Counts the points that a fill turns solid. The edit itself counts again and is the authority.</summary>
+    private bool TryCountOpenPoints(VolumeStreamingLease lease, LatticeCoordinate center, out int points)
+    {
+        points = 0;
+        for (var x = -1; x <= 1; x++)
+        for (var y = -1; y <= 1; y++)
+        for (var z = -1; z <= 1; z++)
+        {
+            if (!lease.TryReadDensity(new(Descriptor.WorldId, Descriptor.PlanetId, new(center.X + x, center.Y + y, center.Z + z)),
+                    out var density))
+                return false;
+            if (density >= 0)
+                points++;
+        }
+        return true;
+    }
+
+    private static string GroundNotice(GroundMove ground, int inventory)
+    {
+        if (ground.Points == 0)
+            return "";
+        var text = FormattableString.Invariant($"\nStone {ground.Stone:+0;-0;+0} | Inventory {inventory}");
+        var lost = -ground.Points - ground.Stone;
+        return lost > 0 ? $"{text}\n{lost} stone did not fit and {(lost == 1 ? "is" : "are")} lost." : text;
     }
 
     private static string TerrainAimNotice(TerrainEditAim target) => target.Status switch

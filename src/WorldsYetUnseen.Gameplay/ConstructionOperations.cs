@@ -17,7 +17,8 @@ public enum ConstructionStatus
     InsufficientMetal,
     PowerLimit,
     AlreadyConnected,
-    CableTooLong
+    CableTooLong,
+    InsufficientStone
 }
 
 public readonly record struct ConstructionChange(ConstructionStatus Status, ConstructionState Construction,
@@ -118,7 +119,12 @@ public static class ConstructionOperations
             {
                 paid = inventory;
                 return spent.Status != InventoryChangeStatus.NothingFits ? InventoryStatus(spent.Status) :
-                    item == InventoryItem.Metal ? ConstructionStatus.InsufficientMetal : ConstructionStatus.InsufficientOre;
+                    item switch
+                    {
+                        InventoryItem.Metal => ConstructionStatus.InsufficientMetal,
+                        InventoryItem.Stone => ConstructionStatus.InsufficientStone,
+                        _ => ConstructionStatus.InsufficientOre
+                    };
             }
             paid = spent.State;
         }
