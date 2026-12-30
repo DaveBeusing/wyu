@@ -56,6 +56,7 @@ internal sealed partial class VolumeExploration
             return (player, false);
         }
 
+        await DropWalkTerrainAsync().ConfigureAwait(false);
         diagnostics?.Write("flight-requested", $"revision={_published.TerrainRevision}");
         var anchors = scriptedAnchor is { } requested ? [requested] : LandingFootprint.Anchors(player);
         var center = LandingFootprint.CoverageCenter(player.Position);

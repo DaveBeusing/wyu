@@ -11,6 +11,7 @@ internal static class WalkingPreviewProof
             GameHost.VerifyCapturedWalkingBudgetRegression();
             GameHost.VerifyCapturedReturnWalkingBudgetRegression();
             GameHost.VerifyTakeoffTerrainPrebuild();
+            GameHost.VerifyWalkAhead();
             BiomeBudgetProof.Run();
             var root = Path.Combine(Path.GetTempPath(), "wyu-walking-preview-contract");
             var options = WalkingPreviewOptions.Parse(["--walking-preview", root]);
