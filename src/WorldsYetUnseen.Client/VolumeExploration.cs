@@ -157,13 +157,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
 
         if (cave is not null)
-            return await OpenCaveTerrainAsync(terrain, renderer, token).ConfigureAwait(false);
+            return StartAtHome(await OpenCaveTerrainAsync(terrain, renderer, token).ConfigureAwait(false));
 
         foreach (var candidate in _sceneView?.Starts(planet) ?? planet.FindSpawnCandidates())
         {
             await LoadAsync(terrain, renderer, candidate, East, PlanetLocalFrame.Create(candidate), token).ConfigureAwait(false);
             if (planet.TryConfirmSpawn(terrain, candidate, out var site) && site.Terrain == _published)
-                return new PlanetWalkState(site.Foot, East, default);
+                return StartAtHome(new(site.Foot, East, default));
         }
         throw new InvalidOperationException("The seed has no collision-verified spawn.");
     }

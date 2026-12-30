@@ -10,6 +10,13 @@ internal sealed partial class VolumeExploration
     private long _nextHomeBeacon;
     private string? _homeBeacon;
 
+    /// <summary>A new game knows its real start. A continued one predicts it from the seed.</summary>
+    private PlanetWalkState StartAtHome(PlanetWalkState start)
+    {
+        (_home, _homeKnown) = (start.Position, true);
+        return start;
+    }
+
     /// <summary>Text for the home beacon while walking. It is read ten times a second, not on every frame.</summary>
     private string? ReadHomeBeacon(PlanetWalkState state)
     {

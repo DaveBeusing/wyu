@@ -3,8 +3,8 @@ using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>Points a walking player back to the place where a new game in this world starts. The place follows from the
-/// seed, so older saves have it too and nothing is stored.</summary>
+/// <summary>Points a walking player back to the place where a new game in this world starts. A new game knows
+/// the place. A continued one predicts it from the seed, so older saves have it too and nothing is stored.</summary>
 internal static class HomeBeacon
 {
     /// <summary>Nearer than this the player is at home and the display stays free.</summary>
