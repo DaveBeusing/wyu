@@ -370,7 +370,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     {
         const string option = "WYU_SOLID_PROPS";
         const double free = .4, pushed = .6;
-        Check("Trees and rocks stop the player with the option", 44, Invariant($"at least {pushed} m aside, without the option at most {free} m"), () =>
+        Check("Trees and rocks stop the player with the option", 380, Invariant($"at least {pushed} m aside, without the option at most {free} m"), () =>
         {
             RequireFeature(contains(option), "This build has no solid trees and rocks.");
             var (open, solid) = (Aside([]), Aside(new() { [option] = "1" }));
