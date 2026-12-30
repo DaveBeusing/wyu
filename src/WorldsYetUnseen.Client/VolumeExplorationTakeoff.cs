@@ -47,11 +47,14 @@ internal sealed partial class VolumeExploration
         }
     }
 
-    private VolumeStreamingWork? TryStageTakeoffTerrain(VolumeStreamingCoordinator terrain, VolumeStreamingSelection selection)
+    private VolumeStreamingWork? TryStageTakeoffTerrain(VolumeStreamingCoordinator terrain, VolumeStreamingSelection selection) =>
+        TakeoffPrebuild ? TryStageAhead(terrain, selection) : null;
+
+    private VolumeStreamingWork? TryStageAhead(VolumeStreamingCoordinator terrain, VolumeStreamingSelection selection)
     {
         // R09 prices the unassisted load. Loose rocks in caves have no memory left for another generation.
         var revision = _published.TerrainRevision;
-        if (!TakeoffPrebuild || MeasureR09 || revision == 0 || LooseBodySession && cave is not null)
+        if (MeasureR09 || revision == 0 || LooseBodySession && cave is not null)
             return null;
         return terrain.TryStagePrivateAhead(VolumeWorkClass.Speculative, selection, revision, revision,
             MeshBytes, Charge(selection), Field, out var work) == VolumeAdmission.Accepted ? work : null;

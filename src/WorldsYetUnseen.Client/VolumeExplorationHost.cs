@@ -319,6 +319,8 @@ internal static partial class GameHost
         {
             stage.Cancel();
             await watchClose.ConfigureAwait(false);
+            if (exploration is not null)
+                await exploration.DropWalkTerrainAsync().ConfigureAwait(false);
             try { exploration?.Dispose(); } catch (Exception audioFailure) { failure ??= audioFailure; }
             mouse?.Dispose();
             overlay?.Dispose();

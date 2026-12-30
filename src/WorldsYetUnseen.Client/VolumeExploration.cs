@@ -449,8 +449,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     ReportProfile(profile.Interrupt("Profile render origin changed."));
                 var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
                     ? Stopwatch.GetTimestamp() : 0;
-                await LoadAsync(terrain, renderer, state.Position, state.Heading, rebased, token,
-                    reusePublishedRebase: ReferenceDaylight.PreviewEnabled).ConfigureAwait(false);
+                var holdStarted = BiomeMeasurements.Start();
+                using (var prebuilt = await TakeWalkTerrainAsync().ConfigureAwait(false))
+                    await LoadAsync(terrain, renderer, state.Position, state.Heading, rebased, token,
+                        reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt).ConfigureAwait(false);
+                BiomeMeasurements.Write("walk-hold", holdStarted);
                 OrbitPbrMeasurements.WriteCrossing(steps, _published.Generation, crossingStarted);
                 // A new tick must capture focus, surface and keys after the potentially long load.
                 continue;
@@ -533,7 +536,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             _audioEvidence?.EndCoreTick(audioCoreTick, _tick, outcome.Status == BarrierStatus.Committed);
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
+                var previousPosition = state.Position;
                 state = draft!.Result.State;
+                PrepareWalkTerrain(terrain, previousPosition, state, token);
                 _environmentTick = nextEnvironmentTick;
                 steps++;
                 if (steps == 12 && placementGate is not null)
@@ -682,6 +687,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         ConsoleRelocationAttempt? relocation = null, bool reusePublishedRebase = false,
         PlanetVector? restoredLandingFoot = null, VolumeStreamingWork? prebuilt = null)
     {
+        if (prebuilt is null)
+            await DropWalkTerrainAsync().ConfigureAwait(false);
         var started = operationStarted ?? Stopwatch.GetTimestamp();
         var timing = returnTerrain?.Timing ?? StartR09(edit is not null ? VolumeWorkClass.FirstEdit :
             recovery ? VolumeWorkClass.Recovery : VolumeWorkClass.Movement, started);
@@ -880,6 +887,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             _published = lease.Info;
             _transitions = CountTransitions(lease);
         }
+        // Props that stay valid belong in the first frame of the new origin. Edits and new renderers place theirs afterwards.
+        var propsCarried = timing is null && edit is null && Props?.CanCarry(_published) == true;
+        if (propsCarried)
+            Props!.Refresh(terrain, _published, selection, position, null, token);
         var sequence = ++_sequence;
         var submitted = timing is null ? 0 : Stopwatch.GetTimestamp();
         // Later cuts can reuse resident maps without admitting any optional copy ahead of first content.
@@ -897,7 +908,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (!terrain.Statistics.MovementHeld)
             throw new InvalidOperationException("Movement reopened before the next BeginTick.");
         OrbitMaterialHost?.PublishSurfaceMaterials(renderer, terrain.WorldIdentity, _published, presented: true);
-        if (Props is { } props)
+        if (!propsCarried && Props is { } props)
             props.Refresh(terrain, _published, selection, position, edit, token);
         _selection = selection;
         _fineBricks = CountFineBricks(selection);

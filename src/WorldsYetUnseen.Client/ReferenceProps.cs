@@ -37,12 +37,17 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     internal int Failed { get; private set; }
 
     internal int CoverageCount { get; private set; }
+    /// <summary>Cells hidden by the last publication, or null if it hid none.</summary>
+    internal IReadOnlySet<PropCellKey>? Hidden { get; private set; }
     internal int Staged { get; private set; }
     internal int Retired { get; private set; }
     internal D3D12PropStatistics Read() => _stream?.ReadStatistics() ?? default;
     internal ReadOnlySpan<D3D12PropAsset> RenderAssets => _assets;
     internal ReadOnlySpan<PropCellKey> RenderCoverage => _renderCoverage;
     internal ulong RenderSeed => planet.Descriptor.Seed;
+    /// <summary>The same terrain revision in the same renderer. Placed props stay visible until their cell is placed again.</summary>
+    internal bool CanCarry(VolumePublicationInfo publication) => _previous.TerrainRevision != 0 &&
+        _previous.TerrainRevision == publication.TerrainRevision && _previous.View.RendererEpoch == publication.View.RendererEpoch;
     internal bool HasPublished(VolumePublicationInfo publication) => _previous == publication;
 
     internal void Attach(D3D12Renderer renderer)
@@ -73,27 +78,29 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         QualificationReset();
         Supersede();
         var cells = Coverage(position);
-        var overlap = _previous.TerrainRevision == publication.TerrainRevision && _previous.View.RendererEpoch == publication.View.RendererEpoch;
+        var carried = CanCarry(publication);
         var coverage = cells.ToArray();
-        // A coverage change can change collision detail. Resample support rather than keeping a placement
-        // from the old collision mesh. The renderer has already masked that generation.
+        // A coverage change can change collision detail, so every cell is sampled again. The ground itself is the same
+        // within one revision: the old placement stays visible until the renderer replaces it.
         var sameCut = SameCollisionCut(_selection, selection);
         var canReuse = edit.HasValue && _previous.View.RendererEpoch == publication.View.RendererEpoch &&
             publication.TerrainRevision == _previous.TerrainRevision + 1 && sameCut;
         HashSet<PropCellKey>? invalidated = null;
-        if (!sameCut || overlap)
-            invalidated = new(coverage);
-        else if (canReuse)
+        if (canReuse)
         {
             var change = edit!.Value;
             invalidated = [];
             foreach (var key in coverage)
-                if (_supports.TryGetValue(key, out var supports) && supports.Any(point => Affects(point, change)))
+                // A visible cell whose new sample is still pending has no known support.
+                if (!_supports.TryGetValue(key, out var supports) || supports.Any(point => Affects(point, change)))
                     invalidated.Add(key);
         }
+        else if (!carried)
+            invalidated = new(coverage);
         stream.Publish(new(terrain.WorldIdentity, publication.View.RendererEpoch, publication.TerrainRevision, publication.Generation),
             coverage, invalidated);
         _renderCoverage = coverage;
+        Hidden = invalidated;
         var next = new Dictionary<PropCellKey, LatticeCoordinate[]>();
         var wanted = new List<PropCellKey>(coverage.Length);
         foreach (var key in coverage)
@@ -104,8 +111,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 wanted.Add(key);
         }
         CoverageCount = coverage.Length;
-        Retired += _supports.Keys.Count(key => invalidated?.Contains(key) == true || !coverage.Contains(key) ||
-            !overlap && !next.ContainsKey(key));
+        Retired += _supports.Keys.Count(key => !coverage.Contains(key) || !carried && !next.ContainsKey(key));
         if (_observedBoulders is { } observed)
             foreach (var key in observed.Keys)
                 if (!next.ContainsKey(key))
@@ -202,6 +208,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         catch (Exception)
         {
             Failed++;
+            // Without a new sample, a carried placement has no confirmed support.
+            if (run.Work.Publication == _previous && run.Work.Stream == _stream)
+                foreach (var request in run.Requests)
+                    run.Work.Stream.TryEvict(request.Cell);
         }
         finally
         {
