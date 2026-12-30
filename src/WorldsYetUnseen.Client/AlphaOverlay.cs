@@ -115,9 +115,12 @@ internal sealed partial class AlphaOverlay : IDisposable
 
                 var dpi = GetDpiForWindow(owner);
                 // Recovery and navigation take precedence over optional diagnostics.
-                var offset = menu.Update(_menu, origin, new Size(bounds.Right, bounds.Bottom), 18, 340, dpi);
-                metrics.Update(_performance, new Point(origin.X, origin.Y + offset),
-                    new Size(bounds.Right, bounds.Bottom - offset), 10, 540, dpi);
+                var used = menu.Update(_menu, new(origin, new Size(bounds.Right, bounds.Bottom)), 18, 340, dpi);
+                metrics.Update(_performance, new(new Point(origin.X, origin.Y + used.Height),
+                    new Size(bounds.Right, bounds.Bottom - used.Height)), 10, 540, dpi,
+                    // A long sidebar leaves no room below it in a small window.
+                    used.Width == 0 ? null : new Area(new Point(origin.X + used.Width, origin.Y),
+                        new Size(bounds.Right - used.Width, bounds.Bottom)));
 
                 if (!_reticle || bounds.Right < ReticleSize || bounds.Bottom < ReticleSize)
                 {
@@ -164,8 +167,8 @@ internal sealed partial class AlphaOverlay : IDisposable
 
     private sealed class Panel(nint handle, string label, int fontSize, bool fitHeight = true, bool requireFit = false)
     {
-        private (string Text, Point Origin, Size Available, int Top, int Width, uint Dpi)? _drawn;
-        private int _height;
+        private (string Text, Area Area, int Top, int Width, uint Dpi, Area? Fallback)? _drawn;
+        private Size _size;
 
         internal void Hide()
         {
@@ -173,56 +176,66 @@ internal sealed partial class AlphaOverlay : IDisposable
                 return;
             _ = ShowWindow(handle, 0);
             _drawn = null;
-            _height = 0;
+            _size = default;
         }
 
-        internal int Update(string? text, Point origin, Size available, int top, int preferredWidth, uint dpi)
+        /// <summary>Draws the text in an area, or in the fallback when it must fit and does not. Returns the size of the panel.</summary>
+        internal Size Update(string? text, Area area, int top, int preferredWidth, uint dpi, Area? fallback = null)
         {
-            if (text is null || available.Width <= PanelLeft + PanelRight || available.Height <= top)
+            if (text is null || !HasRoom(area) && (fallback is not { } other || !HasRoom(other)))
             {
                 Hide();
-                return 0;
+                return default;
             }
-            var layout = (text, origin, available, top, preferredWidth, dpi);
+            var layout = (text, area, top, preferredWidth, dpi, fallback);
             if (_drawn == layout)
-                return _height;
-            var height = DrawPanel(handle, text.Replace(" | ", Environment.NewLine, StringComparison.Ordinal),
-                origin, available, Scale(top, dpi), Scale(fontSize, dpi), fitHeight, Scale(preferredWidth, dpi), requireFit);
-            if (height < 0)
+                return _size;
+            var size = Draw(area);
+            if (size.Height < 0 && fallback is { } second)
+                size = Draw(second);
+            if (size.Height < 0)
             {
                 Hide();
-                return 0;
+                return default;
             }
-            if (height == 0)
-                return _height;
+            if (size.Height == 0)
+                return _size;
             SetWindowText(handle, label + " | " + text);
             if (_drawn is null)
                 _ = ShowWindow(handle, 4);
             _drawn = layout;
-            _height = height;
-            return height;
+            _size = size;
+            return size;
+
+            bool HasRoom(Area place) => place.Available.Width > PanelLeft + PanelRight && place.Available.Height > top;
+
+            Size Draw(Area place) => !HasRoom(place) ? new Size(0, -1) :
+                DrawPanel(handle, text.Replace(" | ", Environment.NewLine, StringComparison.Ordinal),
+                    place, Scale(top, dpi), Scale(fontSize, dpi), fitHeight, Scale(preferredWidth, dpi), requireFit);
         }
     }
 
     private static int Scale(int value, uint dpi) => (int)Math.Round(value * (dpi == 0 ? 96 : dpi) / 96d);
 
-    private static int DrawPanel(nint window, string text, Point origin, Size available, int top, int fontSize, bool fitHeight,
+    // A height of 0 means that nothing was drawn, and -1 that the text does not fit.
+    private static Size DrawPanel(nint window, string text, Area area, int top, int fontSize, bool fitHeight,
         int preferredWidth, bool requireFit)
     {
+        var available = area.Available;
         var font = CreateFont(-fontSize, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
         if (font == 0)
-            return 0;
+            return default;
         try
         {
             var size = LayoutPanel(text, available, top, font, preferredWidth);
             var measured = MeasurePanelHeight(text, size, top, font);
             if (requireFit && measured > available.Height)
-                return -1;
+                return new Size(0, -1);
             var height = fitHeight ? Math.Min(available.Height, measured) : available.Height;
             if (height == 0)
-                return 0;
+                return default;
             size = size with { Height = height };
-            return DrawLayer(window, origin, size, PanelOpacity, 2, dc =>
+            return DrawLayer(window, area.Origin, size, PanelOpacity, 2, dc =>
             {
                 if (SetBkMode(dc, 1) == 0 || SetTextColor(dc, 0x00FFFFFF) == uint.MaxValue)
                     return false;
@@ -239,7 +252,7 @@ internal sealed partial class AlphaOverlay : IDisposable
                 {
                     _ = SelectObject(dc, oldFont);
                 }
-            }) ? height : 0;
+            }) ? size : default;
         }
         finally
         {
@@ -386,6 +399,7 @@ internal sealed partial class AlphaOverlay : IDisposable
     private readonly record struct Point(int X, int Y);
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct Size(int Width, int Height);
+    private readonly record struct Area(Point Origin, Size Available);
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect { internal int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)]
