@@ -54,15 +54,20 @@ For a diagnostic GPU trace of one Twilight flight, run `pwsh -File scripts/Trace
 
 `PlayCheck` starts the real game, uses its menus by keyboard, reads the panel texts, takes pictures and compares them
 with fixed limits. It covers the pause menu, window size, sky and brightness settings, world names, both ridge viewpoints,
-the way out of the caves, dense fog, the ground at close range, the scanner, waypoints and home beacon, and a power supply
-with generator, smelter and cable. The last three also turn the view with the mouse.
+the way out of the caves, dense fog, the ground at close range, solid trees and rocks, the scanner, waypoints and home beacon,
+and a power supply with generator, smelter and cable. The last three also turn the view with the mouse.
+
+It also compares the window with the display scale, looks for clouds in the largest window, scans for coal and can check
+that an autosave opens again after a flight. In the open valley it reads how many draws the fading plants need.
 
 ```powershell
 dotnet run --project scripts/PlayCheck -c Release -- <WorldsYetUnseen.Client.exe> <new output directory>
 ```
 
-Without arguments it lists the runs and their expected time, about 4 minutes in the foreground in total. `--only fog,cave`
+Without arguments it lists the runs and their expected time, about 4.5 minutes in the foreground in total. `--only fog,cave`
 starts single runs. `fog`, `brightness`, `waypoints` and `power` use the world of `menus`; `cave-continue` uses the world of `cave`.
+`sharp` also uses the world of `menus`. `autosave` starts only when it is named: the game saves by itself after five minutes,
+so the run takes almost six.
 
 - The game needs the foreground. The tool first waits for 60 seconds without input. When somebody uses the computer it stops
   the run, waits again and repeats it once. The second time it ends. Mouse movements up to 8 pixels about once a minute are ignored.

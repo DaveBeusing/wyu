@@ -153,7 +153,10 @@ internal static partial class GameHost
             id = VolumeWorldSlot.List(root).Single(world => VolumeWorldSlot.ReadManifestSeed(root, world) == 43);
             slot.EnableAutosave();
             RunAutosaveSession(slot, async (exploration, terrain, token) =>
-                { await exploration.ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false); });
+            {
+                await exploration.LandForAutosaveAsync(terrain, token).ConfigureAwait(false);
+                await exploration.ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false);
+            });
         }
         using (var empty = VolumeWorldSlot.OpenForCatalogue(root, id, out var status))
             Check(empty is null && status == VolumeSlotStatus.Empty && VolumeWorldSlot.ReadCatalogueMetadata(root, id).AutosavedAt is not null,
@@ -167,6 +170,7 @@ internal static partial class GameHost
             slot.ReplaceAutosaves(found.Replaceable);
             RunAutosaveSession(slot, async (exploration, terrain, token) =>
             {
+                exploration.ConfirmAutosavedLanding(terrain);
                 await exploration.ProveManualSaveAsync(terrain, 1, token).ConfigureAwait(false);
                 await exploration.ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false);
             });
@@ -175,7 +179,7 @@ internal static partial class GameHost
             "A replaced autosave was not removed.");
         using var other = VolumeWorldSlot.Create(root, 43, VolumeWorldSlot.WorldProfile.Reference);
         Check(!other.TryResume(offer!), "A world continued the autosave of another world.");
-        Console.WriteLine("PASS: a world without a manual save continues from its autosave.");
+        Console.WriteLine("PASS: a world without a manual save continues from its autosave, also after a landing.");
     }
 
     private static void RunAutosaveSession(VolumeWorldSlot slot,
@@ -292,6 +296,30 @@ internal sealed partial class VolumeExploration
     {
         _autosaveProofTime += AutosaveSchedule.Interval;
         await DriveAutosaveAsync(terrain, saves: true, token).ConfigureAwait(false);
+    }
+
+    internal async Task LandForAutosaveAsync(VolumeStreamingCoordinator terrain, CancellationToken token)
+    {
+        var player = (_ports.Committed.Read().Root as VolumeWorldRoot)?.Player ?? throw new InvalidOperationException("The fixture has no player.");
+        PlanetVector foot;
+        using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("The fixture terrain is not readable."))
+        {
+            var up = FlightVector.Unit(player.Position);
+            var (start, end) = (FlightVector.Add(player.Position, FlightVector.Scale(up, 2)), FlightVector.Add(player.Position, FlightVector.Scale(up, -1.5)));
+            var contact = SweepGear(lease, start, end);
+            Check(contact.Status == VolumeQueryStatus.Contact, $"The craft does not stand at the start ({contact.Status}).");
+            foot = FlightVector.Add(start, FlightVector.Scale(FlightVector.Subtract(end, start), contact.Fraction));
+        }
+        _ = await PublishLandingAsync(terrain, player, new(foot, _published.TerrainRevision, 1), token).ConfigureAwait(false);
+    }
+
+    // The same check that opens a landed world in the game.
+    internal void ConfirmAutosavedLanding(VolumeStreamingCoordinator terrain)
+    {
+        var landing = ReadInventory()?.Landing ?? throw new InvalidOperationException("The autosave lost the landing.");
+        // The fixture publishes this selection without the renderer path that records it.
+        _selection = SelectTerrain(reference!.FindSpawnCandidates().First(), East);
+        _ = ConfirmRestoredLanding(terrain, landing);
     }
 
     // Calls the hook of the game loop until the autosave reports an outcome.

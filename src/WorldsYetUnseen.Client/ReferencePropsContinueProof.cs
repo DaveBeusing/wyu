@@ -67,7 +67,7 @@ internal sealed partial class VolumeExploration
             ?? throw new InvalidOperationException("Prop proof pose publication refused.");
         Check(exploration.Finish(cut, prepared).Status == BarrierStatus.Committed, "Prop proof pose did not commit.");
 
-        var props = ReferenceProps.ForProof(planet);
+        var props = ReferenceProps.ForProof(planet, solid: true);
         try
         {
             var before = await Place(selection, null).ConfigureAwait(false);
@@ -90,6 +90,8 @@ internal sealed partial class VolumeExploration
             Check(tree.Id != default, "The reference sampler placed no tree near the player.");
             ReferenceStonesVerification.VerifyPlacement(before.Receipts,
                 (await PlaceCompletely(selection, texturedStones: true).ConfigureAwait(false)).Receipts);
+            var trunks = Trunks(tree.Position);
+            Check(trunks > 0, "The tree to remove is not solid.");
             var center = planet.Descriptor.SampleAt(tree.Position).Vertex;
             begin = await exploration.BeginAsync(token).ConfigureAwait(false);
             _ = terrain.BeginTick(begin);
@@ -110,6 +112,7 @@ internal sealed partial class VolumeExploration
                 "The edited tree's cell was not sampled again.");
             Check(!ReferenceProps.Read(edited.Receipts.Values).Any(prop => prop.Id == tree.Id && prop.Position == tree.Position),
                 "The tree survived at its old position after its support was removed.");
+            Check(Trunks(tree.Position) < trunks, "The removed tree still blocks the way.");
 
             // Reused cells plus resampled cells must equal a complete resample of the edited terrain.
             var merged = new Dictionary<PropCellKey, byte[]>(before.Receipts);
@@ -131,6 +134,21 @@ internal sealed partial class VolumeExploration
             return complete.Receipts;
         }
         finally { await props.StopAsync().ConfigureAwait(false); }
+
+        // Boxes whose middle still belongs to a trunk on the ground before the edit.
+        int Trunks(PlanetVector foot)
+        {
+            var count = 0;
+            var up = FlightVector.Unit(foot);
+            if (props.FindSolid(terrain, exploration._published, foot) is { } solid)
+                foreach (var box in solid.Boxes)
+                {
+                    var way = FlightVector.Subtract(box.Center, foot);
+                    var rise = FlightVector.Dot(way, up);
+                    if (rise is > 0 and < 1.5 && FlightVector.Length(FlightVector.Subtract(way, FlightVector.Scale(up, rise))) < 0.001) count++;
+                }
+            return count;
+        }
 
         double Distance(ReferenceProps.PlacedProp prop) => FlightVector.Length(FlightVector.Subtract(prop.Position, spawn.Foot));
 
@@ -194,9 +212,9 @@ internal sealed partial class ReferenceProps
 
     // The stream only accepts placements here. Without a renderer nothing is uploaded or drawn.
     internal static ReferenceProps ForProof(ReferencePlanet planet, TimeProvider? clock = null, bool distant = false,
-        bool receipts = true)
+        bool receipts = true, bool solid = false)
     {
-        var props = new ReferenceProps(planet, distant: distant) { EnableQualificationReceipts = receipts, Clock = clock ?? TimeProvider.System };
+        var props = new ReferenceProps(planet, distant: distant) { EnableQualificationReceipts = receipts, Clock = clock ?? TimeProvider.System, Solid = solid };
         props.UseAttachedStream(new D3D12PropCells(new(props.CellCapacity, props.CellCapacity, props.InstanceCapacity, props.InstanceCapacity, 8),
             props.InstancesPerCell, planet.Descriptor.Seed, Recipe, props._assets));
         return props;
@@ -205,6 +223,16 @@ internal sealed partial class ReferenceProps
     internal async Task<PropPlacementWitness> PlaceForProofAsync(VolumeStreamingCoordinator terrain, VolumePublicationInfo publication,
         VolumeStreamingSelection selection, PlanetVector position, VolumeBrushIntent? edit, CancellationToken token)
     {
+        // Cells with props that this publication places again.
+        var placed = _supports.Keys.ToHashSet();
+        var again = 0;
+        StagedForProof = (request, fadeIn) =>
+        {
+            if (!placed.Contains(request.Cell))
+                return;
+            again++;
+            Check(!fadeIn, "Props that were just visible fade in again.");
+        };
         Refresh(terrain, publication, selection, position, edit, token);
         var requested = _running?.Requests.Select(request => request.Cell).ToHashSet() ?? [];
         while (PlacementActive)
@@ -212,7 +240,9 @@ internal sealed partial class ReferenceProps
             await Task.Delay(1, token).ConfigureAwait(false);
             Pump();
         }
+        StagedForProof = null;
         Check(Failed == 0, "The prop placement worker failed.");
+        Check(edit is null || placed.Count == 0 || again > 0, "The edit placed no visible cell again.");
         return new(requested.Count, requested, new(_qualificationReceipts!));
     }
 

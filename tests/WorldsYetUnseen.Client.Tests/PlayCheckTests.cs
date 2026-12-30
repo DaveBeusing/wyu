@@ -79,6 +79,7 @@ internal static class PlayCheckTests
         Require(MenuText.Selected("WYU paused | Resume") is null, "A panel without a mark has no selection.");
         Require(MenuText.Position("Frame 16.6 ms / Clear\nX -12.5 Y 4148.0 Z 3.0 / origin 7") == (-12.5, 4148, 3), "The position must be read.");
         Require(MenuText.Position("Aurora status") is null, "Other diagnostics have no position.");
+        Require(Math.Abs(MenuText.Aside((0, 4148, 0), (6, 4149, 0), (20, 4147, -1.5)) - 1.5) < 1e-9, "Only the way beside the line must count.");
         Require(MenuText.ObservedFps("Profile 5.0 s | Observed FPS: 59.8 | Max poll gap") == 59.8, "The frame rate must be read.");
         Require(MenuText.NumberAfter("Scanner: Ember ore 1.5 m\nBearing", "Ember ore ") == 1.5 && MenuText.NumberAfter("Home beacon out of range", "Home beacon ") is null,
             "Only a number right after the text counts.");
@@ -87,6 +88,10 @@ internal static class PlayCheckTests
             MenuText.LineBelow(Ways, "Waypoint 2 ").Length == 0, "Each place must have its own direction.");
         Require(MenuText.Smelter("Smelter\nUses 1.0 of 1.0 kW\nOre 8/40 · metal 0/40 · next 12 %\n\nU add ore · Shift+U take metal or ore") == (8, 0, 12) &&
             MenuText.Smelter("Coal generator\nCoal 3/40 · 16.0 kWh left") is null, "The content of a smelter must be read.");
+        const string Log = "12:00:00 start --scene-view a\n12:00:01.000 WP16 most prop draws so far: 9 for 20 props, landing=False.\n" +
+            "12:00:02.000 WP16 most prop draws so far: 310 for 900 props, landing=False.\n12:00:09.000 bye\n";
+        Require(MenuText.PeakPropDraws(Log) == 310 && MenuText.PeakPropDraws(Log + "12:01:00 start --scene-view b\n") is null,
+            "Only the last value of the last game counts.");
     }
 
     internal static void AimFindsAThingBesideTheFirstView()
@@ -112,6 +117,7 @@ internal static class PlayCheckTests
         public string Console => "";
         public (int Width, int Height) ClientSize => (960, 540);
         public (int Width, int Height) MonitorSize => (1920, 1080);
+        public (double Scale, bool Physical) Display => (1, true);
         public void Turn(double yaw, double pitch) => (Yaw, Pitch) = (Yaw + yaw, Pitch + pitch);
         public void Send(Key key, bool down) => throw new NotSupportedException();
         public Picture Capture() => throw new NotSupportedException();
