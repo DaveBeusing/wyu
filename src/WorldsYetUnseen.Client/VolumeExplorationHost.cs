@@ -119,7 +119,7 @@ internal static partial class GameHost
             if (!scripted)
             {
                 overlay = new AlphaOverlay(activateOwner: true);
-                AlphaWindowSize.TryApply(settings.Size);
+                AlphaWindow.TryOpen(ref settings);
             }
             if (constructionContinue || terrainEditFeedback)
             {

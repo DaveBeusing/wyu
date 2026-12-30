@@ -16,6 +16,8 @@ internal interface IGame : IDisposable
     string Performance { get; }
     string Console { get; }
     (int Width, int Height) ClientSize { get; }
+    /// <summary>The whole monitor that shows the game.</summary>
+    (int Width, int Height) MonitorSize { get; }
     void Send(Key key, bool down);
     /// <summary>Turns the view with the mouse, by angles in radians: to the right and up.</summary>
     void Turn(double yaw, double pitch);

@@ -26,11 +26,16 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
     internal async Task<bool> ChooseAsync(CancellationToken cancellationToken)
     {
         (Settings, _notice) = store.Load();
-        if (!AlphaWindowSize.TryApply(Settings.Size) && Settings.SizeIndex != 0)
+        var settings = Settings;
+        var opened = AlphaWindow.TryOpen(ref settings);
+        if (settings != Settings)
+            _notice = "Full screen is not available; using a window";
+        Settings = settings;
+        if (!opened && Settings.SizeIndex != 0)
         {
             Settings = Settings with { SizeIndex = 0 };
             _notice = "Saved window size does not fit this display";
-            AlphaWindowSize.TryApply(Settings.Size);
+            AlphaWindow.TryApply(Settings.Window);
         }
 
         var continueLabel = "Continue" + (missionSavedAt(0) is { } saved ? $" · {SaveTime.Format(saved)}" : "");

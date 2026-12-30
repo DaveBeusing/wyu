@@ -202,7 +202,9 @@ internal static partial class AlphaWindowSize
             return false;
 
         work = info.Work;
-        requested = (size.Width + outer.Width - client.Width, size.Height + outer.Height - client.Height);
+        // A full screen window has no frame now, but gets it back for the size.
+        var border = AlphaWindow.HiddenBorder ?? (outer.Width - client.Width, outer.Height - client.Height);
+        requested = (size.Width + border.Width, size.Height + border.Height);
         return requested.Width <= work.Width && requested.Height <= work.Height;
     }
 

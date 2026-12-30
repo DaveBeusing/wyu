@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Client;
 internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bool InvertVertical,
     float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false,
     SkyEffects Sky = default, int Brightness = AlphaSettings.StandardBrightness, bool Autosave = true,
-    KeyBindings? Keys = null)
+    KeyBindings? Keys = null, bool FullScreen = false)
 {
     /// <summary>Percent of the authored exposure. The range keeps nights darker than days and highlights readable.</summary>
     internal const int StandardBrightness = 100;
@@ -17,6 +17,7 @@ internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bo
     internal KeyBindings KeyMap => Keys ?? KeyBindings.Standard;
     internal static int SizeCount => Sizes.Length;
     internal (int Width, int Height) Size => Sizes[SizeIndex];
+    internal WindowLayout Window => new(Size, FullScreen);
     internal bool IsValid => SizeIndex >= 0 && SizeIndex < SizeCount && Sensitivity is >= 25 and <= 300 &&
         ValidVolume(MasterVolume) && ValidVolume(EffectsVolume) && ValidVolume(EnvironmentVolume) && Sky.IsValid &&
         Brightness is >= MinimumBrightness and <= MaximumBrightness && KeyMap.FindConflict() is null;
@@ -100,6 +101,7 @@ internal sealed class AlphaSettingsStore(string directory)
                 {
                     version = 1,
                     sizeIndex = settings.SizeIndex,
+                    fullScreen = settings.FullScreen,
                     sensitivity = settings.Sensitivity,
                     invertVertical = settings.InvertVertical,
                     masterVolume = settings.MasterVolume,
@@ -168,9 +170,9 @@ internal sealed class AlphaSettingsStore(string directory)
 
         if (!ReadVolume("masterVolume", out var master) || !ReadVolume("effectsVolume", out var effects) ||
             !ReadVolume("environmentVolume", out var environment)) return null;
-        // Files from before these settings existed keep effects off and autosave on.
+        // Files from before these settings existed keep the window, effects off and autosave on.
         if (!ReadFlag("muted", out var muted) || !ReadFlag("groundFog", out var fog) || !ReadFlag("distantHills", out var hills) ||
-            !ReadFlag("rain", out var rain) ||
+            !ReadFlag("rain", out var rain) || !ReadFlag("fullScreen", out var fullScreen) ||
             !ReadFlag("autosave", out var autosave, missing: true) ||
             !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
         var brightness = AlphaSettings.StandardBrightness;
@@ -179,7 +181,7 @@ internal sealed class AlphaSettingsStore(string directory)
         // Unusable keys must not cost the player the other settings.
         if (root.TryGetProperty("keys", out var chosen)) keysRejected = !KeyBindings.TryRead(chosen, out keys);
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
-            new(night, clouds, fog, hills, rain), brightness, autosave, keys);
+            new(night, clouds, fog, hills, rain), brightness, autosave, keys, fullScreen);
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)

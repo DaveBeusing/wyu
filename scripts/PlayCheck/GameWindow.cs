@@ -61,6 +61,8 @@ internal sealed class GameWindow : IGame
     public (int Width, int Height) ClientSize => Native.GetClientRect(_window, out var area)
         ? (area.Right, area.Bottom) : throw new CheckFailedException("The game window is gone.");
 
+    public (int Width, int Height) MonitorSize => Native.MonitorSize(_window);
+
     public void Send(Key key, bool down)
     {
         _watch.ThrowIfForeign();
@@ -275,6 +277,7 @@ internal static partial class Native
 
     [StructLayout(LayoutKind.Sequential)] internal struct Point { internal int X, Y; }
     [StructLayout(LayoutKind.Sequential)] internal struct Rect { internal int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { internal int Size; internal Rect Monitor, Work; internal uint Flags; }
     [StructLayout(LayoutKind.Sequential)] private struct InputInfo { internal uint Size, Time; }
     [StructLayout(LayoutKind.Sequential)]
     private struct BitmapHeader
@@ -288,6 +291,13 @@ internal static partial class Native
     {
         var info = new InputInfo { Size = 8 };
         return GetLastInputInfo(ref info) ? info.Time : 0;
+    }
+
+    internal static (int Width, int Height) MonitorSize(nint window)
+    {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        return GetMonitorInfo(MonitorFromWindow(window, 2), ref info)
+            ? (info.Monitor.Right - info.Monitor.Left, info.Monitor.Bottom - info.Monitor.Top) : throw new CheckFailedException("The monitor is unknown.");
     }
 
     internal static bool AnyKeyDown()
@@ -350,6 +360,8 @@ internal static partial class Native
     }
 
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool SetProcessDpiAwarenessContext(nint context);
+    [LibraryImport("user32.dll")] private static partial nint MonitorFromWindow(nint window, uint flags);
+    [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool GetClientRect(nint window, out Rect area);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool GetWindowRect(nint window, out Rect area);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool ClientToScreen(nint window, ref Point point);
