@@ -16,8 +16,13 @@ internal static class ReferenceNightSky
     static ReferenceNightSky()
     {
         Enabled = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY") == "1";
-        Catalogue = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY_CATALOGUE") == "1"
-            ? RenderCelestialCatalogue.BrightStarsJ2000V1 : RenderCelestialCatalogue.BrightStarsJ2000V2;
+        Catalogue = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY_CATALOGUE") switch
+        {
+            "1" => RenderCelestialCatalogue.BrightStarsJ2000V1,
+            // Adds nebulae and galaxies. It stays opt-in until its GPU time is measured on hardware.
+            "3" => RenderCelestialCatalogue.BrightStarsJ2000V3,
+            _ => RenderCelestialCatalogue.BrightStarsJ2000V2,
+        };
     }
 
     internal static int WriteCredits()

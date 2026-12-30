@@ -22,6 +22,8 @@ Profile v3 selects the engine's `BrightStarsJ2000V2` sky (Groundwork #431): star
 
 Set `WYU_NIGHT_SKY_CATALOGUE=1` before the start to see the previous sky for a comparison. The sky was tuned for the default scene color output; `WYU_SCENE_COLOR=0` shows it darker. On the reference laptop it adds about 0.2 ms GPU time on the surface ([measurement](scene-color-preview.md#hardware-comparison-of-sky-and-effects-26-december-2026)). In the owner review of 26 December 2026 it was better than the previous sky. The images above show the previous sky.
 
+Set `WYU_NIGHT_SKY_CATALOGUE=3` to add 26 nebulae and galaxies at their real positions (`BrightStarsJ2000V3`). This is a preview: its GPU time on hardware is not measured yet, so the default stays as it is.
+
 `scripts/Measure-SceneColor.ps1 -NightSky` measures the GPU cost: alternating pairs of the previous (off) and the detailed sky (on), at night with scene color output. The surface camera looks at the galactic band 25 degrees above the horizon. Add `-Effects` for clouds, aurora and ground fog in both arms.
 
 
