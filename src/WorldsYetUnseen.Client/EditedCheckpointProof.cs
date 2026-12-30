@@ -180,9 +180,11 @@ internal sealed partial class VolumeExploration
             if (slot.Cave is { } cave)
             {
                 var origin = cave.Descriptor.SampleAt(position).Vertex;
-                for (var x = -12; x <= -2; x++)
-                for (var y = -18; y <= 8; y++)
-                for (var z = -10; z <= 10; z++)
+                // The first coal at a cave wall lies deeper and further along the cave than the first ore.
+                var (reach, along) = cave.HasCoal ? (24, 36) : (12, 18);
+                for (var x = -reach; x <= -2; x++)
+                for (var y = -along; y <= 8; y++)
+                for (var z = -reach + 2; z <= reach - 2; z++)
                 {
                     var target = new LatticeCoordinate(origin.X + x, origin.Y + y, origin.Z + z);
                     if (cave.Field.SampleMaterial(target) == (cave.HasCoal ? CavePlanet.Coal : CavePlanet.Ore) &&

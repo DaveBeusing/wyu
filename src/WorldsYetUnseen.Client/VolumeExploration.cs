@@ -1505,7 +1505,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             var profileHelp = cave is not null
                 ? "Choose Far Horizon for time, weather, vegetation and lighting."
-                : "Choose Ember Caves or Ember Ridges for cave mining and ore.";
+                : "Choose an Ember world for cave mining and ore.";
             var selection = actions.Length == 0 ? "No setup actions available." : $"> {actions[_testAction]}";
             var active = WeatherStatus(state.Position) is { } weather ? $"Now: {weather}" : CurrentNotice;
             overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{active}\n{profileHelp}\nUp / Down / Enter | {Keys.Name(GameKey.TestActions)} or Esc to resume";
