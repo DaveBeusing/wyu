@@ -484,9 +484,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 continue;
             }
 
-            if (!loadHeld && cave is not null && _caveExitWaypoint < 0 && AtCaveExitRope(state) &&
-                PrototypeMenu.Pressed(input, InputControl.Space))
-                _caveExitWaypoint = 0;
+            if (!loadHeld && cave is not null && _caveExitWaypoint < 0 &&
+                PrototypeMenu.Pressed(input, InputControl.Space) && (AtCaveExitRope(state) || IsUnderground(state)))
+                StartCaveClimb(terrain, state);
             var speed = load?.SpeedScale ?? 1;
             var climb = !loadHeld && _caveExitWaypoint >= 0 ? NextCaveClimb(state) : null;
             var forward = scripted ? 0 : Axis(input, InputControl.W, InputControl.S);
