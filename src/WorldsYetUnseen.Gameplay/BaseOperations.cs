@@ -98,7 +98,8 @@ public static class BaseOperations
         return devices == power.Devices.Length;
     }
 
-    private static bool TryGetCenter(ConstructionState construction, uint id, out PlanetVector center)
+    /// <summary>The point of a device where its cables end.</summary>
+    public static bool TryGetCenter(ConstructionState construction, uint id, out PlanetVector center)
     {
         center = default;
         if (!construction.TryGetBlock(id, out var block) || !construction.TryGetAnchor(block.AnchorId, out var anchor))

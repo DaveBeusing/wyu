@@ -120,7 +120,7 @@ internal sealed partial class VolumeExploration
         {
             commands.Add(new("spectate", "spectate [on|off]", "Free camera",
                 value => setSpectate(value, Measuring() || HasQueuedConsoleAction), "on", "off"));
-            commands.Add(new("give", "give ore <1–64>", "Grant construction ore", value => QueueGive(value, Measuring()), "ore"));
+            commands.Add(new("give", "give ore|coal|metal <1–64>", "Grant materials", value => QueueGive(value, Measuring()), "ore", "coal", "metal"));
             commands.Add(new("teleport", "teleport <destination>", "Move within the test world",
                 value => QueueConsoleTeleport(value, marks, Measuring()), "mark", "back")
             {

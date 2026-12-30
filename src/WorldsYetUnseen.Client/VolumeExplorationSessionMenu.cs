@@ -85,7 +85,7 @@ internal sealed partial class VolumeExploration
         var dig = cave is null ? "E remove terrain · Q add terrain | 1/2 fill material" : "E mine · Q fill | Space climb out of the cave";
         var flight = cave is null || Connected ? "F6 flight | " : "";
         var test = freeTestWorld ? "F2 test actions · " : "";
-        return $"WASD move · Mouse look | {dig} | F scan · I inventory · M waypoints{(ConstructionRenderer is null ? "" : " · B build")} | {flight}" +
+        return $"WASD move · Mouse look | {dig} | F scan · I inventory · M waypoints{(ConstructionRenderer is null ? "" : " · B build · U use a device")} | {flight}" +
             $"F5 save · F10 save and leave | {test}F1 diagnostics · F3 console";
     }
 

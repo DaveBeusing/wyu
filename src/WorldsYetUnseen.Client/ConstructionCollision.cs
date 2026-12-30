@@ -64,6 +64,28 @@ internal sealed class ConstructionCollision
         return first;
     }
 
+    /// <summary>Whether no block covers the straight line, apart from the two blocks at its ends.</summary>
+    internal bool IsFree(PlanetVector start, PlanetVector end, uint first, uint second)
+    {
+        foreach (var entry in _entries)
+        {
+            if (entry.Id == first || entry.Id == second)
+                continue;
+            var box = entry.Box;
+            var a = Local(box, start);
+            var way = Subtract(end, start);
+            var d = new PlanetVector(Dot(way, box.XAxis), Dot(way, box.YAxis), Dot(way, box.ZAxis));
+            var (t, limit, normal) = (0d, 1d, default(PlanetVector));
+            // A line along the face of a block is free.
+            const double face = 0.001;
+            if (Slab(a.X, d.X, box.HalfExtent.X - face, box.XAxis, ref t, ref limit, ref normal) &&
+                Slab(a.Y, d.Y, box.HalfExtent.Y - face, box.YAxis, ref t, ref limit, ref normal) &&
+                Slab(a.Z, d.Z, box.HalfExtent.Z - face, box.ZAxis, ref t, ref limit, ref normal))
+                return false;
+        }
+        return true;
+    }
+
     internal Hit? Raycast(PlanetVector origin, PlanetVector direction, double range)
     {
         Hit? nearest = null;
