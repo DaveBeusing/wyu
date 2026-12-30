@@ -16,6 +16,8 @@ internal interface IGame : IDisposable
     string Performance { get; }
     string Console { get; }
     (int Width, int Height) ClientSize { get; }
+    /// <summary>The scale of the display, and whether the game draws physical pixels instead of being enlarged by Windows.</summary>
+    (double Scale, bool Physical) Display { get; }
     void Send(Key key, bool down);
     /// <summary>Turns the view with the mouse, by angles in radians: to the right and up.</summary>
     void Turn(double yaw, double pitch);
@@ -135,13 +137,13 @@ internal static class GameDriver
     }
 
     /// <summary>Runs one command of the F3 console and waits for its result.</summary>
-    internal static void Command(this IGame game, string command, string expected)
+    internal static void Command(this IGame game, string command, string expected, double seconds = MenuSeconds)
     {
         game.Press(Key.F3);
         game.Until(() => game.Console.Length != 0, "the console");
         game.Type(command);
         game.Press(Key.Enter);
-        var done = game.TryUntil(() => game.Console.Contains(expected, StringComparison.Ordinal));
+        var done = game.TryUntil(() => game.Console.Contains(expected, StringComparison.Ordinal), seconds);
         var seen = OneLine(game.Console);
         game.Press(Key.F3);
         game.Until(() => game.Console.Length == 0, "the closed console");
