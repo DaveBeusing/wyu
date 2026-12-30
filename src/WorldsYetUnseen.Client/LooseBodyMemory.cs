@@ -21,17 +21,17 @@ internal readonly record struct LooseBodyMemory(int Generations, long CollisionB
     internal long PeakBytes => checked(CollisionBytes + FleetBytes + PublicationBytes + SnapshotBytes + StackBytes);
 
     /// <summary>The bound with the budgets that the game really uses for loose rocks on the reference planet.</summary>
-    internal static LooseBodyMemory OnReferencePlanet(VolumeStreamingSelection selection) =>
-        Bound(selection, ReferenceGenerations, VolumeExploration.ReferenceMeshBytes);
-    /// <summary>The same bound for loose rocks in cave worlds.</summary>
-    internal static LooseBodyMemory InCave(VolumeStreamingSelection selection) => Bound(selection, CaveGenerations, CaveMeshBytes);
+    internal static LooseBodyMemory OnReferencePlanet(VolumeStreamingSelection selection, bool bodyContacts) =>
+        Bound(selection, ReferenceGenerations, VolumeExploration.ReferenceMeshBytes, bodyContacts);
+    /// <summary>The same bound for loose rocks in cave worlds, where only the demo with colliding rocks runs.</summary>
+    internal static LooseBodyMemory InCave(VolumeStreamingSelection selection) => Bound(selection, CaveGenerations, CaveMeshBytes, bodyContacts: true);
 
     /// <summary>Charges the mesh plan and the request records to the rocks as well, because the engine reports them only together
     /// with the collision data. The result is therefore slightly too large, never too small.</summary>
-    internal static LooseBodyMemory Bound(VolumeStreamingSelection selection, int generations, long meshBytes) => new(
+    internal static LooseBodyMemory Bound(VolumeStreamingSelection selection, int generations, long meshBytes, bool bodyContacts) => new(
         generations,
         VolumeStreamingCoordinator.RequiredCpuBytes(selection, meshBytes) - meshBytes - (long)selection.Requests.Length * PlanetBrickStore.BrickPayloadBytes,
-        LooseBodyFleet.FixedStorageBytes,
+        LooseBodyFleet.FixedStorageBytes + (bodyContacts ? LooseBodyFleet.BodyContactStorageBytes : 0),
         LooseBodyFleetOwner.WithPublicationQuota(GameHost.WorldQuota).Publication.BackingBytes,
         // The committed snapshot and one comparison copy, both for a full fleet.
         2 * (ArrayHeaderBytes + (long)LooseBodyFleet.Capacity * Unsafe.SizeOf<LooseBodySnapshot>()));

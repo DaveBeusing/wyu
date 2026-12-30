@@ -52,7 +52,7 @@ internal static class LooseBodyContactSwitchProof
     }
 
     /// <summary>The committed rocks as the game writes them to and reads them from a save.</summary>
-    private static LooseBodySnapshot[] Save(LooseBodyProofHost host)
+    internal static LooseBodySnapshot[] Save(LooseBodyProofHost host)
     {
         var bodies = new LooseBodySnapshot[LooseBodyCheckpoint.MaximumBodies];
         var bytes = new byte[LooseBodyCheckpoint.Limit];
@@ -63,7 +63,7 @@ internal static class LooseBodyContactSwitchProof
     }
 
     /// <summary>All 32 rocks in the demo's own drop pattern in front of the player.</summary>
-    private static void Drop(LooseBodyProofHost host, PlanetVector foot)
+    internal static void Drop(LooseBodyProofHost host, PlanetVector foot)
     {
         var up = Unit(foot);
         var forward = Unit(Subtract(new(1, 0, 0), Scale(up, up.X)));
@@ -75,9 +75,9 @@ internal static class LooseBodyContactSwitchProof
         }
     }
 
-    private static LooseBodyProofHost Open(ReferencePlanet planet, PlanetVector place, bool projectedContact, out PlanetVector foot)
+    internal static LooseBodyProofHost Open(ReferencePlanet planet, PlanetVector place, bool projectedContact, out PlanetVector foot, bool bodyContacts = false)
     {
-        var host = new LooseBodyProofHost(projectedContact, planet, place);
+        var host = new LooseBodyProofHost(projectedContact, planet, place, bodyContacts: bodyContacts);
         Check(planet.TryConfirmSpawn(host.Terrain, place, out var spawn), "The proof planet has no confirmed spawn");
         foot = spawn.Foot;
         return host;

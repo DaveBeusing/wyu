@@ -130,7 +130,7 @@ internal sealed partial class VolumeExploration
                 if (overlay is not null)
                 {
                     var stats = fleet.Statistics;
-                    overlay.Menu = $"Loose rocks · {status}\n{demo.CommittedCount}/{LooseBodyCheckpoint.MaximumBodies} rocks · active {stats.Active} · resting {stats.Sleeping} · support checks pending {stats.WakeDebt}\n{LooseRockControls} · Esc menu\nRocks use terrain collision; rock–rock collision is not simulated.";
+                    overlay.Menu = $"Loose rocks · {status}\n{demo.CommittedCount}/{LooseBodyCheckpoint.MaximumBodies} rocks · active {stats.Active} · resting {stats.Sleeping} · support checks pending {stats.WakeDebt}\n{LooseRockControls} · Esc menu\nRocks collide with the terrain{(fleet.BodyContacts ? " and with each other" : " only")}.";
                 }
                 attempts++;
                 if (measurement is not null)

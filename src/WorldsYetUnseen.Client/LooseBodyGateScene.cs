@@ -217,7 +217,7 @@ internal sealed class LooseBodyGateScene(LooseBodyFleet fleet, VolumeStreamingCo
     }
 
     /// <summary>Drops batches onto level ground and keeps only bodies that really come to rest. Once level places run out,
-    /// proven resting places are reused with a small offset; loose bodies do not collide with each other.</summary>
+    /// proven resting places are reused with a small offset; the rocks of this gate do not collide with each other.</summary>
     internal async ValueTask SettleAsync(Func<ValueTask<bool>> step)
     {
         if (schedule.Rolls)
