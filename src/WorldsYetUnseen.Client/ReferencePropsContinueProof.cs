@@ -82,6 +82,8 @@ internal sealed partial class VolumeExploration
             var tree = ReferenceProps.Read(before.Receipts.Values)
                 .Where(prop => prop.Model == ReferenceProps.TreeModelIndex && Distance(prop) > 6).MinBy(Distance);
             Check(tree.Id != default, "The reference sampler placed no tree near the player.");
+            ReferenceStonesVerification.VerifyPlacement(before.Receipts,
+                (await PlaceCompletely(selection, texturedStones: true).ConfigureAwait(false)).Receipts);
             var center = planet.Descriptor.SampleAt(tree.Position).Vertex;
             begin = await exploration.BeginAsync(token).ConfigureAwait(false);
             _ = terrain.BeginTick(begin);
@@ -129,9 +131,9 @@ internal sealed partial class VolumeExploration
         Task<PropPlacementWitness> Place(VolumeStreamingSelection selected, VolumeBrushIntent? edit) =>
             props.PlaceForProofAsync(terrain, exploration._published, selected, position, edit, token);
 
-        async Task<PropPlacementWitness> PlaceCompletely(VolumeStreamingSelection selected)
+        async Task<PropPlacementWitness> PlaceCompletely(VolumeStreamingSelection selected, bool texturedStones = false)
         {
-            var fresh = ReferenceProps.ForProof(planet);
+            var fresh = texturedStones ? ReferenceProps.ForTexturedStonesProof(planet) : ReferenceProps.ForProof(planet);
             try { return await fresh.PlaceForProofAsync(terrain, exploration._published, selected, position, null, token).ConfigureAwait(false); }
             finally { await fresh.StopAsync().ConfigureAwait(false); }
         }

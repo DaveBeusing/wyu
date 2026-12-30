@@ -79,7 +79,8 @@ internal static class PropUvMaterialVerification
         var bad = new CookedStaticMesh(RenderMesh.Create([Vector3.Zero, Vector3.UnitX, Vector3.UnitX], [0, 1, 2]), descriptor, new('0', 64));
         ExpectRejected(() => PropUvMaterials.Generate(bad, 1));
         ExpectRejected(() => PropUvMaterials.Generate(OrbitDemoPreset.LoadUnmappedBoulder(0), 1));
-        Console.WriteLine("PASS: opt-in prop UV mapping v1, both checked LOD bases, deterministic identities, full uint materials and bounded rejection.");
+        Console.WriteLine("PASS: opt-in prop UV mapping v2, both checked LOD bases, deterministic identities, full uint materials and bounded rejection.");
+        ReferenceStonesVerification.Run();
     }
 
     private static void ExpectRejected(Action action)
