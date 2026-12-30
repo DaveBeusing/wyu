@@ -278,17 +278,22 @@ internal sealed partial class VolumeExploration
         Check(edits > 0 && IsEditLimitReached(terrain, limit) && !IsEditLimitReached(terrain, OverlayLimit),
             "A refused edit at the limit was not recognized.");
         Check(!terrain.Statistics.Stopped && exploration._published.TerrainRevision == (ulong)edits + 1, "A refused edit changed the terrain.");
+        // A mesh over its budget makes the engine throw. The edit is refused and the next one works again.
+        (var oversized, begin) = await exploration.EditWithoutRendererAsync(terrain, begin, position, first, VolumeBrushOperation.Remove, token,
+            meshBytes: 1024).ConfigureAwait(false);
+        Check(!oversized && !terrain.Statistics.Stopped && exploration._published.TerrainRevision == (ulong)edits + 1,
+            "An edit over the mesh budget changed or closed the terrain.");
         (var again, _) = await exploration.EditWithoutRendererAsync(terrain, begin, position, first, VolumeBrushOperation.Remove, token)
             .ConfigureAwait(false);
         Check(again, "A place that was already changed could not be edited at the limit.");
         exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         return FormattableString.Invariant(
-            $"PASS: edit limit of {limit} points refused new places after {edits} fills, kept the terrain open and still allowed changed places. No renderer.");
+            $"PASS: edit limit of {limit} points refused new places after {edits} fills, survived a mesh over its budget and still allowed changed places. No renderer.");
     }
 
     // The edit steps of the game without its frames. A refused edit rebuilds the previous terrain, like the game does.
     private async Task<(bool Changed, BarrierStamp Begin)> EditWithoutRendererAsync(VolumeStreamingCoordinator terrain, BarrierStamp begin,
-        PlanetVector position, LatticeCoordinate center, VolumeBrushOperation operation, CancellationToken token)
+        PlanetVector position, LatticeCoordinate center, VolumeBrushOperation operation, CancellationToken token, long? meshBytes = null)
     {
         var old = _published;
         var brush = new VolumeBrushIntent(begin.Tick, 1, old.TerrainRevision, new(center.X - 1, center.Y - 1, center.Z - 1),
@@ -306,12 +311,18 @@ internal sealed partial class VolumeExploration
         {
             var view = terrain.ChangeView(old.View.Frame, old.View.RendererEpoch);
             Check(terrain.ConfirmMask(view), "Edit mask without a renderer was refused.");
-            var (work, admission) = await AdmitTerrainAsync(terrain, new(priority, view, old.TerrainRevision,
-                old.TerrainRevision + (edit is null ? 0UL : 1UL), SelectTerrain(position, East, edit), edit), Stopwatch.GetTimestamp(), token)
-                .ConfigureAwait(false);
+            var selection = SelectTerrain(position, East, edit);
+            VolumeStreamingWork? work;
+            VolumeAdmission admission;
+            if (edit is { } change && meshBytes is { } budget)
+                admission = terrain.TryStageEdit(change.Tick, change.Id, selection, budget, Charge(selection), out work);
+            else
+                (work, admission) = await AdmitTerrainAsync(terrain, new(priority, view, old.TerrainRevision,
+                    old.TerrainRevision + (edit is null ? 0UL : 1UL), selection, edit), Stopwatch.GetTimestamp(), token).ConfigureAwait(false);
             Check(admission == VolumeAdmission.Accepted && work is not null, $"Edit without a renderer was not admitted ({admission}).");
             using var owned = work!;
-            return await ExecuteTerrainAsync(owned, token).ConfigureAwait(false)
+            var generated = ExecuteTerrainAsync(owned, token);
+            return await (edit is null ? generated : CompletesTerrainAsync(generated)).ConfigureAwait(false)
                 ? await PublishLocalEditCpuWork(terrain, owned, view, token).ConfigureAwait(false) : null;
         }
     }
