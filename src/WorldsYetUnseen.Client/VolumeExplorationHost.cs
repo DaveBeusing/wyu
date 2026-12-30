@@ -336,6 +336,14 @@ internal static partial class GameHost
         {
             reason = HostStopReason.ExternalCancellation;
         }
+        catch (RendererClosedException error) when (!scripted && !terrainEditFeedback)
+        {
+            // Closing the window stops the renderer. A flight or a loading step can notice that before the close watcher.
+            if (await WindowClosesAsync(() => window.Read().Phase).ConfigureAwait(false))
+                reason = HostStopReason.ExternalCancellation;
+            else
+                failure = error;
+        }
         catch (Exception error)
         {
             failure = error;

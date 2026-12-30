@@ -1401,6 +1401,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private static RendererSnapshot RequireHealthyRenderer(RendererSnapshot state)
     {
+        if (state is { FirstFault: null, FirstCleanupFault: null, Lifecycle: RendererLifecycle.Stopping or RendererLifecycle.Stopped })
+            throw new RendererClosedException($"Terrain renderer closed ({state}).");
         if (state.FirstFault is not null || state.Lifecycle != RendererLifecycle.Running)
             throw new InvalidOperationException($"Terrain renderer failed ({state}).");
         return state;
@@ -1408,12 +1410,16 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private static void RequireFrame(RenderSubmissionResult result)
     {
+        if (result == RenderSubmissionResult.Closed)
+            throw new RendererClosedException("Terrain frame rejected (Closed).");
         if (result is not (RenderSubmissionResult.Accepted or RenderSubmissionResult.Replaced))
             throw new InvalidOperationException($"Terrain frame rejected ({result}).");
     }
 
     private static void RequireMesh(MeshReplacementSubmissionResult result)
     {
+        if (result == MeshReplacementSubmissionResult.Closed)
+            throw new RendererClosedException("Terrain mesh rejected (Closed).");
         if (result != MeshReplacementSubmissionResult.Accepted)
             throw new InvalidOperationException($"Terrain mesh rejected ({result}).");
     }
