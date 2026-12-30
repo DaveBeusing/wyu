@@ -140,8 +140,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
     }
 
+    /// <param name="graphicsReady">The startup of <paramref name="renderer"/>. Only the first load can overlap it.</param>
     private async Task<PlanetWalkState> OpenTerrainAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
-        CancellationToken token)
+        CancellationToken token, Task? graphicsReady = null)
     {
         if (slot?.Resume?.Player is { } saved)
         {
@@ -151,7 +152,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 (saved.Position.X + landed.Foot.X) / 2, (saved.Position.Y + landed.Foot.Y) / 2,
                 (saved.Position.Z + landed.Foot.Z) / 2) : (PlanetVector?)null;
             await LoadAsync(terrain, renderer, saved.Position, saved.Heading, PlanetLocalFrame.Create(saved.Position), token,
-                coverageCenter: center, supportCells: landing.HasValue ? 12 : 8,
+                coverageCenter: center, supportCells: landing.HasValue ? 12 : 8, rendererReady: graphicsReady,
                 restoredLandingFoot: volumeAurora is not null && reference is not null && cave is null ? landing?.Foot : null)
                 .ConfigureAwait(false);
             if (_ports.Committed.Read().Root is not VolumeWorldRoot root || root.Player != saved)
@@ -160,11 +161,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
 
         if (cave is not null)
-            return StartAtHome(await OpenCaveTerrainAsync(terrain, renderer, token).ConfigureAwait(false));
+            return StartAtHome(await OpenCaveTerrainAsync(terrain, renderer, token, graphicsReady).ConfigureAwait(false));
 
         foreach (var candidate in _sceneView?.Starts(planet) ?? planet.FindSpawnCandidates())
         {
-            await LoadAsync(terrain, renderer, candidate, East, PlanetLocalFrame.Create(candidate), token).ConfigureAwait(false);
+            await LoadAsync(terrain, renderer, candidate, East, PlanetLocalFrame.Create(candidate), token,
+                rendererReady: graphicsReady).ConfigureAwait(false);
+            graphicsReady = null;
             if (planet.TryConfirmSpawn(terrain, candidate, out var site) && site.Terrain == _published)
                 return StartAtHome(new(site.Foot, East, default));
         }
@@ -173,13 +176,17 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     internal async Task ExploreAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost, bool scripted,
         CancellationToken token, bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
-        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool modularCraft = false, bool looseBodies = false)
+        TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool modularCraft = false, bool looseBodies = false,
+        Task? graphicsReady = null, long loadStarted = 0)
     {
         var placementGate = scripted && Props is not null
             ? new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) : null;
         if (placementGate is not null)
             Props!.PlacementGateForSmoke = placementGate.Task;
-        var state = await OpenTerrainAsync(terrain, renderHost.Active, token).ConfigureAwait(false);
+        var state = await StartupOverlap.RunAsync(graphicsReady,
+            () => OpenTerrainAsync(terrain, renderHost.Active, token, graphicsReady)).ConfigureAwait(false);
+        if (loadStarted != 0)
+            BiomeMeasurements.Write("world-load", loadStarted);
         if (looseBodies)
         {
             if (placementGate is not null) { Props!.PlacementGateForSmoke = null; placementGate.SetResult(); }

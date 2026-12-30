@@ -307,9 +307,14 @@ internal static partial class GameHost
                 LooseBodyFleetOwner.BodyContactsRequested);
             diagnostics?.Enter("GraphicsStartup");
             diagnostics?.CheckGraphics();
-            await renderHost.NearAsync(terrain, token).ConfigureAwait(false);
+            var loadStarted = BiomeMeasurements.Start();
+            var graphicsReady = StartGraphicsAsync();
+            // The first terrain of a world generates while the graphics device starts. Imports and smoke routes keep the old order.
+            var overlaps = caveSmoke is null && !flightSmoke && (saveSmoke is null || modularCraft || looseBodies) &&
+                (scripted || slot?.NeedsInventoryImport != true);
+            if (!overlaps || graphicsReady.IsCompleted)
+                await graphicsReady.ConfigureAwait(false);
             renderer = renderHost.Active;
-            diagnostics?.Write("adapter", renderer.ReadDiagnostics().Adapter?.Description);
             if (!scripted && slot?.NeedsInventoryImport == true)
             {
                 var imported = await exploration.ImportInventoryAsync(terrain, renderer, token).ConfigureAwait(false);
@@ -325,15 +330,13 @@ internal static partial class GameHost
                 slot = importedSlot;
                 slot.EnableAutosave();
             }
-            diagnostics?.Enter("PlanetTerrain");
-            reason = HostStopReason.RuntimeFault;
             if (caveSmoke is not null)
                 await exploration.RunCaveSmokeAsync(terrain, renderHost, caveSmoke, token).ConfigureAwait(false);
             else if (flightSmoke)
                 await exploration.RunFlightSmokeAsync(terrain, renderHost, saveSmoke!, token).ConfigureAwait(false);
             else if (saveSmoke is null || modularCraft || looseBodies)
                 await exploration.ExploreAsync(terrain, renderHost, scripted, token, constructionContinue, constructionMotion, constructionMeasure,
-                    terrainEditProof, modularCraft, looseBodies)
+                    terrainEditProof, modularCraft, looseBodies, graphicsReady, loadStarted)
                     .ConfigureAwait(false);
             else
                 await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token, saveRoot).ConfigureAwait(false);
@@ -343,6 +346,14 @@ internal static partial class GameHost
                 DesktopSmoke.RequestNativeClose(renderHost.Active.Read(), caveSmoke is null ? "WP11 exploration" : "WP12 cave");
             }
             reason = HostStopReason.ExternalCancellation;
+
+            async Task StartGraphicsAsync()
+            {
+                await renderHost.NearAsync(terrain, token).ConfigureAwait(false);
+                diagnostics?.Write("adapter", renderHost.Active.ReadDiagnostics().Adapter?.Description);
+                diagnostics?.Enter("PlanetTerrain");
+                reason = HostStopReason.RuntimeFault;
+            }
         }
         catch (OperationCanceledException) when (!scripted && !terrainEditFeedback && token.IsCancellationRequested)
         {

@@ -38,18 +38,21 @@ internal sealed partial class VolumeExploration
     private static VolumeCapsule CaveBody(PlanetVector foot) => CaveTerrain.Body(foot);
 
     private async Task<PlanetWalkState> OpenCaveTerrainAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
-        CancellationToken token)
+        CancellationToken token, Task? graphicsReady = null)
     {
         foreach (var probe in CaveTerrain.Probes())
-            if (await TryOpenCaveSpawnAsync(terrain, renderer, probe, token).ConfigureAwait(false) is { } spawn)
+        {
+            if (await TryOpenCaveSpawnAsync(terrain, renderer, probe, token, graphicsReady).ConfigureAwait(false) is { } spawn)
                 return spawn;
+            graphicsReady = null;
+        }
         throw new PlanetLoadException("No verified cave spawn for this seed. Reopen the world selector and try another seed.");
     }
 
     private async Task<PlanetWalkState?> TryOpenCaveSpawnAsync(VolumeStreamingCoordinator terrain,
-        D3D12Renderer renderer, PlanetVector probe, CancellationToken token)
+        D3D12Renderer renderer, PlanetVector probe, CancellationToken token, Task? graphicsReady = null)
     {
-        await LoadAsync(terrain, renderer, probe, CavePlanet.Heading, PlanetLocalFrame.Create(probe), token)
+        await LoadAsync(terrain, renderer, probe, CavePlanet.Heading, PlanetLocalFrame.Create(probe), token, rendererReady: graphicsReady)
             .ConfigureAwait(false);
         using var lease = terrain.TryRead() ?? throw new PlanetLoadException("Cave entrance terrain is unavailable.");
         return CaveTerrain.TryConfirm(lease, probe);

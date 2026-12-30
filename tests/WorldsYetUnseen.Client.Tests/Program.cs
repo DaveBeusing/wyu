@@ -54,6 +54,8 @@ internal static class Program
             (nameof(SaveRestartAndCompatibleCleanup), SaveRestartAndCompatibleCleanup),
             (nameof(SavePreservesActualRejectedOriginal), SavePreservesActualRejectedOriginal),
             (nameof(FailedReplacementPreservesOriginal), FailedReplacementPreservesOriginal),
+            (nameof(StartupOverlapTests.LoadStartsBeforeTheGraphicsAreReady), StartupOverlapTests.LoadStartsBeforeTheGraphicsAreReady),
+            (nameof(StartupOverlapTests.FailedLoadWaitsForTheGraphics), StartupOverlapTests.FailedLoadWaitsForTheGraphics),
             (nameof(PropRevealTests.WavesReachEveryCellOnTime), PropRevealTests.WavesReachEveryCellOnTime),
             (nameof(PropRevealTests.LongFrameShowsMissedWavesAtOnce), PropRevealTests.LongFrameShowsMissedWavesAtOnce),
             (nameof(PropRevealTests.SmallPlacementsKeepTheirOrder), PropRevealTests.SmallPlacementsKeepTheirOrder),
