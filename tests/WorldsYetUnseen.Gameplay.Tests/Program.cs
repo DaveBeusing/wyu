@@ -37,6 +37,18 @@ internal static class Program
             (nameof(WorkbenchTests.NoMaterialAppearsOrVanishes), WorkbenchTests.NoMaterialAppearsOrVanishes),
             (nameof(WorkbenchTests.RefusalsAndDamagedBenchesAreFound), WorkbenchTests.RefusalsAndDamagedBenchesAreFound),
         ];
+        (string Name, Action Run)[] survival =
+        [
+            (nameof(SurvivalTests.FallsCostTheDocumentedHealth), SurvivalTests.FallsCostTheDocumentedHealth),
+            (nameof(SurvivalTests.HealthRecoversAfterRest), SurvivalTests.HealthRecoversAfterRest),
+            (nameof(SurvivalTests.ColdAndHeatFollowTheDocumentedTimes), SurvivalTests.ColdAndHeatFollowTheDocumentedTimes),
+            (nameof(SurvivalTests.NoTemperatureHoldsThePlayerExhausted), SurvivalTests.NoTemperatureHoldsThePlayerExhausted),
+            (nameof(SurvivalTests.ADayInEachRegionIsAsDangerousAsPlanned), SurvivalTests.ADayInEachRegionIsAsDangerousAsPlanned),
+            (nameof(SurvivalTests.CallLengthDoesNotChangeTheResult), SurvivalTests.CallLengthDoesNotChangeTheResult),
+            (nameof(SurvivalTests.TemperatureFollowsPlaceAndTime), SurvivalTests.TemperatureFollowsPlaceAndTime),
+            (nameof(SurvivalTests.OnlyAWornCoatWarms), SurvivalTests.OnlyAWornCoatWarms),
+            (nameof(SurvivalTests.InvalidValuesAreRejected), SurvivalTests.InvalidValuesAreRejected),
+        ];
         (string Name, Action Run)[] craft =
         [
             (nameof(ModularCraftTests.AggregateFixtureAndGrid), ModularCraftTests.AggregateFixtureAndGrid),
@@ -127,6 +139,7 @@ internal static class Program
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
+            args.Contains("--survival-only", StringComparer.Ordinal) ? survival :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
         [
@@ -156,6 +169,7 @@ internal static class Program
             .. inventory,
             .. construction,
             .. power,
+            .. survival,
             .. craft,
         ];
         if (args.Contains("--measure-construction", StringComparer.Ordinal))
