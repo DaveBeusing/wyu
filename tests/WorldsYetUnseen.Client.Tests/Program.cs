@@ -45,6 +45,7 @@ internal static class Program
             (nameof(PlayCheckTests.GuardToleratesOnlyTheJiggler), PlayCheckTests.GuardToleratesOnlyTheJiggler),
             (nameof(PlayCheckTests.PicturesAreMeasuredAndWritten), PlayCheckTests.PicturesAreMeasuredAndWritten),
             (nameof(PlayCheckTests.PanelTextsAreRead), PlayCheckTests.PanelTextsAreRead),
+            (nameof(PlayCheckTests.AimFindsAThingBesideTheFirstView), PlayCheckTests.AimFindsAThingBesideTheFirstView),
             (nameof(AutosaveScheduleTests.WaitsForIntervalAndQuietMoment), AutosaveScheduleTests.WaitsForIntervalAndQuietMoment),
             (nameof(AutosaveScheduleTests.SavesAndRetriesRestartTheWait), AutosaveScheduleTests.SavesAndRetriesRestartTheWait),
             (nameof(SaveTimeTests.MissionUsesNewestCommittedSave), SaveTimeTests.MissionUsesNewestCommittedSave),
