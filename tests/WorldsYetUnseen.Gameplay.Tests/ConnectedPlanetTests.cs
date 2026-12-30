@@ -222,11 +222,11 @@ internal static class ConnectedPlanetTests
     internal static void TakeoffHoldsTellThePlayerWhatToDo()
     {
         var holds = Enum.GetValues<TakeoffStatus>().Where(status => status != TakeoffStatus.Ready).ToArray();
-        var texts = holds.Select(LaunchSurface.Describe).ToArray();
+        var texts = holds.Select(static status => LaunchSurface.Describe(status, "F6")).ToArray();
         Check(texts.Distinct(StringComparer.Ordinal).Count() == holds.Length, "Two takeoff holds share one text.");
         foreach (var text in texts)
             Check(text.StartsWith("Takeoff blocked. ", StringComparison.Ordinal) && text.Length <= 110, $"Unexpected takeoff text: {text}");
-        Check(!LaunchSurface.Describe(TakeoffStatus.TerrainClosed).Contains("F6", StringComparison.Ordinal),
+        Check(!LaunchSurface.Describe(TakeoffStatus.TerrainClosed, "F6").Contains("F6", StringComparison.Ordinal),
             "A stopped terrain session offers another takeoff attempt.");
     }
 

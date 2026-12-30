@@ -25,7 +25,7 @@ internal sealed partial class VolumeExploration
         var foot = new PlanetVector(4000, 0, 0);
         PlanetVector Look() => new(0, 1, 0);
         var refusals = new[] { VolumeQueryStatus.CoverageUnavailable, VolumeQueryStatus.BudgetExceeded, VolumeQueryStatus.Invalid,
-            VolumeQueryStatus.InitialOverlap }.Select(RefusedScanNotice).ToArray();
+            VolumeQueryStatus.InitialOverlap }.Select(static status => RefusedScanNotice(status, "F")).ToArray();
         Check(refusals.Distinct().Count() == refusals.Length && refusals.All(text => !text.Contains("no rock", StringComparison.Ordinal)),
             "A refused scan hides its reason.");
         Check(DescribeScan(default, foot, Look) == "Scanner: no ore within 5 m", "An empty scan has the wrong text.");
@@ -58,7 +58,7 @@ internal sealed partial class VolumeExploration
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, freeTestWorld: true);
         using var terrain = exploration.CreateTerrain(restore: false);
         var state = new PlanetWalkState(planet.FindSpawnCandidates().First(), East, default);
-        Check(exploration.ScanTerrain(terrain, state) == ScanHeldNotice, "A scan without terrain does not hold.");
+        Check(exploration.ScanTerrain(terrain, state) == exploration.ScanHeldNotice, "A scan without terrain does not hold.");
         await exploration.PublishScanTerrainAsync(terrain, state.Position, token).ConfigureAwait(false);
         exploration._pitch = -1.2f;
         var below = exploration.ScanTerrain(terrain, state);

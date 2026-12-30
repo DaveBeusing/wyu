@@ -63,7 +63,7 @@ internal sealed partial class VolumeExploration
         var props = ReferenceProps.ForProof(planet, receipts: false);
 
         var noInput = new InputSnapshot(1, [], [], default, false);
-        await using var session = exploration.OpenSessionMenu("", token);
+        await using var session = exploration.OpenSessionMenu(static () => "", token);
 
         var angle = 0d;
         long steps = 0, frames = 0;

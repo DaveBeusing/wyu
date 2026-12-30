@@ -99,11 +99,12 @@ internal sealed partial class VolumeExploration
     private async Task<bool> HandleConstructionAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         PlanetWalkState player, InputSnapshot input, CancellationToken token)
     {
-        bool Pressed(InputControl control) => PrototypeMenu.Pressed(input, control);
-        if (!_constructionOpen && !Pressed(InputControl.B))
+        bool Pressed(GameKey key) => Keys.Pressed(input, key);
+        bool Fixed(InputControl control) => PrototypeMenu.Pressed(input, control);
+        if (!_constructionOpen && !Pressed(GameKey.Build))
             return false;
 
-        if (_constructionOpen && (Pressed(InputControl.B) || Pressed(InputControl.Escape) && _buildRefund is null))
+        if (_constructionOpen && (Pressed(GameKey.Build) || Fixed(InputControl.Escape) && _buildRefund is null))
         {
             _constructionOpen = false;
             _cableFrom = 0;
@@ -133,12 +134,12 @@ internal sealed partial class VolumeExploration
             overlay.Reticle = true;
         if (_buildRefund is { } refund)
         {
-            if (Pressed(InputControl.Escape))
+            if (Fixed(InputControl.Escape))
             {
                 _buildRefund = null;
                 Notice("Dismantle canceled.");
             }
-            else if (Pressed(InputControl.Enter))
+            else if (Fixed(InputControl.Enter))
             {
                 _buildRefund = null;
                 await CommitConstructionAsync(terrain, refund with { Input = input.LastSequence, AllowOverload = true }, token)
@@ -147,17 +148,17 @@ internal sealed partial class VolumeExploration
             return true;
         }
 
-        var chosen = BuildTypes.IndexOf(BuildTypes.FirstOrDefault(type => Pressed(InputControl.Digit1 + (int)type - 1)));
-        var changed = chosen >= 0 || Pressed(InputControl.R) || Pressed(InputControl.Tab) || Pressed(InputControl.N);
+        var chosen = BuildTypes.IndexOf(BuildTypes.FirstOrDefault(type => Pressed(GameKey.Block1 + (int)type - 1)));
+        var changed = chosen >= 0 || Pressed(GameKey.Turn) || Pressed(GameKey.Snap) || Pressed(GameKey.NewGrid);
         if (chosen >= 0) _buildType = BuildTypes[chosen];
-        if (Pressed(InputControl.Tab)) _constructionSnap = !_constructionSnap;
-        if (Pressed(InputControl.N)) { _buildAnchorId = 0; _forceNewAnchor = true; }
-        if (Pressed(InputControl.R))
-            _buildOrientation = input.HeldControls.Contains(InputControl.LeftShift) || input.HeldControls.Contains(InputControl.RightShift)
+        if (Pressed(GameKey.Snap)) _constructionSnap = !_constructionSnap;
+        if (Pressed(GameKey.NewGrid)) { _buildAnchorId = 0; _forceNewAnchor = true; }
+        if (Pressed(GameKey.Turn))
+            _buildOrientation = Keys.Held(input, GameKey.Second)
                 ? ConstructionOrientation.RotateAroundX(_buildOrientation) : ConstructionOrientation.RotateAroundY(_buildOrientation);
 
         // Apply only the candidate the previous frame actually displayed. Changed controls need a new preview.
-        if (!changed && Pressed(InputControl.E) && _buildPreview is { Command: { } place } preview)
+        if (!changed && Pressed(GameKey.Place) && _buildPreview is { Command: { } place } preview)
         {
             if (preview.Ready && preview.Box is { } shown && visuals.HasPresentedPreview(_published,
                 place.Base.Construction.Revision, shown))
@@ -188,9 +189,9 @@ internal sealed partial class VolumeExploration
                     VolumeQueryStatus.BudgetExceeded => "Terrain target query held. Move closer and try again.",
                     _ => null,
                 };
-                if (Pressed(InputControl.X) && hit is not { BlockId: > 0 })
+                if (Pressed(GameKey.Dismantle) && hit is not { BlockId: > 0 })
                     Notice(targetHold ?? "Aim at a visible block within 4 m to dismantle it.");
-                if (Pressed(InputControl.X) && hit is { BlockId: > 0 } removal)
+                if (Pressed(GameKey.Dismantle) && hit is { BlockId: > 0 } removal)
                 {
                     var command = new BuildCommand(_buildSession, input.LastSequence, current, lease.Info, null, removal.BlockId, false);
                     var plan = BaseOperations.Remove(current.Construction, current.Power, current.Items, removal.BlockId);
@@ -205,7 +206,7 @@ internal sealed partial class VolumeExploration
                     // The async commit runs below after releasing the terrain lease.
                     _buildRefund = command with { AllowOverload = false };
                 }
-                else if (Pressed(InputControl.C))
+                else if (Pressed(GameKey.Cable))
                     cable = PickCable(current, lease.Info, hit, targetHold, input.LastSequence);
                 else
                 {
@@ -229,8 +230,10 @@ internal sealed partial class VolumeExploration
         }
 
         _buildPanel = $"Build · {BlockName(_buildType)} · {BlockCost(_buildType)} · Snap {(_constructionSnap ? "on" : "off")}\n" +
-            $"{_buildPreview?.Reason}{(_cableFrom == 0 ? "" : $"\nCable from the {DeviceName(current, _cableFrom)}. Aim at the other device and press C.")}\n\n" +
-            $"1 cube · 2 long · 3 generator\n4 battery · 5 smelter · 6 junction\nC cable · R/Shift+R turn · Tab snap · N new grid\nE place · X dismantle · B/Esc close" +
+            $"{_buildPreview?.Reason}{(_cableFrom == 0 ? "" : $"\nCable from the {DeviceName(current, _cableFrom)}. Aim at the other device and press {Keys.Name(GameKey.Cable)}.")}\n\n" +
+            $"{Keys.Name(GameKey.Block1)} cube · {Keys.Name(GameKey.Block2)} long · {Keys.Name(GameKey.Block3)} generator\n{Keys.Name(GameKey.Block4)} battery · {Keys.Name(GameKey.Block5)} smelter · {Keys.Name(GameKey.Block6)} junction\n" +
+            $"{Keys.Name(GameKey.Cable)} cable · {Keys.Name(GameKey.Turn)}/{Keys.Name(GameKey.Second)}+{Keys.Name(GameKey.Turn)} turn · {Keys.Name(GameKey.Snap)} snap · {Keys.Name(GameKey.NewGrid)} new grid\n" +
+            $"{Keys.Name(GameKey.Place)} place · {Keys.Name(GameKey.Dismantle)} dismantle · {Keys.Name(GameKey.Build)}/Esc close" +
             (CurrentNotice is { } feedback ? $"\n\n{feedback}" : "");
         return false;
     }
@@ -239,7 +242,7 @@ internal sealed partial class VolumeExploration
         PlanetVector origin, PlanetVector forward, BuildHit? hit)
     {
         if (_constructionSnap && hit is null)
-            return new(null, null, false, "Aim at a surface within 4 m or press Tab for free placement.");
+            return new(null, null, false, $"Aim at a surface within 4 m or press {Keys.Name(GameKey.Snap)} for free placement.");
         var point = _constructionSnap && hit is { } surface ? surface.Point : Add(origin, Scale(forward, FreeBuildDistance));
         var draftAnchor = _forceNewAnchor || !current.Construction.TryGetAnchor(_buildAnchorId, out _);
         var anchorId = draftAnchor ? 0 : _buildAnchorId;
@@ -252,7 +255,7 @@ internal sealed partial class VolumeExploration
         {
             var normal = _constructionSnap && hit is { } snapped ? snapped.Normal : default;
             if (!TryGridTarget(anchor, point, normal, out target))
-                return new(null, null, false, "This point is outside the selected grid. Press N for a new grid.");
+                return new(null, null, false, $"This point is outside the selected grid. Press {Keys.Name(GameKey.NewGrid)} for a new grid.");
         }
         else
         {
