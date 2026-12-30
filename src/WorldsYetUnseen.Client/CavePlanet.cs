@@ -38,5 +38,12 @@ internal sealed class CavePlanet
     internal PlanetDescriptor Descriptor { get; }
     internal PlanetGeologyField Field { get; }
 
+    /// <summary>Metres below the uncarved ground, negative above it. Reads the landform recipe, never published terrain.</summary>
+    internal double Depth(PlanetVector position) => Radius - FlightVector.Length(position) +
+        Field.SampleLandform(Descriptor.SampleAt(position).Vertex).Elevation / (double)PlanetDensityField.UnitsPerCell;
+
+    /// <summary>Share of the cave sound: silent down to half a metre below the ground, full from two and a half.</summary>
+    internal float Enclosure(PlanetVector position) => (float)Math.Clamp((Depth(position) - .5) / 2, 0, 1);
+
     internal static bool SupportsMaterial(ushort material) => material is ShallowRock or MiddleRock or DeepRock or Ore;
 }

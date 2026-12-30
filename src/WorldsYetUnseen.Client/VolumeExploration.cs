@@ -310,14 +310,15 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var renderer = renderHost.Active;
             var windowState = window.Read();
             var focused = windowState.Focused && !input.TransitionLoss;
-            if (!focused || session.Menu.IsOpen || _testMenu || _inventoryOpen || _constructionOpen ||
-                PrototypeMenu.Pressed(input, InputControl.Escape) || PrototypeMenu.Pressed(input, InputControl.F5) ||
-                PrototypeMenu.Pressed(input, InputControl.F10) || PrototypeMenu.Pressed(input, InputControl.F6)) SuspendAudio();
+            // Build mode keeps walking, so it keeps its sound. Only its refund question holds the world.
+            if (!focused || session.Menu.IsOpen || _testMenu || _inventoryOpen || PrototypeMenu.Pressed(input, InputControl.F6)) PauseAudio();
+            else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
+                PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) SuspendAudio();
             var consoleInput = !session.Menu.IsOpen && !_testMenu && !_inventoryOpen && !_constructionOpen && terminal?.Handle(input, focused,
                 WorldConsole.Fits(windowState.ClientWidth, windowState.ClientHeight)) == true;
             if (consoleInput)
             {
-                SuspendAudio();
+                PauseAudio();
                 overlay!.Console = terminal!.View;
                 input = input with { Events = [], HeldControls = [] };
             }
@@ -355,7 +356,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 (token.IsCancellationRequested || window.Read().Phase is HostWindowPhase.Closing or HostWindowPhase.Closed))
                 return;
             var drawable = RequireHealthyRenderer(rendered).Surface == RenderSurfaceState.Drawable;
-            if (!drawable || IsSpectating) SuspendAudio();
+            if (!drawable || IsSpectating) PauseAudio();
             ReportProfile(profile?.Observe(renderer, rendered, drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen));
             if (telemetry is { IsActive: true })
             {
@@ -401,7 +402,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (_queuedConsoleTeleport is { } target)
             {
-                SuspendAudio();
+                PauseAudio();
                 _queuedConsoleTeleport = null;
                 if (IsSpectating || _caveExitWaypoint >= 0 || ReadInventory()?.Items.Load.MovementHeld == true)
                 {

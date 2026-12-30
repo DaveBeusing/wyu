@@ -32,6 +32,27 @@ internal sealed partial class VolumeExploration : IDisposable
     internal void StopAudioPreview() { _audio?.Dispose(); _audio = null; _audioEvidence = null; }
     public void Dispose() => DisposeWithWalkingBudgetSummary(StopAudioPreview);
     private void SuspendAudio() => _audio?.Suspend();
+    // The player left the running world. An action confirmed before that must not sound on return.
+    private void PauseAudio()
+    {
+        _audio?.DiscardActions();
+        SuspendAudio();
+    }
+    private void ObserveTerrainEditAudio(TerrainPublicationOutcome outcome, VolumeBrushOperation operation, LatticeCoordinate center)
+    {
+        if (outcome != TerrainPublicationOutcome.Presented) return;
+        var cell = Descriptor.CellSizeMeters;
+        _audio?.QueueAction(operation == VolumeBrushOperation.Add ? GameplaySound.TerrainFill : GameplaySound.TerrainDig,
+            new(center.X * cell, center.Y * cell, center.Z * cell));
+    }
+    private void ObserveConstructionAudio(in BuildCommand committed)
+    {
+        if (committed.Target is { } placed)
+            _audio?.QueueAction(GameplaySound.BlockPlace, placed.Box.Center);
+        else if (committed.Base.Construction.TryGetBlock(committed.RemoveId, out var block) &&
+            committed.Base.Construction.TryGetAnchor(block.AnchorId, out var anchor))
+            _audio?.QueueAction(GameplaySound.BlockDismantle, block.Box(anchor).Center);
+    }
     private void ObserveWalkingAudio(VolumeStreamingCoordinator terrain, PlanetWalkState before, PlanetWalkResult result)
     {
         if (_audio is not { } audio) return;
@@ -41,8 +62,7 @@ internal sealed partial class VolumeExploration : IDisposable
             var after = result.State;
             var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
             audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
-            // Connected relief cannot infer underground enclosure from radius.
-            audio.Ambience(cave is not null && !Connected ? (float)Math.Clamp((CavePlanet.Radius-Length(after.Position)-.5)/2,0,1) : 0);
+            audio.Ambience(cave?.Enclosure(after.Position) ?? 0);
             if (!audio.AdvanceStride(before.Position,after.Position,result.Grounded && result.Status==PlanetWalkStatus.Moved)) return;
             if (ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings)
             {
@@ -73,6 +93,9 @@ internal sealed class GameplayAudioRuntime : IDisposable
     private readonly WindowsAudioOutput? output;
     private readonly GameplayAudioEvidence? evidence;
     private AudioVoiceId machine, exterior, cave;
+    private const int ActionCapacity = 8;
+    private readonly (GameplaySound Sound, PlanetVector Position)[] actions = new (GameplaySound, PlanetVector)[ActionCapacity];
+    private int actionCount;
     private bool suspended=true, muted, settingsDirty, silencePending;
     private float master=1,effects=1,environment=1;
     private float stride;
@@ -121,6 +144,7 @@ internal sealed class GameplayAudioRuntime : IDisposable
         // The retained Stop and settings precede release. Render acquires this gate
         // before its FIFO prefix, so an older prefix cannot resume the old machine.
         mixer.SetOutputSilenced(muted);
+        PlayActions();
         ObserveOutput();
     }
     internal bool AdvanceStride(PlanetVector before,PlanetVector after,bool moved)
@@ -141,6 +165,37 @@ internal sealed class GameplayAudioRuntime : IDisposable
             bool admitted = mixer.TryPlay((int)sound,ToVector(p),12,1,0,128,false,out _);
             evidence?.Observe(AudioCommandKind.Footstep, admitted, (int)sound, p.X, p.Y, p.Z);
         }
+    }
+    /// <summary>
+    /// Keeps a confirmed action until the next audible tick. An edit or a build holds movement, and
+    /// with it the sound, until its frame is visible. Playing earlier would swallow the start.
+    /// </summary>
+    internal bool QueueAction(GameplaySound sound, PlanetVector position)
+    {
+        if (GameplayAudioRecipes.Describe(sound).Bus != GameplayAudioBus.Actions)
+            throw new ArgumentOutOfRangeException(nameof(sound));
+        if (actionCount == ActionCapacity)
+        {
+            evidence?.Observe(AudioCommandKind.Action, false, (int)sound, position.X, position.Y, position.Z);
+            return false;
+        }
+        actions[actionCount++] = (sound, position);
+        return true;
+    }
+    internal int PendingActions => actionCount;
+    internal void DiscardActions() => actionCount = 0;
+    private void PlayActions()
+    {
+        int played = 0;
+        // A full command queue keeps the rest, in order, for the next tick.
+        while (played < actionCount && mixer.TryPlay((int)actions[played].Sound, ToVector(actions[played].Position),
+            24, 1, 0, 160, false, out _))
+        {
+            var (sound, p) = actions[played++];
+            evidence?.Observe(AudioCommandKind.Action, true, (int)sound, p.X, p.Y, p.Z);
+        }
+        actions.AsSpan(played, actionCount - played).CopyTo(actions);
+        actionCount -= played;
     }
     internal void Ambience(float amount)
     {

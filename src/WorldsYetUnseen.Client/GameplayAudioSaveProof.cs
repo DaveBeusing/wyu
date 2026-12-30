@@ -82,9 +82,22 @@ internal static class GameplayAudioSaveProof
         Capture("machine-update-no-restart",3,3);
         audio.ObserveCommittedCraft(player,craft.State,false,Vector3.UnitX);
         Capture("machine-stop",3,2);
+        // A confirmed action stays silent while its frame holds the world, then sounds once.
+        var actions = new[] { GameplaySound.TerrainDig, GameplaySound.TerrainFill, GameplaySound.BlockPlace, GameplaySound.BlockDismantle };
+        for (int i=0;i<actions.Length;i++)
+        {
+            Check(audio.QueueAction(actions[i],new(3,0,16)), "Combined route action refused");
+            audio.Suspend();
+            var held = new float[512]; audio.RenderProof(held);
+            Check(held.All(x=>x==0) && audio.PendingActions == 1 && audio.StatisticsProof().StartedVoices == 3+i, "Held action was lost or audible");
+            audio.ObserveListener(player,Vector3.UnitX);
+            Capture($"action-{actions[i]}",4+i,null);
+            audio.ObserveListener(player,Vector3.UnitX);
+            Check(audio.PendingActions == 0, "Combined route action repeated");
+        }
         // Expire both one-shots before measuring the isolated transition envelope.
         var drain = new float[512];
-        for (int i=0;i<40;i++) audio.RenderProof(drain);
+        for (int i=0;i<60;i++) audio.RenderProof(drain);
         Check(audio.StatisticsProof().ActiveVoices == 0 && drain.All(x=>x==0), "Combined route voices did not expire");
 
         using var exterior = new GameplayAudioRuntime(openDevice:false);
@@ -101,20 +114,21 @@ internal static class GameplayAudioSaveProof
                 Check(Math.Abs(mixed[i]-((1-amount)*outside[i]+amount*inside[i])) < 1e-7f,
                     "Actual ambience mix differs from complementary entrance envelope");
             var stats=audio.StatisticsProof();
-            Check(stats.StartedVoices == 5 && stats.ActiveVoices == 2, "Cave transition restarted or duplicated loops");
+            Check(stats.StartedVoices == 9 && stats.ActiveVoices == 2, "Cave transition restarted or duplicated loops");
             rows.Add(new(FormattableString.Invariant($"cave-envelope-{amount}"),stats.StartedVoices,stats.ActiveVoices,
                 Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(mixed.AsSpan())))));
         }
         string[] expected = ["basalt-step","ochre-step","machine-start","machine-update-no-restart","machine-stop",
+            "action-TerrainDig","action-TerrainFill","action-BlockPlace","action-BlockDismantle",
             "cave-envelope-0","cave-envelope-0.25","cave-envelope-0.5","cave-envelope-0.75","cave-envelope-1","cave-envelope-1","cave-envelope-0.5","cave-envelope-0"];
         Check(rows.Select(x=>x.Boundary).SequenceEqual(expected), "Combined route event order changed");
         return rows.ToArray();
 
-        void Capture(string name,long starts,int active)
+        void Capture(string name,long starts,int? active)
         {
             var samples=new float[512]; audio.RenderProof(samples);
             var stats=audio.StatisticsProof();
-            Check(stats.StartedVoices==starts && stats.ActiveVoices==active,$"Combined event count changed: {name}");
+            Check(stats.StartedVoices==starts && (active is null || stats.ActiveVoices==active),$"Combined event count changed: {name}");
             Check(samples.Any(x=>x!=0),$"Combined event is silent: {name}");
             rows.Add(new(name,stats.StartedVoices,stats.ActiveVoices,
                 Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(samples.AsSpan())))));
