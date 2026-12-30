@@ -48,7 +48,7 @@ internal sealed partial class VolumeExploration
         {
             new("fov", "fov [50..100|reset]", "Vertical camera angle (deg)", value => TrackPresentation(value, SetFieldOfView), "reset")
                 { CurrentValue = ReadFieldOfView, Example = "fov 90" },
-            new("stats", "stats [on|off]", "F1 diagnostics", value => OutsideComparison(value, SetDiagnostics), "on", "off")
+            new("stats", "stats [on|off]", "Diagnostics panel", value => OutsideComparison(value, SetDiagnostics), "on", "off")
                 { CurrentValue = ReadDiagnostics, Example = "stats on" },
         };
         commands.Add(new("render", "render [feature]", "Rendering status and controls",
@@ -128,7 +128,7 @@ internal sealed partial class VolumeExploration
                 CompleteValue = marks.CompleteTeleport,
             });
         }
-        return new(commands.ToArray());
+        return new(commands.ToArray(), () => Keys);
 
         bool Measuring() => profile.IsActive || telemetry.IsActive;
 
@@ -632,7 +632,7 @@ internal sealed partial class VolumeExploration
 
     private string ReadFieldOfView() => FormattableString.Invariant($"Vertical FOV: {FieldOfViewDegrees:0.#}°");
 
-    private string ReadDiagnostics() => _debug ? "F1 diagnostics on." : "F1 diagnostics off.";
+    private string ReadDiagnostics() => _debug ? "Diagnostics on." : "Diagnostics off.";
 
     private string ReadTimePreview() => _previewTime switch
     {

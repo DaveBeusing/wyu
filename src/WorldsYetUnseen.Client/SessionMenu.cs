@@ -7,7 +7,7 @@ internal enum SessionMenuAction { None, Resume, Save, SaveAndLeave, Leave, Cance
 
 /// <param name="settings">Receives settings changed during the session.</param>
 /// <param name="controls">The keys that work in this session, shown under Controls.</param>
-internal sealed class SessionMenu(SettingsTarget settings, string controls)
+internal sealed class SessionMenu(SettingsTarget settings, Func<string> controls)
 {
     private const int OptionCount = 6;
     private int _selection;
@@ -23,7 +23,7 @@ internal sealed class SessionMenu(SettingsTarget settings, string controls)
         if (_editor is { } editor)
             return editor.Caption;
         if (_showControls)
-            return $"Controls | {controls} | Esc back";
+            return $"Controls | {controls()} | Esc back";
         if (_confirmDiscard)
             return "WYU paused | Leave without saving? Enter leaves | Esc cancels";
         var options = $"WYU paused | {Option(0, "Resume")} | {Option(1, "Save")} | {Option(2, "Settings")} | " +

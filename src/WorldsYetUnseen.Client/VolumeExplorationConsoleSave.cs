@@ -20,7 +20,7 @@ internal sealed partial class VolumeExploration
         if (slot.ReadOnly)
             return "Save slot needs recovery.";
         if (slot.HasPendingWrite)
-            return "Save write pending.\nF5/F10 to retry.";
+            return $"Save write pending.\n{Keys.Name(GameKey.Save)}/{Keys.Name(GameKey.SaveAndLeave)} to retry.";
         if (slot.Checkpoint is not { } expected)
             return "No committed checkpoint.";
 

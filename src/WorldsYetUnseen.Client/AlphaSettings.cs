@@ -4,7 +4,8 @@ namespace WorldsYetUnseen.Client;
 
 internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bool InvertVertical,
     float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false,
-    SkyEffects Sky = default, int Brightness = AlphaSettings.StandardBrightness, bool Autosave = true)
+    SkyEffects Sky = default, int Brightness = AlphaSettings.StandardBrightness, bool Autosave = true,
+    KeyBindings? Keys = null)
 {
     /// <summary>Percent of the authored exposure. The range keeps nights darker than days and highlights readable.</summary>
     internal const int StandardBrightness = 100;
@@ -12,11 +13,13 @@ internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bo
     internal const int MaximumBrightness = 200;
     private static readonly (int Width, int Height)[] Sizes = [(960, 540), (1280, 720), (1600, 900)];
     internal static AlphaSettings Defaults => new(0, 100, false);
+    /// <summary>The keys in use. <see cref="Keys"/> is null while all of them are standard.</summary>
+    internal KeyBindings KeyMap => Keys ?? KeyBindings.Standard;
     internal static int SizeCount => Sizes.Length;
     internal (int Width, int Height) Size => Sizes[SizeIndex];
     internal bool IsValid => SizeIndex >= 0 && SizeIndex < SizeCount && Sensitivity is >= 25 and <= 300 &&
         ValidVolume(MasterVolume) && ValidVolume(EffectsVolume) && ValidVolume(EnvironmentVolume) && Sky.IsValid &&
-        Brightness is >= MinimumBrightness and <= MaximumBrightness;
+        Brightness is >= MinimumBrightness and <= MaximumBrightness && KeyMap.FindConflict() is null;
     private static bool ValidVolume(float value) => float.IsFinite(value) && value is >= 0 and <= 1;
 }
 
@@ -108,7 +111,8 @@ internal sealed class AlphaSettingsStore(string directory)
                     distantHills = settings.Sky.DistantHills,
                     rain = settings.Sky.Rain,
                     brightness = settings.Brightness,
-                    autosave = settings.Autosave
+                    autosave = settings.Autosave,
+                    keys = settings.KeyMap.Write()
                 });
                 stream.Flush(flushToDisk: true);
             }
@@ -169,8 +173,10 @@ internal sealed class AlphaSettingsStore(string directory)
             !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
         var brightness = AlphaSettings.StandardBrightness;
         if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
+        KeyBindings? keys = null;
+        if (root.TryGetProperty("keys", out var chosen) && !KeyBindings.TryRead(chosen, out keys)) return null;
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
-            new(night, clouds, fog, hills, rain), brightness, autosave);
+            new(night, clouds, fog, hills, rain), brightness, autosave, keys);
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)

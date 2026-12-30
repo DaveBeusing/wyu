@@ -86,7 +86,7 @@ internal sealed partial class VolumeExploration
         var poor = World();
         Check(await CommitAsync(Target(ConstructionBlockType.Smelter, 8)).ConfigureAwait(false) == BuildResult(ConstructionStatus.InsufficientOre) &&
             ReferenceEquals(poor, World()), "A device was built without ore.");
-        Check(DescribePowerDevice(World().Power, Device(smelter)).Contains("Not connected. Press B, then C", StringComparison.Ordinal), "A loose device names no next step.");
+        Check(DescribePowerDevice(World().Power, Device(smelter), KeyBindings.Standard).Contains("Not connected. Press B, then C", StringComparison.Ordinal), "A loose device names no next step.");
 
         Check(await CableAsync(generator, smelter).ConfigureAwait(false) == "Another block is in the way of the cable. Use a junction to lead it around." &&
             World().Items.OreCount == 4, "A cable runs through the battery.");
@@ -108,7 +108,7 @@ internal sealed partial class VolumeExploration
         await UseAsync(smelter, "Added 2 ore.").ConfigureAwait(false);
         await RunAsync(PowerCommitSteps).ConfigureAwait(false);
         Check(CurrentNotice == "Power shortage. Refuel a generator or build another one." &&
-            DescribePowerDevice(World().Power, Device(smelter)).Contains("POWER SHORTAGE: 1.0 kW missing", StringComparison.Ordinal), "A shortage is not reported.");
+            DescribePowerDevice(World().Power, Device(smelter), KeyBindings.Standard).Contains("POWER SHORTAGE: 1.0 kW missing", StringComparison.Ordinal), "A shortage is not reported.");
         await UseAsync(generator, "Added 2 coal.").ConfigureAwait(false);
         await UseAsync(generator, "Took 2 coal.", take: true).ConfigureAwait(false);
         await UseAsync(generator, "Added 2 coal.").ConfigureAwait(false);
@@ -122,7 +122,7 @@ internal sealed partial class VolumeExploration
         Check(!ReferenceEquals(waiting, World()) && ReferenceEquals(_buildPreview!.Command!.Value.Base, World()) && _powerSteps == 0,
             "A power step made the shown preview old.");
         _buildPreview = null;
-        var text = DescribePowerDevice(World().Power, Device(generator));
+        var text = DescribePowerDevice(World().Power, Device(generator), KeyBindings.Standard);
         Check(text.StartsWith("Coal generator\nSupplies 2.0 of 2.0 kW\nCoal 1/40 · 7.9 kWh left\n\nNetwork: 2.0 kW made · 1.0 kW used\nStored 0.0/8.0 kWh", StringComparison.Ordinal),
             $"The generator shows: {text}");
         await RunAsync(2 * PowerRules.StepsPerHour - PowerCommitSteps).ConfigureAwait(false);

@@ -131,6 +131,8 @@ Actual listening, gameplay and installed qualification remain open. Pause/hold c
 
 ## Controls
 
+These are the standard keys. **Settings > Keys** changes every key of the game on foot, while building, in the lists, as a spectator and in the craft pilot. Escape, Enter and the arrow keys in menus stay fixed. **Apply** refuses a key that two actions would react to in the same place, and hints in the game show the chosen keys.
+
 | Input | Action |
 | --- | --- |
 | W / A / S / D, mouse | Move and look |

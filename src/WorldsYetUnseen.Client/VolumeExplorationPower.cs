@@ -55,7 +55,7 @@ internal sealed partial class VolumeExploration
     private async Task<bool> HandlePowerAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, InputSnapshot input,
         CancellationToken token)
     {
-        if (!PrototypeMenu.Pressed(input, InputControl.U))
+        if (!Keys.Pressed(input, GameKey.UseDevice))
             return false;
         if (ReadInventory() is not { } current || AimPowerDevice(terrain, player, current) is not { } device)
         {
@@ -67,7 +67,7 @@ internal sealed partial class VolumeExploration
             Notice("This world is read-only.");
             return true;
         }
-        var take = input.HeldControls.Contains(InputControl.LeftShift) || input.HeldControls.Contains(InputControl.RightShift);
+        var take = Keys.Held(input, GameKey.Second);
         var (change, message) = UsePowerDevice(current, device, take);
         if (change is { } applied && !await CommitPowerAsync(terrain, current,
             current with { Power = applied.Power, Items = applied.Inventory, OreApproval = null }, token).ConfigureAwait(false))
@@ -125,12 +125,12 @@ internal sealed partial class VolumeExploration
         {
             _nextPowerHint = now + 200;
             _powerHint = ReadInventory() is { } current && AimPowerDevice(terrain, player, current) is { } device
-                ? DescribePowerDevice(current.Power, device) : null;
+                ? DescribePowerDevice(current.Power, device, Keys) : null;
         }
         return _powerHint is null ? null : JoinSidebar(_powerHint, CurrentNotice);
     }
 
-    internal static string DescribePowerDevice(PowerState power, PowerDevice device)
+    internal static string DescribePowerDevice(PowerState power, PowerDevice device, KeyBindings keys)
     {
         var reading = PowerGrid.Read(power);
         var flow = reading.Devices.First(candidate => candidate.Id == device.Id);
@@ -153,7 +153,7 @@ internal sealed partial class VolumeExploration
                 break;
         }
         if (!power.Cables.Any(cable => cable.First == device.Id || cable.Second == device.Id))
-            text.Append("Not connected. Press B, then C to lay a cable.");
+            text.Append(FormattableString.Invariant($"Not connected. Press {keys.Name(GameKey.Build)}, then {keys.Name(GameKey.Cable)} to lay a cable."));
         else
         {
             text.Append(FormattableString.Invariant($"\nNetwork: {Kilowatts(network.Generation)} kW made · {Kilowatts(network.Supplied)} kW used"));
@@ -162,10 +162,11 @@ internal sealed partial class VolumeExploration
             if (network.IsShort)
                 text.Append(FormattableString.Invariant($"\nPOWER SHORTAGE: {Kilowatts(network.Demand - network.Supplied)} kW missing"));
         }
+        var use = keys.Name(GameKey.UseDevice);
         if (device.Kind is PowerDeviceKind.FuelGenerator)
-            text.Append("\n\nU add coal · Shift+U take coal");
+            text.Append(FormattableString.Invariant($"\n\n{use} add coal · {keys.Name(GameKey.Second)}+{use} take coal"));
         else if (device.Kind is PowerDeviceKind.Smelter)
-            text.Append("\n\nU add ore · Shift+U take metal or ore");
+            text.Append(FormattableString.Invariant($"\n\n{use} add ore · {keys.Name(GameKey.Second)}+{use} take metal or ore"));
         return text.ToString();
 
         static string Kilowatts(int watts) => (watts / 1000d).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);

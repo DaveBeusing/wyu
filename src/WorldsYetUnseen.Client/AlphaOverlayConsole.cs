@@ -110,7 +110,7 @@ internal sealed partial class AlphaOverlay
                 {
                     var heading = size.Width >= 620
                         ? view.SearchingHistory ? "HISTORY SEARCH   Ctrl+R older   Enter edit   Esc cancel"
-                            : "WORLD CONSOLE   Esc / F3 close   Tab complete   Ctrl+R search"
+                            : $"WORLD CONSOLE   Esc / {view.CloseKey} close   Tab complete   Ctrl+R search"
                         : view.SearchingHistory ? "SEARCH   Ctrl+R Enter Esc" : "CONSOLE   Esc Tab Ctrl+R";
                     DrawLine(heading, Padding, 9, Accent);
                 }
@@ -121,7 +121,7 @@ internal sealed partial class AlphaOverlay
                     var controls = view.SearchingHistory
                         ? size.Width < 510 ? "Ctrl+R · Enter · Esc" : "Ctrl+R older   Enter edit   Esc cancel"
                         : size.Width < 620 ? "Esc · Tab · Ctrl+R · ↑↓"
-                            : "Esc / F3 close   Tab complete   Ctrl+R search   ↑↓ history   Enter run";
+                            : $"Esc / {view.CloseKey} close   Tab complete   Ctrl+R search   ↑↓ history   Enter run";
                     DrawLine(controls, Padding, compact ? 29 : 34, Muted);
                 }
 

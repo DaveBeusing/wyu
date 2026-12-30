@@ -48,7 +48,7 @@ internal sealed partial class VolumeExploration
         };
         var generation = slot?.Checkpoint?.Generation is { } current
             ? FormattableString.Invariant($"Slot generation {current}") : "No committed generation";
-        var pending = slot?.HasPendingWrite == true ? "Write pending · F5/F10 retry" : "No pending write";
+        var pending = slot?.HasPendingWrite == true ? $"Write pending · {Keys.Name(GameKey.Save)}/{Keys.Name(GameKey.SaveAndLeave)} retry" : "No pending write";
         var summary = $"{mode}\n{generation}\n{pending}";
         if (_lastManualSave is not { } last)
             return $"{summary}\nNo manual save attempt yet.";
@@ -72,29 +72,29 @@ internal sealed partial class VolumeExploration
     private async Task<bool> HandleWorldCommandsAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         PlanetWalkState state, InputSnapshot input, CancellationToken token)
     {
-        if (cave is null && PrototypeMenu.Pressed(input, InputControl.Digit1))
+        if (cave is null && Keys.Pressed(input, GameKey.FirstMaterial))
         {
             _material = ReferenceTerrainMaterial.Basalt;
             Notice("Material: basalt");
         }
-        if (cave is null && PrototypeMenu.Pressed(input, InputControl.Digit2))
+        if (cave is null && Keys.Pressed(input, GameKey.SecondMaterial))
         {
             _material = ReferenceTerrainMaterial.OchreStone;
             Notice("Material: ochre stone");
         }
-        if (!_constructionOpen && PrototypeMenu.Pressed(input, InputControl.F))
+        if (!_constructionOpen && Keys.Pressed(input, GameKey.Scan))
             Notice(ScanTerrain(terrain, state));
-        var saveAndQuit = PrototypeMenu.Pressed(input, InputControl.F10);
-        if (saveAndQuit || PrototypeMenu.Pressed(input, InputControl.F5))
+        var saveAndQuit = Keys.Pressed(input, GameKey.SaveAndLeave);
+        if (saveAndQuit || Keys.Pressed(input, GameKey.Save))
         {
             var completion = await RequestManualSaveAsync(terrain, token).ConfigureAwait(false);
             _quitAfterSave = saveAndQuit && completion.CanLeave;
-            Notice(ManualSaveNotice(completion, saveAndQuit ? "F10" : "F5"));
+            Notice(ManualSaveNotice(completion, Keys.Name(saveAndQuit ? GameKey.SaveAndLeave : GameKey.Save)));
             return true;
         }
 
-        var add = PrototypeMenu.Pressed(input, InputControl.Q);
-        if (!add && !PrototypeMenu.Pressed(input, InputControl.E))
+        var add = Keys.Pressed(input, GameKey.Fill);
+        if (!add && !Keys.Pressed(input, GameKey.Dig))
             return false;
         if (slot is null || slot.ReadOnly)
         {
@@ -361,28 +361,28 @@ internal sealed partial class VolumeExploration
         if (result.Error is { } error)
             diagnostics?.Write("save-error", $"{error.GetType().Name} 0x{error.HResult:X8} {error.Message}");
         if (confirmed is null)
-            return completion.TerrainClosed ? TerrainClosedSaveNotice : SaveFailureNotice(result.Status, sessionMenu);
+            return completion.TerrainClosed ? TerrainClosedSaveNotice : SaveFailureNotice(result.Status, sessionMenu, Keys.Name(GameKey.Save));
         if (completion.Settling)
         {
             var next = sessionMenu ? "Select Save to save current progress or Save and Leave to leave after saving."
-                : "F5 to save current state · F10 to save and leave";
+                : $"{Keys.Name(GameKey.Save)} to save current state · {Keys.Name(GameKey.SaveAndLeave)} to save and leave";
             return $"Previous save confirmed (generation {confirmed.Generation}).\n{next}";
         }
         _autosave?.Restart();
         return $"Saved generation {confirmed.Generation}";
     }
 
-    private static string SaveFailureNotice(VolumeSlotStatus status, bool sessionMenu) => status switch
+    private static string SaveFailureNotice(VolumeSlotStatus status, bool sessionMenu, string saveKey) => status switch
     {
         VolumeSlotStatus.Empty => "There is no save slot for this session.",
         VolumeSlotStatus.ReadOnlyRecovery => "This recovered world is read-only.\nSelect Leave in the session menu to exit without saving.",
         VolumeSlotStatus.Incompatible => "This save format is incompatible. The existing files were kept.\nChoose a compatible world to save.",
         VolumeSlotStatus.Busy => "Save busy. Wait for terrain work or close any other session using this save.\n" +
-            (sessionMenu ? "Select Save to try again." : "Press F5 to try again."),
+            (sessionMenu ? "Select Save to try again." : $"Press {saveKey} to try again."),
         VolumeSlotStatus.StorageError => "Save failed. Check storage access and free space.\n" +
-            (sessionMenu ? "Select Save to retry." : "Press F5 to retry."),
+            (sessionMenu ? "Select Save to retry." : $"Press {saveKey} to retry."),
         VolumeSlotStatus.Indeterminate => "Save could not be confirmed. Wait for storage recovery.\n" +
-            (sessionMenu ? "Select Save to verify the pending write." : "Press F5 to check again."),
+            (sessionMenu ? "Select Save to verify the pending write." : $"Press {saveKey} to check again."),
         VolumeSlotStatus.Stale or VolumeSlotStatus.Conflict => "The save request is out of date or conflicts with this slot.\nReopen the world from its last checkpoint.",
         VolumeSlotStatus.Corrupt => "Save rejected. This slot has damaged checkpoint data.",
         VolumeSlotStatus.Canceled => "Save canceled.",

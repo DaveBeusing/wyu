@@ -86,6 +86,22 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             game.UntilText("Sky and hills On");
             return "chosen";
         });
+        Check("A key can be changed", 379, "filling terrain moves from Q to K", () =>
+        {
+            game.Select("Keys");
+            game.Press(Key.Enter);
+            game.UntilText("Page 1/");
+            game.Press(Key.Right);
+            game.UntilText(": World");
+            game.Select("Fill: ");
+            game.Press(Key.Enter);
+            game.UntilText("Press the new key for \"Fill\"");
+            game.Press(Key.K);
+            game.UntilText("> Fill: K");
+            game.Press(Key.Escape);
+            game.UntilText("Keys Changed");
+            return "K";
+        });
         game.Select("Apply");
         game.Press(Key.Enter);
         Check("Window size changes in a running world", 335, "client area grows from 960x540 to 1280x720", () =>
@@ -100,7 +116,19 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
                 saved.RootElement.GetProperty("distantHills").GetBoolean(), "settings.json does not contain the chosen values");
             return $"{large.Width}x{large.Height}";
         });
-        game.Select("Resume");
+        Check("Hints show the changed key", 379, "settings.json and the Controls page name K", () =>
+        {
+            using var saved = JsonDocument.Parse(File.ReadAllBytes(SettingsFile(Worlds)));
+            Require(saved.RootElement.TryGetProperty("keys", out var keys) && keys.TryGetProperty("Fill", out var fill) && fill.GetString() == "K",
+                "settings.json does not contain the changed key");
+            game.Select("Controls");
+            game.Press(Key.Enter);
+            game.UntilText("K add terrain");
+            game.Press(Key.Escape);
+            game.Until(() => MenuText.Selected(game.Sidebar) == "Controls", "the pause menu");
+            return "shown";
+        });
+        game.Select("Resume", Key.Up);
         game.Press(Key.Enter);
         var picture = game.CaptureView();
         Check("The world is drawn in the new size", 335, "picture is not uniform (deviation above 3)", () =>
