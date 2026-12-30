@@ -25,7 +25,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         new("sharp", 15, static checks => checks.Sharpness()),
         new("waypoints", 45, static checks => checks.Waypoints()),
         new("power", 30, static checks => checks.Power()),
-        new("cave", 20, static checks => checks.CaveDown()),
+        new("cave", 26, static checks => checks.CaveDown()),
         new("cave-continue", 15, static checks => checks.CaveUp()),
         new("coal", 15, static checks => checks.Coal()),
         new("fog", 8, static checks => checks.Fog()),
@@ -376,6 +376,30 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         if (game.Console.Length != 0)
             game.Press(Key.F3);
         game.Until(() => game.Console.Length == 0, "the closed console");
+        Check("Digging gives stone and filling uses it", 368, "up to three digs add stone, one fill takes some of it", () =>
+        {
+            game.UntilText("E mine", 6);
+            RequireFeature(MenuText.Stone(game.Sidebar) is not null, "This build has no stone.");
+            // Terrain closer than 3.5 m cannot be edited.
+            for (var step = 0; step < 4 && !game.TryUntil(() => game.Sidebar.Contains("Target: ", StringComparison.Ordinal), 1); step++)
+                game.Hold(Key.S, .4);
+            var before = MenuText.Stone(game.Sidebar) ?? 0;
+            var dug = before;
+            for (var dig = 0; dig < 3; dig++)
+                dug = Edit(Key.E, dug);
+            Require(dug > before, $"stone stayed at {dug}");
+            var filled = Edit(Key.Q, dug);
+            Require(filled < dug, $"stone went from {dug} to {filled}, panel \"{OneLine(game.Sidebar)}\"");
+            File.WriteAllText(Path.Combine(Caves, "stone.txt"), filled.ToString(CultureInfo.InvariantCulture));
+            return $"stone {before}, {dug} after digging, {filled} after filling";
+
+            int Edit(Key key, int carried)
+            {
+                game.Press(key);
+                game.TryUntil(() => MenuText.Stone(game.Sidebar) is { } now && now != carried, 3);
+                return MenuText.Stone(game.Sidebar) ?? carried;
+            }
+        });
         Check("Saving works deep in the cave", 338, "F10 saves and closes with exit code 0", () =>
         {
             game.Press(Key.F10);
@@ -394,6 +418,15 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         SelectSavedWorld(game);
         game.Press(Key.Enter);
         game.EnterWorld();
+        var stone = Path.Combine(Caves, "stone.txt");
+        if (File.Exists(stone))
+            Check("Stone is saved with the world", 368, "the same amount as before the save", () =>
+            {
+                var saved = File.ReadAllText(stone);
+                game.Until(() => MenuText.Stone(game.Sidebar) is not null, "the carried stone", 8);
+                Require(MenuText.Stone(game.Sidebar) == int.Parse(saved, CultureInfo.InvariantCulture), $"saved {saved}, now {MenuText.Stone(game.Sidebar)}");
+                return $"{saved} stone";
+            });
         Check("Space leads back to the surface after Continue", 338, "less than 3 m below the start within 35 s", () =>
         {
             var depth = surface - Radius(game);

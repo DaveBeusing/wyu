@@ -4,6 +4,7 @@ using Groundwork.Core;
 using Groundwork.Persistence;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -12,6 +13,7 @@ internal sealed partial class VolumeExploration
 {
     private static readonly VolumeQueryLimits CaveQueries = CaveTerrain.Queries;
     private const double QualificationDepth = 4.5;
+    private int CarriedStone => ReadInventory()?.Items.Count(InventoryItem.Stone) ?? 0;
     private int CaveOre => (_ports.Committed.Read().Root as VolumeWorldRoot)?.State is CaveInventory inventory
         ? inventory.Ore : 0;
 
@@ -71,8 +73,8 @@ internal sealed partial class VolumeExploration
                 };
         }
         return below
-            ? FormattableString.Invariant($"{PlanetName} | Ore {CaveOre}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
-            : FormattableString.Invariant($"{PlanetName} | Ore {CaveOre}\nCave mouth {Length(Subtract(CavePlanet.Entrance, state.Position)):F1} m\nFollow the ramp ahead | {Keys.Name(GameKey.MoveForward)} to walk");
+            ? FormattableString.Invariant($"{PlanetName} | Ore {CaveOre} | Stone {CarriedStone}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
+            : FormattableString.Invariant($"{PlanetName} | Ore {CaveOre} | Stone {CarriedStone}\nCave mouth {Length(Subtract(CavePlanet.Entrance, state.Position)):F1} m\nFollow the ramp ahead | {Keys.Name(GameKey.MoveForward)} to walk");
     }
 
     private string CaveExitHint(PlanetWalkState state) =>

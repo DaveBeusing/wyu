@@ -39,7 +39,7 @@ These are design goals, not a list of completed features. See the [world vision 
 | --- | --- |
 | Exploration | First-person movement, seeded planet worlds, local gravity and streamed volumetric terrain |
 | Resources | Stone and ore gathering, inventory and equipment foundations |
-| Construction | Initial ore-funded block placement and dismantling on a 25 cm grid |
+| Construction | Block placement and dismantling, paid with stone from the ground or with ore for devices, on a 25 cm grid |
 | Mission | Assemble and activate a rescue beacon in the guided test mission |
 | Flight | Bounded automatic takeoff, orbit and return route, with launch-site safety checks |
 | Environment | Caves, connected relief, biomes, vegetation, day/night, fog and atmosphere in supported profiles |
