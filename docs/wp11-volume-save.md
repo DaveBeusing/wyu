@@ -17,7 +17,8 @@ currently available.
 
 Use **Up/Down** to select, **Enter** to open and **Esc** to leave the selector.
 **F2** names the selected world. A name has up to 24 letters, digits, spaces and
-`.` `,` `-`; an empty name removes it. **F3** copies the selected world. **F5** refreshes
+`.` `,` `-`; an empty name removes it. **F3** copies the selected world and **Del** deletes
+it after a confirmation. **F5** refreshes
 while retaining the selected world identity when it still exists. **More worlds** continues the
 bounded scan. Each page contains at most 32 worlds and examines at most 256
 filesystem entries. A sparse segment may therefore be empty while more entries
@@ -26,7 +27,7 @@ orphaned manifests stay visible so an unavailable world is not silently hidden.
 
 The list also refreshes after a failed open or returning from seed/import
 confirmation. Normal and Free Test World catalogues keep their separate roots;
-this does not add delete actions or change session exits.
+each has its own deleted worlds.
 Checkpoint information is inspected only for the selected entry, with at most
 one outstanding read and no queued work for every row. Stale completions never
 replace another world's metadata or notice.
@@ -55,6 +56,22 @@ is listed after all of it was committed and read back; a failed copy is removed.
 If the last save is damaged, the copy starts from the surviving older save and
 can be saved again. A busy world and a world without a readable save are not
 copied.
+
+### Deleting and restoring a world
+
+Deleting moves a world with its name and autosaves to `trash/v2` beside the
+world list; `trash/autosave` holds its autosaves. No file is erased, so deleting
+does not free disk space. **Deleted worlds** at the end of the selector appears
+when the trash holds a world. There **Enter** restores the selected world
+unchanged. The game never empties the trash. Remove the `trash` folder by hand
+to erase its worlds for good.
+
+All steps are renames on the same drive and never replace a file. A failed step
+undoes the earlier ones. If the game is killed in between, the world shows up
+incomplete in both lists, and deleting or restoring it again moves the rest. A
+world whose files are in use is not deleted. Another running game that has
+opened the world but not saved it yet is not detected. Its manual saves fail
+until the world is restored; its autosaves continue and are kept on restoring.
 
 ## Editing and saving
 
