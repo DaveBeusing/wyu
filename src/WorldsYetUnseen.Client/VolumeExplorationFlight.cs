@@ -322,7 +322,7 @@ internal sealed partial class VolumeExploration
                 var presentationTick = fraction == 1 ? tick : tick - 1;
                 var subTick = fraction == 1 ? 0 : fraction;
                 var camera = FlightCamera(terrain.View, flight.State.Position, player.Heading, presentationTick, subTick);
-                var nearCamera = ApplySunlight(camera, presentationTick, subTick);
+                var nearCamera = ApplyFlightSunlight(camera, presentationTick, subTick);
                 var orbitCamera = texturedOrbit ? nearCamera : nearCamera.Sunlight is { } sun
                     ? camera with { Tint = ReferenceSunlight.GlobeTint(camera.Position, sun) } : camera;
                 var orbit = GlobeFrame(sequence, orbitCamera, flight.State.Position, player.Heading, presentationTick, subTick);
@@ -699,7 +699,18 @@ internal sealed partial class VolumeExploration
     private RenderFrame GlobeFrame(ulong sequence, VolumeCamera camera, PlanetVector craft, PlanetVector heading,
         ulong tick, double fraction) => camera.Sky is not null || orbitDemo || (reference is not null && ReferenceSky.Enabled)
         ? ProceduralGlobe.Frame(sequence, camera)
-        : ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), tick, fraction));
+        : LegacyGlobeFrame(sequence, craft, heading, FlightPresentationClock((tick, fraction), _previewTime));
+
+    private RenderFrame LegacyGlobeFrame(ulong sequence, PlanetVector craft, PlanetVector heading,
+        (ulong Tick, double Fraction) clock) =>
+        ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), clock.Tick, clock.Fraction));
+
+    // Without a sky the camera carries no sun direction, so the light must use the same clock as the flight camera.
+    private VolumeCamera ApplyFlightSunlight(VolumeCamera camera, ulong tick, double fraction)
+    {
+        var clock = FlightPresentationClock((tick, fraction), _previewTime);
+        return ApplySunlight(camera, clock.Tick, clock.Fraction);
+    }
 
     private async Task CaptureHandoffAsync(Wp11WarpReadback readback, string checkpoint, D3D12Renderer renderer,
         VolumeStreamingCoordinator terrain, PlanetWalkState player, ProceduralFlight flight, string digest, PlanetVector pad,
