@@ -96,12 +96,14 @@ the other. The [scene views](scene-views.md) `rain-shower` and `rain-storm` star
   thunderstorm leads and cloudiness is above 0.7. Meadows get showers of about a minute with minutes between them.
   Highland stays dry. Nothing is saved, because the clock already decides the rain.
 - `RainShelter` keeps the highest surface of terrain and blocks for 24 x 24 columns of 1 m around the player. It looks at
+  the loaded terrain above the player, which reaches 48 to 80 m up, and at blocks up to 96 m. It measures
   up to 16 columns per tick and starts again nearest first after a dig or a build. Roof edges are exact to about 1 m.
 - Picture and sound share one strength. It is read four times a second and eased, so a shower grows evenly.
 - The drops come from the engine pass described in Groundwork's `docs/architecture/rain.md`. The game gives it the strength,
   the weather clock, the heights of `RainShelter` and the light of a drop. That light follows the light of the cloud layers
   by day and night. An unknown column stays dry. A new height map is made only when a column changed.
-- Rain is drawn while walking and beside the craft. Spectate and flight show none.
+- Rain rests during a flight. The first tick after the landing takes the current strength without easing.
+- Rain is drawn while walking, beside the craft and among loose rocks. Spectate and flight show none.
 - Rain gets quieter under a roof and is silent deep in a cave. Trees do not keep it off.
 - **Environment** in the settings also sets the rain level.
 

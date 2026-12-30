@@ -8,7 +8,7 @@ public enum RainColumn { Unknown, Open, Covered }
 public interface IRainProbe
 {
     /// <summary>Open when nothing lies between the two points. Covered gives the distance to the highest surface,
-    /// or zero when the start itself lies in the ground. Unknown while that place is not loaded.</summary>
+    /// or to the start of the look when that lies in the ground. Unknown while that place is not loaded.</summary>
     RainColumn Probe(PlanetVector top, PlanetVector bottom, out double distance);
 }
 
@@ -20,7 +20,8 @@ public sealed class RainShelter
 {
     public const int Width = 24;
     public const int Columns = Width * Width;
-    public const double ProbeAbove = 24;
+    /// <summary>High enough for halls and overhangs. The probe starts lower where less is loaded.</summary>
+    public const double ProbeAbove = 96;
     public const double ProbeBelow = 12;
     // The columns stand upright at the anchor. This far away they lean by less than two degrees.
     private const double AnchorRangeMeters = 128;

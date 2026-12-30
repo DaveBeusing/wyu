@@ -46,7 +46,7 @@ internal sealed partial class VolumeExploration
         using (var lease = terrain.TryRead()!)
         {
             var hits = new VolumeRayHit[16];
-            triangles = lease.Raycast(Add(foot, Scale(up, RainShelter.ProbeAbove)), Add(foot, Scale(up, -RainShelter.ProbeBelow)),
+            triangles = lease.Raycast(Add(foot, Scale(up, 2 * RainShelter.ProbeBelow)), Add(foot, Scale(up, -RainShelter.ProbeBelow)),
                 hits, VolumeQueryLimits.Default).TriangleTests;
         }
         Check(triangles > earlierLimit, $"The dense place has only {triangles} triangles.");
@@ -62,8 +62,14 @@ internal sealed partial class VolumeExploration
             times.Add(Stopwatch.GetElapsedTime(start).TotalMicroseconds);
         }
         times.Sort();
-        Check(exploration._rainShelter!.TopAbove(foot) is { } top && Math.Abs(top) < 3, "The dense ground is unknown to the map.");
+        var top = exploration._rainShelter!.TopAbove(foot) ?? double.NaN;
+        Check(Math.Abs(top) < 3, "The dense ground is unknown to the map.");
         Check(exposure > .4f, $"Rain on dense ground is silent ({exposure}).");
+        // Forty metres of rock above a place stop the rain at the ground, not at a lower limit of the look.
+        var deep = Scale(foot, 1 - 40 / Length(foot));
+        for (var tick = 0; tick < RainShelter.Columns / RainColumnsPerTick; tick++) exploration.UpdateRainShelter(terrain, deep);
+        Check(exploration._rainShelter.TopAbove(deep) is { } surface && Math.Abs(surface - 40 - top) < .1 && exploration._rainShelter.Exposure(deep) == 0,
+            $"The surface far above is not in the map: {exploration._rainShelter.TopAbove(deep)}.");
         exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         return FormattableString.Invariant($"rain among {triangles} triangles: exposure {exposure:F2}. The map takes {times[times.Count / 2]:F0} us (p95 {times[times.Count * 95 / 100]:F0} us) per tick.");
     }
@@ -107,6 +113,20 @@ internal sealed partial class VolumeExploration
         Check(ReferenceEquals(See()!.Value.Ground, drawn.Ground), "Every frame makes a new height map.");
         Check(See(fraction: .5)!.Value.Seconds - drawn.Seconds is > .008 and < .009, "The drops do not follow the weather clock.");
 
+        // A flight rests the rain while the weather goes on. The landing takes the new weather at once.
+        foreach (var toRain in new[] { false, true })
+        {
+            _environmentTick = Weather(rain: !toRain);
+            Hear(90);
+            Check(See() is null == toRain, "The weather before the landing is wrong.");
+            _environmentTick = Weather(rain: toRain);
+            Check(See() is null, "The first picture after a landing has the rain of the start.");
+            ObserveRain(terrain, state.Position);
+            Check((See()?.Strength ?? 0) == ReferenceRain.Strength(_opticalWeather!, Descriptor, state.Position, _environmentTick, 0) &&
+                _rainLevel <= RainLevelStep, "The landing keeps the rain of the start.");
+        }
+        Hear(90);
+
         // Dig below the feet. The hole must show in the map without any other change.
         var up = Unit(state.Position);
         var center = Descriptor.SampleAt(Subtract(state.Position, up)).Vertex;
@@ -121,6 +141,16 @@ internal sealed partial class VolumeExploration
         var hut = _rainLevel;
         Check(!ReferenceEquals(See()!.Value.Ground, drawn.Ground) && Top() > See()!.Value.EyeMeters.Z, "It rains through the roof in the picture.");
         Check(_rainShelter.TopAbove(state.Position) is > 2 and < 4 && hut < .75f * open, $"The roof keeps no rain off: {_rainShelter.TopAbove(state.Position)}, {open} became {hut}.");
+        // Buildings count up to the full height of the look, also above the loaded terrain.
+        foreach (var height in new[] { 30.0, 90.0 })
+        {
+            await BuildAsync(400, height).ConfigureAwait(false);
+            Hear(180);
+            Check(_rainShelter.TopAbove(state.Position) is { } high && Math.Abs(high - height) < 1.5 && Math.Abs(_rainLevel - hut) < .05f &&
+                Top() > See()!.Value.EyeMeters.Z, $"Rain falls through a roof {height} metres up: {_rainShelter.TopAbove(state.Position)}, {_rainLevel}.");
+        }
+        await BuildAsync(400).ConfigureAwait(false);
+        Hear(180);
         var usual = Measure();
         await BuildAsync(ConstructionState.MaximumBlocks).ConfigureAwait(false);
         var full = Measure();
@@ -205,9 +235,9 @@ internal sealed partial class VolumeExploration
 
         bool Loud() => samples.Any(static sample => sample != 0);
 
-        async Task BuildAsync(int count)
+        async Task BuildAsync(int count, double height = 2.6)
         {
-            Check(ConstructionAnchor.TryCreate(Add(state.Position, Scale(up, 2.6)), out var draft), "The roof has no anchor.");
+            Check(ConstructionAnchor.TryCreate(Add(state.Position, Scale(up, height)), out var draft), "The roof has no anchor.");
             var anchor = draft with { Id = 1 };
             var previous = ReadInventory()!;
             var side = (int)Math.Ceiling(Math.Sqrt(count));

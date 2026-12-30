@@ -78,6 +78,8 @@ internal static class RainTests
 
         var cave = Settle(new World { Roof = 100, RoofHeight = 10 }, foot, out _);
         Check(cave.Exposure(foot) < .3f, $"A cave ten metres down lets {cave.Exposure(foot)} of the rain through.");
+        var hall = Settle(new World { Roof = 100, RoofHeight = 90 }, foot, out _);
+        Check(hall.TopAbove(foot) is { } ceiling && Math.Abs(ceiling - 90) < .01 && hall.Exposure(foot) == 0, "It rains through the ceiling of a high hall.");
         Check(Settle(new World { InRock = true }, foot, out _).Exposure(foot) == 0, "Rain is audible deep in the rock.");
     }
 

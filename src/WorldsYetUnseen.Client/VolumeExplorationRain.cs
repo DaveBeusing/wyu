@@ -11,14 +11,25 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Reads resident collision and the committed blocks. It never requests terrain.</summary>
 internal readonly struct RainProbe(VolumeStreamingLease terrain, ConstructionCollision? buildings) : IRainProbe
 {
+    // The window reaches 48 to 80 metres above the player. A ray that starts outside costs next to nothing.
+    private const double LowerStartMeters = 12;
+
     public RainColumn Probe(PlanetVector top, PlanetVector bottom, out double distance)
     {
         distance = 0;
-        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[16];
-        // The limit counts every triangle of the window, also those that the hierarchy skips. A fine window has up to 75,000.
-        var ray = terrain.Raycast(top, bottom, hits, VolumeQueryLimits.Default);
+        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[32];
         var range = Length(Subtract(bottom, top));
         var down = Scale(Subtract(bottom, top), 1 / range);
+        // The limit counts every triangle of the window, also those that the hierarchy skips. A fine window has up to 75,000.
+        var ray = terrain.Raycast(top, bottom, hits, VolumeQueryLimits.Default);
+        // Start at the highest place that is loaded.
+        var start = top;
+        while (ray.Status == VolumeQueryStatus.CoverageUnavailable && distance + LowerStartMeters <= range - RainShelter.ProbeBelow)
+        {
+            distance += LowerStartMeters;
+            start = Add(top, Scale(down, distance));
+            ray = terrain.Raycast(start, bottom, hits, VolumeQueryLimits.Default);
+        }
         var covered = ray.Status == VolumeQueryStatus.Contact && ray.Count > 0;
         if (!covered && ray.Status != VolumeQueryStatus.Clear)
             return RainColumn.Unknown;
@@ -26,9 +37,9 @@ internal readonly struct RainProbe(VolumeStreamingLease terrain, ConstructionCol
         if (covered && Dot(hits[0].Normal, down) > 0)
             return RainColumn.Covered;
         if (covered)
-            distance = hits[0].Distance;
-        else if (terrain.Sweep(new(top, top, .001), default).Status is var start && start != VolumeQueryStatus.Clear)
-            return start == VolumeQueryStatus.InitialOverlap ? RainColumn.Covered : RainColumn.Unknown;
+            distance += hits[0].Distance;
+        else if (terrain.Sweep(new(start, start, .001), default).Status is var inside && inside != VolumeQueryStatus.Clear)
+            return inside == VolumeQueryStatus.InitialOverlap ? RainColumn.Covered : RainColumn.Unknown;
         if (buildings?.Raycast(top, down, covered ? distance : range) is { } block)
         {
             covered = true;
@@ -50,10 +61,13 @@ internal sealed partial class VolumeExploration
     private RainShelter? _rainShelter;
     private ConstructionState? _rainBuildings;
     private RenderRainGround? _rainGround;
-    private ulong _rainRevision, _rainVersion, _rainGroundRevision;
+    private ulong _rainRevision, _rainVersion, _rainGroundRevision, _rainTick;
     // One strength for the picture and the sound. The level also counts what keeps the rain off.
     private float _rainFall, _rainLevel;
     private float? _rainStrength;
+
+    // The weather clock moves by one with each observed tick. After a flight it has moved on without anyone looking.
+    private bool RainIsCurrent => _environmentTick - _rainTick <= 1;
 
     private bool RainEnabled => volumeAurora?.PreviewRain == true && _opticalWeather is not null;
 
@@ -61,6 +75,8 @@ internal sealed partial class VolumeExploration
     private void ObserveRain(VolumeStreamingCoordinator terrain, PlanetVector foot)
     {
         if (!RainEnabled) return;
+        if (!RainIsCurrent) (_rainStrength, _rainLevel) = (null, 0);
+        _rainTick = _environmentTick;
         var first = _rainStrength is null;
         if (first || _tick % RainWeatherTicks == 0)
             _rainStrength = ReferenceRain.Strength(_opticalWeather!, Descriptor, foot, _environmentTick, 0);
@@ -88,7 +104,7 @@ internal sealed partial class VolumeExploration
     private RenderRain? VisibleRain(in VolumeCamera camera, (ulong Tick, double Fraction) clock)
     {
         // Drops need the clouds that they fall from.
-        if (!RainEnabled || _rainFall <= 0 || _rainShelter is not { } shelter || camera.Sky?.CloudLighting is not { } light ||
+        if (!RainEnabled || !RainIsCurrent || _rainFall <= 0 || _rainShelter is not { } shelter || camera.Sky?.CloudLighting is not { } light ||
             shelter.Locate(camera.Position) is not { } eye)
             return null;
         const double limit = RenderRain.MaximumEyeMeters;
