@@ -90,8 +90,10 @@ own terrain:
 
 Single rocks still creep down the slightest slope at about 2 cm/s, as they do without contacts.
 
-The contacts need 265,728 more bytes. This raises the memory bound explained below to 7,898,800 bytes on
-the reference planet.
+The contacts need 265,728 more bytes. The demo holds at most 32 rocks, so it needs smaller snapshot copies
+than the frame gate: eight copies with together 39,168 bytes cover the committed, displayed, saved and
+restored rocks. The memory bound explained below is therefore 7,587,696 bytes for the demo on the
+reference planet.
 
 ## Frame gate with 128 active and 1,024 sleeping rocks
 
@@ -162,8 +164,8 @@ game does not have.
 **Cave worlds** have denser meshes and an ordinary budget of 32 MiB for each generation. Six such
 generations could need 18,643,120 bytes. The rocks of `--loose-body-demo` therefore run there with less
 terrain at once. At most three generations are admitted, two retained and one new, with 22 MiB of mesh
-each. This lowers the bound to **8,379,880 bytes**, including the contacts between rocks, which is
-8,728 bytes below the limit. `--loose-body-proof` checks it, loads both cave
+each. This lowers the bound to **8,068,776 bytes**, including the contacts between rocks, which is
+319,832 bytes below the limit. `--loose-body-proof` checks it, loads both cave
 worlds and confirms that a fourth generation waits for a release.
 
 - The host changes terrain one step at a time, so three generations are enough and nothing waits in play.

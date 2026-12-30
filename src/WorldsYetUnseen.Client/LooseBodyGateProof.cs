@@ -250,10 +250,12 @@ internal static class LooseBodyGateProof
         var window = VolumeStreamingSelection.Select(game.Descriptor, new(16, ReferencePlanet.RadiusMeters, 16), new(1, 0, 0), supportCells: 8);
         foreach (var selection in new[] { window, LooseBodyReferenceMesh.Select(window) })
         {
-            var memory = LooseBodyMemory.OnReferencePlanet(selection, bodyContacts: false);
-            var colliding = LooseBodyMemory.OnReferencePlanet(selection, bodyContacts: true);
-            Check(colliding.PeakBytes == memory.PeakBytes + LooseBodyFleet.BodyContactStorageBytes, "Contacts between rocks are missing from the memory bound");
-            Check(colliding.PeakBytes <= LooseBodyMemory.LimitBytes, $"Loose rocks can need more than 8 MiB: {colliding}");
+            var memory = LooseBodyMemory.OnReferencePlanet(selection, demo: false);
+            var demo = LooseBodyMemory.OnReferencePlanet(selection, demo: true);
+            Check(demo.FleetBytes == memory.FleetBytes + LooseBodyFleet.BodyContactStorageBytes, "Contacts between rocks are missing from the memory bound");
+            Check(memory.PeakBytes <= LooseBodyMemory.LimitBytes, $"Loose rocks can need more than 8 MiB: {memory}");
+            Check(demo.PeakBytes <= LooseBodyMemory.LimitBytes, $"The rock demo can need more than 8 MiB: {demo}");
+            Console.WriteLine($"WP18 memory bound of the demo: {demo}");
             Console.WriteLine($"WP18 memory bound: {memory}");
         }
         GameHost.VerifyLooseBodyCaveBudget();

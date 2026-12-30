@@ -17,24 +17,28 @@ internal readonly record struct LooseBodyMemory(int Generations, long CollisionB
     internal const long CaveMeshBytes = 22 * 1024 * 1024;
     // The engine's own memory check reserves the same stack for building the collision data and for a query.
     private const long StackBytes = 128 * 1024, ArrayHeaderBytes = 32;
+    /// <summary>The demo holds at most 32 rocks: the committed copy, the displayed list while it grows, a save section and restored rocks.
+    /// Eight full copies cover all of them at once.</summary>
+    private const int DemoCopies = 8;
     internal long CollisionBytes => checked(Generations * CollisionBytesPerGeneration);
     internal long PeakBytes => checked(CollisionBytes + FleetBytes + PublicationBytes + SnapshotBytes + StackBytes);
 
-    /// <summary>The bound with the budgets that the game really uses for loose rocks on the reference planet.</summary>
-    internal static LooseBodyMemory OnReferencePlanet(VolumeStreamingSelection selection, bool bodyContacts) =>
-        Bound(selection, ReferenceGenerations, VolumeExploration.ReferenceMeshBytes, bodyContacts);
-    /// <summary>The same bound for loose rocks in cave worlds, where only the demo with colliding rocks runs.</summary>
-    internal static LooseBodyMemory InCave(VolumeStreamingSelection selection) => Bound(selection, CaveGenerations, CaveMeshBytes, bodyContacts: true);
+    /// <summary>The bound with the budgets that the game really uses for loose rocks on the reference planet, for the demo or the frame gate.</summary>
+    internal static LooseBodyMemory OnReferencePlanet(VolumeStreamingSelection selection, bool demo) =>
+        Bound(selection, ReferenceGenerations, VolumeExploration.ReferenceMeshBytes, demo);
+    /// <summary>The same bound for loose rocks in cave worlds, where only the demo runs.</summary>
+    internal static LooseBodyMemory InCave(VolumeStreamingSelection selection) => Bound(selection, CaveGenerations, CaveMeshBytes, demo: true);
 
     /// <summary>Charges the mesh plan and the request records to the rocks as well, because the engine reports them only together
     /// with the collision data. The result is therefore slightly too large, never too small.</summary>
-    internal static LooseBodyMemory Bound(VolumeStreamingSelection selection, int generations, long meshBytes, bool bodyContacts) => new(
+    internal static LooseBodyMemory Bound(VolumeStreamingSelection selection, int generations, long meshBytes, bool demo) => new(
         generations,
         VolumeStreamingCoordinator.RequiredCpuBytes(selection, meshBytes) - meshBytes - (long)selection.Requests.Length * PlanetBrickStore.BrickPayloadBytes,
-        LooseBodyFleet.FixedStorageBytes + (bodyContacts ? LooseBodyFleet.BodyContactStorageBytes : 0),
+        LooseBodyFleet.FixedStorageBytes + (demo ? LooseBodyFleet.BodyContactStorageBytes : 0),
         LooseBodyFleetOwner.WithPublicationQuota(GameHost.WorldQuota).Publication.BackingBytes,
-        // The committed snapshot and one comparison copy, both for a full fleet.
-        2 * (ArrayHeaderBytes + (long)LooseBodyFleet.Capacity * Unsafe.SizeOf<LooseBodySnapshot>()));
+        // The gate keeps the committed snapshot and one comparison copy, both for a full fleet.
+        demo ? DemoCopies * SnapshotCopyBytes(LooseBodyCheckpoint.MaximumBodies) : 2 * SnapshotCopyBytes(LooseBodyFleet.Capacity));
+    private static long SnapshotCopyBytes(int rocks) => ArrayHeaderBytes + (long)rocks * Unsafe.SizeOf<LooseBodySnapshot>();
 
     public override string ToString() => FormattableString.Invariant(
         $"peak={PeakBytes} limit={LimitBytes} generations={Generations} collision={CollisionBytes} fleet={FleetBytes} publication={PublicationBytes} snapshots={SnapshotBytes} stack={StackBytes}");
