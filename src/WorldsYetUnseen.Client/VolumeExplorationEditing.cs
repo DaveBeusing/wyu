@@ -380,6 +380,7 @@ internal sealed partial class VolumeExploration
         SuspendAudio();
         _testMenu = _inventoryOpen = _constructionOpen = false;
         CloseWaypoints();
+        _workbench = 0;
         Notice(TerrainClosedNotice);
         return true;
     }

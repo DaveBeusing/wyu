@@ -14,7 +14,7 @@ internal sealed partial class VolumeExploration
     private static readonly ImmutableArray<ConstructionBlockType> BuildTypes =
     [
         ConstructionBlockType.StoneCube, ConstructionBlockType.StoneLong, ConstructionBlockType.FuelGenerator,
-        ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction
+        ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction, ConstructionBlockType.Workbench
     ];
     private int _powerSteps;
     private bool _powerShort;
@@ -55,7 +55,8 @@ internal sealed partial class VolumeExploration
         return true;
     }
 
-    /// <summary>U puts coal or ore into the device in view. Shift+U takes finished metal, or else the coal or ore.</summary>
+    /// <summary>U puts coal or ore into the device in view. Shift+U takes finished metal, or else the coal or ore.
+    /// At a workbench U opens its recipes and Shift+U takes finished pieces.</summary>
     private async Task<bool> HandlePowerAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, InputSnapshot input,
         CancellationToken token)
     {
@@ -72,6 +73,11 @@ internal sealed partial class VolumeExploration
             return true;
         }
         var take = Keys.Held(input, GameKey.Second);
+        if (device.Kind == PowerDeviceKind.Workbench && !take)
+        {
+            OpenWorkbench(device.Id);
+            return true;
+        }
         var (change, message) = UsePowerDevice(current, device, take);
         if (change is { } applied && !await CommitPowerAsync(terrain, current,
             current with { Power = applied.Power, Items = applied.Inventory, OreApproval = null }, token).ConfigureAwait(false))
@@ -83,6 +89,9 @@ internal sealed partial class VolumeExploration
     /// <summary>Moves as much as fits. Without a change the message names the reason.</summary>
     internal static (PowerChange? Change, string Message) UsePowerDevice(CaveInventory current, PowerDevice device, bool take)
     {
+        if (device.Kind == PowerDeviceKind.Workbench)
+            return device.Output == 0 ? (null, "Nothing is finished yet.") :
+                TakeFrom(current, device, PowerOperations.OutputOf(device)!.Value, device.Output);
         if (device.Kind is not (PowerDeviceKind.FuelGenerator or PowerDeviceKind.Smelter))
             return (null, $"The {DeviceName(device.Kind)} holds no items.");
         var input = device.Kind == PowerDeviceKind.Smelter ? InventoryItem.Ore : InventoryItem.Coal;
@@ -100,6 +109,12 @@ internal sealed partial class VolumeExploration
         var available = item == InventoryItem.Metal ? device.Output : device.Input;
         if (available == 0)
             return (null, $"The {DeviceName(device.Kind)} is empty.");
+        return TakeFrom(current, device, item, available);
+    }
+
+    private static (PowerChange? Change, string Message) TakeFrom(CaveInventory current, PowerDevice device, InventoryItem item, int available)
+    {
+        var name = LowerName(item);
         // Take what fits without an overload.
         for (int quantity = available; quantity > 0; quantity--)
         {
@@ -155,6 +170,9 @@ internal sealed partial class VolumeExploration
                 text.Append(FormattableString.Invariant(
                     $"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.SmelterWatts)} kW\nOre {device.Input}/{PowerRules.OreCapacity} · metal {device.Output}/{PowerRules.MetalCapacity} · next {100L * device.Energy / PowerRules.MetalEnergy} %\n"));
                 break;
+            case PowerDeviceKind.Workbench:
+                text.Append(FormattableString.Invariant($"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.WorkbenchWatts)} kW\n{DescribeOrder(device)}\n"));
+                break;
         }
         if (!power.Cables.Any(cable => cable.First == device.Id || cable.Second == device.Id))
             text.Append(FormattableString.Invariant($"Not connected. Press {keys.Name(GameKey.Build)}, then {keys.Name(GameKey.Cable)} to lay a cable."));
@@ -171,6 +189,8 @@ internal sealed partial class VolumeExploration
             text.Append(FormattableString.Invariant($"\n\n{use} add coal · {keys.Name(GameKey.Second)}+{use} take coal"));
         else if (device.Kind is PowerDeviceKind.Smelter)
             text.Append(FormattableString.Invariant($"\n\n{use} add ore · {keys.Name(GameKey.Second)}+{use} take metal or ore"));
+        else if (device.Kind is PowerDeviceKind.Workbench)
+            text.Append(FormattableString.Invariant($"\n\n{use} recipes · {keys.Name(GameKey.Second)}+{use} take finished"));
         return text.ToString();
 
         static string Kilowatts(int watts) => (watts / 1000d).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
@@ -183,7 +203,7 @@ internal sealed partial class VolumeExploration
         if (!current.Power.TryGetDevice(_cableFrom, out _))
             _cableFrom = 0;
         if (hit is not { BlockId: > 0 } aimed || !current.Power.TryGetDevice(aimed.BlockId, out _))
-            Notice(hold ?? "Aim at a generator, battery, smelter or junction within 4 m.");
+            Notice(hold ?? "Aim at a generator, battery, smelter, workbench or junction within 4 m.");
         else if (_cableFrom == aimed.BlockId)
         {
             _cableFrom = 0;
@@ -231,8 +251,13 @@ internal sealed partial class VolumeExploration
         PowerDeviceKind.FuelGenerator => "coal generator",
         PowerDeviceKind.Battery => "battery",
         PowerDeviceKind.Smelter => "smelter",
+        PowerDeviceKind.Workbench => "workbench",
         _ => "junction"
     };
+
+    private static string ItemName(InventoryItem item) => item == InventoryItem.ScannerModule ? "Scanner module" : item.ToString();
+
+    private static string LowerName(InventoryItem item) => ItemName(item).ToLowerInvariant();
 
     private static string BlockName(ConstructionBlockType type) =>
         ConstructionBlocks.TryGet(type, out var block) && block.Device is { } device ? DeviceName(device) :

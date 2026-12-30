@@ -67,7 +67,7 @@ Hitze und Kälte sollen für den Spieler **spürbare, nachvollziehbare körperli
 - **Gesundheit:** Folgen sollen grundsätzlich abgestuft sein und von der tatsächlichen Belastung abhängen; das Ausmaß unmittelbarer Gesundheitsschäden, konkrete Statuswerte und Warnsignale bleiben zur späteren Abstimmung offen.
 - **Technische Umsetzung:** Eine performancebewusste, nachvollziehbare Näherung reicht aus; es ist keine vollständige Simulation menschlicher Thermoregulation erforderlich.
 
-**Noch nicht entschieden:** Verbindliche Schadens-/Expositionskurven, Zeitdauern, UI-Anzeigen und Auswirkungen auf Ausdauer oder Lebenspunkte. Die World Vision enthält erste Temperatur-Richtwerte; konkrete Abnahmegrenzen und Temperatureffekte auf Ressourcen/Maschinen sind offen.
+**Startwerte vom 30. Dezember 2026:** Lufttemperatur, Körperwärme, Schaden und Erholung stehen in der [World Vision](World_Vision_Consolidated.md#survival-and-medical-care). **Noch offen** sind Auswirkungen auf Ausdauer, konkrete Abnahmegrenzen und Temperatureffekte auf Ressourcen/Maschinen.
 
 ## 6. Kleidung und persönliche Schutzausrüstung — qualitative Grundlagen
 

@@ -46,6 +46,8 @@ internal static class NativeOrbitOracleProbe
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain);
         VerifyRestrictedRenderer(NativeOrbitFalseRejectionOracle.ReviewedPropFadeOrdinaryRenderer,
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain);
+        VerifyRestrictedRenderer(NativeOrbitFalseRejectionOracle.ReviewedRainOrdinaryRenderer,
+            NativeOrbitVertexTransformProfile.ReviewedFrameTerrain);
     }
 
     private static void VerifyRestrictedRenderer(string reviewedRenderer, NativeOrbitVertexTransformProfile expectedProfile)

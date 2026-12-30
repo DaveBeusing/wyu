@@ -26,6 +26,8 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     private RuntimeSafetyAuthority? _runtime;
     private D3D12DeviceSession? _device;
     private readonly D3D12PipelineTrace? _pipelineTrace = BiomeMeasurements.Enabled ? new() : null;
+    // Only the teardown times are read here, so one present record is enough.
+    private readonly D3D12NativePresentTrace? _teardownTrace = BiomeMeasurements.Enabled ? new(1) : null;
     private D3D12NativePresentTrace? _nativePresentTrace = SkyHandoffDiagnostics.Enabled &&
         Environment.GetEnvironmentVariable("WYU_NATIVE_PRESENT_TRACE") == "1"
         ? new D3D12NativePresentTrace()
@@ -54,7 +56,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
                 TextureCopyQualification = TexturePressure?.Qualification,
-                NativePresentTrace = _nativePresentTrace,
+                NativePresentTrace = _nativePresentTrace ?? _teardownTrace,
                 PipelineTrace = _pipelineTrace,
                 OrbitalCapture = _orbitalCapture?.Trace,
                 FrameMeasurements = _orbitalCapture?.FullFrameTiming?.Trace,
@@ -74,7 +76,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         if (_device is not null)
             throw new InvalidOperationException("Sky effects must be selected before the graphics device starts.");
         volumeAurora = true;
-        groundFogPreview = options.RequiresForegroundOptics;
+        groundFogPreview = options.UsesForegroundOptics;
     }
     internal Wp11WarpReadback? WarpReadback { get; init; }
     internal R09NativeUploadGate? R09UploadGate { get; private set; }
@@ -336,6 +338,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     {
         EndSession();
         BiomeMeasurements.WritePipelines(_pipelineTrace);
+        BiomeMeasurements.WriteTeardowns(_teardownTrace);
         _orbitalCapture?.Dispose();
         var trace = Interlocked.Exchange(ref _nativePresentTrace, null);
         if (trace is null)
@@ -404,8 +407,10 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         if (_runtime is not { } runtime)
             return;
         SkyHandoffDiagnostics.Mark("previous-stop-begin");
+        var propsStarted = BiomeMeasurements.Start();
         if (Props is { } props)
             await props.StopAsync().ConfigureAwait(false);
+        BiomeMeasurements.Write("stop-props", propsStarted);
         SkyHandoffDiagnostics.Mark("previous-props-stopped");
         var renderer = Current;
         var deadline = runtime.StopControl.RequestStop(HostStopReason.ExternalCancellation);
@@ -413,6 +418,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         if (renderer is not null)
             await renderer.DisposeAsync().ConfigureAwait(false);
         SkyHandoffDiagnostics.Mark("previous-renderer-disposed");
+        var settleStarted = BiomeMeasurements.Start();
         var settlement = runtime.SettleStop();
         while (settlement == ShutdownSettlement.Pending &&
             deadline.GetRemainingForSettlement(TimeProvider.System) > TimeSpan.Zero)
@@ -424,6 +430,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
             renderer is not null && renderer.Read() is not { Lifecycle: RendererLifecycle.Stopped, FirstFault: null,
                 FirstCleanupFault: null, IncompleteCleanup: false })
             throw new InvalidOperationException("The planet renderer did not settle for handoff.");
+        BiomeMeasurements.Write("stop-settle", settleStarted);
         SkyHandoffDiagnostics.Mark("previous-runtime-settled");
         _orbitalCapture?.Drain();
         if (renderer is not null)
@@ -452,7 +459,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     }
 }
 
-internal static class ProceduralGlobe
+internal static partial class ProceduralGlobe
 {
     private const int Level = 2;
     private const int TilesPerAxis = 1 << Level;
@@ -520,8 +527,15 @@ internal static class ProceduralGlobe
         };
 
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline) =>
-        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null)
+    {
+        var globe = Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        // The textured and the grouped globe have their own bounds and keep the plain surface.
+        if (hills is null || textured || mode != MeshMode.Baseline)
+            return globe;
+        var pair = AddHills(globe.Meshes, hills, planet, biomes, token);
+        return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
+    }
 
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
         Func<LatticeCoordinate, ushort> material, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
@@ -653,9 +667,7 @@ internal static class ProceduralGlobe
         }
 
         var material = sampleMaterial(vertex);
-        var color = biomes?.Color(position, material) ??
-            (material == (ushort)ReferenceTerrainMaterial.Basalt ? 0xff6f806au : 0xff76a3c4u);
-        return new(position, material, color);
+        return new(position, material, SurfaceColor(position, material, biomes));
     }
 
     private static RenderMesh BuildHalf(HalfPlan half, GlobeSample[] samples, PlanetVector pad, bool marker,

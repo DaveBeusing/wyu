@@ -28,19 +28,19 @@ internal sealed partial class VolumeExploration
             VolumeQueryStatus.InitialOverlap }.Select(static status => RefusedScanNotice(status, "F")).ToArray();
         Check(refusals.Distinct().Count() == refusals.Length && refusals.All(text => !text.Contains("no rock", StringComparison.Ordinal)),
             "A refused scan hides its reason.");
-        Check(DescribeScan(default, null, foot, Look) == "Scanner: no ore within 5 m", "An empty scan has the wrong text.");
-        Check(DescribeScan(new(1, new(3997, 0, 0)), null, foot, Look) == "Scanner: Ember ore 3.0 m\nDirectly below\n1 ore cell within 5 m",
+        Check(DescribeScan(5, default, null, foot, Look) == "Scanner: no ore within 5 m", "An empty scan has the wrong text.");
+        Check(DescribeScan(5, new(1, new(3997, 0, 0)), null, foot, Look) == "Scanner: Ember ore 3.0 m\nDirectly below\n1 ore cell within 5 m",
             "Ore below the feet has the wrong text.");
-        var side = DescribeScan(new(7, new(3998, 0, -3)), null, foot, Look);
+        var side = DescribeScan(5, new(7, new(3998, 0, -3)), null, foot, Look);
         Check(side == "Scanner: Ember ore 3.6 m\nBearing -90° left · 2.0 m below\n7 ore cells within 5 m" ||
             side == "Scanner: Ember ore 3.6 m\nBearing +90° right · 2.0 m below\n7 ore cells within 5 m", $"Ore at the side has the wrong text: {side}");
-        Check(DescribeScan(new(2, new(4000, 4, 0)), null, foot, Look) == "Scanner: Ember ore 4.0 m\nBearing 0° ahead · level with you\n2 ore cells within 5 m",
+        Check(DescribeScan(5, new(2, new(4000, 4, 0)), null, foot, Look) == "Scanner: Ember ore 4.0 m\nBearing 0° ahead · level with you\n2 ore cells within 5 m",
             "Ore ahead has the wrong text.");
         const string coalBelow = "Coal 3.0 m\nDirectly below\n1 coal cell within 5 m";
         var below = new OreScan(1, new(3997, 0, 0));
-        Check(DescribeScan(default, default(OreScan), foot, Look) == "Scanner: no ore or coal within 5 m" &&
-            DescribeScan(default, below, foot, Look) == $"Scanner: {coalBelow}" &&
-            DescribeScan(below, below, foot, Look) == $"Scanner: Ember ore 3.0 m\nDirectly below\n1 ore cell within 5 m\n{coalBelow}",
+        Check(DescribeScan(10, default, default(OreScan), foot, Look) == "Scanner: no ore or coal within 10 m" &&
+            DescribeScan(5, default, below, foot, Look) == $"Scanner: {coalBelow}" &&
+            DescribeScan(5, below, below, foot, Look) == $"Scanner: Ember ore 3.0 m\nDirectly below\n1 ore cell within 5 m\n{coalBelow}",
             "A scan of a world with coal has the wrong text.");
     }
 
@@ -91,10 +91,14 @@ internal sealed partial class VolumeExploration
         var root = _ports.Committed.Read().Root;
         var before = Scan(state.Position);
         Check(before == Expected(state.Position) && before is { Cells: > 0, Nearest: not null }, $"The scan differs from the natural cave: {before}.");
+        var wide = Scan(state.Position, OreScanner.ModuleReachMeters);
+        Check(wide == Expected(state.Position, OreScanner.ModuleReachMeters) && wide.Cells > before.Cells && wide.Nearest == before.Nearest,
+            $"The scanner module differs from the natural cave: {wide}.");
+        var times = $"{Measure(OreScanner.ReachMeters)} ms, with the module {Measure(OreScanner.ModuleReachMeters)} ms";
         Check(ScanTerrain(terrain, state).Contains(cave.HasCoal ? "Coal " : "Scanner: Ember ore ", StringComparison.Ordinal) &&
             ReferenceEquals(root, _ports.Committed.Read().Root), "A scan failed or changed the world.");
         using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Scan fixture read refused."))
-            Check(!InventoryOrePreview.TryScan(lease, cave!.Field, state.Position with { Y = state.Position.Y + 400 }, deposit, out _),
+            Check(!InventoryOrePreview.TryScan(lease, cave!.Field, state.Position with { Y = state.Position.Y + 400 }, OreScanner.ReachMeters, out _, out _),
                 "Terrain that is not loaded was scanned.");
 
         var ore = before.Nearest!.Value;
@@ -113,24 +117,42 @@ internal sealed partial class VolumeExploration
         using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Scan fixture read refused."))
             Check(InventoryOrePreview.TryCount(lease, cave!.Field, center, out var deposits) && deposits.IsEmpty, "Filled terrain can be mined for ore.");
         Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-        return $"{PlanetName} scan finds {before.Cells} {name} cells, {mined.Cells} after mining the nearest and {filled.Cells} after filling the hole.";
+        return $"{PlanetName} scan finds {before.Cells} {name} cells, {mined.Cells} after mining the nearest and {filled.Cells} after filling the hole. Median/max time: {times}.";
 
         bool Touched(PlanetVector middle) => Math.Abs(middle.X - center.X) < 2 && Math.Abs(middle.Y - center.Y) < 2 && Math.Abs(middle.Z - center.Z) < 2;
 
-        OreScan Scan(PlanetVector foot)
+        string Measure(double reach)
         {
-            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Scan read refused.");
-            Check(InventoryOrePreview.TryScan(lease, cave!.Field, foot, deposit, out var scan), "A loaded place was not scanned.");
-            return scan;
+            var samples = new double[21];
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var started = System.Diagnostics.Stopwatch.GetTimestamp();
+                Scan(state.Position, reach);
+                samples[i] = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            }
+            Array.Sort(samples);
+            return FormattableString.Invariant($"{samples[10]:0.0}/{samples[^1]:0.0}");
         }
 
-        OreScan Expected(PlanetVector foot) => OreScanner.Scan(Descriptor, foot, cell =>
+        OreScan Scan(PlanetVector foot, double reach = OreScanner.ReachMeters)
         {
-            var rock = false;
-            for (var corner = 0; corner < 8; corner++)
-                rock |= Field.SampleDensity(new(cell.X + (corner & 1), cell.Y + (corner >> 1 & 1), cell.Z + (corner >> 2))) < 0;
-            return rock && Field.SampleMaterial(cell) == deposit;
-        });
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Scan read refused.");
+            Check(InventoryOrePreview.TryScan(lease, cave!.Field, foot, reach, out var ore, out var coal), "A loaded place was not scanned.");
+            return deposit == CavePlanet.Coal ? coal : ore;
+        }
+
+        OreScan Expected(PlanetVector foot, double reach = OreScanner.ReachMeters)
+        {
+            var found = new OreScan[1];
+            OreScanner.Scan(Descriptor, foot, reach, cell =>
+            {
+                var rock = false;
+                for (var corner = 0; corner < 8; corner++)
+                    rock |= Field.SampleDensity(new(cell.X + (corner & 1), cell.Y + (corner >> 1 & 1), cell.Z + (corner >> 2))) < 0;
+                return rock && Field.SampleMaterial(cell) == deposit ? 0 : -1;
+            }, found);
+            return found[0];
+        }
     }
 
     private async Task<BarrierStamp> PublishScanTerrainAsync(VolumeStreamingCoordinator terrain, PlanetVector position, CancellationToken token)

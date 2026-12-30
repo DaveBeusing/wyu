@@ -13,7 +13,8 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     bool PreviewCertifiedWalking = false, bool PreviewClouds = false, bool PreviewCloudShapeOnly = false, bool PreviewTreeCutouts = false,
     bool PreviewPropMips = false, bool PreviewBarkBrown = false, bool PreviewLocalEditReuse = false, bool PreviewGroundFog = false,
     bool PreviewExactWalking = false, bool PreviewCloudInterior = false,
-    bool PreviewCloudLayers = false, bool PreviewDistantTerrain = false, bool PreviewRain = false)
+    bool PreviewCloudLayers = false, bool PreviewDistantTerrain = false, bool PreviewRain = false,
+    bool GlobeSky = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
@@ -70,6 +71,10 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     }
 
     internal bool RequiresForegroundOptics => PreviewGroundFog || PreviewCloudInterior || PreviewCloudLayers;
+
+    /// <summary>Whether the renderer must offer the pass that reads the depth of each pixel. With <see cref="GlobeSky"/>, clouds
+    /// and aurora need it over the globe in flight. The ground keeps the cheaper pass for sky pixels.</summary>
+    internal bool UsesForegroundOptics => RequiresForegroundOptics || GlobeSky && (PreviewClouds || PreviewActivity != 0);
 
     // Each walking policy is an explicit, unqualified opt-in; the ordinary default stays None.
     internal VolumeWalkingPolicy WalkingPolicy => PreviewCertifiedWalking && PreviewExactWalking
@@ -160,6 +165,19 @@ internal static partial class VolumeAuroraProfile
         ? RenderOpticalQuality.FullResolution128
         : options.PreviewCloudLayers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.ReducedClouds;
 
+    /// <summary>Selects the only pass that draws clouds and aurora over the globe. It costs more than the one for sky pixels, so
+    /// a sky without clouds and without active aurora keeps that one. Reduced clouds change to full resolution there: they
+    /// miss the image limit at the edge of the globe, and the engine prepares only this pipeline before the flight.</summary>
+    internal static RenderSky OverGlobe(RenderSky sky, VolumeAuroraOptions options)
+    {
+        if (sky.Optical is not { } optical) return sky;
+        if (optical.Quality == RenderOpticalQuality.ReducedClouds)
+            optical = optical with { Quality = RenderOpticalQuality.FullResolution128 };
+        if (options.GlobeSky && (sky.Clouds.HasValue || sky.CloudLayers.HasValue || sky.Aurora is { Activity: > 0 }))
+            optical = optical with { VolumeForeground = true, ClearDepthIsSky = true };
+        return sky with { Optical = optical };
+    }
+
     internal static string ReadStatus(D3D12Renderer renderer, VolumeAuroraOptions options) =>
         ReadStatus(renderer, options, out _);
 
@@ -214,6 +232,7 @@ internal static partial class VolumeAuroraProfile
             null => "waiting for renderer status",
             D3D12OpticalStatus.Disabled => "inactive / no optical emission",
             D3D12OpticalStatus.ReadyRasterForeground when submitted && (options.PreviewCloudInterior || options.PreviewCloudLayers) && !options.PreviewGroundFog => "foreground optics admitted (cloud prefix coverage may be partial)",
+            D3D12OpticalStatus.ReadyRasterForeground when submitted && !options.RequiresForegroundOptics => "drawn over the globe",
             D3D12OpticalStatus.ReadyRasterForeground when submitted => "foreground optics admitted (terrain fog coverage may be partial)",
             D3D12OpticalStatus.ReadyRasterForeground => "waiting for foreground submission",
             D3D12OpticalStatus.ReadyRasterSky when submitted => "certified sky tiles",

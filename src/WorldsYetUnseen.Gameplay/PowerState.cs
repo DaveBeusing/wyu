@@ -7,7 +7,8 @@ public enum PowerDeviceKind : byte
     FuelGenerator = 1,
     Battery = 2,
     Smelter = 3,
-    Junction = 4
+    Junction = 4,
+    Workbench = 5
 }
 
 /// <summary>
@@ -31,21 +32,31 @@ public static class PowerRules
     public const int OrePerMetal = 2;
     public const int OreCapacity = 40;
     public const int MetalCapacity = 40;
+
+    public const int WorkbenchWatts = 1_000;
+    /// <summary>Pieces that one workbench holds, unfinished and finished together.</summary>
+    public const int WorkbenchPieces = 8;
 }
 
 /// <param name="Id">Construction block that this device belongs to.</param>
-/// <param name="Energy">Rest of the burning coal, battery charge or progress of the current metal.</param>
-/// <param name="Input">Coal of a generator or ore of a smelter.</param>
-/// <param name="Output">Finished metal of a smelter.</param>
-public readonly record struct PowerDevice(uint Id, PowerDeviceKind Kind, int Energy = 0, byte Input = 0, byte Output = 0)
+/// <param name="Energy">Rest of the burning coal, battery charge or progress of the current metal or piece.</param>
+/// <param name="Input">Coal of a generator or ore of a smelter, or unfinished pieces of a workbench.</param>
+/// <param name="Output">Finished metal of a smelter or finished pieces of a workbench.</param>
+/// <param name="Recipe">What a workbench makes, as long as it holds a piece.</param>
+public readonly record struct PowerDevice(uint Id, PowerDeviceKind Kind, int Energy = 0, byte Input = 0, byte Output = 0,
+    WorkbenchRecipe Recipe = WorkbenchRecipe.None)
 {
-    public bool IsValid() => Id != 0 && Energy >= 0 && Kind switch
+    public bool IsValid() => Id != 0 && Energy >= 0 &&
+        (Kind == PowerDeviceKind.Workbench || Recipe == WorkbenchRecipe.None) && Kind switch
     {
         PowerDeviceKind.FuelGenerator => Energy < PowerRules.CoalEnergy && Input <= PowerRules.CoalCapacity && Output == 0,
         PowerDeviceKind.Battery => Energy <= PowerRules.BatteryCapacity && Input == 0 && Output == 0,
         PowerDeviceKind.Smelter => Energy < PowerRules.MetalEnergy && Input <= PowerRules.OreCapacity &&
             Output <= PowerRules.MetalCapacity,
         PowerDeviceKind.Junction => Energy == 0 && Input == 0 && Output == 0,
+        PowerDeviceKind.Workbench when Input == 0 && Output == 0 => Energy == 0 && Recipe == WorkbenchRecipe.None,
+        PowerDeviceKind.Workbench => Input + Output <= PowerRules.WorkbenchPieces &&
+            (Input == 0 ? Energy == 0 && WorkbenchRecipes.EnergyOf(Recipe) != 0 : Energy < WorkbenchRecipes.EnergyOf(Recipe)),
         _ => false
     };
 }

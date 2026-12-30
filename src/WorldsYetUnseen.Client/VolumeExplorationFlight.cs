@@ -15,6 +15,7 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     private ProceduralRenderHost? _flightRenderHost;
+    private PlanetVector? _flightPad;
 
     private VolumePublicationInfo? ReadCurrentOrbitalSource() =>
         _ports.Committed.Read().Root is VolumeWorldRoot root ? root.Terrain : null;
@@ -108,13 +109,15 @@ internal sealed partial class VolumeExploration
         var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading);
         if (scripted)
             FlightTrace("launch", flight, revision, digest);
+        // The globe shows the same hills as the ground, so the horizon stays in place when the view changes.
+        var hills = DrawsDistantTerrain ? _distantTerrain : null;
         var globeTask = Task.Run(() =>
         {
             var buildSample = BiomeMeasurements.StartBuild();
             var globe = cave is { } geology
                 ? ProceduralGlobe.Build(Descriptor, geology.Field.SampleLandform, geology.Field.SampleMaterial, pad, null, token,
                     mode: globeMode)
-                : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials, globeMode);
+                : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials, globeMode, hills);
             BiomeMeasurements.WriteBuild("globe-build", buildSample);
             return globe;
         }, token);
@@ -134,6 +137,7 @@ internal sealed partial class VolumeExploration
         using var returnCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         FlightReturnTerrain? returnTerrain = null;
         _flightRenderHost = renderHost;
+        _flightPad = pad;
         try
         {
             while (flight.Phase != ProceduralFlightPhase.Landed)
@@ -181,13 +185,13 @@ internal sealed partial class VolumeExploration
                             await CaptureHandoffAsync(warpReadback, "far-before-return", renderHost.Active, terrain, player,
                                 flight, digest, pad, (await globeTask.ConfigureAwait(false)).Meshes, token).ConfigureAwait(false);
                         var recoveryTiming = returnTerrain?.Timing;
-                        var stopStarted = BiomeMeasurements.Start();
+                        var stopStarted = BiomeMeasurements.StartStop();
                         if (recoveryTiming is not null)
                             recoveryTiming.FarRendererStopStarted = Stopwatch.GetTimestamp();
                         await renderHost.StopAsync(qualifyHandoff: scripted).ConfigureAwait(false);
                         if (recoveryTiming is not null)
                             recoveryTiming.FarRendererStopped = Stopwatch.GetTimestamp();
-                        BiomeMeasurements.Write("far-stop", stopStarted);
+                        BiomeMeasurements.WriteStop("far-stop", stopStarted);
                         var prepared = returnTerrain ?? throw new InvalidOperationException("Return terrain was not staged.");
                         if (recoveryTiming is not null)
                             recoveryTiming.GroundRendererStartupStarted = Stopwatch.GetTimestamp();
@@ -267,7 +271,9 @@ internal sealed partial class VolumeExploration
                                 admission = OrbitalOccluderAdmission.FromCommitted(source, Descriptor, farPredecessor,
                                     checked(farPredecessor.View.RendererEpoch + 1), renderHost.OrbitalProfile(globe));
                         }
+                        var stopStarted = BiomeMeasurements.StartStop();
                         await renderHost.StopAsync(qualifyHandoff: scripted).ConfigureAwait(false);
+                        BiomeMeasurements.WriteStop("near-stop", stopStarted);
                         if (terrain.Statistics is not { MovementHeld: true, Readers: 0 })
                             throw new InvalidOperationException("The near renderer retained collision readers during the far handoff.");
                         await renderHost.FarAsync(globe, Descriptor, farPredecessor, admission, ReadCurrentOrbitalSource, token).ConfigureAwait(false);
@@ -514,6 +520,7 @@ internal sealed partial class VolumeExploration
         finally
         {
             _flightRenderHost = null;
+            _flightPad = null;
             renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {
@@ -698,7 +705,8 @@ internal sealed partial class VolumeExploration
 
     private RenderFrame GlobeFrame(ulong sequence, VolumeCamera camera, PlanetVector craft, PlanetVector heading,
         ulong tick, double fraction) => camera.Sky is not null || orbitDemo || (reference is not null && ReferenceSky.Enabled)
-        ? ProceduralGlobe.Frame(sequence, camera)
+        ? ProceduralGlobe.Frame(sequence, camera.Sky is { } sky && volumeAurora is not null
+            ? camera with { Sky = VolumeAuroraProfile.OverGlobe(sky, volumeAurora) } : camera)
         : LegacyGlobeFrame(sequence, craft, heading, FlightPresentationClock((tick, fraction), _previewTime));
 
     private RenderFrame LegacyGlobeFrame(ulong sequence, PlanetVector craft, PlanetVector heading,

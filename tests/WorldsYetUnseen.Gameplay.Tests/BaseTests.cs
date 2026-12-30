@@ -18,7 +18,8 @@ internal static class BaseTests
             (ConstructionBlockType.Smelter, new(0.375, 0.5, 0.375), 16, 0, 0),
             (ConstructionBlockType.Junction, new(0.125, 0.125, 0.125), 1, 0, 0),
             (ConstructionBlockType.StoneCube, new(0.125, 0.125, 0.125), 0, 0, 1),
-            (ConstructionBlockType.StoneLong, new(0.25, 0.125, 0.125), 0, 0, 2)
+            (ConstructionBlockType.StoneLong, new(0.25, 0.125, 0.125), 0, 0, 2),
+            (ConstructionBlockType.Workbench, new(0.5, 0.5, 0.375), 8, 0, 20)
         ];
         Require(expected.Select(static row => row.Type).SequenceEqual(Enum.GetValues<ConstructionBlockType>()), "Every type is covered.");
         foreach (var (type, half, ore, metal, stone) in expected)

@@ -233,7 +233,7 @@ internal sealed partial class VolumeExploration
 
         _buildPanel = $"Build · {BlockName(_buildType)} · {BlockCost(_buildType)} · Snap {(_constructionSnap ? "on" : "off")}\n" +
             $"{_buildPreview?.Reason}{(_cableFrom == 0 ? "" : $"\nCable from the {DeviceName(current, _cableFrom)}. Aim at the other device and press {Keys.Name(GameKey.Cable)}.")}\n\n" +
-            $"{Keys.Name(GameKey.Block1)} cube · {Keys.Name(GameKey.Block2)} long · {Keys.Name(GameKey.Block3)} generator\n{Keys.Name(GameKey.Block4)} battery · {Keys.Name(GameKey.Block5)} smelter · {Keys.Name(GameKey.Block6)} junction\n" +
+            $"{Keys.Name(GameKey.Block1)} cube · {Keys.Name(GameKey.Block2)} long · {Keys.Name(GameKey.Block3)} generator\n{Keys.Name(GameKey.Block4)} battery · {Keys.Name(GameKey.Block5)} smelter · {Keys.Name(GameKey.Block6)} junction · {Keys.Name(GameKey.Block7)} workbench\n" +
             $"{Keys.Name(GameKey.Cable)} cable · {Keys.Name(GameKey.Turn)}/{Keys.Name(GameKey.Second)}+{Keys.Name(GameKey.Turn)} turn · {Keys.Name(GameKey.Snap)} snap · {Keys.Name(GameKey.NewGrid)} new grid\n" +
             $"{Keys.Name(GameKey.Place)} place · {Keys.Name(GameKey.Dismantle)} dismantle · {Keys.Name(GameKey.Build)}/Esc close" +
             (CurrentNotice is { } feedback ? $"\n\n{feedback}" : "");

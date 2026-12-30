@@ -24,6 +24,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     internal bool OrbitDemo { get; } = orbitDemo;
     internal bool ReadOnly { get; private set; }
     internal bool HasPendingWrite => _retry;
+    internal Guid Id => id;
     private ulong Seed => (Cave?.Descriptor ?? Planet!.Descriptor).Seed;
     private WorldProfile Profile => OrbitDemo ? WorldProfile.OrbitDemo : Cave is null ? WorldProfile.Reference :
         Cave.HasCoal ? WorldProfile.Seamed : Cave.Connected ? WorldProfile.Connected : WorldProfile.Cave;

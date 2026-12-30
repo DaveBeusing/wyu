@@ -1,7 +1,11 @@
 using System.Collections.Immutable;
+using System.Numerics;
 using Groundwork.Core;
 using Groundwork.Persistence;
+using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
+using Groundwork.Rendering.Optics;
+using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
@@ -20,6 +24,7 @@ internal static class SessionMenuSmoke
         VerifyKeys();
         VerifySkyEffects();
         VerifySkyEffectsMode();
+        VerifyGlobeSky();
         VerifyAutosavePrompt();
     }
 
@@ -196,7 +201,7 @@ internal static class SessionMenuSmoke
         Select(menu, InputControl.Down, 10);
         RequireCaption(menu, "> Keys Standard");
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-        RequireCaption(menu, "> Page 1/7: Movement", "Forward: W", "Second function (hold): Shift");
+        RequireCaption(menu, "> Page 1/8: Movement", "Forward: W", "Second function (hold): Shift");
         // The step to the page consumes its frame. A reserved key keeps waiting and Escape keeps the old key.
         Select(menu, InputControl.Down, 1);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
@@ -399,6 +404,62 @@ internal static class SessionMenuSmoke
         static string Status(VolumeAuroraOptions? options, D3D12OpticalStatus? status, string? reason = null,
             bool skyEnabled = true, bool sceneColor = true) =>
             SkyEffectsMode.Describe(options, reason, skyEnabled, sceneColor, status, "Budget");
+    }
+
+    private static void VerifyGlobeSky()
+    {
+        foreach (var night in Enum.GetValues<NightSkyEffect>())
+        foreach (var clouds in Enum.GetValues<CloudEffect>())
+        foreach (var fog in new[] { false, true })
+        {
+            var effects = new SkyEffects(night, clouds, fog);
+            if (!effects.Any) continue;
+            var options = SkyEffectsMode.ToOptions(effects, false);
+            var draws = night == NightSkyEffect.Aurora || clouds != CloudEffect.Off || fog;
+            Require(options.UsesForegroundOptics == options.RequiresForegroundOptics &&
+                (options with { GlobeSky = true }).UsesForegroundOptics == draws,
+                $"{effects} must be drawn over the globe in flight exactly when it has clouds, aurora or fog.");
+        }
+
+        // The ground keeps the pass for sky pixels. Over the globe aurora alone changes the pass only while it emits.
+        var aurora = SkyEffectsMode.ToOptions(new(NightSkyEffect.Aurora), false) with { GlobeSky = true };
+        var layer = new CloudProfile(CloudShape.Stratus, 42, 0, 82, 40, 74, Vector3.Zero, 1, new(.2f), Vector3.Zero);
+        var (day, dark) = (0, 0);
+        foreach (var hour in new ulong[] { 0, 9_000, 18_000, 27_000 })
+        {
+            var sky = VolumeAuroraProfile.Apply(ReferenceSky.Create(new PlanetVector(16, 4137, 16), Vector3.UnitZ,
+                Vector3.UnitY, 1, 42, hour, 0, 0), 42, hour, 0, aurora);
+            var active = sky.Aurora!.Value.Activity > 0;
+            if (active) dark++; else day++;
+            Require(sky.Optical is { VolumeForeground: false, ClearDepthIsSky: false } && Foreground(sky) == active &&
+                Foreground(sky with { Clouds = layer }) &&
+                VolumeAuroraProfile.OverGlobe(sky, aurora with { GlobeSky = false }) == sky,
+                $"Clouds and active aurora must change the pass over the globe only, tick {hour}.");
+        }
+        Require(day > 0 && dark > 0, "The hours must cover day and night.");
+
+        // The single layer is reduced on the ground only. Cloud layers keep their level, also with ground fog.
+        foreach (var clouds in new[] { CloudEffect.Low, CloudEffect.High, CloudEffect.Layers })
+        foreach (var fog in new[] { false, true })
+        foreach (var globe in new[] { false, true })
+        {
+            var options = SkyEffectsMode.ToOptions(new(Clouds: clouds, GroundFog: fog), false) with { GlobeSky = globe };
+            var sky = VolumeAuroraProfile.Apply(ReferenceSky.Create(new PlanetVector(16, 4137, 16), Vector3.UnitZ,
+                Vector3.UnitY, 1, 42, 9_000, 0, 0), 42, 9_000, 0, options);
+            var layers = clouds == CloudEffect.Layers;
+            Require(sky.Optical!.Value.Quality ==
+                    (layers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.ReducedClouds) &&
+                VolumeAuroraProfile.OverGlobe(sky, options).Optical!.Value.Quality ==
+                    (layers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.FullResolution128),
+                $"{clouds} must be reduced on the ground and at full resolution over the globe.");
+        }
+
+        bool Foreground(RenderSky sky)
+        {
+            var optical = VolumeAuroraProfile.OverGlobe(sky, aurora).Optical!.Value;
+            Require(optical.VolumeForeground == optical.ClearDepthIsSky, "Over the globe clear depth is sky.");
+            return optical.VolumeForeground;
+        }
     }
 
     private static void Require(bool condition, string message)
