@@ -51,6 +51,7 @@ internal static partial class GameHost
         }
 
         VerifyKeptAutosaves(root, id);
+        VerifyCopiedWorld(root, id);
 
         // A damaged manual save opens read-only and never writes an autosave.
         var member = Path.Combine(root, id.ToString("N"), "volume.b");
@@ -97,6 +98,33 @@ internal static partial class GameHost
                 { await exploration.ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false); });
             Check(VolumeWorldSlot.List(autosaves).Contains(newest.SlotId), "An autosave that changed after it was read was deleted.");
         }
+    }
+
+    // The copy runs, saves and autosaves as its own world.
+    private static void VerifyCopiedWorld(string root, Guid id)
+    {
+        var copy = VolumeWorldSlot.CopyWorld(root, id).World ?? throw new InvalidOperationException("A world could not be copied.");
+        var original = Files(id);
+        using (var slot = VolumeWorldSlot.OpenForCatalogue(root, copy, out _))
+        {
+            var offer = VolumeWorldSlot.ReadAutosave(root, copy, slot!.Checkpoint, settle: true);
+            Check(offer.Checkpoint is not null && slot.TryResume(offer.Checkpoint), "A copied world lost its newer autosave.");
+            slot.EnableAutosave();
+            slot.ReplaceAutosaves(offer.Replaceable);
+            RunAutosaveSession(slot, async (exploration, terrain, token) =>
+            {
+                await exploration.ProveManualSaveAsync(terrain, 2, token).ConfigureAwait(false);
+                await exploration.ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false);
+            });
+        }
+        Check(original.SequenceEqual(Files(id)), "Playing a copied world changed the original.");
+        Directory.Delete(Path.Combine(root, copy.ToString("N")), recursive: true);
+        File.Delete(Path.Combine(root, $"{copy:N}.wyu"));
+        Console.WriteLine("PASS: a copied world continues, saves and autosaves beside its original.");
+
+        string[] Files(Guid world) => [.. new[] { Path.Combine(root, world.ToString("N")), VolumeWorldSlot.AutosaveRoot(root, world) }
+            .SelectMany(static folder => Directory.EnumerateFiles(folder, "volume.?", SearchOption.AllDirectories)).Order(StringComparer.Ordinal)
+            .Select(static file => file + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(file))))];
     }
 
     // Fails after the reservation and before the first commit, then recovers in a new slot.

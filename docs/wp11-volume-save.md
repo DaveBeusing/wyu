@@ -17,8 +17,8 @@ currently available.
 
 Use **Up/Down** to select, **Enter** to open and **Esc** to leave the selector.
 **F2** names the selected world. A name has up to 24 letters, digits, spaces and
-`.` `,` `-`; an empty name removes it. **F5** refreshes while retaining the
-selected world identity when it still exists. **More worlds** continues the
+`.` `,` `-`; an empty name removes it. **F3** copies the selected world. **F5** refreshes
+while retaining the selected world identity when it still exists. **More worlds** continues the
 bounded scan. Each page contains at most 32 worlds and examines at most 256
 filesystem entries. A sparse segment may therefore be empty while more entries
 remain. Missing-manifest directories and
@@ -26,7 +26,7 @@ orphaned manifests stay visible so an unavailable world is not silently hidden.
 
 The list also refreshes after a failed open or returning from seed/import
 confirmation. Normal and Free Test World catalogues keep their separate roots;
-this does not add delete or import actions or change session exits.
+this does not add delete actions or change session exits.
 Checkpoint information is inspected only for the selected entry, with at most
 one outstanding read and no queued work for every row. Stale completions never
 replace another world's metadata or notice.
@@ -41,6 +41,20 @@ format does not store it, so existing worlds show it too. Copying a save with a
 tool that resets file times changes the shown time. The alpha menu shows the
 latest mission or flight save next to **Continue**, and the Free Test World menu
 shows it for each rescue mission.
+
+### Copying a world
+
+A copy starts from the last save. It has the same terrain, inventory and
+construction, and its own identity. A newer autosave is copied too, so opening
+the copy offers the same choice as the original. The copy is named after the
+original, for example `Red Moon copy`. No file of the original changes.
+
+The game writes the copy as a new world instead of copying the folder, so an
+incomplete source folder does not lead to a copy that cannot be saved. The copy
+is listed after all of it was committed and read back; a failed copy is removed.
+If the last save is damaged, the copy starts from the surviving older save and
+can be saved again. A busy world and a world without a readable save are not
+copied.
 
 ## Editing and saving
 

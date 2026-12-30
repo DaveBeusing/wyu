@@ -21,6 +21,8 @@ internal static class WorldCatalogueProof
             ("caption rejects unconfirmed identity", VerifyCaptions),
             ("world name input and decoding", VerifyNameInput),
             ("world name storage", () => VerifyNameStorage(root)),
+            ("world copy input and names", VerifyCopyInput),
+            ("world copies", () => VerifyCopies(root)),
             ("existing slots remain discoverable from new-world choice", VerifySlotHint),
             ("verified actual checkpoint projection", () => VerifyHealthy(root)),
             ("biomes after Save and Continue", () => GameHost.VerifyBiomeContinue(root)),
@@ -311,6 +313,125 @@ internal static class WorldCatalogueProof
         Preserved(world, fixture.Root);
 
         string? Name() => VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id).Name;
+    }
+
+    private static void VerifyCopyInput()
+    {
+        var id = Guid.NewGuid();
+        var page = new WorldCataloguePage([id], false, WorldCatalogueScanStatus.Ready, 1);
+        var existing = new WorldCatalogueChoice(WorldCatalogueChoiceKind.Existing, id);
+        var selection = new WorldCatalogueSelection(freeTestWorld: false, restricted: true);
+        selection.ApplyPage(page);
+        Check(selection.Handle(Keys(InputControl.F3)) == WorldCatalogueAction.None, "a new-world row could be copied");
+        selection.ApplyPage(page, existing);
+        Check(selection.Handle(Keys(InputControl.F3, InputControl.Enter)) == WorldCatalogueAction.Copy && selection.Selected == existing,
+            "copy did not target the selected world or allowed a same-frame open");
+        Check(selection.Handle(Keys(InputControl.F3, InputControl.F5)) == WorldCatalogueAction.Refresh &&
+            selection.Handle(Keys(InputControl.F3) with { TransitionLoss = true }) == WorldCatalogueAction.None,
+            "copy bypassed refresh precedence or input rejection");
+
+        foreach (var (name, expected) in new[]
+        {
+            (null, "World copy"), ("Red Moon", "Red Moon copy"), ("Red Moon copy", "Red Moon copy 2"), ("Red Moon copy 9", "Red Moon copy 10"),
+            ("copy", "copy copy"), ("Red copycat", "Red copycat copy"), ("A copy 7b", "A copy 7b copy"), ("A copy 9999", "A copy 9999 copy"),
+            ("Eighteen letters X Y", "Eighteen letters X copy"), (new string('a', WorldName.MaximumLength), new string('a', 19) + " copy"),
+            (new string('a', 17) + " copy 9", new string('a', 16) + " copy 10"),
+        })
+            Check(VolumeWorldSlot.CopyName(name) is var copy && copy == expected && WorldName.IsValid(copy),
+                $"the copy of '{name}' was named '{VolumeWorldSlot.CopyName(name)}'");
+    }
+
+    private static void VerifyCopies(string root)
+    {
+        var fixture = Create(root, "copied");
+        var manual = fixture.Write(2);
+        var newer = Autosave(fixture, fixture.Planet).Write(3);
+        Check(WorldName.TryWrite(fixture.Root, fixture.Id, "Red Moon"), "the copy fixture could not be named");
+        // An incompletely copied source folder still gives a complete copy.
+        Directory.Delete(Path.Combine(fixture.Directory, "staging"));
+        var parent = Path.GetDirectoryName(fixture.Root)!;
+        var before = Snapshot(parent);
+        var id = Copied(fixture);
+        var copy = VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, id);
+        Check(id != fixture.Id && copy.Name == "Red Moon copy" && copy.Generation == 1 && copy.Seed == fixture.Planet.Seed &&
+            copy.Profile == VolumeWorldSlot.WorldProfile.Reference && copy.AutosavedAt is not null,
+            "a copied world lost its name, seed, profile, save or autosave");
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, id, out var status))
+        {
+            Check(status == VolumeSlotStatus.Loaded && Same(opened?.Checkpoint, manual), "a copied world does not hold the last save");
+            var offer = VolumeWorldSlot.ReadAutosave(fixture.Root, id, opened!.Checkpoint, settle: false);
+            Check(Same(offer.Checkpoint, newer) && opened.TryResume(offer.Checkpoint!), "a copied world cannot continue its autosave");
+            Check(opened.OpenWriter() is null, "a copied world cannot be saved");
+        }
+        Check(before.All(Snapshot(parent).Contains), "copying a world changed its original");
+
+        // A copy of the copy is independent of both.
+        before = Snapshot(parent);
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, Copied(fixture with { Id = id })).Name == "Red Moon copy 2" &&
+            before.All(Snapshot(parent).Contains), "a copy could not be copied");
+
+        // The surviving older save of a damaged world becomes a writable copy.
+        var damaged = Create(root, "copied-recovery");
+        damaged.Write(2);
+        var bytes = File.ReadAllBytes(damaged.Member(2));
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(damaged.Member(2), bytes);
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(damaged.Root, Copied(damaged), out var status))
+            Check(status == VolumeSlotStatus.Loaded && opened?.Checkpoint?.Tick == 101, "a recovered save was not copied");
+
+        // Never saved by hand: the copy keeps that state and offers the autosave.
+        var unsaved = Create(root, "copied-unsaved");
+        Refused(unsaved, "has no save");
+        newer = Autosave(unsaved, unsaved.Planet).Write(1);
+        id = Copied(unsaved);
+        Check(VolumeWorldSlot.OpenForCatalogue(unsaved.Root, id, out var empty) is null && empty == VolumeSlotStatus.Empty &&
+            Same(VolumeWorldSlot.ReadAutosave(unsaved.Root, id, null, settle: false).Checkpoint, newer),
+            "the autosave of a world without a manual save was not copied");
+
+        // A copy that fails halfway leaves nothing behind.
+        var mismatched = Create(root, "copied-mismatch");
+        Autosave(mismatched, new ReferencePlanet(Guid.NewGuid(), 7).Descriptor, seed: 7).Write(1);
+        Refused(mismatched, "could not be copied");
+        var corrupt = Create(root, "copied-corrupt");
+        File.WriteAllBytes(corrupt.Member(1), new byte[4096]);
+        Refused(corrupt, "was not copied");
+        Refused(fixture with { Id = Guid.NewGuid() }, "was not copied");
+        before = Snapshot(damaged.Root);
+        using (File.Open(Path.Combine(damaged.Directory, "volume.lock"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Check(VolumeWorldSlot.CopyWorld(damaged.Root, damaged.Id) is { World: null } busy &&
+                busy.Message.Contains("busy", StringComparison.Ordinal), "a busy world was copied");
+        Preserved(before, damaged.Root);
+
+        static Guid Copied(Fixture source)
+        {
+            var result = VolumeWorldSlot.CopyWorld(source.Root, source.Id);
+            return result.World ?? throw new InvalidOperationException("Catalogue proof: " + result.Message);
+        }
+
+        static void Refused(Fixture source, string reason)
+        {
+            var parent = Path.GetDirectoryName(source.Root)!;
+            var before = Snapshot(parent);
+            var result = VolumeWorldSlot.CopyWorld(source.Root, source.Id);
+            Check(result.World is null && result.Message.Contains(reason, StringComparison.Ordinal),
+                $"expected a refused copy ({reason}), got: {result.Message}");
+            Preserved(before, parent);
+        }
+
+        static bool Same(VolumeCheckpoint? actual, VolumeCheckpoint expected) => actual is not null &&
+            actual.Tick == expected.Tick && actual.TerrainRevision == expected.TerrainRevision && actual.Planet == expected.Planet &&
+            actual.Player == expected.Player && actual.Overlay.SequenceEqual(expected.Overlay) && actual.Game.SequenceEqual(expected.Game) &&
+            actual.Operation.SlotId != expected.Operation.SlotId && actual.Lineage != expected.Lineage;
+
+        static Fixture Autosave(Fixture world, PlanetDescriptor planet, ulong seed = 42)
+        {
+            var autosaves = VolumeWorldSlot.AutosaveRoot(world.Root, world.Id);
+            Directory.CreateDirectory(autosaves);
+            Guid slot = Guid.NewGuid(), lineage = Guid.NewGuid();
+            var storage = VolumeCheckpointSlot.Reserve(autosaves, slot, lineage, planet, InventoryCheckpoint.Validate);
+            WriteManifest(autosaves, slot, lineage, planet.WorldId, seed, legacy: false);
+            return new(autosaves, slot, lineage, planet, storage);
+        }
     }
 
     private static void VerifyHealthy(string root)

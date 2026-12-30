@@ -112,12 +112,11 @@ internal sealed partial class VolumeWorldSlot
     {
         try
         {
-            using var target = Reserve(root, Seed, Profile, terrainWorld);
-            var copied = target.Storage.CopyRecoveredCut(new(VolumeSlotStatus.ReadOnlyRecovery, autosave), Guid.NewGuid());
-            if (copied is not { Status: VolumeSlotStatus.Committed, Checkpoint: { } checkpoint })
+            using var target = ReserveCopy();
+            if (!target.TryCommitCopy(autosave))
                 return null;
             target.PublishManifest(Seed, Profile);
-            var copy = checkpoint.Operation.SlotId;
+            var copy = target.Id;
             // The name is presentation only; failing to copy it must not fail the copy.
             if (WorldName.Read(root, id) is { } name)
                 WorldName.TryWrite(root, copy, name);
