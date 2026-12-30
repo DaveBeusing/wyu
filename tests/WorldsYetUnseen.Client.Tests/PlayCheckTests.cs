@@ -79,6 +79,7 @@ internal static class PlayCheckTests
         Require(MenuText.Selected("WYU paused | Resume") is null, "A panel without a mark has no selection.");
         Require(MenuText.Position("Frame 16.6 ms / Clear\nX -12.5 Y 4148.0 Z 3.0 / origin 7") == (-12.5, 4148, 3), "The position must be read.");
         Require(MenuText.Position("Aurora status") is null, "Other diagnostics have no position.");
+        Require(Math.Abs(MenuText.Aside((0, 4148, 0), (6, 4149, 0), (20, 4147, -1.5)) - 1.5) < 1e-9, "Only the way beside the line must count.");
         Require(MenuText.ObservedFps("Profile 5.0 s | Observed FPS: 59.8 | Max poll gap") == 59.8, "The frame rate must be read.");
     }
 

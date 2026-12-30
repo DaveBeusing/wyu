@@ -31,6 +31,23 @@ the tree previews; earlier captures belong to version 1.
 `--cooked-static-asset-proof` checks meshes, shading and alignment. `--world-catalogue-proof` checks that the textured world
 places the same props.
 
+## Solid trees and rocks
+
+Set `WYU_SOLID_PROPS=1` before launch to make tree trunks and rocks stop the player in Far Horizon. Grass, scree and tree crowns stay
+passable. The option is off by default until it is accepted in the running game. `WYU_WP16=off` also removes the collision.
+
+- **Same places:** collision and drawing use the same recipe and the same published ground. Collision does not wait for a prop to appear.
+- **Shape:** an upright box per trunk or rock, in the size and direction of the drawn prop. The rock box follows the textured
+  Boulder 01, so the rim of the plain cone and rounded corners differ by some centimetres. A player can stand on top of a rock.
+- **Walking past:** close to a prop the input turns along its side and the slope of the ground. Head-on the player stops.
+- **Never enclosed:** a player who is inside a prop after loading, landing, teleporting or digging can walk out. Someone who
+  only touches it cannot push in.
+- **Limits:** the player capsule, the query budgets, placement and saves stay the same. Only props within 1.75 m are tested.
+- **Not covered:** the craft, loose rocks, building and digging ignore trees and rocks as before.
+
+`--walking-preview-proof` compares the boxes with the placed props, walks into, along and out of them, and compares random
+walks with and without collision.
+
 ## Checks
 
 Run the guarded NVIDIA route after the verified consumer build with `pwsh -File scripts/Test-ReferenceProps.ps1`. The smoke holds placement while 12 movement ticks commit, rejects reuse under shifted coverage or changed LOD, and checks native draws from mixed LODs, cell staging and retirement, and zero payload uploads during the camera sweep. It also validates the NVIDIA adapter, Debug Layer, DRED and native shutdown.

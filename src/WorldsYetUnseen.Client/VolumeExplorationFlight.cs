@@ -832,10 +832,17 @@ internal sealed partial class VolumeExploration
         double right, out VolumeQueryStatus status)
     {
         var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
-        return cave is not null
-            ? PlanCaveMovement(terrain, state, forward, right, out status, obstacles)
-            : ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out status,
-                volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, obstacles is null ? null : obstacles.Query);
+        if (cave is not null)
+            return PlanCaveMovement(terrain, state, forward, right, out status, obstacles);
+        var query = obstacles?.Query;
+        if (Props?.FindSolid(terrain, _published, state.Position) is { } solid)
+        {
+            if (forward != 0 || right != 0)
+                (forward, right) = solid.Follow(state, ReferenceProps.FindSlope(terrain, state), forward, right);
+            query = solid.With(query);
+        }
+        return ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out status,
+            volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, query);
     }
 
     private async Task<PlanetWalkState> PublishLandingAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player,

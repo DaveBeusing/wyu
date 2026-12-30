@@ -22,6 +22,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         new("fog", 8, static checks => checks.Fog()),
         new("brightness", 22, static checks => checks.Brightness()),
         new("ground", 22, static checks => checks.Ground()),
+        new("solid", 24, static checks => checks.SolidTrees()),
         new("ridge-layers", 13, static checks => checks.Viewpoint("ridge-layers", measure: false)),
     ];
 
@@ -362,6 +363,35 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             Require(change >= MinimumGravelChange, Invariant($"change {change:F1}"));
             return Invariant($"change {change:F1}");
         });
+    }
+
+    // Backwards from this view the way leads into a prop after about 9 m. A solid one pushes the player a metre aside.
+    private void SolidTrees()
+    {
+        const string option = "WYU_SOLID_PROPS";
+        const double free = .4, pushed = .6;
+        Check("Trees and rocks stop the player with the option", 44, Invariant($"at least {pushed} m aside, without the option at most {free} m"), () =>
+        {
+            RequireFeature(contains(option), "This build has no solid trees and rocks.");
+            var (open, solid) = (Aside([]), Aside(new() { [option] = "1" }));
+            var seen = Invariant($"{solid:F1} m aside, without the option {open:F1} m");
+            Require(solid >= pushed && open <= free, seen);
+            return seen;
+        });
+
+        double Aside(Dictionary<string, string> environment)
+        {
+            using var game = start(["--scene-view", "sky-noon"], environment);
+            game.EnterWorld();
+            var from = game.Position();
+            game.Hold(Key.S, 1.5);
+            var towards = game.Position();
+            game.Hold(Key.S, 3.5);
+            var end = game.Position();
+            game.Close();
+            Require(MenuText.Distance(from, end) >= 12, Invariant($"walked only {MenuText.Distance(from, end):F1} m"));
+            return MenuText.Aside(from, towards, end);
+        }
     }
 
     private Picture Show(string view, string name, string shows, Dictionary<string, string> environment)
