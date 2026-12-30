@@ -72,6 +72,18 @@ internal static partial class AlphaWindowSize
             return false;
         }
         var applied = SetWindowPos(window, 0, selected.X, selected.Y, (int)width, (int)height, KeepOrderAndActivation);
+        // On a monitor with another scale the host takes the size that Windows suggests during the move, and the
+        // frame has another width. Set the size once more with the frame that the window has there.
+        if (applied && GetWindowRect(window, out var moved) && GetClientRect(window, out client) &&
+            (client.Width != size.Width || client.Height != size.Height))
+        {
+            var outerWidth = size.Width + moved.Width - client.Width;
+            var outerHeight = size.Height + moved.Height - client.Height;
+            applied = SetWindowPos(window, 0,
+                Math.Max(selected.Area.Left, Math.Min(selected.X, selected.Area.Right - outerWidth)),
+                Math.Max(selected.Area.Top, Math.Min(selected.Y, selected.Area.Bottom - outerHeight)),
+                outerWidth, outerHeight, KeepOrderAndActivation);
+        }
         Rect actualOuter = default;
         var actualInfo = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
         var actualMonitor = MonitorFromWindow(window, NearestMonitor);
@@ -86,7 +98,9 @@ internal static partial class AlphaWindowSize
             WriteReferenceSizing("applied", size, selected, actualOuter, client, null);
             return true;
         }
+        // The second call restores the size after a move back across a scale change.
         var rollback = SetWindowPos(window, 0, original.Left, original.Top, original.Width, original.Height, KeepOrderAndActivation) &&
+            SetWindowPos(window, 0, original.Left, original.Top, original.Width, original.Height, KeepOrderAndActivation) &&
             GetWindowRect(window, out var restored) && restored.Left == original.Left && restored.Top == original.Top &&
             restored.Right == original.Right && restored.Bottom == original.Bottom;
         WriteReferenceSizing("rejected-actual-extent", size, selected, actualOuter, client, rollback);
