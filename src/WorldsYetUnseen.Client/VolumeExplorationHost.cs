@@ -113,6 +113,7 @@ internal static partial class GameHost
                 throw new InvalidOperationException("The renderer probe requires a 1920x1080 client area.");
             watchClose = WatchWindowCloseAsync(window, stage);
             var settings = settingsDirectory is null ? AlphaSettings.Defaults : new AlphaSettingsStore(settingsDirectory).Load().Value;
+            renderHost.SceneColor = ReferenceSceneColor.ForBrightness(settings.Brightness);
             if (!scripted)
             {
                 overlay = new AlphaOverlay(activateOwner: true);
@@ -246,6 +247,7 @@ internal static partial class GameHost
                 ConstructionRenderer = renderHost.ConstructionVisuals,
                 SkyEffectsFromSettings = skyEffectsFromSettings,
                 SkyEffectsReason = skyEffectsReason,
+                SceneColor = renderHost.SceneColor,
                 CurrentRenderer = () => renderHost.Current,
                 VerifyTerrainRetries = retrySmoke == "1",
                 R09RenderHost = measureR09 ? renderHost : null,

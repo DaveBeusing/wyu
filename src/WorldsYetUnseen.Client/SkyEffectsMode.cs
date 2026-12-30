@@ -74,7 +74,7 @@ internal sealed partial class VolumeExploration
             renderer.TryReadResourceDiagnostics(out var snapshot) && snapshot.FrameSequence != 0 && snapshot.DrawFence != 0)
             (status, reason) = (snapshot.OpticalStatus, snapshot.VolumeOpticalReason.ToString());
         var text = SkyEffectsMode.Describe(volumeAurora, SkyEffectsReason, RenderSkyEnabled,
-            ReferenceSceneColor.Requested is not null, status, reason);
+            SceneColor is not null, status, reason);
         return volumeAurora is null || SkyEffectsFromSettings ? text : $"{text}. Chosen by start options";
     }
 }
