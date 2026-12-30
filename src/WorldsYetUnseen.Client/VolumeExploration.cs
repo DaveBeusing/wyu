@@ -451,9 +451,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
                     ? Stopwatch.GetTimestamp() : 0;
                 var holdStarted = BiomeMeasurements.Start();
+                var predicted = TakeWalkSelection(next.Revision, state.Position);
                 using (var prebuilt = await TakeWalkTerrainAsync().ConfigureAwait(false))
                     await LoadAsync(terrain, renderer, state.Position, state.Heading, rebased, token,
-                        reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt).ConfigureAwait(false);
+                        reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt,
+                        predicted: predicted).ConfigureAwait(false);
                 BiomeMeasurements.Write("walk-hold", holdStarted);
                 OrbitPbrMeasurements.WriteCrossing(steps, _published.Generation, crossingStarted);
                 // A new tick must capture focus, surface and keys after the potentially long load.
@@ -686,7 +688,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         bool recovery = false, long? operationStarted = null, long handoffStarted = 0,
         R09EarlyPrebuild? earlyPrebuild = null, FlightReturnReadback? warpReturn = null,
         ConsoleRelocationAttempt? relocation = null, bool reusePublishedRebase = false,
-        PlanetVector? restoredLandingFoot = null, VolumeStreamingWork? prebuilt = null)
+        PlanetVector? restoredLandingFoot = null, VolumeStreamingWork? prebuilt = null,
+        VolumeStreamingSelection? predicted = null)
     {
         if (prebuilt is null)
             await DropWalkTerrainAsync().ConfigureAwait(false);
@@ -746,7 +749,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.Closed;
             RequireFrame(masked);
         }
-        var selection = returnTerrain?.Selection ?? relocation?.Selection ??
+        var selection = returnTerrain?.Selection ?? relocation?.Selection ?? predicted ??
             (restoredLandingFoot is { } restoredFoot && volumeAurora is not null && reference is not null && cave is null
                 ? VolumeAuroraProfile.SelectRestoredLanding(Descriptor, position, restoredFoot)
                 : SelectTerrain(coverageCenter ?? position, heading, edit, supportCells));
