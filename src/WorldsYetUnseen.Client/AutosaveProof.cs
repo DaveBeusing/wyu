@@ -189,9 +189,9 @@ internal static partial class GameHost
         }, slot.Resume?.Tick ?? 0, slot.Resume is { } checkpoint ? id =>
         {
             Check(InventoryCheckpoint.Read(checkpoint, out var items, out var construction, out var landing, out _, out var craft,
-                out _, out var waypoints) ==
+                out _, out var waypoints, out var power) ==
                 SaveGameValidation.Valid && items is not null && construction is not null, "Autosaved inventory decode failed.");
-            return new(id, items!, landing) { Construction = construction!, Craft = craft, Waypoints = waypoints };
+            return new(id, items!, landing) { Construction = construction!, Craft = craft, Waypoints = waypoints, Power = power };
         } : null);
     }
 }
