@@ -62,6 +62,17 @@ writes it through the two-member NTFS protocol. The restore path rebuilds
 terrain from the saved seed and overlay before admitting movement at the
 saved position.
 
+A world stores up to 65,536 changed terrain points, about 2 MiB in a save. Digging
+in fresh ground needs 27 points and filling up to 91. Changing the same place again
+needs no more. At the limit a new place is refused with its own notice, and places
+that were already changed stay editable. Versions before this limit allowed 8,192
+points and cannot open a world that holds more.
+
+`--walking-preview-proof` repeats walking, editing, building, saving from the session
+menu and near flight frames for four simulated hours. It fails when managed memory,
+open handles, terrain readers or reserved terrain memory grow after the warm-up.
+There is no renderer in it, and outside Windows it takes checkpoints without files.
+
 ## Autosave
 
 Worlds opened from the planet or Free Test World selector are saved automatically
