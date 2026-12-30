@@ -13,8 +13,8 @@ WorldsYetUnseen.Client.exe --volume-aurora --preview-clouds --preview-night --pr
 Clouds, night sky, ground fog and distant hills can also be chosen in the game under **Settings**, **Sky and hills**.
 See [the settings](build-bootstrap.md). The start options below stay available and are never saved.
 Clouds and aurora chosen there use the pass that reads the depth of each pixel, on the ground and in flight. Only this
-pass draws them over the globe. The start options keep the pass for sky pixels, unless ground fog, cloud interior or
-cloud layers are chosen.
+pass draws them over the globe. Aurora without clouds uses it only while it emits, so it costs nothing by day. The start
+options keep the pass for sky pixels, unless ground fog, cloud interior or cloud layers are chosen.
 
 Cloud illumination uses four bounded light samples. Full light density is the default; `--preview-cloud-shape-only` selects the measured coarse light-density option and requires `--preview-clouds`. View density retains both noise octaves.
 

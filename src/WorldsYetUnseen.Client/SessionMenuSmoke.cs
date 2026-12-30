@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
+using System.Numerics;
 using Groundwork.Core;
 using Groundwork.Persistence;
 using Groundwork.Rendering.D3D12;
+using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
@@ -311,6 +313,22 @@ internal static class SessionMenuSmoke
                 (options with { ForegroundSky = true }).UsesForegroundOptics == draws,
                 $"{effects} must be drawn over the globe in flight exactly when it has clouds, aurora or fog.");
         }
+
+        var aurora = SkyEffectsMode.ToOptions(new(NightSkyEffect.Aurora), false) with { ForegroundSky = true };
+        var withClouds = SkyEffectsMode.ToOptions(new(NightSkyEffect.Aurora, CloudEffect.High), false) with { ForegroundSky = true };
+        var (day, dark) = (0, 0);
+        foreach (var hour in new ulong[] { 0, 9_000, 18_000, 27_000 })
+        {
+            var sky = ReferenceSky.Create(new PlanetVector(16, 4137, 16), Vector3.UnitZ, Vector3.UnitY, 1, 42, hour, 0, 0);
+            var alone = VolumeAuroraProfile.Apply(sky, 42, hour, 0, aurora);
+            var active = alone.Aurora!.Value.Activity > 0;
+            if (active) dark++; else day++;
+            Require(alone.Optical!.Value.VolumeForeground == active && alone.Optical.Value.ClearDepthIsSky == active,
+                $"Aurora alone must use the foreground pass only while it emits, tick {hour}.");
+            Require(VolumeAuroraProfile.Apply(sky, 42, hour, 0, withClouds).Optical is { VolumeForeground: true, ClearDepthIsSky: true },
+                $"Clouds must use the foreground pass at every hour, tick {hour}.");
+        }
+        Require(day > 0 && dark > 0, "The hours must cover day and night.");
     }
 
     private static void Require(bool condition, string message)

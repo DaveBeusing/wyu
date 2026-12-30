@@ -76,6 +76,9 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     /// Only this pass draws them over the globe in flight. The renderer fixes the pass when it starts.</summary>
     internal bool UsesForegroundOptics => RequiresForegroundOptics || ForegroundSky && (PreviewClouds || PreviewActivity != 0);
 
+    /// <summary>Aurora alone emits nothing by day. The pass for sky pixels then costs nothing, the foreground pass would run in full.</summary>
+    internal bool DrawsForeground(float activity) => RequiresForegroundOptics || ForegroundSky && (PreviewClouds || activity > 0);
+
     // Each walking policy is an explicit, unqualified opt-in; the ordinary default stays None.
     internal VolumeWalkingPolicy WalkingPolicy => PreviewCertifiedWalking && PreviewExactWalking
         ? throw new InvalidOperationException("Only one walking preview policy can be selected.")
@@ -149,14 +152,15 @@ internal static partial class VolumeAuroraProfile
     internal static RenderSky Apply(RenderSky sky, ulong seed, ulong tick, double fraction, VolumeAuroraOptions options)
     {
         var visual = Evaluate(seed, tick, fraction, sky.EyeMeters, options);
+        var foreground = options.DrawsForeground(visual.Activity);
         return sky with
         {
             Aurora = new(MagneticToPlanet, visual.SimulationTimeSeconds, visual.Seed, visual.Activity,
                 BaseAltitudeMeters, ThicknessMeters, 4),
             // Only cloud layers have a level that spreads their march over four frames.
-            Optical = new(1, options.PreviewCloudLayers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.FullResolution128) { VolumeSky = true, VolumeForeground = options.UsesForegroundOptics,
+            Optical = new(1, options.PreviewCloudLayers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.FullResolution128) { VolumeSky = true, VolumeForeground = foreground,
                 // A raised eye sees over the installed terrain. Pixels without terrain show the sky there.
-                ClearDepthIsSky = options.UsesForegroundOptics },
+                ClearDepthIsSky = foreground },
         };
     }
 
