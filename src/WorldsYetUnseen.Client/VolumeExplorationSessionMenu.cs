@@ -9,6 +9,7 @@ internal sealed partial class VolumeExploration
         InputSnapshot input, bool acceptsInput, CancellationToken token)
     {
         var save = session.Save;
+        await ReportAutosaveAsync().ConfigureAwait(false);
         if (acceptsInput)
         {
             var hasUnsavedProgress = save is not null || slot?.HasPendingWrite == true ||
@@ -61,7 +62,7 @@ internal sealed partial class VolumeExploration
                     ? "This recovered world is read-only. You can leave without saving."
                     : slot?.HasPendingWrite == true
                         ? "Previous save is uncertain. Select Save to check the pending write."
-                        : null);
+                        : AudioSettings.Autosave ? _autosaveStatus : null);
             overlay.Menu = session.Menu.Caption(status);
         }
         return false;
@@ -84,7 +85,7 @@ internal sealed partial class VolumeExploration
         var dig = cave is null ? "E remove terrain · Q add terrain | 1/2 fill material" : "E mine · Q fill | Space climb out of the cave";
         var flight = cave is null || Connected ? "F6 flight | " : "";
         var test = freeTestWorld ? "F2 test actions · " : "";
-        return $"WASD move · Mouse look | {dig} | I inventory{(ConstructionRenderer is null ? "" : " · B build")} | {flight}" +
+        return $"WASD move · Mouse look | {dig} | F scan · I inventory{(ConstructionRenderer is null ? "" : " · B build")} | {flight}" +
             $"F5 save · F10 save and leave | {test}F1 diagnostics · F3 console";
     }
 

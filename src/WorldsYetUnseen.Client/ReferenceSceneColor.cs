@@ -3,7 +3,7 @@ using Groundwork.Rendering.D3D12;
 
 namespace WorldsYetUnseen.Client;
 
-// Startup selection of the engine's linear scene color output. On by default and never saved.
+// Startup selection of the engine's linear scene color output. On by default; only the brightness comes from the settings.
 internal static class ReferenceSceneColor
 {
     private const float MaximumExposure = 64;
@@ -15,7 +15,18 @@ internal static class ReferenceSceneColor
 
     internal static D3D12SceneColorOutput? Requested => Selected.Value;
 
-    internal static string Status => Requested is { } output
+    /// <summary>The output for a brightness from the settings, in percent. An exposure from the start options stays in use.</summary>
+    internal static D3D12SceneColorOutput? ForBrightness(int brightness) => ForBrightness(Requested, ExplicitExposure, brightness);
+
+    internal static D3D12SceneColorOutput? ForBrightness(D3D12SceneColorOutput? output, bool explicitExposure, int brightness) =>
+        output is { } selected && !explicitExposure ? selected with { Exposure = brightness / 100f } : output;
+
+    /// <summary>Why the brightness setting has no effect, or null when it works.</summary>
+    internal static string? BrightnessNote => Requested is null ? "needs scene color" : ExplicitExposure ? "set by start option" : null;
+
+    private static bool ExplicitExposure => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WYU_SCENE_EXPOSURE"));
+
+    internal static string Describe(D3D12SceneColorOutput? selected) => selected is { } output
         ? string.Create(CultureInfo.InvariantCulture,
             $"Scene color: on (exposure {output.Exposure:0.###}, edges {(output.SmoothEdges ? "on" : "off")}).")
         : "Scene color: off.";
@@ -64,6 +75,12 @@ internal static class ReferenceSceneColor
             Parse("1", "0.8", "1") == Parse("1", "0.8", "") &&
             Parse("1", "0.8", "1") == Parse("1", "0.8"),
             "Edge filtering must be independently selectable without changing exposure or its default.");
+        var standard = new D3D12SceneColorOutput(1, false);
+        Require(ForBrightness(standard, false, 100) == standard && ForBrightness(standard, false, 50) == new D3D12SceneColorOutput(0.5f, false) &&
+            ForBrightness(standard, false, 200) == new D3D12SceneColorOutput(2, false),
+            "Brightness must scale the exposure only and keep the standard picture at 100 percent.");
+        Require(ForBrightness(new D3D12SceneColorOutput(0.8f), true, 200) == new D3D12SceneColorOutput(0.8f) &&
+            ForBrightness(null, false, 200) is null, "Brightness replaced a start option or enabled scene color.");
         foreach (var request in new[] { "on", "off", "2", "true", " 1", "0 " })
         {
             try { _ = Parse(request, null); }

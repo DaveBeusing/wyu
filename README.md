@@ -123,7 +123,7 @@ For positioned propulsion sound, launch the isolated modular craft pilot:
 dotnet ./artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --modular-test-craft --preview-spatial-audio
 ```
 
-Footsteps follow committed grounded travel on published Basalt and Ochre Stone; unavailable, stale or refused material queries and constructed support produce no terrain footstep. Exploration includes exterior ambience and a continuous depth transition in Ember Caves; connected Ember Ridges keeps exterior ambience until enclosure is classified. Craft propulsion follows accepted actuator activity at the committed craft position. Sounds use original preloaded procedural PCM; the preview uses 32 voices, 48 kHz and blocks of at most 256 frames.
+Footsteps follow committed grounded travel on published Basalt and Ochre Stone, and on every rock of the cave worlds: both basalts share one step, slate and the ore inside it another; unavailable, stale or refused material queries and constructed support produce no terrain footstep. Digging, filling, placing and dismantling each sound once after the change is confirmed and visible; refused actions stay silent. Exploration includes exterior ambience and a continuous transition to cave ambience in Ember Caves and Ember Ridges, measured from the uncarved ground above the player without terrain requests. Craft propulsion follows accepted actuator activity at the committed craft position. Sounds use original preloaded procedural PCM; the preview uses 32 voices, 48 kHz and blocks of at most 256 frames.
 
 Use the existing **Settings** menu for master/effects/environment levels and mute. In the isolated exploration preview, **F3** opens the console: `audio status`, `audio master 70`, `audio effects 80`, `audio environment 50`, and `audio mute on` / `audio mute off`. Levels are percentages from 0 to 100. Changes persist through the existing settings store; a session without that store reports settings unavailable. The modular craft pilot does not have the exploration F3 console; its levels come from its existing settings store. Device failure keeps gameplay running and is visible in exploration `audio status`.
 
@@ -135,6 +135,7 @@ Actual listening, gameplay and installed qualification remain open. Pause/hold c
 | --- | --- |
 | W / A / S / D, mouse | Move and look |
 | E | Interact |
+| F | Scan the ground around you for ore |
 | Esc | Pause menu with save, settings and controls; flight has its own menu or exit |
 | Arrow keys / Enter | Navigate the rescue mission sidebar |
 | F1 | Toggle diagnostics |

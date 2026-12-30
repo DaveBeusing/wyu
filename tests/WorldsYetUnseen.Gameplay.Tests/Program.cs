@@ -49,6 +49,8 @@ internal static class Program
             (nameof(CaveExitTests.DeepShaftLeadsBackToTheSurface), CaveExitTests.DeepShaftLeadsBackToTheSurface),
             (nameof(CaveExitTests.TightPlacesLeadBackToTheSurface), CaveExitTests.TightPlacesLeadBackToTheSurface),
             (nameof(CaveExitTests.ChangedTerrainChangesTheRoute), CaveExitTests.ChangedTerrainChangesTheRoute),
+            (nameof(OreScannerTests.ScannerFindsTheNearestOreInRange), OreScannerTests.ScannerFindsTheNearestOreInRange),
+            (nameof(OreScannerTests.ScannerStopsAtItsReach), OreScannerTests.ScannerStopsAtItsReach),
         ];
         (string Name, Action Run)[] viewpoints =
         [
@@ -83,6 +85,7 @@ internal static class Program
             (nameof(GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership), GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership),
             (nameof(GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct), GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct),
             (nameof(GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion), GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion),
+            (nameof(GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt), GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt),
         ];
         (string Name, Action Run)[] tests = args.Contains("--cave-fallback-first-witness", StringComparer.Ordinal)
             ? [(nameof(ConnectedPlanetTests.CaveFallbackFirstWitness), ConnectedPlanetTests.CaveFallbackFirstWitness)] :
@@ -106,6 +109,9 @@ internal static class Program
             (nameof(ReferenceBiomeSurfaceTests.NearFieldAndOrbitalSurfacesShareBiomes), ReferenceBiomeSurfaceTests.NearFieldAndOrbitalSurfacesShareBiomes),
             (nameof(ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes), ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes),
             (nameof(ReferenceWeatherTests.TransitionsAndBudget), ReferenceWeatherTests.TransitionsAndBudget),
+            (nameof(ReferenceWeatherStatusTests.DenseFogHidesTheTerrainEdge), ReferenceWeatherStatusTests.DenseFogHidesTheTerrainEdge),
+            (nameof(ReferenceWeatherStatusTests.DenseFogStaysThickAtHighStarts), ReferenceWeatherStatusTests.DenseFogStaysThickAtHighStarts),
+            (nameof(ReferenceWeatherStatusTests.StatusNamesTheActiveChoice), ReferenceWeatherStatusTests.StatusNamesTheActiveChoice),
             (nameof(ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions), ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions),
             (nameof(ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather), ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather),
             (nameof(ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase), ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase),

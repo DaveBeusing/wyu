@@ -4,14 +4,19 @@ namespace WorldsYetUnseen.Client;
 
 internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bool InvertVertical,
     float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false,
-    SkyEffects Sky = default)
+    SkyEffects Sky = default, int Brightness = AlphaSettings.StandardBrightness, bool Autosave = true)
 {
+    /// <summary>Percent of the authored exposure. The range keeps nights darker than days and highlights readable.</summary>
+    internal const int StandardBrightness = 100;
+    internal const int MinimumBrightness = 50;
+    internal const int MaximumBrightness = 200;
     private static readonly (int Width, int Height)[] Sizes = [(960, 540), (1280, 720), (1600, 900)];
     internal static AlphaSettings Defaults => new(0, 100, false);
     internal static int SizeCount => Sizes.Length;
     internal (int Width, int Height) Size => Sizes[SizeIndex];
     internal bool IsValid => SizeIndex >= 0 && SizeIndex < SizeCount && Sensitivity is >= 25 and <= 300 &&
-        ValidVolume(MasterVolume) && ValidVolume(EffectsVolume) && ValidVolume(EnvironmentVolume) && Sky.IsValid;
+        ValidVolume(MasterVolume) && ValidVolume(EffectsVolume) && ValidVolume(EnvironmentVolume) && Sky.IsValid &&
+        Brightness is >= MinimumBrightness and <= MaximumBrightness;
     private static bool ValidVolume(float value) => float.IsFinite(value) && value is >= 0 and <= 1;
 }
 
@@ -100,7 +105,9 @@ internal sealed class AlphaSettingsStore(string directory)
                     nightSky = settings.Sky.NightSky.ToString(),
                     clouds = settings.Sky.Clouds.ToString(),
                     groundFog = settings.Sky.GroundFog,
-                    distantHills = settings.Sky.DistantHills
+                    distantHills = settings.Sky.DistantHills,
+                    brightness = settings.Brightness,
+                    autosave = settings.Autosave
                 });
                 stream.Flush(flushToDisk: true);
             }
@@ -154,11 +161,14 @@ internal sealed class AlphaSettingsStore(string directory)
 
         if (!ReadVolume("masterVolume", out var master) || !ReadVolume("effectsVolume", out var effects) ||
             !ReadVolume("environmentVolume", out var environment)) return null;
-        // Files from before these settings existed keep them off.
+        // Files from before these settings existed keep effects off and autosave on.
         if (!ReadFlag("muted", out var muted) || !ReadFlag("groundFog", out var fog) || !ReadFlag("distantHills", out var hills) ||
+            !ReadFlag("autosave", out var autosave, missing: true) ||
             !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
+        var brightness = AlphaSettings.StandardBrightness;
+        if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
-            new(night, clouds, fog, hills));
+            new(night, clouds, fog, hills), brightness, autosave);
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)
@@ -169,9 +179,9 @@ internal sealed class AlphaSettingsStore(string directory)
                 float.IsFinite(value) && value is >= 0 and <= 1;
         }
 
-        bool ReadFlag(string name, out bool value)
+        bool ReadFlag(string name, out bool value, bool missing = false)
         {
-            value = false;
+            value = missing;
             if (!root.TryGetProperty(name, out var property)) return true;
             value = property.ValueKind == JsonValueKind.True;
             return property.ValueKind is JsonValueKind.True or JsonValueKind.False;

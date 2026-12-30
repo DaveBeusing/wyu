@@ -113,6 +113,7 @@ internal static partial class GameHost
                 throw new InvalidOperationException("The renderer probe requires a 1920x1080 client area.");
             watchClose = WatchWindowCloseAsync(window, stage);
             var settings = settingsDirectory is null ? AlphaSettings.Defaults : new AlphaSettingsStore(settingsDirectory).Load().Value;
+            renderHost.SceneColor = ReferenceSceneColor.ForBrightness(settings.Brightness);
             if (!scripted)
             {
                 overlay = new AlphaOverlay(activateOwner: true);
@@ -145,8 +146,12 @@ internal static partial class GameHost
                 slot = await Task.Run(() => VolumeWorldSlot.Create(SceneView.SaveRoot, sceneView.Seed,
                     VolumeWorldSlot.WorldProfile.Reference), token).ConfigureAwait(false);
             else if (!scripted)
+            {
                 slot = await ChooseVolumeSlotAsync(window, overlay!, interactiveRoot,
                     token, freeTestWorld, modularCraft, referenceAurora: volumeAurora is not null).ConfigureAwait(false);
+                // Only worlds from the selector: other starts cannot offer the autosave that a new one would replace.
+                slot?.EnableAutosave();
+            }
             else if (caveSmoke is not null)
                 slot = await OpenCaveSmokeSlotAsync(saveRoot!, caveSmoke, token).ConfigureAwait(false);
             else if (saveSmoke is not null)
@@ -184,14 +189,14 @@ internal static partial class GameHost
             ConstructionState? construction = ConstructionState.Empty;
             ProceduralLanding? landed = null;
             ModularCraftState? restoredCraft = null;
-            if (slot?.Checkpoint is { } checkpoint &&
+            if (slot?.Resume is { } checkpoint &&
                 InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
             var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft };
             var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;
             var world = runtime.OpenWorld(id, worldQuota,
                 new BarrierSupervisorPolicy(worldQuota.Diagnostics.RequiredEvidenceRecords), initial,
-                measureR09 ? new R09JobScope() : new ExplorationJobScope(), slot?.Checkpoint?.Tick ?? 0);
+                measureR09 ? new R09JobScope() : new ExplorationJobScope(), slot?.Resume?.Tick ?? 0);
             var planet = slot?.Planet ?? (slot?.Cave is null
                 ? new ReferencePlanet(new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), smokeSeed!.Value) : null);
             if (!scripted)
@@ -205,7 +210,7 @@ internal static partial class GameHost
                 try
                 {
                     var preparedMaterials = worldTreeMaterials
-                        ? await Task.Run(() => OrbitTerrainMaterials.LoadWithPropMaterials(true, true), token).ConfigureAwait(false)
+                        ? await Task.Run(() => OrbitTerrainMaterials.LoadWithPropMaterials(true, true, OrbitTerrainMaterials.GravelRequested), token).ConfigureAwait(false)
                         : await Task.Run(OrbitTerrainMaterials.Load, token).ConfigureAwait(false);
                     if ((treeMaterialPreview || worldTreeMaterials) && preparedMaterials.Targets.Length != 12)
                         throw new InvalidDataException("Tree preview requires twelve atomic material targets.");
@@ -246,6 +251,7 @@ internal static partial class GameHost
                 ConstructionRenderer = renderHost.ConstructionVisuals,
                 SkyEffectsFromSettings = skyEffectsFromSettings,
                 SkyEffectsReason = skyEffectsReason,
+                SceneColor = renderHost.SceneColor,
                 CurrentRenderer = () => renderHost.Current,
                 VerifyTerrainRetries = retrySmoke == "1",
                 R09RenderHost = measureR09 ? renderHost : null,
@@ -304,6 +310,7 @@ internal static partial class GameHost
                 }
                 slot.Dispose();
                 slot = importedSlot;
+                slot.EnableAutosave();
             }
             diagnostics?.Enter("PlanetTerrain");
             reason = HostStopReason.RuntimeFault;

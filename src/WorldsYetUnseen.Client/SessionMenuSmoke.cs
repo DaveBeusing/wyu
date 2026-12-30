@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using Groundwork.Core;
+using Groundwork.Persistence;
 using Groundwork.Rendering.D3D12;
+using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
@@ -16,6 +18,7 @@ internal static class SessionMenuSmoke
         VerifyControls();
         VerifySkyEffects();
         VerifySkyEffectsMode();
+        VerifyAutosavePrompt();
     }
 
     private static void VerifySession()
@@ -79,9 +82,13 @@ internal static class SessionMenuSmoke
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
             Select(menu, InputControl.Down, 7);
+            RequireCaption(menu, "> Autosave On");
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
+            RequireCaption(menu, "> Autosave Off");
+            Select(menu, InputControl.Down, 2);
             RequireCaption(menu, "> Apply");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-            var expected = new AlphaSettings(2, 125, false, 0.5f, Muted: true);
+            var expected = new AlphaSettings(2, 125, false, 0.5f, Muted: true, Autosave: false);
             if (live != expected || store.Load() != (expected, null) || !resized.SequenceEqual([(1600, 900)]))
                 throw new InvalidOperationException("Applied settings must reach the window, the file and the session once.");
             RequireCaption(menu, "> Settings", "Settings saved");
@@ -112,7 +119,7 @@ internal static class SessionMenuSmoke
         // A rejected Apply keeps the draft open and names the reason.
         var menu = new SessionMenu(target, Controls);
         OpenSettings(menu);
-        Select(menu, InputControl.Down, 8);
+        Select(menu, InputControl.Down, 10);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
         RequireCaption(menu, "> Apply", "Settings could not be saved");
 
@@ -147,7 +154,7 @@ internal static class SessionMenuSmoke
                 static _ => true, static _ => true, static () => "Active now: none"), Controls);
             OpenSettings(menu);
             RequireCaption(menu, "Sky and hills Off");
-            Select(menu, InputControl.Down, 7);
+            Select(menu, InputControl.Down, 9);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             RequireCaption(menu, "> Night sky Off", "Clouds Off", "Ground fog Off", "Distant hills Off", "Active now: none");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
@@ -169,11 +176,70 @@ internal static class SessionMenuSmoke
             if (live != expected || store.Load() != (expected, null))
                 throw new InvalidOperationException("Applied sky effects must reach the session and the settings file.");
             RequireCaption(menu, "Settings saved. Sky and hills change when you next open a Far Horizon world");
+
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            Select(menu, InputControl.Down, 7);
+            var note = ReferenceSceneColor.BrightnessNote is { } reason ? $" ({reason})" : "";
+            Select(menu, InputControl.Left, 9);
+            RequireCaption(menu, $"> Brightness 50%{note}");
+            Select(menu, InputControl.Right, 20);
+            RequireCaption(menu, $"> Brightness 200%{note}");
+            Select(menu, InputControl.Left, 7);
+            Select(menu, InputControl.Down, 3);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            if (live != expected with { Brightness = 130 } || store.Load() != (live, null))
+                throw new InvalidOperationException("Applied brightness must reach the session and the settings file.");
+            RequireCaption(menu, "Settings saved. Brightness changes when you next open a world");
         }
         finally
         {
             if (Directory.Exists(directory))
                 Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static void VerifyAutosavePrompt()
+    {
+        var saved = new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
+        var checkpoint = new VolumeCheckpoint(new(Guid.NewGuid(), 0, Guid.NewGuid()), Guid.NewGuid(),
+            new ReferencePlanet(Guid.NewGuid(), 42).Descriptor, 1, 1, new byte[8], []);
+        var offer = new AutosaveOffer(checkpoint, saved.AddMinutes(5), false, [checkpoint.Operation]);
+        var both = new AutosavePrompt(offer, hasLastSave: true, saved);
+        RequireMenu(both, "Autosave found", $"\n> Continue autosave · {SaveTime.Format(saved.AddMinutes(5))}\n",
+            $"\nContinue last save · {SaveTime.Format(saved)}\n", "Your last save stays as it is");
+        Require(both, AutosaveChoice.None, Keys(InputControl.Down, InputControl.Enter));
+        RequireMenu(both, "\n> Continue last save");
+        Require(both, AutosaveChoice.None, FocusLoss(InputControl.Enter));
+        Require(both, AutosaveChoice.LastSave, Keys(InputControl.Enter));
+        Require(both, AutosaveChoice.None, Keys(InputControl.Up));
+        Require(both, AutosaveChoice.Autosave, Keys(InputControl.NumpadEnter));
+        Require(both, AutosaveChoice.Back, Keys(InputControl.Escape, InputControl.Enter));
+
+        var unsaved = new AutosavePrompt(offer, hasLastSave: false, null);
+        Require(unsaved, AutosaveChoice.None, Keys(InputControl.Down));
+        RequireMenu(unsaved, "> Continue autosave", "never saved by hand");
+        Require(unsaved, AutosaveChoice.Autosave, Keys(InputControl.Enter));
+
+        var unreadable = new AutosavePrompt(new(null, null, true, []), hasLastSave: true, null);
+        RequireMenu(unreadable, "Autosave unavailable", "> Read the autosave again\nContinue last save\n", "Its files stay");
+        Require(unreadable, AutosaveChoice.Retry, Keys(InputControl.Enter));
+        Require(unreadable, AutosaveChoice.None, Keys(InputControl.Down));
+        Require(unreadable, AutosaveChoice.LastSave, Keys(InputControl.Enter));
+
+        RequireMenu(new AutosavePrompt(offer, hasLastSave: true, null, damaged: true), "Last save damaged",
+            "> Continue autosave in a new world", "\nOpen last save read-only\n", "damaged files are kept");
+
+        static void Require(AutosavePrompt prompt, AutosaveChoice expected, InputSnapshot input)
+        {
+            if (prompt.Handle(input) is var actual && actual != expected)
+                throw new InvalidOperationException($"The autosave prompt returned {actual} instead of {expected}.");
+        }
+
+        static void RequireMenu(AutosavePrompt prompt, params string[] parts)
+        {
+            foreach (var part in parts)
+                if (!prompt.Menu.Contains(part, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"The autosave prompt does not show '{part}'.");
         }
     }
 

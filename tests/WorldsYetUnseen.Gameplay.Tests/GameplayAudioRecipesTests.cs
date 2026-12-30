@@ -1,5 +1,8 @@
 using System.Runtime.InteropServices;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Client;
 using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Gameplay.Tests;
 
@@ -15,6 +18,13 @@ internal static class GameplayAudioRecipesTests
             "Unknown material invented a recipe");
         Check(GameplayAudioRecipes.Describe(basalt) == new GameplaySoundRecipe(GameplayAudioBus.Footsteps, false), "Footsteps must finish");
         Check(GameplayAudioRecipes.Describe(GameplaySound.CraftThruster) == new GameplaySoundRecipe(GameplayAudioBus.Machinery, true), "Craft owns machinery loop");
+        foreach (var (rock, step) in new[] { (CavePlanet.ShallowRock, GameplaySound.BasaltFootstep), (CavePlanet.DeepRock, GameplaySound.BasaltFootstep),
+            (CavePlanet.MiddleRock, GameplaySound.SlateFootstep), (CavePlanet.Ore, GameplaySound.SlateFootstep) })
+            Check(CavePlanet.TryFootstep(rock, out var heard) && heard == step, "Cave rock mapping");
+        Check(!CavePlanet.TryFootstep(0, out _) && !CavePlanet.TryFootstep((ushort)ReferenceTerrainMaterial.Basalt, out _), "Unknown cave rock invented a step");
+        Check(GameplayAudioRecipes.Describe(GameplaySound.SlateFootstep) == new GameplaySoundRecipe(GameplayAudioBus.Footsteps, false), "Slate step must finish");
+        foreach (var action in new[] { GameplaySound.TerrainDig, GameplaySound.TerrainFill, GameplaySound.BlockPlace, GameplaySound.BlockDismantle })
+            Check(GameplayAudioRecipes.Describe(action) == new GameplaySoundRecipe(GameplayAudioBus.Actions, false), "Actions must finish");
         Reject(() => GameplayAudioRecipes.Describe((GameplaySound)999));
     }
 
@@ -36,6 +46,9 @@ internal static class GameplayAudioRecipesTests
         var basalt = GameplayAudioRecipes.CreatePcm(GameplaySound.BasaltFootstep, 48000);
         var ochre = GameplayAudioRecipes.CreatePcm(GameplaySound.OchreStoneFootstep, 48000);
         Check(!basalt.AsSpan().SequenceEqual(ochre), "Two materials share one recording");
+        var prints = Enum.GetValues<GameplaySound>().Select(sound => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            MemoryMarshal.AsBytes(GameplayAudioRecipes.CreatePcm(sound, 48000).AsSpan())))).ToArray();
+        Check(prints.Distinct().Count() == prints.Length, "Two sounds share one recording");
         Reject(() => GameplayAudioRecipes.CreatePcm(GameplaySound.CaveAir, 7999));
         Reject(() => GameplayAudioRecipes.CreatePcm(GameplaySound.CaveAir, 192001));
     }
@@ -52,6 +65,45 @@ internal static class GameplayAudioRecipesTests
         Reject(() => GameplayAudioRecipes.CaveGains(float.NaN));
         Reject(() => GameplayAudioRecipes.CaveGains(-0.1f));
         Reject(() => GameplayAudioRecipes.CaveGains(1.1f));
+    }
+
+    internal static void CaveEnclosureFollowsTheGroundAboveIt()
+    {
+        var flat = new CavePlanet(Guid.NewGuid(), CavePlanet.Seed);
+        var random = new Random(113);
+        double highest = 0, lowest = 0, largestStep = 0;
+        foreach (ulong seed in new ulong[] { 8, 42, 113 })
+        {
+            var ridges = new CavePlanet(Guid.NewGuid(), seed, connected: true);
+            for (var index = 0; index < 4_000; index++)
+            {
+                var up = Unit(new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5));
+                var ground = Scale(up, CavePlanet.Radius);
+                for (var pass = 0; pass < 4; pass++)
+                    ground = Add(ground, Scale(up, ridges.Depth(ground)));
+                var elevation = Length(ground) - CavePlanet.Radius;
+                highest = Math.Max(highest, elevation);
+                lowest = Math.Min(lowest, elevation);
+                Check(ridges.Enclosure(ground) == 0, "Open ground sounds like a cave");
+                Check(ridges.Enclosure(Add(ground, Scale(up, -4))) == 1, "A cave under relief sounds like open air");
+                var side = Unit(new(up.Y, -up.X, 0));
+                var inside = Add(ground, Scale(up, -1.5));
+                for (var step = 0; step < 10; step++)
+                {
+                    var next = Add(inside, Scale(side, .07));
+                    largestStep = Math.Max(largestStep, Math.Abs(ridges.Enclosure(next) - ridges.Enclosure(inside)));
+                    inside = next;
+                }
+
+                // Without relief the former rule, depth below the sphere, stays exact.
+                var depth = random.NextDouble() * 6 - 2;
+                var below = Scale(up, CavePlanet.Radius - depth);
+                Check(flat.Enclosure(below) == (float)Math.Clamp((CavePlanet.Radius - Length(below) - .5) / 2, 0, 1), "The flat cave world changed");
+            }
+        }
+        Console.WriteLine(FormattableString.Invariant($"  relief {lowest:F2} to {highest:F2} m, largest change in one step {largestStep:F3}"));
+        Check(highest > 1 && lowest < -1, "The samples contain no relief");
+        Check(largestStep < .1, "The cave sound jumps while walking");
     }
 
     private static void Reject(Action action)

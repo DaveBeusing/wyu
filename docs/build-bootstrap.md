@@ -618,6 +618,13 @@ each page and Esc skips it. In **Settings**, Left and Right edit the
 selected value. Reset stages the defaults, Apply saves them, and Cancel
 or Esc discards the draft.
 
+**Brightness** scales the exposure of planet worlds from 50 to 200 percent. It starts
+when you next open a world and does not change the time of day, the weather or the
+save. `WYU_SCENE_EXPOSURE` takes precedence. The rescue mission does not use it.
+
+**Autosave** saves planet worlds every five minutes beside the manual save. It is on by default.
+See [terrain edits and checkpoints](wp11-volume-save.md#autosave).
+
 **Sky and hills** opens a page with the preview effects. All are off by default:
 
 | Setting | Values | Same as the start option |
@@ -670,9 +677,9 @@ rescue mission, press **Esc** to pause and release mouse look. Use **Up/Down**
 and **Enter** to select **Resume**, **Save**, **Settings**, **Controls**, **Leave**,
 or **Save and Leave**.
 **Settings** offers the same options as the start menu: window size, mouse
-sensitivity and inversion, volumes, mute, and sky and hills. **Apply** saves them
-and uses them at once, without leaving the world. Only sky and hills wait until you
-next open a world. If the window size or the file cannot be
+sensitivity and inversion, volumes, mute, brightness, and sky and hills. **Apply** saves
+them and uses them at once, without leaving the world. Only brightness, sky and hills
+wait until you next open a world. If the window size or the file cannot be
 changed, the previous settings stay in use. Sessions without a settings directory
 apply changes until you leave. **Controls** lists the keys that work in the current
 session. **Esc** returns from both pages to the pause menu.

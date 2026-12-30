@@ -1,6 +1,6 @@
 # Scene color output
 
-Refs #67 and DaveBeusing/Groundwork#162. The default output since the owner decision of 26 December 2026. The choice is made at startup and not saved.
+Refs #67 and DaveBeusing/Groundwork#162. The default output since the owner decision of 26 December 2026. The choice is made at startup and not saved. Players set the exposure with **Brightness** in the [settings](build-bootstrap.md); `WYU_SCENE_EXPOSURE` takes precedence.
 
 The previous display route wrote linear light to the screen without the sRGB encode, so terrain looked too dark and edges were not filtered. Scene color output draws the world into a linear color target. One output pass then applies the exposure, a tone curve, the sRGB encode and an edge filter. See the [engine contract](https://github.com/DaveBeusing/Groundwork/blob/master/docs/architecture/scene-color-output.md).
 

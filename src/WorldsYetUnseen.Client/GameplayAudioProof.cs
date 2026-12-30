@@ -65,10 +65,47 @@ internal static class GameplayAudioProof
             Check(!Nonzero(samples),"Resume bypassed retained user mute");
             audio.SetLevels(1,1,1,false); audio.RenderProof(samples);
             Check(Nonzero(samples),"Explicit user unmute did not restore resumed playback");
+            VerifyStrideGaps();
+            VerifyActions(player);
+            GameHost.VerifyGameplayActionAudio();
             Console.WriteLine("PASS: CPU-only game audio mixer command fixture: original PCM, mute, suspension, machinery, canonical stride and discontinuity guards. Native/publication/save acceptance remains open.");
             return 0;
         }
         catch(Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void VerifyStrideGaps()
+    {
+        Check(StepAfterGap(6),"A short loss of contact swallowed the step");
+        Check(!StepAfterGap(7),"A fall counted towards the next step");
+        // Nine grounded moves of 7 cm, a gap in the air, then one more: 0.70 m in all.
+        static bool StepAfterGap(int gap)
+        {
+            using var audio=new GameplayAudioRuntime(openDevice:false);
+            bool stepped=false;
+            for(int i=0;i<11+gap;i++)
+                stepped=audio.AdvanceStride(new(i*.07,4096,0),new((i+1)*.07,4096,0),true,i<10 || i>=10+gap);
+            return stepped;
+        }
+    }
+    private static void VerifyActions(PlanetWalkState player)
+    {
+        using var audio=new GameplayAudioRuntime(openDevice:false);
+        var samples=new float[512];
+        audio.SetLevels(1,1,1,false); audio.ObserveListener(player); audio.RenderProof(samples);
+        for(int i=0;i<8;i++) Check(audio.QueueAction(GameplaySound.TerrainDig,player.Position),"Action refused below its bound");
+        Check(!audio.QueueAction(GameplaySound.TerrainDig,player.Position) && audio.PendingActions==8,"Action bound changed");
+        audio.DiscardActions(); audio.ObserveListener(player); audio.RenderProof(samples);
+        Check(!Nonzero(samples) && audio.StatisticsProof().StartedVoices==0,"Discarded action was played");
+        Check(audio.QueueAction(GameplaySound.TerrainDig,player.Position) && audio.QueueAction(GameplaySound.BlockPlace,player.Position),"Action refused");
+        audio.SaturateQueueProof(); audio.ObserveListener(player);
+        Check(audio.PendingActions==2,"Full command queue lost an action");
+        audio.RenderProof(samples); audio.ObserveListener(player); audio.RenderProof(samples);
+        Check(audio.PendingActions==0 && audio.StatisticsProof().StartedVoices==2 && Nonzero(samples),"Kept actions were not played exactly once");
+        for(int i=0;i<60;i++) { audio.ObserveListener(player); audio.RenderProof(samples); }
+        Check(audio.StatisticsProof() is { StartedVoices: 2, ActiveVoices: 0 },"Action repeated or never ended");
+        try { audio.QueueAction(GameplaySound.CaveAir,player.Position); }
+        catch(ArgumentOutOfRangeException) { return; }
+        throw new InvalidOperationException("A loop was accepted as an action");
     }
     private static void VerifyListenerStereo()
     {
