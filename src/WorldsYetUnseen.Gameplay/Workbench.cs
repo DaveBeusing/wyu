@@ -6,7 +6,8 @@ namespace WorldsYetUnseen.Gameplay;
 public enum WorkbenchRecipe : byte
 {
     None = 0,
-    Chest = 1
+    Chest = 1,
+    ScannerModule = 2
 }
 
 /// <param name="Energy">Work for one piece in the unit of <see cref="PowerRules"/>.</param>
@@ -18,14 +19,17 @@ public static class WorkbenchRecipes
 {
     private static readonly WorkbenchRecipeDefinition Chest = new(InventoryItem.Chest, 2 * PowerRules.KilowattHour / 5,
         [new(InventoryItem.Metal, 4), new(InventoryItem.Stone, 5)]);
+    private static readonly WorkbenchRecipeDefinition ScannerModule = new(InventoryItem.ScannerModule, 4 * PowerRules.KilowattHour / 5,
+        [new(InventoryItem.Metal, 6), new(InventoryItem.Coal, 4)]);
 
-    public static ImmutableArray<WorkbenchRecipe> All { get; } = [WorkbenchRecipe.Chest];
+    public static ImmutableArray<WorkbenchRecipe> All { get; } = [WorkbenchRecipe.Chest, WorkbenchRecipe.ScannerModule];
 
     public static bool TryGet(WorkbenchRecipe recipe, out WorkbenchRecipeDefinition definition)
     {
         definition = recipe switch
         {
             WorkbenchRecipe.Chest => Chest,
+            WorkbenchRecipe.ScannerModule => ScannerModule,
             _ => default
         };
         return definition.Energy != 0;
@@ -62,15 +66,20 @@ public static class WorkbenchOperations
         };
     }
 
-    /// <summary>Returns the material of every unfinished piece. Finished pieces stay, and the progress is lost.</summary>
-    public static PowerChange Cancel(PowerState power, InventoryState inventory, uint id, bool allowOverload = false)
+    /// <summary>Returns the material of up to <paramref name="pieces"/> unfinished pieces. Finished pieces stay. The piece in work goes
+    /// last, and only then its progress is lost.</summary>
+    public static PowerChange Cancel(PowerState power, InventoryState inventory, uint id, int pieces = int.MaxValue,
+        bool allowOverload = false)
     {
         if (Find(power, id, out var device) is { } refusal)
             return new(refusal, power, inventory);
+        if (pieces <= 0)
+            return new(PowerChangeStatus.Invalid, power, inventory);
+        var left = Math.Max(0, device.Input - pieces);
         return device.Input == 0 ? new(PowerChangeStatus.NothingFits, power, inventory) :
             PowerOperations.Finish(power, inventory,
-                PowerOperations.Replace(power, device, Emptied(device with { Energy = 0, Input = 0 })),
-                InventoryOperations.Acquire(inventory, Material(device), allowOverload));
+                PowerOperations.Replace(power, device, Emptied(device with { Energy = left == 0 ? 0 : device.Energy, Input = (byte)left })),
+                InventoryOperations.Acquire(inventory, Material(device with { Input = (byte)(device.Input - left) }), allowOverload));
     }
 
     /// <summary>Material of the unfinished pieces.</summary>

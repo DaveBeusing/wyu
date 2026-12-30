@@ -32,6 +32,7 @@ internal static class Program
             (nameof(PowerTests.TransfersAndRemovalMoveEveryItemOnce), PowerTests.TransfersAndRemovalMoveEveryItemOnce),
             (nameof(PowerTests.LimitsAndRestoredStatesAreChecked), PowerTests.LimitsAndRestoredStatesAreChecked),
             (nameof(WorkbenchTests.AChestTakesItsTimeAndMaterial), WorkbenchTests.AChestTakesItsTimeAndMaterial),
+            (nameof(WorkbenchTests.AModuleTakesItsTimeAndMaterial), WorkbenchTests.AModuleTakesItsTimeAndMaterial),
             (nameof(WorkbenchTests.AShortageSlowsAndKeepsTheWork), WorkbenchTests.AShortageSlowsAndKeepsTheWork),
             (nameof(WorkbenchTests.NoMaterialAppearsOrVanishes), WorkbenchTests.NoMaterialAppearsOrVanishes),
             (nameof(WorkbenchTests.RefusalsAndDamagedBenchesAreFound), WorkbenchTests.RefusalsAndDamagedBenchesAreFound),
@@ -74,6 +75,7 @@ internal static class Program
             (nameof(SpawnSearchTests.SteepSeedsFindAStart), SpawnSearchTests.SteepSeedsFindAStart),
             (nameof(OreScannerTests.ScannerFindsTheNearestOreInRange), OreScannerTests.ScannerFindsTheNearestOreInRange),
             (nameof(OreScannerTests.ScannerStopsAtItsReach), OreScannerTests.ScannerStopsAtItsReach),
+            (nameof(OreScannerTests.DepositsAreFoundInOnePass), OreScannerTests.DepositsAreFoundInOnePass),
             (nameof(HomeBeaconTests.BeaconShowsTheWayHome), HomeBeaconTests.BeaconShowsTheWayHome),
             (nameof(HomeBeaconTests.BeaconMarksTheRealStart), HomeBeaconTests.BeaconMarksTheRealStart),
         ];

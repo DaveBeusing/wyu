@@ -13,12 +13,12 @@ internal static class OreScannerTests
 
     internal static void ScannerFindsTheNearestOreInRange()
     {
-        Check(OreScanner.Scan(Planet, Foot, _ => false) == default, "A place without ore has a result.");
+        Check(Scan(_ => false) == default, "A place without ore has a result.");
         var near = Center with { Z = Center.Z - 2 };
         var far = Center with { X = Center.X + 4 };
-        var scan = OreScanner.Scan(Planet, Foot, cell => cell == near || cell == far);
+        var scan = Scan(cell => cell == near || cell == far);
         Check(scan == new OreScan(2, new(4094.5, 33.5, -36.5)), $"The nearest ore is wrong: {scan}.");
-        Check(OreScanner.Scan(Planet, Foot, cell => cell == Center).Nearest == Foot, "Ore at the feet was missed.");
+        Check(Scan(cell => cell == Center).Nearest == Foot, "Ore at the feet was missed.");
     }
 
     internal static void ScannerStopsAtItsReach()
@@ -31,13 +31,41 @@ internal static class OreScannerTests
                      (Center with { X = Center.X - 3, Z = Center.Z - 4 }, Center with { X = Center.X - 4, Z = Center.Z - 4 }),
                  })
         {
-            Check(OreScanner.Scan(Planet, Foot, cell => cell == edge).Cells == 1, $"Ore at exactly 5 m was missed: {edge}.");
-            Check(OreScanner.Scan(Planet, Foot, cell => cell == beyond) == default, $"Ore beyond 5 m was shown: {beyond}.");
+            Check(Scan(cell => cell == edge).Cells == 1, $"Ore at exactly 5 m was missed: {edge}.");
+            Check(Scan(cell => cell == beyond) == default, $"Ore beyond 5 m was shown: {beyond}.");
         }
+        Check(Scan(cell => cell == Center with { X = Center.X - 10 }, OreScanner.ModuleReachMeters).Cells == 1 &&
+            Scan(cell => cell == Center with { X = Center.X - 11 }, OreScanner.ModuleReachMeters) == default, "The module does not end at 10 m.");
 
         // 515 whole cells have their middle within 5 cells of another middle.
         var asked = new HashSet<LatticeCoordinate>();
-        Check(OreScanner.Scan(Planet, Foot, asked.Add).Cells == 515 && asked.Count == 515, $"The range has {asked.Count} cells.");
+        Check(Scan(asked.Add).Cells == 515 && asked.Count == 515, $"The range has {asked.Count} cells.");
+    }
+
+    internal static void DepositsAreFoundInOnePass()
+    {
+        var found = new OreScan[] { new(9, Foot), new(9, Foot) };
+        OreScanner.Scan(Planet, Foot, OreScanner.ReachMeters, cell => cell == Center with { Y = Center.Y + 3 } ? 0 :
+            cell == Center with { X = Center.X + 1 } || cell == Center with { X = Center.X + 2 } ? 1 : -1, found);
+        Check(found.SequenceEqual([new(1, new(4094.5, 36.5, -34.5)), new(2, new(4095.5, 33.5, -34.5))]), "Two deposits are mixed up.");
+
+        var carried = InventoryOperations.Acquire(InventoryState.Empty, [new(InventoryItem.ScannerModule, 1)]).State;
+        Check(OreScanner.ReachOf(carried) == 5, "A carried module already works.");
+        Check(InventoryOperations.Equip(carried, 0).Status == InventoryChangeStatus.Invalid, "A module was fitted without a workbench.");
+        var fitted = InventoryOperations.Equip(carried, 0, atWorkbench: true);
+        Check(fitted.Status == InventoryChangeStatus.Applied && fitted.State.IsValid() && fitted.State.Carried.IsEmpty &&
+            OreScanner.ReachOf(fitted.State) == 10 && fitted.State.Load == carried.Load, "A fitted module does not work.");
+        Check(InventoryOperations.Unequip(fitted.State, 4).Status == InventoryChangeStatus.Invalid, "A module was removed without a workbench.");
+        var removed = InventoryOperations.Unequip(fitted.State, 4, atWorkbench: true);
+        Check(removed.Status == InventoryChangeStatus.Applied && removed.State.Count(InventoryItem.ScannerModule) == 1 &&
+            OreScanner.ReachOf(removed.State) == 5, "A removed module is gone or still works.");
+    }
+
+    private static OreScan Scan(Func<LatticeCoordinate, bool> holdsOre, double reach = OreScanner.ReachMeters)
+    {
+        var found = new OreScan[1];
+        OreScanner.Scan(Planet, Foot, reach, cell => holdsOre(cell) ? 0 : -1, found);
+        return found[0];
     }
 
     private static void Check(bool condition, string message)

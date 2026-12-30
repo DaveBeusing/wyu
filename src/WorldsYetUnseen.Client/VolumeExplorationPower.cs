@@ -114,7 +114,7 @@ internal sealed partial class VolumeExploration
 
     private static (PowerChange? Change, string Message) TakeFrom(CaveInventory current, PowerDevice device, InventoryItem item, int available)
     {
-        var name = item.ToString().ToLowerInvariant();
+        var name = LowerName(item);
         // Take what fits without an overload.
         for (int quantity = available; quantity > 0; quantity--)
         {
@@ -254,6 +254,10 @@ internal sealed partial class VolumeExploration
         PowerDeviceKind.Workbench => "workbench",
         _ => "junction"
     };
+
+    private static string ItemName(InventoryItem item) => item == InventoryItem.ScannerModule ? "Scanner module" : item.ToString();
+
+    private static string LowerName(InventoryItem item) => ItemName(item).ToLowerInvariant();
 
     private static string BlockName(ConstructionBlockType type) =>
         ConstructionBlocks.TryGet(type, out var block) && block.Device is { } device ? DeviceName(device) :

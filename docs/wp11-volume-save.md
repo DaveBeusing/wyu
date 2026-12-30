@@ -270,6 +270,10 @@ count the unfinished and the finished pieces. Sizes stay the same. A supply with
 keeps version 1 byte for byte. Older clients reject the block type 9 and version 2 as
 unsupported and leave the files unchanged. This client does the same with an unknown recipe.
 
+The scanner module is item 10 and recipe 2, and stands in equipment slot 4. It uses the existing
+records, so a world without it is saved byte for byte as before. Older clients reject both
+numbers as unsupported and leave the files unchanged.
+
 ## Stone
 
 Digging gives one stone for each terrain point that is no longer solid, and filling costs one

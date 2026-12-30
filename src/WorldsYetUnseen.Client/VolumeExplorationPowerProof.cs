@@ -164,6 +164,16 @@ internal sealed partial class VolumeExploration
             await PressAsync(InputControl.U).ConfigureAwait(false);
             Check(!PanelOpen, "U does not close the recipes.");
 
+            // Without a backpack a full order does not fit at once. What fits comes back, and the rest follows after making room.
+            var crowded = World() with
+            {
+                Items = InventoryState.Empty with { Equipped = [new(1, InventoryItem.Coat, 1), new(2, InventoryItem.Tool, 1)] },
+                Power = PowerState.Empty with { Devices = [new(1, PowerDeviceKind.Workbench, 9, 8, 0, WorkbenchRecipe.Chest)] }
+            };
+            var (some, told) = CancelOrder(crowded, crowded.Power.Devices[0]);
+            Check(some is { Power.Devices: [{ Input: 2, Energy: 9 }] } && some.Value.Inventory.Count(InventoryItem.Metal) == 24 &&
+                told == "6 canceled, material returned. 2 stay, your load is full.", $"A full order cannot be canceled in parts: {told}");
+
             // The battery still holds two hours of work.
             Check(await CableAsync(bench, battery).ConfigureAwait(false) == "Cable connected.", "The workbench takes no cable.");
             await RunAsync(300).ConfigureAwait(false);
@@ -174,6 +184,19 @@ internal sealed partial class VolumeExploration
             await UseAsync(bench, "Took 1 chest.", take: true).ConfigureAwait(false);
             Check(World().Items.Count(InventoryItem.Chest) == chests + 1 && Device(bench).Recipe == WorkbenchRecipe.None, "The finished chest is gone.");
             await UseAsync(bench, null).ConfigureAwait(false);
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "You carry no scanner module." && Menu().Contains("\nScanner reaches 5 m\n", StringComparison.Ordinal),
+                "A missing module is not named.");
+            await GiveAsync(InventoryItem.ScannerModule, 1).ConfigureAwait(false);
+            Check(Menu().Contains("Scanner reaches 5 m · E fit the module", StringComparison.Ordinal), $"A carried module is not offered: {Menu()}");
+            var power = World().Power;
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Scanner module fitted. The scanner reaches 10 m." && World().Items.HasScannerModule &&
+                ScanTerrain(terrain, player).EndsWith("within 10 m", StringComparison.Ordinal), $"A fitted module does not scan 10 m: {ScanTerrain(terrain, player)}");
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Scanner module removed. The scanner reaches 5 m." && !World().Items.HasScannerModule &&
+                World().Items.Count(InventoryItem.ScannerModule) == 1 && ReferenceEquals(power, World().Power) &&
+                ScanTerrain(terrain, player).EndsWith("within 5 m", StringComparison.Ordinal), "A removed module still scans or is gone.");
+            await PressAsync(InputControl.Down).ConfigureAwait(false);
+            Check(Menu().Contains("> Scanner module · 20 s\n    6 metal", StringComparison.Ordinal) &&
+                await PressAsync(InputControl.Enter).ConfigureAwait(false) == "You do not carry enough material.", $"The second recipe cannot be chosen: {Menu()}");
             await PressAsync(InputControl.Escape).ConfigureAwait(false);
             Check(!PanelOpen, "Escape does not close the recipes.");
 

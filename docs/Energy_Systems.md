@@ -91,22 +91,24 @@ Bedienung im Spiel:
 - **B** öffnet das Bauen, **1** bis **7** wählen das Bauteil. **C** markiert ein Gerät, **C** am zweiten Gerät legt das Kabel oder entfernt es. Fels und andere Blöcke dürfen nicht im Weg sein. Was später dazwischen gebaut wird, trennt ein Kabel nicht.
 - Der Blick auf ein Gerät bis 4 m Entfernung zeigt Leistung, Ladung, Inhalt und einen Mangel. **U** füllt Kohle oder Erz ein, **Umschalt+U** nimmt Metall, sonst Kohle oder Erz. An der Werkbank öffnet **U** die Rezepte, **Umschalt+U** nimmt fertige Stücke.
 - Die Anlage läuft mit jedem Schritt des Spielers und nach einem Flug um dessen Dauer weiter. In Menüs, Listen und geschlossener Welt steht sie still. Der Weltzustand übernimmt sie einmal pro Sekunde, ein Spielstand kann also bis zu einer Sekunde Arbeit auslassen.
-- Kohle liegt in den Höhlen von **Ember Seams**, der Welt hinter **New World**. **E** baut sie ab, **F** zeigt die nächste im Umkreis von 5 m. Sie nimmt etwa ein Zwanzigstel des Schiefers ab 10 m Tiefe ein und wächst nicht nach.
+- Kohle liegt in den Höhlen von **Ember Seams**, der Welt hinter **New World**. **E** baut sie ab, **F** zeigt die nächste im Umkreis von 5 m, mit dem Scanner-Modul von 10 m. Sie nimmt etwa ein Zwanzigstel des Schiefers ab 10 m Tiefe ein und wächst nicht nach.
 - Vorhandene Welten behalten ihren Boden und bekommen keine Kohle. In Testwelten hilft dort die Konsole mit `give coal`.
 
-### Werkbank und erstes Rezept vom 30. Dezember 2026
+### Werkbank und erste Rezepte vom 30. Dezember 2026
 
 **Beschlossen:** Die Werkbank kostet 8 Erz und 20 Stein. Rezepte sind ohne Forschung verfügbar, bis es Forschung gibt.
 
 | Rezept | Material je Stück | Arbeit |
 | --- | --- | --- |
 | Kiste | 4 Metall, 5 Stein | 0,4 kWh, 10 Sekunden bei 1 kW |
+| Scanner-Modul | 6 Metall, 4 Kohle | 0,8 kWh, 20 Sekunden bei 1 kW |
 
 - Die Liste zeigt je Rezept Kosten, getragenes Material und was fehlt. **Eingabe** bestellt ein Stück, **T** nimmt fertige Stücke, **X** bricht ab. Während die Liste offen ist, steht die Anlage still.
 - Das Material verlässt das getragene Inventar mit der Bestellung. Abgestellte Kisten zählen nicht mit.
 - Eine Werkbank macht ein Rezept zur Zeit. Fertige und offene Stücke zählen zusammen bis 8.
-- Abbrechen gibt das Material aller offenen Stücke zurück, nur der Fortschritt geht verloren. Passt es nicht in die Traglast, bleibt der Auftrag bestehen.
+- Abbrechen gibt das Material aller offenen Stücke zurück, nur der Fortschritt geht verloren. Passt nicht alles in die Traglast, bleiben die übrigen Stücke im Auftrag.
 - Der Abbau gibt Baukosten, Material und fertige Stücke zurück.
+- Das Scanner-Modul hat einen eigenen Platz in der Ausrüstung. **E** in der Liste setzt es ein oder nimmt es heraus, und nur an einer Werkbank. Eingesetzt sucht der Scanner 10 m statt 5 m weit. Es wiegt 1 kg und belegt 1 l.
 
 Die Regeln stehen in `WorkbenchRecipes` und `WorkbenchOperations`.
 

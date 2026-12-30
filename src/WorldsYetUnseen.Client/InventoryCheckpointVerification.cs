@@ -282,6 +282,25 @@ internal static class InventoryCheckpointVerification
             SaveGameValidation.Valid && items!.Count(InventoryItem.Stone) == 18 && blocks!.Blocks.SequenceEqual(construction.Blocks),
             "stone or its blocks did not round trip");
 
+        // A module writes item 10 and equipment slot 4 into the same records. Older versions reject the item as unsupported.
+        var worn = InventoryOperations.Acquire(InventoryState.Starter, [new(InventoryItem.ScannerModule, 1)]).State;
+        foreach (var item in (InventoryItem[])[InventoryItem.Backpack, InventoryItem.Coat, InventoryItem.Tool, InventoryItem.ScannerModule])
+            worn = InventoryOperations.Equip(worn, worn.Carried.First(stack => stack.Item == item).Slot, atWorkbench: true).State;
+        length = InventoryCheckpoint.Write(worn, ConstructionState.Empty, null, player, 5, 123, bytes);
+        saved = Checkpoint(planet, player, bytes.AsSpan(0, length));
+        Check(InventoryCheckpoint.Read(saved, out items, out _, out _, out _) == SaveGameValidation.Valid && items!.HasScannerModule &&
+            items.Equipped.SequenceEqual(worn.Equipped) && items.Carried.SequenceEqual(worn.Carried), "a fitted module did not round trip");
+        // Header, the carried chest, then four equipment records. The module stands last.
+        var module = InventoryCheckpoint.HeaderBytes + InventoryState.SectionHeaderBytes + 4 * InventoryState.StackBytes;
+        foreach (var (at, value, expected) in new[] { (0, (byte)3, SaveGameValidation.Malformed), (0, (byte)5, SaveGameValidation.Malformed),
+            (2, (byte)200, SaveGameValidation.Unsupported), (4, (byte)2, SaveGameValidation.Malformed) })
+        {
+            var damaged = bytes.AsSpan(0, length).ToArray();
+            damaged[module + at] = value;
+            Check(InventoryCheckpoint.Read(Checkpoint(planet, player, damaged), out items, out _, out _, out _) == expected && items is null,
+                "a damaged module was accepted");
+        }
+
         static int Stone(CaveInventory inventory) => inventory.Items.Count(InventoryItem.Stone);
     }
 
