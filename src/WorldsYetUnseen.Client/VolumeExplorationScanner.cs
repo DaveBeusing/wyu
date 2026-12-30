@@ -5,6 +5,7 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
+    private const string ScanClimbNotice = "Scan held while you climb. Press F at the surface.";
     private const string ScanHeldNotice = "Scan held. The ground around you is still loading. Press F again.";
 
     /// <summary>Reads the published terrain once. It never loads terrain and changes nothing.</summary>
@@ -15,8 +16,8 @@ internal sealed partial class VolumeExploration
         if (cave is null)
         {
             var hit = TraceTerrainAim(terrain, state, out var status, out _);
-            if (status == VolumeQueryStatus.CoverageUnavailable)
-                return ScanHeldNotice;
+            if (status is not (VolumeQueryStatus.Contact or VolumeQueryStatus.Clear))
+                return RefusedScanNotice(status);
             var rock = hit is null ? "no rock within 10 m of your aim" : (ReferenceTerrainMaterial)hit.Value.Material switch
             {
                 ReferenceTerrainMaterial.Basalt => "basalt",
@@ -30,6 +31,14 @@ internal sealed partial class VolumeExploration
         return lease is not null && lease.Info == _published && InventoryOrePreview.TryScan(lease, cave.Field, state.Position, out var scan)
             ? DescribeScan(scan, state.Position, () => ReadLookDirection(state)) : ScanHeldNotice;
     }
+
+    private static string RefusedScanNotice(VolumeQueryStatus status) => status switch
+    {
+        VolumeQueryStatus.CoverageUnavailable => ScanHeldNotice,
+        VolumeQueryStatus.BudgetExceeded => "Scan reached its work limit. Aim at closer terrain.",
+        VolumeQueryStatus.Invalid => "Scan is invalid. Reopen the world from its last checkpoint.",
+        _ => "Scan was refused. Move or aim elsewhere, then press F again.",
+    };
 
     private static string DescribeScan(OreScan scan, PlanetVector foot, Func<PlanetVector> look)
     {

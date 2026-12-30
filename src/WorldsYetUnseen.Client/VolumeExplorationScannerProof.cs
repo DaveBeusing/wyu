@@ -24,6 +24,10 @@ internal sealed partial class VolumeExploration
     {
         var foot = new PlanetVector(4000, 0, 0);
         PlanetVector Look() => new(0, 1, 0);
+        var refusals = new[] { VolumeQueryStatus.CoverageUnavailable, VolumeQueryStatus.BudgetExceeded, VolumeQueryStatus.Invalid,
+            VolumeQueryStatus.InitialOverlap }.Select(RefusedScanNotice).ToArray();
+        Check(refusals.Distinct().Count() == refusals.Length && refusals.All(text => !text.Contains("no rock", StringComparison.Ordinal)),
+            "A refused scan hides its reason.");
         Check(DescribeScan(default, foot, Look) == "Scanner: no ore within 5 m", "An empty scan has the wrong text.");
         Check(DescribeScan(new(1, new(3997, 0, 0)), foot, Look) == "Scanner: Ember ore 3.0 m\nDirectly below\n1 ore cell within 5 m",
             "Ore below the feet has the wrong text.");

@@ -460,6 +460,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 continue;
             }
             var saveRequested = PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10);
+            if (!scripted && _caveExitWaypoint >= 0 && !loadHeld && PrototypeMenu.Pressed(input, InputControl.F))
+                Notice(ScanClimbNotice);
             if (!scripted && (!_constructionOpen || saveRequested) && (_caveExitWaypoint < 0 || loadHeld) &&
                 await HandleWorldCommandsAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
             {
