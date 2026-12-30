@@ -62,6 +62,15 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         }
     }
     internal D3D12Renderer? Current { get; private set; }
+
+    /// <summary>Selects the effects of the opened world. The device reads them once, when it is created.</summary>
+    internal void EnableSkyEffects(VolumeAuroraOptions options)
+    {
+        if (_device is not null)
+            throw new InvalidOperationException("Sky effects must be selected before the graphics device starts.");
+        volumeAurora = true;
+        groundFogPreview = options.RequiresForegroundOptics;
+    }
     internal Wp11WarpReadback? WarpReadback { get; init; }
     internal R09NativeUploadGate? R09UploadGate { get; private set; }
     internal R09IndependentTexturePressure? TexturePressure { get; } = qualifyR09 && R09IndependentTexturePressure.Requested

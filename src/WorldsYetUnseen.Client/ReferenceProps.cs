@@ -8,7 +8,8 @@ using static WorldsYetUnseen.Client.FlightVector;
 namespace WorldsYetUnseen.Client;
 
 /// <summary>Versioned Far Horizon placement in a planet-centred lattice.</summary>
-internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false, bool distant = false)
+internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false, bool texturedStones = false,
+    bool distant = false)
 {
     static ReferenceProps() { }
     private const uint Recipe = 1;
@@ -25,7 +26,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static readonly Lazy<D3D12PropAsset[]> Assets = new(CreateAssets);
     private static readonly Lazy<D3D12PropAsset[]> OrbitAssets = new(() => CreateOrbitAssets(false));
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
-    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, distant);
+    private static readonly Lazy<D3D12PropAsset[]> StoneAssets = new(() =>
+        [Assets.Value[0], ReferenceStones.Boulder, Assets.Value[2], ReferenceStones.ScreeAsset]);
+    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant);
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
     private readonly Dictionary<PropCellKey, PlanetVector>? _observedBoulders = orbitBoulder && observeBoulder ? [] : null;
@@ -343,7 +346,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                     continue;
                 if (placements.Count == 0)
                     origin = foot;
-                placements.Add(Place(ordinal, kind, hash, up, foot, origin));
+                placements.Add(Place(ordinal, kind, hash, up, foot, origin, hits[0].Normal));
             }
             result.Add(new(request, origin, placements.ToArray(), supports.ToArray()));
         }
@@ -385,11 +388,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static bool ClearsLandingPad(PlanetVector foot) =>
         Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
 
-    private PropPlacement Place(uint ordinal, int kind, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin)
+    private PropPlacement Place(uint ordinal, int kind, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin,
+        PlanetVector ground)
     {
         var normalVector = Vector3.Normalize(new((float)up.X, (float)up.Y, (float)up.Z));
-        var tilt = normalVector.Y < -0.9999f ? Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI) :
-            Quaternion.Normalize(new Quaternion(Vector3.Cross(Vector3.UnitY, normalVector), 1 + normalVector.Y));
+        var tilt = ReferenceStones.Tilt(normalVector);
         var spin = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)((hash >> 16 & 255) * (Math.Tau / 256)));
         var delta = Subtract(foot, origin);
         var tint = kind switch
@@ -401,8 +404,15 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         };
         tint = PropUvMaterials.InstanceTint(_assets[kind], tint);
         tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
-        return new(ordinal, kind, new((float)delta.X, (float)delta.Y, (float)delta.Z),
-            tilt * spin, 0.7f + (hash >> 24 & 255) / 512f, tint);
+        var rotation = tilt * spin;
+        var offset = Vector3.Zero;
+        var scale = 0.7f + (hash >> 24 & 255) / 512f;
+        if (texturedStones && kind is (1 or 3))
+        {
+            (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
+            tint = ReferenceStones.Tint(hash);
+        }
+        return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
     }
 
     private static bool Affects(LatticeCoordinate point, VolumeBrushIntent edit)
@@ -431,9 +441,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return value ^ (value >> 31);
     }
 
-    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool distant)
+    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant)
     {
-        var assets = orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
+        var assets = texturedStones ? StoneAssets.Value : orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
         return distant ? WithDistantRange(assets) : assets;
     }
 

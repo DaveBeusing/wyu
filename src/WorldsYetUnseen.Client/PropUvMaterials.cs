@@ -11,17 +11,20 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>Versioned, object-local box UV mapping for the existing verified Boulder geometry.</summary>
 /// <remarks>This is generated mapping, not restored author UVs. Triangles keep their positions/winding,
-/// with duplicated corners so each dominant-plane chart has a complete flat normal/tangent basis.</remarks>
+/// with duplicated corners so each dominant-plane chart has a complete normal/tangent basis. Version 2 shades across
+/// edges below the crease angle; version 1 gave every triangle its own flat normal.</remarks>
 internal static class PropUvMaterials
 {
     static PropUvMaterials() { }
-    internal const int MappingVersion = 1;
+    internal const int MappingVersion = 2;
     internal const uint MaterialKey = OrbitDemoPreset.BoulderMaterial;
     private const int NearTriangleLimit = 2500;
     private const int FarTriangleLimit = 500;
     private const float Radius = 1.35f;
     // One UV tile spans one metre in object coordinates, unchanged across both LODs and instances.
     private const float UvScale = 1;
+    // Neighbours within about 53 degrees share a rounded normal. Sharper edges stay hard.
+    private const float CreaseCosine = .6f;
     private static readonly Lazy<CookedStaticMesh> Near = new(() => Generate(OrbitDemoPreset.LoadUnmappedBoulder(0), NearTriangleLimit));
     private static readonly Lazy<CookedStaticMesh> Far = new(() => Generate(OrbitDemoPreset.LoadUnmappedBoulder(1), FarTriangleLimit));
 
@@ -58,13 +61,12 @@ internal static class PropUvMaterials
         BinaryPrimitives.WriteUInt32LittleEndian(sidecar.AsSpan(4), 1);
         BinaryPrimitives.WriteInt32LittleEndian(sidecar.AsSpan(8), count);
         BinaryPrimitives.WriteUInt32LittleEndian(sidecar.AsSpan(12), 7);
+        var normals = CornerNormals();
         for (int first = 0; first < count; first += 3)
         {
             var a = Position(first); var b = Position(first + 1); var c = Position(first + 2);
             var e1 = b - a; var e2 = c - a;
             var cross = Vector3.Cross(e1, e2);
-            if (!float.IsFinite(cross.LengthSquared()) || cross.LengthSquared() <= 1e-18f)
-                throw new InvalidDataException("Prop UV mapping rejects a degenerate triangle.");
             var normal = Vector3.Normalize(cross);
             var dominant = Vector3.Abs(normal);
             var uAxis = dominant.X >= dominant.Y && dominant.X >= dominant.Z ? Vector3.UnitZ : Vector3.UnitX;
@@ -77,11 +79,11 @@ internal static class PropUvMaterials
             var tangent = (e1 * d2.Y - e2 * d1.Y) / determinant;
             var bitangent = (e2 * d1.X - e1 * d2.X) / determinant;
             float handedness = Vector3.Dot(Vector3.Cross(normal, tangent), bitangent) < 0 ? -1 : 1;
-            if (!MaterialTangentBasis.TryCreate(normal, tangent, handedness, out var basis))
-                throw new InvalidDataException("Prop UV mapping produced an invalid tangent basis.");
             for (int corner = 0; corner < 3; corner++)
             {
                 int output = first + corner;
+                if (!MaterialTangentBasis.TryCreate(normals[output], tangent, handedness, out var basis))
+                    throw new InvalidDataException("Prop UV mapping produced an invalid tangent basis.");
                 positions[output] = Position(output);
                 indices[output] = (uint)output;
                 if (colors.Length != 0) colors[output] = mesh.Colors[(int)mesh.Indices[output]];
@@ -99,6 +101,39 @@ internal static class PropUvMaterials
             throw new InvalidDataException($"Generated prop UV attributes failed validation ({error}).");
         var generated = RenderMesh.Create(positions, indices, colors);
         return source with { Mesh = generated, Attributes = attributes, GeometrySha256 = GeometryDigest(generated) };
+
+        // Weighting by the corner angle keeps the result independent of how a face is split into triangles.
+        Vector3[] CornerNormals()
+        {
+            var faces = new Vector3[count / 3];
+            var around = new Dictionary<Vector3, List<(int Face, float Angle)>>(mesh.Positions.Length);
+            for (int first = 0; first < count; first += 3)
+            {
+                var a = Position(first); var b = Position(first + 1); var c = Position(first + 2);
+                var cross = Vector3.Cross(b - a, c - a);
+                if (!float.IsFinite(cross.LengthSquared()) || cross.LengthSquared() <= 1e-18f)
+                    throw new InvalidDataException("Prop UV mapping rejects a degenerate triangle.");
+                faces[first / 3] = Vector3.Normalize(cross);
+                Add(a, b, c); Add(b, c, a); Add(c, a, b);
+
+                void Add(Vector3 corner, Vector3 next, Vector3 previous)
+                {
+                    if (!around.TryGetValue(corner, out var list)) around.Add(corner, list = []);
+                    var cosine = Vector3.Dot(Vector3.Normalize(next - corner), Vector3.Normalize(previous - corner));
+                    list.Add((first / 3, MathF.Acos(Math.Clamp(cosine, -1, 1))));
+                }
+            }
+            var result = new Vector3[count];
+            for (int corner = 0; corner < count; corner++)
+            {
+                var own = faces[corner / 3];
+                var sum = Vector3.Zero;
+                foreach (var (face, angle) in around[Position(corner)])
+                    if (Vector3.Dot(own, faces[face]) >= CreaseCosine) sum += faces[face] * angle;
+                result[corner] = Vector3.Normalize(sum);
+            }
+            return result;
+        }
 
         Vector3 Position(int index)
         {

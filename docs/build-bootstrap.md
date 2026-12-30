@@ -618,6 +618,22 @@ each page and Esc skips it. In **Settings**, Left and Right edit the
 selected value. Reset stages the defaults, Apply saves them, and Cancel
 or Esc discards the draft.
 
+**Sky and hills** opens a page with the preview effects. All are off by default:
+
+| Setting | Values | Same as the start option |
+| --- | --- | --- |
+| Night sky | Off, Stars, Stars and aurora | `--volume-aurora` (Stars: with `--preview-activity 0`) |
+| Clouds | Off, Low, High, Layers | `--preview-clouds` (Low: with `--preview-cloud-shape-only`; Layers: with `--preview-cloud-layers`) |
+| Ground fog | Off, On | `--preview-ground-fog` |
+| Distant hills | Off, On | `--preview-distant-terrain` |
+
+Any effect also shows the stars. The effects need a Far Horizon world (**New Far
+Horizon World** in the world selector) and start when you next open one, because
+the renderer selects them at startup. Other world types open unchanged. In a
+running world the page shows what is active, or why the effects are not drawn.
+They change the picture only: the world clock, weather, saves and collision rules
+stay the same. Start options take precedence over the saved choice.
+
 Settings live in `%LOCALAPPDATA%\WorldsYetUnseen\Alpha\settings.json`.
 An invalid file is kept when the client starts with defaults. Applying
 settings saves the rejected file beside the new one for diagnosis.
@@ -654,8 +670,9 @@ rescue mission, press **Esc** to pause and release mouse look. Use **Up/Down**
 and **Enter** to select **Resume**, **Save**, **Settings**, **Controls**, **Leave**,
 or **Save and Leave**.
 **Settings** offers the same options as the start menu: window size, mouse
-sensitivity and inversion, volumes and mute. **Apply** saves them and uses them
-at once, without leaving the world. If the window size or the file cannot be
+sensitivity and inversion, volumes, mute, and sky and hills. **Apply** saves them
+and uses them at once, without leaving the world. Only sky and hills wait until you
+next open a world. If the window size or the file cannot be
 changed, the previous settings stay in use. Sessions without a settings directory
 apply changes until you leave. **Controls** lists the keys that work in the current
 session. **Esc** returns from both pages to the pause menu.

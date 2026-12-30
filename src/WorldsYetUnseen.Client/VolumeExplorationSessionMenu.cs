@@ -69,7 +69,7 @@ internal sealed partial class VolumeExploration
 
     private ExplorationSessionMenu OpenSessionMenu(string controls, CancellationToken token) =>
         new(new SessionMenu(new SettingsTarget(() => AudioSettings, ApplySettings,
-            AudioSettingsStore is { } store ? store.Publish : null), controls), token);
+            AudioSettingsStore is { } store ? store.Publish : null, skyStatus: ReadSkyEffectsStatus), controls), token);
 
     private void ApplySettings(AlphaSettings value)
     {
@@ -81,7 +81,7 @@ internal sealed partial class VolumeExploration
     // Only keys that act in this world and session.
     private string ExplorationControls()
     {
-        var dig = cave is null ? "E remove terrain · Q add terrain | 1/2 fill material" : "E mine · Q fill | Space climb at the exit rope";
+        var dig = cave is null ? "E remove terrain · Q add terrain | 1/2 fill material" : "E mine · Q fill | Space climb out of the cave";
         var flight = cave is null || Connected ? "F6 flight | " : "";
         var test = freeTestWorld ? "F2 test actions · " : "";
         return $"WASD move · Mouse look | {dig} | I inventory{(ConstructionRenderer is null ? "" : " · B build")} | {flight}" +

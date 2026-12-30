@@ -1,0 +1,177 @@
+using System.Diagnostics;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Client;
+using static WorldsYetUnseen.Client.FlightVector;
+
+namespace WorldsYetUnseen.Gameplay.Tests;
+
+/// <summary>WP17 portable cave round trips. The player walks from the start into the deep shaft and climbs back to the
+/// surface through the same published terrain windows that the game loads. No renderer is involved.</summary>
+internal static class CaveExitTests
+{
+    private static readonly Guid World = new("5d0f6d0a-0c7c-4a53-9a0e-5a1f6f7a4c11");
+    private const int WalkedTicks = 12 * 60;
+    private const int MaximumClimbTicks = 60 * 60;
+
+    /// <summary>Holding W from the start drops the player far below the fixed rope. There must be a way back.</summary>
+    internal static void DeepShaftLeadsBackToTheSurface()
+    {
+        RoundTrip(new CavePlanet(World, CavePlanet.Seed), 1, 0);
+        foreach (var seed in new ulong[] { 42, 20261111, ulong.MaxValue })
+            RoundTrip(new CavePlanet(World, seed, connected: true), 1, 0);
+    }
+
+    /// <summary>Places from random walks where the resting body reports contact in every direction.</summary>
+    internal static void TightPlacesLeadBackToTheSurface()
+    {
+        ClimbOut(new CavePlanet(World, CavePlanet.Seed), new(4056.9973835580504, 27.14731414898807, 34.003086642985956));
+        ClimbOut(new CavePlanet(World, 95028, connected: true), new(4123.624538456675, 39.04623633170557, 34.68923277876101));
+        ClimbOut(new CavePlanet(World, 23757, connected: true), new(4128.905267629355, 40.84852821832331, 31.675347220199125));
+    }
+
+    /// <summary>Terrain in the loaded window can differ from the natural cave. The route must respect that.</summary>
+    internal static void ChangedTerrainChangesTheRoute()
+    {
+        var planet = new CavePlanet(World, CavePlanet.Seed, connected: true);
+        var foot = new PlanetVector(4094, 33, 34);
+        // Fill the shaft above the player. The natural way straight up is closed, so the climb needs another cave mouth.
+        var filled = new FilledShaft(planet.Field, 4108, 4112);
+        PlanetVector[] natural = [], changed = [];
+        InWindow(planet, planet.Field, foot, (lease, _) => natural = CaveExit.Find(planet.Field, lease, foot));
+        InWindow(planet, filled, foot, (lease, _) => changed = CaveExit.Find(planet.Field, lease, foot));
+        Check(Crosses(natural), "The natural route does not use the shaft.");
+        Check(changed.Length > 0 && !Crosses(changed), "The route ignores filled terrain.");
+
+        static bool InPlug(PlanetVector point) => point.X is > 4107 and < 4113 && Math.Abs(point.Y - 32) < 16 && Math.Abs(point.Z - 32) < 16;
+        static bool Crosses(PlanetVector[] route)
+        {
+            for (var index = 1; index < route.Length; index++)
+            for (var part = 0; part <= 64; part++)
+                if (InPlug(Add(route[index - 1], Scale(Subtract(route[index], route[index - 1]), part / 64.0))))
+                    return true;
+            return false;
+        }
+    }
+
+    /// <summary>The start and the surface around it are not underground, so the climb key does nothing there.</summary>
+    internal static void SurfaceIsNotUnderground()
+    {
+        foreach (var seed in new ulong[] { 42, 20261111, 1, ulong.MaxValue })
+        {
+            var planet = new CavePlanet(World, seed, connected: true);
+            var depth = CaveExit.Depth(planet.Field, Start(planet).Position);
+            Check(depth < CaveExit.MinimumDepth, $"Seed {seed}: the start counts as {depth:F2} m underground.");
+        }
+    }
+
+    private static void RoundTrip(CavePlanet planet, double forward, double right)
+    {
+        var state = Start(planet);
+        for (var tick = 0; tick < WalkedTicks;)
+            InWindow(planet, planet.Field, state.Position, (_, terrain) =>
+            {
+                var frame = PlanetLocalFrame.Create(state.Position);
+                while (tick < WalkedTicks && !frame.TryRebase(state.Position, out PlanetLocalFrame _))
+                {
+                    var draft = CaveTerrain.TryPlanMovement(terrain, state, forward, right, out var status)
+                        ?? throw new InvalidOperationException($"{Name(planet)}: the way down held at tick {tick} ({status}).");
+                    state = draft.Result.State;
+                    tick++;
+                }
+            });
+        var depth = CaveExit.Depth(planet.Field, state.Position);
+        Check(depth > 25, $"{Name(planet)}: the walk ended only {depth:F1} m deep and does not cover the shaft.");
+        ClimbOut(planet, state.Position);
+    }
+
+    // Only the position is known here, as after Continue. Each step uses the climbing query of the game.
+    private static void ClimbOut(CavePlanet planet, PlanetVector foot)
+    {
+        var name = Name(planet);
+        var state = new PlanetWalkState(foot, CavePlanet.Heading, default);
+        PlanetVector[] route = [];
+        var elapsed = TimeSpan.Zero;
+        InWindow(planet, planet.Field, foot, (lease, _) =>
+        {
+            var started = Stopwatch.GetTimestamp();
+            route = CaveExit.Find(planet.Field, lease, foot);
+            elapsed = Stopwatch.GetElapsedTime(started);
+        });
+        Check(route.Length > 0, $"{name}: no way to the surface from {foot}.");
+
+        var ticks = 0;
+        for (var waypoint = 0; waypoint < route.Length;)
+            InWindow(planet, planet.Field, state.Position, (_, terrain) =>
+            {
+                var frame = PlanetLocalFrame.Create(state.Position);
+                while (waypoint < route.Length && !frame.TryRebase(state.Position, out PlanetLocalFrame _))
+                {
+                    var remaining = Subtract(route[waypoint], state.Position);
+                    var distance = Length(remaining);
+                    if (distance <= 0.000001)
+                    {
+                        waypoint++;
+                        continue;
+                    }
+                    Check(++ticks <= MaximumClimbTicks, $"{name}: the climb does not end.");
+                    var draft = terrain.TryPlanCaveClimb(state, Scale(remaining, Math.Min(1, 0.12 / distance)), out var status, CaveTerrain.Queries);
+                    if (draft?.Result.Status != PlanetWalkStatus.Moved)
+                        throw new InvalidOperationException($"{name}: the climb is blocked at waypoint {waypoint} of {route.Length} ({status}).");
+                    state = draft.Result.State;
+                }
+            });
+        var grounded = false;
+        InWindow(planet, planet.Field, state.Position, (_, terrain) =>
+        {
+            for (var tick = 0; tick < 120 && !grounded; tick++)
+            {
+                var draft = CaveTerrain.TryPlanMovement(terrain, state, 0, 0, out var status)
+                    ?? throw new InvalidOperationException($"{name}: the landing held ({status}).");
+                state = draft.Result.State;
+                grounded = draft.Result.Grounded;
+            }
+        });
+        var depth = CaveExit.Depth(planet.Field, state.Position);
+        Check(grounded && Math.Abs(depth) < 1, $"{name}: the climb ended {depth:F2} m below the surface, grounded {grounded}.");
+        Console.WriteLine(FormattableString.Invariant(
+            $"{name}: back from {CaveExit.Depth(planet.Field, foot):F1} m in {ticks / 60.0:F1} s over {route.Length} points, search {elapsed.TotalMilliseconds:F1} ms"));
+    }
+
+    private static string Name(CavePlanet planet) => $"V{planet.Descriptor.GeneratorVersion} seed {planet.Descriptor.Seed}";
+
+    private static PlanetWalkState Start(CavePlanet planet)
+    {
+        PlanetWalkState? start = null;
+        foreach (var probe in CaveTerrain.Probes())
+        {
+            InWindow(planet, planet.Field, probe, (lease, _) => start = CaveTerrain.TryConfirm(lease, probe));
+            if (start is not null)
+                break;
+        }
+        return start ?? throw new InvalidOperationException($"{Name(planet)}: no confirmed start.");
+    }
+
+    // The game loads a new window whenever the player leaves the rebase distance.
+    private static void InWindow(CavePlanet planet, IPlanetBrickSource source, PlanetVector position,
+        Action<VolumeStreamingLease, VolumeStreamingCoordinator> run) =>
+        ConnectedPlanetTests.PublishAsync(source, CaveTerrain.Select(planet.Descriptor, position, CavePlanet.Heading), terrain =>
+        {
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing cave collision");
+            run(lease, terrain);
+        }).GetAwaiter().GetResult();
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+
+    /// <summary>The natural cave with solid rock between two heights of the shaft.</summary>
+    private sealed class FilledShaft(PlanetGeologyField natural, long from, long to) : IPlanetBrickSource
+    {
+        public PlanetDescriptor Descriptor => natural.Descriptor;
+        public long SampleDensity(LatticeCoordinate vertex) => vertex.X >= from && vertex.X <= to
+            ? Math.Min(natural.SampleDensity(vertex), -4 * PlanetDensityField.UnitsPerCell) : natural.SampleDensity(vertex);
+        public ushort SampleMaterial(LatticeCoordinate cell) => natural.SampleMaterial(cell);
+    }
+}

@@ -2,8 +2,11 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
+    <!-- Recompiling warm code can grow the runtime's cast cache on the test thread. Allocation tests would count that. -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/WorldsYetUnseen.Client/CaveExit.cs" Link="CaveExit.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CavePlanet.cs" Link="CavePlanet.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/FlightVector.cs" Link="FlightVector.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SurfaceSites.cs" Link="SurfaceSites.cs" />

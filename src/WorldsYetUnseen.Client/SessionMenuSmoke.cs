@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Groundwork.Core;
+using Groundwork.Rendering.D3D12;
 
 namespace WorldsYetUnseen.Client;
 
@@ -13,6 +14,8 @@ internal static class SessionMenuSmoke
         VerifySettings();
         VerifySettingsFailures();
         VerifyControls();
+        VerifySkyEffects();
+        VerifySkyEffectsMode();
     }
 
     private static void VerifySession()
@@ -75,7 +78,7 @@ internal static class SessionMenuSmoke
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
-            Select(menu, InputControl.Down, 6);
+            Select(menu, InputControl.Down, 7);
             RequireCaption(menu, "> Apply");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             var expected = new AlphaSettings(2, 125, false, 0.5f, Muted: true);
@@ -109,7 +112,7 @@ internal static class SessionMenuSmoke
         // A rejected Apply keeps the draft open and names the reason.
         var menu = new SessionMenu(target, Controls);
         OpenSettings(menu);
-        Select(menu, InputControl.Down, 7);
+        Select(menu, InputControl.Down, 8);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
         RequireCaption(menu, "> Apply", "Settings could not be saved");
 
@@ -131,6 +134,101 @@ internal static class SessionMenuSmoke
         if (!menu.IsOpen)
             throw new InvalidOperationException("Closing Controls must return to the pause menu.");
         RequireCaption(menu, "> Controls");
+    }
+
+    private static void VerifySkyEffects()
+    {
+        var live = AlphaSettings.Defaults;
+        var directory = Path.Combine(Path.GetTempPath(), $"wyu-sky-settings-{Guid.NewGuid():N}");
+        var store = new AlphaSettingsStore(directory);
+        try
+        {
+            var menu = new SessionMenu(new SettingsTarget(() => live, applied => live = applied, store.Publish,
+                static _ => true, static _ => true, static () => "Active now: none"), Controls);
+            OpenSettings(menu);
+            RequireCaption(menu, "Sky and hills Off");
+            Select(menu, InputControl.Down, 7);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            RequireCaption(menu, "> Night sky Off", "Clouds Off", "Ground fog Off", "Distant hills Off", "Active now: none");
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
+            Select(menu, InputControl.Right, 5);
+            RequireCaption(menu, "Night sky Stars (shown with other effects)", "> Clouds Layers");
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
+            Select(menu, InputControl.Down, 2);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
+            Expect(menu, SessionMenuAction.None, FocusLoss(InputControl.Right));
+            RequireCaption(menu, "Clouds High", "> Distant hills On");
+            // Escape keeps the draft and returns to the settings.
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
+            RequireCaption(menu, "> Sky and hills On");
+            if (live != AlphaSettings.Defaults || Directory.Exists(directory))
+                throw new InvalidOperationException("Sky effects must wait for Apply.");
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            var expected = AlphaSettings.Defaults with { Sky = new(Clouds: CloudEffect.High, DistantHills: true) };
+            if (live != expected || store.Load() != (expected, null))
+                throw new InvalidOperationException("Applied sky effects must reach the session and the settings file.");
+            RequireCaption(menu, "Settings saved. Sky and hills change when you next open a Far Horizon world");
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static void VerifySkyEffectsMode()
+    {
+        foreach (var night in Enum.GetValues<NightSkyEffect>())
+        foreach (var clouds in Enum.GetValues<CloudEffect>())
+        foreach (var fog in new[] { false, true })
+        foreach (var hills in new[] { false, true })
+        foreach (var test in new[] { false, true })
+        {
+            var effects = new SkyEffects(night, clouds, fog, hills);
+            var (options, reason) = SkyEffectsMode.Select(effects, true, false, false, test);
+            if (!effects.Any)
+            {
+                Require(options is null && reason is null, "Without a choice, a world must keep its ordinary renderer.");
+                continue;
+            }
+            options!.RequireHostMode(test);
+            // The options must not reach the clock, camera, walking or edits.
+            Require(reason is null && SkyEffectsMode.FromOptions(options) == effects.Shown &&
+                options with { PreviewActivity = null, PreviewClouds = false, PreviewCloudShapeOnly = false, PreviewCloudLayers = false,
+                    PreviewGroundFog = false, PreviewDistantTerrain = false } == new VolumeAuroraOptions(FreeTestWorld: test),
+                $"{effects} did not select exactly its own options.");
+        }
+
+        var chosen = new SkyEffects(NightSkyEffect.Aurora, CloudEffect.Layers, true, true);
+        Require(SkyEffectsMode.Select(chosen, false, false, false, false) == (null, SkyEffectsMode.OtherWorld) &&
+            SkyEffectsMode.Select(chosen, true, true, false, false) == (null, SkyEffectsMode.Import) &&
+            SkyEffectsMode.Select(chosen, true, false, true, false) == (null, SkyEffectsMode.TestMode),
+            "Worlds without sky effects must open unchanged and name the reason.");
+
+        var all = SkyEffectsMode.ToOptions(chosen, false);
+        const string Names = "stars and aurora, cloud layers, ground fog, distant hills";
+        Require(Status(null, null) == "Active now: none" && Status(null, null, SkyEffectsMode.OtherWorld) == $"Not active: {SkyEffectsMode.OtherWorld}" &&
+            Status(all, D3D12OpticalStatus.ReadyRasterForeground) == $"Active now: {Names}" &&
+            Status(all, null) == $"Chosen: {Names}. Waiting for the renderer" &&
+            Status(all, D3D12OpticalStatus.ReadyRasterForeground, sceneColor: false).Contains("Cloud layers are not drawn", StringComparison.Ordinal) &&
+            Status(all, D3D12OpticalStatus.ReadyRasterForeground, skyEnabled: false).StartsWith("Active now: distant hills.", StringComparison.Ordinal),
+            "The menu must name the effects of the running world.");
+        foreach (var status in Enum.GetValues<D3D12OpticalStatus>())
+            if (status is not (D3D12OpticalStatus.ReadyRasterForeground or D3D12OpticalStatus.ReadyRasterSky or D3D12OpticalStatus.Disabled))
+                Require(Status(all, status) == $"Chosen: {Names}. Clouds, aurora and fog are not drawn: Budget",
+                    $"The menu must not call {status} active.");
+        Require(Status(SkyEffectsMode.ToOptions(new(NightSkyEffect.Stars), false), null) == "Active now: stars",
+            "Stars do not wait for the optical pass.");
+
+        static string Status(VolumeAuroraOptions? options, D3D12OpticalStatus? status, string? reason = null,
+            bool skyEnabled = true, bool sceneColor = true) =>
+            SkyEffectsMode.Describe(options, reason, skyEnabled, sceneColor, status, "Budget");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
     }
 
     private static void OpenSettings(SessionMenu menu)

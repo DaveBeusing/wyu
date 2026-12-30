@@ -16,18 +16,25 @@ check, so a successful metadata observation does not promise that saving is
 currently available.
 
 Use **Up/Down** to select, **Enter** to open and **Esc** to leave the selector.
-**F5** refreshes while retaining the selected world identity when it still
-exists. **More worlds** continues the bounded scan. Each page contains at most
-32 worlds and examines at most 256 filesystem entries. A sparse segment may
-therefore be empty while more entries remain. Missing-manifest directories and
+**F2** names the selected world. A name has up to 24 letters, digits, spaces and
+`.` `,` `-`; an empty name removes it. **F5** refreshes while retaining the
+selected world identity when it still exists. **More worlds** continues the
+bounded scan. Each page contains at most 32 worlds and examines at most 256
+filesystem entries. A sparse segment may therefore be empty while more entries
+remain. Missing-manifest directories and
 orphaned manifests stay visible so an unavailable world is not silently hidden.
 
 The list also refreshes after a failed open or returning from seed/import
 confirmation. Normal and Free Test World catalogues keep their separate roots;
-this does not add rename, delete or import actions or change session exits.
+this does not add delete or import actions or change session exits.
 Checkpoint information is inspected only for the selected entry, with at most
 one outstanding read and no queued work for every row. Stale completions never
 replace another world's metadata or notice.
+
+The name is stored as UTF-8 text in `<world identity>.name` beside the world
+manifest and is replaced atomically. It is display text only: naming changes
+neither the manifest nor the checkpoint, and a missing or damaged name file
+shows the world without a name. Importing a world into a new slot keeps its name.
 
 The save time is the last write time of the committed checkpoint file. The save
 format does not store it, so existing worlds show it too. Copying a save with a

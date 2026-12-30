@@ -51,9 +51,12 @@ internal sealed partial class WorldCatalogueDirectory : IDisposable
         }
     }
 
-    internal FileStream OpenManifest(Guid id)
+    internal FileStream OpenManifest(Guid id) => OpenFile($"{id:N}.wyu");
+    internal FileStream OpenName(Guid id) => OpenFile($"{id:N}.name");
+
+    private FileStream OpenFile(string name)
     {
-        var handle = Open(Path.Combine(Root, $"{id:N}.wyu"), 0x80000000, 1);
+        var handle = Open(Path.Combine(Root, name), 0x80000000, 1);
         try
         {
             Verify(handle, directory: false);
@@ -91,7 +94,7 @@ internal sealed partial class WorldCatalogueDirectory : IDisposable
         {
             if (!GetStandardInformation(handle, 1, out var standard, 24)) throw Win32Error();
             if (standard.Links != 1)
-                throw new InvalidDataException("World manifests must have a single directory entry.");
+                throw new InvalidDataException("World catalogue files must have a single directory entry.");
         }
     }
 

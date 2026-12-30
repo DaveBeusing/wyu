@@ -97,7 +97,7 @@ internal sealed partial class ReferenceProps
         var maximum = new PlanetVector(minimum.X + edge, minimum.Y + edge, minimum.Z + edge);
         var center = Scale(Unit(Scale(Add(minimum, maximum), 0.5)), planetRadius);
         var window = new List<(PropCellKey, PlanetVector)>(WindowCellCapacity);
-        var groups = new Dictionary<PropCellKey, List<(uint Ordinal, int Kind, ulong Hash, PlanetVector Up, PlanetVector Foot)>>();
+        var groups = new Dictionary<PropCellKey, List<(uint Ordinal, int Kind, ulong Hash, PlanetVector Up, PlanetVector Foot, PlanetVector Normal)>>();
 
         for (var axis = 0; axis < 3; axis++)
         {
@@ -127,7 +127,7 @@ internal sealed partial class ReferenceProps
             group.Sort((left, right) => left.Ordinal.CompareTo(right.Ordinal));
             var origin = group[0].Foot;
             cells.Add(new(key, new(origin.X, origin.Y, origin.Z),
-                group.ConvertAll(prop => Place(prop.Ordinal, prop.Kind, prop.Hash, prop.Up, prop.Foot, origin)).ToArray()));
+                group.ConvertAll(prop => Place(prop.Ordinal, prop.Kind, prop.Hash, prop.Up, prop.Foot, origin, prop.Normal)).ToArray()));
             instances += group.Count;
         }
         return new(selection.Minimum, selection.Width, window.ToArray(), cells.ToArray());
@@ -162,8 +162,8 @@ internal sealed partial class ReferenceProps
                 }
                 if (ordinal < 5)
                     continue;
-                foot = Scale(up, planetRadius + Ground(Scale(up, expected), up, out var slope));
-                if (slope < MinimumSlope || ClearsLandingPad(foot))
+                foot = Scale(up, planetRadius + Ground(Scale(up, expected), up, out var normal));
+                if (Dot(up, normal) < MinimumSlope || ClearsLandingPad(foot))
                     continue;
                 var kind = Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant);
                 if (kind is not (StoneModelIndex or TreeModelIndex))
@@ -172,7 +172,7 @@ internal sealed partial class ReferenceProps
                 if (!groups.TryGetValue(owner, out var group))
                     groups.Add(owner, group = []);
                 var member = (uint)((key.Y & 3) * DistantCellSpan + (key.X & 3));
-                group.Add((member * Candidates + (uint)ordinal, kind, hash, up, foot));
+                group.Add((member * Candidates + (uint)ordinal, kind, hash, up, foot, normal));
             }
         }
 
@@ -190,10 +190,10 @@ internal sealed partial class ReferenceProps
     }
 
     // These hash bits decide nothing else, so the share is independent of place, spin and size.
-    private static double Rank(ulong hash) => (hash >> 40 & 0xffff) / 65536d;
+    private static double Rank(ulong hash) => (hash >> 48) / 65536d;
 
-    /// <summary>Height of the uncarved ground and the cosine of its slope, as the drawn hills have it.</summary>
-    private double Ground(PlanetVector expected, PlanetVector up, out double slope)
+    /// <summary>Height of the uncarved ground and its normal, as the drawn hills have it.</summary>
+    private double Ground(PlanetVector expected, PlanetVector up, out PlanetVector normal)
     {
         var planetRadius = planet.Descriptor.RadiusMeters;
         // The landform varies along the ray too, so sample it at the expected ground.
@@ -205,7 +205,7 @@ internal sealed partial class ReferenceProps
         var c = Elevation(new(vertex.X - step, vertex.Y + step, vertex.Z - step));
         var d = Elevation(new(vertex.X - step, vertex.Y - step, vertex.Z + step));
         var gradient = Scale(new(a + b - c - d, a - b + c - d, a - b - c + d), 0.25 / step);
-        slope = Dot(up, Unit(Subtract(up, gradient)));
+        normal = Unit(Subtract(up, gradient));
         // Follow the slope from the sampled lattice vertex to the ray, as the drawn hills do.
         var rise = Dot(gradient, up);
         return Math.Abs(rise) < 0.75
