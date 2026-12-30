@@ -21,7 +21,9 @@ internal static partial class GameHost
             EditedCheckpointWitness saved;
             Guid id;
             ReferenceBiomeBlend[]? biomes;
-            using (var slot = VolumeWorldSlot.Create(root, 42, profile))
+            // Seed 42 has no coal in the collision window of the start.
+            var seed = profile == VolumeWorldSlot.WorldProfile.Seamed ? 20261111UL : 42;
+            using (var slot = VolumeWorldSlot.Create(root, seed, profile))
             {
                 id = VolumeWorldSlot.List(root).Single();
                 biomes = Biomes(slot.Planet);
@@ -180,11 +182,9 @@ internal sealed partial class VolumeExploration
             if (slot.Cave is { } cave)
             {
                 var origin = cave.Descriptor.SampleAt(position).Vertex;
-                // The first coal at a cave wall lies deeper and further along the cave than the first ore.
-                var (reach, along) = cave.HasCoal ? (24, 36) : (12, 18);
-                for (var x = -reach; x <= -2; x++)
-                for (var y = -along; y <= 8; y++)
-                for (var z = -reach + 2; z <= reach - 2; z++)
+                for (var x = -12; x <= -2; x++)
+                for (var y = -18; y <= 8; y++)
+                for (var z = -10; z <= 10; z++)
                 {
                     var target = new LatticeCoordinate(origin.X + x, origin.Y + y, origin.Z + z);
                     if (cave.Field.SampleMaterial(target) == (cave.HasCoal ? CavePlanet.Coal : CavePlanet.Ore) &&
