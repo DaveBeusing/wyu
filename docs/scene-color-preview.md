@@ -28,6 +28,7 @@ filter while retaining the same exposure, tone curve and sRGB encode. The
 console reports both exposure and the edge setting. This option is ignored
 when scene color is off; it is not saved.
 
+- In a window with more than 1920 x 1080 pixels, the world is drawn at this number of pixels and then enlarged. Clouds, aurora and ground fog need this limit and were missing in large windows before. The image is slightly softer there. Smaller windows are unchanged.
 - Biome, fog and material colors were tuned for the darker route and look brighter. Adjust the exposure before changing content.
 - Clouds, aurora and ground fog are drawn before the tone curve. The owner accepted their look, including the night sky, on 26 December 2026. That view used WYU `f30e55d` and Groundwork `0.1.0-dev.51974093493.1` on L-KOLDBEUSING. It covers the look of the effects only. On 27 December 2026 the owner accepted the new colors of the normal world as the default, with WYU `7b926d9` and Groundwork `0.1.0-dev.52009197782.1`.
 - Scene color uses the direct sky shaders, as the game did before. Requesting a precomputed sky, for example with `--twilight-atlas-preview`, selects the display route unless `WYU_SCENE_COLOR=1` is set.

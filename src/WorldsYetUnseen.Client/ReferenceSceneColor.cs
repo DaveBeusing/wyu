@@ -7,6 +7,8 @@ namespace WorldsYetUnseen.Client;
 internal static class ReferenceSceneColor
 {
     private const float MaximumExposure = 64;
+    // Clouds and fog draw up to this size. Larger windows enlarge the scene, so the sky stays complete and GPU time bounded.
+    private const int MaximumScenePixels = 1920 * 1080;
     private static readonly Lazy<D3D12SceneColorOutput?> Selected = new(() => Parse(
         Environment.GetEnvironmentVariable("WYU_SCENE_COLOR"), Environment.GetEnvironmentVariable("WYU_SCENE_EXPOSURE"),
         Environment.GetEnvironmentVariable("WYU_SCENE_SMOOTH_EDGES"),
@@ -55,31 +57,34 @@ internal static class ReferenceSceneColor
             (!float.TryParse(exposure, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value) ||
                 value is not (> 0 and <= MaximumExposure)))
             throw new InvalidOperationException("WYU_SCENE_EXPOSURE must be a number above 0 and at most 64, for example 0.8.");
-        return new(value, filter);
+        return Output(value, filter);
     }
+
+    private static D3D12SceneColorOutput Output(float exposure = 1, bool smoothEdges = true) =>
+        new(exposure, smoothEdges, MaximumScenePixels);
 
     internal static void Verify()
     {
-        Require(Parse(null, null) == new D3D12SceneColorOutput() && Parse("", "2") == new D3D12SceneColorOutput(2) &&
-            Parse(null, null, "0") == new D3D12SceneColorOutput(1, false),
+        Require(Parse(null, null) == Output() && Parse("", "2") == Output(2) &&
+            Parse(null, null, "0") == Output(1, false),
             "Scene color output must be the default and keep its exposure and edge settings.");
         Require(Parse("0", null) is null && Parse("0", "invalid", "invalid") is null && Parse("0", null, "1") is null,
             "WYU_SCENE_COLOR=0 must select the display route regardless of the other settings.");
         Require(Parse(null, null, null, true) is null && Parse("", null, null, true) is null && Parse("0", null, null, true) is null &&
-            Parse("1", null, null, true) == new D3D12SceneColorOutput(),
+            Parse("1", null, null, true) == Output(),
             "A precomputed sky must keep the display route unless scene color is explicit.");
-        Require(Parse("1", null) == new D3D12SceneColorOutput() && Parse("1", "0.8") == new D3D12SceneColorOutput(0.8f) &&
+        Require(Parse("1", null) == Output() && Parse("1", "0.8") == Output(0.8f) &&
             Parse("1", "64")?.Exposure == MaximumExposure, "Scene color output lost its requested exposure.");
-        Require(Parse("1", null, "0") == new D3D12SceneColorOutput(1, false) &&
-            Parse("1", "0.8", "0") == new D3D12SceneColorOutput(0.8f, false) &&
+        Require(Parse("1", null, "0") == Output(1, false) &&
+            Parse("1", "0.8", "0") == Output(0.8f, false) &&
             Parse("1", "0.8", "1") == Parse("1", "0.8", "") &&
             Parse("1", "0.8", "1") == Parse("1", "0.8"),
             "Edge filtering must be independently selectable without changing exposure or its default.");
-        var standard = new D3D12SceneColorOutput(1, false);
-        Require(ForBrightness(standard, false, 100) == standard && ForBrightness(standard, false, 50) == new D3D12SceneColorOutput(0.5f, false) &&
-            ForBrightness(standard, false, 200) == new D3D12SceneColorOutput(2, false),
+        var standard = Output(1, false);
+        Require(ForBrightness(standard, false, 100) == standard && ForBrightness(standard, false, 50) == Output(0.5f, false) &&
+            ForBrightness(standard, false, 200) == Output(2, false),
             "Brightness must scale the exposure only and keep the standard picture at 100 percent.");
-        Require(ForBrightness(new D3D12SceneColorOutput(0.8f), true, 200) == new D3D12SceneColorOutput(0.8f) &&
+        Require(ForBrightness(Output(0.8f), true, 200) == Output(0.8f) &&
             ForBrightness(null, false, 200) is null, "Brightness replaced a start option or enabled scene color.");
         foreach (var request in new[] { "on", "off", "2", "true", " 1", "0 " })
         {

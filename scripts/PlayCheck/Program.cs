@@ -7,8 +7,8 @@ if (args is not ([_, _] or [_, _, "--only", _]))
 {
     Console.Error.WriteLine("Usage: PlayCheck <WorldsYetUnseen.Client.exe> <new output directory> [--only run,run]");
     foreach (var run in Checks.All)
-        Console.Error.WriteLine($"  {run.Name,-14} about {run.Seconds} s");
-    Console.Error.WriteLine($"  all runs: about {Checks.All.Sum(static run => run.Seconds) / 60d:0.0} min in the foreground");
+        Console.Error.WriteLine($"  {run.Name,-14} about {run.Seconds} s{(run.OnRequest ? ", only with --only" : "")}");
+    Console.Error.WriteLine($"  all other runs: about {Checks.All.Where(static run => !run.OnRequest).Sum(static run => run.Seconds) / 60d:0.0} min in the foreground");
     return 2;
 }
 if (!OperatingSystem.IsWindows())
@@ -18,7 +18,7 @@ if (!OperatingSystem.IsWindows())
 }
 var client = Path.GetFullPath(args[0]);
 var output = Path.GetFullPath(args[1]);
-var names = args.Length == 4 ? args[3].Split(',') : [.. Checks.All.Select(static run => run.Name)];
+var names = args.Length == 4 ? args[3].Split(',') : [.. Checks.All.Where(static run => !run.OnRequest).Select(static run => run.Name)];
 if (!File.Exists(client) || Directory.Exists(output) || names.Except(Checks.All.Select(static run => run.Name)).Any())
 {
     Console.Error.WriteLine("The client must exist, the output directory must be new and every run must be known.");

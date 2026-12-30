@@ -5,7 +5,8 @@ using static WorldsYetUnseen.PlayCheck.GameDriver;
 namespace WorldsYetUnseen.PlayCheck;
 
 /// <param name="Seconds">Expected time in the foreground.</param>
-internal sealed record PlayRun(string Name, int Seconds, Action<Checks> Body);
+/// <param name="OnRequest">A long run that starts only when it is named.</param>
+internal sealed record PlayRun(string Name, int Seconds, Action<Checks> Body, bool OnRequest = false);
 
 /// <param name="start">Starts the game with arguments and environment variables.</param>
 /// <param name="contains">Whether the checked build contains a name. For features that no panel shows.</param>
@@ -17,18 +18,23 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         new("menus", 12, static checks => checks.Menus()),
         new("name", 12, static checks => checks.NameAndEffects()),
         new("open-valley", 20, static checks => checks.Viewpoint("open-valley", measure: true)),
+        new("sharp", 15, static checks => checks.Sharpness()),
         new("waypoints", 45, static checks => checks.Waypoints()),
         new("power", 30, static checks => checks.Power()),
         new("cave", 20, static checks => checks.CaveDown()),
         new("cave-continue", 15, static checks => checks.CaveUp()),
+        new("coal", 15, static checks => checks.Coal()),
         new("fog", 8, static checks => checks.Fog()),
         new("brightness", 22, static checks => checks.Brightness()),
         new("ground", 22, static checks => checks.Ground()),
+        new("solid", 24, static checks => checks.SolidTrees()),
         new("ridge-layers", 13, static checks => checks.Viewpoint("ridge-layers", measure: false)),
+        new("autosave", 340, static checks => checks.AutosaveAfterLanding(), OnRequest: true),
     ];
 
     internal const string WorldName = "testwelt";
     private const string Scanner = "OreScanner", Beacon = "HomeBeacon", WaypointList = "WaypointState", PowerSupply = "PowerGrid";
+    private const string FullResolution = "DisplayScale", Autosave = "AutosavePrompt", CoalWorlds = "HasCoal";
     private const string DistantProps = "DistantInstanceCapacity";
     private const string GravelOption = "WYU_GRAVEL_GROUND";
     private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
@@ -383,6 +389,156 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         game.Close();
     }
 
+    private void Sharpness()
+    {
+        const int EffectPixels = 1920 * 1080;
+        using var game = OpenCopy("sharp", 100, clouds: true);
+        Check("The game draws every pixel of its window", 377, "the window uses physical pixels, 960x540 at the display scale", () =>
+        {
+            RequireFeature(contains(FullResolution), "This build draws in the size that Windows reports.");
+            var (scale, physical) = game.Display;
+            var (width, height) = game.ClientSize;
+            var seen = Invariant($"{width}x{height} at {100 * scale:0} %{(physical ? "" : ", enlarged by Windows")}");
+            Require(physical && Math.Abs(width - 960 * scale) <= 1 && Math.Abs(height - 540 * scale) <= 1, seen);
+            return seen;
+        });
+        // More pixels than the sky effects can draw must not switch them off.
+        Check("Clouds stay in the largest window", 377, "the status names clouds as active at 1600x900", () =>
+        {
+            RequireFeature(contains(FullResolution), "This build draws in the size that Windows reports.");
+            var small = game.ClientSize;
+            OpenPauseMenu(game);
+            game.Select("Settings");
+            game.Press(Key.Enter);
+            game.Adjust("Window", "1280x720");
+            // The menu offers only sizes that fit on the display.
+            game.Press(Key.Right);
+            RequireFeature(game.TryUntil(() => game.Sidebar.Contains("Window 1600x900", StringComparison.Ordinal), 1), "1600x900 does not fit on this display.");
+            game.Select("Apply");
+            game.Press(Key.Enter);
+            game.UntilText("Settings saved");
+            game.Until(() => game.ClientSize.Width > small.Width * 1.6, "the large window");
+            game.Select("Resume", Key.Up);
+            game.Press(Key.Enter);
+            game.Wait(2000);
+            OpenPauseMenu(game);
+            game.Select("Settings");
+            game.Press(Key.Enter);
+            game.Select("Sky and hills");
+            game.Press(Key.Enter);
+            game.UntilText("Active now: stars, clouds (high quality)", 10);
+            game.Press(Key.Escape);
+            game.UntilText("Settings | ");
+            game.Press(Key.Escape);
+            game.UntilText("WYU paused");
+            game.Press(Key.Escape);
+            var (width, height) = game.ClientSize;
+            RequireFeature(width * height > EffectPixels, Invariant($"active, but {width}x{height} is too small to need the limit"));
+            return Invariant($"active at {width}x{height}");
+        });
+        report.AddPicture("sharp", "High clouds in the largest window. Edges and text must be sharp", game.CaptureView());
+        game.Close();
+    }
+
+    private void Coal()
+    {
+        if (!contains(CoalWorlds))
+        {
+            Check("The scanner finds coal", 363, "coal within 5 m", () => throw new FeatureMissingException("This build has no coal in the ground."));
+            return;
+        }
+        var root = Path.Combine(data, "coal");
+        StartFresh(root);
+        using var game = Open(root);
+        game.UntilText("Free Test World", 30);
+        game.Select("New Test World", Key.Up);
+        game.Press(Key.Enter);
+        // The offered seed 42 decides where the coal lies.
+        game.UntilText("Type up to 20 digits");
+        game.Press(Key.Enter);
+        game.EnterWorld();
+        Check("The scanner finds coal", 363, "coal within 5 m in a known cave of seed 42", () =>
+        {
+            game.Command("teleport 4122 0 36", "Teleported.", 15);
+            Scan(game, " coal cell");
+            return OneLine(game.Sidebar);
+        });
+        report.AddPicture("coal", "A cave with coal in the ground nearby", game.Capture());
+        game.Close();
+    }
+
+    // The game saves by itself after five minutes, so this run mostly waits.
+    private void AutosaveAfterLanding()
+    {
+        const int DueSeconds = 300, SaveSeconds = 45;
+        if (!contains(Autosave))
+        {
+            Check("An autosave after a landing opens again", 381, "the world continues", () => throw new FeatureMissingException("This build has no autosave."));
+            return;
+        }
+        var root = Path.Combine(data, "autosave");
+        StartFresh(root);
+        (double X, double Y, double Z) landed = default;
+        var saved = false;
+        using (var game = Open(root))
+        {
+            game.UntilText("Free Test World", 30);
+            game.Select("New Far Horizon World", Key.Up);
+            game.Press(Key.Enter);
+            game.UntilText("Type up to 20 digits");
+            game.Press(Key.Enter);
+            game.EnterWorld();
+            Check("A flight lands again", 381, "\"Touchdown confirmed\" within 90 s", () =>
+            {
+                game.Press(Key.F6);
+                game.UntilText("Flight: ", 20);
+                game.UntilText("Touchdown confirmed", 90);
+                game.Until(() => MenuText.Position(game.Performance) is not null, "the F1 position");
+                landed = game.Position();
+                return "landed";
+            });
+            Check("The game saves by itself after the landing", 381, Invariant($"an autosave within {DueSeconds + SaveSeconds} s"), () =>
+            {
+                Require(landed != default, "no landing");
+                // This file lists an autosave and follows after the complete state.
+                var autosaves = Path.Combine(root, "worlds", "autosave");
+                game.Until(() => Directory.Exists(autosaves) &&
+                    Directory.EnumerateFiles(autosaves, "*.wyu", SearchOption.AllDirectories).Any(), "an autosave", DueSeconds + SaveSeconds);
+                OpenPauseMenu(game);
+                game.UntilText("Autosaved ", 15);
+                saved = true;
+                return "saved";
+            });
+            if (!game.Sidebar.Contains("WYU paused", StringComparison.Ordinal))
+                OpenPauseMenu(game);
+            // Leaving without a manual save keeps only the autosave.
+            game.Select("Leave");
+            game.Press(Key.Enter);
+            if (game.TryUntil(() => game.Sidebar.Contains("Leave without saving?", StringComparison.Ordinal), 2))
+                game.Press(Key.Enter);
+            game.ExpectExit();
+        }
+        if (!saved)
+            return;
+        using (var game = Open(root))
+        {
+            game.UntilText("Free Test World", 30);
+            game.Select("Continue ");
+            game.UntilText("Newer autosave", 10);
+            game.Press(Key.Enter);
+            game.UntilText("Autosave found", 10);
+            Check("An autosave after a landing opens again", 381, "the world continues within 1 m of the landing", () =>
+            {
+                game.Press(Key.Enter);
+                game.EnterWorld();
+                var distance = MenuText.Distance(landed, game.Position());
+                Require(distance <= 1, Invariant($"{distance:F1} m from the landing"));
+                return Invariant($"{distance:F1} m from the landing");
+            });
+            game.Close();
+        }
+    }
+
     private void Waypoints()
     {
         const string Home = "Home beacon ", Own = "Waypoint 1 ";
@@ -666,6 +822,35 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         });
     }
 
+    // Backwards from this view the way leads into a prop after about 9 m. A solid one pushes the player a metre aside.
+    private void SolidTrees()
+    {
+        const string option = "WYU_SOLID_PROPS";
+        const double free = .4, pushed = .6;
+        Check("Trees and rocks stop the player with the option", 380, Invariant($"at least {pushed} m aside, without the option at most {free} m"), () =>
+        {
+            RequireFeature(contains(option), "This build has no solid trees and rocks.");
+            var (open, solid) = (Aside([]), Aside(new() { [option] = "1" }));
+            var seen = Invariant($"{solid:F1} m aside, without the option {open:F1} m");
+            Require(solid >= pushed && open <= free, seen);
+            return seen;
+        });
+
+        double Aside(Dictionary<string, string> environment)
+        {
+            using var game = start(["--scene-view", "sky-noon"], environment);
+            game.EnterWorld();
+            var from = game.Position();
+            game.Hold(Key.S, 1.5);
+            var towards = game.Position();
+            game.Hold(Key.S, 3.5);
+            var end = game.Position();
+            game.Close();
+            Require(MenuText.Distance(from, end) >= 12, Invariant($"walked only {MenuText.Distance(from, end):F1} m"));
+            return MenuText.Aside(from, towards, end);
+        }
+    }
+
     private Picture Show(string view, string name, string shows, Dictionary<string, string> environment)
     {
         using var game = start(["--scene-view", view], environment);
@@ -699,7 +884,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     // This mode keeps worlds and settings in its own folder. Its sound is muted by the settings.
     private IGame Open(string root) => start(["--spatial-audio-preview", root], []);
 
-    private IGame OpenCopy(string name, int brightness)
+    private IGame OpenCopy(string name, int brightness, bool clouds = false)
     {
         var copy = Path.Combine(data, name);
         StartFresh(copy);
@@ -712,7 +897,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(file, target);
         }
-        WriteSettings(copy, brightness);
+        WriteSettings(copy, brightness, clouds);
         return OpenSaved(name);
     }
 
@@ -770,11 +955,11 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         WriteSettings(root, 100);
     }
 
-    private static void WriteSettings(string root, int brightness)
+    private static void WriteSettings(string root, int brightness, bool clouds = false)
     {
         var file = SettingsFile(root);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, JsonSerializer.Serialize(new { version = 1, sizeIndex = 0, sensitivity = 100, invertVertical = false, muted = true, brightness }));
+        File.WriteAllText(file, JsonSerializer.Serialize(new { version = 1, sizeIndex = 0, sensitivity = 100, invertVertical = false, muted = true, brightness, clouds = clouds ? "High" : "Off" }));
     }
 
     private static string Invariant(FormattableString text) => FormattableString.Invariant(text);

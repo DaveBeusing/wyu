@@ -61,6 +61,9 @@ internal sealed class GameWindow : IGame
     public (int Width, int Height) ClientSize => Native.GetClientRect(_window, out var area)
         ? (area.Right, area.Bottom) : throw new CheckFailedException("The game window is gone.");
 
+    public (double Scale, bool Physical) Display =>
+        (Native.MonitorDpi(_window) / 96d, Native.AreDpiAwarenessContextsEqual(Native.GetWindowDpiAwarenessContext(_window), -4));
+
     public void Send(Key key, bool down)
     {
         _watch.ThrowIfForeign();
@@ -324,6 +327,9 @@ internal static partial class Native
         return "";
     }
 
+    internal static uint MonitorDpi(nint window) =>
+        GetDpiForMonitor(MonitorFromWindow(window, 2), 0, out var dpi, out _) == 0 ? dpi : throw new Win32Exception("The display scale could not be read.");
+
     internal static byte[] ReadScreen(int x, int y, int width, int height)
     {
         var pixels = new byte[width * height * 4];
@@ -350,6 +356,10 @@ internal static partial class Native
     }
 
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool SetProcessDpiAwarenessContext(nint context);
+    [LibraryImport("user32.dll")] internal static partial nint GetWindowDpiAwarenessContext(nint window);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool AreDpiAwarenessContextsEqual(nint first, nint second);
+    [LibraryImport("user32.dll")] private static partial nint MonitorFromWindow(nint window, uint flags);
+    [LibraryImport("shcore.dll")] private static partial int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool GetClientRect(nint window, out Rect area);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool GetWindowRect(nint window, out Rect area);
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] internal static partial bool ClientToScreen(nint window, ref Point point);
