@@ -33,8 +33,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private VolumeStreamingSelection? _selection;
     private PlacementWork? _pending;
     private PlacementRun? _running;
+    private PropReveal? _reveal;
     private PropCellKey[] _renderCoverage = [];
     internal Task? PlacementGateForSmoke { get; set; }
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
+    /// <summary>A placement is sampled, or its cells are still being shown.</summary>
     internal bool PlacementActive => _running is not null;
     internal int Failed { get; private set; }
 
@@ -66,16 +69,21 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         _previous = default;
         _selection = null;
         _renderCoverage = [];
+        _reveal = null;
         Supersede();
         _supports.Clear();
         _observedBoulders?.Clear();
     }
 
     internal void Refresh(VolumeStreamingCoordinator terrain, VolumePublicationInfo publication,
-        VolumeStreamingSelection selection, PlanetVector position, VolumeBrushIntent? edit, CancellationToken token)
+        VolumeStreamingSelection selection, PlanetVector position, VolumeBrushIntent? edit, CancellationToken token,
+        bool gradual = false)
     {
         if (_stream is not { } stream)
             return;
+        // A later publication of the same landing continues the running reveal.
+        if (gradual)
+            _reveal ??= new(Clock);
 
         QualificationReset();
         Supersede();
@@ -134,6 +142,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             if (!run.Result.IsCompleted)
                 return;
             Finish(run);
+            if (_running is not null)
+                return;
         }
 
         if (_pending is not { } work)
@@ -178,6 +188,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         _running = new(work, requests, cancel, result, timing);
     }
 
+    // Stage the cells that are due. The run stays active, with its reservations, until none is left.
     private void Finish(PlacementRun run)
     {
         _running = null;
@@ -185,10 +196,12 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         {
             var sample = run.Result.GetAwaiter().GetResult();
             if (run.Cancel.IsCancellationRequested || run.Work.Publication != _previous ||
-                run.Work.Stream != _stream)
+                run.Work.Stream != _stream || sample.Count == 0)
                 return;
-            foreach (var cell in sample)
+            var due = _reveal?.Due(sample.Count) ?? sample.Count;
+            while (run.Handled < due)
             {
+                var cell = sample[run.Handled++];
                 if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), cell.Placements)
                     != PropCellResult.Accepted || cell.Placements.Length == 0)
                     continue;
@@ -205,6 +218,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                         }
                 Staged++;
             }
+            if (run.Handled < sample.Count)
+                _running = run;
+            else
+                _reveal = null;
         }
         catch (OperationCanceledException) when (run.Cancel.IsCancellationRequested) { }
         catch (Exception)
@@ -217,12 +234,15 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         }
         finally
         {
-            // A cancelled Task.Run may never execute its delegate. Preserve missing
-            // intervals rather than reporting zero worker or sampling durations.
-            run.Timing?.FinishUnstarted(run.Result.IsCanceled ? "Cancelled" : "Failed");
-            foreach (var request in run.Requests)
-                run.Work.Stream.CompleteWorker(request);
-            run.Cancel.Dispose();
+            if (_running is null)
+            {
+                // A cancelled Task.Run may never execute its delegate. Preserve missing
+                // intervals rather than reporting zero worker or sampling durations.
+                run.Timing?.FinishUnstarted(run.Result.IsCanceled ? "Cancelled" : "Failed");
+                foreach (var request in run.Requests)
+                    run.Work.Stream.CompleteWorker(request);
+                run.Cancel.Dispose();
+            }
         }
     }
 
@@ -269,7 +289,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private sealed record PlacementWork(VolumeStreamingCoordinator Terrain, D3D12PropCells Stream,
         VolumePublicationInfo Publication, List<PropCellKey> Cells, Task? Gate, CancellationToken Token);
     private sealed record PlacementRun(PlacementWork Work, List<PropCellRequest> Requests,
-        CancellationTokenSource Cancel, Task<List<Cell>> Result, PlacementTiming? Timing);
+        CancellationTokenSource Cancel, Task<List<Cell>> Result, PlacementTiming? Timing)
+    {
+        internal int Handled { get; set; }
+    }
     private static List<PropCellKey> Coverage(PlanetVector position)
     {
         // Face coordinates are half-open. A chart owns a candidate only when its signed dominant axis matches.
