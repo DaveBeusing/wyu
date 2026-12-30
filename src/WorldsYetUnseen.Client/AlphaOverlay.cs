@@ -363,6 +363,8 @@ internal sealed partial class AlphaOverlay : IDisposable
                 var start = display.Pixels(from);
                 var length = display.Pixels(to) - start;
                 var left = display.Pixels(side);
+                if (size == 2 * left)
+                    left--; // Rounding must not remove the bright line, as at 105 %.
                 var width = size - 2 * left;
                 var far = size - start - length;
                 return PatBlt(dc, left, start, width, length, raster) != 0 && PatBlt(dc, left, far, width, length, raster) != 0 &&
