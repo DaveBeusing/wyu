@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "recipe": "wyu-gravel-quilting-v1: 48-texel gravel patches, 16-texel minimum-error seams, toroidal, linear-light tone evening",
+  "sourcePage": "https://polyhaven.com/a/rocks_ground_05",
+  "license": "CC0-1.0",
+  "licenseUrl": "https://polyhaven.com/license",
+  "assets": [
+    {
+      "file": "gravel_diff.gwtx",
+      "derivedFrom": "rocks_ground_05_diff.gwtx",
+      "derivedFromSha256": "25d9ea06acdf42bb6aad3fa96d6f49d160ab4c74675d6649fc277d57bca0f240",
+      "cookedSha256": "b5cad5d895a7c4963eaa8bc6f9aba78284b71e10e6bd79a19108829e1724c6db"
+    },
+    {
+      "file": "gravel_normal.gwtx",
+      "derivedFrom": "rocks_ground_05_normal.gwtx",
+      "derivedFromSha256": "f1defc84fe086a678f164efebd59410c7b3bef7ce0c9f744ed9791cf3d775c28",
+      "cookedSha256": "12d4119fdc099e054ba93cf13c4c4f18a228262b009cbc9ac6779f0a03be7541"
+    },
+    {
+      "file": "gravel_rough.gwtx",
+      "derivedFrom": "rocks_ground_05_rough.gwtx",
+      "derivedFromSha256": "1a57700a80a206f80a42260c3592db1d07273ff13b93f29331ac33c978db56ad",
+      "cookedSha256": "51afeb9654a2d0c2682017cee62d0d480945035cd133a61b65d612591e30f436"
+    }
+  ]
+}
