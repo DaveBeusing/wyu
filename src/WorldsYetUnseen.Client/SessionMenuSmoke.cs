@@ -78,7 +78,7 @@ internal static class SessionMenuSmoke
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
-            Select(menu, InputControl.Down, 7);
+            Select(menu, InputControl.Down, 8);
             RequireCaption(menu, "> Apply");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             var expected = new AlphaSettings(2, 125, false, 0.5f, Muted: true);
@@ -112,7 +112,7 @@ internal static class SessionMenuSmoke
         // A rejected Apply keeps the draft open and names the reason.
         var menu = new SessionMenu(target, Controls);
         OpenSettings(menu);
-        Select(menu, InputControl.Down, 8);
+        Select(menu, InputControl.Down, 9);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
         RequireCaption(menu, "> Apply", "Settings could not be saved");
 
@@ -147,7 +147,7 @@ internal static class SessionMenuSmoke
                 static _ => true, static _ => true, static () => "Active now: none"), Controls);
             OpenSettings(menu);
             RequireCaption(menu, "Sky and hills Off");
-            Select(menu, InputControl.Down, 7);
+            Select(menu, InputControl.Down, 8);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             RequireCaption(menu, "> Night sky Off", "Clouds Off", "Ground fog Off", "Distant hills Off", "Active now: none");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
@@ -169,6 +169,20 @@ internal static class SessionMenuSmoke
             if (live != expected || store.Load() != (expected, null))
                 throw new InvalidOperationException("Applied sky effects must reach the session and the settings file.");
             RequireCaption(menu, "Settings saved. Sky and hills change when you next open a Far Horizon world");
+
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            Select(menu, InputControl.Down, 7);
+            var note = ReferenceSceneColor.BrightnessNote is { } reason ? $" ({reason})" : "";
+            Select(menu, InputControl.Left, 9);
+            RequireCaption(menu, $"> Brightness 50%{note}");
+            Select(menu, InputControl.Right, 20);
+            RequireCaption(menu, $"> Brightness 200%{note}");
+            Select(menu, InputControl.Left, 7);
+            Select(menu, InputControl.Down, 2);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            if (live != expected with { Brightness = 130 } || store.Load() != (live, null))
+                throw new InvalidOperationException("Applied brightness must reach the session and the settings file.");
+            RequireCaption(menu, "Settings saved. Brightness changes when you next open a world");
         }
         finally
         {

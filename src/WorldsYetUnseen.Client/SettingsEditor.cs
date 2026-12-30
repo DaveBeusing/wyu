@@ -19,9 +19,11 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
 
     internal AlphaSettings Current => read();
     private bool _skyChanged;
+    private bool _brightnessChanged;
 
-    // Sky effects select renderer features at startup, so a running world keeps its own.
+    // The renderer reads these settings at startup, so a running world keeps its own.
     internal string AppliedNotice => publish is null ? "Settings applied to this session only" :
+        _brightnessChanged ? $"Settings saved. Brightness{(_skyChanged ? ", sky and hills change" : " changes")} when you next open a world" :
         _skyChanged ? "Settings saved. Sky and hills change when you next open a Far Horizon world" : "Settings saved";
     internal string? SkyStatus => skyStatus?.Invoke();
     internal bool Fits((int Width, int Height) size) => (fits ?? AlphaWindowSize.Fits)(size);
@@ -46,6 +48,7 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
             return false;
         }
         _skyChanged = draft.Sky != previous.Sky;
+        _brightnessChanged = draft.Brightness != previous.Brightness;
         accept(draft);
         error = null;
         return true;
@@ -55,10 +58,10 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
 /// <summary>Edits a draft of the settings by keyboard. Shared by the start menu and the pause menu.</summary>
 internal sealed class SettingsEditor(SettingsTarget target)
 {
-    private const int SkyRow = 7;
-    private const int ApplyRow = 8;
-    private const int CancelRow = 9;
-    private const int ResetRow = 10;
+    private const int SkyRow = 8;
+    private const int ApplyRow = 9;
+    private const int CancelRow = 10;
+    private const int ResetRow = 11;
     private const int SkyBackRow = 4;
     private AlphaSettings _draft = target.Current;
     private int _row;
@@ -81,6 +84,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
                 $"Window {width}x{height}", $"Mouse {_draft.Sensitivity}%", $"Invert {(_draft.InvertVertical ? "On" : "Off")}",
                 $"Master {_draft.MasterVolume:P0}", $"Effects {_draft.EffectsVolume:P0}",
                 $"Environment {_draft.EnvironmentVolume:P0}", $"Mute {(_draft.Muted ? "On" : "Off")}",
+                $"Brightness {_draft.Brightness}%{(ReferenceSceneColor.BrightnessNote is { } note ? $" ({note})" : "")}",
                 $"Sky and hills {(_draft.Sky.Any ? "On" : "Off")}",
                 "Apply", "Cancel", "Reset"
             ];
@@ -113,6 +117,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
                 4 => _draft with { EffectsVolume = Step(_draft.EffectsVolume, direction) },
                 5 => _draft with { EnvironmentVolume = Step(_draft.EnvironmentVolume, direction) },
                 6 => _draft with { Muted = !_draft.Muted },
+                7 => _draft with { Brightness = Math.Clamp(_draft.Brightness + 10 * direction, AlphaSettings.MinimumBrightness, AlphaSettings.MaximumBrightness) },
                 _ => _draft
             };
             return true;
