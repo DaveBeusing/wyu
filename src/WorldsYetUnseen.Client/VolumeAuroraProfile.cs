@@ -242,7 +242,7 @@ internal sealed partial class VolumeExploration
 
     private string? AppendAuroraStatus(D3D12Renderer renderer, string? baseText)
     {
-        if (volumeAurora is null) return baseText;
+        if (volumeAurora is null || SkyEffectsFromSettings && baseText is null) return baseText;
         if (!ReferenceEquals(_auroraObservedRenderer, renderer))
         {
             _auroraObservedRenderer = renderer;

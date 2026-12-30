@@ -159,6 +159,20 @@ internal static partial class GameHost
                 return;
             }
 
+            string? skyEffectsReason = null;
+            var skyEffectsFromSettings = false;
+            if (!scripted && volumeAurora is null)
+            {
+                (volumeAurora, skyEffectsReason) = SkyEffectsMode.Select(settings.Sky,
+                    farHorizon: slot is { Planet: not null, Cave: null, OrbitDemo: false }, slot!.NeedsInventoryImport,
+                    testMode: modularCraft || looseBodies || twilightPreview || treeMaterialPreview || constructionContinue || terrainEditFeedback,
+                    freeTestWorld);
+                if (volumeAurora is not null)
+                {
+                    skyEffectsFromSettings = true;
+                    renderHost.EnableSkyEffects(volumeAurora);
+                }
+            }
             if (volumeAurora is not null && (slot?.Planet is null || slot.Cave is not null || slot.OrbitDemo || slot.NeedsInventoryImport))
                 throw new InvalidOperationException("Aurora requires a current Far Horizon save. Cave/connected/Orbit and import saves were kept unchanged.");
             if (overlay is not null)
@@ -230,6 +244,9 @@ internal static partial class GameHost
                     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                         "WorldsYetUnseen", "Alpha")),
                 ConstructionRenderer = renderHost.ConstructionVisuals,
+                SkyEffectsFromSettings = skyEffectsFromSettings,
+                SkyEffectsReason = skyEffectsReason,
+                CurrentRenderer = () => renderHost.Current,
                 VerifyTerrainRetries = retrySmoke == "1",
                 R09RenderHost = measureR09 ? renderHost : null,
                 OrbitMaterialHost = renderHost.BuildsOrbitalMaterials ? renderHost : null,

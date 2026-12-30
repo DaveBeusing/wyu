@@ -10,13 +10,20 @@ namespace WorldsYetUnseen.Client;
 /// <param name="read">The settings in use now. Other editors, such as the console, may have changed them.</param>
 /// <param name="accept">Takes over settings that were applied.</param>
 /// <param name="publish">Writes the settings file, or null when the session has none.</param>
+/// <param name="skyStatus">The sky effects of the running world. Null outside of worlds that can show them.</param>
 internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSettings> accept, Action<AlphaSettings>? publish,
-    Func<(int Width, int Height), bool>? fits = null, Func<(int Width, int Height), bool>? resize = null)
+    Func<(int Width, int Height), bool>? fits = null, Func<(int Width, int Height), bool>? resize = null,
+    Func<string>? skyStatus = null)
 {
     private readonly Func<(int Width, int Height), bool> _resize = resize ?? AlphaWindowSize.TryApply;
 
     internal AlphaSettings Current => read();
-    internal string AppliedNotice => publish is null ? "Settings applied to this session only" : "Settings saved";
+    private bool _skyChanged;
+
+    // Sky effects select renderer features at startup, so a running world keeps its own.
+    internal string AppliedNotice => publish is null ? "Settings applied to this session only" :
+        _skyChanged ? "Settings saved. Sky and hills change when you next open a Far Horizon world" : "Settings saved";
+    internal string? SkyStatus => skyStatus?.Invoke();
     internal bool Fits((int Width, int Height) size) => (fits ?? AlphaWindowSize.Fits)(size);
 
     internal bool TryApply(AlphaSettings draft, out string? error)
@@ -38,6 +45,7 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
                 ? "Save failed; previous window size could not be restored" : "Settings could not be saved";
             return false;
         }
+        _skyChanged = draft.Sky != previous.Sky;
         accept(draft);
         error = null;
         return true;
@@ -47,11 +55,15 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
 /// <summary>Edits a draft of the settings by keyboard. Shared by the start menu and the pause menu.</summary>
 internal sealed class SettingsEditor(SettingsTarget target)
 {
-    private const int ApplyRow = 7;
-    private const int CancelRow = 8;
-    private const int ResetRow = 9;
+    private const int SkyRow = 7;
+    private const int ApplyRow = 8;
+    private const int CancelRow = 9;
+    private const int ResetRow = 10;
+    private const int SkyBackRow = 4;
     private AlphaSettings _draft = target.Current;
     private int _row;
+    private bool _skyOpen;
+    private int _skySelection;
     private string? _error;
 
     /// <summary>True once the draft was applied. The editor is closed then.</summary>
@@ -61,12 +73,15 @@ internal sealed class SettingsEditor(SettingsTarget target)
     {
         get
         {
+            if (_skyOpen)
+                return SkyCaption();
             var (width, height) = _draft.Size;
             string[] labels =
             [
                 $"Window {width}x{height}", $"Mouse {_draft.Sensitivity}%", $"Invert {(_draft.InvertVertical ? "On" : "Off")}",
                 $"Master {_draft.MasterVolume:P0}", $"Effects {_draft.EffectsVolume:P0}",
                 $"Environment {_draft.EnvironmentVolume:P0}", $"Mute {(_draft.Muted ? "On" : "Off")}",
+                $"Sky and hills {(_draft.Sky.Any ? "On" : "Off")}",
                 "Apply", "Cancel", "Reset"
             ];
             labels[_row] = "> " + labels[_row];
@@ -77,6 +92,11 @@ internal sealed class SettingsEditor(SettingsTarget target)
     /// <summary>Returns false when the editor closes, after Apply or without changes.</summary>
     internal bool Handle(InputSnapshot input)
     {
+        if (_skyOpen)
+        {
+            HandleSky(input);
+            return true;
+        }
         if (Pressed(input, InputControl.Escape))
             return false;
         if (TryNavigate(input, ref _row, ResetRow + 1))
@@ -101,6 +121,10 @@ internal sealed class SettingsEditor(SettingsTarget target)
             return true;
         switch (_row)
         {
+            case SkyRow:
+                _skyOpen = true;
+                _skySelection = 0;
+                return true;
             case ApplyRow:
                 Applied = target.TryApply(_draft, out _error);
                 return !Applied;
@@ -113,6 +137,54 @@ internal sealed class SettingsEditor(SettingsTarget target)
             default:
                 return true;
         }
+    }
+
+    // Edits the same draft. Escape and Back return to the settings, where Apply or Cancel decides.
+    private void HandleSky(InputSnapshot input)
+    {
+        if (Pressed(input, InputControl.Escape))
+        {
+            _skyOpen = false;
+            return;
+        }
+        if (TryNavigate(input, ref _skySelection, SkyBackRow + 1))
+            return;
+        var direction = Pressed(input, InputControl.Left) ? -1 : Pressed(input, InputControl.Right) ? 1 : 0;
+        var sky = _draft.Sky;
+        if (direction != 0)
+            _draft = _draft with
+            {
+                Sky = _skySelection switch
+                {
+                    0 => sky with { NightSky = (NightSkyEffect)Math.Clamp((int)sky.NightSky + direction, 0, (int)NightSkyEffect.Aurora) },
+                    1 => sky with { Clouds = (CloudEffect)Math.Clamp((int)sky.Clouds + direction, 0, (int)CloudEffect.Layers) },
+                    2 => sky with { GroundFog = !sky.GroundFog },
+                    3 => sky with { DistantHills = !sky.DistantHills },
+                    _ => sky,
+                },
+            };
+        else if (_skySelection == SkyBackRow && ConfirmPressed(input))
+            _skyOpen = false;
+    }
+
+    private string SkyCaption()
+    {
+        var sky = _draft.Sky;
+        var night = sky.NightSky switch
+        {
+            NightSkyEffect.Off when sky.Any => "Stars (shown with other effects)",
+            NightSkyEffect.Aurora => "Stars and aurora",
+            var other => other.ToString(),
+        };
+        string[] labels =
+        [
+            $"Night sky {night}", $"Clouds {sky.Clouds}", $"Ground fog {(sky.GroundFog ? "On" : "Off")}",
+            $"Distant hills {(sky.DistantHills ? "On" : "Off")}", "Back",
+        ];
+        labels[_skySelection] = "> " + labels[_skySelection];
+        var status = target.SkyStatus is { } text ? $"{text} | " : "";
+        return $"Sky and hills (preview) | {string.Join(" | ", labels)} | {status}" +
+            "Select Apply in Settings. Changes show when you next open a Far Horizon world | Up/Down select; Left/Right edit; Esc back";
     }
 
     private static float Step(float volume, int direction) => Math.Clamp(volume + direction * 0.1f, 0, 1);

@@ -16,7 +16,7 @@ internal static class VolumeCloudProfile
         if (value.Length != 0)
             return "Usage: render clouds (read-only; select --preview-clouds at startup). See optical HUD for actual admission.";
         if (options is null) return "Clouds: unavailable in this mode.";
-        if (!options.PreviewClouds) return "Clouds: off (startup-only; use --preview-clouds).";
+        if (!options.PreviewClouds) return "Clouds: off (choose them in Settings under Sky and hills, or start with --preview-clouds).";
         var quality = options.PreviewCloudShapeOnly ? "shape-only light" : "full light";
         return skyEnabled
             ? $"Clouds: requested ({quality}; startup-only). See optical HUD for actual admission."
