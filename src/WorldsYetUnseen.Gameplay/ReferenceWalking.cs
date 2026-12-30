@@ -14,6 +14,7 @@ public static class ReferenceWalking
     // A way out of a gap may lead over an edge of this height within this many steps.
     private const double MaximumClimbOut = 0.25;
     private const double ObstacleReach = 0.3;
+    private const int ObstacleDirections = 8;
     private const int MaximumClimbOutSteps = 16;
 
     /// <summary>
@@ -64,19 +65,34 @@ public static class ReferenceWalking
         bool Rises(VolumeMovementDraft step) => Height(step.Result.State.Position) > Height(state.Position) + MaximumRise;
 
         // Steep ground alone always leaves a way back down, and the look ahead costs many steps.
+        // The body has to move for this: trees and rocks let everybody out of an overlap, so a body at rest never meets them.
         bool BesideObstacle()
         {
             if (obstacles is null)
                 return false;
-            var body = new VolumeCapsule(At(PlanetSurfaceWalker.BodyRadius), At(PlanetSurfaceWalker.BodyHeight - PlanetSurfaceWalker.BodyRadius),
-                PlanetSurfaceWalker.BodyRadius + ObstacleReach);
-            return obstacles(body, body).Status != VolumeQueryStatus.Clear;
-
-            PlanetVector At(double height)
+            var up = Scale(state.Position, 1 / Height(state.Position));
+            var side = Math.Abs(up.X) < 0.7 ? new PlanetVector(0, up.Z, -up.Y) : new PlanetVector(-up.Z, 0, up.X);
+            side = Scale(side, 1 / Height(side));
+            var ahead = new PlanetVector(up.Y * side.Z - up.Z * side.Y, up.Z * side.X - up.X * side.Z, up.X * side.Y - up.Y * side.X);
+            var body = Body(state.Position);
+            if (Meets(up) || Meets(Scale(up, -1)))
+                return true;
+            for (var direction = 0; direction < ObstacleDirections; direction++)
             {
-                var scale = 1 + height / Height(state.Position);
-                return new(state.Position.X * scale, state.Position.Y * scale, state.Position.Z * scale);
+                var (sine, cosine) = Math.SinCos(direction * Math.Tau / ObstacleDirections);
+                if (Meets(Add(Scale(ahead, cosine), Scale(side, sine))))
+                    return true;
             }
+            return false;
+
+            bool Meets(PlanetVector direction)
+            {
+                var way = Scale(direction, ObstacleReach);
+                return obstacles(body, new(Add(body.A, way), Add(body.B, way), body.Radius)).Status != VolumeQueryStatus.Clear;
+            }
+
+            VolumeCapsule Body(PlanetVector foot) => new(Add(foot, Scale(up, PlanetSurfaceWalker.BodyRadius)),
+                Add(foot, Scale(up, PlanetSurfaceWalker.BodyHeight - PlanetSurfaceWalker.BodyRadius)), PlanetSurfaceWalker.BodyRadius);
         }
 
         // Follows the same input ahead without taking the steps.
@@ -106,6 +122,10 @@ public static class ReferenceWalking
             ? terrain.TryPlanMovement(from, forward, right, selected, out result, queries)
             : terrain.TryPlanMovementWithStaticObstacles(from, forward, right, obstacles, selected, out result, queries);
     }
+
+    private static PlanetVector Add(PlanetVector a, PlanetVector b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+
+    private static PlanetVector Scale(PlanetVector value, double factor) => new(value.X * factor, value.Y * factor, value.Z * factor);
 
     private static double Height(PlanetVector position) => Distance(position, default);
 

@@ -21,13 +21,14 @@ internal static class WalkingGapTests
             [new(new(4124.10191585691, 38.08878519990268, 35.90585148413177), new(0.012661181380124693, -0.6785460985581216, -0.7344486957014843), new(0.999919460847028, 0.009234911827704303, 0.008705643165417882), new(0.0008753887414421554, -0.7344997675527791, 0.6786083739237713), new(0.1, 1.6, 2)), new(new(4123.014675205129, 37.53513762881027, 35.308006243814845), new(0.012466936388907888, -0.6785469187201728, -0.7344512608692523), new(0.9999219015317358, 0.00910309789042603, 0.0085629694589562), new(0.000875405181969954, -0.7345006553463086, 0.6786074129875174), new(0.1, 1.6, 2))])
     ];
 
-    /// <summary>At least one direction must lead the player out of every gap.</summary>
+    /// <summary>At least one direction must lead the player out of every gap, beside blocks and beside trees and rocks.</summary>
     internal static void SteepGroundAndWallsDoNotTrapThePlayer()
     {
         foreach (var gaps in Gaps.GroupBy(gap => gap.Seed))
             InChamber(gaps.Key, gaps.First().State, terrain =>
             {
                 foreach (var (seed, name, start, walls) in gaps)
+                foreach (var (kind, obstacles) in new[] { ("blocks", Obstacles(walls)), ("props", new SolidProps(walls).Sweep) })
                 {
                     var (ways, farthest) = (0, 0d);
                     for (var direction = 0; direction < Directions; direction++)
@@ -35,13 +36,13 @@ internal static class WalkingGapTests
                         var (right, forward) = Math.SinCos(direction * Math.Tau / Directions);
                         var state = start;
                         for (var step = 0; step < 90; step++)
-                            state = CaveTerrain.TryPlanMovement(terrain, state, forward, right, out _, Obstacles(walls))?.Result.State ?? state;
+                            state = CaveTerrain.TryPlanMovement(terrain, state, forward, right, out _, obstacles)?.Result.State ?? state;
                         var way = Length(Subtract(state.Position, start.Position));
                         farthest = Math.Max(farthest, way);
                         if (way > 0.5) ways++;
                     }
-                    Console.WriteLine(FormattableString.Invariant($"Cave {seed}, {name}: {ways} of {Directions} directions lead out, farthest {farthest:F2} m."));
-                    Check(ways > 0, $"Cave {seed}: the player is trapped in the gap {name}.");
+                    Console.WriteLine(FormattableString.Invariant($"Cave {seed}, {name} of {kind}: {ways} of {Directions} directions lead out, farthest {farthest:F2} m."));
+                    Check(ways > 0, $"Cave {seed}: the player is trapped in the gap {name} of {kind}.");
                 }
             });
     }
