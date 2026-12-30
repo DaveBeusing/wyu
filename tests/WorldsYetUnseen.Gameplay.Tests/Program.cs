@@ -49,6 +49,8 @@ internal static class Program
             (nameof(CaveExitTests.DeepShaftLeadsBackToTheSurface), CaveExitTests.DeepShaftLeadsBackToTheSurface),
             (nameof(CaveExitTests.TightPlacesLeadBackToTheSurface), CaveExitTests.TightPlacesLeadBackToTheSurface),
             (nameof(CaveExitTests.ChangedTerrainChangesTheRoute), CaveExitTests.ChangedTerrainChangesTheRoute),
+            (nameof(OreScannerTests.ScannerFindsTheNearestOreInRange), OreScannerTests.ScannerFindsTheNearestOreInRange),
+            (nameof(OreScannerTests.ScannerStopsAtItsReach), OreScannerTests.ScannerStopsAtItsReach),
         ];
         (string Name, Action Run)[] viewpoints =
         [
