@@ -116,12 +116,12 @@ internal sealed partial class ReferenceProps
     // Half width, height above the ground and half depth, before the size of the instance. The rock follows Boulder 01.
     internal static readonly PlanetVector RockShape = new(0.55, 0.8, 0.8);
     internal static readonly PlanetVector TrunkShape = new(0.16, 2, 0.16);
-    internal static readonly bool SolidRequested = Environment.GetEnvironmentVariable("WYU_SOLID_PROPS") == "1";
+    internal static readonly bool SolidUnlessOff = Environment.GetEnvironmentVariable("WYU_SOLID_PROPS") != "off";
     private readonly Dictionary<(PropCellKey Cell, uint Ordinal), ConstructionBox?> _solid = [];
     private VolumePublicationInfo _solidGround;
 
-    /// <summary>Whether trees and rocks stop the player. Off by default until it is accepted in the running game.</summary>
-    internal bool Solid { get; init; } = SolidRequested;
+    /// <summary>Whether trees and rocks stop the player. The game turns it on, scripted routes keep their paths.</summary>
+    internal bool Solid { get; init; }
 
     /// <summary>The solid props around a place, or null if there is none. They follow from the published ground alone, so
     /// they do not depend on which props are already shown.</summary>
