@@ -72,7 +72,7 @@ internal static class SceneViewProof
     {
         var sky = Sample(name);
         Require(VolumeCloudProfile.ValidSky(sky) && sky.Clouds is null && sky.CloudLighting is not null &&
-            sky.Optical is { VolumeSky: true, VolumeForeground: true }, $"{name} does not ask for foreground cloud layers.");
+            sky.Optical is { VolumeSky: true, VolumeForeground: true, ClearDepthIsSky: true }, $"{name} does not ask for foreground cloud layers.");
         return sky.CloudLayers!.Value;
     }
 
