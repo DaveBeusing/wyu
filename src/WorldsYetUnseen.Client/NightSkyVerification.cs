@@ -72,7 +72,8 @@ internal static class NightSkyVerification
         }
         VerifyTwilight();
         VerifyCapturePresentation();
-        Console.WriteLine("PASS: night-sky reference profile, saved/large ticks, pause, day continuity and invalid time.");
+        FlightSkyVerification.Run();
+        Console.WriteLine("PASS: night-sky reference profile, saved/large ticks, pause, day continuity, a whole flight and invalid time.");
         return 0;
     }
 

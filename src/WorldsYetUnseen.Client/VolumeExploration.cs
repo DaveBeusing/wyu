@@ -1155,6 +1155,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             sky = VolumeAuroraProfile.SelectBackground(sky, tick, fraction, orbitDemo);
             var actualClock = auroraClock ?? (tick, fraction);
+            var weatherPosition = WeatherPosition(camera.Position, _flightPad);
             sky = VolumeAuroraProfile.Apply(sky, Descriptor.Seed, actualClock.Item1, actualClock.Item2, volumeAurora);
             // Reuse the current canonical weather footprint and actual saved clock. The engine alone
             // decides whether this below-layer sky request has current terrain/actor coverage.
@@ -1166,17 +1167,22 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 Math.Abs(camera.Position.Z) <= 2d * sky.PlanetRadiusMeters &&
                 (camera.Position.X != 0 || camera.Position.Y != 0 || camera.Position.Z != 0) &&
                 VolumeCloudProfile.TryApply(sky, Descriptor.Seed, cloudTick, cloudFraction,
-                    (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather, camera.Position, cloudTick, cloudFraction),
-                    _opticalWeather.EvaluateCloudBiome(camera.Position),
+                    (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather, weatherPosition, cloudTick, cloudFraction),
+                    _opticalWeather.EvaluateCloudBiome(weatherPosition),
                     volumeAurora, out var cloudSky))
                 sky = cloudSky;
             if (volumeAurora.PreviewGroundFog && _opticalWeather is not null &&
-                VolumeGroundFogProfile.TryApply(sky, camera.Position, actualClock.Item1, actualClock.Item2, _opticalWeather,
+                VolumeGroundFogProfile.TryApply(sky, weatherPosition, actualClock.Item1, actualClock.Item2, _opticalWeather,
                     out var fogSky, fogOverride: _testFog, orbitDemo))
                 sky = fogSky;
         }
         return camera with { Sky = sky };
     }
+
+    /// <summary>The place whose weather the sky shows. One recipe covers every visible cloud, and an orbit crosses a weather
+    /// region within a few frames. A flight therefore keeps the weather above its landing pad.</summary>
+    internal static PlanetVector WeatherPosition(PlanetVector eye, PlanetVector? flightPad) =>
+        flightPad is { } pad ? Scale(Unit(pad), Length(eye)) : eye;
 
     private static VolumeCamera ApplyAtmosphere(VolumeCamera camera, ReferenceAtmosphere? weather)
     {
