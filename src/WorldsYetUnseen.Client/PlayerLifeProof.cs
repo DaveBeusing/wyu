@@ -271,11 +271,9 @@ internal sealed partial class VolumeExploration
         var died = player.Position;
         Check(Length(Subtract(World().Items.Containers[0].Position, died)) < 3, "The bundle does not lie where the player died.");
 
-        // Build over the start: 3 m wide and 3 m high.
+        // Build over the start: a solid block, 2.5 m wide and 2 m high.
         Check(ConstructionAnchor.TryCreate(home, out var anchor), "The start has no grid.");
-        var blocks = from x in Enumerable.Range(-1, 3) from z in Enumerable.Range(-1, 3) from y in Enumerable.Range(0, 3) select (x, y, z);
-        var building = new ConstructionState(1, 29, [anchor with { Id = 1 }], [.. blocks.Select((at, index) =>
-            new ConstructionBlock((uint)index + 2, 1, (short)(at.x * 4), (short)(at.y * 4), (short)(at.z * 4), ConstructionBlockType.Cube, 0))]);
+        var building = Build(from x in Enumerable.Range(-5, 10) from z in Enumerable.Range(-5, 10) from y in Enumerable.Range(0, 8) select (x, y, z));
         Check(building.IsValid() && await CommitStateAsync(terrain, World(), World() with { Construction = building }, token).ConfigureAwait(false), "The start was not built over.");
 
         var watch = Stopwatch.StartNew();
@@ -303,22 +301,69 @@ internal sealed partial class VolumeExploration
         }
         Check(emptied.State.Containers.IsEmpty && await PublishInventoryAsync(World(), emptied.State, token).ConfigureAwait(false) &&
             DescribeBundle(player) is null && Same(World().Items, starter), "The bundle does not give everything back once.");
+
+        // The next death leads into a closed room around the start. The tool lies in the bundle outside.
+        Check(await CommitStateAsync(terrain, World(), World() with { Construction = ConstructionState.Empty }, token).ConfigureAwait(false), "The start was not cleared.");
+        for (var step = 0; step < 120; step++)
+            await StepAsync(null).ConfigureAwait(false);
+        while (!World().Life.State.IsDead)
+            await StepAsync(60).ConfigureAwait(false);
+        CheckBundle(starter);
+        var room = Build(from x in Enumerable.Range(-7, 14) from z in Enumerable.Range(-7, 14) from y in Enumerable.Range(-1, 11)
+            where x is -7 or 6 || z is -7 or 6 || y is -1 or 9 select (x, y, z));
+        Check(room.IsValid() && await CommitStateAsync(terrain, World(), World() with { Construction = room }, token).ConfigureAwait(false), "The room was not built.");
+        player = await ReturnForProofAsync(terrain, player, token).ConfigureAwait(false);
+        await OpenMovementAsync(terrain, token).ConfigureAwait(false);
+        Check(await ReviveAsync(terrain, token).ConfigureAwait(false) && World().Items.Equipped.IsEmpty, "The player did not recover in the room.");
+        var door = room.Blocks.Where(static block => block is { X: -7, Y: >= 0 and < 9, Z: >= -3 and < 3 }).ToArray();
+        var goal = Add(home, Scale(Subtract(door.First(static block => block.Z == 0).Box(anchor).Center, home), 3));
+        Check(await WalkOutAsync().ConfigureAwait(false) < 2.5, "The room is not closed.");
+        foreach (var block in door)
+        {
+            var before = World();
+            var removed = BaseOperations.Remove(before.Construction, before.Power, before.Items, block.Id);
+            Check(removed.Status == ConstructionStatus.Applied && await CommitStateAsync(terrain, before,
+                before with { Construction = removed.Construction, Items = removed.Inventory }, token).ConfigureAwait(false),
+                $"A wall stays closed without the tool ({removed.Status}).");
+        }
+        Check(await WalkOutAsync().ConfigureAwait(false) > 3, $"The player does not leave the opened room ({Length(Subtract(player.Position, home)):F1} m).");
         return $"PASS: {PlanetName}: a fall of {height:F0} m costs {(SurvivalState.FullHealth - expected) / 100} health; death leaves one bundle; " +
-            $"the player returns from 3 km to a free place beside the blocked start ({watch.Elapsed.TotalMilliseconds:F0} ms with terrain).";
+            $"the player returns from 3 km to a free place beside the blocked start ({watch.Elapsed.TotalMilliseconds:F0} ms with terrain) " +
+            "and leaves a closed room at the start without the tool.";
 
         CaveInventory World() => ReadInventory()!;
 
-        async Task StepAsync(double? impact)
+        ConstructionState Build(IEnumerable<(int X, int Y, int Z)> cells)
         {
-            player = await StepForProofAsync(terrain, player, impact, token).ConfigureAwait(false);
+            var cubes = cells.Select((at, index) => new ConstructionBlock((uint)index + 2, 1, (short)at.X, (short)at.Y, (short)at.Z,
+                ConstructionBlockType.StoneCube, 0)).ToArray();
+            return new(1, (uint)cubes.Length + 2, [anchor with { Id = 1 }], [.. cubes]);
+        }
+
+        // Walks towards a place outside for three seconds and returns the distance from the start.
+        async Task<double> WalkOutAsync()
+        {
+            for (var step = 0; step < 180; step++)
+            {
+                var up = Unit(player.Position);
+                var towards = LevelHeading(Subtract(goal, player.Position), up);
+                await StepAsync(null, Dot(towards, player.Heading), Dot(towards, CraftPose.Cross(player.Heading, up))).ConfigureAwait(false);
+            }
+            return Length(Subtract(player.Position, home));
+        }
+
+        async Task StepAsync(double? impact, double forward = 0, double right = 0)
+        {
+            player = await StepForProofAsync(terrain, player, impact, token, forward, right).ConfigureAwait(false);
         }
     }
 
     /// <summary>One step like in the game loop. An impact replaces the speed before the step.</summary>
-    private async Task<PlanetWalkState> StepForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, double? impact, CancellationToken token)
+    private async Task<PlanetWalkState> StepForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, double? impact, CancellationToken token,
+        double forward = 0, double right = 0)
     {
         terrain.BeginTick(await BeginAsync(token).ConfigureAwait(false));
-        var draft = PlanWalkingStep(terrain, player, 0, 0, out var status);
+        var draft = PlanWalkingStep(terrain, player, forward, right, out var status);
         Check(draft is not null, $"The step was held ({status}).");
         var before = ReadInventory();
         var life = PlanLife(terrain, impact is { } speed ? player with { Velocity = Scale(Unit(player.Position), -speed) } : player,
@@ -389,7 +434,7 @@ internal sealed partial class VolumeExploration
     {
         var world = ReadInventory()!;
         Check(world.Items is { Carried.IsEmpty: true, Equipped.IsEmpty: true, Containers: [{ Kind: InventoryContainerKind.ReliefDrop } bundle] } &&
-            world.Life.FindBundle(world.Items) == bundle && Same(world.Items, before), "The bundle does not hold everything once.");
+            world.Life.FindBundle(world.Items) == bundle && Same(world.Items, before), $"The bundle does not hold everything once: {world.Items.Carried.Length} carried, {world.Items.Equipped.Length} worn, {world.Items.Containers.Length} bundles.");
     }
 
     /// <summary>Whether both hold the same amount of every item, wherever it is.</summary>

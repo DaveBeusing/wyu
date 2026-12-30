@@ -295,6 +295,8 @@ where the player last stood. If there is none either, the player keeps everythin
 
 The start can be dug away or built over. The player then stands at the nearest free place within
 8 m to the side and 12 m up or down. If there is none, the player recovers where the fall ended.
+A free place can lie in a closed room while the tool is in the bundle, so blocks and devices are
+dismantled without the tool. Building and cables still need it.
 A recovered read-only world costs no health.
 
 ## Stone
