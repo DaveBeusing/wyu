@@ -909,7 +909,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             throw new InvalidOperationException("Movement reopened before the next BeginTick.");
         OrbitMaterialHost?.PublishSurfaceMaterials(renderer, terrain.WorldIdentity, _published, presented: true);
         if (!propsCarried && Props is { } props)
-            props.Refresh(terrain, _published, selection, position, edit, token);
+            props.Refresh(terrain, _published, selection, position, edit, token, gradual: flightCamera.HasValue);
         _selection = selection;
         _fineBricks = CountFineBricks(selection);
         _views++;
