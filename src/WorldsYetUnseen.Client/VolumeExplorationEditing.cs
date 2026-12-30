@@ -126,7 +126,7 @@ internal sealed partial class VolumeExploration
         OrePreview? approval = null;
         if (!add && cave is not null && ReadInventory() is { } inventory &&
             // A 3-vertex-wide brush can affect at most four cells on each axis.
-            InventoryOperations.AcquireOre(inventory.Items, 64).Status != InventoryChangeStatus.Applied)
+            InventoryOperations.Acquire(inventory.Items, new MinedDeposits(64, cave.HasCoal ? 64 : 0).Amounts).Status != InventoryChangeStatus.Applied)
         {
             using var lease = terrain.TryRead();
             if (lease is null || lease.Info != _published || !InventoryOrePreview.TryCount(lease, cave.Field, center, out var deposits))
@@ -134,9 +134,9 @@ internal sealed partial class VolumeExploration
                 Notice(terrain.Statistics.Stopped ? TerrainClosedNotice : "Mining held. Wait for confirmed terrain coverage.");
                 return true;
             }
-            if (deposits > 0)
+            if (!deposits.IsEmpty)
             {
-                var preview = InventoryOperations.AcquireOre(inventory.Items, deposits);
+                var preview = InventoryOperations.Acquire(inventory.Items, deposits.Amounts);
                 if (preview is { Status: InventoryChangeStatus.OverloadConfirmation, ProjectedLoad: { } projected })
                 {
                     var confirmation = new OrePreview(center, _published.TerrainRevision, inventory.Items.Revision, deposits);
@@ -151,7 +151,7 @@ internal sealed partial class VolumeExploration
                 }
                 else if (preview.Status != InventoryChangeStatus.Applied)
                 {
-                    Notice($"Ore acquisition blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}");
+                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}");
                     return true;
                 }
             }
@@ -165,7 +165,7 @@ internal sealed partial class VolumeExploration
         D3D12Renderer renderer, PlanetWalkState state, TerrainEditAim target, VolumeBrushOperation operation,
         OrePreview? approval, CancellationToken token)
     {
-        var beforeOre = CaveOre;
+        var (beforeOre, beforeCoal) = (CaveOre, CarriedCoal);
         var beforeRevision = ReadInventory()?.Items.Revision ?? 0;
         var result = await EditAsync(terrain, renderer, state, target.Center, operation,
             cave is null ? (ushort)_material : CavePlanet.ShallowRock, token, approvedOre: approval,
@@ -175,6 +175,7 @@ internal sealed partial class VolumeExploration
         ObserveTerrainEditAudio(result, operation, target.Center);
         var acquired = CaveOre - beforeOre;
         Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre) +
+            (CarriedCoal > beforeCoal ? FormattableString.Invariant($"\nCoal +{CarriedCoal - beforeCoal} | Inventory {CarriedCoal}") : "") +
             (result == TerrainPublicationOutcome.Presented && ReadInventory() is { FreeGround: false } moved
                 ? GroundNotice(moved.GroundSince(beforeRevision), moved.Items.Count(InventoryItem.Stone)) : ""));
         return result;
@@ -477,5 +478,5 @@ internal sealed partial class VolumeExploration
         Rejected, Presented, Busy, Stale, Closed, InvalidRequest, WorkRejected, InvalidRegion, PublicationRejected, EditLimit
     }
 
-    private readonly record struct OrePreview(LatticeCoordinate Center, ulong TerrainRevision, ulong InventoryRevision, int Deposits);
+    private readonly record struct OrePreview(LatticeCoordinate Center, ulong TerrainRevision, ulong InventoryRevision, MinedDeposits Deposits);
 }

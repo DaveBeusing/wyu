@@ -67,11 +67,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     /// <summary>A cave world without a save slot, for checks that run without Windows storage.</summary>
     private CavePlanet? UnsavedCave { get; init; }
     private CavePlanet? cave => slot?.Cave ?? UnsavedCave;
-    private bool Connected => cave?.Descriptor.GeneratorVersion == PlanetGeologyField.ConnectedGeneratorVersion;
+    private bool Connected => cave?.Connected == true;
     private ReferencePlanet planet => reference ?? throw new InvalidOperationException("This world uses cave geology.");
     private PlanetDescriptor Descriptor => cave?.Descriptor ?? planet.Descriptor;
     private IPlanetBrickSource Field => (IPlanetBrickSource?)cave?.Field ?? planet.Field;
-    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave is null ? ReferencePlanet.DisplayName : Connected ? CavePlanet.ConnectedName : CavePlanet.Name;
+    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave?.DisplayName ?? ReferencePlanet.DisplayName;
 
     internal VolumeStreamingCoordinator CreateTerrain(bool restore = true)
     {

@@ -214,7 +214,7 @@ internal static class InventoryCheckpointVerification
         var edit = new VolumeBrushIntent(5, 1, 3, new(0, 0, 0), new(2, 2, 2), VolumeBrushOperation.Remove);
         var ore = new VolumeOreDepletion(edit, CavePlanet.Ore, 16);
         Check(source.StageOreDepletion(ore) is null && source.Ore == 80, "unconfirmed overload credited ore");
-        var confirmed = source with { OreApproval = new(edit, source.Items.Revision, ore.Deposits) };
+        var confirmed = source with { OreApproval = new(edit, source.Items.Revision, new(ore.Deposits, 0)) };
         Check(confirmed.StageOreDepletion(ore with { Deposits = 1 }) is null &&
             confirmed.StageOreDepletion(ore with { Edit = edit with { Tick = 6 } }) is null,
             "ore confirmation escaped its count or edit");
@@ -222,8 +222,30 @@ internal static class InventoryCheckpointVerification
             after.Items.Revision == source.Items.Revision + 1 && !after.Items.Load.MovementHeld && confirmed.Ore == 80,
             "exact 120% acquisition failed or altered the original snapshot");
         var denied = ore with { Deposits = 17 };
-        Check((source with { OreApproval = new(edit, source.Items.Revision, denied.Deposits) }).StageOreDepletion(denied) is null,
+        Check((source with { OreApproval = new(edit, source.Items.Revision, new(denied.Deposits, 0)) }).StageOreDepletion(denied) is null,
             "confirmed ore exceeded the 120% ceiling");
+    }
+
+    private static void VerifyCoal(CaveInventory source, VolumeBrushIntent edit)
+    {
+        static int Coal(CaveInventory inventory) => inventory.Items.Count(InventoryItem.Coal);
+        static int Stone(CaveInventory inventory) => inventory.Items.Count(InventoryItem.Stone);
+        var vein = new VolumeOreDepletion(edit, CavePlanet.Ore, 0) { SeamMaterial = CavePlanet.Coal, SeamDeposits = 3, SolidPointChange = -18 };
+        Check(source.StageOreDepletion(vein) is CaveInventory { Ore: 0 } coal && Coal(coal) == 3 && Stone(coal) == 18 &&
+            coal.Items.Revision == source.Items.Revision + 1, "coal alone did not reach the inventory");
+        Check(source.StageOreDepletion(vein with { Deposits = 2 }) is CaveInventory { Ore: 2 } both && Coal(both) == 3 && Stone(both) == 18,
+            "one edit did not give its ore, coal and stone together");
+
+        // 76 ore weigh 19 kg, so that four coal go over the limit of 20 kg together with two ore but not alone.
+        var heavy = new CaveInventory(new Groundwork.Core.WorldId(1), 76, 2);
+        var mixed = vein with { Deposits = 2, SeamDeposits = 4 };
+        Check(heavy.StageOreDepletion(vein with { SeamDeposits = 4 }) is not null && heavy.StageOreDepletion(mixed) is null,
+            "coal skipped the overload question");
+        Check((heavy with { OreApproval = new(edit, heavy.Items.Revision, new(2, 3)) }).StageOreDepletion(mixed) is null &&
+            (heavy with { OreApproval = new(edit, heavy.Items.Revision, new(6, 0)) }).StageOreDepletion(mixed) is null,
+            "an overload was confirmed for other amounts");
+        Check((heavy with { OreApproval = new(edit, heavy.Items.Revision, new(2, 4)) }).StageOreDepletion(mixed) is
+            CaveInventory { Ore: 78, OreApproval: null } loaded && Coal(loaded) == 4, "a confirmed overload lost ore or coal");
     }
 
     private static void VerifyStone()
@@ -236,6 +258,7 @@ internal static class InventoryCheckpointVerification
             mixed.OreInventoryRevision > source.OreInventoryRevision, "one edit did not give its ore and stone together");
         Check(source.StageOreDepletion(new(edit, CavePlanet.Ore, 2) { SolidPointChange = -18, SeamMaterial = 5, SeamDeposits = 1 }) is null,
             "an unknown deposit was mined without a yield");
+        VerifyCoal(source, edit);
         var free = (source with { FreeGround = true }).StageOreDepletion(new(edit, CavePlanet.Ore, 2) { SolidPointChange = -18 }) as CaveInventory;
         Check(free is { Ore: 2 } && Stone(free) == 0, "a scripted run received stone");
 

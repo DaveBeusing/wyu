@@ -89,7 +89,8 @@ Bedienung im Spiel:
 - **B** öffnet das Bauen, **1** bis **6** wählen das Bauteil. **C** markiert ein Gerät, **C** am zweiten Gerät legt das Kabel oder entfernt es. Fels und andere Blöcke dürfen nicht im Weg sein. Was später dazwischen gebaut wird, trennt ein Kabel nicht.
 - Der Blick auf ein Gerät bis 4 m Entfernung zeigt Leistung, Ladung, Inhalt und einen Mangel. **U** füllt Kohle oder Erz ein, **Umschalt+U** nimmt Metall, sonst Kohle oder Erz.
 - Die Anlage läuft mit jedem Schritt des Spielers und nach einem Flug um dessen Dauer weiter. In Menüs, Listen und geschlossener Welt steht sie still. Der Weltzustand übernimmt sie einmal pro Sekunde, ein Spielstand kann also bis zu einer Sekunde Arbeit auslassen.
-- Kohle gibt es bis zu den Adern nur in Testwelten über die Konsole mit `give coal`.
+- Kohle liegt in den Höhlen von **Ember Seams**, der Welt hinter **New World**. **E** baut sie ab, **F** zeigt die nächste im Umkreis von 5 m. Sie nimmt etwa ein Zwanzigstel des Schiefers ab 10 m Tiefe ein und wächst nicht nach.
+- Vorhandene Welten behalten ihren Boden und bekommen keine Kohle. In Testwelten hilft dort die Konsole mit `give coal`.
 
 ## 6. Technologische Einordnung
 

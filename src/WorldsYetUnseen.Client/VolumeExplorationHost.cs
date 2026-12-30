@@ -289,6 +289,8 @@ internal static partial class GameHost
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
             if (planet is not null && (!scripted || BiomeMeasurements.UseBiomes || propsSmoke))
                 renderHost.SetBiomes(new ReferenceBiomes(planet));
+            if (slot?.Cave is { HasCoal: true })
+                renderHost.SetCaveColors();
             if (measureR09)
                 terrain = exploration.CreateTerrain();
             await using var earlyTerrain = terrain is null ? null

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Collections.Immutable;
 using Groundwork.Core;
 using Groundwork.Persistence;
 using Groundwork.Voxels;
@@ -41,21 +42,22 @@ internal sealed record CaveInventory(WorldId World, InventoryState Items, Proced
 
     public IWorldStateRoot? StageOreDepletion(in VolumeOreDepletion depletion)
     {
-        // Seams of generator V4 have no item here yet.
-        if (depletion.SeamDeposits != 0 || depletion.Deposits > 0 && depletion.Material != CavePlanet.Ore)
+        if (depletion.Deposits > 0 && depletion.Material != CavePlanet.Ore ||
+            depletion.SeamDeposits > 0 && depletion.SeamMaterial != CavePlanet.Coal)
             return null;
         var items = Items;
-        if (depletion.Deposits > 0)
+        var mined = new MinedDeposits(depletion.Deposits, depletion.SeamDeposits);
+        if (!mined.IsEmpty)
         {
-            // Ore goes first. Stone only takes the room that is left.
-            var ore = InventoryOperations.AcquireOre(items, depletion.Deposits,
-                OreApproval == new InventoryOreApproval(depletion.Edit, Items.Revision, depletion.Deposits));
-            if (ore.Status != InventoryChangeStatus.Applied)
+            // Ore and coal go first. Stone only takes the room that is left.
+            var deposits = InventoryOperations.Acquire(items, mined.Amounts,
+                OreApproval == new InventoryOreApproval(depletion.Edit, Items.Revision, mined));
+            if (deposits.Status != InventoryChangeStatus.Applied)
                 return null;
-            items = ore.State;
+            items = deposits.State;
         }
         if (depletion.SolidPointChange == 0 || FreeGround)
-            return depletion.Deposits > 0 ? this with { Items = items, OreApproval = null } : null;
+            return !mined.IsEmpty ? this with { Items = items, OreApproval = null } : null;
         var ground = InventoryOperations.ApplyGround(items, depletion.SolidPointChange, out var stone);
         return ground.Status == InventoryChangeStatus.Applied
             ? this with { Items = ground.State with { Revision = Items.Revision + 1 }, OreApproval = null,
@@ -90,4 +92,16 @@ internal sealed record CaveInventory(WorldId World, InventoryState Items, Proced
 /// <param name="Stone">Change of the carried stone. It is smaller than the removed ground when the bag was full.</param>
 internal readonly record struct GroundMove(int Points, int Stone);
 
-internal readonly record struct InventoryOreApproval(VolumeBrushIntent Edit, ulong InventoryRevision, int Deposits);
+internal readonly record struct InventoryOreApproval(VolumeBrushIntent Edit, ulong InventoryRevision, MinedDeposits Deposits);
+
+/// <summary>What one terrain edit mines. Both amounts reach the inventory together or the edit is rejected.</summary>
+internal readonly record struct MinedDeposits(int Ore, int Coal)
+{
+    internal bool IsEmpty => Ore == 0 && Coal == 0;
+    internal ImmutableArray<InventoryAmount> Amounts => (Ore, Coal) switch
+    {
+        ( > 0, > 0) => [new(InventoryItem.Ore, Ore), new(InventoryItem.Coal, Coal)],
+        ( > 0, _) => [new(InventoryItem.Ore, Ore)],
+        _ => [new(InventoryItem.Coal, Coal)],
+    };
+}
