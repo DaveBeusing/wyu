@@ -27,7 +27,9 @@ internal sealed partial class VolumeExploration
             !TryPredictRebase(origin.Origin, previous, state.Position, out var target))
             return;
         _walkAheadOrigin = origin.Revision;
-        if (TryStageAhead(terrain, SelectTerrain(target, state.Heading)) is { } work)
+        var selection = SelectTerrain(target, state.Heading);
+        PrepareDistantAhead(selection, token);
+        if (TryStageAhead(terrain, selection) is { } work)
             _walkAhead = new(work, ExecuteTerrainAsync(work, token, "walk-prebuild"));
     }
 

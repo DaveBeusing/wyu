@@ -182,7 +182,8 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Underground geology | Installed cave route verified |
 | Biomes, fog and atmosphere | Workstation integration verified |
 | Sunlight and shadows | On by default on Far Horizon worlds; `WYU_WP15=off` disables them |
-| Props and vegetation | Integrated; stress and reference qualification open; boulder UV materials remain opt-in |
+| Props and vegetation | Integrated; CPU time in the dense scene passed; GPU and streaming qualification open; textured rocks, scree and gravel remain opt-in |
+| Night sky, clouds, aurora, ground fog and distant hills | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open |
 | Modular craft and Twilight | Isolated, unqualified previews |
 | Orbital renderer evolution | Fixed grouped CPU preview and current-world admission foundations; installed acceptance remains blocked |
 

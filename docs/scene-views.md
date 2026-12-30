@@ -51,8 +51,8 @@ the first start candidate. The game confirms the start place against its collisi
 During takeoff and landing they reach 800 m, so the horizon keeps its place when the view changes between terrain and globe.
 It works with the other preview options and is off by default. The scene views `open-valley` and `ridge-layers` use it.
 
-The hills are a coarse picture of the generated land. They have no collision and no plants, and terrain shadows
-still end at 64 m. Caves, digging and buildings outside the box do not appear in them. Saves do not change.
+The hills are a coarse picture of the generated land. They have no collision, and terrain shadows still end at 64 m.
+Trees stand on them up to 400 m and rocks up to 192 m, thinner with distance ([details](wp16-props.md#props-on-distant-terrain)). Caves, digging and buildings outside the box do not appear in them. Saves do not change.
 
 ```powershell
 WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-distant-terrain

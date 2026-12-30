@@ -14,7 +14,12 @@ internal sealed partial class VolumeExploration
     // The composite shows haze only where a depth lies surely in front of the far plane. With a near plane of 8 cm it is
     // no longer sure near the far plane: at 920 m, hills beyond 580 m stayed without haze.
     private const float DistantTerrainFarPlane = 3 * (float)FlightDistantTerrainRangeMeters;
+    // The support radius of a load without a flight.
+    private const int WalkSupportCells = 8;
     private PlanetDistantTerrain? _distantTerrain;
+    private DistantTerrainAhead? _distantAhead;
+
+    private sealed record DistantTerrainAhead(LatticeBrick Minimum, int Width, double RangeMeters, Task<PlanetDistantTerrain> Build);
 
     private bool DrawsDistantTerrain => volumeAurora?.PreviewDistantTerrain == true && reference is not null;
 
@@ -30,12 +35,30 @@ internal sealed partial class VolumeExploration
     {
         if (!DrawsDistantTerrain)
             return null;
+        _ = Props?.PrepareDistant(selection, token);
         var range = DistantTerrainRange(supportCells);
         return _distantTerrain is { } current && current.RangeMeters >= range &&
             current.Surrounds(Descriptor, selection.Minimum, selection.Width)
             ? Task.FromResult(current)
-            : Task.Run(() => PlanetDistantTerrain.Build(Field, selection, range, token), token);
+            : BuildDistantTerrain(selection, range, token);
     }
+
+    /// <summary>Builds the hills of the next terrain window while the player walks. It keeps at most one window.</summary>
+    private void PrepareDistantAhead(VolumeStreamingSelection selection, CancellationToken token)
+    {
+        if (MeasureR09 || !DrawsDistantTerrain ||
+            _distantTerrain?.Surrounds(Descriptor, selection.Minimum, selection.Width) == true)
+            return;
+        var range = DistantTerrainRange(WalkSupportCells);
+        _distantAhead = new(selection.Minimum, selection.Width, range, BuildDistantTerrain(selection, range, token));
+    }
+
+    // A load that comes before the hills are finished waits for the rest of the same build.
+    private Task<PlanetDistantTerrain> BuildDistantTerrain(VolumeStreamingSelection selection, double range, CancellationToken token) =>
+        _distantAhead is { Build: { IsFaulted: false, IsCanceled: false } build } ahead && ahead.RangeMeters >= range &&
+        ahead.Minimum == selection.Minimum && ahead.Width == selection.Width
+            ? build
+            : Task.Run(() => PlanetDistantTerrain.Build(Field, selection, range, token), token);
 
     private async Task<MeshReplacementSubmissionResult> StageNearTerrainAsync(D3D12Renderer renderer, ulong generation,
         PlanetVector position, Task<PlanetDistantTerrain>? distantTerrain)
@@ -45,6 +68,8 @@ internal sealed partial class VolumeExploration
         if (distantTerrain is not null)
         {
             _distantTerrain = await distantTerrain.ConfigureAwait(false);
+            if (Props is { } props)
+                await props.DistantReady.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             return renderer.TryStageVolumeTerrain(generation, fog, _distantTerrain, out _);
         }
         return fog is { } prepared ? renderer.TryStageVolumeTerrain(generation, prepared) : renderer.TryStageVolumeTerrain(generation);

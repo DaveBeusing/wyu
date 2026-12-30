@@ -61,6 +61,20 @@ public sealed class ReferencePlanet
                 yield return candidate;
     }
 
+    /// <summary>The first candidate whose generated ground is level enough for <see cref="TryConfirmSpawn"/>. It needs no
+    /// published terrain and is a guide only: few seeds start at a later candidate, so a host must not spawn here.</summary>
+    public PlanetVector? PredictSpawn()
+    {
+        PlanetVector? first = null;
+        foreach (var candidate in FindSpawnCandidates())
+        {
+            first ??= candidate;
+            if (IsLevel(candidate))
+                return candidate;
+        }
+        return first;
+    }
+
     private bool IsLevel(PlanetVector candidate)
     {
         for (var z = -2; z <= 2; z += 2)
