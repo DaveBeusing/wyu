@@ -48,12 +48,18 @@ internal sealed partial class VolumeExploration
 
             // Walk on until the window moves. Trees of both views must never disappear in between.
             var steps = 0;
-            for (var previous = selection; selection.Minimum == previous.Minimum; steps++)
+            var previous = selection;
+            for (; selection.Minimum == previous.Minimum; steps++)
             {
                 Check(steps < 20, "The terrain window did not move.");
                 position = FlightVector.Add(position, FlightVector.Scale(East, 8));
                 selection = exploration.SelectTerrain(position, East);
             }
+            // Preparing the next hills early must not replace the current ones. An edit still publishes their window again.
+            props.PrepareDistantAhead(selection, token);
+            var ahead = props.DistantAheadForProof;
+            Check(ahead is not null && props.PrepareDistant(previous, token).IsCompletedSuccessfully &&
+                props.DistantAheadForProof == ahead && props.DistantStepForProof != ahead, "Preparing the next hills replaced the current ones.");
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
             Check(terrain.View.Frame.TryRebase(position, out var frame), "Distant prop frame refused.");
             var view = terrain.ChangeView(frame, 1);
@@ -67,6 +73,7 @@ internal sealed partial class VolumeExploration
             }
             screen.Restart();
             var second = await ShowAsync().ConfigureAwait(false);
+            Check(props.DistantStepForProof == ahead, "The hills prepared early were placed again.");
             var plan = props.VerifyDistantPlan(selection, second, token);
             screen.VerifyKept(first, second);
             await ReferenceProps.VerifyDistantRevealAsync(planet, terrain, exploration._published, selection, position, second, token).ConfigureAwait(false);
@@ -95,6 +102,9 @@ internal sealed partial class VolumeExploration
 
 internal sealed partial class ReferenceProps
 {
+    internal Task? DistantAheadForProof => _distantAhead?.Step;
+    internal Task? DistantStepForProof => _distantStep;
+
     // Both layers name a prop by its own 8 m cell.
     private static (PropCellKey Cell, uint Ordinal) Identity(PropCellKey cell, uint ordinal) => cell.Z < DistantLayer ? (cell, ordinal) :
         (new((cell.X << 2) + (ordinal / Candidates & 3), (cell.Y << 2) + (ordinal / Candidates >> 2), cell.Z - DistantLayer), ordinal % Candidates);

@@ -82,6 +82,13 @@ internal sealed partial class ReferenceProps
     private Task<DistantStep>? _distantStep;
     private int _distantVersion;
     private int _distantStepVersion;
+    private DistantAhead? _distantAhead;
+
+    private sealed record DistantAhead(LatticeBrick Minimum, int Width, int Version, Task<DistantStep> Step)
+    {
+        internal bool Covers(VolumeStreamingSelection selection) => Minimum == selection.Minimum && Width == selection.Width;
+    }
+
     // What the stream holds, as far as it was staged.
     private readonly Dictionary<PropCellKey, DistantCell> _distantStaged = [];
     private readonly List<PropCellKey> _distantUnconfirmed = [];
@@ -115,14 +122,30 @@ internal sealed partial class ReferenceProps
             return Task.CompletedTask;
         if (_distantWork is { IsCompletedSuccessfully: true } work && work.Result.Surrounds(selection))
             return work;
-        // Movement waits during the refresh, so the worker also prepares what the refresh has to stage.
-        var shown = new Dictionary<PropCellKey, DistantCell>(_distantStaged);
-        _distantStepVersion = _distantVersion;
-        var step = Task.Run(() => DistantStep.Compare(PlaceDistant(selection, token), shown), token);
-        _distantStep = step;
-        return _distantWork = PlanAsync(step);
+        var next = _distantAhead is { Step.IsFaulted: false, Step.IsCanceled: false } ahead && ahead.Covers(selection)
+            ? ahead : StartDistant(selection, token);
+        _distantAhead = null;
+        (_distantStep, _distantStepVersion) = (next.Step, next.Version);
+        return _distantWork = PlanAsync(next.Step);
 
         static async Task<DistantPlan> PlanAsync(Task<DistantStep> step) => (await step.ConfigureAwait(false)).Plan;
+    }
+
+    /// <summary>Places the hills of an expected window while the current one is still shown and may still be edited.</summary>
+    /// <remarks>The result is used only if <see cref="PrepareDistant"/> asks for the same window next.</remarks>
+    internal void PrepareDistantAhead(VolumeStreamingSelection selection, CancellationToken token)
+    {
+        if (distant && !(_distantWork is { IsCompletedSuccessfully: true } work && work.Result.Surrounds(selection)) &&
+            _distantAhead?.Covers(selection) != true)
+            _distantAhead = StartDistant(selection, token);
+    }
+
+    // Movement waits during the refresh, so the worker also prepares what the refresh has to stage.
+    private DistantAhead StartDistant(VolumeStreamingSelection selection, CancellationToken token)
+    {
+        var shown = new Dictionary<PropCellKey, DistantCell>(_distantStaged);
+        return new(selection.Minimum, selection.Width, _distantVersion,
+            Task.Run(() => DistantStep.Compare(PlaceDistant(selection, token), shown), token));
     }
 
     internal DistantPlan PlaceDistant(VolumeStreamingSelection selection, CancellationToken token)
