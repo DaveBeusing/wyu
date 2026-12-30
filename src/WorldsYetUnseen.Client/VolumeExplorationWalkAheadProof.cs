@@ -17,10 +17,10 @@ internal static partial class GameHost
     {
         VolumeExploration.VerifyWalkPrediction();
         foreach (var seed in new ulong[] { 42, 20261110 })
-        foreach (var turning in new[] { false, true })
+        foreach (var (turning, hills) in new[] { (false, false), (true, false), (false, true) })
         {
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyWalkAhead(world, seed, turning, cancel.Token)));
+            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyWalkAhead(world, seed, turning, hills, cancel.Token)));
         }
     }
 }
@@ -41,11 +41,13 @@ internal sealed partial class VolumeExploration
         double Reach(PlanetVector point) => FlightVector.Length(FlightVector.Subtract(point, origin));
     }
 
-    internal static async Task<string> VerifyWalkAhead(WorldSafetyPorts world, ulong seed, bool turning, CancellationToken token)
+    internal static async Task<string> VerifyWalkAhead(WorldSafetyPorts world, ulong seed, bool turning, bool hills,
+        CancellationToken token)
     {
         const int crossings = 4;
         var planet = new ReferencePlanet(new Guid("9b0b8cfe-00e1-42e7-b651-709edf108998"), seed);
-        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null,
+            volumeAurora: hills ? new VolumeAuroraOptions(PreviewDistantTerrain: true) : null);
         using var terrain = exploration.CreateTerrain(restore: false);
         var position = planet.FindSpawnCandidates().First();
         var selection = exploration.SelectTerrain(position, East);
@@ -63,6 +65,9 @@ internal sealed partial class VolumeExploration
         var kept = new List<double>();
         var ahead = new List<double>();
         var cold = new List<double>();
+        var hillsAhead = 0;
+        var hillWindows = 0;
+        var hillsWait = new List<double>();
         try
         {
             screen.Publish(terrain.WorldIdentity, props,
@@ -99,6 +104,7 @@ internal sealed partial class VolumeExploration
                 using var donor = await exploration.TakeWalkTerrainAsync().ConfigureAwait(false)
                     ?? throw new InvalidOperationException("Finished walk terrain was not handed over.");
                 selection = exploration.SelectTerrain(state.Position, state.Heading);
+                await VerifyHillsAsync().ConfigureAwait(false);
                 var view = terrain.ChangeView(frame, terrain.View.RendererEpoch);
                 Check(terrain.ConfirmMask(view), "Walk proof mask refused.");
                 VolumeStreamingWorkDetailedProfile full;
@@ -135,6 +141,7 @@ internal sealed partial class VolumeExploration
                         exploration.Charge(selection), exploration.Field, out var staged) == VolumeAdmission.Accepted && staged is not null
                         ? staged : throw new InvalidOperationException("Walk proof admission refused.");
             }
+            Check(!hills || hillsAhead > 0, "No walk took over hills that were built ahead.");
             // An abandoned build must leave no reservation behind.
             for (var step = 0; exploration._walkAhead is null; step++)
             {
@@ -153,7 +160,37 @@ internal sealed partial class VolumeExploration
         }
         return $"PASS: walk terrain seed {seed}{(turning ? ", turning" : "")}: {crossed} render origins, {samePlan} complete and " +
             $"{reusedMeshes} of {totalMeshes} meshes taken over, equal to full builds. Build at the origin {Join(ahead)} ms, full {Join(cold)} ms. " +
+            (hills ? $"Hills ready for {hillsAhead} of {hillWindows} new windows, equal to full builds of {Join(hillsWait)} ms. " : "") +
             $"Props kept visible {Join(kept)}, now {screen.Visible}. No renderer.";
+
+        async Task VerifyHillsAsync()
+        {
+            if (!hills)
+            {
+                Check(exploration._distantAhead is null, "Hills were built without the option.");
+                return;
+            }
+            // Headless steps are much faster than 60 Hz.
+            if (exploration._distantAhead is { } ahead)
+                await ahead.Build.ConfigureAwait(false);
+            var known = exploration._distantTerrain?.Surrounds(planet.Descriptor, selection.Minimum, selection.Width) == true;
+            var build = exploration.PrepareDistantTerrain(selection, WalkSupportCells, token)
+                ?? throw new InvalidOperationException("Walk proof has no hills.");
+            var ready = build.IsCompletedSuccessfully;
+            var taken = await build.ConfigureAwait(false);
+            var started = Stopwatch.GetTimestamp();
+            var full = PlanetDistantTerrain.Build(exploration.Field, selection, taken.RangeMeters, token);
+            if (!known)
+            {
+                hillWindows++;
+                hillsAhead += ready ? 1 : 0;
+                hillsWait.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+            }
+            Check(taken.Surrounds(planet.Descriptor, selection.Minimum, selection.Width) &&
+                taken.Mesh.Origin == full.Mesh.Origin && taken.Mesh.Triangles.SequenceEqual(full.Mesh.Triangles),
+                "Hills built ahead of the player differ from a full build.");
+            exploration._distantTerrain = taken;
+        }
 
         // Without the fingerprints of the comparison.
         static double Milliseconds(VolumeStreamingWorkDetailedProfile profile) =>
