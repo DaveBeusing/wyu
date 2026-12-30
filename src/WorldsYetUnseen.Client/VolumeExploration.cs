@@ -383,7 +383,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
             if (_testMenu)
             {
-                await HandleTestMenuAsync(input, token).ConfigureAwait(false);
+                await HandleTestMenuAsync(terrain, renderer, state, input, token).ConfigureAwait(false);
                 continue;
             }
 
@@ -628,7 +628,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 overlay.Menu = tracked is null ? sidebar : sidebar is null ? tracked : $"{sidebar}\n\n{tracked}";
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
-                    $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\nF2 test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}") : null;
+                    $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\nF2 test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}") : null;
                 overlay.Performance = AppendAuroraStatus(renderer, performance);
             }
             if (scripted && steps % 240 == 0)
@@ -1069,13 +1069,15 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private ReferenceAtmosphere? Atmosphere(PlanetVector position, ulong tick, double fraction = 0) =>
         _weather?.Evaluate(position, tick, fraction, orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null) is { } weather
-            ? _testFog switch
-            {
-                true => weather with { FogOpacity = 0.9f * (float)Math.Clamp((72 - (Length(position) - Descriptor.RadiusMeters)) / 40, 0, 1), FogStart = 24, FogEnd = 128 },
-                false => weather with { FogOpacity = 0 },
-                null => weather,
-            }
+            ? ReferenceWeatherStatus.Apply(weather, _testFog, Length(position) - Descriptor.RadiusMeters)
             : null;
+
+    private string? WeatherStatus(PlanetVector foot)
+    {
+        var tick = _previewTime ?? _environmentTick;
+        return Atmosphere(WalkingEye(foot), tick) is { } weather
+            ? ReferenceWeatherStatus.Describe(weather, _testFog, tick) : null;
+    }
 
     private VolumeCamera ApplyNearEnvironment(VolumeCamera camera, ulong tick, double fraction,
         (ulong Tick, double Fraction)? auroraClock = null)
@@ -1411,7 +1413,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         ["Sunset", "Night", "Clear weather", "Dense fog", "Regional weather"];
     private static readonly string[] CaveTestActions = ["Grant 16 Ember ore"];
 
-    private async Task HandleTestMenuAsync(InputSnapshot input, CancellationToken token)
+    private async Task HandleTestMenuAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState state,
+        InputSnapshot input, CancellationToken token)
     {
         if (PrototypeMenu.Pressed(input, InputControl.Escape))
         {
@@ -1435,7 +1438,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (PrototypeMenu.Pressed(input, InputControl.Down))
                 _testAction = (_testAction + 1) % actions.Length;
             if (PrototypeMenu.Pressed(input, InputControl.Enter))
+            {
                 await ApplyTestActionAsync(token).ConfigureAwait(false);
+                // The world stands still behind the menu. One new frame shows the chosen light and weather.
+                if (_weather is not null)
+                    RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
+                        Camera(terrain.View, state.Position, state.Heading)));
+            }
         }
 
         if (overlay is not null)
@@ -1444,7 +1453,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 ? "Choose Far Horizon for time, weather, vegetation and lighting."
                 : "Choose Ember Caves or Ember Ridges for cave mining and ore.";
             var selection = actions.Length == 0 ? "No setup actions available." : $"> {actions[_testAction]}";
-            overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{CurrentNotice}\n{profileHelp}\nUp / Down / Enter | F2 or Esc to resume";
+            var active = WeatherStatus(state.Position) is { } weather ? $"Now: {weather}" : CurrentNotice;
+            overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{active}\n{profileHelp}\nUp / Down / Enter | F2 or Esc to resume";
         }
     }
 
@@ -1461,6 +1471,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 case 4: _testFog = null; break;
                 case 5: _environmentTick = SunriseTick; break;
             }
+            // A light preview from the console would hide the chosen time of day.
+            if (_testAction is 0 or 1 or 5)
+                _previewTime = null;
             return;
         }
 
