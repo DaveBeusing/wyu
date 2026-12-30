@@ -27,7 +27,8 @@ internal sealed partial class ReferenceProps
 
     internal sealed record DistantCell(PropCellKey Key, PropPoint Origin, PropPlacement[] Placements)
     {
-        internal bool SameContent(DistantCell other) => Origin == other.Origin && Placements.AsSpan().SequenceEqual(other.Placements);
+        internal bool SameContent(DistantCell other) => Origin == other.Origin &&
+            (ReferenceEquals(Placements, other.Placements) || Placements.AsSpan().SequenceEqual(other.Placements));
 
         /// <summary>This cell plus the props that are only shown so far, or null if everything of this cell is shown.</summary>
         internal DistantCell? Union(DistantCell shown)
@@ -52,7 +53,35 @@ internal sealed partial class ReferenceProps
         internal bool Surrounds(VolumeStreamingSelection selection) => Minimum == selection.Minimum && Width == selection.Width;
     }
 
+    /// <summary>The cells to stage so that a plan replaces what is shown. Vanished cells are shown but not in the plan.</summary>
+    internal sealed record DistantStep(DistantPlan Plan, DistantCell[] Additions, DistantCell[] Changes, PropCellKey[] Vanished)
+    {
+        internal static DistantStep Compare(DistantPlan plan, Dictionary<PropCellKey, DistantCell> shown)
+        {
+            var (additions, changes) = (new List<DistantCell>(), new List<DistantCell>());
+            var planned = new HashSet<PropCellKey>(plan.Cells.Length);
+            foreach (var cell in plan.Cells)
+            {
+                planned.Add(cell.Key);
+                if (!shown.TryGetValue(cell.Key, out var staged))
+                    additions.Add(cell);
+                else if (!staged.SameContent(cell))
+                {
+                    // Props that just left the window appear at once. Those that it reached stay for the near placement.
+                    if (cell.Union(staged) is { } union)
+                        additions.Add(union);
+                    changes.Add(cell);
+                }
+            }
+            return new(plan, [.. additions], [.. changes], [.. shown.Keys.Where(key => !planned.Contains(key))]);
+        }
+    }
+
     private Task<DistantPlan>? _distantWork;
+    // The comparison with the cells shown when the work started. Another version of them needs a new comparison.
+    private Task<DistantStep>? _distantStep;
+    private int _distantVersion;
+    private int _distantStepVersion;
     // What the stream holds, as far as it was staged.
     private readonly Dictionary<PropCellKey, DistantCell> _distantStaged = [];
     private readonly List<PropCellKey> _distantUnconfirmed = [];
@@ -86,7 +115,14 @@ internal sealed partial class ReferenceProps
             return Task.CompletedTask;
         if (_distantWork is { IsCompletedSuccessfully: true } work && work.Result.Surrounds(selection))
             return work;
-        return _distantWork = Task.Run(() => PlaceDistant(selection, token), token);
+        // Movement waits during the refresh, so the worker also prepares what the refresh has to stage.
+        var shown = new Dictionary<PropCellKey, DistantCell>(_distantStaged);
+        _distantStepVersion = _distantVersion;
+        var step = Task.Run(() => DistantStep.Compare(PlaceDistant(selection, token), shown), token);
+        _distantStep = step;
+        return _distantWork = PlanAsync(step);
+
+        static async Task<DistantPlan> PlanAsync(Task<DistantStep> step) => (await step.ConfigureAwait(false)).Plan;
     }
 
     internal DistantPlan PlaceDistant(VolumeStreamingSelection selection, CancellationToken token)
@@ -132,7 +168,7 @@ internal sealed partial class ReferenceProps
                 group.ConvertAll(prop => Place(prop.Ordinal, prop.Kind, prop.Hash, prop.Up, prop.Foot, origin, prop.Normal)).ToArray()));
             instances += group.Count;
         }
-        return new(selection.Minimum, selection.Width, window.ToArray(), cells.ToArray());
+        return new(selection.Minimum, selection.Width, NearestFirst(window, center).ToArray(), cells.ToArray());
 
         static long Cell(double meters) => (long)Math.Floor(meters / CellSize);
 
@@ -229,26 +265,21 @@ internal sealed partial class ReferenceProps
         if (_distantWork is not { IsCompletedSuccessfully: true } work || !work.Result.Surrounds(selection))
         {
             _distantStaged.Clear();
+            _distantVersion++;
             return Coverage(position);
         }
 
         var plan = work.Result;
+        var step = _distantStep is { IsCompletedSuccessfully: true } prepared && _distantStepVersion == _distantVersion &&
+            ReferenceEquals(prepared.Result.Plan, plan) ? prepared.Result : DistantStep.Compare(plan, _distantStaged);
         foreach (var cell in plan.Cells)
-        {
             held.Add(cell.Key);
-            if (!_distantStaged.TryGetValue(cell.Key, out var staged))
-                _distantAdditions.Enqueue(cell);
-            else if (!staged.SameContent(cell))
-            {
-                // Props that just left the window appear at once. Those that it reached stay for the near placement.
-                if (cell.Union(staged) is { } union)
-                    _distantAdditions.Enqueue(union);
-                _distantChanges.Enqueue(cell);
-            }
-        }
+        foreach (var cell in step.Additions)
+            _distantAdditions.Enqueue(cell);
+        foreach (var cell in step.Changes)
+            _distantChanges.Enqueue(cell);
         // A cell that the window reached completely also stays until the near placement stands.
-        var planned = plan.Cells.Select(cell => cell.Key).ToHashSet();
-        foreach (var key in _distantStaged.Keys.Where(key => !planned.Contains(key)).ToArray())
+        foreach (var key in step.Vanished)
         {
             if (held.Count < DistantCellCapacity)
             {
@@ -256,17 +287,27 @@ internal sealed partial class ReferenceProps
                 _distantChanges.Enqueue(new(key, default, []));
             }
             else
+            {
                 _distantStaged.Remove(key);
+                _distantVersion++;
+            }
         }
-        return plan.Window.OrderBy(cell => Length(Subtract(cell.Center, position))).ThenBy(cell => cell.Key.X)
-            .ThenBy(cell => cell.Key.Y).ThenBy(cell => cell.Key.Z).Take(WindowCellCapacity).Select(cell => cell.Key).ToList();
+        return NearestFirst(plan.Window, position).Take(WindowCellCapacity).Select(cell => cell.Key).ToList();
     }
+
+    private static IEnumerable<(PropCellKey Key, PlanetVector Center)> NearestFirst(
+        IEnumerable<(PropCellKey Key, PlanetVector Center)> window, PlanetVector position) =>
+        window.OrderBy(cell => Length(Subtract(cell.Center, position))).ThenBy(cell => cell.Key.X)
+            .ThenBy(cell => cell.Key.Y).ThenBy(cell => cell.Key.Z);
 
     // A publication cancels work that no frame has installed yet. Forget it, so that it is staged again.
     private void ConfirmDistant(VolumePublicationInfo publication)
     {
         if (_previous.View.RendererEpoch != publication.View.RendererEpoch)
+        {
             _distantStaged.Clear();
+            _distantVersion++;
+        }
         foreach (var key in _distantUnconfirmed)
         {
             if (!_distantStaged.ContainsKey(key))
@@ -274,7 +315,10 @@ internal sealed partial class ReferenceProps
             if (_stream!.TryRequest(key, 1, out var probe) == PropCellResult.Accepted)
                 _stream.TryCancel(probe);
             else
+            {
                 _distantStaged.Remove(key);
+                _distantVersion++;
+            }
         }
         _distantUnconfirmed.Clear();
     }
@@ -310,6 +354,7 @@ internal sealed partial class ReferenceProps
                 continue;
             }
             StagedForProof?.Invoke(request);
+            _distantVersion++;
             if (cell.Placements.Length == 0)
                 _distantStaged.Remove(cell.Key);
             else

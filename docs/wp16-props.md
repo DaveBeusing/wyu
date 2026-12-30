@@ -51,6 +51,7 @@ With `--preview-distant-terrain`, trees and rocks also stand on the hills around
 - **Limits:** at most 6,144 props in 576 groups of 32 m on the hills. A frame stages at most 96 groups.
 - **Landing:** near props and hills appear in one sequence of 12 waves over 0.66 s, from the near ground outwards. The hills wait for the near placement, so no bare ring shows in between.
 - **No gaps:** when the window moves, props that left it are staged first. Props that it reached stay until the near placement stands.
+- **Short hold:** movement waits while the window moves. A worker places the hills and also compares them with what is shown.
 - **Not shown:** the hills ignore caves, digging and buildings. Their props have no collision.
 
 `--world-catalogue-proof` checks places, limits and the change of the window for a straight and a slanted cut of the window, without a renderer. Frame time, uploads and images on the reference machine are not measured yet.

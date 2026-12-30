@@ -81,6 +81,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         _supports.Clear();
         _observedBoulders?.Clear();
         _distantStaged.Clear();
+        _distantVersion++;
         _distantUnconfirmed.Clear();
         _distantAdditions.Clear();
         _distantChanges.Clear();
