@@ -154,7 +154,8 @@ internal static partial class GameHost
             {
                 alphaDiagnostics?.Enter("WindowStartup");
                 var title = IsDesktopSmoke(mode) ? DesktopSmoke.WindowTitle : "Worlds Yet Unseen";
-                window = new WindowsHostModule(new WindowsHostOptions(title, 960, 540, 256),
+                var (width, height) = IsInteractive(mode) ? WindowDpi.Primary.Pixels((960, 540)) : (960, 540);
+                window = new WindowsHostModule(new WindowsHostOptions(title, width, height, 256),
                     runtime.UiWake, runtime.RuntimeOwnership);
                 await window.InitializeAsync(context, cancellationToken).ConfigureAwait(false);
                 await window.StartAsync(cancellationToken).ConfigureAwait(false);

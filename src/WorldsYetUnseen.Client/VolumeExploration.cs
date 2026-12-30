@@ -321,8 +321,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || PrototypeMenu.Pressed(input, InputControl.F6)) PauseAudio();
             else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
                 PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) SuspendAudio();
-            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused,
-                WorldConsole.Fits(windowState.ClientWidth, windowState.ClientHeight)) == true;
+            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits) == true;
             if (consoleInput)
             {
                 PauseAudio();

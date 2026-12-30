@@ -13,13 +13,15 @@ var overlay = assembly.GetType("WorldsYetUnseen.Client.AlphaOverlay", throwOnErr
 var sizeType = overlay.GetNestedType("Size", BindingFlags.NonPublic)!;
 var measure = overlay.GetMethod("MeasurePanelHeight", BindingFlags.NonPublic | BindingFlags.Static)!;
 var layout = overlay.GetMethod("LayoutPanel", BindingFlags.NonPublic | BindingFlags.Static)!;
-var scaleMethod = overlay.GetMethod("Scale", BindingFlags.NonPublic | BindingFlags.Static)!;
+var scaleType = assembly.GetType("WorldsYetUnseen.Client.DisplayScale", throwOnError: true)!;
+var pixels = scaleType.GetMethod("Pixels", BindingFlags.NonPublic | BindingFlags.Instance, [typeof(int)])!;
 var fontMethod = overlay.GetMethod("CreateFont", BindingFlags.NonPublic | BindingFlags.Static)!;
 var delete = overlay.GetMethod("DeleteObject", BindingFlags.NonPublic | BindingFlags.Static)!;
 var pointType = overlay.GetNestedType("Point", BindingFlags.NonPublic)!;
 var drawPanel = overlay.GetMethod("DrawPanel", BindingFlags.NonPublic | BindingFlags.Static)!;
 var denied = (int)drawPanel.Invoke(null, [(nint)0, "Optional diagnostics\nFrame and memory statistics",
-    Activator.CreateInstance(pointType, 0, 0), Activator.CreateInstance(sizeType, 540, 12), 10, 16, true, 540, true])!;
+    Activator.CreateInstance(pointType, 0, 0), Activator.CreateInstance(sizeType, 540, 12), 10, 16, true, 540, true,
+    Activator.CreateInstance(scaleType, 96u)])!;
 if (denied != -1) throw new InvalidOperationException("Optional telemetry must hide rather than draw a partial panel.");
 Console.WriteLine("PASS: optional telemetry refuses an incomplete 12-pixel viewport before native painting.");
 
@@ -49,10 +51,10 @@ var oldOverflow = 0;
 foreach (var scale in new[] { 100, 125, 150, 200 })
 foreach (var (logicalWidth, logicalHeight) in new[] { (960, 540), (1280, 720), (1600, 900) })
 {
-    // Presets are client coordinates: Windows scales the DPI-unaware client as a
-    // whole. Also exercise the equivalent native geometry with scaled fonts.
-    var dpi = (uint)(96 * scale / 100);
-    int Scale(int value) => (int)scaleMethod.Invoke(null, [value, dpi])!;
+    // Presets are units of the display scale: the client draws in physical pixels and
+    // enlarges its window, fonts and margins itself.
+    var display = Activator.CreateInstance(scaleType, (uint)(96 * scale / 100))!;
+    int Scale(int value) => (int)pixels.Invoke(display, [value])!;
     var width = Scale(logicalWidth);
     var height = Scale(logicalHeight);
     var top = Scale(18);
@@ -64,25 +66,25 @@ foreach (var (logicalWidth, logicalHeight) in new[] { (960, 540), (1280, 720), (
         foreach (var text in samples)
         {
             var available = Activator.CreateInstance(sizeType, width, height)!;
-            var fitted = layout.Invoke(null, [text, available, top, font, Scale(340)])!;
-            var measured = (int)measure.Invoke(null, [text, fitted, top, font])!;
+            var fitted = layout.Invoke(null, [text, available, top, font, Scale(340), display])!;
+            var measured = (int)measure.Invoke(null, [text, fitted, top, font, display])!;
             var fittedWidth = (int)sizeType.GetProperty("Width")!.GetValue(fitted)!;
             if (measured <= 0 || measured > height || fittedWidth > width)
                 throw new InvalidOperationException($"Text does not fit: {logicalWidth}x{logicalHeight} {scale}% needs {measured}/{height} pixels.");
             var narrow = Activator.CreateInstance(sizeType, Scale(340), height)!;
-            if ((int)measure.Invoke(null, [text, narrow, top, font])! > height) oldOverflow++;
+            if ((int)measure.Invoke(null, [text, narrow, top, font, display])! > height) oldOverflow++;
             var dc = (nint)overlay.GetMethod("GetDC", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [(nint)0])!;
             var select = overlay.GetMethod("SelectObject", BindingFlags.NonPublic | BindingFlags.Static)!;
             var previous = (nint)select.Invoke(null, [dc, font])!;
             try
             {
-                var rect = overlay.GetMethod("PanelTextBounds", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [fittedWidth, top, top])!;
-                var wrapped = (string)overlay.GetMethod("BreakLongWords", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [dc, text, fittedWidth - 28])!;
+                var rect = overlay.GetMethod("PanelTextBounds", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [fittedWidth, top, top, display])!;
+                var wrapped = (string)overlay.GetMethod("BreakLongWords", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [dc, text, fittedWidth - Scale(16) - Scale(12)])!;
                 if (wrapped.Replace("\n", "", StringComparison.Ordinal) != text.Replace("\n", "", StringComparison.Ordinal)) throw new InvalidOperationException("Wrapping discarded reason text.");
                 object?[] drawArguments = [dc, wrapped, wrapped.Length, rect, (uint)0xC10];
                 overlay.GetMethod("DrawText", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, drawArguments);
                 var right = (int)rect.GetType().GetField("Right", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(drawArguments[3])!;
-                if (right > fittedWidth - 12) throw new InvalidOperationException("An unbroken reason extends past the panel.");
+                if (right > fittedWidth - Scale(12)) throw new InvalidOperationException("An unbroken reason extends past the panel.");
             }
             finally
             {

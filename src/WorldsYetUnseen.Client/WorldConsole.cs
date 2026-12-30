@@ -39,6 +39,7 @@ internal sealed class WorldConsole(ConsoleCommand[] commands)
     private bool IsOpen { get; set; }
     internal ConsoleView? View { get; private set; }
 
+    // In units of the display scale.
     internal static bool Fits(int width, int height) => width >= 260 && height >= 250;
 
     // Consume the entire snapshot on open and close so menu and gameplay shortcuts cannot fire.

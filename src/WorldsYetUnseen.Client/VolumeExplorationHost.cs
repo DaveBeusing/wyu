@@ -71,7 +71,9 @@ internal static partial class GameHost
             _ when VolumeExploration.SpatialAudioPreviewRequested => "Worlds Yet Unseen — Spatial Audio Preview (Unqualified)",
             _ => scripted ? DesktopSmoke.WindowTitle : "Worlds Yet Unseen — New World",
         };
-        var window = new WindowsHostModule(new WindowsHostOptions(title, 960, 540, 256),
+        // Scripted runs compare pixels, so their window keeps the same size at every display scale.
+        var (width, height) = scripted ? (960, 540) : WindowDpi.Primary.Pixels((960, 540));
+        var window = new WindowsHostModule(new WindowsHostOptions(title, width, height, 256),
             runtime.UiWake, runtime.RuntimeOwnership);
         using var stage = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var token = stage.Token;
@@ -109,7 +111,7 @@ internal static partial class GameHost
                 throw new InvalidOperationException("Reference extent requires the scripted native orbit capture flight.");
             if (referenceExtent == "1" ? !AlphaWindowSize.TryApplyReference((1920, 1080)) :
                 (orbitPressure || measureSunlight || orbitSmoke && OrbitPbrMeasurements.Enabled || SkyMeasurements.Enabled && !SkyMeasurements.Smoke) &&
-                !AlphaWindowSize.TryApply((1920, 1080)))
+                !AlphaWindowSize.TryApplyPixels((1920, 1080)))
                 throw new InvalidOperationException("The renderer probe requires a 1920x1080 client area.");
             watchClose = WatchWindowCloseAsync(window, stage);
             var settings = settingsDirectory is null ? AlphaSettings.Defaults : new AlphaSettingsStore(settingsDirectory).Load().Value;

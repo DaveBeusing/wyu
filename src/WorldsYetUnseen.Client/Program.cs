@@ -12,6 +12,7 @@ internal static class Program
 
     private static async Task<int> Main(string[] args)
     {
+        WindowDpi.UsePhysicalPixels();
         if (args is ["--cave-fallback-fixture", _])
             return GameHost.CreateCaveFallbackFixture(args[1]);
         if (args is ["--cave-fallback-proof", _] or ["--cave-fallback-proof", _, "warp" or "hardware"])
