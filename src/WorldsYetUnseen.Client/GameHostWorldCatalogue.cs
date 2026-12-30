@@ -108,6 +108,8 @@ internal static partial class GameHost
                     overlay.Menu = $"WYU · {menuTitle}\n\nCopying this world…";
                     // Not cancelled halfway: a started copy is completed or removed.
                     var copied = await Task.Run(() => VolumeWorldSlot.CopyWorld(root, choice.World)).ConfigureAwait(false);
+                    // Keys pressed meanwhile were meant for the original, not for the copy that is selected next.
+                    _ = window.Capture();
                     if (copied.World is { } copy)
                         choice = new(WorldCatalogueChoiceKind.Existing, copy);
                     SetNotice(choice, copied.Message);

@@ -22,13 +22,16 @@ internal sealed partial class VolumeWorldSlot
         try
         {
             using var source = OpenForCatalogue(root, world, out var status) ??
-                (status == VolumeSlotStatus.Empty ? OpenWithoutSave(root, world) : null);
+                (status == VolumeSlotStatus.Empty ? OpenWithoutSave(root, world, status) : null);
             if (source is null)
                 return new(null, status switch
                 {
-                    VolumeSlotStatus.Busy or VolumeSlotStatus.Indeterminate =>
-                        "This world is busy or recovering and was not copied. Try again.",
-                    VolumeSlotStatus.Corrupt => "The last save of this world is damaged and was not copied. Its files were kept.",
+                    VolumeSlotStatus.Busy => "This world is busy and was not copied. Try again.",
+                    VolumeSlotStatus.Indeterminate =>
+                        "The last save of this world could not be confirmed, so it was not copied. Its files were kept.",
+                    VolumeSlotStatus.Corrupt => "The last save of this world is damaged and was not copied. Its files were kept." +
+                        (ReadAutosave(root, world, null, settle: false).Checkpoint is null ? ""
+                            : "\nPress Enter to continue its autosave in a new world."),
                     _ => "This world could not be read and was not copied. Its files were kept.",
                 });
             var autosave = ReadAutosave(root, world, source.Checkpoint, settle: false);

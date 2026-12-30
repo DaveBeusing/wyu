@@ -87,7 +87,8 @@ internal sealed partial class VolumeWorldSlot
     /// Opens a world whose own save cannot be continued, so that one of its autosaves can. The result has no checkpoint.
     /// It is writable only when the world was never saved by hand; a damaged save stays read-only.
     /// </summary>
-    internal static VolumeWorldSlot? OpenWithoutSave(string root, Guid id)
+    /// <param name="verified">The status from a read-only check. Without it, the check may finish an interrupted save.</param>
+    internal static VolumeWorldSlot? OpenWithoutSave(string root, Guid id, VolumeSlotStatus? verified = null)
     {
         try
         {
@@ -95,7 +96,7 @@ internal sealed partial class VolumeWorldSlot
             using var manifest = directory.OpenManifest(id);
             if (DescribeStored(directory.Root, id, manifest) is not { } slot)
                 return null;
-            var status = slot.Storage.Load().Status;
+            var status = verified ?? slot.Storage.Load().Status;
             if (status is not (VolumeSlotStatus.Empty or VolumeSlotStatus.Corrupt))
                 return null;
             slot.ReadOnly = status == VolumeSlotStatus.Corrupt;

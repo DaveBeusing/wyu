@@ -383,7 +383,15 @@ internal static class WorldCatalogueProof
         var unsaved = Create(root, "copied-unsaved");
         Refused(unsaved, "has no save");
         newer = Autosave(unsaved, unsaved.Planet).Write(1);
+        // A leftover intent of an interrupted first save is settled by opening the world, never by copying it.
+        var intent = new byte[129];
+        intent[0] = 1;
+        SHA256.HashData(intent.AsSpan(0, 97)).CopyTo(intent, 97);
+        File.WriteAllBytes(Path.Combine(unsaved.Directory, "volume.intent"), intent);
+        parent = Path.GetDirectoryName(unsaved.Root)!;
+        before = Snapshot(parent);
         id = Copied(unsaved);
+        Check(before.All(Snapshot(parent).Contains), "copying an unsaved world changed its original");
         Check(VolumeWorldSlot.OpenForCatalogue(unsaved.Root, id, out var empty) is null && empty == VolumeSlotStatus.Empty &&
             Same(VolumeWorldSlot.ReadAutosave(unsaved.Root, id, null, settle: false).Checkpoint, newer),
             "the autosave of a world without a manual save was not copied");
@@ -393,8 +401,17 @@ internal static class WorldCatalogueProof
         Autosave(mismatched, new ReferencePlanet(Guid.NewGuid(), 7).Descriptor, seed: 7).Write(1);
         Refused(mismatched, "could not be copied");
         var corrupt = Create(root, "copied-corrupt");
-        File.WriteAllBytes(corrupt.Member(1), new byte[4096]);
-        Refused(corrupt, "was not copied");
+        corrupt.Write(1);
+        bytes = File.ReadAllBytes(corrupt.Member(1));
+        bytes[^1] ^= 1;
+        File.WriteAllBytes(corrupt.Member(1), bytes);
+        Refused(corrupt, "is damaged and was not copied. Its files were kept.");
+        Autosave(corrupt, corrupt.Planet).Write(1);
+        Refused(corrupt, "Press Enter to continue its autosave");
+        var unlocked = Create(root, "copied-unlocked");
+        unlocked.Write(1);
+        File.Delete(Path.Combine(unlocked.Directory, "volume.lock"));
+        Refused(unlocked, "could not be confirmed");
         Refused(fixture with { Id = Guid.NewGuid() }, "was not copied");
         before = Snapshot(damaged.Root);
         using (File.Open(Path.Combine(damaged.Directory, "volume.lock"), FileMode.Open, FileAccess.Read, FileShare.None))
