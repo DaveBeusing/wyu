@@ -124,6 +124,8 @@ internal sealed class WorldAutosave(VolumeWorldSlot world, Func<TimeSpan> clock)
         if (_listed && _target?.Checkpoint is { } last)
             world.ReplaceAutosaves([last.Operation]);
         _target?.Dispose();
+        if (!_listed)
+            _target?.RemoveUnused();
         _target = null;
         _listed = false;
     }

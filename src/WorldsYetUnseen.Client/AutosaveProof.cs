@@ -14,6 +14,7 @@ internal static partial class GameHost
         var root = Path.Combine(fixtureRoot, "autosave-worlds", "v2");
         VerifySavedWorld(root);
         VerifyUnsavedWorld(root);
+        VerifyUnusedReservations(root);
     }
 
     private static void VerifySavedWorld(string root)
@@ -96,6 +97,20 @@ internal static partial class GameHost
                 { await exploration.ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false); });
             Check(VolumeWorldSlot.List(autosaves).Contains(newest.SlotId), "An autosave that changed after it was read was deleted.");
         }
+    }
+
+    // Fails after the reservation and before the first commit, then recovers in a new slot.
+    private static void VerifyUnusedReservations(string root)
+    {
+        using var slot = VolumeWorldSlot.Create(root, 44, VolumeWorldSlot.WorldProfile.Reference);
+        slot.EnableAutosave();
+        var id = VolumeWorldSlot.List(root).Single(world => VolumeWorldSlot.ReadManifestSeed(root, world) == 44);
+        var autosaves = VolumeWorldSlot.AutosaveRoot(root, id);
+        slot.CaptureLooseBodies = static () => throw new IOException("No space left.");
+        RunAutosaveSession(slot, (exploration, terrain, token) => exploration.ProveFailedReservationsAsync(terrain, autosaves, () =>
+            slot.CaptureLooseBodies = null, token));
+        Check(Directory.GetDirectories(autosaves).Length == 1 && VolumeWorldSlot.List(autosaves).Length == 1,
+            "Unused autosave reservations were left behind.");
     }
 
     private static void VerifyDamagedSave(string root, Guid id, VolumeWorldSlot recovered)
@@ -237,6 +252,19 @@ internal sealed partial class VolumeExploration
             !File.Exists(Path.Combine(root, id.ToString("N"), "volume.b")), "Autosaves changed the manual save.");
 
         VolumeCheckpoint? Offer() => VolumeWorldSlot.ReadAutosave(root, id, manual, settle: false).Checkpoint;
+    }
+
+    internal async Task ProveFailedReservationsAsync(VolumeStreamingCoordinator terrain, string autosaves, Action recover, CancellationToken token)
+    {
+        _autosaveProofTime += AutosaveSchedule.Interval;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            await DriveAutosaveAsync(terrain, saves: false, token).ConfigureAwait(false);
+            Check(Directory.GetDirectories(autosaves).Length == 0, "A failed autosave left its reservation behind.");
+            _autosaveProofTime += AutosaveSchedule.RetryDelay;
+        }
+        recover();
+        await DriveAutosaveAsync(terrain, saves: true, token).ConfigureAwait(false);
     }
 
     internal async Task ProveResumedAutosaveAsync(VolumeStreamingCoordinator terrain, string root, Guid id, CancellationToken token)

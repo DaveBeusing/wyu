@@ -276,8 +276,16 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
         var id = Guid.NewGuid();
         var lineage = Guid.NewGuid();
         var slot = Describe(root, id, lineage, worldIdentity ?? id, seed, profile);
-        slot.Storage = VolumeCheckpointSlot.Reserve(root, id, lineage, slot.Cave?.Descriptor ?? slot.Planet!.Descriptor,
-            InventoryCheckpoint.Validate);
+        try
+        {
+            slot.Storage = VolumeCheckpointSlot.Reserve(root, id, lineage, slot.Cave?.Descriptor ?? slot.Planet!.Descriptor,
+                InventoryCheckpoint.Validate);
+        }
+        catch
+        {
+            slot.RemoveUnused();
+            throw;
+        }
         return slot;
     }
 

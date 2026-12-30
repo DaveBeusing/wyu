@@ -137,6 +137,22 @@ internal sealed partial class VolumeWorldSlot
         return target;
     }
 
+    /// <summary>Removes this session's own reservation if nothing was ever published in it.</summary>
+    internal void RemoveUnused()
+    {
+        var directory = Path.Combine(root, id.ToString("N"));
+        try
+        {
+            if (!File.Exists(ManifestPath(root, id)) && !File.Exists(Path.Combine(directory, "volume.a")) &&
+                !File.Exists(Path.Combine(directory, "volume.b")) && Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // An empty reservation is never listed. Removing it is optional.
+        }
+    }
+
     /// <summary>Allows the next listed autosave to delete these, as long as they still hold the same state.</summary>
     internal void ReplaceAutosaves(IEnumerable<VolumeSaveOperation> autosaves) => _replaceable.AddRange(autosaves);
 
