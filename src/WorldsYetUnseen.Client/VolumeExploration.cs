@@ -1067,24 +1067,27 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (drain != BorrowDrainStatus.Drained)
         {
             token.ThrowIfCancellationRequested();
-            throw new InvalidOperationException($"Terrain borrow drain failed ({drain}).");
+            throw WorldFailure($"Terrain borrow drain failed ({drain}).");
         }
         return _ports.Candidates.SealCandidates(request).Candidates ??
-            throw new InvalidOperationException($"Unable to seal {kind} candidates.");
+            throw WorldFailure($"Unable to seal {kind} candidates.");
     }
+
+    private InvalidOperationException WorldFailure(string message) =>
+        RendererClosedException.ForWorld(world.State.Read().Conditions, message);
 
     private BarrierOutcome Finish(CandidateSet candidates, PreparedBarrierPublication? prepared = null)
     {
         var pending = world.State.Read().PendingFaultGeneration;
         prepared ??= _ports.Preparation.TryPrepare(new BarrierPublicationDraft(candidates,
             _ports.Committed.Read().Root, pending, [])).Publication
-            ?? throw new InvalidOperationException("Could not prepare the empty terrain barrier.");
+            ?? throw WorldFailure("Could not prepare the empty terrain barrier.");
         var result = _ports.Finalization.TryFinalize(prepared);
         if (result.Stamp is not { } stamp)
-            throw new InvalidOperationException($"Terrain barrier failed ({result.Status}).");
+            throw WorldFailure($"Terrain barrier failed ({result.Status}).");
         if (stamp.Kind == BarrierKind.CommitResults &&
             _ports.Observer.TryPublish(new ObserverPublicationDraft(stamp, pending, new ExplorationObserver(stamp.World))) != ObserverPublication.Published)
-            throw new InvalidOperationException("Could not publish the terrain observer.");
+            throw WorldFailure("Could not publish the terrain observer.");
         return result;
     }
 
