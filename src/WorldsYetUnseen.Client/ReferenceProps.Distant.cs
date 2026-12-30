@@ -1,0 +1,311 @@
+using System.Numerics;
+using Groundwork.Rendering;
+using Groundwork.Rendering.D3D12;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
+
+namespace WorldsYetUnseen.Client;
+
+// Trees and stones on the hills outside the terrain window. They use the candidates, models and tints of the near
+// placement, so a tree keeps its place when the window reaches it. Only its foot changes from landform to mesh.
+internal sealed partial class ReferenceProps
+{
+    internal const double DistantTreeRangeMeters = 400;
+    internal const double DistantStoneRangeMeters = 192;
+    // Every candidate stands up to this distance. Farther out the share falls with the square of the distance.
+    internal const double DistantFullDensityMeters = 112;
+    internal const int DistantInstanceCapacity = 6144;
+    internal const int DistantCellCapacity = 576;
+    // All cells of one terrain window. The hills begin at its edge, so the near placement has to reach it too.
+    internal const int WindowCellCapacity = 320;
+    // Placement cells take layers 0 to 5 and construction uses 6 to 10.
+    internal const int DistantLayer = 16;
+    private const int DistantCellSpan = 4;
+    private const int DistantCandidates = 48;
+    private const int DistantCellsPerPump = 96;
+
+    internal sealed record DistantCell(PropCellKey Key, PropPoint Origin, PropPlacement[] Placements)
+    {
+        internal bool SameContent(DistantCell other) => Origin == other.Origin && Placements.AsSpan().SequenceEqual(other.Placements);
+
+        /// <summary>This cell plus the props that are only shown so far, or null if everything of this cell is shown.</summary>
+        internal DistantCell? Union(DistantCell shown)
+        {
+            var known = shown.Placements.Select(prop => prop.Ordinal).ToHashSet();
+            if (Placements.All(prop => known.Contains(prop.Ordinal)))
+                return null;
+            known.ExceptWith(Placements.Select(prop => prop.Ordinal));
+            var offset = shown.Origin.RelativeTo(Origin);
+            var move = new Vector3((float)offset.X, (float)offset.Y, (float)offset.Z);
+            return this with
+            {
+                Placements = [.. Placements.Concat(shown.Placements.Where(prop => known.Contains(prop.Ordinal))
+                    .Select(prop => prop with { Translation = prop.Translation + move })).OrderBy(prop => prop.Ordinal)],
+            };
+        }
+    }
+
+    /// <summary>Immutable placement around one terrain window. It depends only on the planet and the window.</summary>
+    internal sealed record DistantPlan(LatticeBrick Minimum, int Width, (PropCellKey Key, PlanetVector Center)[] Window, DistantCell[] Cells)
+    {
+        internal bool Surrounds(VolumeStreamingSelection selection) => Minimum == selection.Minimum && Width == selection.Width;
+    }
+
+    private Task<DistantPlan>? _distantWork;
+    // What the stream holds, as far as it was staged.
+    private readonly Dictionary<PropCellKey, DistantCell> _distantStaged = [];
+    private readonly List<PropCellKey> _distantUnconfirmed = [];
+    private readonly Queue<DistantCell> _distantAdditions = [];
+    private readonly Queue<DistantCell> _distantChanges = [];
+
+    internal int CellCapacity => distant ? WindowCellCapacity + DistantCellCapacity : CellCount;
+    internal int InstanceCapacity => distant ? WindowCellCapacity * Candidates + DistantInstanceCapacity : CellCount * Candidates;
+    internal int InstancesPerCell => distant ? DistantCandidates : Candidates;
+    /// <summary>Ends with the placement that the next publication shows. After a failure the hills stay bare.</summary>
+    internal Task DistantReady => _distantWork ?? Task.CompletedTask;
+    internal bool DistantStagingPending => _distantAdditions.Count + _distantChanges.Count != 0;
+
+    // Only the draw range differs from the near models. The distance is measured from the eye, which can stand off-centre.
+    private static D3D12PropAsset[] WithDistantRange(D3D12PropAsset[] assets)
+    {
+        var result = (D3D12PropAsset[])assets.Clone();
+        result[StoneModelIndex] = Extend(result[StoneModelIndex], (float)DistantStoneRangeMeters + 96);
+        result[TreeModelIndex] = Extend(result[TreeModelIndex], (float)DistantTreeRangeMeters + 96);
+        return result;
+
+        static D3D12PropAsset Extend(D3D12PropAsset asset, float range) => asset with { Model = asset.Model with { Range = range } };
+    }
+
+    /// <summary>Places the props around a terrain window on a worker, or reuses them for the same window.</summary>
+    internal Task PrepareDistant(VolumeStreamingSelection selection, CancellationToken token)
+    {
+        if (!distant)
+            return Task.CompletedTask;
+        if (_distantWork is { IsCompletedSuccessfully: true } work && work.Result.Surrounds(selection))
+            return work;
+        return _distantWork = Task.Run(() => PlaceDistant(selection, token), token);
+    }
+
+    internal DistantPlan PlaceDistant(VolumeStreamingSelection selection, CancellationToken token)
+    {
+        var planetRadius = planet.Descriptor.RadiusMeters;
+        var cellSize = planet.Descriptor.CellSizeMeters;
+        var low = selection.Minimum.Vertex(0, 0, 0);
+        var edge = selection.Width * PlanetDescriptor.BrickEdge * cellSize;
+        var minimum = new PlanetVector(low.X * cellSize, low.Y * cellSize, low.Z * cellSize);
+        var maximum = new PlanetVector(minimum.X + edge, minimum.Y + edge, minimum.Z + edge);
+        var center = Scale(Unit(Scale(Add(minimum, maximum), 0.5)), planetRadius);
+        var window = new List<(PropCellKey, PlanetVector)>(WindowCellCapacity);
+        var groups = new Dictionary<PropCellKey, List<(uint Ordinal, int Kind, ulong Hash, PlanetVector Up, PlanetVector Foot)>>();
+
+        for (var axis = 0; axis < 3; axis++)
+        {
+            var (height, u, v) = axis switch
+            {
+                0 => (center.X, center.Y, center.Z),
+                1 => (center.Y, center.X, center.Z),
+                _ => (center.Z, center.X, center.Y),
+            };
+            var face = 2 * axis + (height < 0 ? 1 : 0);
+            for (var x = Cell(u - DistantTreeRangeMeters); x <= Cell(u + DistantTreeRangeMeters); x++)
+            {
+                token.ThrowIfCancellationRequested();
+                for (var y = Cell(v - DistantTreeRangeMeters); y <= Cell(v + DistantTreeRangeMeters); y++)
+                    PlaceCell(new(x, y, face));
+            }
+        }
+
+        var cells = new List<DistantCell>(groups.Count);
+        var instances = 0;
+        // Nearest groups first, so that a capacity limit would only cut the farthest ones.
+        foreach (var (key, group) in groups.OrderBy(pair => Length(Subtract(pair.Value[0].Foot, center)))
+            .ThenBy(pair => pair.Key.X).ThenBy(pair => pair.Key.Y).ThenBy(pair => pair.Key.Z))
+        {
+            if (cells.Count == DistantCellCapacity || instances + group.Count > DistantInstanceCapacity)
+                break;
+            group.Sort((left, right) => left.Ordinal.CompareTo(right.Ordinal));
+            var origin = group[0].Foot;
+            cells.Add(new(key, new(origin.X, origin.Y, origin.Z),
+                group.ConvertAll(prop => Place(prop.Ordinal, prop.Kind, prop.Hash, prop.Up, prop.Foot, origin)).ToArray()));
+            instances += group.Count;
+        }
+        return new(selection.Minimum, selection.Width, window.ToArray(), cells.ToArray());
+
+        static long Cell(double meters) => (long)Math.Floor(meters / CellSize);
+
+        void PlaceCell(PropCellKey key)
+        {
+            // No candidate lies more than half a cell diagonal from the middle, stretched where the face is steep.
+            if (!TryCellCenter(key, out var middle) || Length(Subtract(middle, center)) > DistantTreeRangeMeters + 2 * CellSize)
+                return;
+            var inWindow = false;
+            // Stones and trees come first: one of them inside the window settles the cell without the grass.
+            for (var ordinal = (int)Candidates - 1; ordinal >= 0; ordinal--)
+            {
+                if (ordinal < 5 && inWindow || !TryCandidate(key, (uint)ordinal, out var hash, out var surface))
+                    continue;
+                var distance = Length(Subtract(surface, center));
+                if (distance > (ordinal < 5 ? DistantFullDensityMeters : ordinal == 5 ? DistantStoneRangeMeters : DistantTreeRangeMeters) ||
+                    distance > DistantFullDensityMeters && Rank(hash) * distance * distance > DistantFullDensityMeters * DistantFullDensityMeters)
+                    continue;
+                var up = Unit(surface);
+                // The near placement takes exactly the candidates whose whole sampling ray lies in the window.
+                var expected = planetRadius + ExpectedElevation(surface);
+                var foot = Scale(up, expected);
+                if (Inside(Scale(up, expected + SampleReach)) && Inside(Scale(up, expected - SampleReach)))
+                {
+                    if (!inWindow)
+                        window.Add((key, foot));
+                    inWindow = true;
+                    continue;
+                }
+                if (ordinal < 5)
+                    continue;
+                foot = Scale(up, planetRadius + Ground(Scale(up, expected), up, out var slope));
+                if (slope < MinimumSlope || ClearsLandingPad(foot))
+                    continue;
+                var kind = Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant);
+                if (kind is not (StoneModelIndex or TreeModelIndex))
+                    continue;
+                var owner = new PropCellKey(key.X >> 2, key.Y >> 2, key.Z + DistantLayer);
+                if (!groups.TryGetValue(owner, out var group))
+                    groups.Add(owner, group = []);
+                var member = (uint)((key.Y & 3) * DistantCellSpan + (key.X & 3));
+                group.Add((member * Candidates + (uint)ordinal, kind, hash, up, foot));
+            }
+        }
+
+        bool Inside(PlanetVector point) => point.X >= minimum.X && point.X <= maximum.X && point.Y >= minimum.Y &&
+            point.Y <= maximum.Y && point.Z >= minimum.Z && point.Z <= maximum.Z;
+    }
+
+    private bool TryCellCenter(PropCellKey key, out PlanetVector middle)
+    {
+        var (u, v) = ((key.X + 0.5) * CellSize, (key.Y + 0.5) * CellSize);
+        var normal = planet.Descriptor.RadiusMeters * planet.Descriptor.RadiusMeters - u * u - v * v;
+        var axis = Math.Sqrt(Math.Max(0, normal)) * ((key.Z & 1) == 0 ? 1 : -1);
+        middle = OnFace(key.Z, axis, u, v);
+        return normal > 0;
+    }
+
+    // These hash bits decide nothing else, so the share is independent of place, spin and size.
+    private static double Rank(ulong hash) => (hash >> 40 & 0xffff) / 65536d;
+
+    /// <summary>Height of the uncarved ground and the cosine of its slope, as the drawn hills have it.</summary>
+    private double Ground(PlanetVector expected, PlanetVector up, out double slope)
+    {
+        var planetRadius = planet.Descriptor.RadiusMeters;
+        // The landform varies along the ray too, so sample it at the expected ground.
+        var vertex = planet.Descriptor.SampleAt(expected).Vertex;
+        var elevation = Elevation(vertex);
+        const int step = 2;
+        var a = Elevation(new(vertex.X + step, vertex.Y + step, vertex.Z + step));
+        var b = Elevation(new(vertex.X + step, vertex.Y - step, vertex.Z - step));
+        var c = Elevation(new(vertex.X - step, vertex.Y + step, vertex.Z - step));
+        var d = Elevation(new(vertex.X - step, vertex.Y - step, vertex.Z + step));
+        var gradient = Scale(new(a + b - c - d, a - b + c - d, a - b - c + d), 0.25 / step);
+        slope = Dot(up, Unit(Subtract(up, gradient)));
+        // Follow the slope from the sampled lattice vertex to the ray, as the drawn hills do.
+        var rise = Dot(gradient, up);
+        return Math.Abs(rise) < 0.75
+            ? (planetRadius + elevation - Dot(gradient, new(vertex.X, vertex.Y, vertex.Z))) / (1 - rise) - planetRadius : elevation;
+    }
+
+    private double ExpectedElevation(PlanetVector surface) => Elevation(planet.Descriptor.SampleAt(surface).Vertex);
+
+    private double Elevation(LatticeCoordinate point) =>
+        planet.Field.SampleLandform(point).Elevation / (double)PlanetDensityField.UnitsPerCell;
+
+    // Returns the near coverage and appends the distant cells that this publication may hold.
+    private List<PropCellKey> DistantCoverage(PlanetVector position, VolumeStreamingSelection selection, VolumePublicationInfo publication,
+        List<PropCellKey> held)
+    {
+        ConfirmDistant(publication);
+        _distantAdditions.Clear();
+        _distantChanges.Clear();
+        if (_distantWork is not { IsCompletedSuccessfully: true } work || !work.Result.Surrounds(selection))
+        {
+            _distantStaged.Clear();
+            return Coverage(position);
+        }
+
+        var plan = work.Result;
+        foreach (var cell in plan.Cells)
+        {
+            held.Add(cell.Key);
+            if (!_distantStaged.TryGetValue(cell.Key, out var staged))
+                _distantAdditions.Enqueue(cell);
+            else if (!staged.SameContent(cell))
+            {
+                // Props that just left the window appear at once. Those that it reached stay for the near placement.
+                if (cell.Union(staged) is { } union)
+                    _distantAdditions.Enqueue(union);
+                _distantChanges.Enqueue(cell);
+            }
+        }
+        // A cell that the window reached completely also stays until the near placement stands.
+        var planned = plan.Cells.Select(cell => cell.Key).ToHashSet();
+        foreach (var key in _distantStaged.Keys.Where(key => !planned.Contains(key)).ToArray())
+        {
+            if (held.Count < DistantCellCapacity)
+            {
+                held.Add(key);
+                _distantChanges.Enqueue(new(key, default, []));
+            }
+            else
+                _distantStaged.Remove(key);
+        }
+        return plan.Window.OrderBy(cell => Length(Subtract(cell.Center, position))).ThenBy(cell => cell.Key.X)
+            .ThenBy(cell => cell.Key.Y).ThenBy(cell => cell.Key.Z).Take(WindowCellCapacity).Select(cell => cell.Key).ToList();
+    }
+
+    // A publication cancels work that no frame has installed yet. Forget it, so that it is staged again.
+    private void ConfirmDistant(VolumePublicationInfo publication)
+    {
+        if (_previous.View.RendererEpoch != publication.View.RendererEpoch)
+            _distantStaged.Clear();
+        foreach (var key in _distantUnconfirmed)
+        {
+            if (!_distantStaged.ContainsKey(key))
+                continue;
+            if (_stream!.TryRequest(key, 1, out var probe) == PropCellResult.Accepted)
+                _stream.TryCancel(probe);
+            else
+                _distantStaged.Remove(key);
+        }
+        _distantUnconfirmed.Clear();
+    }
+
+    private void StageDistant()
+    {
+        if (_stream is not { } stream)
+            return;
+        for (var count = 0; count < DistantCellsPerPump; count++)
+        {
+            // Additions cover new ground. Changes wait until the near placement stands.
+            var next = _distantAdditions.Count != 0 ? _distantAdditions
+                : _distantChanges.Count != 0 && _running is null && _pending is null ? _distantChanges : null;
+            if (next is null)
+                return;
+            var cell = next.Peek();
+            if (stream.TryRequest(cell.Key, Math.Max(1, cell.Placements.Length), out var request) != PropCellResult.Accepted)
+                return;
+            next.Dequeue();
+            if (stream.TryStage(request, cell.Origin, cell.Placements) != PropCellResult.Accepted)
+            {
+                stream.CompleteWorker(request);
+                Failed++;
+                continue;
+            }
+            StagedForProof?.Invoke(request);
+            if (cell.Placements.Length == 0)
+                _distantStaged.Remove(cell.Key);
+            else
+            {
+                _distantStaged[cell.Key] = cell;
+                _distantUnconfirmed.Add(cell.Key);
+            }
+        }
+    }
+}

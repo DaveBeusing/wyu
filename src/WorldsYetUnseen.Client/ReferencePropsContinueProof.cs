@@ -185,11 +185,11 @@ internal sealed partial class ReferenceProps
     }
 
     // The stream only accepts placements here. Without a renderer nothing is uploaded or drawn.
-    internal static ReferenceProps ForProof(ReferencePlanet planet)
+    internal static ReferenceProps ForProof(ReferencePlanet planet, bool distant = false)
     {
-        var props = new ReferenceProps(planet) { EnableQualificationReceipts = true };
-        props.UseAttachedStream(new D3D12PropCells(new(CellCount, CellCount, CellCount * Candidates, CellCount * Candidates, 8),
-            Candidates, planet.Descriptor.Seed, Recipe, props._assets));
+        var props = new ReferenceProps(planet, distant: distant) { EnableQualificationReceipts = true };
+        props.UseAttachedStream(new D3D12PropCells(new(props.CellCapacity, props.CellCapacity, props.InstanceCapacity, props.InstanceCapacity, 8),
+            props.InstancesPerCell, planet.Descriptor.Seed, Recipe, props._assets));
         return props;
     }
 

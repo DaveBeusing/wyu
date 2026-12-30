@@ -25,6 +25,7 @@ internal static class WorldCatalogueProof
             ("edited biome and V3 checkpoints", () => GameHost.VerifyEditedCheckpoints(root)),
             ("exhausted cave step after Save and Continue", () => GameHost.VerifyCaveFallbackCheckpoint(Path.Combine(root, "cave-fallback", "v2"))),
             ("props after support edits and LOD changes", GameHost.VerifyReferencePropEdits),
+            ("props on the hills around the terrain window", GameHost.VerifyDistantProps),
             ("props after Save and Continue", () => GameHost.VerifyReferencePropContinue(root)),
             ("verified read-only recovery", () => VerifyRecovery(root)),
             ("retained and unresolved intents", () => VerifyIntents(root)),

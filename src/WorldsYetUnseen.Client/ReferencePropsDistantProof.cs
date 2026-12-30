@@ -1,0 +1,235 @@
+using System.Diagnostics;
+using System.Numerics;
+using System.Reflection;
+using Groundwork.Core;
+using Groundwork.Rendering;
+using Groundwork.Rendering.D3D12;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
+
+namespace WorldsYetUnseen.Client;
+
+// Trees and stones on the hills around the terrain window. Uses the real samplers, terrain and prop admission without a
+// renderer, so it says nothing about native uploads, drawn images or frame time.
+internal static partial class GameHost
+{
+    internal static void VerifyDistantProps()
+    {
+        // The terrain window is a cube on the planet axes. It cuts the ground straight at a pole and slanted elsewhere.
+        foreach (var (seed, slanted) in new[] { (42UL, false), (20261110UL, true) })
+        {
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed);
+            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.ProveDistantProps(world, planet, slanted, cancel.Token)));
+        }
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    internal static async Task<string> ProveDistantProps(WorldSafetyPorts world, ReferencePlanet planet, bool slanted,
+        CancellationToken token)
+    {
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain();
+        var position = slanted ? FlightVector.Scale(FlightVector.Unit(new(0.55, 0.68, 0.48)), planet.Descriptor.RadiusMeters)
+            : planet.FindSpawnCandidates().First();
+        var selection = exploration.SelectTerrain(position, East);
+        _ = await exploration.PublishPropProofTerrain(terrain, planet, position, selection, 1, token).ConfigureAwait(false);
+
+        var props = ReferenceProps.ForProof(planet, distant: true);
+        try
+        {
+            var screen = new ReferenceProps.DistantScreen(props);
+            var first = await ShowAsync().ConfigureAwait(false);
+            props.VerifyDistantPlan(selection, first, token);
+            var added = screen.Staged;
+
+            // Walk on until the window moves. Trees of both views must never disappear in between.
+            var steps = 0;
+            for (var previous = selection; selection.Minimum == previous.Minimum; steps++)
+            {
+                Check(steps < 20, "The terrain window did not move.");
+                position = FlightVector.Add(position, FlightVector.Scale(East, 8));
+                selection = exploration.SelectTerrain(position, East);
+            }
+            exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+            Check(terrain.View.Frame.TryRebase(position, out var frame), "Distant prop frame refused.");
+            var view = terrain.ChangeView(frame, 1);
+            Check(terrain.ConfirmMask(view), "Distant prop mask refused.");
+            Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 1, 1, exploration.MeshBytes, exploration.Charge(selection),
+                planet.Field, out var staged) == VolumeAdmission.Accepted && staged is not null, "Distant prop terrain refused.");
+            using (var work = staged!)
+            {
+                Check(await ExecuteTerrainAsync(work, token).ConfigureAwait(false), "Distant prop terrain did not build.");
+                _ = await exploration.PublishLocalEditCpuWork(terrain, work, view, token).ConfigureAwait(false);
+            }
+            screen.Restart();
+            var second = await ShowAsync().ConfigureAwait(false);
+            var plan = props.VerifyDistantPlan(selection, second, token);
+            screen.VerifyKept(first, second);
+            exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+            return $"PASS: distant props seed {planet.Descriptor.Seed}: {plan}. {added} cells staged at first, " +
+                $"{screen.Staged} after the window moved, no shared prop disappeared. No renderer.";
+
+            async Task<Dictionary<(PropCellKey, uint), ReferenceProps.PlacedProp>> ShowAsync()
+            {
+                await props.PrepareDistant(selection, token).ConfigureAwait(false);
+                props.Refresh(terrain, exploration._published, selection, position, null, token);
+                screen.Present(position);
+                while (props.PlacementActive || props.DistantStagingPending)
+                {
+                    await Task.Delay(1, token).ConfigureAwait(false);
+                    props.Pump();
+                    screen.Present(position);
+                }
+                Check(props.Failed == 0, "A distant prop placement failed.");
+                return screen.Read();
+            }
+        }
+        finally { await props.StopAsync().ConfigureAwait(false); }
+    }
+}
+
+internal sealed partial class ReferenceProps
+{
+    // Both layers name a prop by its own 8 m cell.
+    private static (PropCellKey Cell, uint Ordinal) Identity(PropCellKey cell, uint ordinal) => cell.Z < DistantLayer ? (cell, ordinal) :
+        (new((cell.X << 2) + (ordinal / Candidates & 3), (cell.Y << 2) + (ordinal / Candidates >> 2), cell.Z - DistantLayer), ordinal % Candidates);
+
+    private static PlacedProp Candidate(PlacedProp prop)
+    {
+        var (cell, ordinal) = Identity(prop.Id.Cell, prop.Id.Ordinal);
+        return prop with { Id = prop.Id with { Cell = cell, Ordinal = ordinal } };
+    }
+
+    /// <summary>Compares the shown trees and stones with one placement for every candidate around the window.</summary>
+    internal string VerifyDistantPlan(VolumeStreamingSelection selection,
+        Dictionary<(PropCellKey, uint), PlacedProp> shown, CancellationToken token)
+    {
+        var started = Stopwatch.GetTimestamp();
+        var plan = PlaceDistant(selection, token);
+        var elapsed = Stopwatch.GetElapsedTime(started);
+        var again = PlaceDistant(selection, token);
+        Check(plan.Window.AsSpan().SequenceEqual(again.Window) && plan.Cells.Length == again.Cells.Length &&
+            plan.Cells.Zip(again.Cells).All(pair => pair.First.Key == pair.Second.Key && pair.First.SameContent(pair.Second)),
+            "Placing the same window twice gave another result.");
+        var hills = plan.Cells.Sum(cell => cell.Placements.Length);
+        Check(plan.Window.Length is > 0 and <= WindowCellCapacity && plan.Cells.Length is > 0 and <= DistantCellCapacity &&
+            hills <= DistantInstanceCapacity && plan.Cells.All(cell => cell.Placements.Length <= DistantCandidates),
+            "The placement around the window exceeds its limits.");
+        Check(plan.Cells.All(cell => cell.Placements.All(prop => shown.ContainsKey(Identity(cell.Key, prop.Ordinal)))),
+            "A prop on the hills is not shown.");
+
+        // The same ground as hills: an earlier window shows it before the player arrives.
+        var center = selection.Minimum.Vertex(0, 0, 0);
+        var edge = selection.Width * PlanetDescriptor.BrickEdge;
+        var aside = FlightVector.Unit(new(center.X + edge / 2d, center.Y + edge / 2d, center.Z + edge / 2d));
+        var before = VolumeStreamingSelection.Select(planet.Descriptor,
+            FlightVector.Scale(FlightVector.Unit(FlightVector.Add(FlightVector.Scale(aside, planet.Descriptor.RadiusMeters), new(0, 0, 96))),
+                planet.Descriptor.RadiusMeters), new(1, 0, 0));
+        var window = plan.Window.Select(near => near.Key).ToHashSet();
+        var earlier = PlaceDistant(before, token);
+        var same = 0;
+        var worst = 0d;
+        foreach (var cell in earlier.Cells)
+            foreach (var placement in cell.Placements)
+            {
+                var hill = Candidate(new(new(0, Recipe, cell.Key, placement.Ordinal), placement.ModelIndex,
+                    new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), placement));
+                if (!window.Contains(hill.Id.Cell) || !shown.TryGetValue((hill.Id.Cell, hill.Id.Ordinal), out var near))
+                    continue;
+                same++;
+                Check(near.Model == hill.Model && Math.Abs(Quaternion.Dot(near.Placement.Orientation, placement.Orientation)) > 0.9999f &&
+                    near.Placement.Scale == placement.Scale && near.Placement.Tint == placement.Tint, "A tree changes when the window reaches it.");
+                worst = Math.Max(worst, FlightVector.Length(FlightVector.Subtract(near.Position, hill.Position)));
+            }
+        // Coarse meshing and the landform differ a little. A tree is about five metres high.
+        Check(same > 50 && worst < 0.5, $"Trees move by up to {worst:F2} m when the window reaches them ({same} compared).");
+        return $"{hills} on {plan.Cells.Length} hill cells, {plan.Window.Length} cells in the window, {same} shared props move at most {worst:F2} m, " +
+            $"{elapsed.TotalMilliseconds:F0} ms";
+    }
+
+    /// <summary>Installs staged cells like a frame does and records what each frame could draw.</summary>
+    internal sealed class DistantScreen
+    {
+        private static readonly PropFrustumPlane[] Everywhere = [new(Vector3.UnitX, 1e6), new(-Vector3.UnitX, 1e6),
+            new(Vector3.UnitY, 1e6), new(-Vector3.UnitY, 1e6), new(Vector3.UnitZ, 1e6), new(-Vector3.UnitZ, 1e6)];
+        private readonly PropCellAdmission _admission;
+        private readonly Array _streamReady;
+        private readonly List<PropCellRequest> _ready = [];
+        private readonly List<HashSet<(PropCellKey, uint)>> _frames = [];
+        private readonly VisibleProp[] _visible;
+        private PropPoint _eye;
+
+        internal DistantScreen(ReferenceProps props)
+        {
+            _admission = (PropCellAdmission)Field("Admission");
+            _streamReady = (Array)Field("Ready");
+            _visible = new VisibleProp[props.InstanceCapacity];
+            props.StagedForProof = request => { _ready.Add(request); Staged++; };
+
+            // The renderer owns both. The proof takes its place.
+            object Field(string name) => typeof(D3D12PropCells).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(props._stream)
+                ?? throw new InvalidOperationException($"The prop stream has no field {name}.");
+        }
+
+        internal int Staged { get; private set; }
+
+        internal void Restart()
+        {
+            _frames.Clear();
+            Staged = 0;
+        }
+
+        internal void Present(PlanetVector eye)
+        {
+            _eye = new(eye.X, eye.Y, eye.Z);
+            foreach (var request in _ready)
+                Check(_admission.TryInstall(request) == PropCellResult.Accepted, "A staged prop cell was refused.");
+            Array.Clear(_streamReady);
+            _ready.Clear();
+            var ids = new HashSet<(PropCellKey, uint)>();
+            foreach (var prop in Placed())
+                ids.Add((prop.Id.Cell, prop.Id.Ordinal));
+            _frames.Add(ids);
+        }
+
+        /// <summary>The complete view. A tree in both layers would be drawn twice.</summary>
+        internal Dictionary<(PropCellKey, uint), PlacedProp> Read()
+        {
+            var result = new Dictionary<(PropCellKey, uint), PlacedProp>();
+            foreach (var prop in Placed())
+                Check(result.TryAdd((prop.Id.Cell, prop.Id.Ordinal), prop), "A prop stands on the hills and in the window.");
+            return result;
+        }
+
+        internal void VerifyKept(Dictionary<(PropCellKey, uint), PlacedProp> first, Dictionary<(PropCellKey, uint), PlacedProp> second)
+        {
+            var shared = first.Keys.Intersect(second.Keys).ToArray();
+            Check(shared.Length > first.Count / 2 && _frames.Count > 1, "The views before and after the walk share too few props.");
+            for (var frame = 0; frame < _frames.Count; frame++)
+            {
+                var missing = shared.Count(id => !_frames[frame].Contains(id));
+                Check(missing == 0, $"{missing} of {shared.Length} props disappeared in frame {frame + 1} after the window moved.");
+            }
+        }
+
+        private IEnumerable<PlacedProp> Placed()
+        {
+            var count = _admission.Select(_eye, Everywhere, _visible);
+            for (var index = 0; index < count; index++)
+            {
+                var visible = _visible[index];
+                var model = (int)visible.Model - 1;
+                // Grass and scree have no counterpart on the hills.
+                if (model is not (StoneModelIndex or TreeModelIndex))
+                    continue;
+                Check(_admission.TryRead(visible, out var data, out var origin), "A visible prop has no data.");
+                yield return Candidate(new(visible.Id, model, new(origin.X, origin.Y, origin.Z),
+                    new(visible.Id.Ordinal, model, data.Translation, data.DecodeRotation(), data.Scale, data.Tint)));
+            }
+        }
+    }
+}
