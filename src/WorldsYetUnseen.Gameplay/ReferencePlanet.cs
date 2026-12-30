@@ -28,6 +28,16 @@ public sealed class ReferencePlanet
     private static readonly (int X, int Z)[] SearchOrder =
         [(16, 16), (48, 16), (16, 48), (-16, 16), (16, -16), (-48, 16), (16, -48), (-16, -16)];
 
+    // Few seeds have no start in the search order. These places around it follow by distance.
+    private static readonly (int X, int Z)[] WideSearchOrder =
+    [
+        (-48, -16), (-16, -48), (-16, 48), (48, -16),
+        (-48, -48), (-48, 48), (48, -48), (48, 48),
+        (-80, -16), (-80, 16), (-16, -80), (-16, 80), (16, -80), (16, 80), (80, -16), (80, 16),
+        (-80, -48), (-80, 48), (-48, -80), (-48, 80), (48, -80), (48, 80), (80, -48), (80, 48),
+        (-80, -80), (-80, 80), (80, -80), (80, 80),
+    ];
+
     public ReferencePlanet(Guid worldId, ulong seed)
     {
         Descriptor = new(worldId, PlanetId, seed, PlanetDensityField.GeneratorVersion,
@@ -38,11 +48,16 @@ public sealed class ReferencePlanet
     public PlanetDescriptor Descriptor { get; }
     public PlanetDensityField Field { get; }
 
-    /// <summary>Bounded candidate search on the positive-Y face. A host must confirm collision coverage before spawning.</summary>
+    /// <summary>Bounded candidate search on the positive-Y face. A host must confirm collision coverage before spawning.
+    /// The first places keep their order, because the start of a world follows from its seed. Places after them only
+    /// appear on level ground, so that a host does not load terrain that <see cref="TryConfirmSpawn"/> refuses.</summary>
     public IEnumerable<PlanetVector> FindSpawnCandidates()
     {
         foreach (var (x, z) in SearchOrder)
             if (FindStart(x, z) is { } candidate)
+                yield return candidate;
+        foreach (var (x, z) in WideSearchOrder)
+            if (FindStart(x, z) is { } candidate && IsLevel(candidate))
                 yield return candidate;
     }
 
