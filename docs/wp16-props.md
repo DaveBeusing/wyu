@@ -38,6 +38,10 @@ places the same props.
 Set `WYU_SOLID_PROPS=1` before launch to make tree trunks and rocks stop the player in Far Horizon. Grass, scree and tree crowns stay
 passable. The option is off by default until it is accepted in the running game. `WYU_WP16=off` also removes the collision.
 
+- **Same places:** collision and drawing use the same recipe and the same published ground. Collision does not wait for a prop to appear.
+- **Shape:** a box per trunk or rock, in the size, place and rotation of the drawn prop. The box of a textured rock leans with the
+  ground like the rock. Trunks and plain rocks stand upright. The rock box follows the textured Boulder 01, so the rim of the plain
+  cone and rounded corners differ by some centimetres. A player can stand on top of a rock.
 - **Same places:** collision and drawing use the same recipe and the same published ground. Collision does not wait for a prop to appear. After loading or
   landing a prop near the player can therefore stop them until its cell is placed, and for the 0.25 s in which it still dissolves in.
   Cells near the player come first.
@@ -48,11 +52,11 @@ passable. The option is off by default until it is accepted in the running game.
 - **Walking past:** close to a prop the input turns along its side and the slope of the ground. Head-on the player stops.
 - **Never enclosed:** a player who is inside a prop after loading, landing, teleporting or digging can walk out. Someone who
   only touches it cannot push in.
-- **Limits:** the player capsule, the query budgets, placement and saves stay the same. Only props within 1.75 m are tested.
+- **Limits:** the player capsule, the query budgets, placement and saves stay the same. Only props within 1.9 m are tested.
 - **Not covered:** the craft, loose rocks, building and digging ignore trees and rocks as before.
 
 `--walking-preview-proof` compares the boxes with the placed props, walks into, along and out of them, and compares random
-walks with and without collision.
+walks with and without collision. It does so with plain rocks, with textured rocks, and with textured rocks on a steep hillside.
 
 ## Checks
 
