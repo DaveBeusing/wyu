@@ -38,6 +38,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private PlacementWork? _pending;
     private PlacementRun? _running;
     private PropReveal? _reveal;
+    private int _revealNear;
     private PropCellKey[] _renderCoverage = [];
     internal Task? PlacementGateForSmoke { get; set; }
     /// <summary>Lets a proof without a renderer install what a frame would install.</summary>
@@ -83,7 +84,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         _distantUnconfirmed.Clear();
         _distantAdditions.Clear();
         _distantChanges.Clear();
-        _distantReveal = null;
+        (_revealNear, _distantRevealed) = (0, 0);
     }
 
     internal void Refresh(VolumeStreamingCoordinator terrain, VolumePublicationInfo publication,
@@ -100,7 +101,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         Supersede();
         // Cells on the hills never belong to an edit: they stand outside the terrain window.
         var held = new List<PropCellKey>();
-        var cells = distant ? DistantCoverage(position, selection, publication, held, gradual) : Coverage(position);
+        var cells = distant ? DistantCoverage(position, selection, publication, held) : Coverage(position);
         var carried = CanCarry(publication);
         var coverage = cells.ToArray();
         // A coverage change can change collision detail, so every cell is sampled again. The ground itself is the same
@@ -153,6 +154,12 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     {
         PumpPlacement();
         StageDistant();
+        // The reveal of a landing ends when near ground and hills stand.
+        if (_running is null && _pending is null && _distantAdditions.Count == 0)
+        {
+            _reveal = null;
+            (_revealNear, _distantRevealed) = (0, 0);
+        }
     }
 
     private void PumpPlacement()
@@ -218,7 +225,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             if (run.Cancel.IsCancellationRequested || run.Work.Publication != _previous ||
                 run.Work.Stream != _stream || sample.Count == 0)
                 return;
-            var due = _reveal?.Due(sample.Count) ?? sample.Count;
+            _revealNear = sample.Count;
+            var due = _reveal is { } reveal
+                ? Math.Min(sample.Count, reveal.Due(sample.Count + _distantRevealed + _distantAdditions.Count))
+                : sample.Count;
             while (run.Handled < due)
             {
                 var cell = sample[run.Handled++];
@@ -243,8 +253,6 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             }
             if (run.Handled < sample.Count)
                 _running = run;
-            else
-                _reveal = null;
         }
         catch (OperationCanceledException) when (run.Cancel.IsCancellationRequested) { }
         catch (Exception)

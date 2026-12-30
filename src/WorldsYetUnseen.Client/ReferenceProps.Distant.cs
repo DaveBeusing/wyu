@@ -58,9 +58,8 @@ internal sealed partial class ReferenceProps
     private readonly List<PropCellKey> _distantUnconfirmed = [];
     private readonly Queue<DistantCell> _distantAdditions = [];
     private readonly Queue<DistantCell> _distantChanges = [];
-    // A landing shows the hills in the same waves as the near props.
-    private PropReveal? _distantReveal;
-    private int _distantRevealCells;
+    // Hill groups that the running reveal of a landing has shown.
+    private int _distantRevealed;
 
     internal int CellCapacity => distant ? WindowCellCapacity + DistantCellCapacity : CellCount;
     internal int InstanceCapacity => distant ? WindowCellCapacity * Candidates + DistantInstanceCapacity : CellCount * Candidates;
@@ -222,7 +221,7 @@ internal sealed partial class ReferenceProps
 
     // Returns the near coverage and appends the distant cells that this publication may hold.
     private List<PropCellKey> DistantCoverage(PlanetVector position, VolumeStreamingSelection selection, VolumePublicationInfo publication,
-        List<PropCellKey> held, bool gradual)
+        List<PropCellKey> held)
     {
         ConfirmDistant(publication);
         _distantAdditions.Clear();
@@ -259,10 +258,6 @@ internal sealed partial class ReferenceProps
             else
                 _distantStaged.Remove(key);
         }
-        // A later publication of the same landing continues the running reveal.
-        if (gradual)
-            _distantReveal ??= new(Clock);
-        _distantRevealCells = _distantAdditions.Count;
         return plan.Window.OrderBy(cell => Length(Subtract(cell.Center, position))).ThenBy(cell => cell.Key.X)
             .ThenBy(cell => cell.Key.Y).ThenBy(cell => cell.Key.Z).Take(WindowCellCapacity).Select(cell => cell.Key).ToList();
     }
@@ -288,9 +283,15 @@ internal sealed partial class ReferenceProps
     {
         if (_stream is not { } stream)
             return;
-        var hidden = _distantReveal is { } reveal && _distantRevealCells != 0 ? _distantRevealCells - reveal.Due(_distantRevealCells) : 0;
-        if (_distantAdditions.Count == 0)
-            _distantReveal = null;
+        // A landing shows one sequence from the near ground outwards. Hills that came first would leave a bare ring in between.
+        var hidden = 0;
+        if (_reveal is { } reveal && _distantAdditions.Count != 0)
+        {
+            if (_running is not null || _pending is not null)
+                return;
+            var cells = _revealNear + _distantRevealed + _distantAdditions.Count;
+            hidden = Math.Min(_distantAdditions.Count, cells - reveal.Due(cells));
+        }
         for (var count = 0; count < DistantCellsPerPump; count++)
         {
             // Additions cover new ground. Changes wait until the near placement stands.
@@ -316,6 +317,8 @@ internal sealed partial class ReferenceProps
                 _distantStaged[cell.Key] = cell;
                 _distantUnconfirmed.Add(cell.Key);
             }
+            if (_reveal is not null)
+                _distantRevealed++;
         }
     }
 }

@@ -72,7 +72,7 @@ internal sealed partial class VolumeExploration
             await ReferenceProps.VerifyDistantRevealAsync(planet, terrain, exploration._published, selection, position, second, token).ConfigureAwait(false);
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
             return $"PASS: distant props seed {planet.Descriptor.Seed}: {plan}. {added} cells staged at first, " +
-                $"{screen.Staged} after the window moved, no shared prop disappeared. A landing shows all in 12 waves. No renderer.";
+                $"{screen.Staged} after the window moved, no shared prop disappeared. A landing shows near ground and hills outwards in 12 waves. No renderer.";
 
             async Task<Dictionary<(PropCellKey, uint), ReferenceProps.PlacedProp>> ShowAsync()
             {
@@ -152,7 +152,7 @@ internal sealed partial class ReferenceProps
             $"{elapsed.TotalMilliseconds:F0} ms";
     }
 
-    /// <summary>A landing shows near ground and hills in the same waves and ends with the direct placement.</summary>
+    /// <summary>A landing shows near ground first, then the hills outwards, and ends with the direct placement.</summary>
     internal static async Task VerifyDistantRevealAsync(ReferencePlanet planet, VolumeStreamingCoordinator terrain,
         VolumePublicationInfo publication, VolumeStreamingSelection selection, PlanetVector position,
         Dictionary<(PropCellKey, uint), PlacedProp> direct, CancellationToken token)
@@ -165,13 +165,14 @@ internal sealed partial class ReferenceProps
             await props.PrepareDistant(selection, token).ConfigureAwait(false);
             props.Refresh(terrain, publication, selection, position, null, token, gradual: true);
             await props._running!.Result.WaitAsync(token).ConfigureAwait(false);
-            var cells = props.CoverageCount + props._distantRevealCells;
+            var cells = props.CoverageCount + props._distantAdditions.Count;
             var staged = 0;
             var waves = 0;
             for (; props.PlacementActive || props.DistantStagingPending || waves == 0; waves++)
             {
-                Check(waves < PropReveal.Waves, "The hills appear later than the near ground.");
+                Check(waves < PropReveal.Waves, "The landing needs too many waves.");
                 props.Pump();
+                Check(!props.PlacementActive || props._distantStaged.Count == 0, "Hills appeared before the ground in front of them.");
                 Check(screen.Staged > staged && screen.Staged - staged <= cells / PropReveal.Waves + 2, "A landing wave showed no cell or too many cells.");
                 staged = screen.Staged;
                 props.Pump();
