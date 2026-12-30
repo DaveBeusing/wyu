@@ -267,7 +267,9 @@ internal sealed partial class VolumeExploration
                                 admission = OrbitalOccluderAdmission.FromCommitted(source, Descriptor, farPredecessor,
                                     checked(farPredecessor.View.RendererEpoch + 1), renderHost.OrbitalProfile(globe));
                         }
+                        var stopStarted = BiomeMeasurements.Start();
                         await renderHost.StopAsync(qualifyHandoff: scripted).ConfigureAwait(false);
+                        BiomeMeasurements.Write("near-stop", stopStarted);
                         if (terrain.Statistics is not { MovementHeld: true, Readers: 0 })
                             throw new InvalidOperationException("The near renderer retained collision readers during the far handoff.");
                         await renderHost.FarAsync(globe, Descriptor, farPredecessor, admission, ReadCurrentOrbitalSource, token).ConfigureAwait(false);

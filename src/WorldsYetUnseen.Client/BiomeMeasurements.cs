@@ -45,6 +45,24 @@ internal static partial class BiomeMeasurements
             WriteInterval("pipeline:" + record.Shader, record.StartedQpc, record.FinishedQpc);
     }
 
+    /// <summary>Splits every renderer stop at the boundaries of the engine. Written after the last renderer has stopped.</summary>
+    internal static void WriteTeardowns(Groundwork.Rendering.D3D12.D3D12NativePresentTrace? trace)
+    {
+        if (trace is null)
+            return;
+        var records = trace.ReadTeardowns(out var dropped);
+        Console.WriteLine(FormattableString.Invariant($"WP13 TEARDOWNS {records.Length} dropped {dropped}"));
+        foreach (var record in records)
+        {
+            WriteInterval("teardown:queue", record.StartedQpc, record.QueueSettledQpc);
+            WriteInterval("teardown:watchdog", record.QueueSettledQpc, record.WatchdogStoppedQpc);
+            WriteInterval("teardown:swap-chain", record.WatchdogStoppedQpc, record.SwapChainReleasedQpc);
+            WriteInterval("teardown:target", record.SwapChainReleasedQpc, record.TargetReleasedQpc);
+            WriteInterval("teardown:resources", record.TargetReleasedQpc, record.GpuReleasedQpc);
+            WriteInterval("teardown:finish", record.GpuReleasedQpc, record.ReadyToSettleQpc);
+        }
+    }
+
     internal static void Write(string phase, long start)
     {
         if (start != 0)
