@@ -124,7 +124,7 @@ internal sealed class WorldConsole(ConsoleCommand[] commands)
         return true;
     }
 
-    private static bool HeldAtStart(InputSnapshot input, InputControl control)
+    internal static bool HeldAtStart(InputSnapshot input, InputControl control)
     {
         // HeldControls reflects the end of the capture. The first transition also records
         // whether the modifier was down before a short chord or release in this batch.
@@ -238,7 +238,7 @@ internal sealed class WorldConsole(ConsoleCommand[] commands)
         return true;
     }
 
-    private static char? Character(InputControl control) => control switch
+    internal static char? Character(InputControl control) => control switch
     {
         >= InputControl.A and <= InputControl.Z => (char)('a' + (control - InputControl.A)),
         >= InputControl.Digit0 and <= InputControl.Digit9 => (char)('0' + (control - InputControl.Digit0)),

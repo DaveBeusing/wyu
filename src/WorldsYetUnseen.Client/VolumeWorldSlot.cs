@@ -229,6 +229,9 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
             }
 
             target.PublishManifest(source.Planet.Seed, profile);
+            // The name is presentation only; failing to copy it must not fail a verified import.
+            if (WorldName.Read(root, id) is { } name)
+                WorldName.TryWrite(root, restored.Operation.SlotId, name);
             var verified = Open(root, restored.Operation.SlotId, out var verifiedStatus);
             return verified is not null && verifiedStatus == VolumeSlotStatus.Loaded
                 ? new(verified, VolumeSlotStatus.Committed)
