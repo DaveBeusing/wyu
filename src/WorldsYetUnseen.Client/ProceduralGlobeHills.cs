@@ -17,10 +17,10 @@ internal static partial class ProceduralGlobe
 
     /// <summary>Replaces the coarse globe around the landing pad by the hills that the ground shows there. Globe cells are
     /// about 100 m wide and miss ridges, which moved the horizon when the view changed.</summary>
-    private static RenderMeshPair AddHills(RenderMeshPair globe, PlanetDistantTerrain hills, PlanetDescriptor descriptor,
-        Func<LatticeCoordinate, PlanetLandform> landform, Func<LatticeCoordinate, ushort> material, ReferenceBiomes? biomes,
-        CancellationToken token)
+    private static RenderMeshPair AddHills(RenderMeshPair globe, PlanetDistantTerrain hills, ReferencePlanet planet,
+        ReferenceBiomes? biomes, CancellationToken token)
     {
+        var descriptor = planet.Descriptor;
         var half = hills.Width * PlanetDescriptor.BrickEdge / 2d;
         var low = hills.Minimum.Vertex(0, 0, 0);
         var up = Unit(new(low.X + half, low.Y + half, low.Z + half));
@@ -100,7 +100,7 @@ internal static partial class ProceduralGlobe
                 {
                     var direction = Unit(Add3(Scale(up, descriptor.RadiusMeters),
                         Scale(east, (column - lines / 2) * WindowSpacingMeters), Scale(north, (row - lines / 2) * WindowSpacingMeters)));
-                    var sample = Sample(descriptor, landform, material, direction, biomes);
+                    var sample = Sample(descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, direction, biomes);
                     positions.Add(Float(Subtract(sample.Position, Scale(direction, WindowDepthMeters))));
                     colors.Add(sample.Color);
                 }

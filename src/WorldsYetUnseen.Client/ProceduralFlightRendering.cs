@@ -527,12 +527,19 @@ internal static partial class ProceduralGlobe
         };
 
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null) =>
-        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode, hills);
+        bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null)
+    {
+        var globe = Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        // The textured and the grouped globe have their own bounds and keep the plain surface.
+        if (hills is null || textured || mode != MeshMode.Baseline)
+            return globe;
+        var pair = AddHills(globe.Meshes, hills, planet, biomes, token);
+        return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
+    }
 
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
         Func<LatticeCoordinate, ushort> material, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null)
+        bool textured = false, MeshMode mode = MeshMode.Baseline)
     {
         var plan = Plan.Value;
         var samples = new GlobeSample[plan.Directions.Length];
@@ -554,9 +561,6 @@ internal static partial class ProceduralGlobe
         if (mode == MeshMode.Baseline)
         {
             var pair = BuildLegacy(plan, samples, pad, textured, out var mapped);
-            // The textured globe has its own vertex budget and keeps the plain surface.
-            if (hills is not null && !textured)
-                pair = AddHills(pair, hills, descriptor, landform, material, biomes, token);
             return new(new Lazy<RenderMeshPair>(() => pair), mapped, null, mode) { Descriptor = descriptor };
         }
 
