@@ -87,7 +87,42 @@ public static class InventoryOperations
         return AdmitIntake(state, state with { Carried = [.. carried] }, amounts, [], allowOverload);
     }
 
-    internal static InventoryChange SpendOre(InventoryState state, int quantity) => Spend(state, InventoryItem.Ore, quantity);
+    /// <summary>
+    /// Moves the stone of one terrain change. Removed ground adds what fits without an overload, and the rest is lost.
+    /// New ground takes one stone for each point, or the change is rejected.
+    /// </summary>
+    /// <param name="solidPoints">Change of the number of solid terrain points.</param>
+    /// <param name="stone">Change of the carried stone.</param>
+    public static InventoryChange ApplyGround(InventoryState state, int solidPoints, out int stone)
+    {
+        stone = 0;
+        if (solidPoints > 0)
+        {
+            var spent = Spend(state, InventoryItem.Stone, solidPoints);
+            if (spent.Status == InventoryChangeStatus.Applied)
+                stone = -solidPoints;
+            return spent;
+        }
+        if (!CanEdit(state))
+            return Reject(state, InventoryChangeStatus.Invalid);
+        var load = state.Load;
+        var definition = InventoryItems.Get(InventoryItem.Stone);
+        long room = Available(state.Carried.ToList(), state.CarriedSlots, InventoryItem.Stone, out _);
+        room = Math.Min(room, (load.WeightCapacity - load.Weight) / definition.Grams);
+        room = Math.Min(room, (load.VolumeCapacity - load.Volume) / definition.Milliliters);
+        var gained = (int)Math.Min(room, -(long)solidPoints);
+        if (gained > 0)
+        {
+            var added = Acquire(state, [new(InventoryItem.Stone, gained)]);
+            if (added.Status == InventoryChangeStatus.Applied)
+            {
+                stone = gained;
+                return added;
+            }
+        }
+        // Digging always works. A full bag, also one at the save budget, only loses the stone.
+        return new(InventoryChangeStatus.Applied, state with { Revision = state.Revision + 1 }, [], []);
+    }
 
     internal static InventoryChange Spend(InventoryState state, InventoryItem item, int quantity)
     {
@@ -108,11 +143,11 @@ public static class InventoryOperations
         return Commit(state, state with { Carried = carried.ToImmutable() }, [new(item, quantity)], []);
     }
 
-    public static InventoryChange Equip(InventoryState state, ushort slot)
+    public static InventoryChange Equip(InventoryState state, ushort slot, bool atWorkbench = false)
     {
         var stack = Find(state.Carried, slot);
         if (!CanEdit(state) || stack.Quantity != 1 || !InventoryItems.TryGet(stack.Item, out var item) ||
-            item.EquipmentSlot is not { } equipmentSlot)
+            item.EquipmentSlot is not { } equipmentSlot || item.NeedsWorkbench && !atWorkbench)
             return Reject(state, InventoryChangeStatus.Invalid);
         if (Find(state.Equipped, equipmentSlot).Quantity != 0)
             return Reject(state, InventoryChangeStatus.CapacityExceeded);
@@ -122,10 +157,10 @@ public static class InventoryOperations
         return Commit(state, state with { Carried = [.. carried], Equipped = equipped }, [new(stack.Item, 1)], []);
     }
 
-    public static InventoryChange Unequip(InventoryState state, ushort slot)
+    public static InventoryChange Unequip(InventoryState state, ushort slot, bool atWorkbench = false)
     {
         var stack = Find(state.Equipped, slot);
-        if (!CanEdit(state) || stack.Quantity != 1)
+        if (!CanEdit(state) || stack.Quantity != 1 || InventoryItems.Get(stack.Item).NeedsWorkbench && !atWorkbench)
             return Reject(state, InventoryChangeStatus.Invalid);
         var carried = state.Carried.ToList();
         // Worn items remain owned even when removing a backpack shrinks the usable slots.

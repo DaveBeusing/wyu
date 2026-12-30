@@ -51,7 +51,7 @@ internal sealed partial class VolumeExploration
             var completion = new ManualSaveCompletion(new(status), settling);
             if (completion.Confirmed is not null || completion.CanLeave)
                 throw new InvalidOperationException($"Unconfirmed {status} allowed save success or leaving.");
-            var notice = SaveFailureNotice(status, sessionMenu);
+            var notice = SaveFailureNotice(status, sessionMenu, "F5");
             if (notice.StartsWith("Saved generation", StringComparison.Ordinal) ||
                 notice.StartsWith("Previous save confirmed", StringComparison.Ordinal))
                 throw new InvalidOperationException($"Unconfirmed {status} displayed success.");
@@ -67,9 +67,9 @@ internal sealed partial class VolumeExploration
                 throw new InvalidOperationException($"Incorrect command guidance for {status}.");
             cases++;
         }
-        if (SaveFailureNotice(VolumeSlotStatus.ReadOnlyRecovery, false) == SaveFailureNotice(VolumeSlotStatus.Incompatible, false) ||
-            SaveFailureNotice(VolumeSlotStatus.Busy, false) == SaveFailureNotice(VolumeSlotStatus.Indeterminate, false) ||
-            SaveFailureNotice(VolumeSlotStatus.Stale, false) == SaveFailureNotice(VolumeSlotStatus.Canceled, false) ||
+        if (SaveFailureNotice(VolumeSlotStatus.ReadOnlyRecovery, false, "F5") == SaveFailureNotice(VolumeSlotStatus.Incompatible, false, "F5") ||
+            SaveFailureNotice(VolumeSlotStatus.Busy, false, "F5") == SaveFailureNotice(VolumeSlotStatus.Indeterminate, false, "F5") ||
+            SaveFailureNotice(VolumeSlotStatus.Stale, false, "F5") == SaveFailureNotice(VolumeSlotStatus.Canceled, false, "F5") ||
             SessionSaveHoldNotice(SessionSaveHold.None) is not null ||
             SessionSaveHoldNotice(SessionSaveHold.CaveClimb) != "Resume and finish the cave climb before saving." ||
             SessionSaveHoldNotice(SessionSaveHold.ConstructionPresentation) != "Resume and wait for the construction view to update before saving.")
@@ -96,6 +96,9 @@ internal sealed partial class VolumeExploration
             var retrySameRequest = notice.Contains("try again", StringComparison.Ordinal) || notice.Contains("retry", StringComparison.Ordinal);
             if (retrySameRequest != (outcome == TerrainPublicationOutcome.Busy))
                 throw new InvalidOperationException($"Edit feedback {outcome} invented retry guidance.");
+            if (outcome == TerrainPublicationOutcome.PublicationRejected &&
+                (notice.Contains("Reopen", StringComparison.Ordinal) || !notice.Contains("Step back", StringComparison.Ordinal)))
+                throw new InvalidOperationException("A rejected edit must tell the player to step back, not to reopen the world.");
         }
         var budget = new TerrainEditAim(TerrainEditAimStatus.QueryBudgetExceeded, QueryStatus: VolumeQueryStatus.BudgetExceeded);
         var invalid = new TerrainEditAim(TerrainEditAimStatus.InvalidQuery, QueryStatus: VolumeQueryStatus.Invalid);
@@ -107,6 +110,8 @@ internal sealed partial class VolumeExploration
         GameHost.VerifyClosedTerrainFeedback();
         GameHost.VerifyOreScanner();
         GameHost.VerifyWaypointList();
+        PowerProof.VerifySaves();
+        GameHost.VerifyPowerSupply();
         Console.WriteLine($"PASS: {cases} typed save feedback cases; null checkpoints never confirm or leave; retry guidance is bounded and status-specific.");
         Console.WriteLine("PASS: authoritative edit admission/query reasons and nonconfirming outcomes never report edit success or ore acquisition.");
         Console.WriteLine("PASS: session settings reach window, file and running game together or not at all; Controls lists the session keys.");

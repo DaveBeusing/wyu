@@ -5,10 +5,18 @@ namespace WorldsYetUnseen.Gameplay;
 
 public enum ConstructionBlockType : byte
 {
+    /// <summary>Cube from ore in earlier saves. New cubes are <see cref="StoneCube"/>.</summary>
     Cube = 1,
     [SuppressMessage("Naming", "CA1720:Identifier contains type name",
         Justification = "Long identifies the elongated construction block, independently of its numeric ID type.")]
-    Long = 2
+    Long = 2,
+    FuelGenerator = 3,
+    Battery = 4,
+    Smelter = 5,
+    Junction = 6,
+    StoneCube = 7,
+    StoneLong = 8,
+    Workbench = 9
 }
 
 public readonly record struct ConstructionAnchor(uint Id, long XMillimeters, long YMillimeters, long ZMillimeters,

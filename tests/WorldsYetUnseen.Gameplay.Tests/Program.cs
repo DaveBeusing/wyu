@@ -13,6 +13,7 @@ internal static class Program
             (nameof(InventoryTests.LoadAndRecovery), InventoryTests.LoadAndRecovery),
             (nameof(InventoryTests.TransfersAndSupport), InventoryTests.TransfersAndSupport),
             (nameof(InventoryTests.SaveBudgetRelief), InventoryTests.SaveBudgetRelief),
+            (nameof(InventoryTests.GroundMovesStone), InventoryTests.GroundMovesStone),
         ];
         (string Name, Action Run)[] construction =
         [
@@ -22,11 +23,31 @@ internal static class Program
         ];
         (string Name, Action Run)[] power =
         [
+            (nameof(BaseTests.EveryBlockHasItsSizeAndCost), BaseTests.EveryBlockHasItsSizeAndCost),
+            (nameof(BaseTests.DevicesCablesAndCostsChangeTogether), BaseTests.DevicesCablesAndCostsChangeTogether),
+            (nameof(BaseTests.RefusalsChangeNothing), BaseTests.RefusalsChangeNothing),
             (nameof(PowerTests.StartingValuesGiveTheDocumentedStart), PowerTests.StartingValuesGiveTheDocumentedStart),
             (nameof(PowerTests.EveryStepBalancesForAnyCallLengthAndBuildOrder), PowerTests.EveryStepBalancesForAnyCallLengthAndBuildOrder),
             (nameof(PowerTests.NetworksStaySeparateAndShortageKeepsProgress), PowerTests.NetworksStaySeparateAndShortageKeepsProgress),
             (nameof(PowerTests.TransfersAndRemovalMoveEveryItemOnce), PowerTests.TransfersAndRemovalMoveEveryItemOnce),
             (nameof(PowerTests.LimitsAndRestoredStatesAreChecked), PowerTests.LimitsAndRestoredStatesAreChecked),
+            (nameof(WorkbenchTests.AChestTakesItsTimeAndMaterial), WorkbenchTests.AChestTakesItsTimeAndMaterial),
+            (nameof(WorkbenchTests.AModuleTakesItsTimeAndMaterial), WorkbenchTests.AModuleTakesItsTimeAndMaterial),
+            (nameof(WorkbenchTests.AShortageSlowsAndKeepsTheWork), WorkbenchTests.AShortageSlowsAndKeepsTheWork),
+            (nameof(WorkbenchTests.NoMaterialAppearsOrVanishes), WorkbenchTests.NoMaterialAppearsOrVanishes),
+            (nameof(WorkbenchTests.RefusalsAndDamagedBenchesAreFound), WorkbenchTests.RefusalsAndDamagedBenchesAreFound),
+        ];
+        (string Name, Action Run)[] survival =
+        [
+            (nameof(SurvivalTests.FallsCostTheDocumentedHealth), SurvivalTests.FallsCostTheDocumentedHealth),
+            (nameof(SurvivalTests.HealthRecoversAfterRest), SurvivalTests.HealthRecoversAfterRest),
+            (nameof(SurvivalTests.ColdAndHeatFollowTheDocumentedTimes), SurvivalTests.ColdAndHeatFollowTheDocumentedTimes),
+            (nameof(SurvivalTests.NoTemperatureHoldsThePlayerExhausted), SurvivalTests.NoTemperatureHoldsThePlayerExhausted),
+            (nameof(SurvivalTests.ADayInEachRegionIsAsDangerousAsPlanned), SurvivalTests.ADayInEachRegionIsAsDangerousAsPlanned),
+            (nameof(SurvivalTests.CallLengthDoesNotChangeTheResult), SurvivalTests.CallLengthDoesNotChangeTheResult),
+            (nameof(SurvivalTests.TemperatureFollowsPlaceAndTime), SurvivalTests.TemperatureFollowsPlaceAndTime),
+            (nameof(SurvivalTests.OnlyAWornCoatWarms), SurvivalTests.OnlyAWornCoatWarms),
+            (nameof(SurvivalTests.InvalidValuesAreRejected), SurvivalTests.InvalidValuesAreRejected),
         ];
         (string Name, Action Run)[] craft =
         [
@@ -56,14 +77,18 @@ internal static class Program
         (string Name, Action Run)[] connected =
         [
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),
+            (nameof(ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre), ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre),
             (nameof(ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo), ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo),
             (nameof(ConnectedPlanetTests.PublishedSpawnWalkAndLanding), ConnectedPlanetTests.PublishedSpawnWalkAndLanding),
             (nameof(CaveExitTests.SurfaceIsNotUnderground), CaveExitTests.SurfaceIsNotUnderground),
             (nameof(CaveExitTests.DeepShaftLeadsBackToTheSurface), CaveExitTests.DeepShaftLeadsBackToTheSurface),
             (nameof(CaveExitTests.TightPlacesLeadBackToTheSurface), CaveExitTests.TightPlacesLeadBackToTheSurface),
             (nameof(CaveExitTests.ChangedTerrainChangesTheRoute), CaveExitTests.ChangedTerrainChangesTheRoute),
+            (nameof(SpawnSearchTests.FirstPlacesKeepTheirOrder), SpawnSearchTests.FirstPlacesKeepTheirOrder),
+            (nameof(SpawnSearchTests.SteepSeedsFindAStart), SpawnSearchTests.SteepSeedsFindAStart),
             (nameof(OreScannerTests.ScannerFindsTheNearestOreInRange), OreScannerTests.ScannerFindsTheNearestOreInRange),
             (nameof(OreScannerTests.ScannerStopsAtItsReach), OreScannerTests.ScannerStopsAtItsReach),
+            (nameof(OreScannerTests.DepositsAreFoundInOnePass), OreScannerTests.DepositsAreFoundInOnePass),
             (nameof(HomeBeaconTests.BeaconShowsTheWayHome), HomeBeaconTests.BeaconShowsTheWayHome),
             (nameof(HomeBeaconTests.BeaconMarksTheRealStart), HomeBeaconTests.BeaconMarksTheRealStart),
         ];
@@ -74,7 +99,10 @@ internal static class Program
             (nameof(ReferenceViewpointTests.WalkBetweenViewpoints), ReferenceViewpointTests.WalkBetweenViewpoints),
             (nameof(ReferenceViewpointTests.OpenGroundDoesNotHoldThePlayer), ReferenceViewpointTests.OpenGroundDoesNotHoldThePlayer),
             (nameof(ReferenceViewpointTests.SteepGroundStillStopsThePlayer), ReferenceViewpointTests.SteepGroundStillStopsThePlayer),
+            (nameof(ReferenceViewpointTests.SteepEdgesDoNotFreezeThePlayer), ReferenceViewpointTests.SteepEdgesDoNotFreezeThePlayer),
             (nameof(ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer), ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer),
+            (nameof(WalkingGapTests.SteepGroundAndWallsDoNotTrapThePlayer), WalkingGapTests.SteepGroundAndWallsDoNotTrapThePlayer),
+            (nameof(WalkingGapTests.LeaningWallsAreNotClimbed), WalkingGapTests.LeaningWallsAreNotClimbed),
         ];
         var previewOnly = args.Contains("--twilight-preview-only", StringComparer.Ordinal);
         (string Name, Action Run)[] twilight =
@@ -114,6 +142,7 @@ internal static class Program
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
+            args.Contains("--survival-only", StringComparer.Ordinal) ? survival :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
         [
@@ -143,6 +172,7 @@ internal static class Program
             .. inventory,
             .. construction,
             .. power,
+            .. survival,
             .. craft,
         ];
         if (args.Contains("--measure-construction", StringComparer.Ordinal))

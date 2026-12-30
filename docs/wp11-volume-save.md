@@ -17,8 +17,9 @@ currently available.
 
 Use **Up/Down** to select, **Enter** to open and **Esc** to leave the selector.
 **F2** names the selected world. A name has up to 24 letters, digits, spaces and
-`.` `,` `-`; an empty name removes it. **F5** refreshes while retaining the
-selected world identity when it still exists. **More worlds** continues the
+`.` `,` `-`; an empty name removes it. **F3** copies the selected world and **Del** deletes
+it after a confirmation. **F5** refreshes
+while retaining the selected world identity when it still exists. **More worlds** continues the
 bounded scan. Each page contains at most 32 worlds and examines at most 256
 filesystem entries. A sparse segment may therefore be empty while more entries
 remain. Missing-manifest directories and
@@ -26,7 +27,7 @@ orphaned manifests stay visible so an unavailable world is not silently hidden.
 
 The list also refreshes after a failed open or returning from seed/import
 confirmation. Normal and Free Test World catalogues keep their separate roots;
-this does not add delete or import actions or change session exits.
+each has its own deleted worlds.
 Checkpoint information is inspected only for the selected entry, with at most
 one outstanding read and no queued work for every row. Stale completions never
 replace another world's metadata or notice.
@@ -42,7 +43,40 @@ tool that resets file times changes the shown time. The alpha menu shows the
 latest mission or flight save next to **Continue**, and the Free Test World menu
 shows it for each rescue mission.
 
+### Copying a world
+
+A copy starts from the last save. It has the same terrain, inventory and
+construction, and its own identity. A newer autosave is copied too, so opening
+the copy offers the same choice as the original. The copy is named after the
+original, for example `Red Moon copy`. No file of the original changes.
+
+The game writes the copy as a new world instead of copying the folder, so an
+incomplete source folder does not lead to a copy that cannot be saved. The copy
+is listed after all of it was committed and read back; a failed copy is removed.
+If the last save is damaged, the copy starts from the surviving older save and
+can be saved again. A busy world and a world without a readable save are not
+copied.
+
+### Deleting and restoring a world
+
+Deleting moves a world with its name and autosaves to `trash/v2` beside the
+world list; `trash/autosave` holds its autosaves. No file is erased, so deleting
+does not free disk space. **Deleted worlds** at the end of the selector appears
+when the trash holds a world. There **Enter** restores the selected world
+unchanged. The game never empties the trash. Remove the `trash` folder by hand
+to erase its worlds for good.
+
+All steps are renames on the same drive and never replace a file. A failed step
+undoes the earlier ones. If the game is killed in between, the world shows up
+incomplete in both lists, and deleting or restoring it again moves the rest. A
+world whose files are in use is not deleted. Another running game that has
+opened the world but not saved it yet is not detected. Its manual saves fail
+until the world is restored; its autosaves continue and are kept on restoring.
+
 ## Editing and saving
+
+This page names the standard keys. **Settings > Keys** changes them. `settings.json` stores only the
+changed keys under `keys`, so files without this field keep the standard keys.
 
 - Aim at terrain 3.5–10 m away. Press **E** to remove or **Q** to add a small
   3D brush. Press **1** for basalt or **2** for ochre stone.
@@ -186,8 +220,8 @@ These are source-derived data bounds, not a measured whole-process peak.
 The UI-only layout harness runs with
 `dotnet run --project tests/WorldsYetUnseen.Ui.Tests -c Release` after the
 normal verified package setup. It checks the three supported client presets
-(960×540, 1280×720, 1600×900) with native text measurement at equivalent
-100/125/150/200% geometry, long uninterrupted reasons, and menu focus-loss /
+(960×540, 1280×720, 1600×900) with native text measurement at
+100/125/150/200% display scale, long uninterrupted reasons, and menu focus-loss /
 same-snapshot navigation protection. Add `-- --preview` for an interactive
 render of the actual overlay with synthetic catalogue and terminal messages
 (Space cycles examples; Esc closes). Recovery/navigation panels take space
@@ -209,3 +243,46 @@ A full list adds at most 1,568 bytes, which fits beside a craft and 32 loose bod
 Without waypoints the writer keeps the earlier encoding byte for byte, and older saves
 load with an empty list. Older clients reject `WYUGAME4` as unsupported and leave the
 files unchanged.
+
+## Power supply
+
+The state holds up to 48 devices and 96 cables. A device belongs to the construction
+block with the same ID, so its place and size stay in the construction section.
+
+A world with devices is saved as `WYUGAME5`. Its `WYUVOL07` section has a 12-byte header
+with the length of the power section, then that section, and behind it the unchanged
+section that the same world has without power, `WYUVOL03` to `WYUVOL06`.
+
+The power section holds a version, both counts and the revision in 12 bytes. Each device
+takes 12 bytes for ID, energy, kind, input and output. Each cable takes two bytes, the
+positions of its ends in the device list. A full supply adds 792 bytes. A device without
+its block, a device block without its device, an unordered or repeated entry and any value
+outside the rules reject the save.
+The writer refuses such a state too.
+
+Without devices the writer keeps the earlier encoding byte for byte, and older saves load
+with an empty supply. Older clients reject `WYUGAME5` as unsupported and leave the files
+unchanged.
+
+A supply with a workbench writes version 2 of the power section. The last byte of a device,
+which is zero for every other kind, holds the recipe of the workbench. Its input and output
+count the unfinished and the finished pieces. Sizes stay the same. A supply without a workbench
+keeps version 1 byte for byte. Older clients reject the block type 9 and version 2 as
+unsupported and leave the files unchanged. This client does the same with an unknown recipe.
+
+The scanner module is item 10 and recipe 2, and stands in equipment slot 4. It uses the existing
+records, so a world without it is saved byte for byte as before. Older clients reject both
+numbers as unsupported and leave the files unchanged.
+
+## Stone
+
+Digging gives one stone for each terrain point that is no longer solid, and filling costs one
+stone for each point that becomes solid. Both are part of the publication that changes the
+terrain. Stone only fills the bag up to the normal load, and what does not fit is lost. A fill
+without enough stone changes nothing and names the missing amount. The rule also applies to
+existing worlds. Scripted runs change terrain without stone.
+
+Stone is item 9 and stone blocks are the block types 7 and 8 in the existing records, so there
+is no new save version. A world without stone is saved byte for byte as before. Older clients
+reject the new numbers as unsupported and leave the files unchanged. Cubes and long blocks of
+earlier saves keep the types 1 and 2 and return ore when they are removed.

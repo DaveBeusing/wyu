@@ -42,7 +42,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private PropCellKey[] _renderCoverage = [];
     internal Task? PlacementGateForSmoke { get; set; }
     /// <summary>Lets a proof without a renderer install what a frame would install.</summary>
-    internal Action<PropCellRequest>? StagedForProof { get; set; }
+    internal Action<PropCellRequest, bool>? StagedForProof { get; set; }
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
     /// <summary>A placement is sampled, or its cells are still being shown.</summary>
     internal bool PlacementActive => _running is not null;
@@ -65,7 +65,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     internal void Attach(D3D12Renderer renderer)
     {
         var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 8),
-            InstancesPerCell, planet.Descriptor.Seed, Recipe, _assets);
+            InstancesPerCell, planet.Descriptor.Seed, Recipe, _assets, Fade);
         renderer.AttachPropCells(stream);
         UseAttachedStream(stream);
     }
@@ -80,6 +80,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         Supersede();
         _supports.Clear();
         _observedBoulders?.Clear();
+        ForgetShown();
         _distantStaged.Clear();
         _distantVersion++;
         _distantUnconfirmed.Clear();
@@ -95,8 +96,13 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         if (_stream is not { } stream)
             return;
         // A later publication of the same landing continues the running reveal.
-        if (gradual)
-            _reveal ??= new(Clock);
+        if (gradual && _reveal is null)
+        {
+            _reveal = new(Clock);
+            ForgetShown();
+        }
+        if (_previous.View.RendererEpoch != publication.View.RendererEpoch)
+            ForgetShown();
 
         QualificationReset();
         Supersede();
@@ -105,6 +111,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         var cells = distant ? DistantCoverage(position, selection, publication, held) : Coverage(position);
         var carried = CanCarry(publication);
         var coverage = cells.ToArray();
+        LeaveNear(coverage);
         // A coverage change can change collision detail, so every cell is sampled again. The ground itself is the same
         // within one revision: the old placement stays visible until the renderer replaces it.
         var sameCut = SameCollisionCut(_selection, selection);
@@ -155,6 +162,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     {
         PumpPlacement();
         StageDistant();
+        if (_distantAdditions.Count == 0)
+            _leavingNear.Clear();
+        ReportPeakDraws();
         // The reveal of a landing ends when near ground and hills stand.
         if (_running is null && _pending is null && _distantAdditions.Count == 0)
         {
@@ -233,10 +243,12 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             while (run.Handled < due)
             {
                 var cell = sample[run.Handled++];
-                if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), cell.Placements)
+                var fadeIn = FadesInNear(cell.Request.Cell);
+                if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), cell.Placements, fadeIn)
                     != PropCellResult.Accepted)
                     continue;
-                StagedForProof?.Invoke(cell.Request);
+                ShowNear(cell.Request.Cell, cell.Placements.Length != 0);
+                StagedForProof?.Invoke(cell.Request, fadeIn);
                 if (cell.Placements.Length == 0)
                     continue;
                 QualificationRecord(cell);
@@ -262,7 +274,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             // Without a new sample, a carried placement has no confirmed support.
             if (run.Work.Publication == _previous && run.Work.Stream == _stream)
                 foreach (var request in run.Requests)
+                {
                     run.Work.Stream.TryEvict(request.Cell);
+                    ShowNear(request.Cell, false);
+                }
         }
         finally
         {
@@ -367,23 +382,32 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 var up = Unit(surface);
                 var elevation = ExpectedElevation(surface);
                 supports.Add(planet.Descriptor.SampleAt(Scale(up, radius + elevation)).Vertex);
-                var ray = lease.Raycast(Scale(up, radius + elevation + SampleReach), Scale(up, radius + elevation - SampleReach), hits);
-                if (ray.Status != VolumeQueryStatus.Contact || Dot(up, hits[0].Normal) < MinimumSlope)
-                    continue;
-                var foot = hits[0].Position;
-                if (ClearsLandingPad(foot))
-                    continue;
-                var biome = _biomes.Evaluate(foot).Dominant;
-                var kind = Kind(ordinal, biome);
-                if (kind == 0 && biome == ReferenceBiome.Highland && (hash & 1) == 0)
+                if (!TryStand(lease, ordinal, hash, up, elevation, hits, out var kind, out var foot, out var ground))
                     continue;
                 if (placements.Count == 0)
                     origin = foot;
-                placements.Add(Place(ordinal, kind, hash, up, foot, origin, hits[0].Normal));
+                placements.Add(Place(ordinal, kind, hash, up, foot, origin, ground));
             }
             result.Add(new(request, origin, placements.ToArray(), supports.ToArray()));
         }
         return result;
+    }
+
+    /// <summary>What a candidate becomes on the published ground, if anything. Drawing and collision share this answer.</summary>
+    private bool TryStand(VolumeStreamingLease lease, uint ordinal, ulong hash, PlanetVector up, double elevation,
+        Span<VolumeRayHit> hits, out int kind, out PlanetVector foot, out PlanetVector ground)
+    {
+        (kind, foot, ground) = (0, default, default);
+        var radius = planet.Descriptor.RadiusMeters;
+        var ray = lease.Raycast(Scale(up, radius + elevation + SampleReach), Scale(up, radius + elevation - SampleReach), hits);
+        if (ray.Status != VolumeQueryStatus.Contact || Dot(up, hits[0].Normal) < MinimumSlope)
+            return false;
+        (foot, ground) = (hits[0].Position, hits[0].Normal);
+        if (ClearsLandingPad(foot))
+            return false;
+        var biome = _biomes.Evaluate(foot).Dominant;
+        kind = Kind(ordinal, biome);
+        return kind != 0 || biome != ReferenceBiome.Highland || (hash & 1) != 0;
     }
 
     /// <summary>The place of one candidate on the sphere. A candidate outside its own planet face does not exist.</summary>
@@ -426,7 +450,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     {
         var normalVector = Vector3.Normalize(new((float)up.X, (float)up.Y, (float)up.Z));
         var tilt = ReferenceStones.Tilt(normalVector);
-        var spin = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)((hash >> 16 & 255) * (Math.Tau / 256)));
+        var spin = Spin(hash);
         var delta = Subtract(foot, origin);
         var tint = kind switch
         {
@@ -439,7 +463,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
         var rotation = tilt * spin;
         var offset = Vector3.Zero;
-        var scale = 0.7f + (hash >> 24 & 255) / 512f;
+        var scale = Size(hash);
         if (texturedStones && kind is (1 or 3))
         {
             (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
@@ -447,6 +471,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         }
         return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
     }
+
+    private static Quaternion Spin(ulong hash) =>
+        Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)((hash >> 16 & 255) * (Math.Tau / 256)));
+
+    private static float Size(ulong hash) => 0.7f + (hash >> 24 & 255) / 512f;
 
     private static bool Affects(LatticeCoordinate point, VolumeBrushIntent edit)
     {

@@ -94,7 +94,7 @@ internal static partial class GameHost
             Check(runtime.TryAllocateWorldId(out var id), "Edit preview proof world ID.");
             var world = runtime.OpenWorld(id, WorldQuota,
                 new BarrierSupervisorPolicy(WorldQuota.Diagnostics.RequiredEvidenceRecords),
-                initialState?.Invoke(id) ?? new CaveInventory(id, InventoryState.Starter), new ExplorationJobScope(), completedTick);
+                initialState?.Invoke(id) ?? new CaveInventory(id, InventoryState.Starter) { FreeGround = true }, new ExplorationJobScope(), completedTick);
             result = verify(world).GetAwaiter().GetResult();
         }
         finally

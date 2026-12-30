@@ -64,7 +64,7 @@ internal sealed partial class VolumeExploration
             _autosaveStatus = "Autosave is failing. Select Save to keep your progress.";
             // Retries stay quiet. The session menu keeps showing the state.
             if (!_autosaveFailing)
-                Notice("Autosave failed. Your earlier saves were kept.\nCheck storage access and free space, or press F5 to save.");
+                Notice($"Autosave failed. Your earlier saves were kept.\nCheck storage access and free space, or press {Keys.Name(GameKey.Save)} to save.");
         }
         _autosaveFailing = !result.Saved;
         return true;

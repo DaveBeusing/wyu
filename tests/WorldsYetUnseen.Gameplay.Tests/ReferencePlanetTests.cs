@@ -168,6 +168,7 @@ internal static class ReferencePlanetTests
                 Check(terrain.AcknowledgeFrame(frame), "Frame acknowledgment");
             await BeginTickAsync(2);
             Check(terrain.BeginTick(world.Publication.Committed.Read().Stamp), "Movement did not open");
+            VerifyFallBesideWall(terrain, seed, foot);
             return VerifyWalk(terrain, lease, seed, new PlanetWalkState(foot, East, default));
         }
         finally
@@ -229,6 +230,53 @@ internal static class ReferencePlanetTests
         }
         Console.WriteLine($"Seed {seed}: 2880 walking steps answered, {recovered} by the exact sweep.");
         return recovered;
+    }
+
+    /// <summary>Drops the player without input from one metre beside a wall. A wall that leans a little must not hold them.</summary>
+    private static void VerifyFallBesideWall(VolumeStreamingCoordinator terrain, ulong seed, PlanetVector ground)
+    {
+        const double tolerance = 1e-7;
+        var radius = Length(ground);
+        var up = Scale(ground, 1 / radius);
+        var side = Add(East, Scale(up, -Dot(East, up)));
+        side = Scale(side, 1 / Length(side));
+        var foot = Scale(ground, 1 + 1 / radius);
+        foreach (var lean in new[] { 0, .002, -.002 })
+        {
+            // The plane touches the body at the start. A positive lean puts it partly below the player.
+            var normal = Add(Scale(side, -Math.Cos(lean)), Scale(up, Math.Sin(lean)));
+            var bottom = Scale(foot, 1 + PlanetSurfaceWalker.BodyRadius / Length(foot));
+            var top = Scale(foot, 1 + (PlanetSurfaceWalker.BodyHeight - PlanetSurfaceWalker.BodyRadius) / Length(foot));
+            var plane = Math.Min(Dot(bottom, normal), Dot(top, normal)) - PlanetSurfaceWalker.BodyRadius;
+            var state = new PlanetWalkState(foot, East, default);
+            var landed = false;
+            for (var tick = 0; tick < 90 && !landed; tick++)
+            {
+                var draft = ReferenceWalking.TryPlanMovement(terrain, state, 0, 0, out var status, obstacles: Wall)
+                    ?? throw new InvalidOperationException($"Seed {seed}: the fall beside a wall with lean {lean} held at tick {tick} ({status}).");
+                state = draft.Result.State;
+                landed = draft.Result.Grounded;
+            }
+            Check(landed, FormattableString.Invariant(
+                $"Seed {seed}: the player hangs {Length(state.Position) - radius:F3} m above the ground beside a wall with lean {lean}"));
+
+            // The tolerance and the rule for parallel motion are those of the box sweep of placed blocks.
+            VolumeSweepResult Wall(VolumeCapsule start, VolumeCapsule end)
+            {
+                var from = Separation(start);
+                var to = Separation(end);
+                return from < -tolerance ? new(VolumeQueryStatus.InitialOverlap, 0, normal, default, 0) :
+                    to >= -tolerance ? new(VolumeQueryStatus.Clear, 1, default, default, 0) :
+                    new(VolumeQueryStatus.Contact, from <= tolerance ? 0 : (from - tolerance / 2) / (from - to), normal, default, 0);
+            }
+
+            double Separation(VolumeCapsule body) => Math.Min(Dot(body.A, normal), Dot(body.B, normal)) - body.Radius - plane;
+        }
+
+        static PlanetVector Add(PlanetVector a, PlanetVector b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+        static PlanetVector Scale(PlanetVector a, double b) => new(a.X * b, a.Y * b, a.Z * b);
+        static double Dot(PlanetVector a, PlanetVector b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+        static double Length(PlanetVector a) => Math.Sqrt(Dot(a, a));
     }
 
     private static void Check(bool condition, string message)

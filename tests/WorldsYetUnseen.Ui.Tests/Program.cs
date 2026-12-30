@@ -13,13 +13,15 @@ var overlay = assembly.GetType("WorldsYetUnseen.Client.AlphaOverlay", throwOnErr
 var sizeType = overlay.GetNestedType("Size", BindingFlags.NonPublic)!;
 var measure = overlay.GetMethod("MeasurePanelHeight", BindingFlags.NonPublic | BindingFlags.Static)!;
 var layout = overlay.GetMethod("LayoutPanel", BindingFlags.NonPublic | BindingFlags.Static)!;
-var scaleMethod = overlay.GetMethod("Scale", BindingFlags.NonPublic | BindingFlags.Static)!;
+var scaleType = assembly.GetType("WorldsYetUnseen.Client.DisplayScale", throwOnError: true)!;
+var pixels = scaleType.GetMethod("Pixels", BindingFlags.NonPublic | BindingFlags.Instance, [typeof(int)])!;
 var fontMethod = overlay.GetMethod("CreateFont", BindingFlags.NonPublic | BindingFlags.Static)!;
 var delete = overlay.GetMethod("DeleteObject", BindingFlags.NonPublic | BindingFlags.Static)!;
 var pointType = overlay.GetNestedType("Point", BindingFlags.NonPublic)!;
 var drawPanel = overlay.GetMethod("DrawPanel", BindingFlags.NonPublic | BindingFlags.Static)!;
 var denied = (int)drawPanel.Invoke(null, [(nint)0, "Optional diagnostics\nFrame and memory statistics",
-    Activator.CreateInstance(pointType, 0, 0), Activator.CreateInstance(sizeType, 540, 12), 10, 16, true, 540, true])!;
+    Activator.CreateInstance(pointType, 0, 0), Activator.CreateInstance(sizeType, 540, 12), 10, 16, true, 540, true,
+    Activator.CreateInstance(scaleType, 96u)])!;
 if (denied != -1) throw new InvalidOperationException("Optional telemetry must hide rather than draw a partial panel.");
 Console.WriteLine("PASS: optional telemetry refuses an incomplete 12-pixel viewport before native painting.");
 
@@ -36,23 +38,28 @@ var terminal = "WYU paused\n> Resume\nSave\nSettings\nControls\nLeave\nSave and 
     "Saving is unavailable. You can leave without saving.";
 var longReason = "Save failed. The checkpoint could not be confirmed at " + new string('W', 160) +
     ". The previous checkpoint was kept. Return to the menu and check storage access.\nEsc returns to the menu.";
-var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\nBrightness 100% (set by start option)\nAutosave On\nSky and hills Off\n" +
+var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\nBrightness 100% (set by start option)\nAutosave On\nSky and hills Off\nKeys Standard\n" +
     "Apply\nCancel\nReset\nSave failed; previous window size could not be restored";
 var controls = "Controls\nWASD move · Mouse look\nE remove terrain · Q add terrain\n1/2 fill material\nI inventory · B build\n" +
     "F6 flight\nF5 save · F10 save and leave\nF2 test actions · F1 diagnostics · F3 console\nEsc back";
 var skyEffects = "Sky and hills (preview)\nNight sky Stars (shown with other effects)\n> Clouds Layers\nGround fog On\nDistant hills On\nBack\n" +
     "Chosen: stars, cloud layers, ground fog, distant hills. Clouds, aurora and fog are not drawn: " + new string('W', 40) + "\n" +
     "Select Apply in Settings. Changes show when you next open a Far Horizon world\nUp/Down select; Left/Right edit; Esc back";
-var samples = new[] { catalogue, terminal, settings, skyEffects, controls, longReason, "Terrain edit held. Wait for coverage, then try again." };
+var keys = "Keys\nPage 3/8: Building\nPlace: E\nDismantle: X\n> Cable: C (also Second function (hold))\nTurn: R\nSnap: Tab\nNew grid: N\nCube: 1\nLong block: 2\n" +
+    "Generator: 3\nBattery: 4\nSmelter: 5\nJunction: 6\nWorkbench: 7\nStandard keys for this page\nBack\nLeft/Right page; Up/Down select; Enter change; Esc back";
+var workbench = "Workbench\nChest: 7 finished · 1 to do · next 100 %\nNot connected to a generator or battery\n\n> Chest · 10 s\n" +
+    "    4 metal · you carry 1000, 4 missing\n    5 stone · you carry 1000, 5 missing\n  Scanner module · 20 s\n    6 metal · you carry 1000, 6 missing\n    4 coal · you carry 1000, 4 missing\n\nScanner reaches 10 m · E remove the module\n\nUp/Down select · Enter make one\n" +
+    "T take finished · X cancel, material returns\nU/Esc close\n\nThe workbench holds up to 8 pieces. Take the finished ones first.";
+var samples = new[] { catalogue, terminal, settings, keys, workbench, skyEffects, controls, longReason, "Terrain edit held. Wait for coverage, then try again." };
 var cases = 0;
 var oldOverflow = 0;
 foreach (var scale in new[] { 100, 125, 150, 200 })
 foreach (var (logicalWidth, logicalHeight) in new[] { (960, 540), (1280, 720), (1600, 900) })
 {
-    // Presets are client coordinates: Windows scales the DPI-unaware client as a
-    // whole. Also exercise the equivalent native geometry with scaled fonts.
-    var dpi = (uint)(96 * scale / 100);
-    int Scale(int value) => (int)scaleMethod.Invoke(null, [value, dpi])!;
+    // Presets are units of the display scale: the client draws in physical pixels and
+    // enlarges its window, fonts and margins itself.
+    var display = Activator.CreateInstance(scaleType, (uint)(96 * scale / 100))!;
+    int Scale(int value) => (int)pixels.Invoke(display, [value])!;
     var width = Scale(logicalWidth);
     var height = Scale(logicalHeight);
     var top = Scale(18);
@@ -64,25 +71,25 @@ foreach (var (logicalWidth, logicalHeight) in new[] { (960, 540), (1280, 720), (
         foreach (var text in samples)
         {
             var available = Activator.CreateInstance(sizeType, width, height)!;
-            var fitted = layout.Invoke(null, [text, available, top, font, Scale(340)])!;
-            var measured = (int)measure.Invoke(null, [text, fitted, top, font])!;
+            var fitted = layout.Invoke(null, [text, available, top, font, Scale(340), display])!;
+            var measured = (int)measure.Invoke(null, [text, fitted, top, font, display])!;
             var fittedWidth = (int)sizeType.GetProperty("Width")!.GetValue(fitted)!;
             if (measured <= 0 || measured > height || fittedWidth > width)
                 throw new InvalidOperationException($"Text does not fit: {logicalWidth}x{logicalHeight} {scale}% needs {measured}/{height} pixels.");
             var narrow = Activator.CreateInstance(sizeType, Scale(340), height)!;
-            if ((int)measure.Invoke(null, [text, narrow, top, font])! > height) oldOverflow++;
+            if ((int)measure.Invoke(null, [text, narrow, top, font, display])! > height) oldOverflow++;
             var dc = (nint)overlay.GetMethod("GetDC", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [(nint)0])!;
             var select = overlay.GetMethod("SelectObject", BindingFlags.NonPublic | BindingFlags.Static)!;
             var previous = (nint)select.Invoke(null, [dc, font])!;
             try
             {
-                var rect = overlay.GetMethod("PanelTextBounds", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [fittedWidth, top, top])!;
-                var wrapped = (string)overlay.GetMethod("BreakLongWords", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [dc, text, fittedWidth - 28])!;
+                var rect = overlay.GetMethod("PanelTextBounds", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [fittedWidth, top, top, display])!;
+                var wrapped = (string)overlay.GetMethod("BreakLongWords", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [dc, text, fittedWidth - Scale(16) - Scale(12)])!;
                 if (wrapped.Replace("\n", "", StringComparison.Ordinal) != text.Replace("\n", "", StringComparison.Ordinal)) throw new InvalidOperationException("Wrapping discarded reason text.");
                 object?[] drawArguments = [dc, wrapped, wrapped.Length, rect, (uint)0xC10];
                 overlay.GetMethod("DrawText", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, drawArguments);
                 var right = (int)rect.GetType().GetField("Right", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(drawArguments[3])!;
-                if (right > fittedWidth - 12) throw new InvalidOperationException("An unbroken reason extends past the panel.");
+                if (right > fittedWidth - Scale(12)) throw new InvalidOperationException("An unbroken reason extends past the panel.");
             }
             finally
             {

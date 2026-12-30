@@ -64,6 +64,28 @@ internal sealed class ConstructionCollision
         return first;
     }
 
+    /// <summary>Whether no block covers the straight line, apart from the two blocks at its ends.</summary>
+    internal bool IsFree(PlanetVector start, PlanetVector end, uint first, uint second)
+    {
+        foreach (var entry in _entries)
+        {
+            if (entry.Id == first || entry.Id == second)
+                continue;
+            var box = entry.Box;
+            var a = Local(box, start);
+            var way = Subtract(end, start);
+            var d = new PlanetVector(Dot(way, box.XAxis), Dot(way, box.YAxis), Dot(way, box.ZAxis));
+            var (t, limit, normal) = (0d, 1d, default(PlanetVector));
+            // A line along the face of a block is free.
+            const double face = 0.001;
+            if (Slab(a.X, d.X, box.HalfExtent.X - face, box.XAxis, ref t, ref limit, ref normal) &&
+                Slab(a.Y, d.Y, box.HalfExtent.Y - face, box.YAxis, ref t, ref limit, ref normal) &&
+                Slab(a.Z, d.Z, box.HalfExtent.Z - face, box.ZAxis, ref t, ref limit, ref normal))
+                return false;
+        }
+        return true;
+    }
+
     internal Hit? Raycast(PlanetVector origin, PlanetVector direction, double range)
     {
         Hit? nearest = null;
@@ -138,7 +160,7 @@ internal sealed class ConstructionCollision
             new(1, 0, 0), new(0, 1, 0), new(0, 0, 1), new(half, half, half));
     }
 
-    private static VolumeSweepResult SweepBox(ConstructionBox box, VolumeCapsule start, VolumeCapsule end)
+    internal static VolumeSweepResult SweepBox(ConstructionBox box, VolumeCapsule start, VolumeCapsule end)
     {
         if (OutsideFace(box.XAxis, box.HalfExtent.X) || OutsideFace(box.YAxis, box.HalfExtent.Y) ||
             OutsideFace(box.ZAxis, box.HalfExtent.Z))
@@ -165,7 +187,7 @@ internal sealed class ConstructionCollision
             if (separation <= Tolerance)
                 return Result(VolumeQueryStatus.Contact, time, normal);
             var nextTime = time + (separation - Tolerance / 2) / speed;
-            if (iteration == 1 && TryPlaneAdvance(box, start, end, normal, time, nextTime, out var certifiedTime))
+            if (iteration > 0 && TryPlaneAdvance(box, start, end, normal, time, nextTime, out var certifiedTime))
                 nextTime = certifiedTime;
             time = nextTime;
             if (time > 1)
@@ -185,7 +207,8 @@ internal sealed class ConstructionCollision
         }
     }
 
-    // Independent geometric skip proof, attempted once. No computed Distance value is evidence here.
+    // Independent geometric skip proof. Every step after the first may use it: at a shallow angle past an edge
+    // the ordinary step shrinks with the separation and would not arrive in time. No computed Distance value is evidence here.
     // Interval operations enclose real arithmetic at EVERY operation; any overflow/uncertainty refuses.
     // RN error <= one largest spacing in the bounded result range, including subnormal operations.
     // True endpoint velocity is E-S; WorldError also encloses the rounded stored delta, multiply and add.

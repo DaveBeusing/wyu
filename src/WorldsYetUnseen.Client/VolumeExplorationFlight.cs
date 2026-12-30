@@ -15,6 +15,7 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     private ProceduralRenderHost? _flightRenderHost;
+    private PlanetVector? _flightPad;
 
     private VolumePublicationInfo? ReadCurrentOrbitalSource() =>
         _ports.Committed.Read().Root is VolumeWorldRoot root ? root.Terrain : null;
@@ -52,7 +53,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"V3 takeoff requires a confirmed surface position ({held}).");
             diagnostics?.Write("flight-held", $"launch surface {held}");
-            Notice(LaunchSurface.Describe(held));
+            Notice(LaunchSurface.Describe(held, Keys.Name(GameKey.Flight)));
             return (player, false);
         }
 
@@ -85,7 +86,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"Takeoff blocked: {blocked}.");
             diagnostics?.Write("flight-held", blocked);
-            Notice(LaunchSurface.Describe(padStatus));
+            Notice(LaunchSurface.Describe(padStatus, Keys.Name(GameKey.Flight)));
             return (player, false);
         }
         var flightObserverEnabled = R09ReadinessObserver.FlightEnabled(
@@ -108,13 +109,15 @@ internal sealed partial class VolumeExploration
         var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading);
         if (scripted)
             FlightTrace("launch", flight, revision, digest);
+        // The globe shows the same hills as the ground, so the horizon stays in place when the view changes.
+        var hills = DrawsDistantTerrain ? _distantTerrain : null;
         var globeTask = Task.Run(() =>
         {
             var buildSample = BiomeMeasurements.StartBuild();
             var globe = cave is { } geology
                 ? ProceduralGlobe.Build(Descriptor, geology.Field.SampleLandform, geology.Field.SampleMaterial, pad, null, token,
                     mode: globeMode)
-                : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials, globeMode);
+                : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials, globeMode, hills);
             BiomeMeasurements.WriteBuild("globe-build", buildSample);
             return globe;
         }, token);
@@ -134,6 +137,7 @@ internal sealed partial class VolumeExploration
         using var returnCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         FlightReturnTerrain? returnTerrain = null;
         _flightRenderHost = renderHost;
+        _flightPad = pad;
         try
         {
             while (flight.Phase != ProceduralFlightPhase.Landed)
@@ -181,13 +185,13 @@ internal sealed partial class VolumeExploration
                             await CaptureHandoffAsync(warpReadback, "far-before-return", renderHost.Active, terrain, player,
                                 flight, digest, pad, (await globeTask.ConfigureAwait(false)).Meshes, token).ConfigureAwait(false);
                         var recoveryTiming = returnTerrain?.Timing;
-                        var stopStarted = BiomeMeasurements.Start();
+                        var stopStarted = BiomeMeasurements.StartStop();
                         if (recoveryTiming is not null)
                             recoveryTiming.FarRendererStopStarted = Stopwatch.GetTimestamp();
                         await renderHost.StopAsync(qualifyHandoff: scripted).ConfigureAwait(false);
                         if (recoveryTiming is not null)
                             recoveryTiming.FarRendererStopped = Stopwatch.GetTimestamp();
-                        BiomeMeasurements.Write("far-stop", stopStarted);
+                        BiomeMeasurements.WriteStop("far-stop", stopStarted);
                         var prepared = returnTerrain ?? throw new InvalidOperationException("Return terrain was not staged.");
                         if (recoveryTiming is not null)
                             recoveryTiming.GroundRendererStartupStarted = Stopwatch.GetTimestamp();
@@ -267,7 +271,9 @@ internal sealed partial class VolumeExploration
                                 admission = OrbitalOccluderAdmission.FromCommitted(source, Descriptor, farPredecessor,
                                     checked(farPredecessor.View.RendererEpoch + 1), renderHost.OrbitalProfile(globe));
                         }
+                        var stopStarted = BiomeMeasurements.StartStop();
                         await renderHost.StopAsync(qualifyHandoff: scripted).ConfigureAwait(false);
+                        BiomeMeasurements.WriteStop("near-stop", stopStarted);
                         if (terrain.Statistics is not { MovementHeld: true, Readers: 0 })
                             throw new InvalidOperationException("The near renderer retained collision readers during the far handoff.");
                         await renderHost.FarAsync(globe, Descriptor, farPredecessor, admission, ReadCurrentOrbitalSource, token).ConfigureAwait(false);
@@ -322,7 +328,7 @@ internal sealed partial class VolumeExploration
                 var presentationTick = fraction == 1 ? tick : tick - 1;
                 var subTick = fraction == 1 ? 0 : fraction;
                 var camera = FlightCamera(terrain.View, flight.State.Position, player.Heading, presentationTick, subTick);
-                var nearCamera = ApplySunlight(camera, presentationTick, subTick);
+                var nearCamera = ApplyFlightSunlight(camera, presentationTick, subTick);
                 var orbitCamera = texturedOrbit ? nearCamera : nearCamera.Sunlight is { } sun
                     ? camera with { Tint = ReferenceSunlight.GlobeTint(camera.Position, sun) } : camera;
                 var orbit = GlobeFrame(sequence, orbitCamera, flight.State.Position, player.Heading, presentationTick, subTick);
@@ -514,6 +520,7 @@ internal sealed partial class VolumeExploration
         finally
         {
             _flightRenderHost = null;
+            _flightPad = null;
             renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {
@@ -530,6 +537,7 @@ internal sealed partial class VolumeExploration
         var landing = new ProceduralLanding(flight.State.Position, revision, flight.Tick);
         var position = await PublishLandingAsync(terrain, player, landing, token).ConfigureAwait(false);
         _environmentTick = checked(_environmentTick + (ulong)flight.Tick);
+        _powerSteps = checked(_powerSteps + (int)flight.Tick);
         // Only a committed touchdown may declare the landing reference population.
         if (FullFrameReceipts.Current is not null && FullFrameReceipts.ReferenceSamplesFor("landing"))
             await MeasureSkyPhaseAsync(terrain, renderHost.Active,
@@ -537,7 +545,7 @@ internal sealed partial class VolumeExploration
                 "landing", false, _environmentTick, token).ConfigureAwait(false);
         diagnostics?.Write("touchdown", FormattableString.Invariant(
             $"tick={landing.FlightTick} revision={revision} overlay={digest}"));
-        Notice("Touchdown confirmed. F5 saves this landing.");
+        Notice($"Touchdown confirmed. {Keys.Name(GameKey.Save)} saves this landing.");
         if (scripted)
             BiomeQueryCounters.Current?.Write("flight-near", "orbit");
         route?.Write();
@@ -698,7 +706,18 @@ internal sealed partial class VolumeExploration
     private RenderFrame GlobeFrame(ulong sequence, VolumeCamera camera, PlanetVector craft, PlanetVector heading,
         ulong tick, double fraction) => camera.Sky is not null || orbitDemo || (reference is not null && ReferenceSky.Enabled)
         ? ProceduralGlobe.Frame(sequence, camera)
-        : ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), tick, fraction));
+        : LegacyGlobeFrame(sequence, craft, heading, FlightPresentationClock((tick, fraction), _previewTime));
+
+    private RenderFrame LegacyGlobeFrame(ulong sequence, PlanetVector craft, PlanetVector heading,
+        (ulong Tick, double Fraction) clock) =>
+        ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), clock.Tick, clock.Fraction));
+
+    // Without a sky the camera carries no sun direction, so the light must use the same clock as the flight camera.
+    private VolumeCamera ApplyFlightSunlight(VolumeCamera camera, ulong tick, double fraction)
+    {
+        var clock = FlightPresentationClock((tick, fraction), _previewTime);
+        return ApplySunlight(camera, clock.Tick, clock.Fraction);
+    }
 
     private async Task CaptureHandoffAsync(Wp11WarpReadback readback, string checkpoint, D3D12Renderer renderer,
         VolumeStreamingCoordinator terrain, PlanetWalkState player, ProceduralFlight flight, string digest, PlanetVector pad,
@@ -814,15 +833,32 @@ internal sealed partial class VolumeExploration
         }
     }
 
+    /// <summary>One step of the player among terrain and placed blocks. Walking and the step after a landing share it,
+    /// so that a place where the player can stand is also a place to return to.</summary>
+    private VolumeMovementDraft? PlanWalkingStep(VolumeStreamingCoordinator terrain, PlanetWalkState state, double forward,
+        double right, out VolumeQueryStatus status)
+    {
+        var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
+        if (cave is not null)
+            return PlanCaveMovement(terrain, state, forward, right, out status, obstacles);
+        var query = obstacles?.Query;
+        if (Props?.FindSolid(terrain, _published, state.Position) is { } solid)
+        {
+            if (forward != 0 || right != 0)
+                (forward, right) = solid.Follow(state, ReferenceProps.FindSlope(terrain, state), forward, right);
+            query = solid.With(query);
+        }
+        return ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out status,
+            volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, query);
+    }
+
     private async Task<PlanetWalkState> PublishLandingAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player,
         ProceduralLanding landing, CancellationToken token)
     {
         var begin = await BeginAsync(token).ConfigureAwait(false);
         terrain.BeginTick(begin);
         var state = ReadInventory() ?? throw new InvalidOperationException("The inventory root is unavailable on landing.");
-        var draft = state.Construction.Blocks.IsEmpty
-            ? terrain.TryPlanMovement(player, 0, 0, out var status)
-            : terrain.TryPlanMovementWithStaticObstacles(player, 0, 0, Collision(state.Construction).Query, out status);
+        var draft = PlanWalkingStep(terrain, player, 0, 0, out var status);
         if (draft is null)
             throw new InvalidOperationException($"Ground return could not be admitted ({status}).");
         var candidates = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
@@ -852,7 +888,7 @@ internal sealed partial class VolumeExploration
             throw new InvalidDataException("The saved touchdown could not be revalidated against rebuilt collision.");
         var bytes = new byte[lease.EditOverlayBytes];
         if (!lease.TryWriteEditOverlay(bytes, out var written) || written != bytes.Length ||
-            slot?.Checkpoint is not { } checkpoint || !bytes.AsSpan().SequenceEqual(checkpoint.Overlay))
+            slot?.Resume is not { } checkpoint || !bytes.AsSpan().SequenceEqual(checkpoint.Overlay))
             throw new InvalidDataException("The saved touchdown overlay differs from the rebuilt terrain.");
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }

@@ -48,7 +48,7 @@ internal sealed partial class VolumeExploration
         };
         var generation = slot?.Checkpoint?.Generation is { } current
             ? FormattableString.Invariant($"Slot generation {current}") : "No committed generation";
-        var pending = slot?.HasPendingWrite == true ? "Write pending · F5/F10 retry" : "No pending write";
+        var pending = slot?.HasPendingWrite == true ? $"Write pending · {Keys.Name(GameKey.Save)}/{Keys.Name(GameKey.SaveAndLeave)} retry" : "No pending write";
         var summary = $"{mode}\n{generation}\n{pending}";
         if (_lastManualSave is not { } last)
             return $"{summary}\nNo manual save attempt yet.";
@@ -72,29 +72,29 @@ internal sealed partial class VolumeExploration
     private async Task<bool> HandleWorldCommandsAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         PlanetWalkState state, InputSnapshot input, CancellationToken token)
     {
-        if (cave is null && PrototypeMenu.Pressed(input, InputControl.Digit1))
+        if (cave is null && Keys.Pressed(input, GameKey.FirstMaterial))
         {
             _material = ReferenceTerrainMaterial.Basalt;
             Notice("Material: basalt");
         }
-        if (cave is null && PrototypeMenu.Pressed(input, InputControl.Digit2))
+        if (cave is null && Keys.Pressed(input, GameKey.SecondMaterial))
         {
             _material = ReferenceTerrainMaterial.OchreStone;
             Notice("Material: ochre stone");
         }
-        if (!_constructionOpen && PrototypeMenu.Pressed(input, InputControl.F))
+        if (!_constructionOpen && Keys.Pressed(input, GameKey.Scan))
             Notice(ScanTerrain(terrain, state));
-        var saveAndQuit = PrototypeMenu.Pressed(input, InputControl.F10);
-        if (saveAndQuit || PrototypeMenu.Pressed(input, InputControl.F5))
+        var saveAndQuit = Keys.Pressed(input, GameKey.SaveAndLeave);
+        if (saveAndQuit || Keys.Pressed(input, GameKey.Save))
         {
             var completion = await RequestManualSaveAsync(terrain, token).ConfigureAwait(false);
             _quitAfterSave = saveAndQuit && completion.CanLeave;
-            Notice(ManualSaveNotice(completion, saveAndQuit ? "F10" : "F5"));
+            Notice(ManualSaveNotice(completion, Keys.Name(saveAndQuit ? GameKey.SaveAndLeave : GameKey.Save)));
             return true;
         }
 
-        var add = PrototypeMenu.Pressed(input, InputControl.Q);
-        if (!add && !PrototypeMenu.Pressed(input, InputControl.E))
+        var add = Keys.Pressed(input, GameKey.Fill);
+        if (!add && !Keys.Pressed(input, GameKey.Dig))
             return false;
         if (slot is null || slot.ReadOnly)
         {
@@ -117,10 +117,16 @@ internal sealed partial class VolumeExploration
             return true;
         }
 
+        if (add && FillHold(terrain, center) is { } hold)
+        {
+            Notice(hold);
+            return true;
+        }
+
         OrePreview? approval = null;
         if (!add && cave is not null && ReadInventory() is { } inventory &&
             // A 3-vertex-wide brush can affect at most four cells on each axis.
-            InventoryOperations.AcquireOre(inventory.Items, 64).Status != InventoryChangeStatus.Applied)
+            InventoryOperations.Acquire(inventory.Items, new MinedDeposits(64, cave.HasCoal ? 64 : 0).Amounts).Status != InventoryChangeStatus.Applied)
         {
             using var lease = terrain.TryRead();
             if (lease is null || lease.Info != _published || !InventoryOrePreview.TryCount(lease, cave.Field, center, out var deposits))
@@ -128,9 +134,9 @@ internal sealed partial class VolumeExploration
                 Notice(terrain.Statistics.Stopped ? TerrainClosedNotice : "Mining held. Wait for confirmed terrain coverage.");
                 return true;
             }
-            if (deposits > 0)
+            if (!deposits.IsEmpty)
             {
-                var preview = InventoryOperations.AcquireOre(inventory.Items, deposits);
+                var preview = InventoryOperations.Acquire(inventory.Items, deposits.Amounts);
                 if (preview is { Status: InventoryChangeStatus.OverloadConfirmation, ProjectedLoad: { } projected })
                 {
                     var confirmation = new OrePreview(center, _published.TerrainRevision, inventory.Items.Revision, deposits);
@@ -145,7 +151,7 @@ internal sealed partial class VolumeExploration
                 }
                 else if (preview.Status != InventoryChangeStatus.Applied)
                 {
-                    Notice($"Ore acquisition blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}");
+                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}");
                     return true;
                 }
             }
@@ -159,7 +165,8 @@ internal sealed partial class VolumeExploration
         D3D12Renderer renderer, PlanetWalkState state, TerrainEditAim target, VolumeBrushOperation operation,
         OrePreview? approval, CancellationToken token)
     {
-        var beforeOre = CaveOre;
+        var (beforeOre, beforeCoal) = (CaveOre, CarriedCoal);
+        var beforeRevision = ReadInventory()?.Items.Revision ?? 0;
         var result = await EditAsync(terrain, renderer, state, target.Center, operation,
             cave is null ? (ushort)_material : CavePlanet.ShallowRock, token, approvedOre: approval,
             expectedRevision: target.Revision).ConfigureAwait(false);
@@ -167,8 +174,49 @@ internal sealed partial class VolumeExploration
             $"operation={operation} revision={_published.TerrainRevision} outcome={result}");
         ObserveTerrainEditAudio(result, operation, target.Center);
         var acquired = CaveOre - beforeOre;
-        Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre));
+        Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre) +
+            (CarriedCoal > beforeCoal ? FormattableString.Invariant($"\nCoal +{CarriedCoal - beforeCoal} | Inventory {CarriedCoal}") : "") +
+            (result == TerrainPublicationOutcome.Presented && ReadInventory() is { FreeGround: false } moved
+                ? GroundNotice(moved.GroundSince(beforeRevision), moved.Items.Count(InventoryItem.Stone)) : ""));
         return result;
+    }
+
+    /// <summary>The reason why the player cannot pay for a fill, or null.</summary>
+    private string? FillHold(VolumeStreamingCoordinator terrain, LatticeCoordinate center)
+    {
+        if (ReadInventory() is not { FreeGround: false } supply)
+            return null;
+        using var lease = terrain.TryRead();
+        if (lease is null || lease.Info != _published || !TryCountOpenPoints(lease, center, out var needed))
+            return terrain.Statistics.Stopped ? TerrainClosedNotice : "Terrain fill held. Wait for confirmed terrain coverage.";
+        var stone = supply.Items.Count(InventoryItem.Stone);
+        return needed > stone ? $"Filling here needs {needed} stone. You carry {stone}.\nDig the ground to get stone." : null;
+    }
+
+    /// <summary>Counts the points that a fill turns solid. The edit itself counts again and is the authority.</summary>
+    private bool TryCountOpenPoints(VolumeStreamingLease lease, LatticeCoordinate center, out int points)
+    {
+        points = 0;
+        for (var x = -1; x <= 1; x++)
+        for (var y = -1; y <= 1; y++)
+        for (var z = -1; z <= 1; z++)
+        {
+            if (!lease.TryReadDensity(new(Descriptor.WorldId, Descriptor.PlanetId, new(center.X + x, center.Y + y, center.Z + z)),
+                    out var density))
+                return false;
+            if (density >= 0)
+                points++;
+        }
+        return true;
+    }
+
+    private static string GroundNotice(GroundMove ground, int inventory)
+    {
+        if (ground.Points == 0)
+            return "";
+        var text = FormattableString.Invariant($"\nStone {ground.Stone:+0;-0;+0} | Inventory {inventory}");
+        var lost = -ground.Points - ground.Stone;
+        return lost > 0 ? $"{text}\n{lost} stone did not fit and {(lost == 1 ? "is" : "are")} lost." : text;
     }
 
     private static string TerrainAimNotice(TerrainEditAim target) => target.Status switch
@@ -192,7 +240,8 @@ internal sealed partial class VolumeExploration
         TerrainPublicationOutcome.WorkRejected => "Terrain work did not complete. No edit was confirmed.\nOpen the session menu before continuing.",
         TerrainPublicationOutcome.EditLimit => "This world cannot hold more terrain changes. The terrain was kept.\nPlaces you already changed can still be edited.",
         TerrainPublicationOutcome.InvalidRegion => "Terrain data could not be staged. No edit was confirmed.\nReopen the world from its last checkpoint.",
-        TerrainPublicationOutcome.PublicationRejected => "Terrain publication was rejected. No edit was confirmed.\nReopen the world from its last checkpoint.",
+        // The usual reason is new ground that would touch the player. The world is intact, so nobody needs to reopen it.
+        TerrainPublicationOutcome.PublicationRejected => "The terrain was kept. New ground must not touch you.\nStep back and aim again.",
         _ => "Terrain edit rejected. The terrain was kept.",
     };
 
@@ -331,6 +380,7 @@ internal sealed partial class VolumeExploration
         SuspendAudio();
         _testMenu = _inventoryOpen = _constructionOpen = false;
         CloseWaypoints();
+        _workbench = 0;
         Notice(TerrainClosedNotice);
         return true;
     }
@@ -361,28 +411,28 @@ internal sealed partial class VolumeExploration
         if (result.Error is { } error)
             diagnostics?.Write("save-error", $"{error.GetType().Name} 0x{error.HResult:X8} {error.Message}");
         if (confirmed is null)
-            return completion.TerrainClosed ? TerrainClosedSaveNotice : SaveFailureNotice(result.Status, sessionMenu);
+            return completion.TerrainClosed ? TerrainClosedSaveNotice : SaveFailureNotice(result.Status, sessionMenu, Keys.Name(GameKey.Save));
         if (completion.Settling)
         {
             var next = sessionMenu ? "Select Save to save current progress or Save and Leave to leave after saving."
-                : "F5 to save current state · F10 to save and leave";
+                : $"{Keys.Name(GameKey.Save)} to save current state · {Keys.Name(GameKey.SaveAndLeave)} to save and leave";
             return $"Previous save confirmed (generation {confirmed.Generation}).\n{next}";
         }
         _autosave?.Restart();
         return $"Saved generation {confirmed.Generation}";
     }
 
-    private static string SaveFailureNotice(VolumeSlotStatus status, bool sessionMenu) => status switch
+    private static string SaveFailureNotice(VolumeSlotStatus status, bool sessionMenu, string saveKey) => status switch
     {
         VolumeSlotStatus.Empty => "There is no save slot for this session.",
         VolumeSlotStatus.ReadOnlyRecovery => "This recovered world is read-only.\nSelect Leave in the session menu to exit without saving.",
         VolumeSlotStatus.Incompatible => "This save format is incompatible. The existing files were kept.\nChoose a compatible world to save.",
         VolumeSlotStatus.Busy => "Save busy. Wait for terrain work or close any other session using this save.\n" +
-            (sessionMenu ? "Select Save to try again." : "Press F5 to try again."),
+            (sessionMenu ? "Select Save to try again." : $"Press {saveKey} to try again."),
         VolumeSlotStatus.StorageError => "Save failed. Check storage access and free space.\n" +
-            (sessionMenu ? "Select Save to retry." : "Press F5 to retry."),
+            (sessionMenu ? "Select Save to retry." : $"Press {saveKey} to retry."),
         VolumeSlotStatus.Indeterminate => "Save could not be confirmed. Wait for storage recovery.\n" +
-            (sessionMenu ? "Select Save to verify the pending write." : "Press F5 to check again."),
+            (sessionMenu ? "Select Save to verify the pending write." : $"Press {saveKey} to check again."),
         VolumeSlotStatus.Stale or VolumeSlotStatus.Conflict => "The save request is out of date or conflicts with this slot.\nReopen the world from its last checkpoint.",
         VolumeSlotStatus.Corrupt => "Save rejected. This slot has damaged checkpoint data.",
         VolumeSlotStatus.Canceled => "Save canceled.",
@@ -430,5 +480,5 @@ internal sealed partial class VolumeExploration
         Rejected, Presented, Busy, Stale, Closed, InvalidRequest, WorkRejected, InvalidRegion, PublicationRejected, EditLimit
     }
 
-    private readonly record struct OrePreview(LatticeCoordinate Center, ulong TerrainRevision, ulong InventoryRevision, int Deposits);
+    private readonly record struct OrePreview(LatticeCoordinate Center, ulong TerrainRevision, ulong InventoryRevision, MinedDeposits Deposits);
 }

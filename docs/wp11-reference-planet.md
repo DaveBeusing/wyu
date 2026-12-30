@@ -38,8 +38,11 @@ over the verified footprint at +12 m in Y and look down.
 
 ## Host integration
 
-Try the eight candidates in order. The first step estimates a surface from
-canonical density on the +Y face. Construct the coordinator with this recipe
+Try the candidates in order. The first eight places are the same for every
+seed. If none of them passes, up to 28 places around them follow, at most
+114 m from the pole and only on level ground. Keep the order of all places,
+because the start of a world follows from its seed. The first step estimates
+a surface from canonical density on the +Y face. Construct the coordinator with this recipe
 instance's descriptor and stage its density field as the source. The second
 step acquires the coordinator's currently published collision. A candidate
 passes only when the nine

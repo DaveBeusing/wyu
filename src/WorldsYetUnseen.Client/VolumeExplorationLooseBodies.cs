@@ -10,8 +10,8 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    private const string LooseRockControls = "Mouse look · Space drop · R reset · E remove first rock support\n" +
-        "P pause · B rebase · F5 save · F10 save and leave";
+    private string LooseRockControls => "Mouse look · Space drop · R reset · E remove first rock support\n" +
+        $"P pause · B rebase · {Keys.Name(GameKey.Save)} save · {Keys.Name(GameKey.SaveAndLeave)} save and leave";
 
     internal LooseBodyFleetOwner? LooseBodiesOwner { get; set; }
     /// <summary>Fixes the terrain's level-of-detail map for the WP18 reference mesh. Set before the first terrain is created.</summary>
@@ -63,7 +63,7 @@ internal sealed partial class VolumeExploration
         }
         bool paused = false; int attempts = 0, accepted = 0; string status = "Preparing";
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
-        await using var session = OpenSessionMenu(LooseRockControls, token);
+        await using var session = OpenSessionMenu(() => LooseRockControls, token);
         try
         {
             if (slot is not null) slot.CaptureLooseBodies = demo.CaptureCommitted;
@@ -92,7 +92,7 @@ internal sealed partial class VolumeExploration
                     else Notice("Reset held until queued drops or removals have been committed.");
                 }
                 // No proposal is pending while a save, edit, view change, renderer recovery or menu command executes.
-                if (!scripted && (PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)))
+                if (!scripted && (Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave)))
                 {
                     await HandleWorldCommandsAsync(terrain, renderer, player, input, token).ConfigureAwait(false);
                     status = CurrentNotice ?? ReadSaveStatus();
@@ -124,13 +124,14 @@ internal sealed partial class VolumeExploration
                 demo.RefreshCommitted();
                 Props?.Pump(); Drain(terrain);
                 ConstructionRenderer?.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction,
-                    looseBodies: snapshots.AsSpan(0,demo.CommittedCount), looseSequence: fleet.Publication.Sequence);
+                    looseBodies: snapshots.AsSpan(0,demo.CommittedCount), looseSequence: fleet.Publication.Sequence,
+                    power: ReadInventory()!.Power);
                 RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                     SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
                 if (overlay is not null)
                 {
                     var stats = fleet.Statistics;
-                    overlay.Menu = $"Loose rocks · {status}\n{demo.CommittedCount}/{LooseBodyCheckpoint.MaximumBodies} rocks · active {stats.Active} · resting {stats.Sleeping} · support checks pending {stats.WakeDebt}\n{LooseRockControls} · Esc menu\nRocks use terrain collision; rock–rock collision is not simulated.";
+                    overlay.Menu = $"Loose rocks · {status}\n{demo.CommittedCount}/{LooseBodyCheckpoint.MaximumBodies} rocks · active {stats.Active} · resting {stats.Sleeping} · support checks pending {stats.WakeDebt}\n{LooseRockControls} · Esc menu\nRocks collide with the terrain{(fleet.BodyContacts ? " and with each other" : " only")}.";
                 }
                 attempts++;
                 if (measurement is not null)

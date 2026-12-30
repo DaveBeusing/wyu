@@ -154,7 +154,8 @@ internal static partial class GameHost
             {
                 alphaDiagnostics?.Enter("WindowStartup");
                 var title = IsDesktopSmoke(mode) ? DesktopSmoke.WindowTitle : "Worlds Yet Unseen";
-                window = new WindowsHostModule(new WindowsHostOptions(title, 960, 540, 256),
+                var (width, height) = IsInteractive(mode) ? WindowDpi.Primary.Pixels((960, 540)) : (960, 540);
+                window = new WindowsHostModule(new WindowsHostOptions(title, width, height, 256),
                     runtime.UiWake, runtime.RuntimeOwnership);
                 await window.InitializeAsync(context, cancellationToken).ConfigureAwait(false);
                 await window.StartAsync(cancellationToken).ConfigureAwait(false);
@@ -166,7 +167,10 @@ internal static partial class GameHost
                     performance = new AlphaPerformance(overlay);
                 }
                 if (alphaFlight && settingsDirectory is not null)
-                    AlphaWindowSize.TryApply(new AlphaSettingsStore(settingsDirectory).Load().Value.Size);
+                {
+                    settings = new AlphaSettingsStore(settingsDirectory).Load().Value;
+                    AlphaWindow.TryOpen(ref settings);
+                }
                 if (mode == HostMode.Prototype)
                 {
                     var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -264,7 +268,7 @@ internal static partial class GameHost
                 }
                 alphaDiagnostics?.Enter(mode == HostMode.Prototype ? "Rescue" : mode.ToString());
                 if (alphaFlight)
-                    flight!.EnterAlpha(alphaDiagnostics);
+                    flight!.EnterAlpha(alphaDiagnostics, settings.KeyMap);
                 (success, launchFlight) = await DriveAsync(mode, context, runtime, world, input, renderer, terrain, walkable, save,
                     prototypeSave, smokeClock, flight, settings,
                     settingsDirectory is null ? null : new AlphaSettingsStore(settingsDirectory), overlay, performance, hostCancellation).ConfigureAwait(false);
@@ -352,7 +356,7 @@ internal static partial class GameHost
         var injectedFault = mode == HostMode.FaultSmoke ? new InvalidOperationException("Controlled tick failure.") : null;
         var route = mode == HostMode.WalkableSmoke ? new WalkableRouteSmoke() : null;
         var prototype = mode is HostMode.Prototype or HostMode.PrototypeSmoke
-            ? new PrototypeSession(walkable!, prototypeSave?.Checkpoint?.Progress ?? default) : null;
+            ? new PrototypeSession(walkable!, () => settings.KeyMap, prototypeSave?.Checkpoint?.Progress ?? default) : null;
         var prototypeRoute = mode == HostMode.PrototypeSmoke ? new PrototypeRouteSmoke() : null;
         var planet = mode is HostMode.Planet or HostMode.PlanetSmoke ? new PlanetRoute(mode == HostMode.PlanetSmoke) : null;
         var caption = mode == HostMode.Prototype ? new PrototypeCaption() : null;
@@ -535,7 +539,7 @@ internal static partial class GameHost
         {
             if (overlay is not null)
             {
-                performance!.Handle(tick.Input);
+                performance!.Handle(tick.Input, settings.KeyMap);
                 if (PrototypeMenu.Pressed(tick.Input, InputControl.Escape))
                 {
                     flightPaused = !flightPaused;
@@ -570,7 +574,7 @@ internal static partial class GameHost
                 AdvancePrototype(tick, drawable);
                 return;
             }
-            var (x, z) = route is null && drawable ? ReadWalkableInput(tick.Input, ref yaw) : default;
+            var (x, z) = route is null && drawable ? ReadWalkableInput(tick.Input, settings.KeyMap, ref yaw) : default;
             walkable!.Advance(x, z, tick.Tick, route, drawable);
             if (save is not null)
             {
@@ -593,7 +597,7 @@ internal static partial class GameHost
         void AdvancePrototype(TickContext tick, bool drawable)
         {
             var input = tick.Input;
-            performance?.Handle(input);
+            performance?.Handle(input, settings.KeyMap);
             var canUseMenu = drawable && (mouseLook?.Focused ?? true) && !input.TransitionLoss &&
                 !input.Events.Any(static e => e.Kind == InputEventKind.FocusCleared);
             var menuInput = canUseMenu ? input : input with { Events = [], HeldControls = [] };
@@ -612,12 +616,11 @@ internal static partial class GameHost
                 mouseLook?.Update(playInput, ref yaw, ref pitch);
                 if (playInput)
                 {
-                    (x, z) = ReadWalkableInput(input, ref yaw);
-                    var held = input.HeldControls;
-                    var tilt = (held.Contains(InputControl.Up) ? 1 : 0) - (held.Contains(InputControl.Down) ? 1 : 0);
+                    (x, z) = ReadWalkableInput(input, settings.KeyMap, ref yaw);
+                    var tilt = Arrow(input, settings.KeyMap, InputControl.Up) - Arrow(input, settings.KeyMap, InputControl.Down);
                     pitch = Math.Clamp(pitch + tilt * (MathF.PI / 90), -PrototypeMouseLook.MaximumPitch,
                         PrototypeMouseLook.MaximumPitch);
-                    interact = PrototypeMenu.Pressed(input, InputControl.E);
+                    interact = settings.KeyMap.Pressed(input, GameKey.Dig);
                 }
             }
             walkable!.Advance(x, z, tick.Tick, drawable: drawable,
@@ -656,23 +659,26 @@ internal static partial class GameHost
         }
     }
 
-    private static (int X, int Z) ReadWalkableInput(InputSnapshot input, ref float yaw)
+    private static (int X, int Z) ReadWalkableInput(InputSnapshot input, KeyBindings keys, ref float yaw)
     {
         if (input.TransitionLoss)
             return default;
 
-        var held = input.HeldControls;
-        var turn = Direction(held.Contains(InputControl.Right), held.Contains(InputControl.Left));
+        var turn = Arrow(input, keys, InputControl.Right) - Arrow(input, keys, InputControl.Left);
         yaw = MathF.IEEERemainder(yaw + turn * (MathF.PI / 90), MathF.Tau);
-        var forward = Direction(held.Contains(InputControl.W), held.Contains(InputControl.S));
-        var strafe = Direction(held.Contains(InputControl.D), held.Contains(InputControl.A));
+        var forward = keys.Axis(input, GameKey.MoveForward, GameKey.MoveBack);
+        var strafe = keys.Axis(input, GameKey.MoveRight, GameKey.MoveLeft);
         var speed = forward != 0 && strafe != 0 ? 128 / MathF.Sqrt(2) : 128;
         var (sin, cos) = MathF.SinCos(yaw);
         return ((int)MathF.Round(speed * (forward * cos - strafe * sin)),
             (int)MathF.Round(speed * (forward * sin + strafe * cos)));
-
-        static int Direction(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);
     }
+
+    // The arrow keys turn the view in the rescue mission, unless the player walks or digs with them.
+    private static int Arrow(InputSnapshot input, KeyBindings keys, InputControl arrow) => input.HeldControls.Contains(arrow) &&
+        arrow != keys[GameKey.MoveForward] && arrow != keys[GameKey.MoveBack] &&
+        arrow != keys[GameKey.MoveLeft] && arrow != keys[GameKey.MoveRight] &&
+        arrow != keys[GameKey.Dig] ? 1 : 0;
 
     private static void VerifySmokePublication(EcsWorld world, WorldTickPipeline pipeline, FixedStepSimulation simulation)
     {

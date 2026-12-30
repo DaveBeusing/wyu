@@ -27,7 +27,7 @@ internal sealed partial class VolumeExploration
     private bool _forceNewAnchor;
     private uint _buildAnchorId;
     private byte _buildOrientation;
-    private ConstructionBlockType _buildType = ConstructionBlockType.Cube;
+    private ConstructionBlockType _buildType = ConstructionBlockType.StoneCube;
     private BuildPreview? _buildPreview;
     private BuildCommand? _buildRefund;
     private string? _buildPanel;
@@ -75,7 +75,7 @@ internal sealed partial class VolumeExploration
         // A frame at the old revision or with deferred draws does not release the hold.
         Props?.Pump();
         Drain(terrain);
-        visuals.Update(terrain.WorldIdentity, _published, state);
+        visuals.Update(terrain.WorldIdentity, _published, state, power: ReadInventory()?.Power);
         var frame = ++_sequence;
         var result = dropSubmissionForProof ? RenderSubmissionResult.Accepted :
             renderer.TrySubmitVolumeCamera(_published.Generation, frame, Camera(terrain.View, player.Position, player.Heading));
@@ -99,13 +99,15 @@ internal sealed partial class VolumeExploration
     private async Task<bool> HandleConstructionAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         PlanetWalkState player, InputSnapshot input, CancellationToken token)
     {
-        bool Pressed(InputControl control) => PrototypeMenu.Pressed(input, control);
-        if (!_constructionOpen && !Pressed(InputControl.B))
+        bool Pressed(GameKey key) => Keys.Pressed(input, key);
+        bool Fixed(InputControl control) => PrototypeMenu.Pressed(input, control);
+        if (!_constructionOpen && !Pressed(GameKey.Build))
             return false;
 
-        if (_constructionOpen && (Pressed(InputControl.B) || Pressed(InputControl.Escape) && _buildRefund is null))
+        if (_constructionOpen && (Pressed(GameKey.Build) || Fixed(InputControl.Escape) && _buildRefund is null))
         {
             _constructionOpen = false;
+            _cableFrom = 0;
             _buildPreview = null;
             _buildRefund = null;
             _buildPanel = null;
@@ -132,12 +134,12 @@ internal sealed partial class VolumeExploration
             overlay.Reticle = true;
         if (_buildRefund is { } refund)
         {
-            if (Pressed(InputControl.Escape))
+            if (Fixed(InputControl.Escape))
             {
                 _buildRefund = null;
                 Notice("Dismantle canceled.");
             }
-            else if (Pressed(InputControl.Enter))
+            else if (Fixed(InputControl.Enter))
             {
                 _buildRefund = null;
                 await CommitConstructionAsync(terrain, refund with { Input = input.LastSequence, AllowOverload = true }, token)
@@ -146,18 +148,19 @@ internal sealed partial class VolumeExploration
             return true;
         }
 
-        var changed = Pressed(InputControl.Digit1) || Pressed(InputControl.Digit2) || Pressed(InputControl.R) ||
-            Pressed(InputControl.Tab) || Pressed(InputControl.N);
-        if (Pressed(InputControl.Digit1)) _buildType = ConstructionBlockType.Cube;
-        if (Pressed(InputControl.Digit2)) _buildType = ConstructionBlockType.Long;
-        if (Pressed(InputControl.Tab)) _constructionSnap = !_constructionSnap;
-        if (Pressed(InputControl.N)) { _buildAnchorId = 0; _forceNewAnchor = true; }
-        if (Pressed(InputControl.R))
-            _buildOrientation = input.HeldControls.Contains(InputControl.LeftShift) || input.HeldControls.Contains(InputControl.RightShift)
+        var chosen = BuildTypes.Length - 1;
+        while (chosen >= 0 && !Pressed(GameKey.Block1 + chosen))
+            chosen--;
+        var changed = chosen >= 0 || Pressed(GameKey.Turn) || Pressed(GameKey.Snap) || Pressed(GameKey.NewGrid);
+        if (chosen >= 0) _buildType = BuildTypes[chosen];
+        if (Pressed(GameKey.Snap)) _constructionSnap = !_constructionSnap;
+        if (Pressed(GameKey.NewGrid)) { _buildAnchorId = 0; _forceNewAnchor = true; }
+        if (Pressed(GameKey.Turn))
+            _buildOrientation = Keys.Held(input, GameKey.Second)
                 ? ConstructionOrientation.RotateAroundX(_buildOrientation) : ConstructionOrientation.RotateAroundY(_buildOrientation);
 
         // Apply only the candidate the previous frame actually displayed. Changed controls need a new preview.
-        if (!changed && Pressed(InputControl.E) && _buildPreview is { Command: { } place } preview)
+        if (!changed && Pressed(GameKey.Place) && _buildPreview is { Command: { } place } preview)
         {
             if (preview.Ready && preview.Box is { } shown && visuals.HasPresentedPreview(_published,
                 place.Base.Construction.Revision, shown))
@@ -172,6 +175,7 @@ internal sealed partial class VolumeExploration
         var current = ReadInventory();
         if (current is null)
             return false;
+        BuildCommand? cable = null;
         using (var lease = terrain.TryRead())
         {
             if (lease is null || lease.Info != _published || terrain.Statistics.MovementHeld)
@@ -187,12 +191,12 @@ internal sealed partial class VolumeExploration
                     VolumeQueryStatus.BudgetExceeded => "Terrain target query held. Move closer and try again.",
                     _ => null,
                 };
-                if (Pressed(InputControl.X) && hit is not { BlockId: > 0 })
+                if (Pressed(GameKey.Dismantle) && hit is not { BlockId: > 0 })
                     Notice(targetHold ?? "Aim at a visible block within 4 m to dismantle it.");
-                if (Pressed(InputControl.X) && hit is { BlockId: > 0 } removal)
+                if (Pressed(GameKey.Dismantle) && hit is { BlockId: > 0 } removal)
                 {
                     var command = new BuildCommand(_buildSession, input.LastSequence, current, lease.Info, null, removal.BlockId, false);
-                    var plan = ConstructionOperations.Remove(current.Construction, current.Items, removal.BlockId);
+                    var plan = BaseOperations.Remove(current.Construction, current.Power, current.Items, removal.BlockId);
                     if (plan is { Status: ConstructionStatus.OverloadConfirmation, ProjectedLoad: { } projected })
                     {
                         _buildRefund = command;
@@ -204,6 +208,8 @@ internal sealed partial class VolumeExploration
                     // The async commit runs below after releasing the terrain lease.
                     _buildRefund = command with { AllowOverload = false };
                 }
+                else if (Pressed(GameKey.Cable))
+                    cable = PickCable(current, lease.Info, hit, targetHold, input.LastSequence);
                 else
                 {
                     _buildPreview = _constructionSnap && hit is null && targetHold is not null
@@ -219,8 +225,17 @@ internal sealed partial class VolumeExploration
             return true;
         }
 
-        _buildPanel = $"Build · {_buildType} · Snap {(_constructionSnap ? "on" : "off")}\n" +
-            $"{_buildPreview?.Reason}\n\n1/2 block · R/Shift+R turn · Tab snap · N new grid\nE place · X dismantle · B/Esc close" +
+        if (cable is { } laid)
+        {
+            await CommitConstructionAsync(terrain, laid, token).ConfigureAwait(false);
+            return true;
+        }
+
+        _buildPanel = $"Build · {BlockName(_buildType)} · {BlockCost(_buildType)} · Snap {(_constructionSnap ? "on" : "off")}\n" +
+            $"{_buildPreview?.Reason}{(_cableFrom == 0 ? "" : $"\nCable from the {DeviceName(current, _cableFrom)}. Aim at the other device and press {Keys.Name(GameKey.Cable)}.")}\n\n" +
+            $"{Keys.Name(GameKey.Block1)} cube · {Keys.Name(GameKey.Block2)} long · {Keys.Name(GameKey.Block3)} generator\n{Keys.Name(GameKey.Block4)} battery · {Keys.Name(GameKey.Block5)} smelter · {Keys.Name(GameKey.Block6)} junction · {Keys.Name(GameKey.Block7)} workbench\n" +
+            $"{Keys.Name(GameKey.Cable)} cable · {Keys.Name(GameKey.Turn)}/{Keys.Name(GameKey.Second)}+{Keys.Name(GameKey.Turn)} turn · {Keys.Name(GameKey.Snap)} snap · {Keys.Name(GameKey.NewGrid)} new grid\n" +
+            $"{Keys.Name(GameKey.Place)} place · {Keys.Name(GameKey.Dismantle)} dismantle · {Keys.Name(GameKey.Build)}/Esc close" +
             (CurrentNotice is { } feedback ? $"\n\n{feedback}" : "");
         return false;
     }
@@ -229,7 +244,7 @@ internal sealed partial class VolumeExploration
         PlanetVector origin, PlanetVector forward, BuildHit? hit)
     {
         if (_constructionSnap && hit is null)
-            return new(null, null, false, "Aim at a surface within 4 m or press Tab for free placement.");
+            return new(null, null, false, $"Aim at a surface within 4 m or press {Keys.Name(GameKey.Snap)} for free placement.");
         var point = _constructionSnap && hit is { } surface ? surface.Point : Add(origin, Scale(forward, FreeBuildDistance));
         var draftAnchor = _forceNewAnchor || !current.Construction.TryGetAnchor(_buildAnchorId, out _);
         var anchorId = draftAnchor ? 0 : _buildAnchorId;
@@ -242,7 +257,7 @@ internal sealed partial class VolumeExploration
         {
             var normal = _constructionSnap && hit is { } snapped ? snapped.Normal : default;
             if (!TryGridTarget(anchor, point, normal, out target))
-                return new(null, null, false, "This point is outside the selected grid. Press N for a new grid.");
+                return new(null, null, false, $"This point is outside the selected grid. Press {Keys.Name(GameKey.NewGrid)} for a new grid.");
         }
         else
         {
@@ -314,13 +329,13 @@ internal sealed partial class VolumeExploration
         if ((slot?.ReadOnly == false || UnsavedCave is not null) && ReferenceEquals(ReadInventory(), command.Base) &&
             _ports.Committed.Read().Root is VolumeWorldRoot { Player: { } player })
         {
-            ConstructionChange? change;
+            BaseChange? change;
             using (var lease = terrain.TryRead())
             {
                 change = null;
                 if (lease is not null && lease.Info == command.Terrain && lease.Info == _published)
                 {
-                    if (command.Target is not null || CurrentDismantleTarget(terrain, lease, command.Base.Construction, player) == command.RemoveId)
+                    if (command.Target is not null || CurrentDismantleTarget(terrain, lease, command.Base.Construction, player) == command.AimedId)
                         change = PlanConstruction(lease, command.Base, player, command, out reason);
                     else
                         reason = "The block is out of reach or no longer in view. Aim and try again.";
@@ -328,8 +343,10 @@ internal sealed partial class VolumeExploration
             }
             if (change is { Status: ConstructionStatus.Applied } plan)
             {
-                var collision = new ConstructionCollision(plan.Construction);
-                var next = command.Base with { Items = plan.Inventory, Construction = plan.Construction, OreApproval = null };
+                var collision = Collision(command.Base.Construction);
+                if (!ReferenceEquals(plan.Construction, command.Base.Construction))
+                    collision = new(plan.Construction);
+                var next = command.Base with { Items = plan.Inventory, Construction = plan.Construction, Power = plan.Power, OreApproval = null };
                 if (CommitInventoryRoot(cut, command.Base, next, token))
                 {
                     ObserveConstructionAudio(command);
@@ -341,10 +358,12 @@ internal sealed partial class VolumeExploration
                         _forceNewAnchor = false;
                     }
                     _buildPreview = null;
-                    Notice(command.Target is null ? "Block dismantled. Ore returned." : "Block committed.");
+                    Notice(command.Target is not null ? "Block committed." : command.CableFrom == 0 ? "Block dismantled. Materials returned." :
+                        plan.Power.Cables.Length > command.Base.Power.Cables.Length ? "Cable connected." : "Cable removed. Ore returned.");
+                    _cableFrom = 0;
                 }
                 else
-                    Notice("Construction commit held. No materials or blocks changed.");
+                    Notice("Construction commit held. Nothing changed.");
                 return;
             }
             if (change is { } rejected)
@@ -363,13 +382,15 @@ internal sealed partial class VolumeExploration
         return AimConstruction(lease, Collision(state), camera.Position, direction, out _)?.BlockId ?? 0;
     }
 
-    private static ConstructionChange? PlanConstruction(VolumeStreamingLease lease, CaveInventory current, PlanetWalkState player,
+    private static BaseChange? PlanConstruction(VolumeStreamingLease lease, CaveInventory current, PlanetWalkState player,
         BuildCommand command, out string? hold)
     {
         hold = null;
+        if (command.CableFrom != 0)
+            return PlanCable(lease, current, command, out hold);
         if (command.Target is not { } target)
-            return ConstructionOperations.Remove(current.Construction, current.Items, command.RemoveId, command.AllowOverload);
-        var staged = ConstructionOperations.Place(current.Construction, current.Items, target);
+            return BaseOperations.Remove(current.Construction, current.Power, current.Items, command.RemoveId, command.AllowOverload);
+        var staged = BaseOperations.Place(current.Construction, current.Power, current.Items, target);
         if (staged.Status != ConstructionStatus.Applied)
             return staged;
 
@@ -408,14 +429,22 @@ internal sealed partial class VolumeExploration
         ConstructionStatus.Overlap => "A placed block occupies the footprint.",
         ConstructionStatus.ToolRequired => "Equip the building tool in inventory.",
         ConstructionStatus.InsufficientOre => "Carry the ore required by the block.",
-        ConstructionStatus.CapacityExceeded => "The full ore return would exceed carried capacity. The block was kept.",
+        ConstructionStatus.CapacityExceeded => "The returned materials would exceed carried capacity. Nothing was removed.",
         ConstructionStatus.SaveBudget => "The full change exceeds the save budget.",
-        ConstructionStatus.OverloadConfirmation => "The ore return needs overload confirmation.",
+        ConstructionStatus.OverloadConfirmation => "The returned materials would overload you. Make room first.",
+        ConstructionStatus.InsufficientStone => "Carry the stone required by the block. Dig the ground to get some.",
+        ConstructionStatus.InsufficientMetal => "Carry the metal required by the block.",
+        ConstructionStatus.PowerLimit => $"The world holds up to {PowerState.MaximumDevices} devices and {PowerState.MaximumCables} cables.",
+        ConstructionStatus.CableTooLong => FormattableString.Invariant($"A cable reaches {BaseOperations.CableMeters:0} m. Place a junction in between."),
+        ConstructionStatus.NotFound => "This block no longer exists.",
         _ => "The selected block or placement is unavailable.",
     };
 
     private readonly record struct BuildHit(uint BlockId, PlanetVector Point, PlanetVector Normal);
     private readonly record struct BuildCommand(Guid Session, ulong Input, CaveInventory Base, VolumePublicationInfo Terrain,
-        ConstructionTarget? Target, uint RemoveId, bool AllowOverload);
+        ConstructionTarget? Target, uint RemoveId, bool AllowOverload, uint CableFrom = 0, uint CableTo = 0)
+    {
+        internal uint AimedId => CableFrom == 0 ? RemoveId : CableTo;
+    }
     private sealed record BuildPreview(BuildCommand? Command, ConstructionBox? Box, bool Ready, string Reason);
 }

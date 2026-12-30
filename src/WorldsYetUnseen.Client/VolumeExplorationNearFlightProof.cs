@@ -12,6 +12,7 @@ internal static partial class GameHost
     {
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyNearFlightFrames(world, cancel.Token)));
+        Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyReturnToGroundAsync(world, cancel.Token)));
     }
 }
 
@@ -47,5 +48,26 @@ internal sealed partial class VolumeExploration
 
         // The checks of the renderer for a camera frame.
         bool Submit() => terrain.IsCurrentFrame(installed) && terrain.AuthorizeCameraFrame(installed, ++exploration._sequence);
+    }
+
+    // A captured place on natural ground. The plain sweep uses up its budget there, but the player can stand and walk.
+    // The step after a landing must admit such a place too. Otherwise the game ends right after the touchdown.
+    internal static async Task<string> VerifyReturnToGroundAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        using var exploration = new VolumeExploration(world, null, null!, null, null, null, null, freeTestWorld: true)
+        {
+            UnsavedCave = new(new Guid("0d6fd1b4-7a55-4a5e-9f0c-3c1f3a0f5a11"), 314_229, true)
+        };
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var player = new PlanetWalkState(new(4148.568082527132, 55.30171297804142, 34.11912790744065), CavePlanet.Heading,
+            new(0.28530370192552157, 1.284236844873297, -3.7746428260378417));
+        _ = await exploration.PublishScanTerrainAsync(terrain, player.Position, token).ConfigureAwait(false);
+        _ = terrain.TryPlanMovement(player, 0, 0, out var plain);
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        var returned = await exploration.PublishLandingAsync(terrain, player,
+            new(player.Position, exploration._published.TerrainRevision, 1), token).ConfigureAwait(false);
+        Check(FlightVector.Length(FlightVector.Subtract(returned.Position, player.Position)) < 0.1,
+            "The return to the ground moved the player.");
+        return $"PASS: the player returned to the ground where the plain sweep ends with {plain}. No renderer.";
     }
 }

@@ -171,6 +171,9 @@ regions and requests no terrain. The distance fog keeps its own clock.
 The [scene views](scene-views.md) `valley-dawn`, `valley-noon` and `dry-dawn` show this directly. By hand, start the game once per seed, create a New Far Horizon World with the seed, press F2
 and choose `Dawn`, later `Daylight`. `Dawn` moves the clock of the separate test world to sunrise.
 
+One recipe covers all visible clouds. An orbit crosses a 256 m weather region within about nine pictures, so a flight keeps
+the weather above its landing pad. It still changes with the clock.
+
 ```powershell
 WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-ground-fog --preview-clouds
 ```

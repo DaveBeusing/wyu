@@ -8,14 +8,16 @@ namespace WorldsYetUnseen.Client;
 
 internal static class SessionMenuSmoke
 {
-    private const string Controls = "WASD move";
+    private static readonly Func<string> Controls = static () => "WASD move";
 
     internal static void Run()
     {
         VerifySession();
         VerifySettings();
+        VerifyFullScreen();
         VerifySettingsFailures();
         VerifyControls();
+        VerifyKeys();
         VerifySkyEffects();
         VerifySkyEffectsMode();
         VerifyAutosavePrompt();
@@ -53,12 +55,12 @@ internal static class SessionMenuSmoke
         var live = new AlphaSettings(0, 100, false, 0.5f);
         var directory = Path.Combine(Path.GetTempPath(), $"wyu-session-settings-{Guid.NewGuid():N}");
         var store = new AlphaSettingsStore(directory);
-        var resized = new List<(int Width, int Height)>();
+        var resized = new List<WindowLayout>();
         try
         {
             // The middle size does not fit this display and must be skipped.
             var menu = new SessionMenu(new SettingsTarget(() => live, applied => live = applied, store.Publish,
-                static size => size.Width != 1280, size => { resized.Add(size); return true; }), Controls);
+                static size => size.Width != 1280, layout => { resized.Add(layout); return true; }), Controls);
             OpenSettings(menu);
             RequireCaption(menu, "> Window 960x540", "Mouse 100%", "Invert Off");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
@@ -85,11 +87,11 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "> Autosave On");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
             RequireCaption(menu, "> Autosave Off");
-            Select(menu, InputControl.Down, 2);
+            Select(menu, InputControl.Down, 3);
             RequireCaption(menu, "> Apply");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             var expected = new AlphaSettings(2, 125, false, 0.5f, Muted: true, Autosave: false);
-            if (live != expected || store.Load() != (expected, null) || !resized.SequenceEqual([(1600, 900)]))
+            if (live != expected || store.Load() != (expected, null) || !resized.SequenceEqual([new((1600, 900), false)]))
                 throw new InvalidOperationException("Applied settings must reach the window, the file and the session once.");
             RequireCaption(menu, "> Settings", "Settings saved");
             Expect(menu, SessionMenuAction.Resume, Keys(InputControl.Escape));
@@ -101,16 +103,58 @@ internal static class SessionMenuSmoke
         }
     }
 
+    private static void VerifyFullScreen()
+    {
+        var live = AlphaSettings.Defaults;
+        var applied = new List<WindowLayout>();
+        var accepts = true;
+        var menu = new SessionMenu(new SettingsTarget(() => live, settings => live = settings, null,
+            static size => size.Width != 1600, layout => { applied.Add(layout); return accepts; }), Controls);
+        OpenSettings(menu);
+        // Full screen follows the largest size that fits this display, and the size stays chosen.
+        Select(menu, InputControl.Right, 3);
+        RequireCaption(menu, "> Window Full screen");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
+        RequireCaption(menu, "> Window 1280x720");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
+        Select(menu, InputControl.Down, 11);
+        accepts = false;
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "Window Full screen", "> Apply", "Full screen rejected; previous settings kept");
+        if (live != AlphaSettings.Defaults)
+            throw new InvalidOperationException("A rejected full screen must keep the session settings.");
+        accepts = true;
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        if (live != AlphaSettings.Defaults with { SizeIndex = 1, FullScreen = true } ||
+            !applied.SequenceEqual([new((1280, 720), true), new((1280, 720), true)]))
+            throw new InvalidOperationException("Full screen must reach the window and the session.");
+
+        // A minimized window refuses full screen while a world opens. The settings then name the window, so Apply works later.
+        var saved = live;
+        if (!AlphaWindow.TryOpen(ref live, static _ => true) || live != saved)
+            throw new InvalidOperationException("Opened full screen changed the settings.");
+        if (AlphaWindow.TryOpen(ref live, static _ => false) || live != saved with { FullScreen = false })
+            throw new InvalidOperationException("Refused full screen stays in the settings.");
+        applied.Clear();
+        OpenSettings(menu = new SessionMenu(new SettingsTarget(() => live, settings => live = settings, null,
+            static size => size.Width != 1600, layout => { applied.Add(layout); return true; }), Controls));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
+        Select(menu, InputControl.Down, 11);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        if (live != saved || !applied.SequenceEqual([saved.Window]))
+            throw new InvalidOperationException("Full screen cannot be chosen again after it was refused.");
+    }
+
     private static void VerifySettingsFailures()
     {
         var live = AlphaSettings.Defaults;
-        var resized = new List<(int Width, int Height)>();
+        var resized = new List<WindowLayout>();
         var accepts = true;
         var target = new SettingsTarget(() => live, applied => live = applied, static _ => throw new IOException("denied"),
-            static _ => true, size => { resized.Add(size); return accepts; });
+            static _ => true, layout => { resized.Add(layout); return accepts; });
         var draft = AlphaSettings.Defaults with { SizeIndex = 1, Sensitivity = 200 };
         if (target.TryApply(draft, out var error) || error != "Settings could not be saved" ||
-            !resized.SequenceEqual([(1280, 720), (960, 540)]) || live != AlphaSettings.Defaults)
+            !resized.SequenceEqual([new((1280, 720), false), new((960, 540), false)]) || live != AlphaSettings.Defaults)
             throw new InvalidOperationException("A failed settings write must restore the window and keep the session settings.");
         accepts = false;
         if (target.TryApply(draft, out error) || error != "Resize rejected; previous settings kept" || live != AlphaSettings.Defaults)
@@ -119,7 +163,7 @@ internal static class SessionMenuSmoke
         // A rejected Apply keeps the draft open and names the reason.
         var menu = new SessionMenu(target, Controls);
         OpenSettings(menu);
-        Select(menu, InputControl.Down, 10);
+        Select(menu, InputControl.Down, 11);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
         RequireCaption(menu, "> Apply", "Settings could not be saved");
 
@@ -141,6 +185,67 @@ internal static class SessionMenuSmoke
         if (!menu.IsOpen)
             throw new InvalidOperationException("Closing Controls must return to the pause menu.");
         RequireCaption(menu, "> Controls");
+    }
+
+    private static void VerifyKeys()
+    {
+        var live = AlphaSettings.Defaults;
+        var menu = new SessionMenu(new SettingsTarget(() => live, applied => live = applied, null, static _ => true, static _ => true),
+            () => $"{live.KeyMap.MoveNames()} move, {live.KeyMap.Name(GameKey.Dig)} dig");
+        OpenSettings(menu);
+        Select(menu, InputControl.Down, 10);
+        RequireCaption(menu, "> Keys Standard");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "> Page 1/8: Movement", "Forward: W", "Second function (hold): Shift");
+        // The step to the page consumes its frame. A reserved key keeps waiting and Escape keeps the old key.
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "Press the new key for \"Forward\"", "Now W");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "Press the new key for \"Forward\"", "This key is reserved. Choose another one.");
+        Expect(menu, SessionMenuAction.None, FocusLoss(InputControl.K));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
+        RequireCaption(menu, "> Forward: W");
+
+        // World, Dig: F is already the scanner.
+        Select(menu, InputControl.Right, 1);
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.F));
+        RequireCaption(menu, "> Dig, mine, interact: F (also Scan)", "Scan: F (also Dig, mine, interact)");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
+        RequireCaption(menu, "> Keys Changed");
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        RequireCaption(menu, "> Apply", "F is set for \"Dig, mine, interact\" and \"Scan\". Change one under Keys");
+        if (live != AlphaSettings.Defaults)
+            throw new InvalidOperationException("Keys with a conflict were applied.");
+
+        // The other half of the swap solves it.
+        Select(menu, InputControl.Up, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        Select(menu, InputControl.Right, 1);
+        Select(menu, InputControl.Down, 5);
+        RequireCaption(menu, "> Scan: F (also Dig, mine, interact)");
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.E));
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        if (live != AlphaSettings.Defaults with { Keys = KeyBindings.Standard.With(GameKey.Dig, InputControl.F).With(GameKey.Scan, InputControl.E) })
+            throw new InvalidOperationException("Swapped keys did not reach the session.");
+        var keys = live.KeyMap;
+        if (!keys.Pressed(Keys(InputControl.F), GameKey.Dig) || keys.Pressed(Keys(InputControl.E), GameKey.Dig) || !keys.Pressed(Keys(InputControl.E), GameKey.Place) ||
+            keys.Pressed(Keys(InputControl.F) with { TransitionLoss = true }, GameKey.Dig) ||
+            !keys.Held(new(1, [], [InputControl.RightShift], null, false), GameKey.Second))
+            throw new InvalidOperationException("The game does not read the chosen keys.");
+        Select(menu, InputControl.Down, 1);
+        Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+        if (menu.Caption(null) != "Controls | WASD move, F dig | Esc back")
+            throw new InvalidOperationException($"Hints do not name the chosen keys: {menu.Caption(null)}");
+        var arrows = KeyBindings.Standard.With(GameKey.MoveForward, InputControl.Up);
+        if (arrows.MoveNames() != "Up/A/S/D")
+            throw new InvalidOperationException($"Long key names run together: {arrows.MoveNames()}");
     }
 
     private static void VerifySkyEffects()
@@ -173,7 +278,7 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "> Sky and hills On");
             if (live != AlphaSettings.Defaults || Directory.Exists(directory))
                 throw new InvalidOperationException("Sky effects must wait for Apply.");
-            Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
+            Select(menu, InputControl.Down, 2);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             var expected = AlphaSettings.Defaults with { Sky = new(Clouds: CloudEffect.High, DistantHills: true, Rain: true) };
             if (live != expected || store.Load() != (expected, null))
@@ -188,7 +293,7 @@ internal static class SessionMenuSmoke
             Select(menu, InputControl.Right, 20);
             RequireCaption(menu, $"> Brightness 200%{note}");
             Select(menu, InputControl.Left, 7);
-            Select(menu, InputControl.Down, 3);
+            Select(menu, InputControl.Down, 4);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             if (live != expected with { Brightness = 130 } || store.Load() != (live, null))
                 throw new InvalidOperationException("Applied brightness must reach the session and the settings file.");

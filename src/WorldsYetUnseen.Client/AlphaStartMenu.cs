@@ -8,11 +8,11 @@ namespace WorldsYetUnseen.Client;
 internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<PrototypeSave>> loadMission, AlphaSettingsStore store,
     AlphaOverlay overlay, AlphaPerformance performance, Func<int, DateTimeOffset?> missionSavedAt)
 {
-    private static readonly string[] Guidance =
+    private string[] Guidance =>
     [
-        "Move with WASD. Look and aim with the mouse.",
-        "Follow the objective marker. Aim at orange stone and press E to mine.",
-        "Follow the build marker. Aim at the marked pad and press E to build and activate.",
+        $"Move with {Settings.KeyMap.MoveNames()}. Look and aim with the mouse.",
+        $"Follow the objective marker. Aim at orange stone and press {Settings.KeyMap.Name(GameKey.Dig)} to mine.",
+        $"Follow the build marker. Aim at the marked pad and press {Settings.KeyMap.Name(GameKey.Dig)} to build and activate.",
         "Esc opens Pause. Select Save to keep progress. Continue resumes it from this menu."
     ];
 
@@ -26,11 +26,16 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
     internal async Task<bool> ChooseAsync(CancellationToken cancellationToken)
     {
         (Settings, _notice) = store.Load();
-        if (!AlphaWindowSize.TryApply(Settings.Size) && Settings.SizeIndex != 0)
+        var settings = Settings;
+        var opened = AlphaWindow.TryOpen(ref settings);
+        if (settings != Settings)
+            _notice = "Full screen is not available; using a window";
+        Settings = settings;
+        if (!opened && Settings.SizeIndex != 0)
         {
             Settings = Settings with { SizeIndex = 0 };
             _notice = "Saved window size does not fit this display";
-            AlphaWindowSize.TryApply(Settings.Size);
+            AlphaWindow.TryApply(Settings.Window);
         }
 
         var continueLabel = "Continue" + (missionSavedAt(0) is { } saved ? $" · {SaveTime.Format(saved)}" : "");
@@ -143,16 +148,17 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
     {
         await Task.Delay(16, cancellationToken).ConfigureAwait(false);
         var input = window.Capture();
-        performance.Handle(input);
+        performance.Handle(input, Settings.KeyMap);
         performance.Update(null);
         return input;
     }
 
     private async Task ShowGuidanceAsync(CancellationToken cancellationToken)
     {
-        for (var page = 0; IsOpen && page < Guidance.Length;)
+        var guidance = Guidance;
+        for (var page = 0; IsOpen && page < guidance.Length;)
         {
-            overlay.Menu = $"WYU | Controls {page + 1}/{Guidance.Length} | {Guidance[page]} | Enter next / Esc skip";
+            overlay.Menu = $"WYU | Controls {page + 1}/{guidance.Length} | {guidance[page]} | Enter next / Esc skip";
             var input = await ReadAsync(cancellationToken).ConfigureAwait(false);
             if (Pressed(input, InputControl.Escape))
                 return;

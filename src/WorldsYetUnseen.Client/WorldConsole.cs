@@ -13,9 +13,9 @@ internal sealed record ConsoleCommand(string Name, string Usage, string Descript
 }
 
 internal sealed record ConsoleView(string Prompt, string? Suggestions, string[] Lines, bool ShowingHelp,
-    bool SearchingHistory = false, int RequiredRows = 0);
+    bool SearchingHistory = false, int RequiredRows = 0, string CloseKey = "F3");
 
-internal sealed class WorldConsole(ConsoleCommand[] commands)
+internal sealed class WorldConsole(ConsoleCommand[] commands, Func<KeyBindings> keys)
 {
     private const int LineLimit = 80;
     private const int HistoryLimit = 32;
@@ -39,6 +39,7 @@ internal sealed class WorldConsole(ConsoleCommand[] commands)
     private bool IsOpen { get; set; }
     internal ConsoleView? View { get; private set; }
 
+    // In units of the display scale.
     internal static bool Fits(int width, int height) => width >= 260 && height >= 250;
 
     // Consume the entire snapshot on open and close so menu and gameplay shortcuts cannot fire.
@@ -52,7 +53,7 @@ internal sealed class WorldConsole(ConsoleCommand[] commands)
         if (!fits || !focused || input.TransitionLoss || input.Events.Any(e => e.Kind == InputEventKind.FocusCleared))
             return IsOpen;
 
-        if (PrototypeMenu.Pressed(input, InputControl.F3))
+        if (keys().Pressed(input, GameKey.Console))
         {
             if (IsOpen)
                 Close();
@@ -374,16 +375,17 @@ internal sealed class WorldConsole(ConsoleCommand[] commands)
         var requiredRows = _showHelp ? lines.Length
             : _output.LastOrDefault().Result is { } result ? 2 + result.Count(character => character == '\n') : 0;
 
+        var closeKey = keys().Name(GameKey.Console);
         if (_searchQuery is { } query)
         {
             var match = _searchIndex < 0 ? "No history match." : $"Match: {_history[_searchIndex]}";
-            return new(query + "▏", match, lines, _showHelp, SearchingHistory: true, RequiredRows: requiredRows);
+            return new(query + "▏", match, lines, _showHelp, SearchingHistory: true, RequiredRows: requiredRows, CloseKey: closeKey);
         }
 
         var matches = _completions ?? Matches();
         var suggestions = _line.Length == 0 || matches.Length == 0 ? null
             : string.Join("  ·  ", matches.Select(match => match.TrimEnd()));
-        return new(_line.Insert(_cursor, "▏"), suggestions, lines, _showHelp, RequiredRows: requiredRows);
+        return new(_line.Insert(_cursor, "▏"), suggestions, lines, _showHelp, RequiredRows: requiredRows, CloseKey: closeKey);
     }
 
     private string[] Catalog()

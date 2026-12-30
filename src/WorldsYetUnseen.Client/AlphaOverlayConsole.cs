@@ -9,7 +9,7 @@ internal sealed partial class AlphaOverlay
 
     internal ConsoleView? Console { set => _console = value; }
 
-    private readonly record struct ConsoleLayout(ConsoleView View, Point Origin, Size Size);
+    private readonly record struct ConsoleLayout(ConsoleView View, Point Origin, Size Size, DisplayScale Display);
 
     private sealed class ConsolePanel
     {
@@ -33,16 +33,16 @@ internal sealed partial class AlphaOverlay
             _publication.Reset();
         }
 
-        internal void Update(ConsoleView view, Point origin, Size size)
+        internal void Update(ConsoleView view, Point origin, Size size, DisplayScale display)
         {
-            _publication.Update(new(view, origin, size));
+            _publication.Update(new(view, origin, size, display));
         }
 
         private bool Draw(ConsoleLayout layout)
         {
             var geometry = LayoutConsole(layout.View, layout.Size.Height);
             var rows = VisibleConsoleRows(layout.View, layout.Size.Height, geometry);
-            return DrawConsole(_handle, layout.View, rows, layout.Origin, layout.Size, geometry);
+            return DrawConsole(_handle, layout.View, rows, layout.Origin, layout.Size, geometry, layout.Display);
         }
 
         private int PublishText(ConsoleLayout layout)
@@ -87,8 +87,8 @@ internal sealed partial class AlphaOverlay
     }
 
     private static bool DrawConsole(nint handle, ConsoleView view, ArraySegment<string> rows, Point origin, Size size,
-        ConsoleGeometry geometry) =>
-        DrawLayer(handle, origin, size, 247, 2, dc =>
+        ConsoleGeometry geometry, DisplayScale display) =>
+        DrawLayer(handle, origin, new Size(display.Pixels(size.Width), display.Pixels(size.Height)), 247, 2, dc =>
         {
             const uint Background = 0x00251C16;
             const uint Input = 0x00332920;
@@ -97,11 +97,11 @@ internal sealed partial class AlphaOverlay
             const uint Muted = 0x00BDAE9D;
             const int Padding = 16;
 
-            if (!PaintRect(dc, 0, 0, size.Width, size.Height, Background) ||
-                !PaintRect(dc, 0, 0, size.Width, 2, Accent) || SetBkMode(dc, 1) == 0)
+            if (!Fill(0, 0, size.Width, size.Height, Background) ||
+                !Fill(0, 0, size.Width, 2, Accent) || SetBkMode(dc, 1) == 0)
                 return false;
 
-            var font = CreateFont(-geometry.Font, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Consolas");
+            var font = CreateFont(-display.Pixels(geometry.Font), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Consolas");
             var previous = font == 0 ? 0 : SelectObject(dc, font);
             try
             {
@@ -110,7 +110,7 @@ internal sealed partial class AlphaOverlay
                 {
                     var heading = size.Width >= 620
                         ? view.SearchingHistory ? "HISTORY SEARCH   Ctrl+R older   Enter edit   Esc cancel"
-                            : "WORLD CONSOLE   Esc / F3 close   Tab complete   Ctrl+R search"
+                            : $"WORLD CONSOLE   Esc / {view.CloseKey} close   Tab complete   Ctrl+R search"
                         : view.SearchingHistory ? "SEARCH   Ctrl+R Enter Esc" : "CONSOLE   Esc Tab Ctrl+R";
                     DrawLine(heading, Padding, 9, Accent);
                 }
@@ -121,12 +121,12 @@ internal sealed partial class AlphaOverlay
                     var controls = view.SearchingHistory
                         ? size.Width < 510 ? "Ctrl+R · Enter · Esc" : "Ctrl+R older   Enter edit   Esc cancel"
                         : size.Width < 620 ? "Esc · Tab · Ctrl+R · ↑↓"
-                            : "Esc / F3 close   Tab complete   Ctrl+R search   ↑↓ history   Enter run";
+                            : $"Esc / {view.CloseKey} close   Tab complete   Ctrl+R search   ↑↓ history   Enter run";
                     DrawLine(controls, Padding, compact ? 29 : 34, Muted);
                 }
 
                 var promptY = size.Height - geometry.Footer;
-                _ = PaintRect(dc, 8, promptY, size.Width - 8, promptY + 28, Input);
+                _ = Fill(8, promptY, size.Width - 8, promptY + 28, Input);
                 for (var i = 0; i < rows.Count; i++)
                     DrawLine(rows[i], Padding, geometry.Top + i * geometry.Row, Text);
 
@@ -145,12 +145,20 @@ internal sealed partial class AlphaOverlay
                     _ = DeleteObject(font);
             }
 
+            // The layout uses units of the display scale. Only the drawing uses pixels.
+            bool Fill(int left, int top, int right, int bottom, uint color) =>
+                PaintRect(dc, display.Pixels(left), display.Pixels(top), display.Pixels(right), display.Pixels(bottom), color);
+
             void DrawLine(string text, int left, int top, uint color)
             {
                 if (size.Width <= left + Padding || top >= size.Height)
                     return;
                 _ = SetTextColor(dc, color);
-                var bounds = new Rect { Left = left, Top = top, Right = size.Width - Padding, Bottom = size.Height };
+                var bounds = new Rect
+                {
+                    Left = display.Pixels(left), Top = display.Pixels(top),
+                    Right = display.Pixels(size.Width - Padding), Bottom = display.Pixels(size.Height)
+                };
                 _ = DrawText(dc, text, text.Length, ref bounds, 0x00008820); // Single line, ellipsis, no mnemonics.
             }
         });

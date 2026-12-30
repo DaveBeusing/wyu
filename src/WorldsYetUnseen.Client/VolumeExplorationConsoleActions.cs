@@ -6,7 +6,7 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    private int? _queuedConsoleOre;
+    private InventoryAmount? _queuedConsoleItems;
 
     private string QueueGive(string value, bool measuring)
     {
@@ -15,26 +15,34 @@ internal sealed partial class VolumeExploration
         if (measuring || IsSpectating)
             return "Stop capture or spectate first.";
         var fields = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (fields.Length != 2 || fields[0] != "ore" ||
+        InventoryItem? item = fields is [var name, _] ? name switch
+        {
+            "ore" => InventoryItem.Ore,
+            "coal" => InventoryItem.Coal,
+            "metal" => InventoryItem.Metal,
+            "stone" => InventoryItem.Stone,
+            _ => null
+        } : null;
+        if (item is not { } granted ||
             !int.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out var count) ||
             count is not (>= 1 and <= 64))
-            return "Usage: give ore <1–64>";
+            return "Usage: give ore|coal|metal|stone <1–64>";
         if (HasQueuedConsoleAction)
             return "Console action already queued.";
-        _queuedConsoleOre = count;
+        _queuedConsoleItems = new(granted, count);
         return "Console action queued.";
     }
 
-    private async Task<string> GiveConsoleOreAsync(int count, CancellationToken token)
+    private async Task<string> GiveConsoleItemsAsync(InventoryAmount granted, CancellationToken token)
     {
         if (slot?.ReadOnly != false || ReadInventory() is not { } inventory)
             return "Inventory unavailable.";
-        var change = InventoryOperations.AcquireOre(inventory.Items, count);
+        var change = InventoryOperations.Acquire(inventory.Items, [granted]);
         if (change.Status != InventoryChangeStatus.Applied)
-            return $"Ore grant rejected.\n{change.Status}";
+            return $"Grant rejected.\n{change.Status}";
         if (!await PublishInventoryAsync(inventory, change.State, token).ConfigureAwait(false))
-            return "Ore grant held.";
-        return FormattableString.Invariant($"Granted {count} ore.");
+            return "Grant held.";
+        return FormattableString.Invariant($"Granted {granted.Quantity} {granted.Item.ToString().ToLowerInvariant()}.");
     }
 
     private static bool TryReadConsolePoint(string value, out PlanetVector point)

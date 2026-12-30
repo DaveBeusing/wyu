@@ -12,8 +12,11 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    private const string CraftControls = "W/S forward/back · A/D strafe · Space/Ctrl up/down\n" +
-        "Q/E yaw · arrows pitch/roll · P pause · F5 save · F10 save and leave";
+    private string CraftControls => $"{Keys.Name(GameKey.MoveForward)}/{Keys.Name(GameKey.MoveBack)} forward/back · " +
+        $"{Keys.Name(GameKey.MoveLeft)}/{Keys.Name(GameKey.MoveRight)} strafe · {Keys.Name(GameKey.CraftUp)}/{Keys.Name(GameKey.CraftDown)} up/down\n" +
+        $"{Keys.Name(GameKey.YawLeft)}/{Keys.Name(GameKey.YawRight)} yaw · {Keys.Name(GameKey.PitchUp)}/{Keys.Name(GameKey.PitchDown)} pitch · " +
+        $"{Keys.Name(GameKey.RollLeft)}/{Keys.Name(GameKey.RollRight)} roll · {Keys.Name(GameKey.PauseCraft)} pause · " +
+        $"{Keys.Name(GameKey.Save)} save · {Keys.Name(GameKey.SaveAndLeave)} save and leave";
 
     private async Task RunCraftAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         PlanetWalkState player, bool scripted, CancellationToken token)
@@ -55,14 +58,14 @@ internal sealed partial class VolumeExploration
         CraftSolverStep lastStep = default;
         bool heldReported = false;
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
-        await using var session = OpenSessionMenu(CraftControls, token);
+        await using var session = OpenSessionMenu(() => CraftControls, token);
         while (await cadence.WaitForNextTickAsync(token).ConfigureAwait(false))
         {
             using var audioIteration = _audioEvidence?.MeasureIteration();
             var input = window.Capture(); var renderer = renderHost.Active; var surface = window.Read();
             bool focused = surface.Focused && !input.TransitionLoss;
             if (!focused || session.Menu.IsOpen || PrototypeMenu.Pressed(input, InputControl.Escape) ||
-                PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) SuspendAudio();
+                Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave)) SuspendAudio();
             if (renderer.Read() is { Lifecycle: Groundwork.Rendering.RendererLifecycle.Stopping or Groundwork.Rendering.RendererLifecycle.Stopped })
                 return;
             bool drawable = RequireHealthyRenderer(renderer.Read()).Surface == Groundwork.Rendering.RenderSurfaceState.Drawable;
@@ -75,8 +78,8 @@ internal sealed partial class VolumeExploration
             if (!drawable || !scripted && !focused) continue;
             if (!scripted && UpdateConstructionPresentation(terrain, renderer, player)) { SuspendAudio(); continue; }
             mouse?.Update(!scripted, ref _yaw, ref _pitch);
-            if (!scripted && PrototypeMenu.Pressed(input, InputControl.P)) paused = !paused;
-            if (!scripted && (PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) &&
+            if (!scripted && Keys.Pressed(input, GameKey.PauseCraft)) paused = !paused;
+            if (!scripted && (Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave)) &&
                 await HandleWorldCommandsAsync(terrain, renderer, player, input, token).ConfigureAwait(false))
             {
                 if (_quitAfterSave) return;
@@ -128,7 +131,8 @@ internal sealed partial class VolumeExploration
             var current = ReadInventory()!.Craft!.Value;
             Props?.Pump(); Drain(terrain);
             if (ConstructionRenderer is { } visuals)
-                visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, craft: current);
+                visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, craft: current,
+                    power: ReadInventory()!.Power);
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                 SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
             if (overlay is not null)
@@ -144,23 +148,22 @@ internal sealed partial class VolumeExploration
         }
     }
 
-    private static ModularCraftCommand ReadCraftCommand(InputSnapshot input)
+    private ModularCraftCommand ReadCraftCommand(InputSnapshot input)
     {
-        var held = input.HeldControls;
-        bool Active(InputControl control) => held.Contains(control) || PrototypeMenu.Pressed(input, control);
+        bool Active(GameKey key) => Keys.Held(input, key) || Keys.Pressed(input, key);
         var command = ModularCraftCommand.None;
-        if (Active(InputControl.W)) command |= ModularCraftCommand.Forward;
-        if (Active(InputControl.S)) command |= ModularCraftCommand.Backward;
-        if (Active(InputControl.A)) command |= ModularCraftCommand.Left;
-        if (Active(InputControl.D)) command |= ModularCraftCommand.Right;
-        if (Active(InputControl.Space)) command |= ModularCraftCommand.Up;
-        if (Active(InputControl.LeftControl) || Active(InputControl.RightControl)) command |= ModularCraftCommand.Down;
-        if (Active(InputControl.Q)) command |= ModularCraftCommand.YawLeft;
-        if (Active(InputControl.E)) command |= ModularCraftCommand.YawRight;
-        if (Active(InputControl.Up)) command |= ModularCraftCommand.PitchUp;
-        if (Active(InputControl.Down)) command |= ModularCraftCommand.PitchDown;
-        if (Active(InputControl.Left)) command |= ModularCraftCommand.RollLeft;
-        if (Active(InputControl.Right)) command |= ModularCraftCommand.RollRight;
+        if (Active(GameKey.MoveForward)) command |= ModularCraftCommand.Forward;
+        if (Active(GameKey.MoveBack)) command |= ModularCraftCommand.Backward;
+        if (Active(GameKey.MoveLeft)) command |= ModularCraftCommand.Left;
+        if (Active(GameKey.MoveRight)) command |= ModularCraftCommand.Right;
+        if (Active(GameKey.CraftUp)) command |= ModularCraftCommand.Up;
+        if (Active(GameKey.CraftDown)) command |= ModularCraftCommand.Down;
+        if (Active(GameKey.YawLeft)) command |= ModularCraftCommand.YawLeft;
+        if (Active(GameKey.YawRight)) command |= ModularCraftCommand.YawRight;
+        if (Active(GameKey.PitchUp)) command |= ModularCraftCommand.PitchUp;
+        if (Active(GameKey.PitchDown)) command |= ModularCraftCommand.PitchDown;
+        if (Active(GameKey.RollLeft)) command |= ModularCraftCommand.RollLeft;
+        if (Active(GameKey.RollRight)) command |= ModularCraftCommand.RollRight;
         return command;
     }
 

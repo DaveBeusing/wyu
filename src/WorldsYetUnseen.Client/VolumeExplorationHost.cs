@@ -71,7 +71,9 @@ internal static partial class GameHost
             _ when VolumeExploration.SpatialAudioPreviewRequested => "Worlds Yet Unseen — Spatial Audio Preview (Unqualified)",
             _ => scripted ? DesktopSmoke.WindowTitle : "Worlds Yet Unseen — New World",
         };
-        var window = new WindowsHostModule(new WindowsHostOptions(title, 960, 540, 256),
+        // Scripted runs compare pixels, so their window keeps the same size at every display scale.
+        var (width, height) = scripted ? (960, 540) : WindowDpi.Primary.Pixels((960, 540));
+        var window = new WindowsHostModule(new WindowsHostOptions(title, width, height, 256),
             runtime.UiWake, runtime.RuntimeOwnership);
         using var stage = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var token = stage.Token;
@@ -109,7 +111,7 @@ internal static partial class GameHost
                 throw new InvalidOperationException("Reference extent requires the scripted native orbit capture flight.");
             if (referenceExtent == "1" ? !AlphaWindowSize.TryApplyReference((1920, 1080)) :
                 (orbitPressure || measureSunlight || orbitSmoke && OrbitPbrMeasurements.Enabled || SkyMeasurements.Enabled && !SkyMeasurements.Smoke) &&
-                !AlphaWindowSize.TryApply((1920, 1080)))
+                !AlphaWindowSize.TryApplyPixels((1920, 1080)))
                 throw new InvalidOperationException("The renderer probe requires a 1920x1080 client area.");
             watchClose = WatchWindowCloseAsync(window, stage);
             var settings = settingsDirectory is null ? AlphaSettings.Defaults : new AlphaSettingsStore(settingsDirectory).Load().Value;
@@ -117,7 +119,7 @@ internal static partial class GameHost
             if (!scripted)
             {
                 overlay = new AlphaOverlay(activateOwner: true);
-                AlphaWindowSize.TryApply(settings.Size);
+                AlphaWindow.TryOpen(ref settings);
             }
             if (constructionContinue || terrainEditFeedback)
             {
@@ -190,10 +192,12 @@ internal static partial class GameHost
             ProceduralLanding? landed = null;
             ModularCraftState? restoredCraft = null;
             var waypoints = WaypointState.Empty;
+            var power = PowerState.Empty;
             if (slot?.Resume is { } checkpoint &&
-                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints) != SaveGameValidation.Valid)
+                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
-            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints };
+            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power,
+                FreeGround = scripted };
             var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;
             var world = runtime.OpenWorld(id, worldQuota,
                 new BarrierSupervisorPolicy(worldQuota.Diagnostics.RequiredEvidenceRecords), initial,
@@ -276,12 +280,18 @@ internal static partial class GameHost
             if (planet is not null && (propsSmoke || !scripted && Environment.GetEnvironmentVariable("WYU_WP16") != "off"))
                 exploration.Props = renderHost.Props = new ReferenceProps(planet,
                     orbitDemo && OrbitDemoPreset.BoulderEnabled, observeBoulder: orbitPressure, texturedStones: worldTreeMaterials,
-                    distant: volumeAurora?.PreviewDistantTerrain == true);
+                    distant: volumeAurora?.PreviewDistantTerrain == true)
+                {
+                    Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
+                    Solid = !scripted && ReferenceProps.SolidUnlessOff,
+                };
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
                 !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
             if (planet is not null && (!scripted || BiomeMeasurements.UseBiomes || propsSmoke))
                 renderHost.SetBiomes(new ReferenceBiomes(planet));
+            if (slot?.Cave is { HasCoal: true })
+                renderHost.SetCaveColors();
             if (measureR09)
                 terrain = exploration.CreateTerrain();
             await using var earlyTerrain = terrain is null ? null
@@ -293,7 +303,8 @@ internal static partial class GameHost
                 BiomeMeasurements.Write("globe-plan", planStarted);
             }
             terrain ??= exploration.CreateTerrain();
-            if (looseBodies) exploration.LooseBodiesOwner = new LooseBodyFleetOwner(terrain, LooseBodyFleetOwner.ProjectedContactRequested);
+            if (looseBodies) exploration.LooseBodiesOwner = new LooseBodyFleetOwner(terrain, LooseBodyFleetOwner.ProjectedContactRequested,
+                LooseBodyFleetOwner.BodyContactsRequested);
             diagnostics?.Enter("GraphicsStartup");
             diagnostics?.CheckGraphics();
             await renderHost.NearAsync(terrain, token).ConfigureAwait(false);

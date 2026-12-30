@@ -24,18 +24,20 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     internal bool OrbitDemo { get; } = orbitDemo;
     internal bool ReadOnly { get; private set; }
     internal bool HasPendingWrite => _retry;
+    internal Guid Id => id;
     private ulong Seed => (Cave?.Descriptor ?? Planet!.Descriptor).Seed;
     private WorldProfile Profile => OrbitDemo ? WorldProfile.OrbitDemo : Cave is null ? WorldProfile.Reference :
-        Cave.Descriptor.GeneratorVersion == PlanetGeologyField.ConnectedGeneratorVersion ? WorldProfile.Connected : WorldProfile.Cave;
+        Cave.HasCoal ? WorldProfile.Seamed : Cave.Connected ? WorldProfile.Connected : WorldProfile.Cave;
     internal bool NeedsInventoryImport => Checkpoint is { } cut && !InventoryCheckpoint.IsCurrent(cut.Game);
     internal string? InventoryImportError => NeedsInventoryImport && Checkpoint is { } cut &&
         InventoryCheckpoint.Read(cut, out _, out _, out _) != SaveGameValidation.Valid
         ? "The original inventory cannot be represented within the new save limits. The original slot is preserved."
         : null;
 
-    internal static WorldProfile DefaultProfile => WorldProfile.Connected;
+    internal static WorldProfile DefaultProfile => WorldProfile.Seamed;
 
-    internal enum WorldProfile { Reference, Cave, Connected, OrbitDemo }
+    /// <summary>The number of a profile is stored in the world manifest and never changes.</summary>
+    internal enum WorldProfile { Reference, Cave, Connected, OrbitDemo, Seamed }
 
     internal static string ProfileName(WorldProfile profile) => profile switch
     {
@@ -43,12 +45,16 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
         WorldProfile.Reference => ReferencePlanet.DisplayName,
         WorldProfile.Cave => CavePlanet.Name,
         WorldProfile.Connected => CavePlanet.ConnectedName,
+        WorldProfile.Seamed => CavePlanet.SeamedName,
         _ => throw new ArgumentOutOfRangeException(nameof(profile)),
     };
 
-    internal static VolumeWorldSlot Create(string root, ulong seed, WorldProfile profile) =>
-        Create(root, seed, cave: profile == WorldProfile.Cave, connected: profile == WorldProfile.Connected,
-            orbitDemo: profile == WorldProfile.OrbitDemo);
+    internal static VolumeWorldSlot Create(string root, ulong seed, WorldProfile profile)
+    {
+        var slot = Reserve(root, seed, profile);
+        slot.PublishManifest(seed, profile);
+        return slot;
+    }
 
     internal static ulong? ReadManifestSeed(string root, Guid id)
     {
@@ -70,10 +76,8 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     {
         if (orbitDemo && (cave || connected))
             throw new ArgumentException("The Orbit demo uses the reference planet.", nameof(orbitDemo));
-        var profile = orbitDemo ? WorldProfile.OrbitDemo : connected ? WorldProfile.Connected : cave ? WorldProfile.Cave : WorldProfile.Reference;
-        var slot = Reserve(root, seed, profile);
-        slot.PublishManifest(seed, profile);
-        return slot;
+        return Create(root, seed, orbitDemo ? WorldProfile.OrbitDemo : connected ? WorldProfile.Connected :
+            cave ? WorldProfile.Cave : WorldProfile.Reference);
     }
 
     internal static VolumeWorldSlot? Open(string root, Guid id, out VolumeSlotStatus status)
@@ -146,7 +150,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
             var looseSection = CaptureLooseBodies?.Invoke() ?? SavedLooseBodySection();
             var admitted = _writer!.TryAdmit(cut, 1, (root, buffer) => root.State is CaveInventory state
                 ? InventoryCheckpoint.Write(state.Items, state.Construction, state.Landing, root.Player, root.Terrain.TerrainRevision,
-                    environmentTick, state.Craft, looseSection, state.Waypoints, buffer.Span)
+                    environmentTick, state.Craft, looseSection, state.Waypoints, state.Power, buffer.Span)
                 : -1);
             if (admitted != VolumeCaptureAdmission.Accepted)
                 return new(admitted switch
@@ -291,8 +295,8 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
 
     private static VolumeWorldSlot Describe(string root, Guid id, Guid lineage, Guid worldIdentity, ulong seed, WorldProfile profile)
     {
-        var cave = profile is WorldProfile.Cave or WorldProfile.Connected
-            ? new CavePlanet(worldIdentity, seed, profile == WorldProfile.Connected) : null;
+        var cave = profile is WorldProfile.Cave or WorldProfile.Connected or WorldProfile.Seamed
+            ? new CavePlanet(worldIdentity, seed, profile == WorldProfile.Connected, profile == WorldProfile.Seamed) : null;
         return new(root, id, lineage, worldIdentity, cave is null ? new ReferencePlanet(worldIdentity, seed) : null,
             cave, profile == WorldProfile.OrbitDemo);
     }

@@ -39,7 +39,8 @@ internal sealed class LooseBodyProofHost : IDisposable
     }
     public ulong GlobalTick => tick;
 
-    public LooseBodyProofHost(bool projectedContact = true, ReferencePlanet? planet = null, PlanetVector focus = default, bool referenceMesh = false)
+    public LooseBodyProofHost(bool projectedContact = true, ReferencePlanet? planet = null, PlanetVector focus = default, bool referenceMesh = false,
+        bool bodyContacts = false)
     {
         // The default is a small flat fixture; a reference planet publishes the game's own terrain around the focus.
         this.planet = planet; this.referenceMesh = referenceMesh;
@@ -53,7 +54,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         runtime = RuntimeSafetyAuthority.Create(clock, new RuntimeTimingLimits(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2)), reservation);
         Check(runtime.TryAllocateWorldId(out var id), "World ID");
         var worldQuota = quota with { OutstandingOperations = 8, Diagnostics = quota.Diagnostics with { EmergencyRecords = 9, EmergencyBytes = 28672 } };
-        World = runtime.OpenWorld(id, worldQuota, new ContinuePolicy(), new CaveInventory(id), new ScopePolicy());
+        World = runtime.OpenWorld(id, worldQuota, new ContinuePolicy(), new CaveInventory(id) { FreeGround = true }, new ScopePolicy());
         selection = Select(descriptor, planet is null ? new(0, 0, 16) : focus);
         // Only the game's own terrain can be edited; the flat fixture has no stable edit baseline.
         const int EditSamples = 4096;
@@ -62,7 +63,7 @@ internal sealed class LooseBodyProofHost : IDisposable
         baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16 };
         var limits = new VolumeStreamingLimits(baseline + unit + unit + unit + unit, baseline, unit, unit, unit, unit, 16, 16, 1024);
         Terrain = planet is null ? new(World, descriptor, limits) : new(World, planet.Field, limits, EditSamples);
-        solver = new LooseBodyFleetOwner(Terrain, projectedContact);
+        solver = new LooseBodyFleetOwner(Terrain, projectedContact, bodyContacts);
         if (planet is not null)
         {
             Check(Terrain.View.Frame.TryRebase(focus, out var near), "Planet frame");

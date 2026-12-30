@@ -12,10 +12,10 @@ namespace WorldsYetUnseen.Client;
 /// <param name="publish">Writes the settings file, or null when the session has none.</param>
 /// <param name="skyStatus">The sky effects of the running world. Null outside of worlds that can show them.</param>
 internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSettings> accept, Action<AlphaSettings>? publish,
-    Func<(int Width, int Height), bool>? fits = null, Func<(int Width, int Height), bool>? resize = null,
+    Func<(int Width, int Height), bool>? fits = null, Func<WindowLayout, bool>? resize = null,
     Func<string>? skyStatus = null)
 {
-    private readonly Func<(int Width, int Height), bool> _resize = resize ?? AlphaWindowSize.TryApply;
+    private readonly Func<WindowLayout, bool> _resize = resize ?? AlphaWindow.TryApply;
 
     internal AlphaSettings Current => read();
     private bool _skyChanged;
@@ -31,10 +31,10 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
     internal bool TryApply(AlphaSettings draft, out string? error)
     {
         var previous = read();
-        var resized = draft.SizeIndex != previous.SizeIndex;
-        if (resized && !_resize(draft.Size))
+        var resized = draft.Window != previous.Window;
+        if (resized && !_resize(draft.Window))
         {
-            error = "Resize rejected; previous settings kept";
+            error = $"{(draft.FullScreen ? "Full screen" : "Resize")} rejected; previous settings kept";
             return false;
         }
         try
@@ -43,8 +43,8 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
-            error = resized && !_resize(previous.Size)
-                ? "Save failed; previous window size could not be restored" : "Settings could not be saved";
+            error = resized && !_resize(previous.Window)
+                ? "Save failed; previous window could not be restored" : "Settings could not be saved";
             return false;
         }
         _skyChanged = draft.Sky != previous.Sky;
@@ -59,14 +59,16 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
 internal sealed class SettingsEditor(SettingsTarget target)
 {
     private const int SkyRow = 9;
-    private const int ApplyRow = 10;
-    private const int CancelRow = 11;
-    private const int ResetRow = 12;
+    private const int KeysRow = 10;
+    private const int ApplyRow = 11;
+    private const int CancelRow = 12;
+    private const int ResetRow = 13;
     private const int SkyBackRow = 5;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
     private int _skySelection;
+    private KeyEditor? _keys;
     private string? _error;
 
     /// <summary>True once the draft was applied. The editor is closed then.</summary>
@@ -76,17 +78,20 @@ internal sealed class SettingsEditor(SettingsTarget target)
     {
         get
         {
+            if (_keys is { } keys)
+                return keys.Caption;
             if (_skyOpen)
                 return SkyCaption();
             var (width, height) = _draft.Size;
             string[] labels =
             [
-                $"Window {width}x{height}", $"Mouse {_draft.Sensitivity}%", $"Invert {(_draft.InvertVertical ? "On" : "Off")}",
+                $"Window {(_draft.FullScreen ? "Full screen" : $"{width}x{height}")}", $"Mouse {_draft.Sensitivity}%", $"Invert {(_draft.InvertVertical ? "On" : "Off")}",
                 $"Master {_draft.MasterVolume:P0}", $"Effects {_draft.EffectsVolume:P0}",
                 $"Environment {_draft.EnvironmentVolume:P0}", $"Mute {(_draft.Muted ? "On" : "Off")}",
                 $"Brightness {_draft.Brightness}%{(ReferenceSceneColor.BrightnessNote is { } note ? $" ({note})" : "")}",
                 $"Autosave {(_draft.Autosave ? "On" : "Off")}",
                 $"Sky and hills {(_draft.Sky.Any ? "On" : "Off")}",
+                $"Keys {(_draft.Keys is null ? "Standard" : "Changed")}",
                 "Apply", "Cancel", "Reset"
             ];
             labels[_row] = "> " + labels[_row];
@@ -97,6 +102,16 @@ internal sealed class SettingsEditor(SettingsTarget target)
     /// <summary>Returns false when the editor closes, after Apply or without changes.</summary>
     internal bool Handle(InputSnapshot input)
     {
+        if (_keys is { } keys)
+        {
+            if (!keys.Handle(input))
+            {
+                _draft = _draft with { Keys = keys.Keys.OrStandard() };
+                _keys = null;
+                _error = null;
+            }
+            return true;
+        }
         if (_skyOpen)
         {
             HandleSky(input);
@@ -131,6 +146,12 @@ internal sealed class SettingsEditor(SettingsTarget target)
             case SkyRow:
                 _skyOpen = true;
                 _skySelection = 0;
+                return true;
+            case KeysRow:
+                _keys = new KeyEditor(_draft.KeyMap);
+                return true;
+            case ApplyRow when _draft.KeyMap.FindConflict() is { } conflict:
+                _error = KeyEditor.DescribeConflict(_draft.KeyMap, conflict);
                 return true;
             case ApplyRow:
                 Applied = target.TryApply(_draft, out _error);
@@ -198,14 +219,17 @@ internal sealed class SettingsEditor(SettingsTarget target)
 
     private static float Step(float volume, int direction) => Math.Clamp(volume + direction * 0.1f, 0, 1);
 
+    // Full screen follows the largest size that fits. The window size stays chosen for the way back.
     private AlphaSettings SelectSize(AlphaSettings settings, int direction)
     {
+        if (settings.FullScreen)
+            return direction < 0 ? settings with { FullScreen = false } : settings;
         for (var index = settings.SizeIndex + direction; index >= 0 && index < AlphaSettings.SizeCount; index += direction)
         {
             var candidate = settings with { SizeIndex = index };
             if (target.Fits(candidate.Size))
                 return candidate;
         }
-        return settings;
+        return direction > 0 ? settings with { FullScreen = true } : settings;
     }
 }

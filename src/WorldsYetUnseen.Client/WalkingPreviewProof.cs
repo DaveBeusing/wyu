@@ -13,8 +13,10 @@ internal static class WalkingPreviewProof
             GameHost.VerifyTakeoffTerrainPrebuild();
             GameHost.VerifyNearFlightFrames();
             GameHost.VerifyEditLimit();
+            GameHost.VerifyGroundStone();
             GameHost.VerifyLongSession();
             GameHost.VerifyWalkAhead();
+            GameHost.VerifySolidProps();
             BiomeBudgetProof.Run();
             var root = Path.Combine(Path.GetTempPath(), "wyu-walking-preview-contract");
             var options = WalkingPreviewOptions.Parse(["--walking-preview", root]);

@@ -7,9 +7,27 @@ using Groundwork.Rendering;
 
 internal static class NativeOrbitCaptureVerifierProbe
 {
-    private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
+    private static readonly JsonSerializerOptions Json = WorldsYetUnseen.Client.NativeOrbitFrameJson.CreateOptions();
+    private static void VerifyRainIsNotAdmitted()
+    {
+        var scene = new RenderScene(Matrix4x4.Identity, Vector4.One, Matrix4x4.Identity, 1, .1f, 100)
+        {
+            Rain = new RenderRain(1, Vector3.UnitX, Vector3.UnitZ, Vector3.Zero, 0, Vector3.One, new RenderRainGround(0, 0, new float[RenderRainGround.Columns])),
+        };
+        try
+        {
+            JsonSerializer.SerializeToUtf8Bytes(new RenderFrame(1, Vector4.One, scene), Json);
+        }
+        catch (NotSupportedException)
+        {
+            return;
+        }
+        throw new InvalidOperationException("A frame with rain must not enter the capture.");
+    }
+
     internal static void VerifyReasons()
     {
+        VerifyRainIsNotAdmitted();
         VerifyReviewedTerrainTransform();
         var root = Path.Combine(Path.GetTempPath(), "wyu-native-orbit-reasons-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -88,6 +106,8 @@ internal static class NativeOrbitCaptureVerifierProbe
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.ReviewedDeclaredSkyOrdinaryRenderer);
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.ReviewedFarCloudDetailOrdinaryRenderer);
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.ReviewedForegroundPropOrdinaryRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.ReviewedPropFadeOrdinaryRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.ReviewedRainOrdinaryRenderer);
     }
 
     private static void VerifyRestrictedRenderer(string reviewedRenderer)

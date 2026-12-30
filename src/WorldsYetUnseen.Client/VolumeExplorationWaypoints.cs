@@ -14,7 +14,7 @@ internal sealed partial class VolumeExploration
     private int? _waypointRenamed;
 
     /// <summary>Whether a list holds the player in place and owns the sidebar.</summary>
-    private bool PanelOpen => _inventoryOpen || _waypointsOpen;
+    private bool PanelOpen => _inventoryOpen || _waypointsOpen || _workbench != 0;
 
     private void CloseWaypoints()
     {
@@ -23,14 +23,14 @@ internal sealed partial class VolumeExploration
         _waypointFeedback = null;
     }
 
-    /// <summary>The list behind M. Row 0 is the home beacon, which always exists and is never saved.</summary>
+    /// <summary>The list of waypoints. Row 0 is the home beacon, which always exists and is never saved.</summary>
     private async Task<bool> HandleWaypointsAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player,
         InputSnapshot input, CancellationToken token)
     {
-        bool Pressed(InputControl control) => PrototypeMenu.Pressed(input, control);
+        bool Pressed(GameKey key) => Keys.Pressed(input, key);
         if (!_waypointsOpen)
         {
-            if (!Pressed(InputControl.M))
+            if (!Pressed(GameKey.Waypoints))
                 return false;
             _waypointsOpen = true;
         }
@@ -48,7 +48,7 @@ internal sealed partial class VolumeExploration
                     _waypointRenamed is null ? $"{name} set here." : $"Renamed to {name}.", token).ConfigureAwait(false);
             }
         }
-        else if (Pressed(InputControl.M) || Pressed(InputControl.Escape))
+        else if (Pressed(GameKey.Waypoints) || PrototypeMenu.Pressed(input, InputControl.Escape))
         {
             CloseWaypoints();
             if (overlay is not null)
@@ -56,7 +56,7 @@ internal sealed partial class VolumeExploration
             return true;
         }
         else if (ReadInventory() is { } root)
-            await SelectWaypointActionAsync(terrain, root.Waypoints, Pressed, token).ConfigureAwait(false);
+            await SelectWaypointActionAsync(terrain, root.Waypoints, input, token).ConfigureAwait(false);
 
         if (overlay is not null)
             overlay.Menu = _waypointName?.Menu ?? WaypointMenu(player);
@@ -64,13 +64,14 @@ internal sealed partial class VolumeExploration
     }
 
     private async Task SelectWaypointActionAsync(VolumeStreamingCoordinator terrain, WaypointState waypoints,
-        Func<InputControl, bool> pressed, CancellationToken token)
+        InputSnapshot input, CancellationToken token)
     {
-        if (pressed(InputControl.Up) || pressed(InputControl.Down))
-            _waypointRow += pressed(InputControl.Up) ? -1 : 1;
+        bool Pressed(GameKey key) => Keys.Pressed(input, key);
+        if (PrototypeMenu.Pressed(input, InputControl.Up) || PrototypeMenu.Pressed(input, InputControl.Down))
+            _waypointRow += PrototypeMenu.Pressed(input, InputControl.Up) ? -1 : 1;
         _waypointRow = Math.Clamp(_waypointRow, 0, waypoints.Items.Length);
         int? selected = _waypointRow == 0 ? null : _waypointRow - 1;
-        if (pressed(InputControl.N))
+        if (Pressed(GameKey.NewWaypoint))
         {
             if (WaypointRefusal() is { } refusal)
                 _waypointFeedback = refusal;
@@ -81,19 +82,19 @@ internal sealed partial class VolumeExploration
             else
                 EditName(null, waypoints.SuggestName(), "Name this waypoint");
         }
-        else if (pressed(InputControl.R) || pressed(InputControl.X))
+        else if (Pressed(GameKey.RenameWaypoint) || Pressed(GameKey.DeleteWaypoint))
         {
             if (WaypointRefusal() is { } refusal)
                 _waypointFeedback = refusal;
             else if (selected is not { } index)
                 _waypointFeedback = "The home beacon cannot be renamed or deleted.";
-            else if (pressed(InputControl.R))
+            else if (Pressed(GameKey.RenameWaypoint))
                 EditName(index, waypoints.Items[index].Name, "Rename this waypoint");
             else
                 _waypointFeedback = await ChangeWaypointsAsync(terrain, state => (state.TryRemove(index, out var next), next),
                     $"{waypoints.Items[index].Name} deleted.", token).ConfigureAwait(false);
         }
-        else if (pressed(InputControl.Enter) || pressed(InputControl.NumpadEnter))
+        else if (PrototypeMenu.Pressed(input, InputControl.Enter) || PrototypeMenu.Pressed(input, InputControl.NumpadEnter))
         {
             // Choosing the target again, or the home beacon, leaves only the home beacon on the display.
             var target = selected == waypoints.Target ? null : selected;
@@ -155,7 +156,7 @@ internal sealed partial class VolumeExploration
             text.Append(row == _waypointRow ? "> " : "  ").Append(name).Append(distance)
                 .Append(row != 0 && waypoints.Target == row - 1 ? " · shown" : "").Append('\n');
         }
-        return text.Append("\nUp/Down select · Enter show the way\nN set one here · R rename · X delete\nM/Esc close")
+        return text.Append(FormattableString.Invariant($"\nUp/Down select · Enter show the way\n{Keys.Name(GameKey.NewWaypoint)} set one here · {Keys.Name(GameKey.RenameWaypoint)} rename · {Keys.Name(GameKey.DeleteWaypoint)} delete\n{Keys.Name(GameKey.Waypoints)}/Esc close"))
             .Append(_waypointFeedback is null ? "" : $"\n\n{_waypointFeedback}").ToString();
     }
 

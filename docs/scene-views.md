@@ -56,6 +56,7 @@ During takeoff and landing they reach 800 m, so the horizon keeps its place when
 It works with the other preview options and is off by default. The scene views `open-valley` and `ridge-layers` use it.
 
 The hills are a coarse picture of the generated land. They have no collision, and terrain shadows still end at 64 m.
+In flight the globe shows the same hills up to 800 m around the landing pad, so the horizon stays in place when the view changes.
 Trees stand on them up to 400 m and rocks up to 192 m, thinner with distance ([details](wp16-props.md#props-on-distant-terrain)). Caves, digging and buildings outside the box do not appear in them. Saves do not change.
 
 ```powershell

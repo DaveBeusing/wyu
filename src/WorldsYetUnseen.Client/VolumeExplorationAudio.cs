@@ -12,6 +12,7 @@ internal sealed partial class VolumeExploration : IDisposable
     private GameplayAudioRuntime? _audio;
     private GameplayAudioEvidence? _audioEvidence;
     internal AlphaSettings AudioSettings { get; private set; } = AlphaSettings.Defaults;
+    private KeyBindings Keys => AudioSettings.KeyMap;
     internal AlphaSettingsStore? AudioSettingsStore { get; set; }
     internal string AudioStatus => _audio?.Status ?? "Audio preview disabled";
     internal void ApplyAudioSettings(AlphaSettings value)
