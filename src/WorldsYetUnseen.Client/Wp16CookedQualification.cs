@@ -42,7 +42,7 @@ internal static partial class GameHost
             await window.StartAsync(token).ConfigureAwait(false);
             // WARP runs only check the route, on desktops that cannot hold the reference size.
             var size = warp ? (Width: 960, Height: 540) : (Width: 1920, Height: 1080);
-            if (!AlphaWindowSize.TryApply(size))
+            if (!AlphaWindowSize.TryApplyPixels(size))
                 throw new InvalidOperationException($"Dense qualification requires a {size.Width}x{size.Height} client area.");
             if (!runtime.TryAllocateWorldId(out var id))
                 throw new InvalidOperationException("Could not allocate the qualification world.");
