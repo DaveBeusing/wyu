@@ -67,8 +67,14 @@ internal sealed class ConstructionCollision
     internal Hit? Raycast(PlanetVector origin, PlanetVector direction, double range)
     {
         Hit? nearest = null;
+        // The bounds only skip blocks that the ray cannot touch. The margin covers their rounding.
+        var margin = new PlanetVector(1e-6, 1e-6, 1e-6);
+        var path = Union(Point(origin), Point(Add(origin, Scale(direction, range))));
+        path = (Subtract(path.Low, margin), Add(path.High, margin));
         foreach (var entry in _entries)
         {
+            if (!Intersects(path, entry.Bounds))
+                continue;
             var box = entry.Box;
             var a = Local(box, origin);
             var d = new PlanetVector(Dot(direction, box.XAxis), Dot(direction, box.YAxis), Dot(direction, box.ZAxis));

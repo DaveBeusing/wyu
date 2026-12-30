@@ -82,6 +82,23 @@ Below-layer sky clouds share one bounded atmosphere/cloud/Aurora integration and
 
 The consumer requires the regular verified Groundwork package that includes world-cloud admission and formation/advection inputs. Builds must use the repository's exact package lock and verified feed; a source overlay is not a substitute. The old491726 common walking/Aurora reference retains its separate identity and evidence.
 
+### Rain
+
+```powershell
+WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-clouds --preview-cloud-layers --preview-rain --preview-spatial-audio
+```
+
+`--preview-rain`, or **Rain sound** under **Sky and hills**, lets it rain under the cloud layers. Rain can only be
+heard so far. Drops are not drawn yet. The sound needs the audio preview (`--preview-spatial-audio`).
+
+- `ReferenceRain` (`wyu.rain.v1`) reads the same slow weather as the clouds. It rains where the rain deck or a
+  thunderstorm leads and cloudiness is above 0.7. Meadows get showers of about a minute with minutes between them.
+  Highland stays dry. Nothing is saved, because the clock already decides the rain.
+- `RainShelter` keeps the highest surface of terrain and blocks for 24 x 24 columns of 1 m around the player. It looks at
+  up to 16 columns per tick and starts again nearest first after a dig or a build. Roof edges are exact to about 1 m.
+- Rain gets quieter under a roof and is silent deep in a cave. Trees do not keep it off.
+- **Environment** in the settings also sets the rain level.
+
 ## First world-start attempt and interpolation correction
 
 The owned 15 December 2026 attempt (`world-composition-preview-20261215/native-1`) ran

@@ -106,6 +106,7 @@ internal sealed class AlphaSettingsStore(string directory)
                     clouds = settings.Sky.Clouds.ToString(),
                     groundFog = settings.Sky.GroundFog,
                     distantHills = settings.Sky.DistantHills,
+                    rain = settings.Sky.Rain,
                     brightness = settings.Brightness,
                     autosave = settings.Autosave
                 });
@@ -163,12 +164,13 @@ internal sealed class AlphaSettingsStore(string directory)
             !ReadVolume("environmentVolume", out var environment)) return null;
         // Files from before these settings existed keep effects off and autosave on.
         if (!ReadFlag("muted", out var muted) || !ReadFlag("groundFog", out var fog) || !ReadFlag("distantHills", out var hills) ||
+            !ReadFlag("rain", out var rain) ||
             !ReadFlag("autosave", out var autosave, missing: true) ||
             !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
         var brightness = AlphaSettings.StandardBrightness;
         if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
-            new(night, clouds, fog, hills), brightness, autosave);
+            new(night, clouds, fog, hills, rain), brightness, autosave);
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)
