@@ -67,8 +67,9 @@ internal sealed class AlphaSettingsStore(string directory)
             int start = count >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf ? 3 : 0;
             using var document = JsonDocument.Parse(bytes.AsMemory(start, count - start),
                 new JsonDocumentOptions { MaxDepth = MaximumJsonDepth });
-            var settings = Read(document.RootElement);
-            return settings is { } valid ? (valid, null) :
+            var settings = Read(document.RootElement, out var keysRejected);
+            return settings is { } valid ?
+                (valid, keysRejected ? "Invalid keys; using standard keys. Original preserved." : null) :
                 (AlphaSettings.Defaults, "Invalid or incompatible settings; using defaults. Original preserved.");
         }
         catch (JsonException)
@@ -156,8 +157,9 @@ internal sealed class AlphaSettingsStore(string directory)
         }
     }
 
-    private static AlphaSettings? Read(JsonElement root)
+    private static AlphaSettings? Read(JsonElement root, out bool keysRejected)
     {
+        keysRejected = false;
         if (root.ValueKind != JsonValueKind.Object || !ReadInt("version", out var version) || version != 1 ||
             !ReadInt("sizeIndex", out var size) || !ReadInt("sensitivity", out var sensitivity) ||
             !root.TryGetProperty("invertVertical", out var invert) ||
@@ -174,7 +176,8 @@ internal sealed class AlphaSettingsStore(string directory)
         var brightness = AlphaSettings.StandardBrightness;
         if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
         KeyBindings? keys = null;
-        if (root.TryGetProperty("keys", out var chosen) && !KeyBindings.TryRead(chosen, out keys)) return null;
+        // Unusable keys must not cost the player the other settings.
+        if (root.TryGetProperty("keys", out var chosen)) keysRejected = !KeyBindings.TryRead(chosen, out keys);
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
             new(night, clouds, fog, hills, rain), brightness, autosave, keys);
         return settings.IsValid ? settings : null;

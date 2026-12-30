@@ -673,10 +673,11 @@ internal static partial class GameHost
             (int)MathF.Round(speed * (forward * sin + strafe * cos)));
     }
 
-    // The arrow keys turn the view in the rescue mission, unless the player walks with them.
+    // The arrow keys turn the view in the rescue mission, unless the player walks or digs with them.
     private static int Arrow(InputSnapshot input, KeyBindings keys, InputControl arrow) => input.HeldControls.Contains(arrow) &&
         arrow != keys[GameKey.MoveForward] && arrow != keys[GameKey.MoveBack] &&
-        arrow != keys[GameKey.MoveLeft] && arrow != keys[GameKey.MoveRight] ? 1 : 0;
+        arrow != keys[GameKey.MoveLeft] && arrow != keys[GameKey.MoveRight] &&
+        arrow != keys[GameKey.Dig] ? 1 : 0;
 
     private static void VerifySmokePublication(EcsWorld world, WorldTickPipeline pipeline, FixedStepSimulation simulation)
     {

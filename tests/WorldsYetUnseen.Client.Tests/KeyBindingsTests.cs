@@ -56,6 +56,11 @@ internal static class KeyBindingsTests
             var (value, notice) = Load(damaged);
             Check(value == AlphaSettings.Defaults && notice is not null, $"Damaged keys were accepted: {damaged}");
         }
+
+        // Unusable keys do not cost the other settings.
+        var (kept, reason) = Load("{\"Dig\":\"G\",\"Fill\":\"G\"},\"masterVolume\":0.5,\"brightness\":150");
+        Check(kept == AlphaSettings.Defaults with { MasterVolume = 0.5f, Brightness = 150 } && reason is not null,
+            $"Damaged keys changed the other settings: {kept}");
     }
 
     internal static void ConflictsDependOnThePlace()
