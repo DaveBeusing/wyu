@@ -54,7 +54,7 @@ internal static class VolumeCloudInteriorProof
         var basis = ReferenceSky.Create(position, Vector3.UnitZ, Vector3.UnitY, 1, 42, tick, .5, 0);
         var oldSky = VolumeAuroraProfile.Apply(basis, 42, tick, .5, clouds);
         var newSky = VolumeAuroraProfile.Apply(basis, 42, tick, .5, interior);
-        Require(oldSky.Optical is { VolumeForeground: false } && newSky.Optical is { VolumeForeground: true } &&
+        Require(oldSky.Optical is { VolumeForeground: false } && newSky.Optical is { VolumeForeground: true, ClearDepthIsSky: true } &&
             newSky == (oldSky with { Optical = newSky.Optical }) && newSky.GroundFog is null,
             "Cloud interior must change only the requested optical path, without inventing fog or changing sky time.");
         var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), 42);
