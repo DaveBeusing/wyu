@@ -119,6 +119,7 @@ internal static class PlayCheckTests
         public string Performance => "";
         public string Console => "";
         public (int Width, int Height) ClientSize => (960, 540);
+        public (int Width, int Height) MonitorSize => (1920, 1080);
         public (double Scale, bool Physical) Display => (1, true);
         public void Turn(double yaw, double pitch) => (Yaw, Pitch) = (Yaw + yaw, Pitch + pitch);
         public void Send(Key key, bool down) => throw new NotSupportedException();

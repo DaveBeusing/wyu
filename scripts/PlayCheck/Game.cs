@@ -16,6 +16,8 @@ internal interface IGame : IDisposable
     string Performance { get; }
     string Console { get; }
     (int Width, int Height) ClientSize { get; }
+    /// <summary>The whole monitor that shows the game.</summary>
+    (int Width, int Height) MonitorSize { get; }
     /// <summary>The scale of the display, and whether the game draws physical pixels instead of being enlarged by Windows.</summary>
     (double Scale, bool Physical) Display { get; }
     void Send(Key key, bool down);

@@ -169,7 +169,7 @@ internal static partial class GameHost
                 if (alphaFlight && settingsDirectory is not null)
                 {
                     settings = new AlphaSettingsStore(settingsDirectory).Load().Value;
-                    AlphaWindowSize.TryApply(settings.Size);
+                    AlphaWindow.TryOpen(ref settings);
                 }
                 if (mode == HostMode.Prototype)
                 {

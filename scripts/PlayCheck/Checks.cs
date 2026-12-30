@@ -144,6 +144,34 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             game.Until(() => MenuText.Selected(game.Sidebar) == "Controls", "the pause menu");
             return "shown";
         });
+        Check("Full screen and back without a restart", 378, "the picture covers the monitor, then 1280x720 again", () =>
+        {
+            var windowed = game.ClientSize;
+            var monitor = game.MonitorSize;
+            ApplyWindow("Full screen", Key.Right);
+            game.TryUntil(() => Covers(game.ClientSize, monitor), 3);
+            var full = game.ClientSize;
+            Require(Covers(full, monitor), $"{full.Width}x{full.Height} on a monitor of {monitor.Width}x{monitor.Height}");
+            ApplyWindow("1280x720", Key.Left);
+            game.TryUntil(() => game.ClientSize == windowed, 3);
+            Require(game.ClientSize == windowed, $"{windowed.Width}x{windowed.Height} came back as {game.ClientSize.Width}x{game.ClientSize.Height}");
+            return $"{full.Width}x{full.Height} and back";
+
+            void ApplyWindow(string value, Key direction)
+            {
+                game.Select("Settings", Key.Up);
+                game.Press(Key.Enter);
+                game.UntilText("Settings | ");
+                game.Adjust("Window", value, direction);
+                game.Select("Apply", Key.Up);
+                game.Press(Key.Enter);
+                game.UntilText("Settings saved");
+            }
+
+            // Windows can round sizes by one pixel when it enlarges the picture.
+            static bool Covers((int Width, int Height) client, (int Width, int Height) monitor) =>
+                Math.Abs(client.Width - monitor.Width) <= 1 && Math.Abs(client.Height - monitor.Height) <= 1;
+        });
         game.Select("Resume", Key.Up);
         game.Press(Key.Enter);
         var picture = game.CaptureView();
