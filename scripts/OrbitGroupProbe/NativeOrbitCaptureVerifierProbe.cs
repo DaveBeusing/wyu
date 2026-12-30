@@ -86,6 +86,7 @@ internal static class NativeOrbitCaptureVerifierProbe
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.ReviewedSharedBudgetCloudOrdinaryRenderer);
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.ReviewedCloudEdgeOrdinaryRenderer);
         VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.ReviewedDeclaredSkyOrdinaryRenderer);
+        VerifyRestrictedRenderer(WorldsYetUnseen.Client.NativeOrbitFalseRejectionOracle.ReviewedFarCloudDetailOrdinaryRenderer);
     }
 
     private static void VerifyRestrictedRenderer(string reviewedRenderer)

@@ -7,17 +7,22 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Earth-reference J2000 presentation for the fictional planet, not target-system astrometry.</summary>
 internal static class ReferenceNightSky
 {
-    internal const string ProfileId = "wyu.reference-night-sky.v3";
+    internal const string ProfileId = "wyu.reference-night-sky.v4";
     internal static readonly bool Enabled;
 
-    /// <summary>The detailed Milky Way and star field. The original catalogue sky stays selectable for comparisons.</summary>
+    /// <summary>The detailed Milky Way and star field with nebulae and galaxies. The earlier skies stay selectable for
+    /// comparisons.</summary>
     internal static readonly RenderCelestialCatalogue Catalogue;
 
     static ReferenceNightSky()
     {
         Enabled = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY") == "1";
-        Catalogue = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY_CATALOGUE") == "1"
-            ? RenderCelestialCatalogue.BrightStarsJ2000V1 : RenderCelestialCatalogue.BrightStarsJ2000V2;
+        Catalogue = Environment.GetEnvironmentVariable("WYU_NIGHT_SKY_CATALOGUE") switch
+        {
+            "1" => RenderCelestialCatalogue.BrightStarsJ2000V1,
+            "2" => RenderCelestialCatalogue.BrightStarsJ2000V2,
+            _ => RenderCelestialCatalogue.BrightStarsJ2000V3,
+        };
     }
 
     internal static int WriteCredits()
