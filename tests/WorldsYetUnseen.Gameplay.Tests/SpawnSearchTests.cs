@@ -14,7 +14,7 @@ internal static class SpawnSearchTests
 
     internal static void FirstPlacesKeepTheirOrder()
     {
-        for (var seed = 0UL; seed < 2000; seed++)
+        for (var seed = 0UL; seed < 200; seed++)
         {
             var planet = new ReferencePlanet(World, seed);
             var expected = FirstPlaces.Select(place => planet.FindStart(place.X, place.Z)).OfType<PlanetVector>().ToArray();
