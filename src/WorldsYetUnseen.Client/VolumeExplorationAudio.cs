@@ -324,7 +324,8 @@ internal static class PublishedFootstepMaterial
             terrain.Statistics.Stopped || terrain.View != expected.View) return false;
         var up = new PlanetVector(foot.X/radius, foot.Y/radius, foot.Z/radius);
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
-        var queryLimits = limits ?? new VolumeQueryLimits(65_536,64);
+        // The budget also counts the triangles that the ray skips, so it has to cover the whole terrain window.
+        var queryLimits = limits ?? VolumeQueryLimits.Default;
         var probe = lease.Raycast(new(foot.X+up.X*.04,foot.Y+up.Y*.04,foot.Z+up.Z*.04),
             new(foot.X-up.X*Reach,foot.Y-up.Y*Reach,foot.Z-up.Z*Reach),hits,queryLimits);
         var current = ports.Committed.Read();

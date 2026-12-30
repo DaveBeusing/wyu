@@ -21,6 +21,7 @@ internal static partial class GameHost
                 initialState: id => new CaveInventory(id, InventoryOperations.AcquireOre(InventoryOperations.Equip(
                     InventoryState.Empty with { Carried = [new(0, InventoryItem.Tool, 1)] }, 0).State, 2).State));
         }
+        Console.WriteLine($"PASS: {RunEditProofWorld(world => VolumeExploration.VerifyLargeWindowStepsAsync(world, cancel.Token))}.");
     }
 }
 
@@ -36,7 +37,22 @@ internal sealed partial class VolumeExploration
         return await exploration.WalkIntoCaveWithAudioAsync(terrain, token).ConfigureAwait(false);
     }
 
-    private async Task<string[]> WalkIntoCaveWithAudioAsync(VolumeStreamingCoordinator terrain, CancellationToken token)
+    // This seed starts in a window with far more triangles than the route above. Their number must not silence the steps.
+    internal static async Task<string> VerifyLargeWindowStepsAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        using var exploration = new VolumeExploration(world, null, null!, null, null, null, null, freeTestWorld: true)
+        {
+            UnsavedCave = new(new Guid("0d6fd1b4-7a55-4a5e-9f0c-3c1f3a0f5a11"), 314_229, true)
+        };
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var events = await exploration.WalkIntoCaveWithAudioAsync(terrain, token, stepsOnly: true).ConfigureAwait(false);
+        using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Audio route terrain is not published.");
+        var triangles = lease.Meshes.ToArray().Sum(static mesh => mesh.Triangles.Length);
+        Check(triangles > 100_000, $"The large window has only {triangles} triangles.");
+        return $"{events.Length} steps sound in a window of {triangles} triangles";
+    }
+
+    private async Task<string[]> WalkIntoCaveWithAudioAsync(VolumeStreamingCoordinator terrain, CancellationToken token, bool stepsOnly = false)
     {
         var events = new List<string>();
         var samples = new float[512];
@@ -54,6 +70,8 @@ internal sealed partial class VolumeExploration
 
         // Away from the mouth and back to it.
         await StepsAsync(2, _ => (-1, 0), 120).ConfigureAwait(false);
+        if (stepsOnly)
+            return [.. events];
         await StepsAsync(2, _ => (1, 0), 120).ConfigureAwait(false);
         Check(events.All(name => name == "step on rock 21"), "The surface of the cave world has the wrong steps.");
         Check(cave!.Enclosure(state.Position) == 0, "The surface beside the cave mouth sounds like a cave.");
