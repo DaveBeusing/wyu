@@ -1,3 +1,4 @@
+using Groundwork.Core;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 
@@ -11,8 +12,8 @@ internal sealed partial class VolumeExploration
     private int DigHalfWidth => ReadInventory() is { } inventory
         ? TerrainDigging.HalfWidthOf(inventory.Items, _smallHole) : TerrainDigging.HalfWidth;
 
-    /// <summary>Names the size and its key, or nothing without a dig module.</summary>
-    private string HoleHint => ReadInventory()?.Items.HasDigModule == true
+    /// <summary>Names the other size and its key, or nothing without a dig module or a key.</summary>
+    private string HoleHint => ReadInventory()?.Items.HasDigModule == true && Keys[GameKey.HoleSize] != InputControl.None
         ? $" · {Keys.Name(GameKey.HoleSize)} {(_smallHole ? "large" : "small")} hole" : "";
 
     private string SwitchHoleSize()
@@ -23,6 +24,10 @@ internal sealed partial class VolumeExploration
         var side = 2 * DigHalfWidth + 1;
         return $"{(_smallHole ? "Small" : "Large")} hole: {side} × {side} × {side} points\nAim {AimRange(DigHalfWidth)} m away.";
     }
+
+    /// <summary>Added to a refusal that a small hole may avoid.</summary>
+    private string SmallHoleAdvice(int halfWidth) => halfWidth > TerrainDigging.HalfWidth
+        ? $"\nA small hole may still work{(Keys[GameKey.HoleSize] == InputControl.None ? "" : $". {Keys.Name(GameKey.HoleSize)} switches")}." : "";
 
     private static string AimRange(int halfWidth) => FormattableString.Invariant($"{TerrainDigging.NearestAim(halfWidth):0.0}–10");
 

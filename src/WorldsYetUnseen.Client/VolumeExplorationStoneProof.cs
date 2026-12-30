@@ -106,6 +106,7 @@ internal sealed partial class VolumeExploration
             }
             Check(between, "A large hole may be nearer than 4.5 m.");
 
+            Check(exploration.SmallHoleAdvice(2) == "\nA small hole may still work. H switches." && exploration.SmallHoleAdvice(1).Length == 0, "A refused large hole names no way out.");
             var deep = At(-6);
             Check(await EditAsync(deep, VolumeBrushOperation.Remove, 2).ConfigureAwait(false) && Stone() == 125 &&
                 exploration.ReadInventory()!.LastGround == new GroundMove(-125, 125), $"A large hole gave {Stone()} stone.");

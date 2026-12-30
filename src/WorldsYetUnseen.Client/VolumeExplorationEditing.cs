@@ -153,7 +153,7 @@ internal sealed partial class VolumeExploration
                 }
                 else if (preview.Status != InventoryChangeStatus.Applied)
                 {
-                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}");
+                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}{SmallHoleAdvice(target.HalfWidth)}");
                     return true;
                 }
             }
@@ -177,6 +177,7 @@ internal sealed partial class VolumeExploration
         ObserveTerrainEditAudio(result, operation, target.Center);
         var acquired = CaveOre - beforeOre;
         Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre) +
+            (result == TerrainPublicationOutcome.EditLimit ? SmallHoleAdvice(target.HalfWidth) : "") +
             (CarriedCoal > beforeCoal ? FormattableString.Invariant($"\nCoal +{CarriedCoal - beforeCoal} | Inventory {CarriedCoal}") : "") +
             (result == TerrainPublicationOutcome.Presented && ReadInventory() is { FreeGround: false } moved
                 ? GroundNotice(moved.GroundSince(beforeRevision), moved.Items.Count(InventoryItem.Stone)) : ""));

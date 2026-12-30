@@ -18,7 +18,7 @@ public static class TerrainDigging
     /// <summary>Points in a hole, which is also the most stone that it gives.</summary>
     public static int Points(int halfWidth) => Cube(2 * halfWidth + 1);
 
-    /// <summary>The nearest distance to dig at in meters. A larger hole keeps the same ground in front of the feet.</summary>
+    /// <summary>The nearest distance to dig at in meters. A larger hole needs more, so that it does not reach the feet.</summary>
     public static double NearestAim(int halfWidth) => 2.5 + halfWidth;
 
     private static int Cube(int side) => side * side * side;
