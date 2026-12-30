@@ -17,7 +17,11 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     [
         new("menus", 12, static checks => checks.Menus()),
         new("name", 45, static checks => checks.NameAndEffects()),
-        new("open-valley", 20, static checks => checks.Viewpoint("open-valley", measure: true)),
+        new("open-valley", 20, static checks =>
+        {
+            checks.Viewpoint("open-valley", measure: true);
+            checks.FadeDraws("open-valley");
+        }),
         new("sharp", 15, static checks => checks.Sharpness()),
         new("waypoints", 45, static checks => checks.Waypoints()),
         new("power", 30, static checks => checks.Power()),
@@ -36,8 +40,11 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     private const string Scanner = "OreScanner", Beacon = "HomeBeacon", WaypointList = "WaypointState", PowerSupply = "PowerGrid";
     private const string FullResolution = "DisplayScale", Autosave = "AutosavePrompt", CoalWorlds = "HasCoal";
     private const string DistantProps = "DistantInstanceCapacity";
+    private const string FadeOption = "WYU_WP16_FADE", DrawPeakOption = "WYU_WP16_DRAW_PEAK";
     private const string GravelOption = "WYU_GRAVEL_GROUND";
     private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
+    // The engine drops the fade above 2,048 fading runs. Every run is one draw, so this keeps a margin.
+    private const double MaximumFadeDraws = 1500;
     // Text panels cover the left side, at 150 % display scale up to 56 % of the width. Pictures are measured to the right of them.
     private const double Left = .58, Right = .98;
     private static readonly Region View = new(Left, .1, Right, .95), GroundArea = new(Left, .7, Right, .95);
@@ -283,7 +290,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
 
     private void Viewpoint(string view, bool measure)
     {
-        using var game = start(["--scene-view", view], []);
+        using var game = start(["--scene-view", view], measure ? new() { [DrawPeakOption] = "1" } : []);
         game.EnterWorld();
         report.AddPicture(view, $"Viewpoint {view}: ridges{(contains(DistantProps) ? ", with trees and rocks on the distant hills" : "")}", game.CaptureView());
         game.Press(Key.F1);
@@ -331,6 +338,16 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         else
             game.Close();
     }
+
+    // The log of a game is complete only after the run has closed it.
+    private void FadeDraws(string view) =>
+        Check($"Fading plants stay within the draw limit at {view}", 44, Invariant($"at most {MaximumFadeDraws:0} draws while the world appears and while walking"), () =>
+        {
+            RequireFeature(contains(FadeOption), "This build does not fade plants.");
+            var draws = MenuText.PeakPropDraws(File.ReadAllText(Path.Combine(report.Root, "client.log")));
+            Require(draws is > 0 and <= MaximumFadeDraws, Invariant($"{draws ?? 0:0} draws"));
+            return Invariant($"{draws:0} draws");
+        });
 
     private void CaveDown()
     {

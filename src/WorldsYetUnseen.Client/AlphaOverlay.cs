@@ -11,7 +11,8 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class AlphaOverlay : IDisposable
 {
     private const byte PanelOpacity = 179;
-    private const int ReticleSize = 21;
+    // Sizes are units of the display scale.
+    private const int ReticleUnits = 21;
     private const int PanelLeft = 16, PanelRight = 12, PanelBottom = 10;
     private const uint PanelText = 0x00000810; // Word wrap, no mnemonic processing.
     private const uint CalculateText = 0x00000400;
@@ -23,6 +24,7 @@ internal sealed partial class AlphaOverlay : IDisposable
     private volatile string? _menu;
     private volatile string? _performance;
     private volatile bool _reticle;
+    private volatile bool _consoleFits = true;
 
     internal AlphaOverlay(bool activateOwner)
     {
@@ -51,6 +53,7 @@ internal sealed partial class AlphaOverlay : IDisposable
     internal string? Menu { set => _menu = value; }
     internal string? Performance { set => _performance = value; }
     internal bool Reticle { set => _reticle = value; }
+    internal bool ConsoleFits => _consoleFits;
 
     internal bool AllowFocusHandoff() =>
         GetForegroundWindow() == _owner && AllowSetForegroundWindow((uint)Environment.ProcessId) != 0;
@@ -65,7 +68,7 @@ internal sealed partial class AlphaOverlay : IDisposable
     private void Run(nint owner, TaskCompletionSource ready)
     {
         nint sidebar = 0, telemetry = 0, reticle = 0, terminal = 0;
-        Point? reticleOrigin = null;
+        (Point Origin, int Size)? reticleDrawn = null;
         try
         {
             sidebar = CreateWindowEx(OverlayStyle, "STATIC", "WYU sidebar", PopupStyle, 0, 0, 0, 0, owner, 0, 0, 0);
@@ -89,8 +92,12 @@ internal sealed partial class AlphaOverlay : IDisposable
                     metrics.Hide();
                     console.Hide();
                     HideReticle();
+                    _consoleFits = false;
                     continue;
                 }
+                var display = WindowDpi.Of(owner);
+                var (unitWidth, unitHeight) = (display.Units(bounds.Right), display.Units(bounds.Bottom));
+                _consoleFits = WorldConsole.Fits(unitWidth, unitHeight);
                 var origin = new Point();
                 if (ClientToScreen(owner, ref origin) == 0 || bounds.Right <= 0 || bounds.Bottom <= 0)
                     continue;
@@ -100,12 +107,11 @@ internal sealed partial class AlphaOverlay : IDisposable
                     menu.Hide();
                     metrics.Hide();
                     HideReticle();
-                    if (GetForegroundWindow() == owner && WorldConsole.Fits(bounds.Right, bounds.Bottom))
+                    if (GetForegroundWindow() == owner && _consoleFits)
                     {
-                        var consoleWidth = Math.Min(760, bounds.Right);
-                        var consoleHeight = Math.Min(316, bounds.Bottom);
-                        console.Update(view, new Point(origin.X + (bounds.Right - consoleWidth) / 2, origin.Y),
-                            new Size(consoleWidth, consoleHeight));
+                        var size = new Size(Math.Min(760, unitWidth), Math.Min(316, unitHeight));
+                        console.Update(view, new Point(origin.X + (bounds.Right - display.Pixels(size.Width)) / 2, origin.Y),
+                            size, display);
                     }
                     else
                         console.Hide();
@@ -113,26 +119,26 @@ internal sealed partial class AlphaOverlay : IDisposable
                 }
                 console.Hide();
 
-                var dpi = GetDpiForWindow(owner);
                 // Recovery and navigation take precedence over optional diagnostics.
-                var offset = menu.Update(_menu, origin, new Size(bounds.Right, bounds.Bottom), 18, 340, dpi);
+                var offset = menu.Update(_menu, origin, new Size(bounds.Right, bounds.Bottom), 18, 340, display);
                 metrics.Update(_performance, new Point(origin.X, origin.Y + offset),
-                    new Size(bounds.Right, bounds.Bottom - offset), 10, 540, dpi);
+                    new Size(bounds.Right, bounds.Bottom - offset), 10, 540, display);
 
-                if (!_reticle || bounds.Right < ReticleSize || bounds.Bottom < ReticleSize)
+                var reticleSize = display.Pixels(ReticleUnits);
+                if (!_reticle || bounds.Right < reticleSize || bounds.Bottom < reticleSize)
                 {
                     HideReticle();
                     continue;
                 }
                 if (reticle == 0)
                     reticle = CreateWindowEx(OverlayStyle, "STATIC", "WYU reticle | Aim", PopupStyle, 0, 0, 0, 0, owner, 0, 0, 0);
-                var center = new Point(origin.X + bounds.Right / 2 - ReticleSize / 2,
-                    origin.Y + bounds.Bottom / 2 - ReticleSize / 2);
-                if (reticle != 0 && reticleOrigin != center && DrawReticle(reticle, center))
+                var center = new Point(origin.X + bounds.Right / 2 - reticleSize / 2,
+                    origin.Y + bounds.Bottom / 2 - reticleSize / 2);
+                if (reticle != 0 && reticleDrawn != (center, reticleSize) && DrawReticle(reticle, center, display))
                 {
-                    if (reticleOrigin is null)
+                    if (reticleDrawn is null)
                         _ = ShowWindow(reticle, 4);
-                    reticleOrigin = center;
+                    reticleDrawn = (center, reticleSize);
                 }
             } while (!_stop.Wait(32));
         }
@@ -155,16 +161,16 @@ internal sealed partial class AlphaOverlay : IDisposable
 
         void HideReticle()
         {
-            if (reticleOrigin is null)
+            if (reticleDrawn is null)
                 return;
             _ = ShowWindow(reticle, 0);
-            reticleOrigin = null;
+            reticleDrawn = null;
         }
     }
 
     private sealed class Panel(nint handle, string label, int fontSize, bool fitHeight = true, bool requireFit = false)
     {
-        private (string Text, Point Origin, Size Available, int Top, int Width, uint Dpi)? _drawn;
+        private (string Text, Point Origin, Size Available, int Top, int Width, DisplayScale Display)? _drawn;
         private int _height;
 
         internal void Hide()
@@ -176,18 +182,18 @@ internal sealed partial class AlphaOverlay : IDisposable
             _height = 0;
         }
 
-        internal int Update(string? text, Point origin, Size available, int top, int preferredWidth, uint dpi)
+        internal int Update(string? text, Point origin, Size available, int top, int preferredWidth, DisplayScale display)
         {
-            if (text is null || available.Width <= PanelLeft + PanelRight || available.Height <= top)
+            if (text is null || available.Width <= display.Pixels(PanelLeft + PanelRight) || available.Height <= display.Pixels(top))
             {
                 Hide();
                 return 0;
             }
-            var layout = (text, origin, available, top, preferredWidth, dpi);
+            var layout = (text, origin, available, top, preferredWidth, display);
             if (_drawn == layout)
                 return _height;
             var height = DrawPanel(handle, text.Replace(" | ", Environment.NewLine, StringComparison.Ordinal),
-                origin, available, Scale(top, dpi), Scale(fontSize, dpi), fitHeight, Scale(preferredWidth, dpi), requireFit);
+                origin, available, display.Pixels(top), display.Pixels(fontSize), fitHeight, display.Pixels(preferredWidth), requireFit, display);
             if (height < 0)
             {
                 Hide();
@@ -204,18 +210,16 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
     }
 
-    private static int Scale(int value, uint dpi) => (int)Math.Round(value * (dpi == 0 ? 96 : dpi) / 96d);
-
     private static int DrawPanel(nint window, string text, Point origin, Size available, int top, int fontSize, bool fitHeight,
-        int preferredWidth, bool requireFit)
+        int preferredWidth, bool requireFit, DisplayScale display)
     {
         var font = CreateFont(-fontSize, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
         if (font == 0)
             return 0;
         try
         {
-            var size = LayoutPanel(text, available, top, font, preferredWidth);
-            var measured = MeasurePanelHeight(text, size, top, font);
+            var size = LayoutPanel(text, available, top, font, preferredWidth, display);
+            var measured = MeasurePanelHeight(text, size, top, font, display);
             if (requireFit && measured > available.Height)
                 return -1;
             var height = fitHeight ? Math.Min(available.Height, measured) : available.Height;
@@ -231,7 +235,7 @@ internal sealed partial class AlphaOverlay : IDisposable
                     return false;
                 try
                 {
-                    var rect = PanelTextBounds(size.Width, top, height);
+                    var rect = PanelTextBounds(size.Width, top, height, display);
                     var wrapped = BreakLongWords(dc, text, rect.Right - rect.Left);
                     return DrawText(dc, wrapped, wrapped.Length, ref rect, PanelText) != 0;
                 }
@@ -249,15 +253,16 @@ internal sealed partial class AlphaOverlay : IDisposable
 
     // Keep the familiar sidebar width when it fits. Expand only when wrapping would
     // hide the recovery instructions or navigation at the bottom of the client.
-    private static Size LayoutPanel(string text, Size available, int top, nint font, int preferredWidth)
+    private static Size LayoutPanel(string text, Size available, int top, nint font, int preferredWidth,
+        DisplayScale display)
     {
         var width = Math.Min(preferredWidth, available.Width);
-        while (width < available.Width && MeasurePanelHeight(text, available with { Width = width }, top, font) > available.Height)
+        while (width < available.Width && MeasurePanelHeight(text, available with { Width = width }, top, font, display) > available.Height)
             width = Math.Min(available.Width, width + 64);
         return available with { Width = width };
     }
 
-    private static int MeasurePanelHeight(string text, Size available, int top, nint font)
+    private static int MeasurePanelHeight(string text, Size available, int top, nint font, DisplayScale display)
     {
         var dc = GetDC(0);
         if (dc == 0)
@@ -267,10 +272,10 @@ internal sealed partial class AlphaOverlay : IDisposable
         {
             if (oldFont == 0)
                 return 0;
-            var rect = PanelTextBounds(available.Width, top, top);
+            var rect = PanelTextBounds(available.Width, top, top, display);
             var wrapped = BreakLongWords(dc, text, rect.Right - rect.Left);
             var measured = DrawText(dc, wrapped, wrapped.Length, ref rect, PanelText | CalculateText);
-            return measured == 0 ? 0 : top + measured + PanelBottom;
+            return measured == 0 ? 0 : top + measured + display.Pixels(PanelBottom);
         }
         finally
         {
@@ -325,11 +330,16 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
     }
 
-    private static Rect PanelTextBounds(int width, int top, int bottom) =>
-        new() { Left = PanelLeft, Top = top, Right = width - PanelRight, Bottom = bottom };
+    private static Rect PanelTextBounds(int width, int top, int bottom, DisplayScale display) =>
+        new() { Left = display.Pixels(PanelLeft), Top = top, Right = width - display.Pixels(PanelRight), Bottom = bottom };
 
-    private static bool DrawReticle(nint window, Point origin) =>
-        DrawLayer(window, origin, new Size(ReticleSize, ReticleSize), byte.MaxValue, 1, static dc =>
+    private static bool DrawReticle(nint window, Point origin, DisplayScale display)
+    {
+        var size = display.Pixels(ReticleUnits);
+        // At custom scales such as 105 %, rounding must not remove the bright line or its outline.
+        var line = Math.Min(display.Pixels(10), (size - 1) / 2);
+        var outline = Math.Min(display.Pixels(9), line - 1);
+        return DrawLayer(window, origin, new Size(size, size), byte.MaxValue, 1, dc =>
         {
             const uint Paint = 0x00F00021;
             const uint White = 0x00FF0062;
@@ -341,10 +351,7 @@ internal sealed partial class AlphaOverlay : IDisposable
             {
                 // Black is transparent. The four outlined arms leave the aim point clear.
                 return previous != 0 &&
-                    PatBlt(dc, 9, 1, 3, 7, Paint) != 0 && PatBlt(dc, 9, 13, 3, 7, Paint) != 0 &&
-                    PatBlt(dc, 1, 9, 7, 3, Paint) != 0 && PatBlt(dc, 13, 9, 7, 3, Paint) != 0 &&
-                    PatBlt(dc, 10, 2, 1, 5, White) != 0 && PatBlt(dc, 10, 14, 1, 5, White) != 0 &&
-                    PatBlt(dc, 2, 10, 5, 1, White) != 0 && PatBlt(dc, 14, 10, 5, 1, White) != 0;
+                    DrawArms(1, 8, outline, Paint) && DrawArms(2, 7, line, White);
             }
             finally
             {
@@ -352,7 +359,19 @@ internal sealed partial class AlphaOverlay : IDisposable
                     _ = SelectObject(dc, previous);
                 _ = DeleteObject(brush);
             }
+
+            // Measured from the near edges only, so the arms stay symmetrical after rounding.
+            bool DrawArms(int from, int to, int left, uint raster)
+            {
+                var start = display.Pixels(from);
+                var length = display.Pixels(to) - start;
+                var width = size - 2 * left;
+                var far = size - start - length;
+                return PatBlt(dc, left, start, width, length, raster) != 0 && PatBlt(dc, left, far, width, length, raster) != 0 &&
+                    PatBlt(dc, start, left, length, width, raster) != 0 && PatBlt(dc, far, left, length, width, raster) != 0;
+            }
         });
+    }
 
     private static bool DrawLayer(nint window, Point origin, Size size, byte opacity, uint flags, Func<nint, bool> paint)
     {
@@ -419,8 +438,6 @@ internal sealed partial class AlphaOverlay : IDisposable
     private static partial int IsIconic(nint window);
     [LibraryImport("user32.dll")]
     private static partial int GetClientRect(nint window, out Rect bounds);
-    [LibraryImport("user32.dll")]
-    private static partial uint GetDpiForWindow(nint window);
     [LibraryImport("user32.dll")]
     private static partial int ClientToScreen(nint window, ref Point point);
     [LibraryImport("user32.dll", EntryPoint = "PeekMessageW")]

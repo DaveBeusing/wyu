@@ -8,7 +8,7 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class PrototypeMouseLook(IHostWindowStateSource windowState, AlphaSettings settings) : IDisposable
 {
     internal const float MaximumPitch = 1.4f;
-    private const float RadiansPerPixel = 0.0025f;
+    private const float RadiansPerUnit = 0.0025f;
     private const int ClassCursor = -12;
     private const int CrossCursor = 32515;
     private const uint SetCursorMessage = 0x0020;
@@ -66,9 +66,10 @@ internal sealed partial class PrototypeMouseLook(IHostWindowStateSource windowSt
             return;
         }
 
-        var scale = RadiansPerPixel * (Settings.Sensitivity / 100f);
-        yaw = MathF.IEEERemainder(yaw + (pointer.X - center.X) * scale, MathF.Tau);
-        var vertical = (pointer.Y - center.Y) * scale;
+        var scale = RadiansPerUnit * (Settings.Sensitivity / 100f);
+        var display = WindowDpi.Of(window);
+        yaw = MathF.IEEERemainder(yaw + display.Movement(pointer.X - center.X) * scale, MathF.Tau);
+        var vertical = display.Movement(pointer.Y - center.Y) * scale;
         pitch = Math.Clamp(pitch + (Settings.InvertVertical ? vertical : -vertical), -MaximumPitch, MaximumPitch);
     }
 

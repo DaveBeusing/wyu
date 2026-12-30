@@ -189,8 +189,8 @@ These are source-derived data bounds, not a measured whole-process peak.
 The UI-only layout harness runs with
 `dotnet run --project tests/WorldsYetUnseen.Ui.Tests -c Release` after the
 normal verified package setup. It checks the three supported client presets
-(960×540, 1280×720, 1600×900) with native text measurement at equivalent
-100/125/150/200% geometry, long uninterrupted reasons, and menu focus-loss /
+(960×540, 1280×720, 1600×900) with native text measurement at
+100/125/150/200% display scale, long uninterrupted reasons, and menu focus-loss /
 same-snapshot navigation protection. Add `-- --preview` for an interactive
 render of the actual overlay with synthetic catalogue and terminal messages
 (Space cycles examples; Esc closes). Recovery/navigation panels take space

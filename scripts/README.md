@@ -58,7 +58,7 @@ the way out of the caves, dense fog, the ground at close range, solid trees and 
 and a power supply with generator, smelter and cable. The last three also turn the view with the mouse.
 
 It also compares the window with the display scale, looks for clouds in the largest window, scans for coal and can check
-that an autosave opens again after a flight.
+that an autosave opens again after a flight. In the open valley it reads how many draws the fading plants need.
 
 ```powershell
 dotnet run --project scripts/PlayCheck -c Release -- <WorldsYetUnseen.Client.exe> <new output directory>
