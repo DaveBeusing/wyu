@@ -1,0 +1,64 @@
+diff --git a/src/WorldsYetUnseen.Client/DiagGpu.cs b/src/WorldsYetUnseen.Client/DiagGpu.cs
+new file mode 100644
+index 0000000..c4e0357
+--- /dev/null
++++ b/src/WorldsYetUnseen.Client/DiagGpu.cs
+@@ -0,0 +1,24 @@
++using System.Diagnostics;
++using System.Globalization;
++using Groundwork.Rendering.D3D12;
++
++namespace WorldsYetUnseen.Client;
++
++// LOCAL MEASUREMENT SWITCH, never committed. WYU_DIAG_GPU=<file> writes the GPU time of every frame at the end.
++internal static class DiagGpu
++{
++    private static readonly string? File = Environment.GetEnvironmentVariable("WYU_DIAG_GPU");
++    internal static D3D12FrameMeasurementTrace? Trace { get; } = File is null ? null : new(65_536);
++
++    internal static void Write()
++    {
++        if (Trace is null) return;
++        var start = Process.GetCurrentProcess().StartTime;
++        var origin = Stopwatch.GetTimestamp() - (long)((DateTime.Now - start).TotalSeconds * Stopwatch.Frequency);
++        using var output = new StreamWriter(File!, append: true);
++        output.WriteLine($"seconds;gpu_ms;sequence;status;dropped={Trace.DroppedCount}");
++        while (Trace.TryRead(out var row))
++            output.WriteLine(string.Create(CultureInfo.InvariantCulture,
++                $"{(row.RecordBeginQpc - origin) / (double)Stopwatch.Frequency:F4};{(row.GpuFrequency == 0 || row.FrameEnd <= row.FrameStart ? -1 : (row.FrameEnd - row.FrameStart) * 1000d / row.GpuFrequency):F4};{row.Sequence};{row.Status}"));
++    }
++}
+diff --git a/src/WorldsYetUnseen.Client/ProceduralFlightRendering.cs b/src/WorldsYetUnseen.Client/ProceduralFlightRendering.cs
+index 4cb57ad..de50634 100644
+--- a/src/WorldsYetUnseen.Client/ProceduralFlightRendering.cs
++++ b/src/WorldsYetUnseen.Client/ProceduralFlightRendering.cs
+@@ -59,7 +59,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp,
+                 NativePresentTrace = _nativePresentTrace ?? _teardownTrace,
+                 PipelineTrace = _pipelineTrace,
+                 OrbitalCapture = _orbitalCapture?.Trace,
+-                FrameMeasurements = _orbitalCapture?.FullFrameTiming?.Trace,
++                FrameMeasurements = _orbitalCapture?.FullFrameTiming?.Trace ?? DiagGpu.Trace,
+             }, warp, reuseDirectQueue: true);
+             RetentionIdentity = _device.RetentionIdentity;
+             return _device;
+@@ -337,6 +337,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp,
+     public void Dispose()
+     {
+         EndSession();
++        DiagGpu.Write();
+         BiomeMeasurements.WritePipelines(_pipelineTrace);
+         BiomeMeasurements.WriteTeardowns(_teardownTrace);
+         _orbitalCapture?.Dispose();
+diff --git a/src/WorldsYetUnseen.Client/Program.cs b/src/WorldsYetUnseen.Client/Program.cs
+index 674b364..848a0cb 100644
+--- a/src/WorldsYetUnseen.Client/Program.cs
++++ b/src/WorldsYetUnseen.Client/Program.cs
+@@ -126,7 +126,7 @@ internal static class Program
+                 Console.Error.WriteLine(SceneView.Usage);
+                 return 2;
+             }
+-            args = sceneView.Arguments;
++            args = Environment.GetEnvironmentVariable("WYU_DIAG_DISTANT") == "1" ? [.. sceneView.Arguments, "--preview-distant-terrain"] : sceneView.Arguments;
+         }
+         if (args is ["--volume-aurora-contract-proof"])
+             return VolumeAuroraProof.Run();
