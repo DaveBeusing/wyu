@@ -67,7 +67,7 @@ try {
     Assert-True ($null -ne $groundworkMapping) 'Groundwork packages must map to the validated local feed.'
     $publicMapping = @($config.SelectNodes('//packageSourceMapping/packageSource[@key="nuget.org"]/package'))
     $allowedPublicPackages = @('BepuPhysics','BepuUtilities','TerraFX.Interop.Windows','Microsoft.NETCore.App.Runtime.win-x64',
-        'Microsoft.NETCore.App.Host.win-x64','Microsoft.WindowsDesktop.App.Runtime.win-x64','Microsoft.AspNetCore.App.Runtime.win-x64')
+        'Microsoft.NETCore.App.Host.win-x64','Microsoft.NETCore.App.Crossgen2.win-x64','Microsoft.WindowsDesktop.App.Runtime.win-x64','Microsoft.AspNetCore.App.Runtime.win-x64')
     $mappedPublicPackages = @($publicMapping | ForEach-Object { $_.GetAttribute('pattern') })
     Assert-True ($mappedPublicPackages.Count -eq $allowedPublicPackages.Count -and
         @($allowedPublicPackages | Where-Object { $_ -cnotin $mappedPublicPackages }).Count -eq 0) 'Unexpected nuget.org package mapping.'

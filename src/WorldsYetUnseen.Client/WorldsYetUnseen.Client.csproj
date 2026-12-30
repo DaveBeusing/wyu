@@ -8,7 +8,14 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>WorldsYetUnseen.Client</AssemblyName>
     <RootNamespace>WorldsYetUnseen.Client</RootNamespace>
+    <!-- Ship compiled code, so the first takeoff does not wait for the JIT compiler. -->
+    <PublishReadyToRun Condition="'$(WyuInstallerBuild)' == 'true'">true</PublishReadyToRun>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Precompiled code cannot inline across assemblies and starts terrain generation at half speed.
+         The JIT compiler optimizes these assemblies better. -->
+    <PublishReadyToRunExclude Include="Groundwork.Core.dll;Groundwork.Voxels.dll;Groundwork.Physics.Bepu.dll;BepuPhysics.dll;BepuUtilities.dll;WorldsYetUnseen.Gameplay.dll" />
+  </ItemGroup>
   <ItemGroup>
     <!-- The runtime waits for 100 ms without new code before it counts calls. A flight keeps loading new code,
          so terrain packing could stay unoptimized until landing. -->

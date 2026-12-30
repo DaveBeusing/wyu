@@ -45,6 +45,11 @@ $dotnetArtifacts = Join-Path $WorkDirectory 'installer-dotnet'
 $options = @('-r', 'win-x64', '-p:SelfContained=true', '-p:WyuInstallerBuild=true', "-p:ArtifactsPath=$dotnetArtifacts")
 dotnet restore $project --configfile NuGet.Config --locked-mode @options
 if ($LASTEXITCODE) { throw 'Installer locked restore failed.' }
+# The lock file does not list the compiler that writes the shipped machine code.
+$precompilers = @(Get-ChildItem -Path (Join-Path $env:NUGET_PACKAGES 'microsoft.netcore.app.crossgen2.win-x64/*/*.nupkg') -File)
+if ($precompilers.Count -ne 1 -or (Get-FileHash -LiteralPath $precompilers[0].FullName).Hash -cne 'B1CC7B225EC1B9FDECEC02BF28A0A1774F0CAAFCF32075E09268AF430CD853E6') {
+    throw 'Installer build requires the reviewed Crossgen2 10.0.14 package.'
+}
 dotnet publish $project -c Release --no-restore -o $payload @options
 if ($LASTEXITCODE) { throw 'Installer publish failed.' }
 
