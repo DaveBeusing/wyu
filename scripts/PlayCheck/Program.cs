@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using WorldsYetUnseen.PlayCheck;
 
 const int QuietSeconds = 60, QuietLimitSeconds = 600, BusyLimitSeconds = 900;
@@ -29,7 +30,7 @@ var report = new Report(output);
 var log = Path.Combine(output, "client.log");
 using var watch = new InputWatch();
 var checks = new Checks(report, Path.Combine(output, "data"),
-    (arguments, environment) => new GameWindow(client, arguments, environment, watch, log));
+    (arguments, environment) => new GameWindow(client, arguments, environment, watch, log), BuildContains(client));
 var foreground = new Stopwatch();
 var interrupted = false;
 foreach (var run in Checks.All.Where(run => names.Contains(run.Name)))
@@ -73,6 +74,14 @@ int Finish(string? stopped, int code)
         $"{report.Results.Count(static result => result.Outcome == Outcome.NotRun)} not run, " +
         $"{foreground.Elapsed.TotalSeconds:0} s in the foreground. {Path.Combine(output, "report.html")}");
     return code;
+}
+
+// Names of members are stored as UTF-8 in the assembly, texts as UTF-16.
+static Func<string, bool> BuildContains(string client)
+{
+    var assembly = Path.ChangeExtension(client, ".dll");
+    var bytes = File.ReadAllBytes(File.Exists(assembly) ? assembly : client);
+    return name => bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(name)) >= 0 || bytes.AsSpan().IndexOf(Encoding.Unicode.GetBytes(name)) >= 0;
 }
 
 // Other games would share the graphics card and the focus. They are never closed from here.

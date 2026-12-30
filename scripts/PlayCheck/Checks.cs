@@ -7,8 +7,9 @@ namespace WorldsYetUnseen.PlayCheck;
 /// <param name="Seconds">Expected time in the foreground.</param>
 internal sealed record PlayRun(string Name, int Seconds, Action<Checks> Body);
 
-/// <param name="Start">Starts the game with arguments and environment variables.</param>
-internal sealed class Checks(Report report, string data, Func<string[], Dictionary<string, string>, IGame> start)
+/// <param name="start">Starts the game with arguments and environment variables.</param>
+/// <param name="contains">Whether the checked build contains a name. For features that no panel shows.</param>
+internal sealed class Checks(Report report, string data, Func<string[], Dictionary<string, string>, IGame> start, Func<string, bool> contains)
 {
     // The most telling runs come first, so an early stop loses little. Later runs may use the world of an earlier one.
     internal static readonly PlayRun[] All =
@@ -25,6 +26,8 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     ];
 
     internal const string WorldName = "testwelt";
+    private const string DistantProps = "DistantInstanceCapacity";
+    private const string GravelOption = "WYU_GRAVEL_GROUND";
     private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
     // Text panels cover the left side, so pictures are measured on the right.
     private static readonly Region View = new(.55, .1, .98, .95), Distance = new(.55, .5, .98, .6), GroundArea = new(.55, .5, .98, .95);
@@ -228,12 +231,13 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     {
         using var game = start(["--scene-view", view], []);
         game.EnterWorld();
-        report.AddPicture(view, $"Viewpoint {view}: ridges, with trees and rocks on the distant hills", game.CaptureView());
+        report.AddPicture(view, $"Viewpoint {view}: ridges{(contains(DistantProps) ? ", with trees and rocks on the distant hills" : "")}", game.CaptureView());
         game.Press(Key.F1);
         game.Until(() => MenuText.Position(game.Performance) is not null, "the F1 position");
         if (measure)
-            Check($"Frame rate at {view}", 349, Invariant($"at least {MinimumFps:0} pictures per second over 5 s"), () =>
+            Check($"Frame rate with trees on distant hills at {view}", 349, Invariant($"at least {MinimumFps:0} pictures per second over 5 s"), () =>
             {
+                RequireFeature(contains(DistantProps), "This build has no trees on distant hills.");
                 game.Press(Key.F3);
                 game.Until(() => game.Console.Length != 0, "the console");
                 game.Type("profile 5");
@@ -340,9 +344,10 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     private void Ground()
     {
         var pictures = new List<Picture>();
-        foreach (var gravel in (bool[])[false, true])
+        var gravelKnown = contains(GravelOption);
+        foreach (var gravel in gravelKnown ? (bool[])[false, true] : [false])
         {
-            using var game = start(["--scene-view", "detail"], gravel ? new() { ["WYU_GRAVEL_GROUND"] = "1" } : []);
+            using var game = start(["--scene-view", "detail"], gravel ? new() { [GravelOption] = "1" } : []);
             game.UntilText("F3 console", 60);
             pictures.Add(game.CaptureView());
             report.AddPicture(gravel ? "detail-gravel" : "detail", gravel ? "Plants and stones at close range with the gravel ground"
@@ -351,8 +356,9 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         }
         Check("The gravel option changes the ground", 348, Invariant($"ground changes by at least {MinimumGravelChange:0} of 255"), () =>
         {
+            RequireFeature(gravelKnown, "This build has no gravel option.");
             var change = pictures[0].Difference(pictures[1], GroundArea);
-            Require(change >= MinimumGravelChange, Invariant($"change {change:F1}. Builds without this option show no change"));
+            Require(change >= MinimumGravelChange, Invariant($"change {change:F1}"));
             return Invariant($"change {change:F1}");
         });
     }
