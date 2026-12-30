@@ -136,7 +136,11 @@ internal static partial class GameHost
                 var opened = await Task.Run(() =>
                 {
                     var loaded = VolumeWorldSlot.OpenForCatalogue(root, choice.World, out var result);
-                    return (Slot: loaded, Status: result);
+                    var offer = loaded is { ReadOnly: false, NeedsInventoryImport: false } || loaded is null && result == VolumeSlotStatus.Empty
+                        ? VolumeWorldSlot.ReadAutosave(root, choice.World, loaded?.Checkpoint, settle: true) : null;
+                    if (loaded is null && offer?.Checkpoint is not null)
+                        loaded = VolumeWorldSlot.OpenUnsaved(root, choice.World);
+                    return (Slot: loaded, Status: result, Autosave: offer);
                 }).ConfigureAwait(false);
                 if (opened.Slot is { } slot)
                 {
@@ -153,6 +157,30 @@ internal static partial class GameHost
                         slot.Dispose();
                         await RefreshAsync(choice).ConfigureAwait(false);
                         continue;
+                    }
+                    if (opened.Autosave is { } offer)
+                    {
+                        AutosaveChoice resume;
+                        try
+                        {
+                            resume = await ChooseAutosaveAsync(window, overlay, new(offer, slot.Checkpoint is not null,
+                                slot.Checkpoint is { } last ? SaveTime.OfVolume(root, choice.World, last.Generation) : null), token)
+                                .ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            slot.Dispose();
+                            throw;
+                        }
+                        if (resume == AutosaveChoice.Back || resume == AutosaveChoice.Autosave && !slot.TryResume(offer.Checkpoint!))
+                        {
+                            if (resume == AutosaveChoice.Autosave)
+                                SetNotice(choice, "The autosave does not match this world. All files were kept.");
+                            slot.Dispose();
+                            await RefreshAsync(choice).ConfigureAwait(false);
+                            continue;
+                        }
+                        return slot;
                     }
                     if (!slot.NeedsInventoryImport)
                         return slot;
@@ -202,7 +230,8 @@ internal static partial class GameHost
                 {
                     VolumeSlotStatus.Incompatible => "This world has incompatible or missing metadata. Its files were kept.",
                     VolumeSlotStatus.Corrupt => "This world has damaged checkpoint data. Its files were kept.",
-                    VolumeSlotStatus.Empty => "This world has no committed checkpoint yet.",
+                    VolumeSlotStatus.Empty => opened.Autosave is null ? "This world has no committed checkpoint yet."
+                        : "This world was never saved by hand and its autosave could not be read. Its files were kept.",
                     VolumeSlotStatus.Busy or VolumeSlotStatus.Indeterminate => "This world could not be opened while busy or recovering. Try again.",
                     _ => "This world could not be opened. Check storage access, then try again.",
                 };
@@ -253,6 +282,18 @@ internal static partial class GameHost
             SelectionChanged();
             refreshNotice = retain.Kind == WorldCatalogueChoiceKind.Existing && selection.Selected != retain
                 ? "The previously selected world is no longer listed. F5 checks again; its remaining files were kept." : null;
+        }
+    }
+
+    private static async Task<AutosaveChoice> ChooseAutosaveAsync(WindowsHostModule window, AlphaOverlay overlay, AutosavePrompt prompt,
+        CancellationToken token)
+    {
+        while (true)
+        {
+            overlay.Menu = prompt.Menu;
+            await Task.Delay(16, token).ConfigureAwait(false);
+            if (prompt.Handle(window.Capture()) is var choice and not AutosaveChoice.None)
+                return choice;
         }
     }
 
@@ -307,7 +348,8 @@ internal static partial class GameHost
         var checkpoint = confirmed
             ? $"Checkpoint generation {metadata.Generation}\nCheckpoint ID {CatalogueIdentity(metadata.OperationNonce!.Value)}"
             : "Checkpoint identity: unavailable";
-        return $"Saved {saved}\nSeed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
+        var autosaved = metadata.AutosavedAt is { } newer ? $"Newer autosave {SaveTime.Format(newer)}\n" : "";
+        return $"Saved {saved}\n{autosaved}Seed {seed}\nProfile {profile}\n{checkpoint}\n{metadata.Notice}\nStatus is from the last check; F5 checks again.";
     }
 
     internal static string? CatalogueSlotHint(WorldCatalogueChoice choice, WorldCataloguePage page) =>

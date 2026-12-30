@@ -6,7 +6,7 @@ namespace WorldsYetUnseen.Client;
 internal sealed record WorldCatalogueMetadata(Guid Slot, ulong? Seed, VolumeWorldSlot.WorldProfile? Profile,
     VolumeSlotStatus? CheckpointStatus, ulong? Generation, ulong? Tick, ulong? TerrainRevision,
     Guid? OperationNonce, string Notice, DateTimeOffset CheckedAt, DateTimeOffset? SavedAt = null,
-    string? Name = null);
+    string? Name = null, DateTimeOffset? AutosavedAt = null);
 
 internal sealed partial class VolumeWorldSlot
 {
@@ -23,9 +23,11 @@ internal sealed partial class VolumeWorldSlot
         if (described?.Checkpoint is { } checkpoint)
             return new(id, checkpoint.Planet.Seed, inspection.Profile, inspection.Status, checkpoint.Generation,
                 checkpoint.Tick, checkpoint.TerrainRevision, checkpoint.Operation.Nonce, inspection.Notice, DateTimeOffset.UtcNow,
-                SaveTime.OfVolume(root, id, checkpoint.Generation), WorldName.Read(root, id));
+                SaveTime.OfVolume(root, id, checkpoint.Generation), WorldName.Read(root, id),
+                described.ReadOnly ? null : ReadAutosave(root, id, checkpoint, settle: false)?.SavedAt);
         return new(id, inspection.Seed, inspection.Profile, inspection.Status, null, null, null, null,
-            inspection.Notice, DateTimeOffset.UtcNow, Name: WorldName.Read(root, id));
+            inspection.Notice, DateTimeOffset.UtcNow, Name: WorldName.Read(root, id),
+            AutosavedAt: inspection.Status == VolumeSlotStatus.Empty ? ReadAutosave(root, id, null, settle: false)?.SavedAt : null);
     }
 
     // Explicit catalogue opens use the same read-only verification as browsing.

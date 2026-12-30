@@ -33,8 +33,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private static readonly PlanetVector East = new(1, 0, 0);
     private static readonly Vector4 Sky = new(0.18f, 0.28f, 0.42f, 1);
     private readonly WorldPublicationPorts _ports = world.Publication;
-    private ulong _tick = slot?.Checkpoint?.Tick ?? 0;
-    private ulong _environmentTick = ReadEnvironmentTick(slot?.Checkpoint);
+    private ulong _tick = slot?.Resume?.Tick ?? 0;
+    private ulong _environmentTick = ReadEnvironmentTick(slot?.Resume);
     private readonly ReferenceWeather? _weather = reference is null ||
         Environment.GetEnvironmentVariable("WYU_PACKAGE_E") == "off" ? null : new(reference);
     // Clouds and ground fog read the weather at a slower clock. Their own 16-entry cache keeps both clocks warm.
@@ -81,7 +81,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var limits = new VolumeStreamingLimits(_streamingBudget,
             baseline, movement, unit, unit, unit, 12, 12, 256);
         var intervalMode = MeasureR09 ? R09DensityComparison.Mode : DensityIntervalMode.ConservativeProof;
-        var terrain = restore && slot?.Checkpoint is { } checkpoint
+        var terrain = restore && slot?.Resume is { } checkpoint
             ? checkpoint.RestoreTerrain(world, Field, limits, OverlayLimit,
                 cave is null ? VolumeWorldSlot.SupportsMaterial : CavePlanet.SupportsMaterial)
             : new VolumeStreamingCoordinator(world, Field, limits, OverlayLimit, intervalMode);
@@ -140,7 +140,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private async Task<PlanetWalkState> OpenTerrainAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         CancellationToken token)
     {
-        if (slot?.Checkpoint?.Player is { } saved)
+        if (slot?.Resume?.Player is { } saved)
         {
             // Keep both the avatar and the nearby saved landing footprint in the fine support halo.
             var landing = ReadInventory()?.Landing;
@@ -218,8 +218,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         }
         diagnostics?.Enter("Exploration");
         var restoredState = ReadInventory();
-        diagnostics?.Write(slot?.Checkpoint is null ? "spawn" : "continue", FormattableString.Invariant(
-            $"seed={Descriptor.Seed} generator={Descriptor.GeneratorVersion} revision={_published.TerrainRevision} generation={slot?.Checkpoint?.Generation ?? 0} blocks={restoredState?.Construction.Blocks.Length ?? 0} anchors={restoredState?.Construction.Anchors.Length ?? 0} ore={restoredState?.Ore ?? 0}"));
+        diagnostics?.Write(slot?.Resume is null ? "spawn" : slot.ResumesAutosave ? "continue-autosave" : "continue", FormattableString.Invariant(
+            $"seed={Descriptor.Seed} generator={Descriptor.GeneratorVersion} revision={_published.TerrainRevision} generation={slot?.Resume?.Generation ?? 0} blocks={restoredState?.Construction.Blocks.Length ?? 0} anchors={restoredState?.Construction.Anchors.Length ?? 0} ore={restoredState?.Ore ?? 0}"));
         if (terrainEditProof != TerrainEditFeedbackMode.None)
         {
             await VerifyTerrainEditFeedbackAsync(terrain, renderHost.Active, state, terrainEditProof, token).ConfigureAwait(false);
@@ -243,7 +243,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 await MeasureConstructionAsync(terrain, renderHost.Active, state, token).ConfigureAwait(false);
             return;
         }
-        if (slot?.Checkpoint is { } checkpoint && InventoryCheckpoint.Read(checkpoint, out _, out var landed, out _) == SaveGameValidation.Valid &&
+        if (slot?.Resume is { } checkpoint && InventoryCheckpoint.Read(checkpoint, out _, out var landed, out _) == SaveGameValidation.Valid &&
             landed is { } restored)
         {
             ConfirmRestoredLanding(terrain, restored);
@@ -264,6 +264,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             Notice(CurrentNotice is { } startupNotice ? $"{materialNotice}\n\n{startupNotice}" : materialNotice);
         if (!scripted && overlay is not null && CurrentNotice is { } initialNotice)
             Notice($"{initialNotice}\nI inventory{(ConstructionRenderer is null ? "" : " · B build")}");
+        if (slot?.ResumesAutosave == true)
+            Notice($"Continued from the autosave. Press F5 to keep it as your save.{(CurrentNotice is { } autosaveNotice ? $"\n\n{autosaveNotice}" : "")}");
         var start = state.Position;
         if (placementGate is not null)
             VerifyPropCollisionCuts(start);
@@ -280,6 +282,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var previousFrame = Stopwatch.GetTimestamp();
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
         await using var session = OpenSessionMenu(ExplorationControls(), token);
+        await using var autosave = StartAutosave(scripted);
         (PlanetWalkState Pose, ulong LiveTick)? comparisonView = null;
         using var profile = !scripted && overlay is not null
             ? new ConsoleFrameProfile(TimeProvider.System,
@@ -496,6 +499,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var z = Math.Sin(angle) * forward + Math.Cos(angle) * right;
             var divisor = Math.Max(1, Math.Sqrt(x * x + z * z));
             var nextEnvironmentTick = cave is null ? checked(_environmentTick + 1) : _environmentTick;
+            if (climb is null)
+                await UpdateAutosaveAsync(terrain, quiet: x == 0 && z == 0, token).ConfigureAwait(false);
             var audioCoreTick = _audioEvidence?.BeginCoreTick(_tick) ?? default;
             var begin = await BeginAsync(token).ConfigureAwait(false);
             terrain.BeginTick(begin);
@@ -752,7 +757,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (_selection is null || selection.Minimum != _selection.Minimum)
             _windows++;
         var revision = _published.TerrainRevision;
-        var targetRevision = revision == 0 ? slot?.Checkpoint?.TerrainRevision ?? 1 : revision;
+        var targetRevision = revision == 0 ? slot?.Resume?.TerrainRevision ?? 1 : revision;
         var work = returnTerrain?.Work;
         if (work is null)
         {

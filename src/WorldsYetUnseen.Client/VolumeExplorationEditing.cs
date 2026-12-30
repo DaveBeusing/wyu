@@ -355,6 +355,7 @@ internal sealed partial class VolumeExploration
                 : "F5 to save current state · F10 to save and leave";
             return $"Previous save confirmed (generation {confirmed.Generation}).\n{next}";
         }
+        _autosave?.Restart();
         return $"Saved generation {confirmed.Generation}";
     }
 
@@ -387,10 +388,7 @@ internal sealed partial class VolumeExploration
         if (_ports.Committed.Read().Root is not VolumeWorldRoot { Player: not null })
             return new(VolumeSlotStatus.InvalidCheckpoint);
 
-        var begin = await BeginAsync(token).ConfigureAwait(false);
-        using var reservation = terrain.TryReserveCheckpoint(begin.Tick);
-        Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-        if (reservation?.TryTake() is not { } cut)
+        if (await CaptureCheckpointAsync(terrain, token).ConfigureAwait(false) is not { } cut)
             return new(VolumeSlotStatus.Busy);
 
         var environmentTick = _environmentTick;

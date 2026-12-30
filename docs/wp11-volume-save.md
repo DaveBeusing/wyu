@@ -62,6 +62,36 @@ writes it through the two-member NTFS protocol. The restore path rebuilds
 terrain from the saved seed and overlay before admitting movement at the
 saved position.
 
+## Autosave
+
+Worlds opened from the planet or Free Test World selector are saved automatically
+every five minutes. Settings → **Autosave** switches this off. A due autosave
+waits up to one minute for a moment without walking, then runs anyway. It never
+runs in flight, in a menu, during a terrain edit, a cave climb or a pending
+construction update, and not in read-only worlds. After a landing a due
+autosave follows on the ground. **F5** restarts the interval. Missions, the craft
+pilot, loose-rock sessions, scene views and worlds opened with a slot argument
+have no autosave.
+
+An autosave never touches the manual save. It has its own slot in
+`autosave/<world identity>/v2` beside the world list, in the same format and with
+the same two-member protocol. The game loop only takes the committed cut between
+two ticks; encoding, flushing and publishing run on one worker. Each session
+reserves a new slot, lists it after its first commit and then removes the
+earlier autosaves of that world. An autosave slot claimed by another running
+game stays.
+
+When the newest autosave is newer than the manual save, the selector shows its
+time, and opening the world asks which state to continue. Continuing the
+autosave leaves the manual save unchanged until the next **F5**. A world that was
+never saved by hand can continue from its autosave. Leaving without saving
+keeps the last autosave, so that choice can still be reversed.
+
+A failed autosave shows one notice, keeps the previous autosave and retries every
+minute. The session menu shows the time of the last autosave or that autosave is
+failing. With diagnostics enabled, `autosave-capture` records the time on the game
+loop and `autosave` the time on the worker.
+
 ## Action feedback
 
 A missing target asks you to aim at visible terrain. Coverage holds ask you to
