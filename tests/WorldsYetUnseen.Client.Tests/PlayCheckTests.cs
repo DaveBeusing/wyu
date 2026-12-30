@@ -80,6 +80,39 @@ internal static class PlayCheckTests
         Require(MenuText.Position("Frame 16.6 ms / Clear\nX -12.5 Y 4148.0 Z 3.0 / origin 7") == (-12.5, 4148, 3), "The position must be read.");
         Require(MenuText.Position("Aurora status") is null, "Other diagnostics have no position.");
         Require(MenuText.ObservedFps("Profile 5.0 s | Observed FPS: 59.8 | Max poll gap") == 59.8, "The frame rate must be read.");
+        Require(MenuText.NumberAfter("Scanner: Ember ore 1.5 m\nBearing", "Ember ore ") == 1.5 && MenuText.NumberAfter("Home beacon out of range", "Home beacon ") is null,
+            "Only a number right after the text counts.");
+    }
+
+    internal static void AimFindsAThingBesideTheFirstView()
+    {
+        using var game = new ViewGame();
+        var aim = new Aim(game);
+        aim.To((1, -.5));
+        Require(Math.Abs(game.Yaw - 1) < 1e-9 && Math.Abs(game.Pitch + .5) < 1e-9, "The mouse must turn by the difference to the last view.");
+        var found = aim.Find("Smelter", (.4, -.2));
+        Require(found == aim.View && game.Sidebar == "Smelter" && Math.Abs(found.Yaw - game.Yaw) < 1e-9, "The view that shows the thing must be returned.");
+        try { aim.Find("Smelter", (-2, 0)); }
+        catch (CheckFailedException) { return; }
+        throw new InvalidOperationException("A thing out of view must not be found.");
+    }
+
+    // Shows one thing a little to the right and above of the direction (0.4, -0.2).
+    private sealed class ViewGame : IGame
+    {
+        internal double Yaw { get; private set; }
+        internal double Pitch { get; private set; } = -.2;
+        public string Sidebar => Math.Abs(Yaw - .6) < .1 && Math.Abs(Pitch + .05) < .1 ? "Smelter" : "";
+        public string Performance => "";
+        public string Console => "";
+        public (int Width, int Height) ClientSize => (960, 540);
+        public void Turn(double yaw, double pitch) => (Yaw, Pitch) = (Yaw + yaw, Pitch + pitch);
+        public void Send(Key key, bool down) => throw new NotSupportedException();
+        public Picture Capture() => throw new NotSupportedException();
+        public void Wait(int milliseconds) { }
+        public int? WaitForExit(int milliseconds) => throw new NotSupportedException();
+        public void RequestClose() => throw new NotSupportedException();
+        public void Dispose() { }
     }
 
     private static void Require(bool condition, string message)
