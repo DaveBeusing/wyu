@@ -168,7 +168,8 @@ internal static class GameDriver
     {
         var code = game.WaitForExit((int)(seconds * 1000));
         if (code != 0)
-            throw new CheckFailedException(code is null ? $"The game did not close within {seconds:0} s." : $"The game closed with code {code}.");
+            throw new CheckFailedException(code is null
+                ? $"The game did not close within {seconds:0} s. Panel: \"{OneLine(game.Sidebar)}\"" : $"The game closed with code {code}.");
     }
 
     internal static void Close(this IGame game)

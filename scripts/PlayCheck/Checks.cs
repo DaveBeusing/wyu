@@ -969,12 +969,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         var source = Path.Combine(Worlds, "worlds");
         if (!Directory.Exists(source))
             throw new CheckFailedException("The menu run did not leave a saved world.");
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(copy, "worlds", Path.GetRelativePath(source, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target);
-        }
+        WorldFolder.Copy(source, Path.Combine(copy, "worlds"));
         WriteSettings(copy, brightness, clouds);
         return OpenSaved(name);
     }
