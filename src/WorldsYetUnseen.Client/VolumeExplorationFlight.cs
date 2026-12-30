@@ -698,7 +698,8 @@ internal sealed partial class VolumeExploration
 
     private RenderFrame GlobeFrame(ulong sequence, VolumeCamera camera, PlanetVector craft, PlanetVector heading,
         ulong tick, double fraction) => camera.Sky is not null || orbitDemo || (reference is not null && ReferenceSky.Enabled)
-        ? ProceduralGlobe.Frame(sequence, camera)
+        ? ProceduralGlobe.Frame(sequence, camera.Sky is { } sky && volumeAurora is not null
+            ? camera with { Sky = VolumeAuroraProfile.OverGlobe(sky, volumeAurora) } : camera)
         : LegacyGlobeFrame(sequence, craft, heading, FlightPresentationClock((tick, fraction), _previewTime));
 
     private RenderFrame LegacyGlobeFrame(ulong sequence, PlanetVector craft, PlanetVector heading,

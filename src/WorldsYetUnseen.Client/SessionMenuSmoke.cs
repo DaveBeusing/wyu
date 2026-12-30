@@ -2,7 +2,9 @@ using System.Collections.Immutable;
 using System.Numerics;
 using Groundwork.Core;
 using Groundwork.Persistence;
+using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
+using Groundwork.Rendering.Optics;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 
@@ -21,7 +23,7 @@ internal static class SessionMenuSmoke
         VerifyKeys();
         VerifySkyEffects();
         VerifySkyEffectsMode();
-        VerifyForegroundSky();
+        VerifyGlobeSky();
         VerifyAutosavePrompt();
     }
 
@@ -361,7 +363,7 @@ internal static class SessionMenuSmoke
             SkyEffectsMode.Describe(options, reason, skyEnabled, sceneColor, status, "Budget");
     }
 
-    private static void VerifyForegroundSky()
+    private static void VerifyGlobeSky()
     {
         foreach (var night in Enum.GetValues<NightSkyEffect>())
         foreach (var clouds in Enum.GetValues<CloudEffect>())
@@ -372,25 +374,33 @@ internal static class SessionMenuSmoke
             var options = SkyEffectsMode.ToOptions(effects, false);
             var draws = night == NightSkyEffect.Aurora || clouds != CloudEffect.Off || fog;
             Require(options.UsesForegroundOptics == options.RequiresForegroundOptics &&
-                (options with { ForegroundSky = true }).UsesForegroundOptics == draws,
+                (options with { GlobeSky = true }).UsesForegroundOptics == draws,
                 $"{effects} must be drawn over the globe in flight exactly when it has clouds, aurora or fog.");
         }
 
-        var aurora = SkyEffectsMode.ToOptions(new(NightSkyEffect.Aurora), false) with { ForegroundSky = true };
-        var withClouds = SkyEffectsMode.ToOptions(new(NightSkyEffect.Aurora, CloudEffect.High), false) with { ForegroundSky = true };
+        // The ground keeps the pass for sky pixels. Over the globe aurora alone changes the pass only while it emits.
+        var aurora = SkyEffectsMode.ToOptions(new(NightSkyEffect.Aurora), false) with { GlobeSky = true };
+        var layer = new CloudProfile(CloudShape.Stratus, 42, 0, 82, 40, 74, Vector3.Zero, 1, new(.2f), Vector3.Zero);
         var (day, dark) = (0, 0);
         foreach (var hour in new ulong[] { 0, 9_000, 18_000, 27_000 })
         {
-            var sky = ReferenceSky.Create(new PlanetVector(16, 4137, 16), Vector3.UnitZ, Vector3.UnitY, 1, 42, hour, 0, 0);
-            var alone = VolumeAuroraProfile.Apply(sky, 42, hour, 0, aurora);
-            var active = alone.Aurora!.Value.Activity > 0;
+            var sky = VolumeAuroraProfile.Apply(ReferenceSky.Create(new PlanetVector(16, 4137, 16), Vector3.UnitZ,
+                Vector3.UnitY, 1, 42, hour, 0, 0), 42, hour, 0, aurora);
+            var active = sky.Aurora!.Value.Activity > 0;
             if (active) dark++; else day++;
-            Require(alone.Optical!.Value.VolumeForeground == active && alone.Optical.Value.ClearDepthIsSky == active,
-                $"Aurora alone must use the foreground pass only while it emits, tick {hour}.");
-            Require(VolumeAuroraProfile.Apply(sky, 42, hour, 0, withClouds).Optical is { VolumeForeground: true, ClearDepthIsSky: true },
-                $"Clouds must use the foreground pass at every hour, tick {hour}.");
+            Require(sky.Optical is { VolumeForeground: false, ClearDepthIsSky: false } && Foreground(sky) == active &&
+                Foreground(sky with { Clouds = layer }) &&
+                VolumeAuroraProfile.OverGlobe(sky, aurora with { GlobeSky = false }) == sky,
+                $"Clouds and active aurora must change the pass over the globe only, tick {hour}.");
         }
         Require(day > 0 && dark > 0, "The hours must cover day and night.");
+
+        bool Foreground(RenderSky sky)
+        {
+            var optical = VolumeAuroraProfile.OverGlobe(sky, aurora).Optical!.Value;
+            Require(optical.VolumeForeground == optical.ClearDepthIsSky, "Over the globe clear depth is sky.");
+            return optical.VolumeForeground;
+        }
     }
 
     private static void Require(bool condition, string message)
