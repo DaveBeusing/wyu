@@ -100,6 +100,8 @@ internal static class Program
             (nameof(ReferenceViewpointTests.SteepGroundStillStopsThePlayer), ReferenceViewpointTests.SteepGroundStillStopsThePlayer),
             (nameof(ReferenceViewpointTests.SteepEdgesDoNotFreezeThePlayer), ReferenceViewpointTests.SteepEdgesDoNotFreezeThePlayer),
             (nameof(ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer), ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer),
+            (nameof(WalkingGapTests.SteepGroundAndWallsDoNotTrapThePlayer), WalkingGapTests.SteepGroundAndWallsDoNotTrapThePlayer),
+            (nameof(WalkingGapTests.LeaningWallsAreNotClimbed), WalkingGapTests.LeaningWallsAreNotClimbed),
         ];
         var previewOnly = args.Contains("--twilight-preview-only", StringComparer.Ordinal);
         (string Name, Action Run)[] twilight =

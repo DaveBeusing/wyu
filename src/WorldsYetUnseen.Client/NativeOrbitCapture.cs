@@ -24,7 +24,7 @@ internal sealed class NativeOrbitCapture : IDisposable
     private readonly string _directory;
     private readonly SkyTimingReceipts? _timing;
     internal FullFrameReceipts? FullFrameTiming { get; }
-    private readonly JsonSerializerOptions _json = new() { IncludeFields = true };
+    private readonly JsonSerializerOptions _json = NativeOrbitFrameJson.CreateOptions();
     private readonly Dictionary<string, Context> _contexts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Expected> _expected = new(MaximumFrames, StringComparer.Ordinal);
     private readonly D3D12OrbitalFrameRecord[] _records = new D3D12OrbitalFrameRecord[MaximumFrames];

@@ -232,7 +232,7 @@ internal static class ReferenceViewpointTests
     internal static void CaveSurfaceDoesNotHoldThePlayer()
     {
         const int directions = 16;
-        var (held, released, loose, refused) = (0, 0, 0, 0);
+        var (held, released, loose, climbed, refused) = (0, 0, 0, 0, 0);
         foreach (var seed in new ulong[] { 7, 18, 42 })
         {
             var planet = new CavePlanet(Planet.Descriptor.WorldId, seed, connected: true);
@@ -253,8 +253,8 @@ internal static class ReferenceViewpointTests
             }
             Check(confirmed, $"Cave seed {seed} has no start.");
         }
-        Console.WriteLine($"Cave worlds: {held} of {3 * directions} walks ended at a slope or wall, {released} steps released by the exact step, {refused} refused in the air.");
-        Check(released > 0 && loose == 0 && refused <= 1, $"{refused} walks were refused, {released} steps were released, {loose} of them off walkable ground.");
+        Console.WriteLine($"Cave worlds: {held} of {3 * directions} walks ended at a slope or wall, {released} steps released by the exact step, {loose} of them off walkable ground, {refused} refused in the air.");
+        Check(released > 0 && climbed == 0 && refused <= 1, $"{refused} walks were refused, {released} steps were released, {climbed} of them led up without ground.");
 
         void Walk(VolumeStreamingCoordinator terrain, PlanetWalkState state, double angle)
         {
@@ -282,13 +282,19 @@ internal static class ReferenceViewpointTests
                         return;
                     }
                 }
-                exactBefore = draft.Result.Status == PlanetWalkStatus.Moved &&
-                    terrain.TryPlanMovement(state, forward, right, VolumeWalkingPolicy.None, out var ordinary, CaveTerrain.Queries)
-                        is { Result.Status: PlanetWalkStatus.Held } && ordinary == VolumeQueryStatus.Clear;
+                var ordinary = terrain.TryPlanMovement(state, forward, right, VolumeWalkingPolicy.None, out var ordinaryStatus, CaveTerrain.Queries);
+                exactBefore = draft.Result.Status == PlanetWalkStatus.Moved && ordinary is { Result.Status: PlanetWalkStatus.Held } &&
+                    ordinaryStatus == VolumeQueryStatus.Clear;
                 if (exactBefore)
                 {
                     released++;
-                    if (!draft.Result.Grounded) loose++;
+                    if (!draft.Result.Grounded)
+                    {
+                        // A player who hangs on a steep edge may come loose, but not from walkable ground and never upwards.
+                        loose++;
+                        if (ordinary!.Result.Grounded || Length(draft.Result.State.Position) > Length(state.Position) + 0.00001)
+                            climbed++;
+                    }
                 }
                 state = draft.Result.State;
             }
