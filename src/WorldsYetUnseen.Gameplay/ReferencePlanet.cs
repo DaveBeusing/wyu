@@ -19,6 +19,7 @@ public sealed class ReferencePlanet
     public const int MaximumStartOffset = 512;
     public static Guid PlanetId { get; } = new("144ad5db-7b9f-48fc-b316-beb39905c48e");
 
+    private const double MaximumFootprintStep = 0.5;
     private const int Units = PlanetDensityField.UnitsPerCell;
     private static readonly PlanetLandformRecipe Recipe = new(1024, -24 * Units, 32 * Units,
         new(192, 24 * Units), new(96, 12 * Units), new(24, 2 * Units), 48,
@@ -26,6 +27,16 @@ public sealed class ReferencePlanet
 
     private static readonly (int X, int Z)[] SearchOrder =
         [(16, 16), (48, 16), (16, 48), (-16, 16), (16, -16), (-48, 16), (16, -48), (-16, -16)];
+
+    // Few seeds have no start in the search order. These places around it follow by distance.
+    private static readonly (int X, int Z)[] WideSearchOrder =
+    [
+        (-48, -16), (-16, -48), (-16, 48), (48, -16),
+        (-48, -48), (-48, 48), (48, -48), (48, 48),
+        (-80, -16), (-80, 16), (-16, -80), (-16, 80), (16, -80), (16, 80), (80, -16), (80, 16),
+        (-80, -48), (-80, 48), (-48, -80), (-48, 80), (48, -80), (48, 80), (80, -48), (80, 48),
+        (-80, -80), (-80, 80), (80, -80), (80, 80),
+    ];
 
     public ReferencePlanet(Guid worldId, ulong seed)
     {
@@ -37,12 +48,27 @@ public sealed class ReferencePlanet
     public PlanetDescriptor Descriptor { get; }
     public PlanetDensityField Field { get; }
 
-    /// <summary>Bounded candidate search on the positive-Y face. A host must confirm collision coverage before spawning.</summary>
+    /// <summary>Bounded candidate search on the positive-Y face. A host must confirm collision coverage before spawning.
+    /// The first places keep their order, because the start of a world follows from its seed. Places after them only
+    /// appear on level ground, so that a host does not load terrain that <see cref="TryConfirmSpawn"/> refuses.</summary>
     public IEnumerable<PlanetVector> FindSpawnCandidates()
     {
         foreach (var (x, z) in SearchOrder)
             if (FindStart(x, z) is { } candidate)
                 yield return candidate;
+        foreach (var (x, z) in WideSearchOrder)
+            if (FindStart(x, z) is { } candidate && IsLevel(candidate))
+                yield return candidate;
+    }
+
+    private bool IsLevel(PlanetVector candidate)
+    {
+        for (var z = -2; z <= 2; z += 2)
+        for (var x = -2; x <= 2; x += 2)
+            if (FindSurface((int)candidate.X + x, (int)candidate.Z + z) is not { } height ||
+                Math.Abs(height - candidate.Y) > MaximumFootprintStep)
+                return false;
+        return true;
     }
 
     /// <summary>The generated surface at one place on the positive-Y face, as a candidate for <see cref="TryConfirmSpawn"/>.
@@ -87,7 +113,7 @@ public sealed class ReferencePlanet
 
         var center = heights[4];
         foreach (var height in heights)
-            if (Math.Abs(height - center) > 0.5)
+            if (Math.Abs(height - center) > MaximumFootprintStep)
                 return false;
 
         var lower = new PlanetVector(candidate.X, center + 0.8, candidate.Z);
