@@ -45,7 +45,7 @@ internal sealed partial class VolumeExploration
     /// <summary>Builds the hills of the next terrain window while the player walks. It keeps at most one window.</summary>
     private void PrepareDistantAhead(VolumeStreamingSelection selection, CancellationToken token)
     {
-        if (!DrawsDistantTerrain ||
+        if (MeasureR09 || !DrawsDistantTerrain ||
             _distantTerrain?.Surrounds(Descriptor, selection.Minimum, selection.Width) == true)
             return;
         var range = DistantTerrainRange(WalkSupportCells);
