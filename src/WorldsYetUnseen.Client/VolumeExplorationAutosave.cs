@@ -27,7 +27,8 @@ internal sealed partial class VolumeExploration
     {
         if (_autosave is not { } autosave)
             return;
-        await ReportAutosaveAsync().ConfigureAwait(false);
+        if (await ReportAutosaveAsync().ConfigureAwait(false))
+            return;
         if (!AudioSettings.Autosave || !autosave.IsDue(quiet) || terrain.Statistics is { Stopped: true } or { MovementHeld: true } ||
             !autosave.TryPrepare(token))
             return;
@@ -42,11 +43,12 @@ internal sealed partial class VolumeExploration
             autosave.Postpone();
     }
 
-    private async ValueTask ReportAutosaveAsync()
+    /// <summary>Reports a finished autosave once. Returns whether there was one.</summary>
+    private async ValueTask<bool> ReportAutosaveAsync()
     {
         if (_autosave is not { } autosave || await autosave.TakeResultAsync().ConfigureAwait(false) is not { } result ||
             result.Status == VolumeSlotStatus.Canceled)
-            return;
+            return false;
         diagnostics?.Write(result.Saved ? "autosave" : "autosave-held", FormattableString.Invariant(
             $"status={result.Status} generation={result.Checkpoint?.Generation ?? 0} workerMs={result.Elapsed.TotalMilliseconds:F1}"));
         if (result.Error is { } error)
@@ -65,6 +67,7 @@ internal sealed partial class VolumeExploration
                 Notice("Autosave failed. Your earlier saves were kept.\nCheck storage access and free space, or press F5 to save.");
         }
         _autosaveFailing = !result.Saved;
+        return true;
     }
 
     /// <summary>Takes the committed world between two ticks, or null while terrain work blocks it.</summary>

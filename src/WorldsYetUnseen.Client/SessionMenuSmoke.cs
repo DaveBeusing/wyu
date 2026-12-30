@@ -203,9 +203,9 @@ internal static class SessionMenuSmoke
         var saved = new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
         var checkpoint = new VolumeCheckpoint(new(Guid.NewGuid(), 0, Guid.NewGuid()), Guid.NewGuid(),
             new ReferencePlanet(Guid.NewGuid(), 42).Descriptor, 1, 1, new byte[8], []);
-        var offer = new AutosaveOffer(checkpoint, saved.AddMinutes(5));
+        var offer = new AutosaveOffer(checkpoint, saved.AddMinutes(5), false, [checkpoint.Operation]);
         var both = new AutosavePrompt(offer, hasLastSave: true, saved);
-        RequireMenu(both, "Newer autosave found", $"\n> Continue autosave · {SaveTime.Format(saved.AddMinutes(5))}\n",
+        RequireMenu(both, "Autosave found", $"\n> Continue autosave · {SaveTime.Format(saved.AddMinutes(5))}\n",
             $"\nContinue last save · {SaveTime.Format(saved)}\n", "Your last save stays as it is");
         Require(both, AutosaveChoice.None, Keys(InputControl.Down, InputControl.Enter));
         RequireMenu(both, "\n> Continue last save");
@@ -220,9 +220,14 @@ internal static class SessionMenuSmoke
         RequireMenu(unsaved, "> Continue autosave", "never saved by hand");
         Require(unsaved, AutosaveChoice.Autosave, Keys(InputControl.Enter));
 
-        var unreadable = new AutosavePrompt(new(null, null), hasLastSave: true, null);
-        RequireMenu(unreadable, "Autosave unavailable", "> Continue last save\n", "could not be read");
+        var unreadable = new AutosavePrompt(new(null, null, true, []), hasLastSave: true, null);
+        RequireMenu(unreadable, "Autosave unavailable", "> Read the autosave again\nContinue last save\n", "Its files stay");
+        Require(unreadable, AutosaveChoice.Retry, Keys(InputControl.Enter));
+        Require(unreadable, AutosaveChoice.None, Keys(InputControl.Down));
         Require(unreadable, AutosaveChoice.LastSave, Keys(InputControl.Enter));
+
+        RequireMenu(new AutosavePrompt(offer, hasLastSave: true, null, damaged: true), "Last save damaged",
+            "> Continue autosave in a new world", "\nOpen last save read-only\n", "damaged files are kept");
 
         static void Require(AutosavePrompt prompt, AutosaveChoice expected, InputSnapshot input)
         {

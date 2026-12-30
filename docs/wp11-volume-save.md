@@ -77,15 +77,22 @@ An autosave never touches the manual save. It has its own slot in
 `autosave/<world identity>/v2` beside the world list, in the same format and with
 the same two-member protocol. The game loop only takes the committed cut between
 two ticks; encoding, flushing and publishing run on one worker. Each session
-reserves a new slot, lists it after its first commit and then removes the
-earlier autosaves of that world. An autosave slot claimed by another running
-game stays.
+reserves a new slot and lists it after its first commit. It then removes only
+autosaves that were read when the world was opened, still hold the same state,
+and were either offered to the player or passed by a manual save. Unreadable
+autosaves and those of another running game stay.
 
-When the newest autosave is newer than the manual save, the selector shows its
-time, and opening the world asks which state to continue. Continuing the
+When an autosave holds progress beyond the manual save, the selector shows its
+time, and opening the world asks which state to continue. The world tick decides
+this, so a computer clock that was set back does not hide an autosave. Continuing the
 autosave leaves the manual save unchanged until the next **F5**. A world that was
 never saved by hand can continue from its autosave. Leaving without saving
 keeps the last autosave, so that choice can still be reversed.
+
+If the manual save is damaged, an intact autosave can continue in a new world.
+The damaged files are kept, and a surviving older save still opens read-only. If
+an autosave cannot be read, for example while another program uses it, the
+selector says so and can read it again.
 
 A failed autosave shows one notice, keeps the previous autosave and retries every
 minute. The session menu shows the time of the last autosave or that autosave is

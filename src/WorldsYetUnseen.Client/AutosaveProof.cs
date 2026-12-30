@@ -34,19 +34,22 @@ internal static partial class GameHost
         using (var slot = VolumeWorldSlot.OpenForCatalogue(root, id, out _))
         {
             var manual = slot?.Checkpoint ?? throw new InvalidOperationException("The manual save did not reopen.");
-            var offer = VolumeWorldSlot.ReadAutosave(root, id, manual, settle: true)?.Checkpoint
-                ?? throw new InvalidOperationException("The newer autosave was not offered.");
+            var found = VolumeWorldSlot.ReadAutosave(root, id, manual, settle: true);
+            var offer = found.Checkpoint ?? throw new InvalidOperationException("The newer autosave was not offered.");
             Check(VolumeWorldSlot.ReadCatalogueMetadata(root, id) is { Generation: 1, AutosavedAt: not null },
                 "The world list does not show the newer autosave.");
             Check(slot.TryResume(offer) && ReferenceEquals(slot.Checkpoint, manual) && ReferenceEquals(slot.Resume, offer),
                 "Choosing the autosave replaced the manual save.");
             slot.EnableAutosave();
+            slot.ReplaceAutosaves(found.Replaceable);
             // Another running game keeps its autosave slot claimed. It must survive the cleanup of this session.
             using var claimed = new FileStream(Path.Combine(autosaves, first.ToString("N"), "volume.writer"),
                 FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             RunAutosaveSession(slot, (exploration, terrain, token) => exploration.ProveResumedAutosaveAsync(terrain, root, id, token));
             Check(VolumeWorldSlot.List(autosaves) is { Length: 2 } kept && kept.Contains(first), "A claimed autosave was removed.");
         }
+
+        VerifyKeptAutosaves(root, id);
 
         // A damaged manual save opens read-only and never writes an autosave.
         var member = Path.Combine(root, id.ToString("N"), "volume.b");
@@ -56,7 +59,75 @@ internal static partial class GameHost
         using var recovered = VolumeWorldSlot.OpenForCatalogue(root, id, out var status);
         recovered?.EnableAutosave();
         Check(status == VolumeSlotStatus.ReadOnlyRecovery && recovered is { CanAutosave: false }, "A read-only world accepted autosaves.");
+        VerifyDamagedSave(root, id, recovered!);
         Console.WriteLine("PASS: autosave keeps the manual save, survives a blocked write and continues after a restart.");
+    }
+
+    // The manual save has generation 2 here. Beside the newest autosave, the claimed one of the first session is left.
+    private static void VerifyKeptAutosaves(string root, Guid id)
+    {
+        var autosaves = VolumeWorldSlot.AutosaveRoot(root, id);
+        using (var slot = VolumeWorldSlot.OpenForCatalogue(root, id, out _))
+        {
+            var manual = slot?.Checkpoint ?? throw new InvalidOperationException("The second manual save did not reopen.");
+            var member = Path.Combine(root, id.ToString("N"), "volume.b");
+            var savedAt = File.GetLastWriteTimeUtc(member);
+            File.SetLastWriteTimeUtc(member, savedAt.AddHours(2));
+            var offer = VolumeWorldSlot.ReadAutosave(root, id, manual, settle: true);
+            Check(offer is { Checkpoint: not null, Replaceable.Count: 2 }, "A clock that was set back hid the autosave.");
+            File.SetLastWriteTimeUtc(member, savedAt);
+
+            // An autosave that is only busy is reported, and a session that could not read it must not delete it.
+            var newest = offer.Checkpoint!.Operation;
+            var files = Path.Combine(autosaves, newest.SlotId.ToString("N"));
+            using (new FileStream(Path.Combine(files, "volume.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                offer = VolumeWorldSlot.ReadAutosave(root, id, manual, settle: true);
+            Check(offer is { Checkpoint: null, Unreadable: true, Replaceable.Count: 1 }, "A busy autosave was not reported.");
+            slot.EnableAutosave();
+            slot.ReplaceAutosaves(offer.Replaceable);
+            RunAutosaveSession(slot, async (exploration, terrain, token) =>
+                { await exploration.ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false); });
+            var kept = VolumeWorldSlot.List(autosaves);
+            Check(kept.Length == 2 && kept.Contains(newest.SlotId), "An autosave that was never read was deleted, or a passed one stayed.");
+
+            // It also stays when it changed after it was read.
+            slot.ReplaceAutosaves([newest with { Nonce = Guid.NewGuid() }]);
+            RunAutosaveSession(slot, async (exploration, terrain, token) =>
+                { await exploration.ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false); });
+            Check(VolumeWorldSlot.List(autosaves).Contains(newest.SlotId), "An autosave that changed after it was read was deleted.");
+        }
+    }
+
+    private static void VerifyDamagedSave(string root, Guid id, VolumeWorldSlot recovered)
+    {
+        var worlds = VolumeWorldSlot.List(root);
+        var directory = Path.Combine(root, id.ToString("N"));
+        var offer = VolumeWorldSlot.ReadAutosave(root, id, recovered.Checkpoint, settle: true).Checkpoint;
+        Check(offer is not null && VolumeWorldSlot.ReadCatalogueMetadata(root, id).AutosavedAt is not null,
+            "The intact autosave of a recovered world is not shown.");
+        var first = File.ReadAllBytes(Path.Combine(directory, "volume.a"));
+        Copy(recovered);
+
+        // Both members damaged: nothing but the autosave is left.
+        first[^1] ^= 1;
+        File.WriteAllBytes(Path.Combine(directory, "volume.a"), first);
+        Check(VolumeWorldSlot.OpenForCatalogue(root, id, out var status) is null && status == VolumeSlotStatus.Corrupt &&
+            VolumeWorldSlot.ReadCatalogueMetadata(root, id).AutosavedAt is not null, "The autosave of a damaged world is not shown.");
+        using var damaged = VolumeWorldSlot.OpenWithoutSave(root, id);
+        Check(damaged is { ReadOnly: true, Checkpoint: null }, "A damaged world was opened for writing.");
+        Copy(damaged!);
+        Check(File.ReadAllBytes(Path.Combine(directory, "volume.a")).AsSpan().SequenceEqual(first), "The copy changed the damaged save.");
+        Console.WriteLine("PASS: an autosave survives a changed clock, a busy file and a damaged manual save.");
+
+        void Copy(VolumeWorldSlot source)
+        {
+            using var copy = source.CopyAutosave(offer!);
+            Check(copy is { ReadOnly: false, Checkpoint: { Generation: 1 } checkpoint } && checkpoint.Tick == offer!.Tick &&
+                checkpoint.Player == offer.Player && checkpoint.Overlay.SequenceEqual(offer.Overlay) && checkpoint.Game.SequenceEqual(offer.Game) &&
+                !worlds.Contains(checkpoint.Operation.SlotId), "The autosave was not copied into a new world.");
+            RunAutosaveSession(copy!, async (exploration, terrain, token) =>
+                { await exploration.ProveManualSaveAsync(terrain, 2, token).ConfigureAwait(false); });
+        }
     }
 
     private static void VerifyUnsavedWorld(string root)
@@ -72,11 +143,13 @@ internal static partial class GameHost
         using (var empty = VolumeWorldSlot.OpenForCatalogue(root, id, out var status))
             Check(empty is null && status == VolumeSlotStatus.Empty && VolumeWorldSlot.ReadCatalogueMetadata(root, id).AutosavedAt is not null,
                 "The autosave of a world without a manual save is not shown.");
-        var offer = VolumeWorldSlot.ReadAutosave(root, id, null, settle: true)?.Checkpoint;
-        using (var slot = VolumeWorldSlot.OpenUnsaved(root, id))
+        var found = VolumeWorldSlot.ReadAutosave(root, id, null, settle: true);
+        var offer = found.Checkpoint;
+        using (var slot = VolumeWorldSlot.OpenWithoutSave(root, id))
         {
             Check(slot is not null && offer is not null && slot.TryResume(offer), "A world without a manual save could not continue.");
             slot!.EnableAutosave();
+            slot.ReplaceAutosaves(found.Replaceable);
             RunAutosaveSession(slot, async (exploration, terrain, token) =>
             {
                 await exploration.ProveManualSaveAsync(terrain, 1, token).ConfigureAwait(false);
@@ -163,7 +236,7 @@ internal sealed partial class VolumeExploration
         Check(ReferenceEquals(slot!.Checkpoint, manual) && File.ReadAllBytes(member).AsSpan().SequenceEqual(saved) &&
             !File.Exists(Path.Combine(root, id.ToString("N"), "volume.b")), "Autosaves changed the manual save.");
 
-        VolumeCheckpoint? Offer() => VolumeWorldSlot.ReadAutosave(root, id, manual, settle: false)?.Checkpoint;
+        VolumeCheckpoint? Offer() => VolumeWorldSlot.ReadAutosave(root, id, manual, settle: false).Checkpoint;
     }
 
     internal async Task ProveResumedAutosaveAsync(VolumeStreamingCoordinator terrain, string root, Guid id, CancellationToken token)
@@ -172,9 +245,9 @@ internal sealed partial class VolumeExploration
         var manual = await ProveManualSaveAsync(terrain, 2, token).ConfigureAwait(false);
         Check(manual.Tick > resumed.Tick && manual.Player == resumed.Player && manual.Overlay.SequenceEqual(resumed.Overlay) &&
             manual.Game.SequenceEqual(resumed.Game), "The manual save lost the state that the autosave restored.");
-        Check(VolumeWorldSlot.ReadAutosave(root, id, manual, settle: false) is null, "An autosave older than the manual save was offered.");
+        Check(VolumeWorldSlot.ReadAutosave(root, id, manual, settle: false).Checkpoint is null, "An autosave older than the manual save was offered.");
         await ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false);
-        Check(VolumeWorldSlot.ReadAutosave(root, id, manual, settle: false)?.Checkpoint is { Generation: 1 } next && next.Tick > manual.Tick,
+        Check(VolumeWorldSlot.ReadAutosave(root, id, manual, settle: false).Checkpoint is { Generation: 1 } next && next.Tick > manual.Tick,
             "The newest autosave was not offered.");
     }
 

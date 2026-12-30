@@ -12,7 +12,7 @@ internal readonly record struct AutosaveResult(VolumeSlotStatus Status, VolumeCh
 
 /// <summary>
 /// Writes the autosaves of one session into a slot of their own. All file work runs on a worker, one operation
-/// at a time. The slot is listed only after its first commit; earlier autosaves of the world are removed after that.
+/// at a time. The slot is listed only after its first commit; the autosaves it replaces are removed after that.
 /// </summary>
 internal sealed class WorldAutosave(VolumeWorldSlot world, Func<TimeSpan> clock) : IAsyncDisposable
 {
@@ -102,7 +102,7 @@ internal sealed class WorldAutosave(VolumeWorldSlot world, Func<TimeSpan> clock)
             {
                 if (!_listed)
                 {
-                    _target!.ListAutosave();
+                    world.ListAutosave(_target!);
                     _listed = true;
                 }
             }
@@ -120,6 +120,9 @@ internal sealed class WorldAutosave(VolumeWorldSlot world, Func<TimeSpan> clock)
 
     private void Drop()
     {
+        // The next slot of this session continues from the state that this one committed last.
+        if (_listed && _target?.Checkpoint is { } last)
+            world.ReplaceAutosaves([last.Operation]);
         _target?.Dispose();
         _target = null;
         _listed = false;

@@ -136,11 +136,12 @@ internal static partial class GameHost
                 var opened = await Task.Run(() =>
                 {
                     var loaded = VolumeWorldSlot.OpenForCatalogue(root, choice.World, out var result);
-                    var offer = loaded is { ReadOnly: false, NeedsInventoryImport: false } || loaded is null && result == VolumeSlotStatus.Empty
-                        ? VolumeWorldSlot.ReadAutosave(root, choice.World, loaded?.Checkpoint, settle: true) : null;
-                    if (loaded is null && offer?.Checkpoint is not null)
-                        loaded = VolumeWorldSlot.OpenUnsaved(root, choice.World);
-                    return (Slot: loaded, Status: result, Autosave: offer);
+                    if (loaded is null ? result is not (VolumeSlotStatus.Empty or VolumeSlotStatus.Corrupt) : loaded.NeedsInventoryImport)
+                        return (Slot: loaded, Status: result, Autosave: (AutosaveOffer?)null);
+                    var offer = VolumeWorldSlot.ReadAutosave(root, choice.World, loaded?.Checkpoint, settle: true);
+                    if (loaded is null && offer.Checkpoint is not null)
+                        loaded = VolumeWorldSlot.OpenWithoutSave(root, choice.World);
+                    return (Slot: loaded, Status: result, Autosave: (AutosaveOffer?)offer);
                 }).ConfigureAwait(false);
                 if (opened.Slot is { } slot)
                 {
@@ -158,29 +159,16 @@ internal static partial class GameHost
                         await RefreshAsync(choice).ConfigureAwait(false);
                         continue;
                     }
-                    if (opened.Autosave is { } offer)
+                    if (opened.Autosave is { } autosave)
                     {
-                        AutosaveChoice resume;
-                        try
-                        {
-                            resume = await ChooseAutosaveAsync(window, overlay, new(offer, slot.Checkpoint is not null,
-                                slot.Checkpoint is { } last ? SaveTime.OfVolume(root, choice.World, last.Generation) : null), token)
-                                .ConfigureAwait(false);
-                        }
-                        catch
-                        {
-                            slot.Dispose();
-                            throw;
-                        }
-                        if (resume == AutosaveChoice.Back || resume == AutosaveChoice.Autosave && !slot.TryResume(offer.Checkpoint!))
-                        {
-                            if (resume == AutosaveChoice.Autosave)
-                                SetNotice(choice, "The autosave does not match this world. All files were kept.");
-                            slot.Dispose();
-                            await RefreshAsync(choice).ConfigureAwait(false);
-                            continue;
-                        }
-                        return slot;
+                        var (chosen, failed) = await ChooseAutosaveAsync(window, overlay, root, choice.World, slot, autosave, token)
+                            .ConfigureAwait(false);
+                        if (chosen is not null)
+                            return chosen;
+                        if (failed is not null)
+                            SetNotice(choice, failed);
+                        await RefreshAsync(choice).ConfigureAwait(false);
+                        continue;
                     }
                     if (!slot.NeedsInventoryImport)
                         return slot;
@@ -229,9 +217,11 @@ internal static partial class GameHost
                 var failure = opened.Status switch
                 {
                     VolumeSlotStatus.Incompatible => "This world has incompatible or missing metadata. Its files were kept.",
-                    VolumeSlotStatus.Corrupt => "This world has damaged checkpoint data. Its files were kept.",
-                    VolumeSlotStatus.Empty => opened.Autosave is null ? "This world has no committed checkpoint yet."
-                        : "This world was never saved by hand and its autosave could not be read. Its files were kept.",
+                    VolumeSlotStatus.Corrupt => "This world has damaged checkpoint data. Its files were kept." +
+                        (opened.Autosave is { Unreadable: true } ? "\nIts autosave could not be read either. Press Enter to try again." : ""),
+                    VolumeSlotStatus.Empty => opened.Autosave is { Unreadable: true }
+                        ? "This world was never saved by hand and its autosave could not be read.\nIts files were kept. Press Enter to try again."
+                        : "This world has no committed checkpoint yet.",
                     VolumeSlotStatus.Busy or VolumeSlotStatus.Indeterminate => "This world could not be opened while busy or recovering. Try again.",
                     _ => "This world could not be opened. Check storage access, then try again.",
                 };
@@ -285,15 +275,51 @@ internal static partial class GameHost
         }
     }
 
-    private static async Task<AutosaveChoice> ChooseAutosaveAsync(WindowsHostModule window, AlphaOverlay overlay, AutosavePrompt prompt,
-        CancellationToken token)
+    // Returns the world to open, or null with an optional reason. Disposes the slot unless it is returned.
+    private static async Task<(VolumeWorldSlot? Slot, string? Failure)> ChooseAutosaveAsync(WindowsHostModule window, AlphaOverlay overlay,
+        string root, Guid world, VolumeWorldSlot slot, AutosaveOffer offer, CancellationToken token)
     {
-        while (true)
+        VolumeWorldSlot? result = null;
+        try
         {
-            overlay.Menu = prompt.Menu;
-            await Task.Delay(16, token).ConfigureAwait(false);
-            if (prompt.Handle(window.Capture()) is var choice and not AutosaveChoice.None)
-                return choice;
+            var lastSavedAt = slot.Checkpoint is { } last ? SaveTime.OfVolume(root, world, last.Generation) : null;
+            while (offer.Asks)
+            {
+                var prompt = new AutosavePrompt(offer, slot.Checkpoint is not null, lastSavedAt, damaged: slot.ReadOnly);
+                AutosaveChoice choice;
+                do
+                {
+                    overlay.Menu = prompt.Menu;
+                    await Task.Delay(16, token).ConfigureAwait(false);
+                } while ((choice = prompt.Handle(window.Capture())) == AutosaveChoice.None);
+
+                if (choice == AutosaveChoice.Back)
+                    return (null, null);
+                if (choice == AutosaveChoice.LastSave)
+                    break;
+                if (choice == AutosaveChoice.Retry)
+                {
+                    offer = await Task.Run(() => VolumeWorldSlot.ReadAutosave(root, world, slot.Checkpoint, settle: true)).ConfigureAwait(false);
+                    continue;
+                }
+                var autosave = offer.Checkpoint!;
+                if (slot.ReadOnly)
+                {
+                    result = await Task.Run(() => slot.CopyAutosave(autosave)).ConfigureAwait(false);
+                    return (result, result is null ? "The autosave could not be copied into a new world. All files were kept." : null);
+                }
+                if (!slot.TryResume(autosave))
+                    return (null, "The autosave does not match this world. All files were kept.");
+                break;
+            }
+            slot.ReplaceAutosaves(offer.Replaceable);
+            result = slot;
+            return (slot, null);
+        }
+        finally
+        {
+            if (!ReferenceEquals(result, slot))
+                slot.Dispose();
         }
     }
 

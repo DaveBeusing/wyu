@@ -24,10 +24,11 @@ internal sealed partial class VolumeWorldSlot
             return new(id, checkpoint.Planet.Seed, inspection.Profile, inspection.Status, checkpoint.Generation,
                 checkpoint.Tick, checkpoint.TerrainRevision, checkpoint.Operation.Nonce, inspection.Notice, DateTimeOffset.UtcNow,
                 SaveTime.OfVolume(root, id, checkpoint.Generation), WorldName.Read(root, id),
-                described.ReadOnly ? null : ReadAutosave(root, id, checkpoint, settle: false)?.SavedAt);
+                ReadAutosave(root, id, checkpoint, settle: false).SavedAt);
         return new(id, inspection.Seed, inspection.Profile, inspection.Status, null, null, null, null,
             inspection.Notice, DateTimeOffset.UtcNow, Name: WorldName.Read(root, id),
-            AutosavedAt: inspection.Status == VolumeSlotStatus.Empty ? ReadAutosave(root, id, null, settle: false)?.SavedAt : null);
+            AutosavedAt: inspection.Status is VolumeSlotStatus.Empty or VolumeSlotStatus.Corrupt
+                ? ReadAutosave(root, id, null, settle: false).SavedAt : null);
     }
 
     // Explicit catalogue opens use the same read-only verification as browsing.
