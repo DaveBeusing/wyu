@@ -1,0 +1,35 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace WorldsYetUnseen.PlayCheck;
+
+/// <summary>Reads the text that the game publishes for its panels.</summary>
+internal static partial class MenuText
+{
+    /// <summary>The marked entry of a menu, without the mark, or null when no entry is marked.</summary>
+    internal static string? Selected(string panel) => Lines(panel)
+        .Where(static line => line.StartsWith("> ", StringComparison.Ordinal)).Select(static line => line[2..]).FirstOrDefault();
+
+    internal static IEnumerable<string> Lines(string panel) =>
+        panel.Replace("\r", "", StringComparison.Ordinal).Split(["\n", " | "], StringSplitOptions.TrimEntries);
+
+    /// <summary>The player's position in the F1 diagnostics.</summary>
+    internal static (double X, double Y, double Z)? Position(string performance) =>
+        PositionLine().Match(performance) is { Success: true } match
+            ? (Number(match, 1), Number(match, 2), Number(match, 3)) : null;
+
+    internal static double Distance((double X, double Y, double Z) a, (double X, double Y, double Z) b) =>
+        Math.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
+
+    /// <summary>The result of the console command "profile", or null while it still runs.</summary>
+    internal static double? ObservedFps(string console) =>
+        FpsLine().Match(console) is { Success: true } match ? Number(match, 1) : null;
+
+    private static double Number(Match match, int group) => double.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture);
+
+    [GeneratedRegex(@"\bX (-?[0-9.]+) Y (-?[0-9.]+) Z (-?[0-9.]+) / origin")]
+    private static partial Regex PositionLine();
+
+    [GeneratedRegex(@"Observed FPS: ([0-9.]+)")]
+    private static partial Regex FpsLine();
+}

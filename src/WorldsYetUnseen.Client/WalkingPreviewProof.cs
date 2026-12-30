@@ -12,6 +12,8 @@ internal static class WalkingPreviewProof
             GameHost.VerifyCapturedReturnWalkingBudgetRegression();
             GameHost.VerifyTakeoffTerrainPrebuild();
             GameHost.VerifyNearFlightFrames();
+            GameHost.VerifyEditLimit();
+            GameHost.VerifyLongSession();
             GameHost.VerifyWalkAhead();
             BiomeBudgetProof.Run();
             var root = Path.Combine(Path.GetTempPath(), "wyu-walking-preview-contract");
@@ -30,8 +32,9 @@ internal static class WalkingPreviewProof
                 [], ["--walking-preview"], ["--walking-preview", ""], ["--walking-preview", "relative"],
                 ["--walking-preview", "--volume-aurora"], ["--walking-preview", root, "--walking-preview"],
                 ["--walking-preview", root, "--free-test-world"], ["--walking-preview", root, "--preview-clouds"],
-                ["--walking-preview", root + "\0"], ["--walking-preview", Path.Combine(root, "invalid*name")],
-            })
+                ["--walking-preview", root + "\0"],
+                // Only Windows refuses this file name.
+            }.Concat(OperatingSystem.IsWindows() ? [["--walking-preview", Path.Combine(root, "invalid*name")]] : []))
             {
                 var rejected = false;
                 try { _ = WalkingPreviewOptions.Parse(args); } catch (ArgumentException) { rejected = true; }

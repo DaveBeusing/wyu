@@ -9,7 +9,7 @@ internal sealed partial class VolumeExploration
     private PlanetVector? _lastTeleportDeparture;
 
     private bool HasQueuedConsoleAction => _queuedConsoleTeleport is not null ||
-        _queuedConsoleOre is not null || HasQueuedSaveVerification;
+        _queuedConsoleItems is not null || HasQueuedSaveVerification;
 
     private string QueueConsoleTeleport(string value, WorldConsoleMarks marks, bool measuring)
     {

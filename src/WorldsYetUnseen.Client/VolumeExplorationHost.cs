@@ -189,10 +189,12 @@ internal static partial class GameHost
             ConstructionState? construction = ConstructionState.Empty;
             ProceduralLanding? landed = null;
             ModularCraftState? restoredCraft = null;
+            var waypoints = WaypointState.Empty;
+            var power = PowerState.Empty;
             if (slot?.Resume is { } checkpoint &&
-                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft) != SaveGameValidation.Valid)
+                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
-            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft };
+            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power };
             var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;
             var world = runtime.OpenWorld(id, worldQuota,
                 new BarrierSupervisorPolicy(worldQuota.Diagnostics.RequiredEvidenceRecords), initial,
@@ -292,7 +294,8 @@ internal static partial class GameHost
                 BiomeMeasurements.Write("globe-plan", planStarted);
             }
             terrain ??= exploration.CreateTerrain();
-            if (looseBodies) exploration.LooseBodiesOwner = new LooseBodyFleetOwner(terrain, LooseBodyFleetOwner.ProjectedContactRequested);
+            if (looseBodies) exploration.LooseBodiesOwner = new LooseBodyFleetOwner(terrain, LooseBodyFleetOwner.ProjectedContactRequested,
+                LooseBodyFleetOwner.BodyContactsRequested);
             diagnostics?.Enter("GraphicsStartup");
             diagnostics?.CheckGraphics();
             await renderHost.NearAsync(terrain, token).ConfigureAwait(false);
@@ -335,6 +338,14 @@ internal static partial class GameHost
         catch (OperationCanceledException) when (!scripted && !terrainEditFeedback && token.IsCancellationRequested)
         {
             reason = HostStopReason.ExternalCancellation;
+        }
+        catch (RendererClosedException error) when (!scripted && !terrainEditFeedback)
+        {
+            // Closing the window stops the renderer. A flight or a loading step can notice that before the close watcher.
+            if (await WindowClosesAsync(() => window.Read().Phase).ConfigureAwait(false))
+                reason = HostStopReason.ExternalCancellation;
+            else
+                failure = error;
         }
         catch (Exception error)
         {

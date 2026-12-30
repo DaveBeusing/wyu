@@ -12,7 +12,7 @@ if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a new output directory
 $root = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
 $culture = [Globalization.CultureInfo]::InvariantCulture
 $frames = 2000
-$prior = $env:WYU_WP18_MEASURE, $env:WYU_WP18_PROJECTED_CONTACT
+$prior = $env:WYU_WP18_MEASURE, $env:WYU_WP18_PROJECTED_CONTACT, $env:WYU_WP18_BODY_CONTACTS
 
 function Get-Percentiles([double[]]$Values) {
     [Array]::Sort($Values)
@@ -55,12 +55,14 @@ function Measure-Arm([int]$Pair, [string]$Arm) {
 
 try {
     $env:WYU_WP18_MEASURE = '1'
+    # The original contact has no contacts between rocks, so both arms run without them.
+    $env:WYU_WP18_BODY_CONTACTS = '0'
     $runs = @(for ($pair = 1; $pair -le $Pairs; $pair++) {
         $order = if ($pair % 2) { 'original', 'projected' } else { 'projected', 'original' }
         foreach ($arm in $order) { Measure-Arm $pair $arm }
     })
 } finally {
-    $env:WYU_WP18_MEASURE, $env:WYU_WP18_PROJECTED_CONTACT = $prior
+    $env:WYU_WP18_MEASURE, $env:WYU_WP18_PROJECTED_CONTACT, $env:WYU_WP18_BODY_CONTACTS = $prior
 }
 [ordered]@{
     schema = 'wyu.wp18-loose-rocks.v1'; adapter = $Adapter; pairs = $Pairs; framesPerRun = $frames

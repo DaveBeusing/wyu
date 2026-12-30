@@ -1,7 +1,7 @@
 namespace WorldsYetUnseen.Gameplay;
 
 public enum GameplaySound { BasaltFootstep, OchreStoneFootstep, CraftThruster, ExteriorAir, CaveAir,
-    TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep }
+    TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep, RainWash, RainPatter }
 public enum GameplayAudioBus { Footsteps, Machinery, Environment, Actions }
 public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loop);
 
@@ -12,7 +12,7 @@ public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loo
 /// </summary>
 public static class GameplayAudioRecipes
 {
-    public const string ContentRecipe = "wyu.original-audio.v3";
+    public const string ContentRecipe = "wyu.original-audio.v4";
 
     // Material IDs belong to the existing reference world's published material catalogue.
     // Missing/stale publication and unknown materials must not invent a footstep sound.
@@ -30,7 +30,7 @@ public static class GameplayAudioRecipes
     {
         GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep or GameplaySound.SlateFootstep => new(GameplayAudioBus.Footsteps, false),
         GameplaySound.CraftThruster => new(GameplayAudioBus.Machinery, true),
-        GameplaySound.ExteriorAir or GameplaySound.CaveAir => new(GameplayAudioBus.Environment, true),
+        GameplaySound.ExteriorAir or GameplaySound.CaveAir or GameplaySound.RainWash or GameplaySound.RainPatter => new(GameplayAudioBus.Environment, true),
         GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockPlace or GameplaySound.BlockDismantle =>
             new(GameplayAudioBus.Actions, false),
         _ => throw new ArgumentOutOfRangeException(nameof(sound)),
@@ -62,6 +62,8 @@ public static class GameplayAudioRecipes
             GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockDismantle => sampleRate / 4,
             GameplaySound.BlockPlace => sampleRate / 6,
             GameplaySound.SlateFootstep => sampleRate / 10,
+            // Both rain loops play together. Their joint pattern repeats only after 29 seconds.
+            GameplaySound.RainPatter => sampleRate * 29 / 37,
             _ => sampleRate,
         };
         // Dismantling is two strikes, every other one-shot is a single one.
@@ -69,11 +71,15 @@ public static class GameplayAudioRecipes
         var samples = new float[count];
         uint random = 0x57595531u + (uint)sound;
         int filtered = 0;
+        int drop = 0;
         for (int frame = 0; frame < count; frame++)
         {
             random ^= random << 13; random ^= random >> 17; random ^= random << 5;
             int noise = (int)(random & 65535) - 32768;
             filtered = (filtered * 7 + noise) / 8;
+            // About 300 drops a second, each a click that fades within a few milliseconds.
+            drop = (random >> 16) % (uint)(sampleRate / 300) == 0 ? 32768 : drop - drop * 600 / sampleRate - 1;
+            drop = Math.Max(0, drop);
             int signal = sound switch
             {
                 GameplaySound.BasaltFootstep => (noise + Triangle(frame, sampleRate, 80)) / 2,
@@ -87,6 +93,8 @@ public static class GameplayAudioRecipes
                 GameplaySound.BlockPlace => (Triangle(frame, sampleRate, 220) * 2 + Triangle(frame, sampleRate, 587) + noise) / 4,
                 GameplaySound.BlockDismantle => (Triangle(frame, sampleRate, frame < strike ? 440 : 294) * 2 + noise) / 3,
                 GameplaySound.SlateFootstep => (noise * 2 + Triangle(frame, sampleRate, 190)) / 3,
+                GameplaySound.RainWash => (noise - filtered) / 4,
+                GameplaySound.RainPatter => (int)((long)noise * drop / 65536),
                 _ => 0,
             };
             if (!recipe.Loop)

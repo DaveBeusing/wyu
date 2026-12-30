@@ -22,6 +22,9 @@ internal static class Program
         ];
         (string Name, Action Run)[] power =
         [
+            (nameof(BaseTests.EveryBlockHasItsSizeAndCost), BaseTests.EveryBlockHasItsSizeAndCost),
+            (nameof(BaseTests.DevicesCablesAndCostsChangeTogether), BaseTests.DevicesCablesAndCostsChangeTogether),
+            (nameof(BaseTests.RefusalsChangeNothing), BaseTests.RefusalsChangeNothing),
             (nameof(PowerTests.StartingValuesGiveTheDocumentedStart), PowerTests.StartingValuesGiveTheDocumentedStart),
             (nameof(PowerTests.EveryStepBalancesForAnyCallLengthAndBuildOrder), PowerTests.EveryStepBalancesForAnyCallLengthAndBuildOrder),
             (nameof(PowerTests.NetworksStaySeparateAndShortageKeepsProgress), PowerTests.NetworksStaySeparateAndShortageKeepsProgress),
@@ -47,7 +50,11 @@ internal static class Program
             (nameof(ReferenceGroundMistTests.ComparisonWorldsKeepTheirProfiles), ReferenceGroundMistTests.ComparisonWorldsKeepTheirProfiles),
             (nameof(ReferenceGroundMistTests.OpticalWeatherChangesSlowlyAndRestores), ReferenceGroundMistTests.OpticalWeatherChangesSlowlyAndRestores),
             (nameof(ReferenceGroundMistTests.MistChangesWithoutJumps), ReferenceGroundMistTests.MistChangesWithoutJumps),
-            (nameof(ReferenceGroundMistTests.InvalidInputsAreRejected), ReferenceGroundMistTests.InvalidInputsAreRejected)];
+            (nameof(ReferenceGroundMistTests.InvalidInputsAreRejected), ReferenceGroundMistTests.InvalidInputsAreRejected),
+            (nameof(RainTests.ShowersStayOccasionalAndSoft), RainTests.ShowersStayOccasionalAndSoft),
+            (nameof(RainTests.RainFallsOnlyFromRainCloudsAndBelowThem), RainTests.RainFallsOnlyFromRainCloudsAndBelowThem),
+            (nameof(RainTests.RoofsCavesAndHolesDecideWhereRainEnds), RainTests.RoofsCavesAndHolesDecideWhereRainEnds),
+            (nameof(RainTests.UnknownPlacesStayDryAndWorkStaysBounded), RainTests.UnknownPlacesStayDryAndWorkStaysBounded)];
         (string Name, Action Run)[] connected =
         [
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),

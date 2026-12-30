@@ -43,11 +43,13 @@ internal sealed partial class VolumeExploration
             : BuildDistantTerrain(selection, range, token);
     }
 
-    /// <summary>Builds the hills of the next terrain window while the player walks. It keeps at most one window.</summary>
+    /// <summary>Builds the hills of the next terrain window and their trees and rocks while the player walks. It keeps at most one window.</summary>
     private void PrepareDistantAhead(VolumeStreamingSelection selection, CancellationToken token)
     {
-        if (MeasureR09 || !DrawsDistantTerrain ||
-            _distantTerrain?.Surrounds(Descriptor, selection.Minimum, selection.Width) == true)
+        if (MeasureR09 || !DrawsDistantTerrain)
+            return;
+        Props?.PrepareDistantAhead(selection, token);
+        if (_distantTerrain?.Surrounds(Descriptor, selection.Minimum, selection.Width) == true)
             return;
         var range = DistantTerrainRange(WalkSupportCells);
         _distantAhead = new(selection.Minimum, selection.Width, range, BuildDistantTerrain(selection, range, token));

@@ -1,15 +1,48 @@
 using System.Security.Cryptography;
+using Groundwork.Core;
 using Groundwork.Persistence;
+using Groundwork.Rendering;
 using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
+    // Closing the window stops the renderer without a fault. Only that may end the game without an error.
+    private static void VerifyRendererClose()
+    {
+        var running = new RendererSnapshot(RendererLifecycle.Running, RenderSurfaceState.Drawable, 1, 1, 0, 0, 0, 0, null, null, false);
+        var fault = new RenderFaultSummary();
+        _ = RequireHealthyRenderer(running);
+        foreach (var lifecycle in Enum.GetValues<RendererLifecycle>())
+        {
+            var closed = lifecycle is RendererLifecycle.Stopping or RendererLifecycle.Stopped;
+            if (lifecycle != RendererLifecycle.Running && Closes(running with { Lifecycle = lifecycle }) != closed ||
+                Closes(running with { Lifecycle = lifecycle, FirstFault = fault }) ||
+                closed && Closes(running with { Lifecycle = lifecycle, FirstCleanupFault = fault }))
+                throw new InvalidOperationException($"Renderer state {lifecycle} has the wrong reason.");
+        }
+
+        var reads = 0;
+        if (!GameHost.WindowClosesAsync(() => ++reads < 3 ? HostWindowPhase.Open : HostWindowPhase.Closing).GetAwaiter().GetResult() || reads != 3 ||
+            GameHost.WindowClosesAsync(static () => HostWindowPhase.Open, attempts: 2).GetAwaiter().GetResult())
+            throw new InvalidOperationException("A closing window was not recognized.");
+        Console.WriteLine("PASS: a renderer that stops with its window ends the game normally; faults and an open window stay errors.");
+
+        static bool Closes(RendererSnapshot state)
+        {
+            try { _ = RequireHealthyRenderer(state); }
+            catch (RendererClosedException) { return true; }
+            catch (InvalidOperationException) { return false; }
+            throw new InvalidOperationException($"Renderer state {state} was accepted.");
+        }
+    }
+
     // These are presentation-contract checks, not synthetic checkpoint authority.
     // The native feedback phase below supplies the real committed checkpoint cases.
     internal static int VerifyActionFeedbackContract()
     {
+        VerifyRendererClose();
         var cases = 0;
         foreach (var status in Enum.GetValues<VolumeSlotStatus>().Append((VolumeSlotStatus)int.MaxValue))
         foreach (var settling in new[] { false, true })
@@ -73,6 +106,9 @@ internal sealed partial class VolumeExploration
         SessionMenuSmoke.Run();
         GameHost.VerifyClosedTerrainFeedback();
         GameHost.VerifyOreScanner();
+        GameHost.VerifyWaypointList();
+        PowerProof.VerifySaves();
+        GameHost.VerifyPowerSupply();
         Console.WriteLine($"PASS: {cases} typed save feedback cases; null checkpoints never confirm or leave; retry guidance is bounded and status-specific.");
         Console.WriteLine("PASS: authoritative edit admission/query reasons and nonconfirming outcomes never report edit success or ore acquisition.");
         Console.WriteLine("PASS: session settings reach window, file and running game together or not at all; Controls lists the session keys.");

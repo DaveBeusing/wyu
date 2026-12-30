@@ -1,6 +1,7 @@
 using Groundwork.Core;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
 using static WorldsYetUnseen.Client.LooseBodyProofHost;
 
 namespace WorldsYetUnseen.Client;
@@ -11,6 +12,7 @@ internal static partial class GameHost
     internal static void VerifyGameplayActionAudio()
     {
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        Console.WriteLine("PASS: " + RunEditProofWorld(world => VolumeExploration.VerifyStepsOnDenseGroundAsync(world, cancel.Token)));
         foreach (var connected in new[] { false, true })
         {
             var first = Run();
@@ -34,6 +36,36 @@ internal sealed partial class VolumeExploration
         };
         using var terrain = exploration.CreateTerrain(restore: false);
         return await exploration.WalkIntoCaveWithAudioAsync(terrain, token).ConfigureAwait(false);
+    }
+
+    /// <summary>Away from the poles and the equator the ground lies across the grid. With sky effects the whole window is
+    /// fine there and has far more triangles than at the start.</summary>
+    internal static async Task<string> VerifyStepsOnDenseGroundAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        const int earlierLimit = 65_536;
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 351);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, freeTestWorld: true,
+            volumeAurora: new(FreeTestWorld: true, PreviewClouds: true));
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var up = Unit(new PlanetVector(1, 1, 1));
+        var radius = ReferencePlanet.RadiusMeters + 256;
+        while (exploration.Field.SampleDensity(exploration.Descriptor.SampleAt(Scale(up, radius)).Vertex) >= 0)
+            Check(--radius > ReferencePlanet.RadiusMeters - 256, "The dense place has no ground.");
+        _ = await exploration.PublishScanTerrainAsync(terrain, Scale(up, radius), token).ConfigureAwait(false);
+        PlanetVector foot;
+        int triangles;
+        using (var lease = terrain.TryRead()!)
+        {
+            var hits = new VolumeRayHit[16];
+            var ground = lease.Raycast(Scale(up, radius + 8), Scale(up, radius - 8), hits, VolumeQueryLimits.Default);
+            Check(ground.Status == VolumeQueryStatus.Contact, $"The dense place has no ground: {ground.Status}.");
+            (foot, triangles) = (hits[0].Position, ground.TriangleTests);
+        }
+        Check(triangles > earlierLimit, $"The dense place has only {triangles} triangles.");
+        Check(PublishedFootstepMaterial.TryRead(terrain, exploration._ports, exploration._published, foot, null, out var material) &&
+            GameplayAudioRecipes.TryFootstep(material, out _), $"Steps among {triangles} triangles are silent.");
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        return FormattableString.Invariant($"steps sound among {triangles} triangles.");
     }
 
     private async Task<string[]> WalkIntoCaveWithAudioAsync(VolumeStreamingCoordinator terrain, CancellationToken token)

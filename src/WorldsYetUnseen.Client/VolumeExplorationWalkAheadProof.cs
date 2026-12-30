@@ -17,10 +17,11 @@ internal static partial class GameHost
     {
         VolumeExploration.VerifyWalkPrediction();
         foreach (var seed in new ulong[] { 42, 20261110 })
-        foreach (var (turning, hills) in new[] { (false, false), (true, false), (false, true) })
+        foreach (var (turning, hills, reversing) in new[]
+            { (false, false, false), (true, false, false), (false, true, false), (false, true, true) })
         {
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyWalkAhead(world, seed, turning, hills, cancel.Token)));
+            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyWalkAhead(world, seed, turning, hills, reversing, cancel.Token)));
         }
     }
 }
@@ -41,11 +42,24 @@ internal sealed partial class VolumeExploration
         double Reach(PlanetVector point) => FlightVector.Length(FlightVector.Subtract(point, origin));
     }
 
+    internal static void VerifyWalkerSupport(PlanetDescriptor descriptor, PlanetVector foot)
+    {
+        var selection = VolumeStreamingSelection.Select(descriptor, foot, East);
+        Check(SupportsWalker(selection, foot, foot), "A window did not support its own centre.");
+        Check(!SupportsWalker(selection, foot, At(4.1)), "A window was kept too far from its prediction.");
+        Check(!SupportsWalker(selection, At(40), At(40)), "A window was kept at its edge.");
+        var coarse = Enumerable.Repeat(2, selection.Requests.Length).ToArray();
+        Check(!SupportsWalker(selection.WithMeshStrides(coarse), foot, foot), "Coarse terrain was kept below the player.");
+
+        PlanetVector At(double distance) => FlightVector.Add(foot, new(distance, 0, 0));
+    }
+
     internal static async Task<string> VerifyWalkAhead(WorldSafetyPorts world, ulong seed, bool turning, bool hills,
-        CancellationToken token)
+        bool reversing, CancellationToken token)
     {
         const int crossings = 4;
         var planet = new ReferencePlanet(new Guid("9b0b8cfe-00e1-42e7-b651-709edf108998"), seed);
+        VerifyWalkerSupport(planet.Descriptor, planet.FindSpawnCandidates().First());
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null,
             volumeAurora: hills ? new VolumeAuroraOptions(PreviewDistantTerrain: true) : null);
         using var terrain = exploration.CreateTerrain(restore: false);
@@ -65,6 +79,9 @@ internal sealed partial class VolumeExploration
         var kept = new List<double>();
         var ahead = new List<double>();
         var cold = new List<double>();
+        var corrected = 0;
+        var reversals = 0;
+        ulong reversed = 0;
         var hillsAhead = 0;
         var hillWindows = 0;
         var hillsWait = new List<double>();
@@ -75,7 +92,7 @@ internal sealed partial class VolumeExploration
                 exploration._published);
             for (var step = 0; crossed < crossings; step++)
             {
-                Check(step < 1500, "Walk proof did not reach its render origins.");
+                Check(step < (reversing ? 4000 : 1500), "Walk proof did not reach its render origins.");
                 var movement = ReferenceWalking.TryPlanMovement(terrain, state, Math.Sin(angle), Math.Cos(angle), out var status,
                         VolumeWalkingPolicy.ExactSlide, null)
                     ?? throw new InvalidOperationException($"Walk proof movement held at step {step} ({status}).");
@@ -91,6 +108,16 @@ internal sealed partial class VolumeExploration
                 else if (turning)
                     angle += Math.PI / 600;
                 exploration.PrepareWalkTerrain(terrain, previous, state, token);
+                // Turn around once per origin, after its terrain was started, and leave on the other side.
+                if (reversing && reversed != terrain.View.Frame.Revision && exploration._walkPredictions == 1)
+                {
+                    reversed = terrain.View.Frame.Revision;
+                    reversals++;
+                    angle += Math.PI;
+                }
+                // Headless steps are much faster than 60 Hz, so give the cancelled build its time.
+                if (exploration._walkStagePending && exploration._walkAhead is { } outdated)
+                    await ((Task)outdated.Build).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 if (!terrain.View.Frame.TryRebase(state.Position, out var frame))
                 {
                     terrain.BeginTick(await exploration.BeginAsync(token).ConfigureAwait(false));
@@ -103,7 +130,12 @@ internal sealed partial class VolumeExploration
                 Check(await pending.Build.ConfigureAwait(false), "Walk terrain did not build.");
                 using var donor = await exploration.TakeWalkTerrainAsync().ConfigureAwait(false)
                     ?? throw new InvalidOperationException("Finished walk terrain was not handed over.");
-                selection = exploration.SelectTerrain(state.Position, state.Heading);
+                var exact = exploration.SelectTerrain(state.Position, state.Heading);
+                var predicted = exploration.TakeWalkSelection(terrain.View.Frame.Revision, state.Position);
+                Check(predicted is not null && exploration.TakeWalkSelection(terrain.View.Frame.Revision, state.Position) is null,
+                    "A walk did not keep its predicted window exactly once.");
+                corrected += predicted!.Requests.SequenceEqual(exact.Requests) ? 0 : 1;
+                selection = predicted;
                 await VerifyHillsAsync().ConfigureAwait(false);
                 var view = terrain.ChangeView(frame, terrain.View.RendererEpoch);
                 Check(terrain.ConfirmMask(view), "Walk proof mask refused.");
@@ -124,6 +156,8 @@ internal sealed partial class VolumeExploration
                     reused.Meshes.ToArray().Select(static mesh => mesh with { ElapsedTicks = 0, Reused = false })
                         .SequenceEqual(full.Meshes.ToArray().Select(static mesh => mesh with { ElapsedTicks = 0 })),
                     "Terrain built ahead of the player differs from a full build.");
+                Check(reused.ReusedMeshPlan && reused.Meshes.ToArray().All(static mesh => mesh.Reused),
+                    "Terrain was built again although its window was kept.");
                 samePlan += reused.ReusedMeshPlan ? 1 : 0;
                 reusedMeshes += reused.Meshes.ToArray().Count(static mesh => mesh.Reused);
                 totalMeshes += reused.Meshes.Length;
@@ -141,6 +175,7 @@ internal sealed partial class VolumeExploration
                         exploration.Charge(selection), exploration.Field, out var staged) == VolumeAdmission.Accepted && staged is not null
                         ? staged : throw new InvalidOperationException("Walk proof admission refused.");
             }
+            Check(!reversing || reversals >= crossings, "The walk did not turn around.");
             Check(!hills || hillsAhead > 0, "No walk took over hills that were built ahead.");
             // An abandoned build must leave no reservation behind.
             for (var step = 0; exploration._walkAhead is null; step++)
@@ -158,8 +193,9 @@ internal sealed partial class VolumeExploration
             await exploration.DropWalkTerrainAsync().ConfigureAwait(false);
             await props.StopAsync().ConfigureAwait(false);
         }
-        return $"PASS: walk terrain seed {seed}{(turning ? ", turning" : "")}: {crossed} render origins, {samePlan} complete and " +
+        return $"PASS: walk terrain seed {seed}{(turning ? ", turning" : reversing ? ", turning around" : "")}: {crossed} render origins, {samePlan} complete and " +
             $"{reusedMeshes} of {totalMeshes} meshes taken over, equal to full builds. Build at the origin {Join(ahead)} ms, full {Join(cold)} ms. " +
+            $"{corrected} predicted windows differ from the exact ones. " +
             (hills ? $"Hills ready for {hillsAhead} of {hillWindows} new windows, equal to full builds of {Join(hillsWait)} ms. " : "") +
             $"Props kept visible {Join(kept)}, now {screen.Visible}. No renderer.";
 

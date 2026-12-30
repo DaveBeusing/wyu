@@ -13,14 +13,14 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     bool PreviewCertifiedWalking = false, bool PreviewClouds = false, bool PreviewCloudShapeOnly = false, bool PreviewTreeCutouts = false,
     bool PreviewPropMips = false, bool PreviewBarkBrown = false, bool PreviewLocalEditReuse = false, bool PreviewGroundFog = false,
     bool PreviewExactWalking = false, bool PreviewCloudInterior = false,
-    bool PreviewCloudLayers = false, bool PreviewDistantTerrain = false)
+    bool PreviewCloudLayers = false, bool PreviewDistantTerrain = false, bool PreviewRain = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
         float? activity = null;
         Guid? slot = null;
         bool night = false, skyView = false, freeTestWorld = false, certifiedWalking = false, clouds = false, shapeOnly = false, treeCutouts = false;
-        bool propMips = false, barkBrown = false, groundFog = false, localEditReuse = false, exactWalking = false, cloudInterior = false, cloudLayers = false, distantTerrain = false;
+        bool propMips = false, barkBrown = false, groundFog = false, localEditReuse = false, exactWalking = false, cloudInterior = false, cloudLayers = false, distantTerrain = false, rain = false;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < args.Length; index++)
         {
@@ -37,6 +37,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
                 case "--preview-cloud-interior": cloudInterior = true; break;
                 case "--preview-cloud-layers": cloudLayers = true; break;
                 case "--preview-distant-terrain": distantTerrain = true; break;
+                case "--preview-rain": rain = true; break;
                 case "--preview-cloud-shape-only": shapeOnly = true; break;
                 case "--preview-night": night = true; break;
                 case "--sky-view": skyView = true; break;
@@ -60,12 +61,12 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
             }
         }
         if (shapeOnly && !clouds || (propMips || barkBrown) && !treeCutouts || localEditReuse && !freeTestWorld ||
-            certifiedWalking && exactWalking || (cloudInterior || cloudLayers) && !clouds) throw Usage();
+            certifiedWalking && exactWalking || (cloudInterior || cloudLayers) && !clouds || rain && !cloudLayers) throw Usage();
         return new(PreviewActivity: activity, ContinueSlot: slot, PreviewNight: night, SkyView: skyView,
             FreeTestWorld: freeTestWorld, PreviewCertifiedWalking: certifiedWalking, PreviewClouds: clouds,
             PreviewCloudShapeOnly: shapeOnly, PreviewTreeCutouts: treeCutouts, PreviewPropMips: propMips, PreviewBarkBrown: barkBrown,
             PreviewLocalEditReuse: localEditReuse, PreviewGroundFog: groundFog, PreviewExactWalking: exactWalking, PreviewCloudInterior: cloudInterior,
-            PreviewCloudLayers: cloudLayers, PreviewDistantTerrain: distantTerrain);
+            PreviewCloudLayers: cloudLayers, PreviewDistantTerrain: distantTerrain, PreviewRain: rain);
     }
 
     internal bool RequiresForegroundOptics => PreviewGroundFog || PreviewCloudInterior || PreviewCloudLayers;
@@ -86,6 +87,8 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
             throw new InvalidOperationException("Cloud interior preview requires --preview-clouds.");
         if (PreviewCloudLayers && !PreviewClouds)
             throw new InvalidOperationException("Cloud layers require --preview-clouds.");
+        if (PreviewRain && !PreviewCloudLayers)
+            throw new InvalidOperationException("Rain requires --preview-cloud-layers.");
         if (PreviewLocalEditReuse && !FreeTestWorld)
             throw new InvalidOperationException("Local edit reuse requires the explicit --free-test-world option.");
         if ((PreviewPropMips || PreviewBarkBrown) && !PreviewTreeCutouts)
@@ -95,7 +98,7 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     }
 
     private static ArgumentException Usage() => new(
-        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking | --preview-exact-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only] [--preview-cloud-interior] [--preview-cloud-layers]] [--preview-tree-cutouts [--preview-prop-mips] [--preview-bark-brown]] [--preview-local-edit-reuse (requires --free-test-world)] [--preview-ground-fog] [--preview-distant-terrain]");
+        "Usage: WorldsYetUnseen.Client --volume-aurora [--free-test-world] [--preview-certified-walking | --preview-exact-walking] [--continue GUID-N] [--preview-night] [--sky-view] [--preview-activity 0..1] [--preview-clouds [--preview-cloud-shape-only] [--preview-cloud-interior] [--preview-cloud-layers [--preview-rain]]] [--preview-tree-cutouts [--preview-prop-mips] [--preview-bark-brown]] [--preview-local-edit-reuse (requires --free-test-world)] [--preview-ground-fog] [--preview-distant-terrain]");
 }
 
 internal static partial class VolumeAuroraProfile

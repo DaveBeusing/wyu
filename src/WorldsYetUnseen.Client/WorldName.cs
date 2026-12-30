@@ -8,7 +8,7 @@ namespace WorldsYetUnseen.Client;
 internal static class WorldName
 {
     internal const int MaximumLength = 24;
-    private const int MaximumBytes = MaximumLength * 3;
+    internal const int MaximumBytes = MaximumLength * 3;
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     // Rejects the menu separators and control characters, so a file cannot add lines to the selector.
@@ -77,18 +77,19 @@ internal static class WorldName
         }
     }
 
-    private static bool IsValid(string name) => name.Length is > 0 and <= MaximumLength &&
+    internal static bool IsValid(string name) => name.Length is > 0 and <= MaximumLength &&
         name[0] != ' ' && name[^1] != ' ' && name.All(Accepts);
 }
 
 internal enum WorldNameAction { None, Cancel, Accept }
 
-internal sealed class WorldNameEditor(string? name)
+internal sealed class WorldNameEditor(string? name, string title = "Name this world",
+    string empty = "Leave it empty to remove the name")
 {
     internal string Text { get; private set; } = name ?? "";
 
-    internal string Menu => $"Name this world\n\n> {Text}_\n\nUp to {WorldName.MaximumLength} letters, digits, spaces and . , -\n" +
-        "Leave it empty to remove the name\n\nEnter to save · Backspace to edit\nEsc to go back";
+    internal string Menu => $"{title}\n\n> {Text}_\n\nUp to {WorldName.MaximumLength} letters, digits, spaces and . , -\n" +
+        $"{empty}\n\nEnter to save · Backspace to edit\nEsc to go back";
 
     internal WorldNameAction Handle(InputSnapshot input)
     {

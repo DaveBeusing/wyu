@@ -114,7 +114,7 @@ internal sealed partial class VolumeExploration
                 {
                     if (CommitInventoryRoot(cut, expected, expected with { Craft = candidate }, token))
                     {
-                        ObserveCraftAudio(player, candidate, command != ModularCraftCommand.None && plan.DebitMilliJoules > 0);
+                        ObserveCraftAudio(terrain, player, candidate, command != ModularCraftCommand.None && plan.DebitMilliJoules > 0);
                         accepted++; status = "Ready";
                         if (cave is null) _environmentTick = checked(_environmentTick + 1);
                     }
@@ -127,7 +127,8 @@ internal sealed partial class VolumeExploration
             var current = ReadInventory()!.Craft!.Value;
             Props?.Pump(); Drain(terrain);
             if (ConstructionRenderer is { } visuals)
-                visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, craft: current);
+                visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, craft: current,
+                    power: ReadInventory()!.Power);
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                 SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
             if (overlay is not null)

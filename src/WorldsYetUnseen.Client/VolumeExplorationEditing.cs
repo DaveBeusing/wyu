@@ -190,6 +190,7 @@ internal sealed partial class VolumeExploration
         TerrainPublicationOutcome.Closed => TerrainClosedNotice,
         TerrainPublicationOutcome.InvalidRequest => "Terrain edit request is invalid. Aim at nearby terrain before editing.",
         TerrainPublicationOutcome.WorkRejected => "Terrain work did not complete. No edit was confirmed.\nOpen the session menu before continuing.",
+        TerrainPublicationOutcome.EditLimit => "This world cannot hold more terrain changes. The terrain was kept.\nPlaces you already changed can still be edited.",
         TerrainPublicationOutcome.InvalidRegion => "Terrain data could not be staged. No edit was confirmed.\nReopen the world from its last checkpoint.",
         TerrainPublicationOutcome.PublicationRejected => "Terrain publication was rejected. No edit was confirmed.\nReopen the world from its last checkpoint.",
         _ => "Terrain edit rejected. The terrain was kept.",
@@ -298,7 +299,15 @@ internal sealed partial class VolumeExploration
         // existing bounded recovery of the previous committed terrain.
         if (outcome != TerrainPublicationOutcome.Closed)
             await LoadAsync(terrain, renderer, state.Position, state.Heading, frame, token, recovery: true).ConfigureAwait(false);
-        return outcome;
+        return outcome == TerrainPublicationOutcome.WorkRejected && IsEditLimitReached(terrain, OverlayLimit)
+            ? TerrainPublicationOutcome.EditLimit : outcome;
+    }
+
+    /// <summary>Whether a new place can no longer be changed because the world already holds too many changed points.</summary>
+    private static bool IsEditLimitReached(VolumeStreamingCoordinator terrain, int limit)
+    {
+        using var lease = terrain.TryRead();
+        return lease is not null && lease.EditOverlayBytes > 8 + 32 * (limit - MaximumEditPoints);
     }
 
     /// <summary>Restores the authoritative reason when closure or staleness surfaced as a later, less specific rejection.</summary>
@@ -321,6 +330,7 @@ internal sealed partial class VolumeExploration
             return false;
         SuspendAudio();
         _testMenu = _inventoryOpen = _constructionOpen = false;
+        CloseWaypoints();
         Notice(TerrainClosedNotice);
         return true;
     }
@@ -417,7 +427,7 @@ internal sealed partial class VolumeExploration
     // Keep existing diagnostic values stable; retain only reasons the owning API proves.
     private enum TerrainPublicationOutcome
     {
-        Rejected, Presented, Busy, Stale, Closed, InvalidRequest, WorkRejected, InvalidRegion, PublicationRejected
+        Rejected, Presented, Busy, Stale, Closed, InvalidRequest, WorkRejected, InvalidRegion, PublicationRejected, EditLimit
     }
 
     private readonly record struct OrePreview(LatticeCoordinate Center, ulong TerrainRevision, ulong InventoryRevision, int Deposits);

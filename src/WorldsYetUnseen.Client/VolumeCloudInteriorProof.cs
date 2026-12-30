@@ -38,6 +38,11 @@ internal static class VolumeCloudInteriorProof
         var layered = VolumeAuroraOptions.Parse(["--preview-clouds", "--preview-cloud-layers"]);
         Require(layered.PreviewCloudLayers && layered.RequiresForegroundOptics && !clouds.PreviewCloudLayers,
             "Cloud layers must stay a separate start option and request the foreground.");
+        Require(VolumeAuroraOptions.Parse(["--preview-clouds", "--preview-cloud-layers", "--preview-rain"]) == layered with { PreviewRain = true },
+            "Rain must stay a separate start option.");
+        bool dryRain = false;
+        try { VolumeAuroraOptions.Parse(["--preview-clouds", "--preview-rain"]); } catch (ArgumentException) { dryRain = true; }
+        Require(dryRain, "Rain without cloud layers was accepted.");
         bool invalidManual = false;
         try { new VolumeAuroraOptions(PreviewCloudInterior: true).RequireHostMode(false); }
         catch (InvalidOperationException) { invalidManual = true; }

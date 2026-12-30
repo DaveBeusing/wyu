@@ -62,6 +62,17 @@ writes it through the two-member NTFS protocol. The restore path rebuilds
 terrain from the saved seed and overlay before admitting movement at the
 saved position.
 
+A world stores up to 65,536 changed terrain points, about 2 MiB in a save. Digging
+in fresh ground needs 27 points and filling up to 91. Changing the same place again
+needs no more. At the limit a new place is refused with its own notice, and places
+that were already changed stay editable. Versions before this limit allowed 8,192
+points and cannot open a world that holds more.
+
+`--walking-preview-proof` repeats walking, editing, building, saving from the session
+menu and near flight frames for four simulated hours. It fails when managed memory,
+open handles, terrain readers or reserved terrain memory grow after the warm-up.
+There is no renderer in it, and outside Windows it takes checkpoints without files.
+
 ## Autosave
 
 Worlds opened from the planet or Free Test World selector are saved automatically
@@ -185,3 +196,36 @@ widen only when required to fit, and wrap long
 paths without discarding text. DPI geometry tests are not evidence of actual
 OS scale transitions, real save outcomes, or complete #74 acceptance in the
 running game. No reference workstation is needed for these UI checks.
+
+## Waypoints
+
+The list behind **M** holds up to 16 own waypoints per world and the choice which one
+the display shows. It is part of the committed world state, so F5 and the autosave
+keep it together with inventory and terrain.
+
+A world with waypoints is saved as `WYUGAME4`. Its `WYUVOL06` section holds the
+waypoints and, behind them, the unchanged `WYUVOL03`, `WYUVOL04` or `WYUVOL05` section.
+A full list adds at most 1,568 bytes, which fits beside a craft and 32 loose bodies.
+Without waypoints the writer keeps the earlier encoding byte for byte, and older saves
+load with an empty list. Older clients reject `WYUGAME4` as unsupported and leave the
+files unchanged.
+
+## Power supply
+
+The state holds up to 48 devices and 96 cables. A device belongs to the construction
+block with the same ID, so its place and size stay in the construction section.
+
+A world with devices is saved as `WYUGAME5`. Its `WYUVOL07` section has a 12-byte header
+with the length of the power section, then that section, and behind it the unchanged
+section that the same world has without power, `WYUVOL03` to `WYUVOL06`.
+
+The power section holds a version, both counts and the revision in 12 bytes. Each device
+takes 12 bytes for ID, energy, kind, input and output. Each cable takes two bytes, the
+positions of its ends in the device list. A full supply adds 792 bytes. A device without
+its block, a device block without its device, an unordered or repeated entry and any value
+outside the rules reject the save.
+The writer refuses such a state too.
+
+Without devices the writer keeps the earlier encoding byte for byte, and older saves load
+with an empty supply. Older clients reject `WYUGAME5` as unsupported and leave the files
+unchanged.

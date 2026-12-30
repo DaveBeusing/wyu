@@ -29,7 +29,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private long NativeBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 8 * 1024 * 1024 : 32 * 1024 * 1024;
     private long PackingBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
     private const int RouteSteps = 480;
-    private const int OverlayLimit = 8192;
+    // Changed terrain points of one world. This is the engine's limit for a checkpoint. Each point needs 32 bytes in a save.
+    private const int OverlayLimit = VolumeStreamingCoordinator.MaximumOverlaySamples;
+    // One edit covers 3 x 3 x 3 density points and the 4 x 4 x 4 cells around them.
+    private const int MaximumEditPoints = 27 + 64;
     private static readonly PlanetVector East = new(1, 0, 0);
     private static readonly Vector4 Sky = new(0.18f, 0.28f, 0.42f, 1);
     private readonly WorldPublicationPorts _ports = world.Publication;
@@ -315,10 +318,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var windowState = window.Read();
             var focused = windowState.Focused && !input.TransitionLoss;
             // Build mode keeps walking, so it keeps its sound. Only its refund question holds the world.
-            if (!focused || session.Menu.IsOpen || _testMenu || _inventoryOpen || PrototypeMenu.Pressed(input, InputControl.F6)) PauseAudio();
+            if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || PrototypeMenu.Pressed(input, InputControl.F6)) PauseAudio();
             else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
                 PrototypeMenu.Pressed(input, InputControl.F5) || PrototypeMenu.Pressed(input, InputControl.F10)) SuspendAudio();
-            var consoleInput = !session.Menu.IsOpen && !_testMenu && !_inventoryOpen && !_constructionOpen && terminal?.Handle(input, focused,
+            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused,
                 WorldConsole.Fits(windowState.ClientWidth, windowState.ClientHeight)) == true;
             if (consoleInput)
             {
@@ -335,7 +338,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 else
                     comparisonView ??= (state, _environmentTick);
             }
-            if (freeTestWorld && !session.Menu.IsOpen && !IsSpectating && !_inventoryOpen && !_constructionOpen &&
+            if (freeTestWorld && !session.Menu.IsOpen && !IsSpectating && !PanelOpen && !_constructionOpen &&
                 PrototypeMenu.Pressed(input, InputControl.F2))
             {
                 SuspendAudio();
@@ -351,7 +354,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 input = input with { Events = [], HeldControls = [] };
             }
             var sessionMenu = session.Menu.IsOpen || (!scripted && focused && !consoleInput && !stopSpectate &&
-                !_testMenu && !_inventoryOpen && !_constructionOpen && PrototypeMenu.Pressed(input, InputControl.Escape));
+                !_testMenu && !PanelOpen && !_constructionOpen && PrototypeMenu.Pressed(input, InputControl.Escape));
             if (!sessionMenu && PrototypeMenu.Pressed(input, InputControl.F1))
                 _debug = !_debug;
             var rendered = renderer.Read();
@@ -361,18 +364,18 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return;
             var drawable = RequireHealthyRenderer(rendered).Surface == RenderSurfaceState.Drawable;
             if (!drawable || IsSpectating) PauseAudio();
-            ReportProfile(profile?.Observe(renderer, rendered, drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen));
+            ReportProfile(profile?.Observe(renderer, rendered, drawable && focused && !sessionMenu && !_testMenu && !PanelOpen));
             if (telemetry is { IsActive: true })
             {
                 var command = telemetry.IsTracing ? "profile trace" : "stream watch";
-                var result = drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen && !_constructionOpen
+                var result = drawable && focused && !sessionMenu && !_testMenu && !PanelOpen && !_constructionOpen
                     ? telemetry.Observe(renderer, terrain.Statistics, rendered)
                     : telemetry.Interrupt();
                 ReportConsole(command, result);
             }
             if (profile?.IsComparing != true)
                 comparisonView = null;
-            mouse?.Update(drawable && focused && !sessionMenu && !_testMenu && !_inventoryOpen && _buildRefund is null && !consoleInput && !stopSpectate,
+            mouse?.Update(drawable && focused && !sessionMenu && !_testMenu && !PanelOpen && _buildRefund is null && !consoleInput && !stopSpectate,
                 ref _yaw, ref _pitch);
             if (sessionMenu)
             {
@@ -424,10 +427,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 ReportConsole("teleport", relocated.Result);
                 continue;
             }
-            if (_queuedConsoleOre is { } count)
+            if (_queuedConsoleItems is { } given)
             {
-                _queuedConsoleOre = null;
-                ReportConsole("give", await GiveConsoleOreAsync(count, token).ConfigureAwait(false));
+                _queuedConsoleItems = null;
+                ReportConsole("give", await GiveConsoleItemsAsync(given, token).ConfigureAwait(false));
                 continue;
             }
             if (IsSpectating)
@@ -435,10 +438,16 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 RenderSpectate(terrain, renderer, state, input, frameTime, !consoleInput);
                 continue;
             }
-            if (!scripted && !_inventoryOpen && await HandleConstructionAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
+            if (!scripted && !PanelOpen && await HandleConstructionAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
                 continue;
-            if (!scripted && !_constructionOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
+            if (!scripted && !_constructionOpen && !_waypointsOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
                 continue;
+            if (!scripted && !_constructionOpen && await HandleWaypointsAsync(terrain, state, input, token).ConfigureAwait(false))
+                continue;
+            if (!scripted && !_constructionOpen && await HandlePowerAsync(terrain, state, input, token).ConfigureAwait(false))
+                continue;
+            if (!scripted)
+                await AdvancePowerAsync(terrain, token).ConfigureAwait(false);
             var load = scripted ? null : ReadInventory()?.Items.Load;
             var loadHeld = load?.MovementHeld == true;
             if (scripted && steps == 120 && !exercisedWindow)
@@ -455,9 +464,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
                     ? Stopwatch.GetTimestamp() : 0;
                 var holdStarted = BiomeMeasurements.Start();
+                var predicted = TakeWalkSelection(next.Revision, state.Position);
                 using (var prebuilt = await TakeWalkTerrainAsync().ConfigureAwait(false))
                     await LoadAsync(terrain, renderer, state.Position, state.Heading, rebased, token,
-                        reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt).ConfigureAwait(false);
+                        reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt,
+                        predicted: predicted).ConfigureAwait(false);
                 BiomeMeasurements.Write("walk-hold", holdStarted);
                 OrbitPbrMeasurements.WriteCrossing(steps, _published.Generation, crossingStarted);
                 // A new tick must capture focus, surface and keys after the potentially long load.
@@ -547,6 +558,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 state = draft!.Result.State;
                 PrepareWalkTerrain(terrain, previousPosition, state, token);
                 _environmentTick = nextEnvironmentTick;
+                _powerSteps++;
                 steps++;
                 if (steps == 12 && placementGate is not null)
                 {
@@ -582,9 +594,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 : prepared is not null && outcome.Status == BarrierStatus.Committed && cave is null
                     ? (_environmentTick - 1, fraction) : null);
             Props?.Pump();
-            if (!scripted && ConstructionRenderer is { } buildVisuals && ReadInventory()?.Construction is { } renderConstruction)
+            if (!scripted && ConstructionRenderer is { } buildVisuals && ReadInventory() is { Construction: var renderConstruction, Power: var renderPower })
                 buildVisuals.Update(terrain.WorldIdentity, _published, renderConstruction, _buildPreview?.Box,
-                    _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint);
+                    _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint, power: renderPower);
             var frame = ++_sequence;
             OrbitMaterialHost?.RetryMaterials(renderer, frame);
             var presentStarted = scripted ? BiomeMeasurements.Start() : 0;
@@ -629,9 +641,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (overlay is not null)
             {
-                var sidebar = (_constructionOpen ? _buildPanel : null) ?? CurrentNotice ?? (loadHeld ? "Movement held by carried load\nI inventory" :
+                var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? "Movement held by carried load\nI inventory" :
                     ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? null : CaveHint(terrain, state)));
-                overlay.Menu = JoinSidebar(JoinSidebar(sidebar, ReadHomeBeacon(state)), _consoleMarks?.ReadTrackedHint());
+                overlay.Menu = JoinSidebar(JoinSidebar(sidebar, ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
                     $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\nF2 test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}") : null;
@@ -691,7 +703,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         bool recovery = false, long? operationStarted = null, long handoffStarted = 0,
         R09EarlyPrebuild? earlyPrebuild = null, FlightReturnReadback? warpReturn = null,
         ConsoleRelocationAttempt? relocation = null, bool reusePublishedRebase = false,
-        PlanetVector? restoredLandingFoot = null, VolumeStreamingWork? prebuilt = null)
+        PlanetVector? restoredLandingFoot = null, VolumeStreamingWork? prebuilt = null,
+        VolumeStreamingSelection? predicted = null)
     {
         if (prebuilt is null)
             await DropWalkTerrainAsync().ConfigureAwait(false);
@@ -739,7 +752,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var mask = ++_sequence;
         var presentationTick = flightTick ?? _environmentTick;
         var camera = flightCamera is { } craft
-            ? ApplySunlight(FlightCamera(view, craft, heading, presentationTick), presentationTick, 0)
+            ? ApplyFlightSunlight(FlightCamera(view, craft, heading, presentationTick), presentationTick, 0)
             : Camera(view, position, heading);
         if (overlay is not null)
             overlay.Menu = ActiveCaveClimbHint ?? $"Loading planet terrain\n\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation";
@@ -751,7 +764,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.Closed;
             RequireFrame(masked);
         }
-        var selection = returnTerrain?.Selection ?? relocation?.Selection ??
+        var selection = returnTerrain?.Selection ?? relocation?.Selection ?? predicted ??
             (restoredLandingFoot is { } restoredFoot && volumeAurora is not null && reference is not null && cave is null
                 ? VolumeAuroraProfile.SelectRestoredLanding(Descriptor, position, restoredFoot)
                 : SelectTerrain(coverageCenter ?? position, heading, edit, supportCells));
@@ -786,6 +799,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             : pressure.RunProtectedAsync(work, timing!, terrain, selection, revision, token, earlyPrebuild, independentCopy));
         if (edit is not null)
             _editStageForProof?.Invoke(TerrainEditStage.Generating);
+        var holdsOrbitalImage = false;
         if (rendererReady is not null)
         {
             try
@@ -795,8 +809,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 BiomeMeasurements.Write("near-startup-wait", startupStarted);
                 if (timing is not null && handoffStarted != 0)
                     timing.RecoveryMask = (mask, Stopwatch.GetTimestamp());
-                SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
-                RequireFrame(renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky));
+                // The globe stays in the window until the ground replaces it. The timed R09 routes measure the mask.
+                holdsOrbitalImage = timing is null && renderer.TryHoldOrbitalImage(view, mask);
+                if (!holdsOrbitalImage)
+                {
+                    SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
+                    RequireFrame(renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky));
+                }
             }
             catch
             {
@@ -804,16 +823,18 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 throw;
             }
         }
-        if (!await generated.ConfigureAwait(false))
+        var replaceable = pressure is null && (edit is not null || relocation is not null);
+        if (!await (replaceable ? CompletesTerrainAsync(generated) : generated).ConfigureAwait(false))
         {
             token.ThrowIfCancellationRequested();
             if (edit is not null || relocation is not null)
                 return TerrainPublicationOutcome.WorkRejected;
             throw new InvalidOperationException("Terrain generation did not complete.");
         }
-        await WaitForPresentationAsync(renderer, mask,
-            pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
-                new(timing.Path, "mask", terrain, view, work.Generation, mask), token: token).ConfigureAwait(false);
+        if (!holdsOrbitalImage)
+            await WaitForPresentationAsync(renderer, mask,
+                pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
+                    new(timing.Path, "mask", terrain, view, work.Generation, mask), token: token).ConfigureAwait(false);
         if (independentCopy is not null)
             await independentCopy.ObserveRetirementAsync(timing!.Path, mask, token).ConfigureAwait(false);
         if (timing is null)
@@ -959,6 +980,21 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             BiomeMeasurements.Write(phase, started);
             return result;
         }, token);
+
+    /// <summary>Counts an edit or a new place that the engine cannot build as refused, so the previous terrain returns.</summary>
+    /// <remarks>The engine throws when the mesh exceeds its budget or has no valid triangles. It has already released the work then.</remarks>
+    private async Task<bool> CompletesTerrainAsync(Task<bool> generated)
+    {
+        try
+        {
+            return await generated.ConfigureAwait(false);
+        }
+        catch (InvalidOperationException error)
+        {
+            diagnostics?.Write("terrain-refused", error.Message);
+            return false;
+        }
+    }
 
     private static int CountFineBricks(VolumeStreamingSelection selection)
     {
@@ -1397,6 +1433,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private static RendererSnapshot RequireHealthyRenderer(RendererSnapshot state)
     {
+        if (state is { FirstFault: null, FirstCleanupFault: null, Lifecycle: RendererLifecycle.Stopping or RendererLifecycle.Stopped })
+            throw new RendererClosedException($"Terrain renderer closed ({state}).");
         if (state.FirstFault is not null || state.Lifecycle != RendererLifecycle.Running)
             throw new InvalidOperationException($"Terrain renderer failed ({state}).");
         return state;
@@ -1404,12 +1442,16 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private static void RequireFrame(RenderSubmissionResult result)
     {
+        if (result == RenderSubmissionResult.Closed)
+            throw new RendererClosedException("Terrain frame rejected (Closed).");
         if (result is not (RenderSubmissionResult.Accepted or RenderSubmissionResult.Replaced))
             throw new InvalidOperationException($"Terrain frame rejected ({result}).");
     }
 
     private static void RequireMesh(MeshReplacementSubmissionResult result)
     {
+        if (result == MeshReplacementSubmissionResult.Closed)
+            throw new RendererClosedException("Terrain mesh rejected (Closed).");
         if (result != MeshReplacementSubmissionResult.Accepted)
             throw new InvalidOperationException($"Terrain mesh rejected ({result}).");
     }

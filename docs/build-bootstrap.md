@@ -633,12 +633,13 @@ See [terrain edits and checkpoints](wp11-volume-save.md#autosave).
 | Clouds | Off, Low, High, Layers | `--preview-clouds` (Low: with `--preview-cloud-shape-only`; Layers: with `--preview-cloud-layers`) |
 | Ground fog | Off, On | `--preview-ground-fog` |
 | Distant hills | Off, On | `--preview-distant-terrain` |
+| Rain sound | Off, On | `--preview-rain` (needs `--preview-cloud-layers`) |
 
 Any effect also shows the stars. The effects need a Far Horizon world (**New Far
 Horizon World** in the world selector) and start when you next open one, because
 the renderer selects them at startup. Other world types open unchanged. In a
 running world the page shows what is active, or why the effects are not drawn.
-They change the picture only: the world clock, weather, saves and collision rules
+They change only what you see and hear: the world clock, weather, saves and collision rules
 stay the same. Start options take precedence over the saved choice.
 
 Settings live in `%LOCALAPPDATA%\WorldsYetUnseen\Alpha\settings.json`.
