@@ -189,6 +189,73 @@ internal static class ReferenceViewpointTests
         Check(stops > 0 && loose == 0, $"{loose} released steps left the player on steep ground, {stops} steps were stopped.");
     }
 
+    /// <summary>The same for the default world with caves, from its start beside the cave mouth.</summary>
+    internal static void CaveSurfaceDoesNotHoldThePlayer()
+    {
+        const int directions = 16;
+        var (held, released, loose, refused) = (0, 0, 0, 0);
+        foreach (var seed in new ulong[] { 7, 18, 42 })
+        {
+            var planet = new CavePlanet(Planet.Descriptor.WorldId, seed, connected: true);
+            var confirmed = false;
+            foreach (var probe in CaveTerrain.Probes())
+            {
+                if (confirmed) break;
+                ConnectedPlanetTests.PublishAsync(planet.Field, CaveTerrain.Select(planet.Descriptor, probe, CavePlanet.Heading), terrain =>
+                {
+                    PlanetWalkState? start;
+                    using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing cave collision"))
+                        start = CaveTerrain.TryConfirm(lease, probe);
+                    if (start is not { } spawn) return;
+                    confirmed = true;
+                    for (var direction = 0; direction < directions; direction++)
+                        Walk(terrain, spawn, direction * Math.Tau / directions);
+                }).GetAwaiter().GetResult();
+            }
+            Check(confirmed, $"Cave seed {seed} has no start.");
+        }
+        Console.WriteLine($"Cave worlds: {held} of {3 * directions} walks ended at a slope or wall, {released} steps released by the exact step, {refused} refused in the air.");
+        Check(released > 0 && loose == 0 && refused <= 1, $"{refused} walks were refused, {released} steps were released, {loose} of them off walkable ground.");
+
+        void Walk(VolumeStreamingCoordinator terrain, PlanetWalkState state, double angle)
+        {
+            var (right, forward) = Math.SinCos(angle);
+            var exactBefore = false;
+            for (var tick = 0; tick < 360; tick++)
+            {
+                if (CaveTerrain.TryPlanMovement(terrain, state, forward, right, out var status) is not { } draft)
+                {
+                    // The engine can refuse a step in the air with this status after an ordinary step. The exact step must not add cases.
+                    if (status == VolumeQueryStatus.InitialOverlap && !exactBefore)
+                        refused++;
+                    else
+                        Check(status == VolumeQueryStatus.CoverageUnavailable, $"A cave step got no answer ({status}).");
+                    return;
+                }
+                if (draft.Result.Status == PlanetWalkStatus.Held)
+                {
+                    // Only ground that also stops the exact step may hold the player.
+                    var exact = terrain.TryPlanMovement(state, forward, right, VolumeWalkingPolicy.ExactSlide, out _, CaveTerrain.Queries);
+                    Check(exact is not { Result: { Grounded: true, Status: PlanetWalkStatus.Moved } }, "Walkable ground held a player in a cave world.");
+                    if (draft.Result.State == state)
+                    {
+                        held++;
+                        return;
+                    }
+                }
+                exactBefore = draft.Result.Status == PlanetWalkStatus.Moved &&
+                    terrain.TryPlanMovement(state, forward, right, VolumeWalkingPolicy.None, out var ordinary, CaveTerrain.Queries)
+                        is { Result.Status: PlanetWalkStatus.Held } && ordinary == VolumeQueryStatus.Clear;
+                if (exactBefore)
+                {
+                    released++;
+                    if (!draft.Result.Grounded) loose++;
+                }
+                state = draft.Result.State;
+            }
+        }
+    }
+
     private static PlanetWalkState Start(string name, ReferenceViewpoint place)
     {
         var candidate = Planet.FindStart(place.X, place.Z) ?? throw new InvalidOperationException($"The {name} has no ground.");

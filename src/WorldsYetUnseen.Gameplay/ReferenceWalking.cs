@@ -2,7 +2,7 @@ using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Gameplay;
 
-/// <summary>Walking steps on the Far Horizon surface. No renderer or window is needed.</summary>
+/// <summary>Walking steps on the Far Horizon surface and, with their own limits, in the cave worlds. No renderer or window is needed.</summary>
 public static class ReferenceWalking
 {
     /// <summary>
@@ -17,9 +17,10 @@ public static class ReferenceWalking
     public static VolumeMovementDraft? TryPlanMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
         double forward, double right, out VolumeQueryStatus status,
         VolumeWalkingPolicy policy = VolumeWalkingPolicy.None,
-        Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult>? obstacles = null)
+        Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult>? obstacles = null, VolumeQueryLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(terrain);
+        var queries = limits ?? VolumeQueryLimits.Default;
         var draft = Plan(policy, out status);
         var stopped = status == VolumeQueryStatus.Clear && draft?.Result.Status == PlanetWalkStatus.Held && (forward != 0 || right != 0);
         if (policy != VolumeWalkingPolicy.None || !stopped && status is not (VolumeQueryStatus.BudgetExceeded or VolumeQueryStatus.Contact))
@@ -31,7 +32,7 @@ public static class ReferenceWalking
         return exact;
 
         VolumeMovementDraft? Plan(VolumeWalkingPolicy selected, out VolumeQueryStatus result) => obstacles is null
-            ? terrain.TryPlanMovement(state, forward, right, selected, out result)
-            : terrain.TryPlanMovementWithStaticObstacles(state, forward, right, obstacles, selected, out result);
+            ? terrain.TryPlanMovement(state, forward, right, selected, out result, queries)
+            : terrain.TryPlanMovementWithStaticObstacles(state, forward, right, obstacles, selected, out result, queries);
     }
 }

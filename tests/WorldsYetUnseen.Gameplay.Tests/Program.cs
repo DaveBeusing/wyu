@@ -53,6 +53,7 @@ internal static class Program
             (nameof(ReferenceViewpointTests.WalkBetweenViewpoints), ReferenceViewpointTests.WalkBetweenViewpoints),
             (nameof(ReferenceViewpointTests.OpenGroundDoesNotHoldThePlayer), ReferenceViewpointTests.OpenGroundDoesNotHoldThePlayer),
             (nameof(ReferenceViewpointTests.SteepGroundStillStopsThePlayer), ReferenceViewpointTests.SteepGroundStillStopsThePlayer),
+            (nameof(ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer), ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer),
         ];
         var previewOnly = args.Contains("--twilight-preview-only", StringComparer.Ordinal);
         (string Name, Action Run)[] twilight =
