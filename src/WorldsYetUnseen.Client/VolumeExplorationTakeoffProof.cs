@@ -47,7 +47,7 @@ internal sealed partial class VolumeExploration
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var token = cancel.Token;
         var foot = planet.FindSpawnCandidates().First();
-        var takeoff = exploration.SelectTerrain(LandingFootprint.CoverageCenter(foot), East, supportCells: LandingFootprint.SupportCells);
+        var takeoff = exploration.SelectTerrain(LandingFootprint.CoverageCenter(planet.Descriptor, foot), East, supportCells: LandingFootprint.SupportCells);
         Require(exploration.TryStageTakeoffTerrain(terrain, takeoff) is null, "Takeoff terrain was admitted before any publication.");
 
         Require(terrain.ConfirmMask(terrain.View), "Takeoff proof mask refused.");

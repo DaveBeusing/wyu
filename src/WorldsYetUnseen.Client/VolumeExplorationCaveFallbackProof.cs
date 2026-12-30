@@ -150,9 +150,10 @@ internal sealed partial class VolumeExploration
             ?? throw new InvalidOperationException($"A cave step got no answer ({status}).");
         var milliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         var exhausted = ordinary is null && ordinaryStatus == VolumeQueryStatus.BudgetExceeded;
-        var expected = exhausted
-            ? terrain.TryPlanMovement(state, CaveFallbackFixture.Forward, 0, VolumeWalkingPolicy.ExactSlide, out _, CaveQueries)
-            : ordinary;
+        var exact = terrain.TryPlanMovement(state, CaveFallbackFixture.Forward, 0, VolumeWalkingPolicy.ExactSlide, out _, CaveQueries);
+        // A stopped ordinary step is replaced only by an exact step that ends on walkable ground.
+        var stopped = ordinary?.Result.Status == PlanetWalkStatus.Held && exact?.Result.Grounded == true;
+        var expected = exhausted || stopped ? exact : ordinary;
         Check(status == VolumeQueryStatus.Clear && expected?.Result == draft.Result, "The game took a different step than its planner.");
         return (draft, exhausted, milliseconds);
     }

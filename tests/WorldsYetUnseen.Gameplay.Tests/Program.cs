@@ -46,6 +46,15 @@ internal static class Program
             (nameof(ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo), ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo),
             (nameof(ConnectedPlanetTests.PublishedSpawnWalkAndLanding), ConnectedPlanetTests.PublishedSpawnWalkAndLanding),
         ];
+        (string Name, Action Run)[] viewpoints =
+        [
+            (nameof(ReferenceViewpointTests.RidgesStandBehindLowerGround), ReferenceViewpointTests.RidgesStandBehindLowerGround),
+            (nameof(ReferenceViewpointTests.StartsAndTakeoffPadsArePublished), ReferenceViewpointTests.StartsAndTakeoffPadsArePublished),
+            (nameof(ReferenceViewpointTests.WalkBetweenViewpoints), ReferenceViewpointTests.WalkBetweenViewpoints),
+            (nameof(ReferenceViewpointTests.OpenGroundDoesNotHoldThePlayer), ReferenceViewpointTests.OpenGroundDoesNotHoldThePlayer),
+            (nameof(ReferenceViewpointTests.SteepGroundStillStopsThePlayer), ReferenceViewpointTests.SteepGroundStillStopsThePlayer),
+            (nameof(ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer), ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer),
+        ];
         var previewOnly = args.Contains("--twilight-preview-only", StringComparer.Ordinal);
         (string Name, Action Run)[] twilight =
         [
@@ -77,6 +86,7 @@ internal static class Program
             ? [(nameof(ConnectedPlanetTests.MeasureCaveFallback), ConnectedPlanetTests.MeasureCaveFallback)] :
             args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
             args.Contains("--connected-only", StringComparer.Ordinal) ? connected :
+            args.Contains("--viewpoints-only", StringComparer.Ordinal) ? viewpoints :
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
@@ -103,6 +113,7 @@ internal static class Program
             (nameof(ReferencePlanetTests.ChartContinuity), ReferencePlanetTests.ChartContinuity),
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),
             .. connected,
+            .. viewpoints,
             .. inventory,
             .. construction,
             .. craft,

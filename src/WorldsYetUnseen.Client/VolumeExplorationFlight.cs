@@ -59,7 +59,7 @@ internal sealed partial class VolumeExploration
         await DropWalkTerrainAsync().ConfigureAwait(false);
         diagnostics?.Write("flight-requested", $"revision={_published.TerrainRevision}");
         var anchors = scriptedAnchor is { } requested ? [requested] : LandingFootprint.Anchors(player);
-        var center = LandingFootprint.CoverageCenter(player.Position);
+        var center = LandingFootprint.CoverageCenter(Descriptor, player.Position);
         using (var prebuilt = await PrepareTakeoffTerrainAsync(terrain, renderHost.Active, player,
             SelectTerrain(center, player.Heading, supportCells: LandingFootprint.SupportCells), token).ConfigureAwait(false))
         {

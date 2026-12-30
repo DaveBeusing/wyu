@@ -16,6 +16,7 @@ public sealed class ReferencePlanet
     public const uint MaterialCatalogVersion = 1;
     public const int RadiusMeters = 4096;
     public const string DisplayName = "Far Horizon";
+    public const int MaximumStartOffset = 512;
     public static Guid PlanetId { get; } = new("144ad5db-7b9f-48fc-b316-beb39905c48e");
 
     private const int Units = PlanetDensityField.UnitsPerCell;
@@ -40,11 +41,17 @@ public sealed class ReferencePlanet
     public IEnumerable<PlanetVector> FindSpawnCandidates()
     {
         foreach (var (x, z) in SearchOrder)
-        {
-            var height = FindSurface(x, z);
-            if (height.HasValue)
-                yield return new PlanetVector(x, height.Value, z);
-        }
+            if (FindStart(x, z) is { } candidate)
+                yield return candidate;
+    }
+
+    /// <summary>The generated surface at one place on the positive-Y face, as a candidate for <see cref="TryConfirmSpawn"/>.
+    /// Farther out the ground leans too much for its upright footprint checks.</summary>
+    public PlanetVector? FindStart(int x, int z)
+    {
+        if (Math.Abs((long)x) > MaximumStartOffset || Math.Abs((long)z) > MaximumStartOffset)
+            return null;
+        return FindSurface(x, z) is { } height ? new PlanetVector(x, height, z) : null;
     }
 
     /// <summary>
@@ -57,7 +64,7 @@ public sealed class ReferencePlanet
         spawn = default;
         using var terrain = coordinator.TryRead();
         if (terrain is null || terrain.EditLineage is { } lineage &&
-            (lineage != Descriptor || terrain.EditOverlayBytes != 8) || !FindSpawnCandidates().Contains(candidate))
+            (lineage != Descriptor || terrain.EditOverlayBytes != 8) || !IsStart(candidate))
             return false;
         var key = Descriptor.SampleAt(candidate);
         if (!terrain.TryReadDensity(key, out var density) || density != Field.SampleDensity(key))
@@ -92,12 +99,17 @@ public sealed class ReferencePlanet
         return true;
     }
 
+    private bool IsStart(PlanetVector candidate) => Math.Abs(candidate.X) <= MaximumStartOffset &&
+        Math.Abs(candidate.Z) <= MaximumStartOffset && FindStart((int)candidate.X, (int)candidate.Z) == candidate;
+
     private double? FindSurface(int x, int z)
     {
-        var above = Field.SampleDensity(new LatticeCoordinate(x, RadiusMeters + 64, z));
+        // The sphere falls away from the pole. Close to it this is exactly the radius.
+        var level = (int)Math.Round(Math.Sqrt((double)RadiusMeters * RadiusMeters - (double)x * x - (double)z * z));
+        var above = Field.SampleDensity(new LatticeCoordinate(x, level + 64, z));
         if (above < 0)
             return null;
-        for (var y = RadiusMeters + 63; y >= RadiusMeters - 48; y--)
+        for (var y = level + 63; y >= level - 48; y--)
         {
             var density = Field.SampleDensity(new LatticeCoordinate(x, y, z));
             if (density < 0)

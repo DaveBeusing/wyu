@@ -29,6 +29,13 @@ internal static class SceneViewProof
             Sample("clouds-overcast").Clouds!.Value.FormationWeights!.Value.Y > .75f &&
             Sample("clouds-storm").Clouds!.Value.FormationWeights!.Value.W > .75f, "A cloud view shows another formation.");
 
+        var (valley, ridges) = (SceneView.Find("open-valley")!, SceneView.Find("ridge-layers")!);
+        Require(valley.Seed == ridges.Seed && valley.Tick == ridges.Tick && valley.Options.SequenceEqual(ridges.Options) &&
+            VolumeAuroraOptions.Parse(valley.Arguments[1..]).PreviewDistantTerrain, "The ridge views must share one world, time and distant terrain.");
+        foreach (var name in new[] { "open-valley", "ridge-layers" })
+            Require(Elevation(Sample(name)) is > .1f and < .3f && Sample(name).GroundFog!.Value.Density <= .3f,
+                $"{name} needs a low sun and little mist over the valley: {Sample(name).GroundFog!.Value.Density}.");
+
         var (fair, rain, storm) = (Layers("layers-fair"), Layers("layers-rain"), Layers("layers-storm"));
         Require(fair.Low is { Coverage: > .1f and < .5f, Convection: > .75f } && fair.High.Coverage > .1f, $"No fair weather: {fair}.");
         Require(rain.Low is { Coverage: 1, OpticalDepth: > 20 }, $"No closed rain deck: {rain}.");
@@ -64,7 +71,7 @@ internal static class SceneViewProof
     private static (ReferenceWeather Weather, PlanetVector Eye) Start(SceneView view)
     {
         var planet = new ReferencePlanet(new Guid("9d4db206-c923-47d3-b9e3-1c341c244f02"), view.Seed);
-        var foot = planet.FindSpawnCandidates().First();
+        var foot = view.Starts(planet).First();
         return (new(planet), new(foot.X, foot.Y + 1.65, foot.Z));
     }
 

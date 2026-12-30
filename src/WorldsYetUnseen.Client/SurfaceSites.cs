@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -48,27 +49,11 @@ internal static class CaveTerrain
         return new PlanetWalkState(foot, CavePlanet.Heading, default);
     }
 
-    /// <summary>Plans one walking step. Close to several surfaces the ordinary sweep can use up its budget without an
-    /// answer. It can also end in contact at its final clearance check. That holds the player without gravity, so the
-    /// same input would hold them again on every later tick. The exact time-of-impact step then decides the same input
-    /// within the same limits. If it gives no answer either, the player stays held.</summary>
+    /// <summary>Plans one walking step like on the Far Horizon surface, within the larger limits of the cave worlds.</summary>
     internal static VolumeMovementDraft? TryPlanMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
         double forward, double right, out VolumeQueryStatus status,
-        Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult>? obstacles = null)
-    {
-        var draft = Plan(VolumeWalkingPolicy.None, out status);
-        if (status is not (VolumeQueryStatus.BudgetExceeded or VolumeQueryStatus.Contact))
-            return draft;
-        var exact = Plan(VolumeWalkingPolicy.ExactSlide, out var exactStatus);
-        if (exact is null && draft is not null)
-            return draft;
-        status = exactStatus;
-        return exact;
-
-        VolumeMovementDraft? Plan(VolumeWalkingPolicy policy, out VolumeQueryStatus result) => obstacles is null
-            ? terrain.TryPlanMovement(state, forward, right, policy, out result, Queries)
-            : terrain.TryPlanMovementWithStaticObstacles(state, forward, right, obstacles, policy, out result, Queries);
-    }
+        Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult>? obstacles = null) =>
+        ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out status, obstacles: obstacles, limits: Queries);
 }
 
 /// <summary>Landing footprint and gear sweeps, answered by published collision.</summary>
@@ -78,19 +63,48 @@ internal static class LandingFootprint
     internal const int SupportCells = 32;
     internal const double MinimumNormal = 0.87;
     private const double GearRadius = 0.4;
+    private const double PadDistance = 5;
+    private const double PadRayDepth = 7;
+    private const int WindowBricks = 4;
     private const double GearHeight = 1.25;
     private static readonly VolumeQueryLimits Queries = new(8_000_000, 128);
 
-    internal static PlanetVector CoverageCenter(PlanetVector position) => Add(position, Scale(Unit(position), 26));
+    /// <summary>Centre of the terrain window for takeoff and landing. It must cover every pad beside the player up to the
+    /// flight boundary. Windows start at brick edges, so on low ground the usual centre can end below that boundary.
+    /// Only then the centre moves to the next brick edge along that axis. There all four brick layers have full detail.</summary>
+    internal static PlanetVector CoverageCenter(PlanetDescriptor planet, PlanetVector position)
+    {
+        var up = Unit(position);
+        var center = Add(position, Scale(up, 26));
+        var lower = Length(position) - PadRayDepth;
+        var upper = planet.RadiusMeters + OuterHeight + 1 + GearHeight;
+        var reach = PadDistance * upper / Length(position) + GearRadius;
+        return new(Axis(center.X, up.X), Axis(center.Y, up.Y), Axis(center.Z, up.Z));
+
+        double Axis(double middle, double direction)
+        {
+            // One cell of slack for the query's own cell range.
+            var side = reach * Math.Sqrt(Math.Max(0, 1 - direction * direction)) + planet.CellSizeMeters;
+            var low = Math.Min(lower * direction, upper * direction) - side;
+            var high = Math.Max(lower * direction, upper * direction) + side;
+            var brick = PlanetDescriptor.BrickEdge * planet.CellSizeMeters;
+            const int half = WindowBricks / 2;
+            var edge = Math.Floor(Math.Round(middle / planet.CellSizeMeters) / PlanetDescriptor.BrickEdge);
+            if (low >= (edge - half) * brick && high <= (edge + half) * brick)
+                return middle;
+            var moved = high > (edge + half) * brick ? Math.Ceiling(high / brick) - half : Math.Floor(low / brick) + half;
+            return low >= (moved - half) * brick && high <= (moved + half) * brick ? moved * brick : middle;
+        }
+    }
 
     /// <summary>Pads five metres ahead, to the right, to the left and behind the player.</summary>
     internal static PlanetVector[] Anchors(PlanetWalkState player)
     {
         var up = Unit(player.Position);
-        var forward = Scale(player.Heading, 5);
+        var forward = Scale(player.Heading, PadDistance);
         var right = Scale(new PlanetVector(player.Heading.Y * up.Z - player.Heading.Z * up.Y,
             player.Heading.Z * up.X - player.Heading.X * up.Z,
-            player.Heading.X * up.Y - player.Heading.Y * up.X), 5);
+            player.Heading.X * up.Y - player.Heading.Y * up.X), PadDistance);
         return [Add(player.Position, forward), Add(player.Position, right),
             Subtract(player.Position, right), Subtract(player.Position, forward)];
     }
@@ -107,7 +121,7 @@ internal static class LandingFootprint
         pad = default;
         var up = Unit(anchor);
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
-        var ray = lease.Raycast(outer, Scale(up, Length(anchor) - 7), hits, Queries);
+        var ray = lease.Raycast(outer, Scale(up, Length(anchor) - PadRayDepth), hits, Queries);
         blocked = $"pad ray {ray.Status}";
         if (ray.Status != VolumeQueryStatus.Contact || ray.Count == 0 || Dot(hits[0].Normal, up) < MinimumNormal)
             return false;
