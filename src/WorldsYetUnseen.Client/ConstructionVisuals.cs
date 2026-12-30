@@ -63,10 +63,10 @@ internal sealed class ConstructionVisuals
                 [0xff99958c,0xff8a8882,0xffaaa69c,0xff7c7b76,0xffb3afa5,0xff77756e]);
             assets[_looseModel] = new(new(13, 5, 0.181f, 1000, 32, 40), mesh, mesh);
         }
-        var decorativeCells = props is null ? 0 : ReferenceProps.RenderCellCapacity;
+        var decorativeCells = props?.CellCapacity ?? 0;
         var maxCells = decorativeCells + ConstructionState.MaximumBlocks + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
-        var maxInstances = decorativeCells * ReferenceProps.RenderInstancesPerCell + ConstructionState.MaximumBlocks + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
-        var perCell = props is null ? 1 : ReferenceProps.RenderInstancesPerCell;
+        var maxInstances = (props?.InstanceCapacity ?? 0) + ConstructionState.MaximumBlocks + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
+        var perCell = props?.InstancesPerCell ?? 1;
         _stream = new(new(maxCells, maxCells, maxInstances, maxInstances, assets.Length * 2),
             perCell, props?.RenderSeed ?? 0, 1, assets);
         renderer.AttachPropCells(_stream);
