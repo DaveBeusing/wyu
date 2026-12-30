@@ -18,6 +18,7 @@ internal static class SessionMenuSmoke
         VerifyControls();
         VerifySkyEffects();
         VerifySkyEffectsMode();
+        VerifyForegroundSky();
         VerifyAutosavePrompt();
     }
 
@@ -294,6 +295,22 @@ internal static class SessionMenuSmoke
         static string Status(VolumeAuroraOptions? options, D3D12OpticalStatus? status, string? reason = null,
             bool skyEnabled = true, bool sceneColor = true) =>
             SkyEffectsMode.Describe(options, reason, skyEnabled, sceneColor, status, "Budget");
+    }
+
+    private static void VerifyForegroundSky()
+    {
+        foreach (var night in Enum.GetValues<NightSkyEffect>())
+        foreach (var clouds in Enum.GetValues<CloudEffect>())
+        foreach (var fog in new[] { false, true })
+        {
+            var effects = new SkyEffects(night, clouds, fog);
+            if (!effects.Any) continue;
+            var options = SkyEffectsMode.ToOptions(effects, false);
+            var draws = night == NightSkyEffect.Aurora || clouds != CloudEffect.Off || fog;
+            Require(options.UsesForegroundOptics == options.RequiresForegroundOptics &&
+                (options with { ForegroundSky = true }).UsesForegroundOptics == draws,
+                $"{effects} must be drawn over the globe in flight exactly when it has clouds, aurora or fog.");
+        }
     }
 
     private static void Require(bool condition, string message)

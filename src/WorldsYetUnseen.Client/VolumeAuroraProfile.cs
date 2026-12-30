@@ -13,7 +13,8 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     bool PreviewCertifiedWalking = false, bool PreviewClouds = false, bool PreviewCloudShapeOnly = false, bool PreviewTreeCutouts = false,
     bool PreviewPropMips = false, bool PreviewBarkBrown = false, bool PreviewLocalEditReuse = false, bool PreviewGroundFog = false,
     bool PreviewExactWalking = false, bool PreviewCloudInterior = false,
-    bool PreviewCloudLayers = false, bool PreviewDistantTerrain = false, bool PreviewRain = false)
+    bool PreviewCloudLayers = false, bool PreviewDistantTerrain = false, bool PreviewRain = false,
+    bool ForegroundSky = false)
 {
     internal static VolumeAuroraOptions Parse(string[] args)
     {
@@ -70,6 +71,10 @@ internal sealed record VolumeAuroraOptions(float? PreviewActivity = null, Guid? 
     }
 
     internal bool RequiresForegroundOptics => PreviewGroundFog || PreviewCloudInterior || PreviewCloudLayers;
+
+    /// <summary>With <see cref="ForegroundSky"/>, clouds and aurora also use the pass that reads the depth of each pixel.
+    /// Only this pass draws them over the globe in flight. The renderer fixes the pass when it starts.</summary>
+    internal bool UsesForegroundOptics => RequiresForegroundOptics || ForegroundSky && (PreviewClouds || PreviewActivity != 0);
 
     // Each walking policy is an explicit, unqualified opt-in; the ordinary default stays None.
     internal VolumeWalkingPolicy WalkingPolicy => PreviewCertifiedWalking && PreviewExactWalking
@@ -149,9 +154,9 @@ internal static partial class VolumeAuroraProfile
             Aurora = new(MagneticToPlanet, visual.SimulationTimeSeconds, visual.Seed, visual.Activity,
                 BaseAltitudeMeters, ThicknessMeters, 4),
             // Only cloud layers have a level that spreads their march over four frames.
-            Optical = new(1, options.PreviewCloudLayers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.FullResolution128) { VolumeSky = true, VolumeForeground = options.RequiresForegroundOptics,
+            Optical = new(1, options.PreviewCloudLayers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.FullResolution128) { VolumeSky = true, VolumeForeground = options.UsesForegroundOptics,
                 // A raised eye sees over the installed terrain. Pixels without terrain show the sky there.
-                ClearDepthIsSky = options.RequiresForegroundOptics },
+                ClearDepthIsSky = options.UsesForegroundOptics },
         };
     }
 
@@ -209,6 +214,7 @@ internal static partial class VolumeAuroraProfile
             null => "waiting for renderer status",
             D3D12OpticalStatus.Disabled => "inactive / no optical emission",
             D3D12OpticalStatus.ReadyRasterForeground when submitted && (options.PreviewCloudInterior || options.PreviewCloudLayers) && !options.PreviewGroundFog => "foreground optics admitted (cloud prefix coverage may be partial)",
+            D3D12OpticalStatus.ReadyRasterForeground when submitted && !options.RequiresForegroundOptics => "foreground optics admitted",
             D3D12OpticalStatus.ReadyRasterForeground when submitted => "foreground optics admitted (terrain fog coverage may be partial)",
             D3D12OpticalStatus.ReadyRasterForeground => "waiting for foreground submission",
             D3D12OpticalStatus.ReadyRasterSky when submitted => "certified sky tiles",
