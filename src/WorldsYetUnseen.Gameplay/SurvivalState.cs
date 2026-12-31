@@ -46,6 +46,7 @@ public static class SurvivalOperations
     private const int RecoveryPerSecond = 25;
     private const int ExhaustionPerSecond = 50;
     private const int ReturnPerSecond = 100;
+    private const int DrowningPerSecond = 500;
     private const int MaximumWarmthPerSecond = 200;
 
     /// <summary>Counts fixed steps. Call <see cref="AfterSecond"/> once for each completed second.</summary>
@@ -73,6 +74,9 @@ public static class SurvivalOperations
         return next.IsWarned ? next
             : next with { Health = (ushort)Math.Min(SurvivalState.FullHealth, state.Health + RecoveryPerSecond) };
     }
+
+    /// <summary>One second below water without air. A healthy player has twenty of them.</summary>
+    public static SurvivalState AfterSecondWithoutAir(SurvivalState state) => state.IsDead ? state : Hurt(state, DrowningPerSecond);
 
     /// <summary>Applies the end of a fall. Only the speed lost in the contact counts, not the way down.</summary>
     /// <param name="speed">Lost downward speed in metres per second.</param>

@@ -37,6 +37,17 @@ internal static class Program
             (nameof(WorkbenchTests.NoMaterialAppearsOrVanishes), WorkbenchTests.NoMaterialAppearsOrVanishes),
             (nameof(WorkbenchTests.RefusalsAndDamagedBenchesAreFound), WorkbenchTests.RefusalsAndDamagedBenchesAreFound),
         ];
+        (string Name, Action Run)[] swimming =
+        [
+            (nameof(SwimmingTests.APlayerSettlesAtTheSurface), SwimmingTests.APlayerSettlesAtTheSurface),
+            (nameof(SwimmingTests.DeepWaterBreaksAFallAndShallowWaterDoesNot), SwimmingTests.DeepWaterBreaksAFallAndShallowWaterDoesNot),
+            (nameof(SwimmingTests.EveryBeachLeadsOut), SwimmingTests.EveryBeachLeadsOut),
+            (nameof(SwimmingTests.InputDivesAndRises), SwimmingTests.InputDivesAndRises),
+            (nameof(SwimmingTests.DryGroundChangesNothing), SwimmingTests.DryGroundChangesNothing),
+            (nameof(SwimmingTests.AirLastsForTheDocumentedTime), SwimmingTests.AirLastsForTheDocumentedTime),
+            (nameof(SwimmingTests.ColdWaterCoolsFasterThanAir), SwimmingTests.ColdWaterCoolsFasterThanAir),
+            (nameof(SwimmingTests.InvalidValuesAreRejected), SwimmingTests.InvalidValuesAreRejected),
+        ];
         (string Name, Action Run)[] survival =
         [
             (nameof(SurvivalTests.FallsCostTheDocumentedHealth), SurvivalTests.FallsCostTheDocumentedHealth),
@@ -156,6 +167,7 @@ internal static class Program
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
+            args.Contains("--swimming-only", StringComparer.Ordinal) ? swimming :
             args.Contains("--survival-only", StringComparer.Ordinal) ? survival :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
@@ -187,6 +199,7 @@ internal static class Program
             .. inventory,
             .. construction,
             .. power,
+            .. swimming,
             .. survival,
             .. craft,
         ];
