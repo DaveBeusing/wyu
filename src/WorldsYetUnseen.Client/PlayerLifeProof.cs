@@ -128,6 +128,8 @@ internal static partial class GameHost
                 initialState: id => new CaveInventory(id, InventoryState.Starter)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyColdNightAsync(world, cancel.Token),
             initialState: id => new CaveInventory(id, InventoryState.Starter)));
+        Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyPitDeathAsync(world, cancel.Token),
+            initialState: id => new CaveInventory(id, InventoryState.Starter)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyColdRainAsync(world, cancel.Token)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyWaterAsync(world, cancel.Token),
             initialState: id => new CaveInventory(id, InventoryState.Starter)));
@@ -285,6 +287,74 @@ internal sealed partial class VolumeExploration
         Check(Math.Abs(dry - wet - ReferenceTemperature.RainLoss * strength) < .1, $"Rain of {strength:F2} changes {dry:F2} °C to {wet:F2} °C.");
         terrain.Stop();
         return $"PASS: rain of {strength:F2} cools the start by {dry - wet:F1} °C; one reading takes {cost:F3} ms.";
+    }
+
+    /// <summary>Digs down, dies at every depth in the middle and at each wall, and reaches the bundle from there.</summary>
+    internal static async Task<string> VerifyPitDeathAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        // Down is a diagonal of the grid here, so a dug hole has no level ground.
+        var up = Unit(new(1, 1, .4));
+        var ground = exploration.Descriptor.RadiusMeters + 100;
+        while (exploration.Field.SampleDensity(exploration.Descriptor.SampleAt(Scale(up, ground)).Vertex) >= 0)
+            ground--;
+        var home = Scale(up, ground);
+        var player = new PlanetWalkState(Add(home, Scale(up, 2)), LevelHeading(East, up), default);
+        await exploration.PublishScanTerrainAsync(terrain, player.Position, token).ConfigureAwait(false);
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        var (deaths, narrow) = (0, 0);
+        for (var depth = 0; depth < 8; depth++)
+        {
+            await exploration.DigForProofAsync(terrain, player.Position, token).ConfigureAwait(false);
+            for (var step = 0; step < 90; step++)
+                player = await exploration.StepForProofAsync(terrain, player, null, token).ConfigureAwait(false);
+            // Beside the middle, against each wall, the ground is steepest.
+            for (var side = 0; side < 5; side++)
+            {
+                for (var step = 0; step < 40 && side > 0; step++)
+                    player = await exploration.StepForProofAsync(terrain, player, null, token, Math.Cos(side * Math.PI / 2), Math.Sin(side * Math.PI / 2)).ConfigureAwait(false);
+                var alive = exploration.ReadInventory()!;
+                var starter = alive.Items;
+                using (var lease = terrain.TryRead()!)
+                    if (InventoryDropSite.Find(lease, player.Position, player.Position, [], out _) != InventoryDropSiteStatus.Found)
+                        narrow++;
+                exploration._lastStand = null;
+                while (!exploration.ReadInventory()!.Life.State.IsDead)
+                    player = await exploration.StepForProofAsync(terrain, player, 60, token).ConfigureAwait(false);
+                exploration.CheckBundle(starter);
+                var bundle = exploration.ReadInventory()!.Items.Containers[0];
+                using (var lease = terrain.TryRead()!)
+                    Check(CanAccessInventory(lease, player.Position, bundle, null), $"The bundle cannot be reached {Length(home) - Length(player.Position):F1} m deep.");
+                deaths++;
+                Check(await exploration.CommitStateAsync(terrain, exploration.ReadInventory()!, alive with { Life = PlayerLife.New }, token).ConfigureAwait(false), "The next life did not begin.");
+            }
+        }
+        Check(Length(home) - Length(player.Position) > 5 && narrow > 0, $"The pit is {Length(home) - Length(player.Position):F1} m deep and has {narrow} places without level ground.");
+        terrain.Stop();
+        return $"PASS: {exploration.PlanetName}: {deaths} deaths in a pit down to {Length(home) - Length(player.Position):F0} m leave a bundle in reach, {narrow} of them without level ground.";
+    }
+
+    private async Task DigForProofAsync(VolumeStreamingCoordinator terrain, PlanetVector foot, CancellationToken token)
+    {
+        var begin = await BeginAsync(token).ConfigureAwait(false);
+        terrain.BeginTick(begin);
+        var center = Descriptor.SampleAt(Add(foot, Scale(Unit(foot), -1))).Vertex;
+        var old = _published;
+        var brush = new VolumeBrushIntent(begin.Tick, 1, old.TerrainRevision, new(center.X - 1, center.Y - 1, center.Z - 1),
+            new(center.X + 1, center.Y + 1, center.Z + 1), VolumeBrushOperation.Remove, 0);
+        Check(terrain.SealEditTick(begin.Tick, Descriptor, [brush]) == VolumeAdmission.Accepted, "The dig was refused.");
+        Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        var view = terrain.ChangeView(old.View.Frame, old.View.RendererEpoch);
+        Check(terrain.ConfirmMask(view), "The pit has no mask.");
+        var (work, admission) = await AdmitTerrainAsync(terrain, new(VolumeWorkClass.FirstEdit, view, old.TerrainRevision, old.TerrainRevision + 1,
+            SelectTerrain(foot, East, brush), brush), Stopwatch.GetTimestamp(), token).ConfigureAwait(false);
+        Check(admission == VolumeAdmission.Accepted && work is not null, "The pit was not admitted.");
+        using var owned = work!;
+        Check(await ExecuteTerrainAsync(owned, token).ConfigureAwait(false), "The pit was not built.");
+        _ = await PublishLocalEditCpuWork(terrain, owned, view, token).ConfigureAwait(false);
+        Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
     }
 
     /// <summary>A fall into a cold sea, the cold of the water, and the end of the air.</summary>
@@ -490,10 +560,10 @@ internal sealed partial class VolumeExploration
         Check(emptied.State.Containers.IsEmpty && await PublishInventoryAsync(World(), emptied.State, token).ConfigureAwait(false) &&
             DescribeBundle(player) is null && Same(World().Items, starter), "The bundle does not give everything back once.");
 
-        // The next death leads into a closed room around the start. The tool lies in the bundle outside.
-        Check(await CommitStateAsync(terrain, World(), World() with { Construction = ConstructionState.Empty }, token).ConfigureAwait(false), "The start was not cleared.");
+        // The next death, on the blocks, leads into a closed room around the start. The tool lies in the bundle outside.
         for (var step = 0; step < 120; step++)
             await StepAsync(null).ConfigureAwait(false);
+        Check(Length(player.Position) - Length(home) > 1.5, "The player does not stand on the blocks.");
         while (!World().Life.State.IsDead)
             await StepAsync(60).ConfigureAwait(false);
         CheckBundle(starter);

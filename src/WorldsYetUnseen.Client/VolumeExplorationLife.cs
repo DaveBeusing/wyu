@@ -126,7 +126,7 @@ internal sealed partial class VolumeExploration
     private static double DownwardSpeed(PlanetWalkState state) => -Dot(state.Velocity, Unit(state.Position));
 
     /// <summary>Puts everything carried and worn into one bundle where the player died, or else where the player last
-    /// stood. Without a free spot at both places the player keeps it all.</summary>
+    /// stood. Without ground at both places the player keeps it all.</summary>
     private CaveInventory LeaveBundle(VolumeStreamingCoordinator terrain, CaveInventory current, PlanetVector foot)
     {
         if (current.Items.Carried.IsEmpty && current.Items.Equipped.IsEmpty)
@@ -139,7 +139,11 @@ internal sealed partial class VolumeExploration
         foreach (var origin in _lastStand is { } stand ? [foot, stand] : new[] { foot })
         {
             if (InventoryDropSite.Find(lease, origin, foot, occupied, out var site, construction) != InventoryDropSiteStatus.Found)
-                continue;
+            {
+                // The dead player leaves this place, so the bundle can take it. A pit often has no level ground beside it.
+                if (!InventoryDropSite.TryReplace(lease, origin, out site, construction))
+                    continue;
+            }
             var left = InventoryOperations.Relieve(current.Items, site);
             if (left.Status == InventoryChangeStatus.Applied)
                 return current with { Items = left.State, OreApproval = null, Life = current.Life with { Bundle = left.State.Containers[^1].Id } };
