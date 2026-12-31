@@ -838,7 +838,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             token.ThrowIfCancellationRequested();
             if (edit is not null || relocation is not null)
                 return TerrainPublicationOutcome.WorkRejected;
-            throw new InvalidOperationException("Terrain generation did not complete.");
+            throw WorldFailure("Terrain generation did not complete.");
         }
         if (!holdsOrbitalImage)
             await WaitForPresentationAsync(renderer, mask,
@@ -899,13 +899,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return preparation == MeshReplacementSubmissionResult.Backpressure
                     ? TerrainPublicationOutcome.Busy : TerrainPublicationOutcome.PublicationRejected;
             }
-            throw new InvalidOperationException($"Terrain publication was rejected ({preparation}).");
+            throw WorldFailure($"Terrain publication was rejected ({preparation}).");
         }
         if (Finish(commit, prepared).Status != BarrierStatus.Committed)
         {
             if (relocation is not null)
                 return TerrainPublicationOutcome.Stale;
-            throw new InvalidOperationException("Terrain publication did not commit.");
+            throw WorldFailure("Terrain publication did not commit.");
         }
         if (relocation is not null)
         {
@@ -918,7 +918,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             heading = pose.Heading;
             camera = Camera(view, position, heading);
         }
-        using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Published terrain unavailable."))
+        using (var lease = terrain.TryRead() ?? throw WorldFailure("Published terrain unavailable."))
         {
             _published = lease.Info;
             _transitions = CountTransitions(lease);
@@ -970,8 +970,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         Console.WriteLine("WP16 edit reuse rejected both a shifted collision window and a LOD-only change.");
     }
 
-    private static PlanetLoadException TerrainAdmissionFailure(VolumeAdmission result) =>
-        new(result == VolumeAdmission.Backpressure
+    private InvalidOperationException TerrainAdmissionFailure(VolumeAdmission result) =>
+        result == VolumeAdmission.Closed && WorldFailure($"Terrain admission failed ({result}).") is RendererClosedException closed ? closed :
+        new PlanetLoadException(result == VolumeAdmission.Backpressure
             ? "The terrain streaming budget is full. The planet could not load. Close the game and try again."
             : $"The planet could not load terrain ({result}). Close the game and try again.");
 
@@ -1463,12 +1464,12 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             throw new InvalidOperationException($"Terrain frame rejected ({result}).");
     }
 
-    private static void RequireMesh(MeshReplacementSubmissionResult result)
+    private void RequireMesh(MeshReplacementSubmissionResult result)
     {
         if (result == MeshReplacementSubmissionResult.Closed)
             throw new RendererClosedException("Terrain mesh rejected (Closed).");
         if (result != MeshReplacementSubmissionResult.Accepted)
-            throw new InvalidOperationException($"Terrain mesh rejected ({result}).");
+            throw WorldFailure($"Terrain mesh rejected ({result}).");
     }
 
     private sealed record ExplorationObserver(WorldId World) : IWorldObserverState;
