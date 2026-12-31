@@ -50,6 +50,7 @@ public static class TreeCutoutMaterialProof
         Require(albedo.AlphaMaskCutoff == TreeCutoutMaterials.Cutoff, "Cooked coverage cutoff differs from the native mask cutoff.");
         VerifyMipCoverage(albedo);
         TreeBarkMaterialProof.VerifyCutout(albedo);
+        ReferenceFoliageVerification.VerifyTexturedTree();
         for (int level = 0; level < 8; level++)
         {
             var mip = albedo.Mips[level]; int size = 128 >> level;
