@@ -14,7 +14,7 @@ internal sealed class FeatureSoakLedger
 {
     internal long Ore, Coal, Stone;
     internal long Steps;
-    internal int Edits, Origins, Flights, RefusedTakeoffs, Deaths, ChestsMade, ModulesMade, Metal, Saves, Autosaves, Copies, Contacts;
+    internal int Edits, Origins, Flights, RefusedTakeoffs, Deaths, Swims, Showers, ChestsMade, ModulesMade, Metal, Saves, Autosaves, Copies, Contacts;
     internal long PeakBytes;
     internal int PeakHandles;
     internal (long Ore, long Coal, long Metal, long Stone, long Chests, long Modules)? Start;
@@ -79,7 +79,7 @@ internal sealed class FeatureSoakLedger
 }
 
 // Plays the features together for simulated hours: mining, power, workbench, scanner module, chests, waypoints, changed
-// keys, solid trees, flights, saves, autosaves, world copies and the trash. There is no renderer and no window.
+// keys, solid trees, swimming, snow, flights, saves, autosaves, world copies and the trash. There is no renderer and no window.
 internal static partial class GameHost
 {
     internal const int SoakSessions = 4;
@@ -100,6 +100,7 @@ internal static partial class GameHost
     {
         VerifyFeatureSoak(VolumeWorldSlot.WorldProfile.Seamed, sessions);
         VerifyFeatureSoak(VolumeWorldSlot.WorldProfile.Reference, sessions);
+        VerifyFeatureSoak(VolumeWorldSlot.WorldProfile.SummitSea, sessions);
     }
 
     private static void VerifyFeatureSoak(VolumeWorldSlot.WorldProfile profile, int sessions)
@@ -147,8 +148,10 @@ internal static partial class GameHost
                 Check(open - handles <= handleAllowance, $"Open handles grew from {handles} to {open} by session {session + 1}.");
             }
             // The run must have used what it is about.
-            Check(ledger.Flights == sessions * SoakCycles && ledger.Deaths == sessions && (profile == VolumeWorldSlot.WorldProfile.Reference ? ledger.Contacts > 0 && ledger.Edits > 0 :
-                ledger is { Ore: > 0, Coal: > 0, Metal: > 0, ChestsMade: > 0, ModulesMade: > 0 }), $"The run left out a feature: {ledger.Metal} metal, {ledger.ChestsMade} chests, {ledger.ModulesMade} modules, {ledger.Contacts} steps beside a prop, {ledger.Deaths} deaths.");
+            var flights = profile == VolumeWorldSlot.WorldProfile.SummitSea ? sessions : sessions * SoakCycles;
+            Check(ledger.Flights == flights && ledger.Deaths == sessions && (profile == VolumeWorldSlot.WorldProfile.Reference ? ledger.Contacts > 0 && ledger.Edits > 0 :
+                profile == VolumeWorldSlot.WorldProfile.SummitSea ? ledger.Swims == sessions && ledger.Showers == sessions && ledger.Edits > 0 :
+                ledger is { Ore: > 0, Coal: > 0, Metal: > 0, ChestsMade: > 0, ModulesMade: > 0 }), $"The run left out a feature: {ledger.Metal} metal, {ledger.ChestsMade} chests, {ledger.ModulesMade} modules, {ledger.Contacts} steps beside a prop, {ledger.Deaths} deaths, {ledger.Swims} dives, {ledger.Showers} showers.");
             // The last save must be readable as well.
             if (files)
                 Continue(root, id, saved).Dispose();
@@ -160,7 +163,7 @@ internal static partial class GameHost
         }
         Console.WriteLine(FormattableString.Invariant($"PASS: features together, {VolumeWorldSlot.ProfileName(profile)}, {sessions} sessions, {ledger.Steps / 216_000d:F1} h in {Stopwatch.GetElapsedTime(started).TotalSeconds:F0} s: ") +
             FormattableString.Invariant($"{ledger.Origins} render origins, {ledger.Edits} terrain edits, mined {ledger.Ore} ore and {ledger.Coal} coal, stone {ledger.Stone:+0;-0;0}, {ledger.Metal} metal, {ledger.ChestsMade} chests and {ledger.ModulesMade} scanner modules made, ") +
-            FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back. Nothing was lost. ") +
+            FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Swims} dives until the air ended, {ledger.Showers} snow showers, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back. Nothing was lost. ") +
             FormattableString.Invariant($"Managed memory between sessions {memory >> 10} KiB, peak {ledger.PeakBytes >> 10} KiB; open handles {handles}, peak {ledger.PeakHandles}. ") +
             (OperatingSystem.IsWindows() ? "No renderer." : "Saves in memory only. No renderer."));
     }
@@ -237,8 +240,10 @@ internal sealed partial class VolumeExploration
     {
         var identity = new Guid("3f0f6f0a-52d8-4a0e-9d1c-6f1f2f6f7a10");
         var coal = profile == VolumeWorldSlot.WorldProfile.Seamed;
-        var planet = slot is not null ? slot.Planet : coal ? null : new ReferencePlanet(identity, CavePlanet.Seed);
-        using var exploration = new VolumeExploration(world, planet, null!, null, null, slot, null)
+        var planet = slot is not null ? slot.Planet : coal ? null : new ReferencePlanet(identity, CavePlanet.Seed,
+            profile == VolumeWorldSlot.WorldProfile.SummitSea ? ReferenceWorld.SummitSea : ReferenceWorld.FarHorizon);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, slot, null,
+            volumeAurora: planet is { HasSea: true } ? new(PreviewClouds: true, PreviewCloudLayers: true, PreviewRain: true) : null)
         {
             UnsavedCave = slot is null && coal ? new(identity, CavePlanet.Seed, coal: true) : null
         };
@@ -259,7 +264,7 @@ internal sealed partial class VolumeExploration
         }
     }
 
-    private sealed class FeatureSoak(VolumeExploration game, VolumeStreamingCoordinator terrain, VolumeWorldSlot? slot,
+    private sealed partial class FeatureSoak(VolumeExploration game, VolumeStreamingCoordinator terrain, VolumeWorldSlot? slot,
         ReferencePlanet? planet, FeatureSoakLedger ledger, CancellationToken token)
     {
         // One cycle stands for ten minutes.
@@ -289,10 +294,13 @@ internal sealed partial class VolumeExploration
                         await MineAsync().ConfigureAwait(false);
                     await UseBaseAsync().ConfigureAwait(false);
                 }
+                else if (planet!.HasSea)
+                    await PlaySeaCycleAsync(cycle, digs: session % 2 == 0, stays: cycle == GameHost.SoakCycles - 1 && session % 3 == 0).ConfigureAwait(false);
                 else
                     await PlaySurfaceCycleAsync().ConfigureAwait(false);
                 await ChangeWaypointsAsync(session * GameHost.SoakCycles + cycle).ConfigureAwait(false);
-                await FlyAsync().ConfigureAwait(false);
+                if (planet is not { HasSea: true } || cycle == session % GameHost.SoakCycles)
+                    await FlyAsync().ConfigureAwait(false);
                 while (_cycleSteps < StepsPerCycle)
                     await StepAsync(null).ConfigureAwait(false);
                 if (cycle == GameHost.SoakCycles - 1)
@@ -398,6 +406,9 @@ internal sealed partial class VolumeExploration
                 _player = draft.Result.State;
                 game.PrepareWalkTerrain(terrain, previous, _player, token);
                 game.FinishLife(before, life, draft.Result);
+                game.ObserveSwimming(draft.Result);
+                game._environmentTick++;
+                game.ObserveRain(terrain, _player.Position);
             }
             game.Drain(terrain);
             ledger.Steps++;
@@ -744,19 +755,28 @@ internal sealed partial class VolumeExploration
             VolumeMovementDraft? StandPlan() => game.PlanWalkingStep(terrain, _player, 0, 0, out _);
         }
 
-        /// <summary>Back at the start of the world, then on foot to the bundle.</summary>
-        private async Task ReturnAsync()
+        /// <summary>Moves the player without a way: to the start after a death, or to a place like the console does.</summary>
+        private async Task RelocateAsync(PlanetVector? place)
         {
             await game.DropWalkTerrainAsync().ConfigureAwait(false);
             await game.OpenMovementAsync(terrain, token).ConfigureAwait(false);
-            _player = await game.ReturnForProofAsync(terrain, _player, token).ConfigureAwait(false);
+            _player = await game.ReturnForProofAsync(terrain, _player, token, place).ConfigureAwait(false);
             await game.OpenMovementAsync(terrain, token).ConfigureAwait(false);
-            Check(await game.ReviveAsync(terrain, token).ConfigureAwait(false), "The player did not recover.");
             // The next window comes from the place of the player, like after a walk.
             await LoadAsync(VolumeWorkClass.Movement, terrain.View.Frame, terrain.View.RendererEpoch, _player.Position).ConfigureAwait(false);
+        }
+
+        /// <summary>Back at the start of the world, then on foot to the bundle.</summary>
+        private async Task ReturnAsync()
+        {
+            await RelocateAsync(null).ConfigureAwait(false);
+            Check(await game.ReviveAsync(terrain, token).ConfigureAwait(false), "The player did not recover.");
             await StandAsync().ConfigureAwait(false);
             var bundle = World.Life.FindBundle(World.Items) ?? throw new InvalidOperationException("The bundle did not survive the way back.");
-            await ReachAsync(bundle.Position, 1.5).ConfigureAwait(false);
+            if (planet is { HasSea: true })
+                await DiveToAsync(bundle.Position).ConfigureAwait(false);
+            else
+                await ReachAsync(bundle.Position, 1.5).ConfigureAwait(false);
 
             // The backpack comes first, because it makes the room for the rest.
             await TakeAndWearAsync(InventoryItem.Backpack).ConfigureAwait(false);
@@ -790,14 +810,22 @@ internal sealed partial class VolumeExploration
                     ledger.Contacts++;
                 angle += Length(Subtract(_player.Position, before)) < 0.01 ? Math.PI / 3 : Math.PI / 600;
             }
+            await DigAsync().ConfigureAwait(false);
+        }
+
+        /// <summary>Digs beside the player, fills the air above and puts both back.</summary>
+        private async Task DigAsync()
+        {
             var up = Unit(_player.Position);
             var side = Unit(Subtract(East, Scale(up, Dot(East, up))));
-            var ground = game.Descriptor.SampleAt(Add(_player.Position, Subtract(Scale(side, 5), up))).Vertex;
+            // Deep enough to hold the stone that fills it again. An open pit would trap the player later.
+            var ground = game.Descriptor.SampleAt(Add(_player.Position, Subtract(Scale(side, 5), Scale(up, 2.5)))).Vertex;
             var air = game.Descriptor.SampleAt(Add(_player.Position, Scale(up, 12))).Vertex;
             await EditAsync(ground, VolumeBrushOperation.Remove).ConfigureAwait(false);
             if (await EditAsync(air, VolumeBrushOperation.Add).ConfigureAwait(false))
                 await EditAsync(air, VolumeBrushOperation.Remove).ConfigureAwait(false);
-            await EditAsync(ground, VolumeBrushOperation.Add).ConfigureAwait(false);
+            Check(await EditAsync(ground, VolumeBrushOperation.Add).ConfigureAwait(false),
+                $"The pit at {ground} stays open with {World.Items.Count(InventoryItem.Stone)} stone.");
         }
 
         // ---- Waypoints, flight and saves
@@ -819,7 +847,7 @@ internal sealed partial class VolumeExploration
             for (var tries = 0; await FindPadAsync().ConfigureAwait(false) is var status and not TakeoffStatus.Ready; tries++)
             {
                 // On a slope or between trees the game asks the player to go somewhere else.
-                Check(tries < 40 && status is (TakeoffStatus.OffGround or TakeoffStatus.NoClearance or TakeoffStatus.NoLevelGround or TakeoffStatus.CorridorObstructed),
+                Check(tries < 40 && status is (TakeoffStatus.OffGround or TakeoffStatus.InWater or TakeoffStatus.NoClearance or TakeoffStatus.NoLevelGround or TakeoffStatus.CorridorObstructed),
                     $"No takeoff at {_player.Position}: {status} {blocked}.");
                 ledger.RefusedTakeoffs++;
                 for (var step = 0; step < 90; step++)

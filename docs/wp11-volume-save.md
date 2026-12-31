@@ -108,10 +108,12 @@ open handles, terrain readers or reserved terrain memory grow after the warm-up.
 There is no renderer in it, and outside Windows it takes checkpoints without files.
 
 The same proof then plays the newer features together for two simulated hours in each
-of two worlds. In Ember Seams it mines ore and coal, supplies a base with power, smelts,
+of three worlds. In Ember Seams it mines ore and coal, supplies a base with power, smelts,
 makes chests and a scanner module at the workbench and uses changed keys. In Far Horizon
-it walks between solid trees, digs and fills. Every cycle also sets a waypoint, flies and
-saves. Every session ends with a deadly fall. The player returns to the start, sometimes only
+it walks between solid trees, digs and fills. In Summit Sea it wades, swims, dives until the
+air ends, digs and saves on the ground of the sea, comes out again and stands in a snow shower.
+It flies once in a session there, and every third session ends in the water. Every cycle also
+sets a waypoint, flies in the other two worlds and saves. Every session ends with a deadly fall. The player returns to the start, sometimes only
 after the save was loaded, walks to the bundle and takes everything back. Between the sessions the world is opened from its save or autosave, goes to the
 trash and back, and is copied. The proof counts all material and energy itself and fails
 when anything is missing. `--feature-soak-proof <sessions>` runs only this part, with as

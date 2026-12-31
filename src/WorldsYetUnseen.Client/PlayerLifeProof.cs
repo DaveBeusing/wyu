@@ -376,10 +376,10 @@ internal sealed partial class VolumeExploration
     }
 
     /// <summary>The way back with the game's own search for a place, but without a renderer.</summary>
-    private async Task<PlanetWalkState> ReturnForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, CancellationToken token)
+    private async Task<PlanetWalkState> ReturnForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, CancellationToken token, PlanetVector? target = null)
     {
         var root = (VolumeWorldRoot)_ports.Committed.Read().Root;
-        var places = ReturnPlaces(FindHome()!.Value);
+        var places = ReturnPlaces(target ?? FindHome()!.Value);
         var first = places.First();
         var selection = SelectTerrain(first, LevelHeading(player.Heading, Unit(first)));
         // Near the start the player keeps the render origin, like in the game.
