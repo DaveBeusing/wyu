@@ -40,6 +40,8 @@ public sealed class ReferenceClimate
     // Zones lie in a table over temperature and moisture. The edges are wide enough that neighbours always blend.
     private const int TemperatureSteps = 256, MoistureSteps = 64;
     private const double Coldest = -32, Hottest = 32;
+    // Part of the ground color that a closed group of trees replaces.
+    private const double FloorShare = .6;
     private const int CellSize = 64, CellSlots = 1024;
     private static readonly Entry[] Table = CreateTable();
     // The palette and its blends are display values. The scene lights and fogs linear ones.
@@ -48,6 +50,7 @@ public sealed class ReferenceClimate
 
     private readonly uint _seed;
     private readonly double _radius;
+    private readonly ReferenceGroves _groves;
     private readonly Func<PlanetVector, double>? _inland;
     // Immutable cells of pure function values. A lost race only repeats work.
     private readonly Cell?[] _cells = new Cell?[CellSlots];
@@ -60,6 +63,7 @@ public sealed class ReferenceClimate
             throw new ArgumentOutOfRangeException(nameof(radiusMeters));
         _seed = unchecked((uint)Mix(seed ^ 0x434C494D415445UL));
         _radius = radiusMeters;
+        _groves = new(seed, radiusMeters);
         _inland = inland;
     }
 
@@ -93,6 +97,13 @@ public sealed class ReferenceClimate
         ReadPlace(position, out var temperature, out var moisture, out var height);
         ref readonly var entry = ref Table[Index(temperature, moisture)];
         double red = entry.Red, green = entry.Green, blue = entry.Blue;
+
+        // Needles, dead leaves and shade under the groups of trees. Beach, rock and snow lie on top of it.
+        if (entry.Trees > 0 && height > .4 && level > .62)
+        {
+            var shade = FloorShare * Math.Min(1, 2 * entry.Trees) * _groves.Density(position, entry.Trees);
+            Blend(ref red, ref green, ref blue, 66, 58, 38, shade);
+        }
 
         // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
         // coasts rise slowly. It darkens with the depth.
@@ -251,7 +262,7 @@ public sealed class ReferenceClimate
                 blue += shares[zone] * colors[zone].Blue;
             }
             weights[dominant] += (byte)rest;
-            table[t * MoistureSteps + m] = new((ClimateZone)dominant, weights, (float)red, (float)greenChannel, (float)blue);
+            table[t * MoistureSteps + m] = new((ClimateZone)dominant, weights, (float)red, (float)greenChannel, (float)blue, (float)ReferencePlants.TreeShare(weights));
         }
         return table;
 
@@ -312,5 +323,5 @@ public sealed class ReferenceClimate
 
     private sealed record Cell(int X, int Y, int Z, Vector256<float> Temperature, Vector256<float> Moisture);
 
-    private readonly record struct Entry(ClimateZone Dominant, ClimateWeights Weights, float Red, float Green, float Blue);
+    private readonly record struct Entry(ClimateZone Dominant, ClimateWeights Weights, float Red, float Green, float Blue, float Trees);
 }

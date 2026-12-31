@@ -27,7 +27,7 @@ public static class ReferencePlants
         uint ordinal, ulong hash, out float size)
     {
         size = height >= ShoreMeters && ordinal != BoulderPlace
-            ? groves.TreeSize(up, Share(climate, Trees), hash, ordinal > BoulderPlace) : 0;
+            ? groves.TreeSize(up, TreeShare(climate.Weights), hash, ordinal > BoulderPlace) : 0;
         if (size > 0)
             return ReferencePlant.Tree;
         var chance = (hash >> 32 & 0xffff) / 65536d;
@@ -36,14 +36,19 @@ public static class ReferencePlants
         if (ordinal == BoulderPlace)
             return chance < Share(climate, Stones) ? ReferencePlant.Boulder : ReferencePlant.None;
         // Scree lies where the climate allows few trees. A clearing in a forest stays green.
-        return chance < .5 * Share(climate, Stones) * (1 - Share(climate, Trees)) ? ReferencePlant.Scree : ReferencePlant.None;
+        return chance < .5 * Share(climate, Stones) * (1 - TreeShare(climate.Weights)) ? ReferencePlant.Scree : ReferencePlant.None;
     }
 
-    private static double Share(in ClimateSample climate, ReadOnlySpan<double> chances)
+    /// <summary>Share of trees that a climate allows, from 0 to 1.</summary>
+    internal static double TreeShare(in ClimateWeights weights) => Share(weights, Trees);
+
+    private static double Share(in ClimateSample climate, ReadOnlySpan<double> chances) => Share(climate.Weights, chances);
+
+    private static double Share(in ClimateWeights weights, ReadOnlySpan<double> chances)
     {
         var sum = 0d;
         for (var zone = 0; zone < chances.Length; zone++)
-            sum += climate.Weights[zone] * chances[zone];
+            sum += weights[zone] * chances[zone];
         return sum / 255;
     }
 }
