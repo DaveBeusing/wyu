@@ -17,7 +17,7 @@ internal sealed partial class VolumeExploration
         return start;
     }
 
-    /// <summary>Text for the home beacon and the chosen waypoint while walking. It is read ten times a second, not on every frame.</summary>
+    /// <summary>Text for the last bundle, the home beacon and the chosen waypoint while walking. It is read ten times a second, not on every frame.</summary>
     private string? ReadWayfinding(PlanetWalkState state)
     {
         if (_constructionOpen)
@@ -27,7 +27,7 @@ internal sealed partial class VolumeExploration
             return _wayfinding;
         _nextWayfinding = now + WayfindingMilliseconds;
         var home = FindHome() is { } place ? HomeBeacon.Describe(state.Position, place, () => ReadLookDirection(state)) : null;
-        return _wayfinding = JoinSidebar(home, DescribeTargetWaypoint(state));
+        return _wayfinding = JoinSidebar(JoinSidebar(DescribeBundle(state), home), DescribeTargetWaypoint(state));
     }
 
     private PlanetVector? FindHome()
