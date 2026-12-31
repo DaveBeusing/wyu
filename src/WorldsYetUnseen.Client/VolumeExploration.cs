@@ -526,7 +526,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (!loadHeld && cave is not null && _caveExitWaypoint < 0 &&
                 Keys.Pressed(input, GameKey.Climb) && (AtCaveExitRope(state) || IsUnderground(state)))
                 StartCaveClimb(terrain, state);
-            var speed = load?.SpeedScale ?? 1;
+            var speed = (load?.SpeedScale ?? 1) * (scripted ? 1 : ReadInventory()?.Life.State.SpeedScale ?? 1);
             var climb = !loadHeld && _caveExitWaypoint >= 0 ? NextCaveClimb(state) : null;
             var forward = scripted ? 0 : Keys.Axis(input, GameKey.MoveForward, GameKey.MoveBack);
             var right = scripted ? 1 : Keys.Axis(input, GameKey.MoveRight, GameKey.MoveLeft);
@@ -674,7 +674,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 overlay.Menu = JoinSidebar(JoinSidebar(JoinSidebar(DescribeLife(), sidebar), ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
-                    $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\n{Keys.Name(GameKey.TestActions)} test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}") : null;
+                    $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\n{Keys.Name(GameKey.TestActions)} test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}{(_airTemperature is { } air ? $"\nAir {Celsius(air)}" : "")}") : null;
                 overlay.Performance = AppendAuroraStatus(renderer, performance);
             }
             if (scripted && steps % 240 == 0)

@@ -538,7 +538,7 @@ internal sealed partial class VolumeExploration
         var position = await PublishLandingAsync(terrain, player, landing, token).ConfigureAwait(false);
         _environmentTick = checked(_environmentTick + (ulong)flight.Tick);
         _powerSteps = checked(_powerSteps + (int)flight.Tick);
-        CountLifeSteps((int)flight.Tick);
+        _craftSteps = checked(_craftSteps + (int)flight.Tick);
         // Only a committed touchdown may declare the landing reference population.
         if (FullFrameReceipts.Current is not null && FullFrameReceipts.ReferenceSamplesFor("landing"))
             await MeasureSkyPhaseAsync(terrain, renderHost.Active,

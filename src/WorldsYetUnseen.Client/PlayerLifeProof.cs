@@ -126,6 +126,9 @@ internal static partial class GameHost
         foreach (var caves in new[] { false, true })
             Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyDeathAndReturnAsync(world, caves, cancel.Token),
                 initialState: id => new CaveInventory(id, InventoryState.Starter)));
+        Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyColdNightAsync(world, cancel.Token),
+            initialState: id => new CaveInventory(id, InventoryState.Starter)));
+        Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyColdRainAsync(world, cancel.Token)));
         for (var stop = 0; stop <= VolumeExploration.DeathSteps; stop++)
         {
             // Without files, so it also runs outside Windows. The save section is the real one.
@@ -194,6 +197,92 @@ internal sealed partial class VolumeExploration
         var result = await exploration.ProveDeathAndReturnAsync(terrain, token).ConfigureAwait(false);
         terrain.Stop();
         return result;
+    }
+
+    /// <summary>A night in the highland with the starting coat first in the bag, then worn, then below the ground.</summary>
+    internal static async Task<string> VerifyColdNightAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, volumeAurora: new VolumeAuroraOptions(PreviewRain: true));
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var biomes = new ReferenceBiomes(planet);
+        var foot = Enumerable.Range(1, 400).Select(step => Unit(new(Math.Sin(step * .01), Math.Cos(step * .01), .1)))
+            .Select(up => Scale(up, exploration.Descriptor.RadiusMeters)).Select(place => Scale(Unit(place), Length(place) + ReferenceTemperature.Depth(planet, place)))
+            .First(place => biomes.Evaluate(place).Highland == 255 && Length(place) > exploration.Descriptor.RadiusMeters);
+        await exploration.PublishScanTerrainAsync(terrain, foot, token).ConfigureAwait(false);
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        // It is night at another time on every side of the planet.
+        exploration._environmentTick = Enumerable.Range(0, 100).Select(static part => ReferenceWeather.InitialTick + (ulong)part * 360)
+            .MinBy(tick => ReferenceWeather.SunDirection(tick) is var sun ? Dot(Unit(foot), new(sun.X, sun.Y, sun.Z)) : 0);
+        var player = new PlanetWalkState(Add(foot, Scale(Unit(foot), 1)), LevelHeading(East, Unit(foot)), default);
+
+        // An hour in the craft is warm. The air counts from the first step outside.
+        exploration._craftSteps = 36_000;
+        player = await exploration.StepForProofAsync(terrain, player, null, token).ConfigureAwait(false);
+        var air = exploration._airTemperature!.Value;
+        Check(Life().IsHealthy && air < 0 && exploration._craftSteps == 0, $"The craft was cold, or the night is not ({air:F1} °C).");
+        var seconds = 0;
+        await FreezeUntilAsync(static state => state.IsWarned).ConfigureAwait(false);
+        var warned = seconds;
+        Check(exploration.CurrentNotice == $"You are getting cold. Put on your coat ({exploration.Keys.Name(GameKey.Inventory)}) or go below the ground." &&
+            exploration.DescribeLife()!.StartsWith("Cold 5", StringComparison.Ordinal) && Life().SpeedScale == 1, $"The cold gives no advice: {exploration.CurrentNotice} {exploration.DescribeLife()}");
+        await FreezeUntilAsync(static state => state.IsExhausted).ConfigureAwait(false);
+        var exhausted = seconds;
+        await FreezeUntilAsync(static state => state.Health < 9_900).ConfigureAwait(false);
+        Check(exploration.CurrentNotice?.StartsWith("Hypothermia costs health.", StringComparison.Ordinal) == true && Life().SpeedScale < 1 &&
+            exploration.DescribeLife() is { } shown && shown.StartsWith("Health 99\nHYPOTHERMIA 100 · air -", StringComparison.Ordinal), $"Hypothermia is not shown: {exploration.DescribeLife()}");
+
+        var items = exploration.ReadInventory()!.Items;
+        var coat = items.Carried.First(static stack => stack.Item == InventoryItem.Coat);
+        Check(await exploration.PublishInventoryAsync(exploration.ReadInventory()!, InventoryOperations.Equip(items, coat.Slot).State, token).ConfigureAwait(false),
+            "The coat cannot be worn.");
+        exploration._lifeSteps = 60 * 700;
+        player = await exploration.StepForProofAsync(terrain, player, null, token).ConfigureAwait(false);
+        Check(Life().IsHealthy && exploration.DescribeLife() is null, "The coat does not help.");
+
+        Check(Math.Abs(exploration.ReadAirTemperature(terrain, Add(player.Position, Scale(Unit(player.Position), -5))) - ReferenceTemperature.Underground) < .01,
+            "The ground does not protect from the cold.");
+        terrain.Stop();
+        return $"PASS: highland night of {air:F1} °C: warning after {warned} s, hypothermia after {exhausted} s, the coat ends it.";
+
+        SurvivalState Life() => exploration.ReadInventory()!.Life.State;
+
+        async Task FreezeUntilAsync(Func<SurvivalState, bool> done)
+        {
+            while (!done(Life()))
+            {
+                Check(++seconds < 600, "The night is too warm.");
+                exploration._lifeSteps = Life().Steps + 59;
+                player = await exploration.StepForProofAsync(terrain, player, null, token).ConfigureAwait(false);
+            }
+        }
+    }
+
+    /// <summary>Rain that reaches the player at the start cools the air there.</summary>
+    internal static async Task<string> VerifyColdRainAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 351);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, volumeAurora: new VolumeAuroraOptions(PreviewRain: true));
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var foot = Add(exploration.FindHome()!.Value, new(0, .3, 0));
+        await exploration.PublishScanTerrainAsync(terrain, foot, token).ConfigureAwait(false);
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        float strength;
+        while ((strength = ReferenceRain.Strength(exploration._opticalWeather!, planet.Descriptor, foot, exploration._environmentTick, 0)) < .5f)
+        {
+            exploration._environmentTick += 60;
+            Check(exploration._environmentTick < 36_000 * 20, "It never rains here.");
+        }
+        const int reads = 200;
+        var wet = 0d;
+        var watch = Stopwatch.StartNew();
+        for (var read = 0; read < reads; read++)
+            wet = exploration.ReadAirTemperature(terrain, foot);
+        var cost = watch.Elapsed.TotalMilliseconds / reads;
+        var dry = ReferenceTemperature.Surface(planet, new ReferenceBiomes(planet), foot, exploration._environmentTick, 0);
+        Check(Math.Abs(dry - wet - ReferenceTemperature.RainLoss * strength) < .1, $"Rain of {strength:F2} changes {dry:F2} °C to {wet:F2} °C.");
+        terrain.Stop();
+        return $"PASS: rain of {strength:F2} cools the start by {dry - wet:F1} °C; one reading takes {cost:F3} ms.";
     }
 
     internal static async Task<VolumeCheckpoint> ContinueDeathAsync(WorldSafetyPorts world, PlanetWalkState? saved, int stop, CancellationToken token)
