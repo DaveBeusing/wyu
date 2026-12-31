@@ -405,6 +405,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         (foot, ground) = (hits[0].Position, hits[0].Normal);
         if (ClearsLandingPad(foot))
             return false;
+        if (planet.Climate is { } climate)
+        {
+            kind = (int)ReferencePlants.Choose(climate.Evaluate(foot), Length(foot) - radius, ordinal, hash);
+            return kind != (int)ReferencePlant.None;
+        }
         var biome = _biomes.Evaluate(foot).Dominant;
         kind = Kind(ordinal, biome);
         return kind != 0 || biome != ReferenceBiome.Highland || (hash & 1) != 0;
@@ -442,8 +447,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     };
 
     // Keep the initial landing/launch footprint clear.
-    private static bool ClearsLandingPad(PlanetVector foot) =>
-        Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
+    private bool ClearsLandingPad(PlanetVector foot) => planet.HasSea
+        ? planet.PredictSpawn() is { } start && Length(Subtract(foot, start)) < 6
+        : Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
 
     private PropPlacement Place(uint ordinal, int kind, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin,
         PlanetVector ground)

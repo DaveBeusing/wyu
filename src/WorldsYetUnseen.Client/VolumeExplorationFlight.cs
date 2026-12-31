@@ -35,7 +35,8 @@ internal sealed partial class VolumeExploration
         ProceduralFlightPhase.Descent => "return", ProceduralFlightPhase.FinalApproach => "landing", _ => "diagnostic",
     };
 
-    private double FlightBoundary => Descriptor.RadiusMeters + LandingFootprint.OuterHeight;
+    private double FlightFloor(PlanetVector place) => cave is null ? planet.FlightFloor(place) : 0;
+    private double FlightBoundary(PlanetVector place) => Descriptor.RadiusMeters + FlightFloor(place) + LandingFootprint.OuterHeight;
 
     private async Task<(PlanetWalkState Player, bool Quit)> FlyAsync(VolumeStreamingCoordinator terrain,
         ProceduralRenderHost renderHost, PlanetWalkState player, PlanetVector? scriptedAnchor, bool scripted,
@@ -60,7 +61,7 @@ internal sealed partial class VolumeExploration
         await DropWalkTerrainAsync().ConfigureAwait(false);
         diagnostics?.Write("flight-requested", $"revision={_published.TerrainRevision}");
         var anchors = scriptedAnchor is { } requested ? [requested] : LandingFootprint.Anchors(player);
-        var center = LandingFootprint.CoverageCenter(Descriptor, player.Position);
+        var center = LandingFootprint.CoverageCenter(Descriptor, player.Position, FlightFloor(player.Position));
         using (var prebuilt = await PrepareTakeoffTerrainAsync(terrain, renderHost.Active, player,
             SelectTerrain(center, player.Heading, supportCells: LandingFootprint.SupportCells), token).ConfigureAwait(false))
         {
@@ -165,7 +166,7 @@ internal sealed partial class VolumeExploration
                 for (var step = 0; step < steps; step++)
                 {
                     var next = flight.Propose();
-                    if (far && Length(next.Position) <= FlightBoundary)
+                    if (far && Length(next.Position) <= FlightBoundary(next.Position))
                     {
                         SkyMeasurements.BeginHandoff("to-ground");
                         transitionStarted = BiomeMeasurements.Start();
@@ -237,7 +238,7 @@ internal sealed partial class VolumeExploration
                     flight.Accept(next);
                     acceptedAt = Stopwatch.GetTimestamp();
 
-                    if (!far && !usedFar && Length(next.Position) > FlightBoundary)
+                    if (!far && !usedFar && Length(next.Position) > FlightBoundary(next.Position))
                     {
                         if (SkyMeasurements.Enabled)
                         {
@@ -927,13 +928,17 @@ internal sealed partial class VolumeExploration
             var row = overlayBytes.AsSpan(offset, 24);
             var vertex = new PlanetVector(BinaryPrimitives.ReadInt64LittleEndian(row),
                 BinaryPrimitives.ReadInt64LittleEndian(row[8..]), BinaryPrimitives.ReadInt64LittleEndian(row[16..]));
-            if (Length(vertex) > Descriptor.RadiusMeters + 64)
+            if (Length(vertex) > FlightBoundary(vertex) - 8)
                 return false;
         }
 
-        var outer = Scale(Unit(anchor), FlightBoundary + 1);
+        var outer = Scale(Unit(anchor), FlightBoundary(anchor) + 1);
         status = TakeoffStatus.NoLevelGround;
         if (!LandingFootprint.TryFindPad(lease, anchor, outer, out pad, out blocked))
+            return false;
+        blocked = "the landing footprint is under water";
+        status = TakeoffStatus.InWater;
+        if (cave is null && planet.HasSea && Length(pad) < Descriptor.RadiusMeters + .3)
             return false;
         blocked = "landing footprint lacks full collision detail";
         status = TakeoffStatus.TerrainPending;

@@ -188,7 +188,8 @@ public sealed class ReferenceClimate
         temperature = (float)(warmth + 5 * Noise(x * wide, y * wide, z * wide, 0) + 2 * Noise(x * narrow, y * narrow, z * narrow, 1));
 
         // Wet at the equator and in the middle latitudes, dry between them and at the poles.
-        var belts = Math.Cos(6 * Math.Asin(Math.Min(1, pole)));
+        // The polynomial is the cosine of six times the latitude, without functions that differ between processors.
+        var belts = 1 + square * (-18 + square * (48 - 32 * square));
         var regional = .7 * Noise(x * wide, y * wide, z * wide, 11) + .3 * Noise(x * narrow, y * narrow, z * narrow, 12);
         var inland = _inland is null ? .4 : Math.Clamp(_inland(new(x, y, z)), 0, 1);
         moisture = (float)Math.Clamp(.60 + .20 * belts + .62 * regional - .22 * inland, 0, 1);

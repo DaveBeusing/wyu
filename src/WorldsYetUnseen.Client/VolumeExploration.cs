@@ -69,11 +69,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private ReferencePlanet planet => reference ?? throw new InvalidOperationException("This world uses cave geology.");
     private PlanetDescriptor Descriptor => cave?.Descriptor ?? planet.Descriptor;
     private IPlanetBrickSource Field => (IPlanetBrickSource?)cave?.Field ?? planet.Field;
-    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave?.DisplayName ?? ReferencePlanet.DisplayName;
+    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave?.DisplayName ?? planet.Name;
 
     internal VolumeStreamingCoordinator CreateTerrain(bool restore = true)
     {
-        var unit = Charge(SelectTerrain(cave is null ? new(16, ReferencePlanet.RadiusMeters, 16) : CavePlanet.SurfaceProbe, East));
+        var unit = Charge(SelectTerrain(cave is null ? new(16, Descriptor.RadiusMeters, 16) : CavePlanet.SurfaceProbe, East));
         // These six generation credits also bound the memory of loose rocks, see LooseBodyMemory.
         var baseline = unit.Retained + unit.Retained;
         baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16, CpuBytes = baseline.CpuBytes + 32L * OverlayLimit };
@@ -162,9 +162,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
         foreach (var candidate in _sceneView?.Starts(planet) ?? planet.FindSpawnCandidates())
         {
-            await LoadAsync(terrain, renderer, candidate, East, PlanetLocalFrame.Create(candidate), token).ConfigureAwait(false);
+            var heading = planet.StartHeading(candidate);
+            await LoadAsync(terrain, renderer, candidate, heading, PlanetLocalFrame.Create(candidate), token).ConfigureAwait(false);
             if (planet.TryConfirmSpawn(terrain, candidate, out var site) && site.Terrain == _published)
-                return StartAtHome(new(site.Foot, East, default));
+                return StartAtHome(new(site.Foot, heading, default));
         }
         throw new InvalidOperationException("The seed has no collision-verified spawn.");
     }
@@ -1155,7 +1156,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (!RenderSkyEnabled) return camera;
         var sky = ReferenceSky.Create(camera.Position, camera.Forward, camera.Up, camera.FieldOfView,
             Descriptor.Seed, tick, fraction, weather?.FogOpacity ?? 0,
-            orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo);
+            orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo, Descriptor.RadiusMeters);
         if (volumeAurora is not null)
         {
             sky = VolumeAuroraProfile.SelectBackground(sky, tick, fraction, orbitDemo);
@@ -1211,7 +1212,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             Fog = null, Tint = Vector4.One, ClearColor = Sky, Sky = null,
         };
         var generation = _published.Generation;
-        var height = ReferencePlanet.RadiusMeters;
+        var height = Descriptor.RadiusMeters;
         var timestampPairs = Environment.GetEnvironmentVariable("WYU_PACKAGE_E_TIMESTAMP_PAIRS") == "1";
         foreach (var phase in new[] { "clear", "dense", "boundary" })
         {

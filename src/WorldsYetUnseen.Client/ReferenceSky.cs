@@ -12,15 +12,18 @@ internal static class ReferenceSky
     internal static readonly bool Enabled = Environment.GetEnvironmentVariable("WYU_PACKAGE_G") != "off";
 
     internal static RenderSky Create(PlanetVector eye, Vector3 forward, Vector3 up, float fov,
-        ulong seed, ulong tick, double fraction, float haze, Vector3? sunDirection = null, bool orbitDemo = false)
+        ulong seed, ulong tick, double fraction, float haze, Vector3? sunDirection = null, bool orbitDemo = false,
+        double radius = ReferencePlanet.RadiusMeters)
     {
+        // Twice the radius with twice the height of the air and half its density shows the same sky.
+        var size = (float)(radius / ReferencePlanet.RadiusMeters);
         var right = Vector3.Normalize(Vector3.Cross(forward, up));
         var aerosol = ReferenceDaylight.PreviewEnabled ? 1 + 0.35f * Math.Clamp(haze, 0, 1) : 1;
         var sky = new RenderSky(ProceduralGlobe.Float(eye), Vector3.Normalize(forward),
             Vector3.Normalize(Vector3.Cross(right, forward)), fov,
-            ReferencePlanet.RadiusMeters, ReferencePlanet.RadiusMeters + 112, 40, 14,
-            new(0.0012f, 0.0026f, 0.005f), new(0.002f * aerosol),
-            new(0.0014f, 0.003f, 0.006f), new(0.0024f * aerosol),
+            (float)radius, (float)radius + 112 * size, 40 * size, 14 * size,
+            new Vector3(0.0012f, 0.0026f, 0.005f) / size, new(0.002f * aerosol / size),
+            new Vector3(0.0014f, 0.003f, 0.006f) / size, new(0.0024f * aerosol / size),
             sunDirection ?? ReferenceWeather.SunDirection(tick, fraction), 16, 0.009f,
             unchecked((uint)seed ^ (uint)(seed >> 32)))
         { Celestial = null };

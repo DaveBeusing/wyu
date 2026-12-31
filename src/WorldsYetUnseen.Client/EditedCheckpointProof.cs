@@ -14,7 +14,7 @@ internal static partial class GameHost
 {
     internal static void VerifyEditedCheckpoints(string fixtureRoot)
     {
-        foreach (var profile in new[] { VolumeWorldSlot.WorldProfile.Reference, VolumeWorldSlot.WorldProfile.Connected, VolumeWorldSlot.WorldProfile.Seamed })
+        foreach (var profile in new[] { VolumeWorldSlot.WorldProfile.Reference, VolumeWorldSlot.WorldProfile.Connected, VolumeWorldSlot.WorldProfile.Seamed, VolumeWorldSlot.WorldProfile.SummitSea })
         {
             var root = Path.Combine(fixtureRoot, "edited-continue", profile.ToString(), "v2");
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));

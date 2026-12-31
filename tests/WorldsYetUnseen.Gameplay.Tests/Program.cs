@@ -48,6 +48,13 @@ internal static class Program
             (nameof(SwimmingTests.ColdWaterCoolsFasterThanAir), SwimmingTests.ColdWaterCoolsFasterThanAir),
             (nameof(SwimmingTests.InvalidValuesAreRejected), SwimmingTests.InvalidValuesAreRejected),
         ];
+        (string Name, Action Run)[] summitSea =
+        [
+            (nameof(SummitSeaTests.IdentityIsFrozen), SummitSeaTests.IdentityIsFrozen),
+            (nameof(SummitSeaTests.SeedsStartDryAndLevel), () => SummitSeaTests.SeedsStartDryAndLevel(args.Contains("--summit-sea-only", StringComparer.Ordinal) ? 256 : 48)),
+            (nameof(SummitSeaTests.NearFarAndOrbitAgree), SummitSeaTests.NearFarAndOrbitAgree),
+            (nameof(SummitSeaTests.PlantsFollowTheClimate), SummitSeaTests.PlantsFollowTheClimate),
+        ];
         (string Name, Action Run)[] survival =
         [
             (nameof(SurvivalTests.FallsCostTheDocumentedHealth), SurvivalTests.FallsCostTheDocumentedHealth),
@@ -165,6 +172,7 @@ internal static class Program
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
             args.Contains("--swimming-only", StringComparer.Ordinal) ? swimming :
+            args.Contains("--summit-sea-only", StringComparer.Ordinal) ? summitSea :
             args.Contains("--survival-only", StringComparer.Ordinal) ? survival :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
@@ -197,6 +205,7 @@ internal static class Program
             .. construction,
             .. power,
             .. swimming,
+            .. summitSea,
             .. survival,
             .. craft,
         ];

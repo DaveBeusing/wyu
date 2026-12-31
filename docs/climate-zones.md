@@ -1,6 +1,6 @@
 # Climate zones
 
-`ReferenceClimate` with the recipe `wyu.climate.v1` describes the climate of a planet with continents, seas and mountains. No published world uses it yet. Existing worlds keep `wyu.reference-biomes.v1`, their colors, plants and temperature.
+`ReferenceClimate` with the recipe `wyu.climate.v1` describes the climate of a planet with continents, seas and mountains. [Summit Sea](summit-sea.md) uses it. All other worlds keep `wyu.reference-biomes.v1`, their colors, plants and temperature.
 
 ## Rules
 

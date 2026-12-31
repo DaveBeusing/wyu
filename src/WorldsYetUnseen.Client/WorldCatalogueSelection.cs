@@ -3,7 +3,7 @@ using Groundwork.Core;
 
 namespace WorldsYetUnseen.Client;
 
-internal enum WorldCatalogueChoiceKind { NewDefault, Existing, Cave, Connected, Orbit, Reference, More, Trash, Back }
+internal enum WorldCatalogueChoiceKind { NewDefault, Existing, Cave, Connected, Orbit, Reference, SummitSea, More, Trash, Back }
 internal readonly record struct WorldCatalogueChoice(WorldCatalogueChoiceKind Kind, Guid World = default);
 internal enum WorldCatalogueAction { None, Exit, Refresh, Open, NextPage, Rename, Copy, Delete }
 
@@ -48,6 +48,7 @@ internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricte
             if (freeTestWorld)
                 choices.Add(new(WorldCatalogueChoiceKind.Orbit));
             choices.Add(new(WorldCatalogueChoiceKind.Reference));
+            choices.Add(new(WorldCatalogueChoiceKind.SummitSea));
         }
         if (hasTrash)
             choices.Add(new(WorldCatalogueChoiceKind.Trash));

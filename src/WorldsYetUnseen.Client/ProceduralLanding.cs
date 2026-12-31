@@ -73,7 +73,8 @@ internal readonly record struct ProceduralLanding(PlanetVector Foot, ulong Revis
         var revision = BinaryPrimitives.ReadUInt64LittleEndian(bytes[24..]);
         var tick = BinaryPrimitives.ReadInt32LittleEndian(bytes[32..]);
         var radius = Length(foot);
-        if (!double.IsFinite(radius) || Math.Abs(radius - checkpoint.Planet.RadiusMeters) > 64 ||
+        if (!double.IsFinite(radius) || Math.Abs(radius - checkpoint.Planet.RadiusMeters) >
+                (checkpoint.Planet.PlanetId == ReferencePlanet.SummitSeaId ? ReferencePlanet.SummitSeaHighestGround + 8 : 64) ||
             revision != checkpoint.TerrainRevision || tick is <= 0 or > 30_000 ||
             Length(Subtract(foot, checkpoint.Player.Value.Position)) > 16)
             return SaveGameValidation.Malformed;

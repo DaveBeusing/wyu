@@ -226,7 +226,9 @@ internal sealed partial class ReferenceProps
                 foot = Scale(up, planetRadius + Ground(Scale(up, expected), up, out var normal));
                 if (Dot(up, normal) < MinimumSlope || ClearsLandingPad(foot))
                     continue;
-                var kind = Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant);
+                var kind = planet.Climate is { } climate
+                    ? (int)ReferencePlants.Choose(climate.Evaluate(foot), Length(foot) - planetRadius, (uint)ordinal, hash)
+                    : Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant);
                 if (kind is not (StoneModelIndex or TreeModelIndex))
                     continue;
                 var owner = DistantGroup(key);
