@@ -32,7 +32,7 @@ The climate adds about 1.6 % to the p95 of this preparation. One new vertex cost
 
 ## Forest floor
 
-Under the groups of trees the ground turns to the brown of needles and dead leaves, up to 60 % where a group is closed. The density comes from the same `ReferenceGroves` as the trees, so clearings stay green. Beach, rock and snow are mixed in afterwards and cover it. One new vertex costs about 160 ns in a container instead of 115 ns. A mesh asks about six times for each vertex, and repeated questions read the recent color.
+Under the groups of trees the ground turns to the brown of needles and dead leaves, up to 85 % where a group is closed. The density comes from the same `ReferenceGroves` as the trees, so clearings stay green. The greens of the zones are muted, so that grass, ferns and needles do not look brown on them. Beach, rock and snow are mixed in afterwards and cover it. One new vertex costs about 160 ns in a container instead of 115 ns. A mesh asks about six times for each vertex, and repeated questions read the recent color.
 
 ## Tests
 
