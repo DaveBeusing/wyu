@@ -113,6 +113,8 @@ internal sealed partial class ReferenceProps
         var result = (D3D12PropAsset[])assets.Clone();
         result[StoneModelIndex] = Extend(result[StoneModelIndex], (float)DistantStoneRangeMeters + 96);
         result[TreeModelIndex] = Extend(result[TreeModelIndex], (float)DistantTreeRangeMeters + 96);
+        if (result.Length > BroadleafModelIndex)
+            result[BroadleafModelIndex] = Extend(result[BroadleafModelIndex], (float)DistantTreeRangeMeters + 96);
         return result;
 
         static D3D12PropAsset Extend(D3D12PropAsset asset, float range) => asset with { Model = asset.Model with { Range = range } };
@@ -235,14 +237,14 @@ internal sealed partial class ReferenceProps
                 if (planet.Climate is { } climate)
                     kind = (int)ReferencePlants.Choose(climate.Evaluate(foot), _groves, up,
                         expected - planetRadius - climate.WaterLevel(up), (uint)ordinal, hash, out size);
-                if (kind is not (StoneModelIndex or TreeModelIndex))
+                if (kind != StoneModelIndex && !IsTree(kind))
                     continue;
                 foot = Scale(up, planetRadius + Ground(foot, up, out var normal));
                 if (Dot(up, normal) < MinimumSlope || ClearsLandingPad(foot))
                     continue;
                 if (planet.Climate is null)
                     kind = Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant);
-                if (kind is not (StoneModelIndex or TreeModelIndex))
+                if (kind != StoneModelIndex && !IsTree(kind))
                     continue;
                 var owner = DistantGroup(key);
                 if (!groups.TryGetValue(owner, out var group))

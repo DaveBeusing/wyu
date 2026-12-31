@@ -246,6 +246,7 @@ internal sealed partial class ReferenceProps
         private readonly HashSet<PropCellKey> _fadeIn = [];
         private readonly List<HashSet<(PropCellKey, uint)>> _frames = [];
         private readonly VisibleProp[] _visible;
+        private readonly uint[] _models;
         private PropPoint _eye;
 
         internal DistantScreen(ReferenceProps props)
@@ -253,6 +254,7 @@ internal sealed partial class ReferenceProps
             _admission = (PropCellAdmission)Field("Admission");
             _streamReady = (Array)Field("Ready");
             _visible = new VisibleProp[props.InstanceCapacity];
+            _models = [.. props._assets.Select(asset => asset.Model.Model)];
             props.StagedForProof = (request, fadeIn) =>
             {
                 _ready.Add(request);
@@ -326,9 +328,9 @@ internal sealed partial class ReferenceProps
         {
             foreach (var visible in Visible())
             {
-                var model = (int)visible.Model - 1;
+                var model = Array.IndexOf(_models, visible.Model);
                 // Grass and scree have no counterpart on the hills.
-                if (model is not (StoneModelIndex or TreeModelIndex))
+                if (model != StoneModelIndex && !IsTree(model))
                     continue;
                 Check(_admission.TryRead(visible, out var data, out var origin), "A visible prop has no data.");
                 yield return (visible.Id.Cell, Candidate(new(visible.Id, model, new(origin.X, origin.Y, origin.Z),
