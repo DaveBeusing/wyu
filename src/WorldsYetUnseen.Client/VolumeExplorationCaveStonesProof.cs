@@ -1,0 +1,217 @@
+using System.Diagnostics;
+using System.Numerics;
+using Groundwork.Core;
+using Groundwork.Rendering;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
+using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
+
+namespace WorldsYetUnseen.Client;
+
+// Places the stones of the cave worlds on real published terrain. There is no renderer, so nothing is drawn.
+internal static partial class GameHost
+{
+    internal static void VerifyCaveStones()
+    {
+        VolumeExploration.VerifyCaveStoneShapes();
+        using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        foreach (var seams in new[] { false, true })
+            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyCaveStonesAsync(world, seams, cancel.Token)));
+        Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyDugCaveStonesAsync(world, cancel.Token)));
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    private const int MaximumStoneTriangles = 60_000;
+    private static readonly Guid StoneWorld = new("5d0f6d0a-0c7c-4a53-9a0e-5a1f6f7a4c11");
+
+    internal static void VerifyCaveStoneShapes()
+    {
+        (int Near, int Far)[] triangles =
+        [
+            (CaveStones.DripstoneNearTriangles, CaveStones.DripstoneFarTriangles),
+            (CaveStones.StalagmiteNearTriangles, CaveStones.StalagmiteFarTriangles),
+            (CaveStones.StonesNearTriangles, CaveStones.StonesFarTriangles),
+            (CaveStones.BoulderNearTriangles, CaveStones.BoulderFarTriangles),
+        ];
+        for (var kind = 0; kind < triangles.Length; kind++)
+        {
+            var asset = CaveStones.Assets[kind];
+            Check(asset.Near.Indices.Length == 3 * triangles[kind].Near && asset.Far.Indices.Length == 3 * triangles[kind].Far,
+                $"Cave stone {kind} changed its triangles to {asset.Near.Indices.Length / 3} and {asset.Far.Indices.Length / 3}.");
+            foreach (var mesh in new[] { asset.Near, asset.Far })
+            {
+                Check(mesh.Colors.Length == mesh.Positions.Length, $"Cave stone {kind} lost its colors.");
+                foreach (var position in mesh.Positions)
+                    Check(position.Length() <= asset.Model.Radius, $"Cave stone {kind} leaves its model sphere.");
+            }
+        }
+        var tip = ReferenceFoliage.Bounds(CaveStones.Assets[CaveStones.Dripstone].Near.Positions).High.Y;
+        Check(MathF.Abs(tip - CaveStones.DripstoneLength) < 1e-5f, "The dripstone has another length than its placement expects.");
+    }
+
+    internal static async Task<string> VerifyCaveStonesAsync(WorldSafetyPorts world, bool seams, CancellationToken token)
+    {
+        var cave = new CavePlanet(StoneWorld, CavePlanet.Seed, connected: seams, coal: seams);
+        using var exploration = StoneProof(world, cave);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var place = new PlanetVector(CavePlanet.Radius - 8, 52, 35);
+        ConstructionState? buildings = null;
+        var staged = new Dictionary<PropCellKey, int>();
+        var props = new CaveProps(cave) { Buildings = () => buildings, StagedForProof = (key, count) => staged[key] = count };
+        try
+        {
+            // The stream with every model of the game must accept the stones.
+            props.UseAttachedStream(new ConstructionVisuals().CreateStream(caveProps: props));
+            var elapsed = await PlaceAsync(place).ConfigureAwait(false);
+            var stones = props.Stones.Values.SelectMany(static cell => cell).ToArray();
+            var kinds = stones.CountBy(static stone => stone.Kind).ToDictionary();
+            Check(kinds.GetValueOrDefault(CaveStones.Dripstone) >= 10 && kinds.GetValueOrDefault(CaveStones.Stones) >= 20,
+                "The caves at the entrance have too few dripstones or loose stones to judge a distance.");
+            Check(kinds.GetValueOrDefault(CaveStones.Boulder) >= 4, "No boulders mark the entrance.");
+            Check(stones.Length <= CaveProps.InstanceCapacity / 2, $"{stones.Length} stones come close to the capacity.");
+            Check(staged.Values.Sum() == stones.Length, "The renderer refused stones.");
+            var triangles = stones.Sum(stone => CaveStones.Assets[stone.Kind].Near.Indices.Length / 3);
+            Check(triangles <= MaximumStoneTriangles, $"The stones have {triangles} triangles.");
+            using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("The cave terrain is unavailable."))
+                foreach (var stone in stones)
+                    CheckRoom(lease, stone);
+
+            // The same stones appear from another place in the same terrain, and after it was sampled again.
+            var before = props.Stones.ToDictionary();
+            await PlaceAsync(Add(place, new(0, 9, 6))).ConfigureAwait(false);
+            var shared = 0;
+            foreach (var (key, cell) in props.Stones)
+                if (before.TryGetValue(key, out var old))
+                {
+                    Check(cell.SequenceEqual(old), "A stone moved because the player walked.");
+                    shared += cell.Count;
+                }
+            Check(shared > stones.Length / 3, "Too few stones stayed in range to compare them.");
+
+            // A new block hides the stones around it and nothing else. Removing it brings them back.
+            var all = staged.Where(cell => props.Stones.ContainsKey(cell.Key)).Sum(static cell => cell.Value);
+            var beside = props.Stones.Values.SelectMany(static cell => cell).First(static stone => stone.Kind == CaveStones.Dripstone);
+            Check(ConstructionAnchor.TryCreate(beside.Foot, out var anchor), "The proof block has no anchor.");
+            anchor = anchor with { Id = 1 };
+            var block = new ConstructionBlock(2, 1, 0, 0, 0, ConstructionBlockType.Cube, 0);
+            buildings = new(2, 3, [anchor], [block]);
+            var boxes = buildings.BuildBoxes().ToArray();
+            props.Pump();
+            var hidden = props.Stones.Values.SelectMany(static cell => cell).Count(stone => !CaveProps.IsFree(stone, boxes));
+            Check(hidden > 0 && Shown() == all - hidden, $"A block hid {all - Shown()} instead of {hidden} stones.");
+            await PlaceAsync(place).ConfigureAwait(false);
+            Check(props.Stones.Values.SelectMany(static cell => cell).Any(stone => !CaveProps.IsFree(stone, boxes)) &&
+                Shown() < stones.Length, "Terrain that loads later shows stones inside a building.");
+            buildings = ConstructionState.Empty;
+            props.Pump();
+            Check(Shown() == stones.Length, "Stones stay hidden after their building is gone.");
+
+            // Only a boulder stops the player.
+            var boulder = stones.First(static stone => stone.Kind == CaveStones.Boulder);
+            Check(props.FindSolid(boulder.Foot) is { Boxes.Length: > 0 }, "A boulder is not solid.");
+            Check(props.FindSolid(stones.Where(static stone => stone.Kind == CaveStones.Dripstone).MinBy(static stone => Length(stone.Foot)).Foot) is null,
+                "A dripstone blocks the cave.");
+
+            // An edit samples only the cells around it.
+            var center = cave.Descriptor.SampleAt(beside.Foot).Vertex;
+            var edit = new VolumeBrushIntent(1, 1, 1, new(center.X - 1, center.Y - 1, center.Z - 1),
+                new(center.X + 1, center.Y + 1, center.Z + 1), VolumeBrushOperation.Remove, 0);
+            var affected = props.RenderCoverage.ToArray().Count(key => CavePlacement.Affects(cave.Descriptor, key, edit));
+            var inside = props.Stones.Single(cell => cell.Value.Contains(beside)).Key;
+            Check(CavePlacement.Affects(cave.Descriptor, inside, edit) && affected < props.RenderCoverage.Length / 3,
+                $"An edit samples {affected} of {props.RenderCoverage.Length} cells again.");
+            return FormattableString.Invariant($"PASS: cave stones {cave.DisplayName}: {string.Join(", ", kinds.OrderBy(static kind => kind.Key).Select(static kind => $"kind {kind.Key} x{kind.Value}"))}, at most {triangles} triangles, ") +
+                FormattableString.Invariant($"placed in {elapsed:F0} ms on a worker, {hidden} hidden by a block, {affected} of {props.RenderCoverage.Length} cells after an edit. No renderer.");
+        }
+        finally
+        {
+            await props.StopAsync().ConfigureAwait(false);
+        }
+
+        int Shown() => props.Stones.Keys.Sum(key => staged.GetValueOrDefault(key));
+
+        // Like the game, every placement follows a new publication of the terrain window.
+        async Task<double> PlaceAsync(PlanetVector position)
+        {
+            await exploration.PublishStoneTerrainAsync(terrain, cave.Field, place, token).ConfigureAwait(false);
+            var started = Stopwatch.GetTimestamp();
+            props.Refresh(terrain, exploration._published, exploration.SelectTerrain(place, CavePlanet.Heading), position, null, token);
+            while (props.Sampling)
+            {
+                await Task.Delay(1, token).ConfigureAwait(false);
+                props.Pump();
+            }
+            Check(props.Failed == 0 && props.Stones.Count == props.RenderCoverage.Length, "The cave stones were not sampled.");
+            return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        }
+
+        // A player must fit under every dripstone.
+        static void CheckRoom(VolumeStreamingLease lease, CaveStone stone)
+        {
+            if (stone.Kind != CaveStones.Dripstone)
+                return;
+            var up = Unit(stone.Foot);
+            var tip = Add(stone.Foot, Scale(up, -stone.Scale * CaveStones.DripstoneLength));
+            Span<VolumeRayHit> hits = stackalloc VolumeRayHit[4];
+            Check(lease.Raycast(tip, Add(tip, Scale(up, -PlanetSurfaceWalker.BodyHeight)), hits, CaveTerrain.Queries).Status !=
+                VolumeQueryStatus.Contact, "A dripstone hangs in the way of the player.");
+        }
+    }
+
+    /// <summary>Old worlds contain dug rooms. Nothing may stand or hang in them.</summary>
+    internal static async Task<string> VerifyDugCaveStonesAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        var cave = new CavePlanet(StoneWorld, CavePlanet.Seed);
+        var room = new DugRoom(cave.Field, Scale(Unit(new PlanetVector(CavePlanet.Radius, 80, 80)), CavePlanet.Radius - 9), 7);
+        using var exploration = StoneProof(world, cave);
+        // Changed ground cannot be the natural source of an editable terrain, so this one is read-only.
+        var unit = exploration.Charge(exploration.SelectTerrain(room.Center, CavePlanet.Heading));
+        var baseline = unit + unit with { LeaseSlots = unit.LeaseSlots + 16 };
+        using var terrain = new VolumeStreamingCoordinator(world, cave.Descriptor,
+            new(baseline + unit + unit + unit + unit, baseline, unit, unit, unit, unit, 12, 12, 256));
+        await exploration.PublishStoneTerrainAsync(terrain, room, room.Center, token).ConfigureAwait(false);
+        using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("The dug terrain is unavailable."))
+        {
+            var placement = new CavePlacement(cave);
+            var up = Unit(room.Center);
+            var hits = new VolumeRayHit[4];
+            Check(lease.Raycast(room.Center, Add(room.Center, Scale(up, -12)), hits, CaveTerrain.Queries).Status == VolumeQueryStatus.Contact,
+                "The proof room has no floor.");
+            var stones = placement.Sample(lease, placement.Cover(room.Center), token).Values.SelectMany(static cell => cell).ToArray();
+            Check(stones.Length > 0, "The ground around the dug room has no stones to compare with.");
+            Check(stones.All(stone => Length(Subtract(stone.Foot, room.Center)) > room.Radius + 0.5), "A stone stands in a dug room.");
+        }
+        return "PASS: a dug room stays free of cave stones. No renderer.";
+    }
+
+    private static VolumeExploration StoneProof(WorldSafetyPorts world, CavePlanet cave) =>
+        new(world, null, null!, null, null, null, null, freeTestWorld: true) { UnsavedCave = cave };
+
+    private async Task PublishStoneTerrainAsync(VolumeStreamingCoordinator terrain, IPlanetBrickSource field, PlanetVector position,
+        CancellationToken token)
+    {
+        var selection = SelectTerrain(position, CavePlanet.Heading);
+        var revision = _published.TerrainRevision;
+        var view = terrain.ChangeView(terrain.View.Frame.TryRebase(position, out var frame) ? frame : terrain.View.Frame, 1);
+        Check(terrain.ConfirmMask(view), "The cave stone mask was refused.");
+        Check(terrain.TryStage(VolumeWorkClass.Movement, selection, revision, 1, MeshBytes, Charge(selection), field, out var staged) ==
+            VolumeAdmission.Accepted && staged is not null, "The cave stone terrain was refused.");
+        using var work = staged!;
+        Check(await ExecuteTerrainAsync(work, token).ConfigureAwait(false), "The cave stone terrain did not build.");
+        await PublishLocalEditCpuWork(terrain, work, view, token).ConfigureAwait(false);
+        Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+    }
+
+    private sealed class DugRoom(PlanetGeologyField natural, PlanetVector center, double radius) : IPlanetBrickSource
+    {
+        internal PlanetVector Center => center;
+        internal double Radius => radius;
+        public PlanetDescriptor Descriptor => natural.Descriptor;
+        public ushort SampleMaterial(LatticeCoordinate cell) => natural.SampleMaterial(cell);
+        public long SampleDensity(LatticeCoordinate vertex) => Math.Max(natural.SampleDensity(vertex),
+            (long)(Math.Clamp(radius - Length(Subtract(new(vertex.X, vertex.Y, vertex.Z), center)), -4, 4) * PlanetDensityField.UnitsPerCell));
+    }
+}

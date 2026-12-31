@@ -19,7 +19,7 @@ internal sealed partial class VolumeExploration
     private InventoryRequest? _inventoryConfirmation;
     private InventoryReceipt? _inventoryReceipt;
 
-    private CaveInventory? ReadInventory() => _ports.Committed.Read().Root switch
+    internal CaveInventory? ReadInventory() => _ports.Committed.Read().Root switch
     {
         VolumeWorldRoot { State: CaveInventory inventory } => inventory,
         CaveInventory inventory => inventory,

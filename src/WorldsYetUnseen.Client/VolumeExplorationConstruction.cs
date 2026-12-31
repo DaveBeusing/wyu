@@ -74,6 +74,7 @@ internal sealed partial class VolumeExploration
 
         // A frame at the old revision or with deferred draws does not release the hold.
         Props?.Pump();
+        CaveProps?.Pump();
         Drain(terrain);
         visuals.Update(terrain.WorldIdentity, _published, state, power: ReadInventory()?.Power);
         var frame = ++_sequence;

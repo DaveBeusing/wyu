@@ -12,6 +12,22 @@ A pit that is open to the sky keeps the daylight. One ray per tick looks from th
 
 The rocks have natural colors with layers and patches: brown basalt, blue-gray slate, dark deep basalt, rust-brown ore and black coal. Blocks and machines have no surface normals, so in these worlds they are now lit by the ambient light alone, as in Far Horizon. Saves and terrain do not change. `WYU_WP15=off` turns the sun and the lamp off. `--tree-cutout-material-contract-proof` checks the transition from the sun to the lamp.
 
+## Dripstones and loose stones
+
+Dripstones, loose stones and boulders show the size and the distance of a cave. Boulders stand along the edge of every natural entrance, so it can be found from the surface. The places follow from the seed and the published ground. Nothing is saved. A dripstone leaves at least 2.3 m of headroom. Boulders are solid, everything else is passable, so no stone closes a narrow cave.
+
+Ground that a player dug or filled stays empty, and stones keep 4 m distance to every block. A new block hides the stones around it, and a removed block brings them back.
+
+The stones use the prop stream of the buildings. The terrain mesh does not change, so a cave window builds as fast as before. Measured in a Linux container (Xeon 2.1 GHz, Ember Caves, seed 42):
+
+| Place | Terrain triangles | Stone triangles in all directions | Stones in range |
+| --- | ---: | ---: | ---: |
+| Entrance | 41,490 | 12,018 | 152 |
+| Side passage, 23 m deep | 147,382 | 8,455 | 118 |
+| Upper shaft, 52 m deep | 88,100 | 1,343 | 39 |
+
+The search for places runs on a worker and takes 8 to 33 ms per window after the first one. `--walking-preview-proof` checks the shapes, the places, the headroom, blocks and a dug room without a renderer. `WYU_CAVE_STONES=off` turns the stones off. Frame times on the reference workstation are not measured.
+
 ## Windows qualification
 
 - The WP12 qualification used Groundwork package `0.1.0-dev.43301223359.1`. [Immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.43301223359.1-immutable)

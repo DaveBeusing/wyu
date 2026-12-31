@@ -286,6 +286,8 @@ internal static partial class GameHost
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
                     Solid = !scripted && ReferenceProps.SolidUnlessOff,
                 };
+            if (!scripted && slot?.Cave is { } stoneCave && renderHost.ConstructionVisuals is not null && CaveProps.EnabledUnlessOff)
+                exploration.CaveProps = renderHost.CaveProps = new(stoneCave) { Buildings = () => exploration.ReadInventory()?.Construction };
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
                 !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
@@ -374,6 +376,8 @@ internal static partial class GameHost
             slot?.Dispose();
             if (renderHost.Props is { } props)
                 await props.StopAsync().ConfigureAwait(false);
+            if (renderHost.CaveProps is { } caveProps)
+                await caveProps.StopAsync().ConfigureAwait(false);
             exploration?.LooseBodiesOwner?.Dispose();
             terrain?.Stop();
             renderer = renderHost.Current;

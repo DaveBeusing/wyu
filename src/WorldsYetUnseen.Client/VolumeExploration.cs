@@ -42,6 +42,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private readonly ReferenceWeather? _opticalWeather = reference is null ||
         Environment.GetEnvironmentVariable("WYU_PACKAGE_E") == "off" ? null : new(reference);
     internal ReferenceProps? Props { get; set; }
+    internal CaveProps? CaveProps { get; set; }
     internal string? ConsolePresetDirectory { get; init; }
     internal ProceduralRenderHost? OrbitMaterialHost { get; init; }
     internal string? OrbitMaterialFallbackNotice { get; init; }
@@ -606,6 +607,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 : prepared is not null && outcome.Status == BarrierStatus.Committed && cave is null
                     ? (_environmentTick - 1, fraction) : null);
             Props?.Pump();
+            CaveProps?.Pump();
             if (!scripted && ConstructionRenderer is { } buildVisuals && ReadInventory() is { Construction: var renderConstruction, Power: var renderPower })
                 buildVisuals.Update(terrain.WorldIdentity, _published, renderConstruction, _buildPreview?.Box,
                     _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint, power: renderPower);
@@ -694,6 +696,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var sequence = ++_sequence;
             host.RetryMaterials(renderer, sequence);
             Props?.Pump();
+            CaveProps?.Pump();
             RequireFrame(submit(sequence));
             await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token).ConfigureAwait(false);
             if (ready && host.MaterialsResident(renderer, nearView))
@@ -930,6 +933,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var propsCarried = timing is null && edit is null && Props?.CanCarry(_published) == true;
         if (propsCarried)
             Props!.Refresh(terrain, _published, selection, position, null, token);
+        var stonesCarried = timing is null && edit is null && CaveProps?.CanCarry(_published) == true;
+        if (stonesCarried)
+            CaveProps!.Refresh(terrain, _published, selection, position, null, token);
         var sequence = ++_sequence;
         var submitted = timing is null ? 0 : Stopwatch.GetTimestamp();
         // Later cuts can reuse resident maps without admitting any optional copy ahead of first content.
@@ -949,6 +955,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         OrbitMaterialHost?.PublishSurfaceMaterials(renderer, terrain.WorldIdentity, _published, presented: true);
         if (!propsCarried && Props is { } props)
             props.Refresh(terrain, _published, selection, position, edit, token, gradual: flightCamera.HasValue);
+        if (!stonesCarried && CaveProps is { } caveProps)
+            caveProps.Refresh(terrain, _published, selection, position, edit, token);
         _selection = selection;
         _fineBricks = CountFineBricks(selection);
         _views++;

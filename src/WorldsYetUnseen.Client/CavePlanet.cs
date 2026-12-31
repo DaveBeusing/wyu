@@ -133,7 +133,7 @@ internal sealed class CavePlanet
     private static float Smooth(double value) => (float)(value * value * (3 - 2 * value));
 
     // Smooth value noise from zero to one with a period of one unit.
-    private static float Noise(double x, double y, double z)
+    internal static float Noise(double x, double y, double z)
     {
         var (cellX, cellY, cellZ) = (Math.Floor(x), Math.Floor(y), Math.Floor(z));
         var (i, j, k) = ((int)cellX, (int)cellY, (int)cellZ);
