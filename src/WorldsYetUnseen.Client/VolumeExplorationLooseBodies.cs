@@ -153,7 +153,11 @@ internal sealed partial class VolumeExploration
         async ValueTask<bool> CommitStepAsync()
         {
             bool committed = await CommitLooseBodyStepAsync(terrain, owner, measurement is null ? null : measurement.Prepare, token).ConfigureAwait(false);
-            if (committed) demo.Adopted();
+            if (committed)
+            {
+                demo.Adopted();
+                ObserveRain(terrain, player.Position);
+            }
             return committed;
         }
 

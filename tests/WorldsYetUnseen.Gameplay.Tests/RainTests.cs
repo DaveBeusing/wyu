@@ -78,6 +78,8 @@ internal static class RainTests
 
         var cave = Settle(new World { Roof = 100, RoofHeight = 10 }, foot, out _);
         Check(cave.Exposure(foot) < .3f, $"A cave ten metres down lets {cave.Exposure(foot)} of the rain through.");
+        var hall = Settle(new World { Roof = 100, RoofHeight = 90 }, foot, out _);
+        Check(hall.TopAbove(foot) is { } ceiling && Math.Abs(ceiling - 90) < .01 && hall.Exposure(foot) == 0, "It rains through the ceiling of a high hall.");
         Check(Settle(new World { InRock = true }, foot, out _).Exposure(foot) == 0, "Rain is audible deep in the rock.");
     }
 
@@ -116,6 +118,42 @@ internal static class RainTests
         }
         Check((allocated = GC.GetAllocatedBytesForCurrentThread() - allocated) == 0, $"Walking allocated {allocated} bytes.");
         Console.WriteLine(FormattableString.Invariant($"Rain map: {clock.Elapsed.TotalMicroseconds / 2_000:F1} us per step without the terrain rays"));
+    }
+
+    internal static void HeightsForThePictureFollowTheMap()
+    {
+        var foot = new PlanetVector(0, 4096, 0);
+        var tops = new float[RainShelter.Columns];
+        Check(new RainShelter().Locate(foot) is null, "A frame exists before the first look.");
+        var shelter = Settle(new World { Roof = 2.5, RoofHeight = 3 }, foot, out var world);
+        Check(shelter.Locate(foot) is { East: .5, North: .5 } start && Math.Abs(start.Up) < 1e-9, "The frame does not start at the player.");
+        // North in the engine is the cross product of up and east.
+        var north = new PlanetVector(shelter.Up.Y * shelter.East.Z - shelter.Up.Z * shelter.East.Y,
+            shelter.Up.Z * shelter.East.X - shelter.Up.X * shelter.East.Z, shelter.Up.X * shelter.East.Y - shelter.Up.Y * shelter.East.X);
+        Check(shelter.Locate(new(foot.X + 2 * north.X, foot.Y + 2 * north.Y, foot.Z + 2 * north.Z)) is { } moved &&
+            Math.Abs(moved.North - 2.5) < 1e-9 && Math.Abs(moved.East - .5) < 1e-9, "The frame has another north than the engine.");
+
+        Check(shelter.ReadTops(tops) == (-12, -12), "The player is not in the middle of the map.");
+        for (var index = 0; index < tops.Length; index++)
+        {
+            int x = index % RainShelter.Width - 12, y = index / RainShelter.Width - 12;
+            var expected = Math.Abs(x) <= 2 && Math.Abs(y) <= 2 ? 3 : 0;
+            Check(Math.Abs(tops[index] - expected) < .01, $"Column {x}, {y} ends the rain at {tops[index]}.");
+        }
+
+        // The host makes a new map only for a new revision.
+        var revision = shelter.Revision;
+        Settle(shelter, world, foot, 2);
+        Check(shelter.Revision == revision, "The same heights count as a change.");
+        world.Roof = -1;
+        Settle(shelter, world, foot, 3);
+        shelter.ReadTops(tops);
+        Check(shelter.Revision > revision && tops.All(top => Math.Abs(top) < .01), "The missing roof is still in the map.");
+        revision = shelter.Revision;
+        var missing = new World { Missing = true };
+        shelter.Update(new(1, 4096, 0), 3, 16, ref missing);
+        shelter.ReadTops(tops);
+        Check(shelter.Revision > revision && tops.Count(float.IsNaN) == RainShelter.Width, "A new edge is not unknown.");
     }
 
     private static RainShelter Settle(World world, PlanetVector foot, out World same)

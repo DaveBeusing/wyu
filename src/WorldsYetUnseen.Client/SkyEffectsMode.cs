@@ -44,7 +44,7 @@ internal static class SkyEffectsMode
                 : "Not active: The sky is switched off in the console";
         var active = $"Active now: {effects.Describe()}";
         if (effects.Clouds == CloudEffect.Layers && !sceneColor)
-            return $"{active}. Cloud layers are not drawn without scene color output";
+            return $"{active}. Cloud layers{(effects.Rain ? " and rain" : "")} are not drawn without scene color output";
         // Stars and hills do not use the optical pass that this status describes.
         if (effects is { NightSky: not NightSkyEffect.Aurora, Clouds: CloudEffect.Off, GroundFog: false })
             return active;

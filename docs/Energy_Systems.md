@@ -102,13 +102,16 @@ Bedienung im Spiel:
 | --- | --- | --- |
 | Kiste | 4 Metall, 5 Stein | 0,4 kWh, 10 Sekunden bei 1 kW |
 | Scanner-Modul | 6 Metall, 4 Kohle | 0,8 kWh, 20 Sekunden bei 1 kW |
+| Grabmodul | 8 Metall, 6 Kohle | 1 kWh, 25 Sekunden bei 1 kW |
 
 - Die Liste zeigt je Rezept Kosten, getragenes Material und was fehlt. **Eingabe** bestellt ein Stück, **T** nimmt fertige Stücke, **X** bricht ab. Während die Liste offen ist, steht die Anlage still.
 - Das Material verlässt das getragene Inventar mit der Bestellung. Abgestellte Kisten zählen nicht mit.
 - Eine Werkbank macht ein Rezept zur Zeit. Fertige und offene Stücke zählen zusammen bis 8.
 - Abbrechen gibt das Material aller offenen Stücke zurück, nur der Fortschritt geht verloren. Passt nicht alles in die Traglast, bleiben die übrigen Stücke im Auftrag.
 - Der Abbau gibt Baukosten, Material und fertige Stücke zurück.
-- Das Scanner-Modul hat einen eigenen Platz in der Ausrüstung. **E** in der Liste setzt es ein oder nimmt es heraus, und nur an einer Werkbank. Eingesetzt sucht der Scanner 10 m statt 5 m weit. Es wiegt 1 kg und belegt 1 l.
+- Das Scanner-Modul hat einen eigenen Platz in der Ausrüstung. **E** setzt das in der Liste gewählte Modul ein oder nimmt es heraus, und nur an einer Werkbank. Eingesetzt sucht der Scanner 10 m statt 5 m weit. Es wiegt 1 kg und belegt 1 l.
+- Das Grabmodul hat ebenfalls einen eigenen Platz. Eingesetzt gräbt das Werkzeug 5 × 5 × 5 statt 3 × 3 × 3 Geländepunkte, und **H** wechselt zwischen großem und kleinem Loch. Es wiegt 1,5 kg, belegt 1,5 l und braucht beim Graben keinen Strom.
+- Ein großes Loch gibt bis zu 125 Stein. Was nicht in die normale Traglast passt, geht mit einer Meldung verloren. Der kleinste Zielabstand ist 4,5 statt 3,5 m. Auffüllen bleibt bei 3 × 3 × 3 Punkten.
 
 Die Regeln stehen in `WorkbenchRecipes` und `WorkbenchOperations`.
 

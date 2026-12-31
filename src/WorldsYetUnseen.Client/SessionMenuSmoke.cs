@@ -266,7 +266,7 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "Sky and hills Off");
             Select(menu, InputControl.Down, 9);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-            RequireCaption(menu, "> Night sky Off", "Clouds Off", "Ground fog Off", "Distant hills Off", "Rain sound Off", "Active now: none");
+            RequireCaption(menu, "> Night sky Off", "Clouds Off", "Ground fog Off", "Distant hills Off", "Rain Off", "Active now: none");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
             Select(menu, InputControl.Right, 5);
             RequireCaption(menu, "Night sky Stars (shown with other effects)", "> Clouds Layers");
@@ -277,7 +277,7 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "Clouds High", "> Distant hills On");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
-            RequireCaption(menu, "> Rain sound On (needs Clouds Layers)");
+            RequireCaption(menu, "> Rain On (needs Clouds Layers)");
             // Escape keeps the draft and returns to the settings.
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
             RequireCaption(menu, "> Sky and hills On");
@@ -387,11 +387,11 @@ internal static class SessionMenuSmoke
             "Worlds without sky effects must open unchanged and name the reason.");
 
         var all = SkyEffectsMode.ToOptions(chosen, false);
-        const string Names = "stars and aurora, cloud layers, ground fog, distant hills, rain (sound only)";
+        const string Names = "stars and aurora, cloud layers, ground fog, distant hills, rain";
         Require(Status(null, null) == "Active now: none" && Status(null, null, SkyEffectsMode.OtherWorld) == $"Not active: {SkyEffectsMode.OtherWorld}" &&
             Status(all, D3D12OpticalStatus.ReadyRasterForeground) == $"Active now: {Names}" &&
             Status(all, null) == $"Chosen: {Names}. Waiting for the renderer" &&
-            Status(all, D3D12OpticalStatus.ReadyRasterForeground, sceneColor: false).Contains("Cloud layers are not drawn", StringComparison.Ordinal) &&
+            Status(all, D3D12OpticalStatus.ReadyRasterForeground, sceneColor: false).Contains("Cloud layers and rain are not drawn", StringComparison.Ordinal) &&
             Status(all, D3D12OpticalStatus.ReadyRasterForeground, skyEnabled: false).StartsWith("Active now: distant hills.", StringComparison.Ordinal),
             "The menu must name the effects of the running world.");
         foreach (var status in Enum.GetValues<D3D12OpticalStatus>())
