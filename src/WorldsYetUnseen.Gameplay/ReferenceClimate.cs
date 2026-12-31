@@ -99,9 +99,9 @@ public sealed class ReferenceClimate
         double red = entry.Red, green = entry.Green, blue = entry.Blue;
 
         // Needles, dead leaves and shade under the groups of trees. Beach, rock and snow lie on top of it.
-        if (entry.Trees > 0 && height > .4 && level > .62)
+        if (height > .4 && level > .62 && Trees(temperature, moisture) is > 0 and var trees)
         {
-            var shade = FloorShare * Math.Min(1, 2 * entry.Trees) * _groves.Density(position, entry.Trees);
+            var shade = FloorShare * Math.Min(1, 2 * trees) * _groves.Density(position, trees);
             Blend(ref red, ref green, ref blue, 66, 58, 38, shade);
         }
 
@@ -212,6 +212,18 @@ public sealed class ReferenceClimate
         var t = (int)((temperature - Coldest) * ((TemperatureSteps - 1) / (Hottest - Coldest)) + .5);
         var m = (int)(moisture * (MoistureSteps - 1) + .5);
         return Math.Clamp(t, 0, TemperatureSteps - 1) * MoistureSteps + m;
+    }
+
+    // The share of trees moves the edge of a group, so one step of the table would show on the ground. This joins the steps.
+    private static double Trees(double temperature, double moisture)
+    {
+        var t = Math.Clamp((temperature - Coldest) * ((TemperatureSteps - 1) / (Hottest - Coldest)), 0, TemperatureSteps - 1.001);
+        var m = Math.Clamp(moisture * (MoistureSteps - 1), 0, MoistureSteps - 1.001);
+        var index = (int)t * MoistureSteps + (int)m;
+        double low = Table[index].Trees, high = Table[index + MoistureSteps].Trees;
+        low += (Table[index + 1].Trees - low) * (m - (int)m);
+        high += (Table[index + MoistureSteps + 1].Trees - high) * (m - (int)m);
+        return low + (high - low) * (t - (int)t);
     }
 
     private static Entry[] CreateTable()
