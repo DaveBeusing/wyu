@@ -31,7 +31,7 @@ internal sealed partial class VolumeExploration
         if (!ReferenceEquals(next, current.Power))
         {
             // A refused commit keeps the steps for the next frame.
-            if (!await CommitPowerAsync(terrain, current, current with { Power = next }, token).ConfigureAwait(false))
+            if (!await CommitStateAsync(terrain, current, current with { Power = next }, token).ConfigureAwait(false))
                 return;
         }
         _powerSteps = 0;
@@ -41,18 +41,23 @@ internal sealed partial class VolumeExploration
         _powerShort = isShort;
     }
 
-    private async Task<bool> CommitPowerAsync(VolumeStreamingCoordinator terrain, CaveInventory current, CaveInventory next, CancellationToken token)
+    private async Task<bool> CommitStateAsync(VolumeStreamingCoordinator terrain, CaveInventory current, CaveInventory next, CancellationToken token)
     {
         terrain.BeginTick(await BeginAsync(token).ConfigureAwait(false));
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
         if (!CommitInventoryRoot(cut, current, next, token))
             return false;
-        // The shown preview does not depend on the charge, so it stays valid for the next state.
+        KeepBuildPreview(current, next);
+        _nextPowerHint = 0;
+        return true;
+    }
+
+    /// <summary>The shown preview does not depend on the charge or on health, so it stays valid for the next state.</summary>
+    private void KeepBuildPreview(CaveInventory current, CaveInventory next)
+    {
         if (_buildPreview is { Command: { } command } preview && ReferenceEquals(command.Base, current) &&
             ReferenceEquals(current.Items, next.Items))
             _buildPreview = preview with { Command = command with { Base = next } };
-        _nextPowerHint = 0;
-        return true;
     }
 
     /// <summary>U puts coal or ore into the device in view. Shift+U takes finished metal, or else the coal or ore.
@@ -79,7 +84,7 @@ internal sealed partial class VolumeExploration
             return true;
         }
         var (change, message) = UsePowerDevice(current, device, take);
-        if (change is { } applied && !await CommitPowerAsync(terrain, current,
+        if (change is { } applied && !await CommitStateAsync(terrain, current,
             current with { Power = applied.Power, Items = applied.Inventory, OreApproval = null }, token).ConfigureAwait(false))
             message = "The change was held. Nothing changed. Try again.";
         Notice(message);

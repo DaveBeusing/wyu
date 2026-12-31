@@ -1,6 +1,6 @@
 # Static construction evidence for WYU #76
 
-The first slice has two blocks on a 25 cm grid. A cube debits one ore and a two-cell block debits two. Dismantling refunds the full amount through the inventory capacity and overload rules from WYU #75. The equipped building tool is required in both directions. A published world root owns the block layout and the resulting inventory together. Removing a supporting block leaves other blocks in place.
+The first slice has two blocks on a 25 cm grid. A cube debits one ore and a two-cell block debits two. Dismantling refunds the full amount through the inventory capacity and overload rules from WYU #75. The equipped building tool is required in both directions. (Since WYU #405 only building needs it: a player who came back without anything must be able to leave a closed room.) A published world root owns the block layout and the resulting inventory together. Removing a supporting block leaves other blocks in place.
 
 Each grid keeps its planet-space radial frame through rebases and saves. The new versioned section of `WYUGAME1` holds up to 32 anchors and 1,440 blocks in 24,080 bytes of the 24 KiB construction allowance. Existing payloads open with an empty build state. Unsupported versions follow the protected save-slot handling. Block 1,441 is rejected before publication.
 

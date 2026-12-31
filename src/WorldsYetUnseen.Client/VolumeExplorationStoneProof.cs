@@ -77,11 +77,43 @@ internal sealed partial class VolumeExploration
             GroundNotice(new(-18, 18), 18) == "\nStone +18 | Inventory 18" && GroundNotice(new(9, -9), 0) == "\nStone -9 | Inventory 0" &&
             GroundNotice(default, 5).Length == 0, "A ground change has the wrong text.");
 
+        await BuryAsync().ConfigureAwait(false);
         await DigLargeAsync().ConfigureAwait(false);
 
         exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-        return $"PASS: digging gave {most} stone, one for each point, filling cost the same, a fill without stone was refused and a full bag kept digging. " +
+        return $"PASS: digging gave {most} stone, one for each point, filling cost the same, a fill without stone or over a chest was refused and a full bag kept digging. " +
             "A dig module gives 125 stone at once and loses what does not fit. No renderer.";
+
+        // A fill over a chest or bundle would close it for good, so the player gets a reason instead.
+        async Task BuryAsync()
+        {
+            var above = FlightVector.Add(position, new(-4, 3, -4));
+            var hits = new VolumeRayHit[1];
+            using (var lease = terrain.TryRead()!)
+                Check(lease.Raycast(above, FlightVector.Add(above, FlightVector.Scale(up, -8)), hits).Status == VolumeQueryStatus.Contact, "The fixture has no ground for a chest.");
+            var foot = hits[0].Position;
+            var center = planet.Descriptor.SampleAt(FlightVector.Add(foot, up)).Vertex;
+            Check(exploration.BuriedHold(center) is null, "A fill of open ground is held.");
+            foreach (var (kind, name) in new[] { (InventoryContainerKind.ReliefDrop, "bundle"), (InventoryContainerKind.Chest, "chest") })
+            {
+                var owner = new InventoryContainer(1, kind, FlightVector.Add(foot, FlightVector.Scale(up, 0.03)), [new(0, InventoryItem.Ore, 1)]);
+                await SetItemsAsync(InventoryState.Empty with { Carried = [new(0, InventoryItem.Stone, 60)], Containers = [owner], NextContainerId = 2 }).ConfigureAwait(false);
+                Check(exploration.BuriedHold(center) == $"Terrain fill is blocked by a {name}." && Opens(owner), $"A {name} can be buried.");
+                Check(exploration.BuriedHold(center with { X = center.X - 3 }) is null, $"A {name} holds a fill beside it.");
+            }
+
+            // Without the check the chest is gone below the ground.
+            var chest = exploration.ReadInventory()!.Items.Containers[0];
+            Check(await EditAsync(center, VolumeBrushOperation.Add).ConfigureAwait(false) && !Opens(chest), "The fixture does not bury the chest.");
+            Check(await EditAsync(center, VolumeBrushOperation.Remove).ConfigureAwait(false) && Opens(chest), "The chest stays buried.");
+            await SetItemsAsync(InventoryState.Empty).ConfigureAwait(false);
+        }
+
+        bool Opens(InventoryContainer owner)
+        {
+            using var lease = terrain.TryRead()!;
+            return CanAccessInventory(lease, FlightVector.Add(owner.Position, new(-2.5, 0, 0)), owner, null);
+        }
 
         async Task DigLargeAsync()
         {

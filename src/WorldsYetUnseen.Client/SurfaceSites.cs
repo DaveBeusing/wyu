@@ -49,6 +49,10 @@ internal static class CaveTerrain
         return new PlanetWalkState(foot, CavePlanet.Heading, default);
     }
 
+    /// <summary>Whether the cave mouth is open in published terrain, edits included. Null while terrain is missing.</summary>
+    internal static bool? IsMouthOpen(VolumeStreamingLease lease, PlanetDescriptor planet) =>
+        CavePlanet.IsMouthOpen(vertex => lease.TryReadDensity(planet.SampleAt(new(vertex.X, vertex.Y, vertex.Z)), out var density) ? density : null);
+
     /// <summary>Plans one walking step like on the Far Horizon surface, within the larger limits of the cave worlds.</summary>
     internal static VolumeMovementDraft? TryPlanMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
         double forward, double right, out VolumeQueryStatus status,
