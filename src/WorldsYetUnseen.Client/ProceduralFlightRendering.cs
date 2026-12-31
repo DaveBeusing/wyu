@@ -92,6 +92,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     private bool _materialRequestsPending;
     private bool _orbitalMaterialCut;
     internal ReferenceProps? Props { get; set; }
+    internal CaveProps? CaveProps { get; set; }
     internal ConstructionVisuals? ConstructionVisuals { get; init; }
     internal ReferenceBiomes? Biomes { get; private set; }
     internal OrbitTerrainMaterials? OrbitMaterials { private get; set; }
@@ -222,7 +223,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                     pressure.Attach(renderer);
             }
             if (ConstructionVisuals is { } buildings)
-                buildings.Attach(renderer, Props);
+                buildings.Attach(renderer, Props, CaveProps);
             else
                 Props?.Attach(renderer);
             return renderer;
@@ -410,6 +411,8 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         var propsStarted = BiomeMeasurements.Start();
         if (Props is { } props)
             await props.StopAsync().ConfigureAwait(false);
+        if (CaveProps is { } caveProps)
+            await caveProps.StopAsync().ConfigureAwait(false);
         BiomeMeasurements.Write("stop-props", propsStarted);
         SkyHandoffDiagnostics.Mark("previous-props-stopped");
         var renderer = Current;

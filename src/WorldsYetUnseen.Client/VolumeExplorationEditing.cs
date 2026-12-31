@@ -112,14 +112,7 @@ internal sealed partial class VolumeExploration
         }
         var center = target.Center;
 
-        if (add && ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings &&
-            Collision(buildings).Intersects(ConstructionCollision.TerrainEditBox(center, Descriptor.CellSizeMeters)))
-        {
-            Notice("Terrain fill is blocked by a construction footprint.");
-            return true;
-        }
-
-        if (add && FillHold(terrain, center) is { } hold)
+        if (add && (BuriedHold(center) ?? FillHold(terrain, center)) is { } hold)
         {
             Notice(hold);
             return true;
@@ -182,6 +175,20 @@ internal sealed partial class VolumeExploration
             (result == TerrainPublicationOutcome.Presented && ReadInventory() is { FreeGround: false } moved
                 ? GroundNotice(moved.GroundSince(beforeRevision), moved.Items.Count(InventoryItem.Stone)) : ""));
         return result;
+    }
+
+    /// <summary>What a fill would bury, or null. Nobody could open a chest or bundle in the ground.</summary>
+    private string? BuriedHold(LatticeCoordinate center)
+    {
+        if (ReadInventory() is not { } world)
+            return null;
+        var box = ConstructionCollision.TerrainEditBox(center, Descriptor.CellSizeMeters);
+        if (!world.Construction.Blocks.IsEmpty && Collision(world.Construction).Intersects(box))
+            return "Terrain fill is blocked by a construction footprint.";
+        foreach (var owner in world.Items.Containers)
+            if (ConstructionCollision.Intersects(box, InventoryDropSite.ContainerBody(owner.Position)))
+                return $"Terrain fill is blocked by a {(owner.Kind == InventoryContainerKind.Chest ? "chest" : "bundle")}.";
+        return null;
     }
 
     /// <summary>The reason why the player cannot pay for a fill, or null.</summary>
