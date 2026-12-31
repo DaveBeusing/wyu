@@ -67,7 +67,8 @@ internal sealed partial class VolumeExploration
             _walkPrediction = null;
             _walkStagePending = false;
         }
-        if (_walkPredictions == WalkPredictionsPerOrigin ||
+        var falling = IsFalling(previous, state.Position);
+        if (!falling && _walkPredictions == WalkPredictionsPerOrigin ||
             !TryPredictRebase(origin.Origin, previous, state.Position, out var target))
             return;
         if (_walkPrediction is { } known)
@@ -80,7 +81,9 @@ internal sealed partial class VolumeExploration
                 return;
         }
         _walkMisses = 0;
-        _walkPredictions++;
+        // Short falls can end before their crossing. The walk after them keeps its own predictions.
+        if (!falling)
+            _walkPredictions++;
         _walkPrediction = (target, SelectTerrain(target, state.Heading));
         _walkStagePending = true;
     }
@@ -116,6 +119,9 @@ internal sealed partial class VolumeExploration
         return needed == 0;
     }
 
+    private static bool IsFalling(PlanetVector previous, PlanetVector position) =>
+        -Dot(Subtract(position, previous), Unit(position)) > FallMetersPerSecond * PlanetSurfaceWalker.StepSeconds;
+
     /// <summary>Extends the last fixed step to the distance at which the render origin moves.</summary>
     /// <remarks>A walker keeps the direction. A falling player is followed along the accelerating fall instead, because a
     /// fall crosses the whole distance in a fraction of a second.</remarks>
@@ -128,10 +134,9 @@ internal sealed partial class VolumeExploration
         var stride = Length(step);
         if (distance > PlanetLocalFrame.RebaseDistanceMeters || stride < 1e-6)
             return false;
-        var down = Scale(Unit(position), -1);
-        if (Dot(step, down) > FallMetersPerSecond * PlanetSurfaceWalker.StepSeconds)
+        if (IsFalling(previous, position))
         {
-            var gain = Scale(down, PlanetSurfaceWalker.GravityStrength * PlanetSurfaceWalker.StepSeconds * PlanetSurfaceWalker.StepSeconds);
+            var gain = Scale(Unit(position), -PlanetSurfaceWalker.GravityStrength * PlanetSurfaceWalker.StepSeconds * PlanetSurfaceWalker.StepSeconds);
             target = position;
             for (var ahead = 0; ahead < FallAheadSteps; ahead++)
             {

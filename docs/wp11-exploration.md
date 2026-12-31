@@ -27,6 +27,7 @@ A fall crosses 12 m in less than half a second. Faster than 6 m/s, the
 prediction follows the accelerating fall and starts one second ahead, usually
 right after the last crossing. A crossing that comes before the build of the
 same window has finished waits for the rest of it instead of starting again.
+Falls do not count towards the three predictions per origin.
 The load at the crossing then takes over matching bricks and meshes, so the
 neutral mask no longer covers their generation. A missing or
 outdated build only costs time: the load selects, admits and publishes its own

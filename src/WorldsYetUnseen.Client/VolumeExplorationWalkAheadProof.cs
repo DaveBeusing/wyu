@@ -192,6 +192,17 @@ internal sealed partial class VolumeExploration
             }
             await exploration.DropWalkTerrainAsync().ConfigureAwait(false);
             Check(terrain.Statistics.Generations == 1, "Abandoned walk terrain kept its reservation.");
+            // Falls that end before a crossing must not use up the predictions of the walk after them.
+            var used = exploration._walkPredictions;
+            var origin = terrain.View.Frame.Origin;
+            for (var fall = 0; fall <= WalkPredictionsPerOrigin; fall++)
+            {
+                exploration._walkPrediction = null;
+                exploration.PredictWalkTerrain(terrain.View.Frame, origin, state with { Position =
+                    FlightVector.Add(origin, FlightVector.Scale(FlightVector.Unit(origin), -0.25)) });
+                Check(exploration._walkPrediction is not null, "A fall did not predict its crossing.");
+            }
+            Check(exploration._walkPredictions == used, "A fall used up a prediction of the walk after it.");
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         }
         finally
