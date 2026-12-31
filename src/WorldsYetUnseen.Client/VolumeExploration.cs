@@ -807,7 +807,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var pressure = returnTerrain?.Pressure ?? ownedPressure;
         var generated = returnTerrain?.Generated ?? (pressure is null
             ? ExecuteTerrainAsync(work, token, reusePublishedRebase: reusePublishedRebase,
-                reuseCommittedEditBase: edit is not null && volumeAurora?.PreviewLocalEditReuse == true, prebuilt: prebuilt)
+                reuseCommittedEditBase: edit is not null, prebuilt: prebuilt)
             : pressure.RunProtectedAsync(work, timing!, terrain, selection, revision, token, earlyPrebuild, independentCopy));
         if (edit is not null)
             _editStageForProof?.Invoke(TerrainEditStage.Generating);

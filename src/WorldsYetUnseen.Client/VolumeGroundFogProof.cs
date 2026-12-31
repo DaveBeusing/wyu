@@ -18,9 +18,6 @@ internal static class VolumeGroundFogProof
         var distant = VolumeAuroraOptions.Parse(["--preview-distant-terrain"]);
         Require(distant.PreviewDistantTerrain && !distant.RequiresForegroundOptics && !combined.PreviewDistantTerrain,
             "Distant terrain must stay a separate start option.");
-        var reuseFog = VolumeAuroraOptions.Parse(["--free-test-world", "--preview-local-edit-reuse", "--preview-ground-fog"]);
-        Require(reuseFog.PreviewLocalEditReuse && reuseFog.PreviewGroundFog && reuseFog.FreeTestWorld,
-            "Fog and local-edit reuse options must survive their shared named-argument integration.");
         foreach (var args in new[] { new[] { "--preview-ground-fog", "--preview-ground-fog" }, new[] { "--preview-ground-fog", "1" } })
         {
             bool rejected = false;
