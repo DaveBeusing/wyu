@@ -319,7 +319,8 @@ A recovered read-only world costs no health.
 Digging gives one stone for each terrain point that is no longer solid, and filling costs one
 stone for each point that becomes solid. Both are part of the publication that changes the
 terrain. Stone only fills the bag up to the normal load, and what does not fit is lost. A fill
-without enough stone changes nothing and names the missing amount. The rule also applies to
+without enough stone changes nothing and names the missing amount. A fill that would bury a
+block, a device, a chest or a bundle is refused as well. These rules also apply to
 existing worlds. Scripted runs change terrain without stone.
 
 Stone is item 9 and stone blocks are the block types 7 and 8 in the existing records, so there
