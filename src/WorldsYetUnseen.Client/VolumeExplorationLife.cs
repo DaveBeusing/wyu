@@ -29,10 +29,11 @@ internal sealed partial class VolumeExploration
         if (slot?.ReadOnly == true || ReadInventory() is not { Life.State.IsDead: false } current)
             return null;
         _lifeSteps ??= current.Life.State.Steps;
+        UpdateRoom(terrain, current, after.Position);
         var state = SurvivalOperations.AddSteps(current.Life.State with { Steps = 0 }, checked(_lifeSteps.Value + _craftSteps + 1), out var seconds);
         var crafted = Math.Min(seconds, _craftSteps / SurvivalState.StepsPerSecond);
         if (seconds > 0)
-            _airTemperature = ReadAirTemperature(terrain, after.Position);
+            _airTemperature = WarmAir(current, after.Position, ReadAirTemperature(terrain, after.Position));
         for (var second = 0; second < seconds; second++)
             state = SurvivalOperations.AfterSecond(state, second < crafted ? ReferenceTemperature.Craft : _airTemperature!.Value,
                 current.Items.WearsCoat);

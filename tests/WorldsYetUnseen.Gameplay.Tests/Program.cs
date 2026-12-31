@@ -36,6 +36,13 @@ internal static class Program
             (nameof(WorkbenchTests.AShortageSlowsAndKeepsTheWork), WorkbenchTests.AShortageSlowsAndKeepsTheWork),
             (nameof(WorkbenchTests.NoMaterialAppearsOrVanishes), WorkbenchTests.NoMaterialAppearsOrVanishes),
             (nameof(WorkbenchTests.RefusalsAndDamagedBenchesAreFound), WorkbenchTests.RefusalsAndDamagedBenchesAreFound),
+            (nameof(HeaterTests.AHeaterFollowsTheDocumentedTimes), HeaterTests.AHeaterFollowsTheDocumentedTimes),
+            (nameof(HeaterTests.HeatersShareAShortageAndIgnoreTheCallLength), HeaterTests.HeatersShareAShortageAndIgnoreTheCallLength),
+            (nameof(HeaterTests.HeatWarmsTheAirWithinItsLimits), HeaterTests.HeatWarmsTheAirWithinItsLimits),
+            (nameof(HeaterTests.ClosedRoomsAreFound), HeaterTests.ClosedRoomsAreFound),
+            (nameof(HeaterTests.ALongRoomIsTheSameFromEveryPlace), HeaterTests.ALongRoomIsTheSameFromEveryPlace),
+            (nameof(HeaterTests.AWallOnAnotherGridStaysClosed), HeaterTests.AWallOnAnotherGridStaysClosed),
+            (nameof(HeaterTests.TheSearchKeepsItsBudget), HeaterTests.TheSearchKeepsItsBudget),
         ];
         (string Name, Action Run)[] swimming =
         [
