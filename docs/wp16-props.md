@@ -40,7 +40,7 @@ for views without texture maps. Prop IDs, places, scales, model spheres, LOD dis
 
 - **Grass:** a clump of thin bent blades, dark at the root, some of them dry.
 - **Trees:** a spruce with whorls of single drooping branches around dark jagged skirts. Far away the skirts
-  alone are the crown. The textured world draws the same shapes with the bark and needle maps that it already loads. The tree preview modes keep their own mesh.
+  alone are the crown, as bright as the near crown. The textured world draws the same shapes with the bark and needle maps that it already loads. The tree preview modes keep their own mesh.
 - **Rocks and scree:** the shapes of the textured stones. Rocks use the coarse Boulder 01 up close and a small sphere wrapped
   around it far away. They have no normals, so light from above is part of the colors.
 - **Colors:** all colors are linear light. The instance tint is the brightest color of a prop, with a small seeded variation.

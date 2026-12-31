@@ -222,7 +222,9 @@ internal static class ReferenceFoliage
         // Jagged cones on top of each other. Up close they are the dark inside behind the branches, far away the whole crown.
         void Skirts()
         {
-            var (count, spikes, wide) = near ? (6, 5, textured ? 0.50f : 0.62f) : (7, 6, 1.04f);
+            var (count, spikes, wide) = near ? (6, 5, textured ? 0.50f : 0.62f) : (7, 6, textured ? 1.04f : 1.11f);
+            // Sun and needle map change the branches more than the skirts. This keeps the crown as bright when its detail changes.
+            var tone = near ? 1 : textured ? 0.85f : 1.18f;
             for (var skirt = 0; skirt < count; skirt++)
             {
                 var share = (skirt + 0.05f) / count;
@@ -230,7 +232,7 @@ internal static class ReferenceFoliage
                 var reach = Reach(share) * (near && skirt == count - 1 ? 0.6f * wide : wide);
                 var hem = CrownHeight(share) - reach * 0.12f;
                 var peak = skirt == count - 1 ? TreeTop : CrownHeight((skirt + 1.5f) / count);
-                var apex = new Corner(new(0, peak, 0), Vector3.UnitY, needles * (near ? 0.16f : 0.26f),
+                var apex = new Corner(new(0, peak, 0), Vector3.UnitY, needles * (near ? 0.16f : 0.26f * tone),
                     SolidNeedles - new Vector2(0, SolidNeedlesExtent));
                 for (var side = 0; side < 2 * spikes; side++)
                     corners.AddRange([At(side), apex, At(side + 1)]);
@@ -245,7 +247,7 @@ internal static class ReferenceFoliage
                     // The gaps between the spikes lie higher, so the hem hangs like branches.
                     var height = hem + (spike ? 0 : reach * 0.16f);
                     var color = near ? spike ? 0.26f : 0.16f : spike ? 0.70f + 0.18f * Random(seed + 1) : 0.44f;
-                    return new(new(cos * radius, height, sin * radius), Vector3.Normalize(new(cos, 0.7f, sin)), needles * color,
+                    return new(new(cos * radius, height, sin * radius), Vector3.Normalize(new(cos, 0.7f, sin)), needles * (color * tone),
                         SolidNeedles + new Vector2((side & 1) == 0 ? -SolidNeedlesExtent : SolidNeedlesExtent, SolidNeedlesExtent));
                 }
             }
