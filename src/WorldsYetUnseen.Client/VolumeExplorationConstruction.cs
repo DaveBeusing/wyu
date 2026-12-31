@@ -326,7 +326,7 @@ internal sealed partial class VolumeExploration
         terrain.BeginTick(begin);
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
         string? reason = "Placement changed. Confirm the refreshed preview.";
-        if ((slot?.ReadOnly == false || UnsavedCave is not null) && ReferenceEquals(ReadInventory(), command.Base) &&
+        if ((slot?.ReadOnly == false || UnsavedCave is not null || UnsavedSurface) && ReferenceEquals(ReadInventory(), command.Base) &&
             _ports.Committed.Read().Root is VolumeWorldRoot { Player: { } player })
         {
             BaseChange? change;

@@ -112,7 +112,11 @@ three worlds. In Ember Seams it mines ore and coal, supplies a base with power, 
 makes chests and a scanner module at the workbench and uses changed keys. In Far Horizon
 it walks between solid trees, digs and fills. In Summit Sea it wades, swims, dives until
 the air ends, digs and saves on the ground of the sea, comes out again and stands in a
-snow shower. It flies once in a session there. Every cycle also sets a waypoint, flies
+snow shower. It flies once in a session there. It also digs down to ore and coal near its
+base, supplies power, smelts and makes chests and a module. After every load it goes back
+to older mines: the scanner counts what it counted before, and holes that are filled and dug
+again give nothing. In one session of four the player dies twice, so the game forgets the
+first bundle, and the next session fetches it. Every cycle also sets a waypoint, flies
 in the other two worlds and saves. Every session ends with a deadly fall, or in Summit
 Sea in turn with the end of the air in a deep sea, a fall, frost and cold water far from
 any ground, where the player keeps everything. The player returns to the start,
