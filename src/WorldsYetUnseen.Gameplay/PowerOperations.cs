@@ -39,7 +39,7 @@ public static class PowerOperations
 
     /// <summary>
     /// Removes a device with its cables and returns its coal, ore, metal, material and pieces together with the construction refund.
-    /// Battery charge, burning coal and unfinished progress are lost.
+    /// Battery charge, burning coal, heat and unfinished progress are lost.
     /// </summary>
     public static PowerChange Remove(PowerState power, InventoryState inventory, uint id,
         ImmutableArray<InventoryAmount> refund, bool allowOverload = false)
@@ -51,8 +51,8 @@ public static class PowerOperations
         var returned = refund;
         if (device.Kind == PowerDeviceKind.Workbench)
             returned = returned.AddRange(WorkbenchOperations.Material(device));
-        else if (device.Input != 0)
-            returned = returned.Add(new(InputOf(device.Kind)!.Value, device.Input));
+        else if (device.Input != 0 && InputOf(device.Kind) is { } input)
+            returned = returned.Add(new(input, device.Input));
         if (device.Output != 0)
             returned = returned.Add(new(OutputOf(device)!.Value, device.Output));
         var changed = Next(power) with
@@ -129,6 +129,18 @@ public static class PowerOperations
             device with { Input = (byte)(device.Input - moved) };
         return Finish(power, inventory, Replace(power, device, changed),
             InventoryOperations.Acquire(inventory, [new(item, moved)], allowOverload));
+    }
+
+    /// <summary>Switches a heater on or off. A new one is on.</summary>
+    public static PowerChangeStatus Switch(PowerState power, uint id, out PowerState changed)
+    {
+        changed = power;
+        if (!power.TryGetDevice(id, out var device))
+            return PowerChangeStatus.NotFound;
+        if (!CanEdit(power) || device.Kind != PowerDeviceKind.Heater)
+            return PowerChangeStatus.Invalid;
+        changed = Replace(power, device, device with { Input = (byte)(1 - device.Input) });
+        return PowerChangeStatus.Applied;
     }
 
     private static InventoryItem? InputOf(PowerDeviceKind kind) => kind switch
