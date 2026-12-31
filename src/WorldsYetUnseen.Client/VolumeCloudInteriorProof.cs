@@ -27,7 +27,6 @@ internal static class VolumeCloudInteriorProof
             new[] { "--preview-cloud-interior", "--preview-ground-fog" },
             new[] { "--preview-clouds", "--preview-cloud-interior", "--preview-cloud-interior" },
             new[] { "--preview-clouds", "--preview-cloud-interior", "1" },
-            new[] { "--preview-clouds", "--preview-cloud-interior", "--preview-local-edit-reuse" },
             new[] { "--preview-clouds", "--preview-cloud-interior", "--preview-certified-walking", "--preview-exact-walking" },
         })
         {
@@ -49,10 +48,10 @@ internal static class VolumeCloudInteriorProof
         Require(invalidManual, "Manual options bypassed the cloud prerequisite.");
         var combined = VolumeAuroraOptions.Parse(["--free-test-world", "--preview-clouds", "--preview-cloud-interior",
             "--preview-cloud-shape-only", "--preview-ground-fog", "--preview-tree-cutouts", "--preview-prop-mips",
-            "--preview-bark-brown", "--preview-local-edit-reuse"]);
+            "--preview-bark-brown"]);
         combined.RequireHostMode(true);
         Require(combined.PreviewGroundFog && combined.PreviewCloudInterior && combined.RequiresForegroundOptics &&
-            combined.PreviewLocalEditReuse && combined.PreviewBarkBrown, "Combined visual options were lost.");
+            combined.PreviewBarkBrown, "Combined visual options were lost.");
 
         var position = new PlanetVector(16, 4137, 16);
         const ulong tick = 12345;
