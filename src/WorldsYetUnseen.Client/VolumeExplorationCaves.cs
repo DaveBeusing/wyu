@@ -60,11 +60,11 @@ internal sealed partial class VolumeExploration
 
     private long _nextMouthCheck;
     private bool? _naturalMouth;
-    private bool _mouthOpen;
+    private bool? _mouthOpen;
 
     /// <summary>Reads a naturally closed mouth in the published terrain, so that the player's own hole counts as open.
-    /// Without loaded terrain the last answer stays.</summary>
-    private bool IsCaveMouthOpen(VolumeStreamingCoordinator terrain)
+    /// Without loaded terrain the last answer stays, and null means that the mouth was not read yet.</summary>
+    private bool? IsCaveMouthOpen(VolumeStreamingCoordinator terrain)
     {
         if (_naturalMouth ??= cave!.HasOpenMouth)
             return true;
@@ -97,11 +97,9 @@ internal sealed partial class VolumeExploration
                     _ => "Target: Surface basalt",
                 };
         }
-        if (!below && !IsCaveMouthOpen(terrain))
-            return FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\nCave mouth {Length(Subtract(CavePlanet.MouthRoof, state.Position)):F1} m, closed by thin rock\n{Keys.Name(GameKey.Dig)} dig down there to open it");
         return below
             ? FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine{HoleHint} | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
-            : FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\nCave mouth {Length(Subtract(CavePlanet.Entrance, state.Position)):F1} m\nFollow the ramp ahead | {Keys.Name(GameKey.MoveForward)} to walk");
+            : FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{CavePlanet.DescribeMouth(IsCaveMouthOpen(terrain), state.Position, Keys.Name(GameKey.Dig), Keys.Name(GameKey.MoveForward))}");
     }
 
     private string CaveExitHint(PlanetWalkState state) =>

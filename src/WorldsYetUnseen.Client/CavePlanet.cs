@@ -82,6 +82,19 @@ internal sealed class CavePlanet
         return known ? false : null;
     }
 
+    /// <summary>What the display says about the mouth. Null means that its terrain was not read yet, so only the distance is certain.</summary>
+    internal static string DescribeMouth(bool? open, PlanetVector position, string digKey, string walkKey)
+    {
+        var distance = FlightVector.Length(FlightVector.Subtract(open == false ? MouthRoof : Entrance, position));
+        var place = FormattableString.Invariant($"Cave mouth {distance:F1} m");
+        return open switch
+        {
+            true => $"{place}\nFollow the ramp ahead | {walkKey} to walk",
+            false => $"{place}, closed by thin rock\n{digKey} dig down there to open it",
+            null => place,
+        };
+    }
+
     /// <summary>Draws the seed of a new connected world. Seeds with a closed mouth are drawn again.</summary>
     internal static ulong DrawSeed(Func<ulong> next)
     {

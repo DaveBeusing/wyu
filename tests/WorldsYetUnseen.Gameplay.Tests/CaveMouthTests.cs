@@ -35,6 +35,19 @@ internal static class CaveMouthTests
             Check(planet.HasOpenMouth && depth > InsideDepth, $"Seed {seed}: the open mouth is not found.");
         }
         Check(CavePlanet.IsMouthOpen(static _ => null) is null, "Missing terrain counts as a closed mouth.");
+
+        // A saved game can continue far from a mouth that the player has opened.
+        var saved = new CavePlanet(World, 3, coal: true);
+        var far = new PlanetVector(CavePlanet.Radius, 175, 35);
+        ConnectedPlanetTests.PublishAsync(new Hole(saved.Field, CavePlanet.MouthRoof), CaveTerrain.Select(saved.Descriptor, far, CavePlanet.Heading), terrain =>
+        {
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing cave collision");
+            var text = CavePlanet.DescribeMouth(CaveTerrain.IsMouthOpen(lease, saved.Descriptor), far, "E", "W");
+            Check(text == "Cave mouth 123.0 m", $"Far from the mouth the display says: {text}");
+        }).GetAwaiter().GetResult();
+        Check(CavePlanet.DescribeMouth(false, far, "E", "W").Contains("closed by thin rock\nE dig", StringComparison.Ordinal) &&
+            CavePlanet.DescribeMouth(true, far, "E", "W").EndsWith("Follow the ramp ahead | W to walk", StringComparison.Ordinal),
+            "The display does not tell an open mouth from a closed one.");
     }
 
     internal static void DrawnSeedsHaveAWayIn()
