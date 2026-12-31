@@ -183,13 +183,14 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | --- | --- |
 | Windows alpha | Accepted milestone; further installer and product qualification applies |
 | Volumetric exploration and flight | Workstation integration verified; reference performance qualification remains open |
-| Underground geology | Installed cave route verified |
+| Underground geology | Installed cave route verified; sun and head lamp light the cave worlds, visual approval open |
 | Biomes, fog and atmosphere | Workstation integration verified |
 | Sunlight and shadows | On by default on Far Horizon worlds; `WYU_WP15=off` disables them |
-| Props and vegetation | Integrated; solid trees and rocks and fading are on by default; CPU time in the dense scene passed; GPU and streaming qualification open; textured rocks, scree and gravel remain opt-in |
-| Mining, building and power | Stone, coal in new worlds and the first power supply integrated; check on Windows hardware open |
-| Saving, navigation and settings | Autosave, scanner, waypoints and key choice integrated; full screen not yet checked on Windows hardware |
-| Night sky, clouds, aurora, ground fog, distant hills and rain sound | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open; rain is not drawn yet |
+| Props and vegetation | Integrated; solid trees and rocks, fading and natural plant shapes are on by default; CPU time in the dense scene passed; GPU and streaming qualification open; textured rocks, scree and gravel remain opt-in |
+| Mining, building and power | Stone and power supply checked in the game on the reference laptop; coal seams, workbench and modules not yet |
+| Saving, navigation and settings | Scanner, waypoints, key choice and full screen checked in the game on the reference laptop; copying and deleting worlds not yet |
+| Night sky, clouds, aurora, ground fog, distant hills and rain | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open |
+| Health, swimming and climate zones | Rules and tests only, not used in the game yet |
 | Modular craft and Twilight | Isolated, unqualified previews |
 | Orbital renderer evolution | Fixed grouped CPU preview and current-world admission foundations; installed acceptance remains blocked |
 
