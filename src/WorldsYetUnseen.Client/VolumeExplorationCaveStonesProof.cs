@@ -25,10 +25,14 @@ internal static partial class GameHost
             foreach (var foot in Boulders(boulder))
                 if (foot == boulder || !before.Contains(foot))
                     throw new InvalidOperationException($"A boulder stands {Length(Subtract(foot, boulder)):F1} m beside one that was dug away, {before.Min(old => Length(Subtract(foot, old))):F2} m from its old places.");
+        // Every boulder stays when the ground far below one is dug, seen from the surface and from the cave.
+        foreach (var depth in new[] { 0, 8 })
+            if (before.Except(Boulders(Scale(Unit(before[0]), Length(before[0]) - 16), depth)).Any())
+                throw new InvalidOperationException("Digging deep below an entrance removed a boulder at the surface.");
         Console.WriteLine($"PASS: {before.Count} boulders stay away after they were dug out. No renderer.");
 
-        List<PlanetVector> Boulders(PlanetVector? dug) =>
-            RunEditProofWorld(world => VolumeExploration.SampleBouldersAsync(world, dug, cancel.Token));
+        List<PlanetVector> Boulders(PlanetVector? dug, int depth = 8) =>
+            RunEditProofWorld(world => VolumeExploration.SampleBouldersAsync(world, dug, depth, cancel.Token));
     }
 }
 
@@ -231,11 +235,11 @@ internal sealed partial class VolumeExploration
     }
 
     /// <summary>The boulders at an entrance where few fit, so most of its cells have only the one that marks the edge.</summary>
-    internal static async Task<List<PlanetVector>> SampleBouldersAsync(WorldSafetyPorts world, PlanetVector? dug, CancellationToken token)
+    internal static async Task<List<PlanetVector>> SampleBouldersAsync(WorldSafetyPorts world, PlanetVector? dug, int depth, CancellationToken token)
     {
         var cave = new CavePlanet(StoneWorld, 13, connected: true, coal: true);
         IPlanetBrickSource field = dug is { } hole ? new DugRoom(cave.Field, hole, 2) : cave.Field;
-        var stones = await SampleStonesAsync(world, cave, field, new(CavePlanet.Radius - 8, 52, 35), token).ConfigureAwait(false);
+        var stones = await SampleStonesAsync(world, cave, field, new(CavePlanet.Radius - depth, 52, 35), token).ConfigureAwait(false);
         return [.. stones.Where(static stone => stone.Kind == CaveStones.Boulder).Select(static stone => stone.Foot)];
     }
 

@@ -111,7 +111,8 @@ internal sealed class CavePlacement(CavePlanet cave)
                     var opposite = surfaces[roof ? index + 1 : index - 1];
                     var gap = Math.Abs(surfaces[index].Radius - opposite.Radius);
                     var dug = IsChanged(lease, Subtract(hit.Position, hit.Normal)) || IsChanged(lease, Add(hit.Position, hit.Normal));
-                    changed |= dug;
+                    // Digging far below the surface leaves the entrance as it was.
+                    changed |= dug && cave.Depth(hit.Position) < PartHeight / 2d;
                     if (dug || !Natural(hit))
                         continue;
                     var layer = Layer(hit.Position);
@@ -127,8 +128,8 @@ internal sealed class CavePlacement(CavePlanet cave)
                         edges.Add((key, possible));
                 }
             }
-            // Few places fit at some entrances, so a cell at an edge gets at least one boulder. A player who digs in the cell
-            // loses this extra one. Otherwise it could move to a new place beside the player.
+            // Few places fit at some entrances, so a cell at an edge gets at least one boulder. A player who digs at the
+            // surface there loses this extra one. Otherwise it could move to a new place beside the player.
             if (changed)
                 continue;
             foreach (var (key, boulder) in edges)
