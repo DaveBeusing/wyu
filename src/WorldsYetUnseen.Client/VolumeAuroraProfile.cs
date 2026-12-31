@@ -153,19 +153,30 @@ internal static partial class VolumeAuroraProfile
         {
             Aurora = new(MagneticToPlanet, visual.SimulationTimeSeconds, visual.Seed, visual.Activity,
                 BaseAltitudeMeters, ThicknessMeters, 4),
-            // Only cloud layers have a level that spreads their march over four frames.
-            Optical = new(1, options.PreviewCloudLayers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.FullResolution128) { VolumeSky = true, VolumeForeground = options.RequiresForegroundOptics,
+            Optical = new(1, Quality(options)) { VolumeSky = true, VolumeForeground = options.RequiresForegroundOptics,
                 // A raised eye sees over the installed terrain. Pixels without terrain show the sky there.
                 ClearDepthIsSky = options.RequiresForegroundOptics },
         };
     }
 
+    // Cloud layers spread their march over four frames. The single layer has soft shapes, so clouds and air at a quarter of
+    // the width and height look the same and take a fraction of the time. Only frames with clouds have these levels.
+    private static RenderOpticalQuality Quality(VolumeAuroraOptions options) => !options.PreviewClouds
+        ? RenderOpticalQuality.FullResolution128
+        : options.PreviewCloudLayers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.ReducedClouds;
+
     /// <summary>Selects the only pass that draws clouds and aurora over the globe. It costs more than the one for sky pixels, so
-    /// a sky without clouds and without active aurora keeps that one.</summary>
-    internal static RenderSky OverGlobe(RenderSky sky, VolumeAuroraOptions options) =>
-        options.GlobeSky && sky.Optical is { } optical &&
-            (sky.Clouds.HasValue || sky.CloudLayers.HasValue || sky.Aurora is { Activity: > 0 })
-            ? sky with { Optical = optical with { VolumeForeground = true, ClearDepthIsSky = true } } : sky;
+    /// a sky without clouds and without active aurora keeps that one. Reduced clouds change to full resolution there: they
+    /// miss the image limit at the edge of the globe, and the engine prepares only this pipeline before the flight.</summary>
+    internal static RenderSky OverGlobe(RenderSky sky, VolumeAuroraOptions options)
+    {
+        if (sky.Optical is not { } optical) return sky;
+        if (optical.Quality == RenderOpticalQuality.ReducedClouds)
+            optical = optical with { Quality = RenderOpticalQuality.FullResolution128 };
+        if (options.GlobeSky && (sky.Clouds.HasValue || sky.CloudLayers.HasValue || sky.Aurora is { Activity: > 0 }))
+            optical = optical with { VolumeForeground = true, ClearDepthIsSky = true };
+        return sky with { Optical = optical };
+    }
 
     internal static string ReadStatus(D3D12Renderer renderer, VolumeAuroraOptions options) =>
         ReadStatus(renderer, options, out _);
