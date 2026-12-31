@@ -98,9 +98,11 @@ internal static class Program
             (nameof(ReferenceClimateTests.ZonesFollowLatitudeAndHeight), ReferenceClimateTests.ZonesFollowLatitudeAndHeight),
             (nameof(ReferenceClimateTests.EveryZoneAppearsAndBlends), ReferenceClimateTests.EveryZoneAppearsAndBlends),
             (nameof(ReferenceClimateTests.NeighboursNeverJump), ReferenceClimateTests.NeighboursNeverJump),
+            (nameof(ReferenceClimateTests.ForestsShadeTheirFloor), ReferenceClimateTests.ForestsShadeTheirFloor),
             (nameof(ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter), ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter),
             (nameof(ReferenceClimateTests.WarmPlacesDoNotAllocate), ReferenceClimateTests.WarmPlacesDoNotAllocate),
             (nameof(ReferenceClimateTests.SnowRockAndShoresColorTheGround), ReferenceClimateTests.SnowRockAndShoresColorTheGround),
+            (nameof(ReferenceClimateTests.RainTurnsToSnowInTheCold), ReferenceClimateTests.RainTurnsToSnowInTheCold),
         ];
         (string Name, Action Run)[] connected =
         [

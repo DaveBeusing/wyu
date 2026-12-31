@@ -9,6 +9,8 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
 {
     // Distance between the values of the noise in metres. A group is about as wide.
     private const double Spacing = 40, DetailSpacing = 15;
+    // Width of the edge of a group in values of the noise.
+    private const double Border = .16;
     // Part of the tree places that keep a tree in a clearing.
     private const double ClearingShare = .08;
     // The same inside a group. The rest leaves room for fallen trunks.
@@ -62,28 +64,34 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
     /// <summary>Whether any climate puts a tree on this grass place.</summary>
     public bool MayFill(PlanetVector up, ulong hash) => TreeSize(up, 1, hash, treePlace: false) > 0;
 
-    // From 0 in a clearing to 1 inside a group.
-    private double Density(PlanetVector up, double trees)
+    /// <summary>How closed a group is, from 0 in a clearing to 1 inside.</summary>
+    /// <param name="place">Any place on the line from the planet center. Its height does not matter.</param>
+    /// <param name="trees">Share of trees that the climate allows.</param>
+    public double Density(PlanetVector place, double trees)
     {
-        var value = .75 * Noise(up, radius / Spacing, seed) + .25 * Noise(up, radius / DetailSpacing, Mix(seed));
         var border = .62 - .3 * trees;
-        return Smooth(Math.Clamp((value - border) / .16, 0, 1));
+        var scale = radius / Math.Sqrt(place.X * place.X + place.Y * place.Y + place.Z * place.Z);
+        var value = .75 * Noise(place, scale / Spacing, seed);
+        // The ground asks this for every vertex. Most places are decided before the fine part.
+        if (value + .25 <= border)
+            return 0;
+        if (value >= border + Border)
+            return 1;
+        value += .25 * Noise(place, scale / DetailSpacing, Mix(seed));
+        return Smooth(Math.Clamp((value - border) / Border, 0, 1));
     }
 
-    private static double Noise(PlanetVector up, double scale, ulong seed)
+    private static double Noise(PlanetVector place, double scale, ulong seed)
     {
-        var (x, y, z) = (up.X * scale, up.Y * scale, up.Z * scale);
+        var (x, y, z) = (place.X * scale, place.Y * scale, place.Z * scale);
         var (x0, y0, z0) = ((long)Math.Floor(x), (long)Math.Floor(y), (long)Math.Floor(z));
         var (u, v, w) = (Smooth(x - x0), Smooth(y - y0), Smooth(z - z0));
-        double result = 0;
-        for (var corner = 0; corner < 8; corner++)
-        {
-            var (i, j, k) = (corner & 1, corner >> 1 & 1, corner >> 2);
-            var weight = (i == 0 ? 1 - u : u) * (j == 0 ? 1 - v : v) * (k == 0 ? 1 - w : w);
-            var hash = Mix(Mix(Mix(seed ^ (ulong)(x0 + i)) ^ (ulong)(y0 + j)) ^ (ulong)(z0 + k));
-            result += weight * (hash >> 11) / (1UL << 53);
-        }
-        return result;
+        return Join(Plane(Mix(seed ^ (ulong)x0)), Plane(Mix(seed ^ (ulong)(x0 + 1))), u);
+
+        double Plane(ulong hash) => Join(Line(Mix(hash ^ (ulong)y0)), Line(Mix(hash ^ (ulong)(y0 + 1))), v);
+        double Line(ulong hash) => Join(Value(hash ^ (ulong)z0), Value(hash ^ (ulong)(z0 + 1)), w);
+        static double Value(ulong hash) => (Mix(hash) >> 11) * (1.0 / (1UL << 53));
+        static double Join(double a, double b, double t) => a + (b - a) * t;
     }
 
     private static double Smooth(double value) => value * value * (3 - 2 * value);

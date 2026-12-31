@@ -543,7 +543,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             else
             {
-                draft = PlanWalkingStep(terrain, state, speed * x / divisor, speed * z / divisor, out status);
+                draft = PlanWalkingStep(terrain, state, speed * x / divisor, speed * z / divisor, out status,
+                    scripted ? 0 : speed * Keys.Axis(input, GameKey.Climb, GameKey.Second));
             }
 
             ReportWalkingBudget(status, terrain, state, begin, forward, right, angle, speed, x, z, divisor);
@@ -557,7 +558,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
-                ObserveRain(terrain, draft!.Result.State.Position);
+                ObserveSwimming(draft!.Result);
+                ObserveRain(terrain, draft.Result.State.Position);
                 if (!consoleInput) ObserveWalkingAudio(terrain, state, draft.Result);
             }
             _audioEvidence?.EndCoreTick(audioCoreTick, _tick, outcome.Status == BarrierStatus.Committed);
@@ -651,7 +653,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (overlay is not null)
             {
                 var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? $"Movement held by carried load\n{Keys.Name(GameKey.Inventory)} inventory" :
-                    ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? null : CaveHint(terrain, state)));
+                    ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? SwimmingHint(state.Position) : CaveHint(terrain, state)));
                 overlay.Menu = JoinSidebar(JoinSidebar(sidebar, ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
@@ -1097,7 +1099,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var (tick, fraction) = _previewTime is { } preview ? (preview, 0d) : actualClock;
         var camera = ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, NearViewFarPlane, Vector4.One, Sky),
             tick, fraction, actualClock);
-        return camera with { Rain = VisibleRain(camera, actualClock) };
+        return camera with { Rain = VisibleRain(camera, actualClock), Water = VisibleWater(camera, actualClock) };
     }
 
     private (Vector3 Direction, Vector3 Up) WalkingView(PlanetVector foot, PlanetVector heading)

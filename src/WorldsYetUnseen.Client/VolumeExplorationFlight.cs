@@ -838,7 +838,7 @@ internal sealed partial class VolumeExploration
     /// <summary>One step of the player among terrain and placed blocks. Walking and the step after a landing share it,
     /// so that a place where the player can stand is also a place to return to.</summary>
     private VolumeMovementDraft? PlanWalkingStep(VolumeStreamingCoordinator terrain, PlanetWalkState state, double forward,
-        double right, out VolumeQueryStatus status)
+        double right, out VolumeQueryStatus status, double vertical = 0)
     {
         var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
         if (cave is not null)
@@ -850,6 +850,8 @@ internal sealed partial class VolumeExploration
                 (forward, right) = solid.Follow(state, ReferenceProps.FindSlope(terrain, state), forward, right);
             query = solid.With(query);
         }
+        if (PlanSwimmingStep(terrain, state, ref forward, ref right, vertical, query, out status, out var swims) is var stroke && swims)
+            return stroke;
         return ReferenceWalking.TryPlanMovement(terrain, state, forward, right, out status,
             volumeAurora?.WalkingPolicy ?? VolumeWalkingPolicy.None, query);
     }
@@ -1006,8 +1008,9 @@ internal sealed partial class VolumeExploration
         var (forward, up) = ProceduralGlobe.ViewBasis(position, heading);
         var eye = FlightEye(position);
         var weather = Atmosphere(eye, visualClock.Tick, visualClock.Fraction);
-        return ApplySky(ApplyAtmosphere(new(view, eye, forward, up, ProceduralGlobe.FieldOfView,
+        var camera = ApplySky(ApplyAtmosphere(new(view, eye, forward, up, ProceduralGlobe.FieldOfView,
             0.08f, FlightViewFarPlane, Vector4.One, Sky), weather), visualClock.Tick, visualClock.Fraction, weather, actualClock);
+        return camera with { Water = VisibleWater(camera, actualClock) };
     }
 
     private async Task<SkyPixels[]> CaptureFlightSkyAsync(D3D12Renderer renderer, VolumeViewIdentity view,

@@ -21,6 +21,9 @@ public sealed class ReferenceBiomes
         ReferenceBiome.Highland, ReferenceBiome.Highland, ReferenceBiome.Meadow, ReferenceBiome.Steppe, ReferenceBiome.Meadow,
         ReferenceBiome.Meadow, ReferenceBiome.Highland, ReferenceBiome.Steppe, ReferenceBiome.Meadow,
     ];
+    // Highland has almost no rain clouds. Cold ground needs a part of the meadow weather, or no snow would ever fall on it.
+    // Of 256, in the order of the zones.
+    private static ReadOnlySpan<byte> CloudyParts => [168, 208, 0, 0, 0, 0, 0, 0, 0];
     private readonly ReferenceClimate? _climate;
     private readonly ColorEntry[] _palette = Palette;
     private readonly double _x;
@@ -51,7 +54,11 @@ public sealed class ReferenceBiomes
     {
         Span<int> shares = stackalloc int[3];
         for (var zone = 0; zone < ReferenceClimate.Zones; zone++)
-            shares[(int)ZoneBiomes[zone]] += sample.Weights[zone];
+        {
+            var cloudy = sample.Weights[zone] * CloudyParts[zone] >> 8;
+            shares[(int)ReferenceBiome.Meadow] += cloudy;
+            shares[(int)ZoneBiomes[zone]] += sample.Weights[zone] - cloudy;
+        }
         var dominant = shares[0] >= shares[1] && shares[0] >= shares[2] ? ReferenceBiome.Meadow :
             shares[1] >= shares[2] ? ReferenceBiome.Steppe : ReferenceBiome.Highland;
         return new(dominant, (byte)shares[0], (byte)shares[1], (byte)shares[2]);

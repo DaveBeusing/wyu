@@ -201,7 +201,7 @@ internal static class SessionMenuSmoke
         Select(menu, InputControl.Down, 10);
         RequireCaption(menu, "> Keys Standard");
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-        RequireCaption(menu, "> Page 1/8: Movement", "Forward: W", "Second function (hold): Shift");
+        RequireCaption(menu, "> Page 1/8: Movement", "Forward: W", "Second function, dive (hold): Shift");
         // The step to the page consumes its frame. A reserved key keeps waiting and Escape keeps the old key.
         Select(menu, InputControl.Down, 1);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
@@ -266,7 +266,7 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "Sky and hills Off");
             Select(menu, InputControl.Down, 9);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-            RequireCaption(menu, "> Night sky Off", "Clouds Off", "Ground fog Off", "Distant hills Off", "Rain Off", "Active now: none");
+            RequireCaption(menu, "> Night sky Off", "Clouds Off", "Ground fog Off", "Distant hills Off", "Rain Off", "Sea On (Summit Sea, at once)", "Active now: none");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
             Select(menu, InputControl.Right, 5);
             RequireCaption(menu, "Night sky Stars (shown with other effects)", "> Clouds Layers");
@@ -278,6 +278,9 @@ internal static class SessionMenuSmoke
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
             RequireCaption(menu, "> Rain On (needs Clouds Layers)");
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
+            RequireCaption(menu, "> Sea Off (Summit Sea, at once)");
             // Escape keeps the draft and returns to the settings.
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
             RequireCaption(menu, "> Sky and hills On");
@@ -285,7 +288,7 @@ internal static class SessionMenuSmoke
                 throw new InvalidOperationException("Sky effects must wait for Apply.");
             Select(menu, InputControl.Down, 2);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-            var expected = AlphaSettings.Defaults with { Sky = new(Clouds: CloudEffect.High, DistantHills: true, Rain: true) };
+            var expected = AlphaSettings.Defaults with { Sky = new(Clouds: CloudEffect.High, DistantHills: true, Rain: true), Sea = false };
             if (live != expected || store.Load() != (expected, null))
                 throw new InvalidOperationException("Applied sky effects must reach the session and the settings file.");
             RequireCaption(menu, "Settings saved. Sky and hills change when you next open a Far Horizon world");

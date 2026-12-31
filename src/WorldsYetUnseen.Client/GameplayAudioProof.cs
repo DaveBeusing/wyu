@@ -70,6 +70,7 @@ internal static class GameplayAudioProof
             GameHost.VerifyGameplayActionAudio();
             VerifyRain(player);
             GameHost.VerifyRainAudio();
+            GameHost.VerifySnowfall();
             Console.WriteLine("PASS: CPU-only game audio mixer command fixture: original PCM, mute, suspension, machinery, canonical stride and discontinuity guards. Native/publication/save acceptance remains open.");
             return 0;
         }
