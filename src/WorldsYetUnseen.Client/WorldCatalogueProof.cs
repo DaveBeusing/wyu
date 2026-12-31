@@ -463,6 +463,10 @@ internal static class WorldCatalogueProof
         var existing = new WorldCatalogueChoice(WorldCatalogueChoiceKind.Existing, id);
         var worlds = new WorldCatalogueSelection(freeTestWorld: true, restricted: false);
         worlds.ApplyPage(page);
+        var ordinary = new WorldCatalogueSelection(freeTestWorld: false, restricted: false);
+        ordinary.ApplyPage(page);
+        Check(worlds.Choices.Any(static choice => choice.Kind == WorldCatalogueChoiceKind.SummitSea) &&
+            ordinary.Choices.All(static choice => choice.Kind != WorldCatalogueChoiceKind.SummitSea), "Summit Sea is not only for tests");
         Check(worlds.Handle(Keys(InputControl.Delete)) == WorldCatalogueAction.None &&
             worlds.Choices.All(static choice => choice.Kind != WorldCatalogueChoiceKind.Trash),
             "a new-world row could be deleted, or an empty trash was offered");
