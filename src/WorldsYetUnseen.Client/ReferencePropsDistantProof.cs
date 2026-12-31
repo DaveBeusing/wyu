@@ -164,6 +164,38 @@ internal sealed partial class ReferenceProps
             $"{elapsed.TotalMilliseconds:F0} ms";
     }
 
+    /// <summary>The hills around the densest forests must fit into the limits, or their farthest trees would be cut off.</summary>
+    internal static string VerifyForests(ReferencePlanet planet, CancellationToken token)
+    {
+        var props = new ReferenceProps(planet, distant: true);
+        var radius = planet.Descriptor.RadiusMeters;
+        var random = new Random(3);
+        var (forests, most, cells, slowest) = (0, 0, 0, TimeSpan.Zero);
+        for (var index = 0; index < 20_000 && forests < 8; index++)
+        {
+            var up = FlightVector.Unit(new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5));
+            var height = planet.DistantHeight(FlightVector.Scale(up, radius));
+            if (height < 5)
+                continue;
+            var place = FlightVector.Scale(up, radius + height);
+            var weights = planet.Climate!.Evaluate(place).Weights;
+            if (weights[(int)ClimateZone.TemperateForest] + weights[(int)ClimateZone.TropicalForest] < 250)
+                continue;
+            forests++;
+            var aside = Math.Abs(up.X) < .8 ? new PlanetVector(1, 0, 0) : new PlanetVector(0, 1, 0);
+            var ahead = FlightVector.Unit(FlightVector.Subtract(aside, FlightVector.Scale(up, FlightVector.Dot(aside, up))));
+            var started = Stopwatch.GetTimestamp();
+            var plan = props.PlaceDistant(VolumeStreamingSelection.Select(planet.Descriptor, place, ahead), token);
+            slowest = TimeSpan.FromTicks(Math.Max(slowest.Ticks, Stopwatch.GetElapsedTime(started).Ticks));
+            most = Math.Max(most, plan.Cells.Sum(cell => cell.Placements.Length));
+            cells = Math.Max(cells, plan.Cells.Length);
+            Check(plan.Cells.All(cell => cell.Placements.Length <= props.DistantCandidates), "A group of a forest is too large.");
+        }
+        Check(forests > 0 && most > 1000 && most < DistantInstanceCapacity - 200 && cells < DistantCellCapacity,
+            $"{forests} forests put up to {most} trees and stones on {cells} hill cells.");
+        return $"PASS: {forests} forests of seed {planet.Descriptor.Seed}: at most {most} of {DistantInstanceCapacity} trees and stones on the hills, {slowest.TotalMilliseconds:F0} ms.";
+    }
+
     /// <summary>A landing shows near ground first, then the hills outwards, and ends with the direct placement.</summary>
     internal static async Task VerifyDistantRevealAsync(ReferencePlanet planet, VolumeStreamingCoordinator terrain,
         VolumePublicationInfo publication, VolumeStreamingSelection selection, PlanetVector position,

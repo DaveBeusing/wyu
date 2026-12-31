@@ -1,10 +1,12 @@
+using Groundwork.Voxels;
+
 namespace WorldsYetUnseen.Gameplay;
 
 /// <summary>What stands on one of the eight places of a plant cell. The first four numbers are those of the models.</summary>
 public enum ReferencePlant { Grass, Boulder, Tree, Scree, None }
 
 /// <summary>Plants and stones of a world with a climate. The share of each zone in a place decides, so forests thin out
-/// at their edges instead of ending at a line.</summary>
+/// at their edges instead of ending at a line. Inside a zone the trees stand in groups.</summary>
 public static class ReferencePlants
 {
     /// <summary>Waves and salt keep this much of the shore bare, in metres above the sea.</summary>
@@ -17,23 +19,24 @@ public static class ReferencePlants
     private static ReadOnlySpan<double> Stones => [.25, .8, .5, .5, .4, .4, .7, .4, .3];
 
     /// <param name="height">Metres above the sea.</param>
+    /// <param name="up">Direction from the planet center.</param>
     /// <param name="ordinal">Number of the place in its cell, from 0 to 7.</param>
     /// <param name="hash">Random bits of the place. The upper ones decide here, the lower ones place and turn the model.</param>
-    public static ReferencePlant Choose(in ClimateSample climate, double height, uint ordinal, ulong hash)
+    /// <param name="size">Size of a tree. Other plants and stones keep their own size, and this is 0.</param>
+    public static ReferencePlant Choose(in ClimateSample climate, in ReferenceGroves groves, PlanetVector up, double height,
+        uint ordinal, ulong hash, out float size)
     {
+        size = height >= ShoreMeters && ordinal != BoulderPlace
+            ? groves.TreeSize(up, Share(climate, Trees), hash, ordinal > BoulderPlace) : 0;
+        if (size > 0)
+            return ReferencePlant.Tree;
         var chance = (hash >> 32 & 0xffff) / 65536d;
         if (ordinal < GrassPlaces)
             return height >= ShoreMeters && chance < Share(climate, Grass) * (1 - climate.Snow) ? ReferencePlant.Grass : ReferencePlant.None;
         if (ordinal == BoulderPlace)
             return chance < Share(climate, Stones) ? ReferencePlant.Boulder : ReferencePlant.None;
-        if (height >= ShoreMeters)
-        {
-            var trees = Share(climate, Trees);
-            if (chance < trees)
-                return ReferencePlant.Tree;
-            chance = (chance - trees) / (1 - trees);
-        }
-        return chance < .5 * Share(climate, Stones) ? ReferencePlant.Scree : ReferencePlant.None;
+        // Scree lies where the climate allows few trees. A clearing in a forest stays green.
+        return chance < .5 * Share(climate, Stones) * (1 - Share(climate, Trees)) ? ReferencePlant.Scree : ReferencePlant.None;
     }
 
     private static double Share(in ClimateSample climate, ReadOnlySpan<double> chances)

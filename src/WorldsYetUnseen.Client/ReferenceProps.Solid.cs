@@ -8,8 +8,8 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class ReferenceProps
 {
-    // Grass and scree stay passable. Only these candidates can become a rock or a tree.
-    private const uint FirstSolidOrdinal = 5;
+    // Grass and scree stay passable. Only these candidates can become a rock or a tree. With a climate every one can.
+    private uint FirstSolidOrdinal => planet.Climate is null ? 5u : 0;
     // Covers the longest rock at its steepest lean, the body and one step.
     private const double SolidReach = 1.9;
     // Boxes continue below the ground, so that no gap opens under them on a slope.
@@ -86,14 +86,14 @@ internal sealed partial class ReferenceProps
     {
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
         var up = Unit(surface);
-        return TryStand(lease, ordinal, hash, up, ExpectedElevation(surface), hits, out var kind, out var foot, out var ground) && kind is 1 or 2
-            ? SolidBox(kind, hash, up, foot, ground) : null;
+        return TryStand(lease, ordinal, hash, up, ExpectedElevation(surface), hits, out var kind, out var size, out var foot, out var ground) && kind is 1 or 2
+            ? SolidBox(kind, size, hash, up, foot, ground) : null;
     }
 
     // The box takes the rotation and the offset of the drawn instance, see Place.
-    private ConstructionBox SolidBox(int kind, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector ground)
+    private ConstructionBox SolidBox(int kind, float scale, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector ground)
     {
-        var (shape, scale, spin) = (kind == 1 ? RockShape : TrunkShape, Size(hash), Spin(hash));
+        var (shape, spin) = (kind == 1 ? RockShape : TrunkShape, Spin(hash));
         var axis = up;
         var turn = ReferenceStones.Tilt(Narrow(up)) * spin;
         if (texturedStones && kind == 1)
