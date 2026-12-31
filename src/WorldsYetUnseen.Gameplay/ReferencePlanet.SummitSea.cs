@@ -206,6 +206,20 @@ public sealed partial class ReferencePlanet
         return FindWater(foot) is { } angle ? Turn(east, north, angle) : east;
     }
 
+    /// <summary>Searches the start of Summit Sea in the background, so that it is known when the terrain, the plants or the home
+    /// beacon ask for it. Whoever asks earlier waits for the rest of the same search. Other worlds find their start at once.</summary>
+    public Task PrepareStartAsync() => HasSea ? Task.Run(() => _shore.Value) : Task.CompletedTask;
+
+    // The first place comes from the shared search. Only a host that refuses it, which is rare, searches again for the others.
+    private IEnumerable<PlanetVector> FindStarts()
+    {
+        if (_shore.Value is not { } first)
+            yield break;
+        yield return first;
+        foreach (var candidate in FindShores().Skip(1))
+            yield return candidate;
+    }
+
     // Dry, level places in a mild climate, from where a player can walk to ore and coal. Those between the sea and the mountains come first.
     private IEnumerable<PlanetVector> FindShores()
     {

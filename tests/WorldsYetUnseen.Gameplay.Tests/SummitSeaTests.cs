@@ -30,6 +30,12 @@ internal static class SummitSeaTests
             var search = Stopwatch.StartNew();
             Check(planet.PredictSpawn() is not null, $"Seed {seed} has no start.");
             var spent = search.Elapsed.TotalMilliseconds;
+            // The host and the plants use the same search. The places after the first one continue it.
+            if (index < 8)
+            {
+                var places = planet.FindSpawnCandidates().Take(3).ToArray();
+                Check(places[0] == planet.PredictSpawn() && places.Distinct().Count() == places.Length, $"Seed {seed} has two different starts.");
+            }
             PlanetVector? foot = null;
             var loads = 0;
             foreach (var candidate in planet.FindSpawnCandidates())
