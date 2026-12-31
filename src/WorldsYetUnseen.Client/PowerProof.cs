@@ -39,6 +39,10 @@ internal static class PowerProof
         var bench = one with { Devices = one.Devices.SetItem(3, new(FirstDevice + 3, PowerDeviceKind.Workbench, 123_456, 2, 3, WorkbenchRecipe.Chest)) };
         var benches = full with { Devices = [.. full.Devices.Select(static device =>
             new PowerDevice(device.Id, PowerDeviceKind.Workbench, 599_999, PowerRules.WorkbenchPieces, 0, WorkbenchRecipe.Chest))] };
+        // A heater with a workbench beside it, and one that is off.
+        var heater = bench with { Devices = bench.Devices.SetItem(1, new(FirstDevice + 1, PowerDeviceKind.Heater, PowerRules.HeaterCapacity)) };
+        var heaters = full with { Devices = [.. full.Devices.Select(static device => new PowerDevice(device.Id, PowerDeviceKind.Heater, 654_321, 1))] };
+        Check(Construction(heater).IsValid() && Construction(heaters).IsValid() && heater.IsValid() && heaters.IsValid(), "The heater fixture is invalid.");
         Check(Construction(bench).IsValid() && Construction(benches).IsValid() && bench.IsValid() && benches.IsValid(), "The workbench fixture is invalid.");
         Check(cubes.IsValid() && Construction(one).IsValid() && Construction(full).IsValid() && one.IsValid() && full.IsValid() && full.Cables.Length == PowerState.MaximumCables, "The power fixture is invalid.");
 
@@ -55,12 +59,12 @@ internal static class PowerProof
                 ? loose.Length != 0 ? '3' : savedCraft is null ? '1' : '2' : '4'), "A world without power is saved in another format.");
             Check(Decode(plain, out var none) == SaveGameValidation.Valid && ReferenceEquals(none, PowerState.Empty), "An older save has a power supply.");
             var plainOther = plain.AsSpan(OtherStart(plain));
-            foreach (var power in new[] { one, full, bench, benches })
+            foreach (var power in new[] { one, full, bench, benches, heater, heaters })
             {
                 var bytes = Encode(power);
                 largest = Math.Max(largest, bytes.Length - plain.Length);
                 otherBytes = Math.Max(otherBytes, bytes.Length - OtherStart(bytes) + InventoryCheckpoint.HeaderBytes);
-                Check(bytes[OtherStart(bytes) + 12] == (ReferenceEquals(power, one) || ReferenceEquals(power, full) ? 1 : 2),
+                Check(bytes[OtherStart(bytes) + 12] == (ReferenceEquals(power, one) || ReferenceEquals(power, full) ? 1 : ReferenceEquals(power, bench) || ReferenceEquals(power, benches) ? 2 : 3),
                     "A supply is saved in the wrong version.");
                 Check(bytes.AsSpan().StartsWith("WYUGAME5"u8) && InventoryCheckpoint.IsCurrent(bytes) && bytes.AsSpan().EndsWith(plainOther),
                     "The section does not hold the world without power unchanged.");
@@ -98,7 +102,8 @@ internal static class PowerProof
                 Check(PowerCheckpoint.Read(valid.AsSpan(0, length), construction, out _) == SaveGameValidation.Malformed, $"A section of {length} bytes loaded.");
             Check(PowerCheckpoint.Read([.. valid, 0], construction, out _) == SaveGameValidation.Malformed, "Extra bytes loaded.");
             const int device = 12, cable = 12 + 4 * 12;
-            Damage(bytes => bytes[0] = 3, SaveGameValidation.Unsupported, "a future version");
+            Damage(bytes => bytes[0] = 4, SaveGameValidation.Unsupported, "a future version");
+            Damage(bytes => bytes[0] = 3, SaveGameValidation.Malformed, "the heater version without a heater");
             Damage(bytes => bytes[0] = 2, SaveGameValidation.Malformed, "the workbench version without a workbench");
             Damage(bytes => bytes[2] = 0, SaveGameValidation.Malformed, "no devices");
             Damage(bytes => bytes[2] = PowerState.MaximumDevices + 1, SaveGameValidation.Malformed, "too many devices");
@@ -131,6 +136,17 @@ internal static class PowerProof
             Damage(bytes => bytes[fourth + 9] = 6, SaveGameValidation.Malformed, "too many pieces");
             Damage(bytes => WriteInt32LittleEndian(bytes.AsSpan(fourth + 4), 600_000), SaveGameValidation.Malformed, "a finished piece in work");
             Damage(bytes => bytes[device + 11] = 1, SaveGameValidation.Malformed, "a recipe in a generator");
+
+            // The second device is a heater, and the fourth still a workbench.
+            construction = Construction(heater);
+            valid = buffer[..PowerCheckpoint.Write(heater, construction, buffer)];
+            Check(PowerCheckpoint.Read(valid, construction, out read) == SaveGameValidation.Valid && Same(read, heater), "A heater did not load.");
+            const int second = device + 12;
+            Damage(bytes => bytes[0] = 1, SaveGameValidation.Unsupported, "a heater in the first version");
+            Damage(bytes => bytes[0] = 2, SaveGameValidation.Unsupported, "a heater in the workbench version");
+            Damage(bytes => WriteInt32LittleEndian(bytes.AsSpan(second + 4), PowerRules.HeaterCapacity + 1), SaveGameValidation.Malformed, "too much heat");
+            Damage(bytes => bytes[second + 9] = 2, SaveGameValidation.Malformed, "an unknown switch");
+            Damage(bytes => bytes[second + 10] = 1, SaveGameValidation.Malformed, "an item in a heater");
 
             void Damage(Action<byte[]> change, SaveGameValidation expected, string what)
             {
@@ -188,6 +204,7 @@ internal static class PowerProof
                     PowerDeviceKind.Battery => ConstructionBlockType.Battery,
                     PowerDeviceKind.Smelter => ConstructionBlockType.Smelter,
                     PowerDeviceKind.Workbench => ConstructionBlockType.Workbench,
+                    PowerDeviceKind.Heater => ConstructionBlockType.Heater,
                     _ => ConstructionBlockType.Junction
                 };
                 return new ConstructionBlock(id, 1, (short)(index * 5), 0, 0, type, 0);
