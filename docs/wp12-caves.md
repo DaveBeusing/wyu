@@ -14,7 +14,7 @@ The rocks have natural colors with layers and patches: brown basalt, blue-gray s
 
 ## Dripstones and loose stones
 
-Dripstones, loose stones and boulders show the size and the distance of a cave. Boulders stand along the edge of every natural entrance, so it can be found from the surface. The places follow from the seed and the published ground. Nothing is saved. A dripstone leaves at least 2.3 m of headroom. Boulders are solid, everything else is passable, so no stone closes a narrow cave. No boulder stands within 3 m of a place where the player can start.
+Dripstones, loose stones and boulders show the size and the distance of a cave. Boulders stand along the edge of every natural entrance, so it can be found from the surface. The places follow from the seed and the published ground. Nothing is saved. A dripstone leaves at least 2.3 m of headroom. Boulders are solid, everything else is passable, so no stone closes a narrow cave. No boulder stands within 3 m of a place where the player can start. Where few places fit, the edge still gets one boulder for every 8 m cell with a fitting place. In 40 worlds at least three boulders stand within 12 m of the start area.
 
 Ground that a player dug or filled stays empty, and stones keep 4 m distance to every block. A new block hides the stones around it, and a removed block brings them back.
 

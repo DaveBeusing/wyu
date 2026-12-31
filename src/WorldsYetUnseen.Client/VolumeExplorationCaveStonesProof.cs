@@ -16,9 +16,19 @@ internal static partial class GameHost
     {
         VolumeExploration.VerifyCaveStoneShapes();
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-        foreach (var (seed, seams) in new[] { (CavePlanet.Seed, false), (CavePlanet.Seed, true), (7UL, true) })
+        foreach (var (seed, seams) in new[] { (CavePlanet.Seed, false), (CavePlanet.Seed, true), (7UL, true), (13UL, true) })
             Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyCaveStonesAsync(world, seed, seams, cancel.Token)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyDugCaveStonesAsync(world, cancel.Token)));
+        // A boulder that is dug away must not come back beside the player.
+        var before = Boulders(null);
+        foreach (var boulder in before)
+            foreach (var foot in Boulders(boulder))
+                if (foot == boulder || !before.Contains(foot))
+                    throw new InvalidOperationException($"A boulder stands {Length(Subtract(foot, boulder)):F1} m beside one that was dug away, {before.Min(old => Length(Subtract(foot, old))):F2} m from its old places.");
+        Console.WriteLine($"PASS: {before.Count} boulders stay away after they were dug out. No renderer.");
+
+        List<PlanetVector> Boulders(PlanetVector? dug) =>
+            RunEditProofWorld(world => VolumeExploration.SampleBouldersAsync(world, dug, cancel.Token));
     }
 }
 
@@ -209,25 +219,40 @@ internal sealed partial class VolumeExploration
     {
         var cave = new CavePlanet(StoneWorld, CavePlanet.Seed);
         var room = new DugRoom(cave.Field, Scale(Unit(new PlanetVector(CavePlanet.Radius, 80, 80)), CavePlanet.Radius - 9), 7);
+        var stones = await SampleStonesAsync(world, cave, room, room.Center, token, lease =>
+        {
+            var hits = new VolumeRayHit[4];
+            Check(lease.Raycast(room.Center, Add(room.Center, Scale(Unit(room.Center), -12)), hits, CaveTerrain.Queries).Status == VolumeQueryStatus.Contact,
+                "The proof room has no floor.");
+        }).ConfigureAwait(false);
+        Check(stones.Count > 0, "The ground around the dug room has no stones to compare with.");
+        Check(stones.All(stone => Length(Subtract(stone.Foot, room.Center)) > room.Radius + 0.5), "A stone stands in a dug room.");
+        return "PASS: a dug room stays free of cave stones. No renderer.";
+    }
+
+    /// <summary>The boulders at an entrance where few fit, so most of its cells have only the one that marks the edge.</summary>
+    internal static async Task<List<PlanetVector>> SampleBouldersAsync(WorldSafetyPorts world, PlanetVector? dug, CancellationToken token)
+    {
+        var cave = new CavePlanet(StoneWorld, 13, connected: true, coal: true);
+        IPlanetBrickSource field = dug is { } hole ? new DugRoom(cave.Field, hole, 2) : cave.Field;
+        var stones = await SampleStonesAsync(world, cave, field, new(CavePlanet.Radius - 8, 52, 35), token).ConfigureAwait(false);
+        return [.. stones.Where(static stone => stone.Kind == CaveStones.Boulder).Select(static stone => stone.Foot)];
+    }
+
+    private static async Task<List<CaveStone>> SampleStonesAsync(WorldSafetyPorts world, CavePlanet cave, IPlanetBrickSource field,
+        PlanetVector place, CancellationToken token, Action<VolumeStreamingLease>? inspect = null)
+    {
         using var exploration = StoneProof(world, cave);
         // Changed ground cannot be the natural source of an editable terrain, so this one is read-only.
-        var unit = exploration.Charge(exploration.SelectTerrain(room.Center, CavePlanet.Heading));
+        var unit = exploration.Charge(exploration.SelectTerrain(place, CavePlanet.Heading));
         var baseline = unit + unit with { LeaseSlots = unit.LeaseSlots + 16 };
         using var terrain = new VolumeStreamingCoordinator(world, cave.Descriptor,
             new(baseline + unit + unit + unit + unit, baseline, unit, unit, unit, unit, 12, 12, 256));
-        await exploration.PublishStoneTerrainAsync(terrain, room, room.Center, token).ConfigureAwait(false);
-        using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("The dug terrain is unavailable."))
-        {
-            var placement = new CavePlacement(cave);
-            var up = Unit(room.Center);
-            var hits = new VolumeRayHit[4];
-            Check(lease.Raycast(room.Center, Add(room.Center, Scale(up, -12)), hits, CaveTerrain.Queries).Status == VolumeQueryStatus.Contact,
-                "The proof room has no floor.");
-            var stones = placement.Sample(lease, placement.Cover(room.Center), token).Values.SelectMany(static cell => cell).ToArray();
-            Check(stones.Length > 0, "The ground around the dug room has no stones to compare with.");
-            Check(stones.All(stone => Length(Subtract(stone.Foot, room.Center)) > room.Radius + 0.5), "A stone stands in a dug room.");
-        }
-        return "PASS: a dug room stays free of cave stones. No renderer.";
+        await exploration.PublishStoneTerrainAsync(terrain, field, place, token).ConfigureAwait(false);
+        using var lease = terrain.TryRead() ?? throw new InvalidOperationException("The dug terrain is unavailable.");
+        inspect?.Invoke(lease);
+        var placement = new CavePlacement(cave);
+        return [.. placement.Sample(lease, placement.Cover(place), token).Values.SelectMany(static cell => cell)];
     }
 
     private static VolumeExploration StoneProof(WorldSafetyPorts world, CavePlanet cave) =>

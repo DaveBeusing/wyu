@@ -82,17 +82,22 @@ internal sealed class CavePlacement(CavePlanet cave)
         foreach (var key in wanted)
             result.Add(key, []);
         var surfaces = new List<Surface>();
+        var edges = new List<(PropCellKey Key, CaveStone Boulder)>();
         foreach (var column in wanted.GroupBy(static key => (key.X, key.Y, Face: (key.Z - FirstKey) % FaceCount)))
         {
             token.ThrowIfCancellationRequested();
             // The parts above the highest and below the lowest cell decide about the headroom there.
             var top = (column.Max(LayerOf) + 1) * LayerHeight / PartHeight + 1;
             var bottom = column.Min(LayerOf) * LayerHeight / PartHeight - 1;
+            var changed = false;
+            edges.Clear();
             for (uint ordinal = 0; ordinal < Candidates; ordinal++)
             {
                 if (Candidate(column.Key.X, column.Key.Y, column.Key.Face, ordinal, out var hash) is not { } place)
                     continue;
                 var up = Unit(place);
+                // The ground can be gone completely where a player dug into the cave below.
+                changed = changed || IsChanged(lease, Scale(up, cave.Descriptor.RadiusMeters + cave.Depth(place) - Below));
                 surfaces.Clear();
                 surfaces.Add(new(Radius(top), null));
                 for (var part = top; part > bottom; part--)
@@ -105,15 +110,35 @@ internal sealed class CavePlacement(CavePlanet cave)
                     var roof = Dot(hit.Normal, up) < 0;
                     var opposite = surfaces[roof ? index + 1 : index - 1];
                     var gap = Math.Abs(surfaces[index].Radius - opposite.Radius);
+                    var dug = IsChanged(lease, Subtract(hit.Position, hit.Normal)) || IsChanged(lease, Add(hit.Position, hit.Normal));
+                    changed |= dug;
+                    if (dug || !Natural(hit))
+                        continue;
                     var layer = Layer(hit.Position);
+                    var key = Key(column.Key.X, column.Key.Y, layer, column.Key.Face);
                     // Near the end of the ground that can be sampled the headroom is unknown.
                     if (gap < (opposite.Hit is null ? Headroom + LongestDripstone : Headroom) ||
-                        !result.TryGetValue(Key(column.Key.X, column.Key.Y, layer, column.Key.Face), out var stones) ||
+                        !result.TryGetValue(key, out var stones) ||
                         stones.Count == InstancesPerCell)
                         continue;
-                    if (Choose(ordinal, Mix(hash ^ (ulong)(layer * 2 + (roof ? 1 : 0))), hit, up, roof, gap) is { } stone)
+                    if (Choose(ordinal, Mix(hash ^ (ulong)(layer * 2 + (roof ? 1 : 0))), hit, up, roof, gap, out var boulder) is { } stone)
                         stones.Add(stone);
+                    if (boulder is { } possible)
+                        edges.Add((key, possible));
                 }
+            }
+            // Few places fit at some entrances, so a cell at an edge gets at least one boulder. A player who digs in the cell
+            // loses this extra one. Otherwise it could move to a new place beside the player.
+            if (changed)
+                continue;
+            foreach (var (key, boulder) in edges)
+            {
+                var stones = result[key];
+                if (stones.Exists(static stone => stone.Kind == CaveStones.Boulder))
+                    continue;
+                stones.RemoveAll(stone => stone.Foot == boulder.Foot);
+                if (stones.Count < InstancesPerCell)
+                    stones.Add(boulder);
             }
         }
         return result;
@@ -164,8 +189,10 @@ internal sealed class CavePlacement(CavePlanet cave)
         }
     }
 
-    private CaveStone? Choose(uint ordinal, ulong hash, in VolumeRayHit hit, PlanetVector up, bool roof, double gap)
+    // Also returns the boulder that could stand here, whether it was chosen or not.
+    private CaveStone? Choose(uint ordinal, ulong hash, in VolumeRayHit hit, PlanetVector up, bool roof, double gap, out CaveStone? boulder)
     {
+        boulder = null;
         // Dark coal is hard to find as it is.
         if (hit.Material == CavePlanet.Coal)
             return null;
@@ -186,10 +213,13 @@ internal sealed class CavePlacement(CavePlanet cave)
         else if (cave.Depth(hit.Position) < Below)
         {
             var edge = AtEdge(hit.Position, up);
+            if (edge && StartDistance(hit.Position) >= StartClearance)
+                boulder = Build(hit, hash, up, CaveStones.Boulder, 0.55f + 0.6f * size);
             if (chance > (edge ? 0.6f : 0.08f))
                 return null;
-            (kind, scale) = edge && ordinal % 3 != 0 && StartDistance(hit.Position)
-                >= StartClearance ? (CaveStones.Boulder, 0.55f + 0.6f * size) : (CaveStones.Stones, 0.8f + 0.7f * size);
+            if (ordinal % 3 != 0 && boulder is not null)
+                return boulder;
+            (kind, scale) = (CaveStones.Stones, 0.8f + 0.7f * size);
         }
         // The first places keep a dripstone and its stalagmite above each other.
         else if (ordinal < 9 && steep > 0.65 && chance < Wetness(hit.Position))
@@ -198,8 +228,11 @@ internal sealed class CavePlacement(CavePlanet cave)
             (kind, scale) = (CaveStones.Stones, 0.6f + 0.8f * size);
         else
             return null;
-        if (!Natural(hit))
-            return null;
+        return Build(hit, hash, up, kind, scale);
+    }
+
+    private static CaveStone Build(in VolumeRayHit hit, ulong hash, PlanetVector up, int kind, float scale)
+    {
         // Dripstones follow gravity. Stones lie on the slope.
         var axis = kind switch
         {
@@ -215,6 +248,13 @@ internal sealed class CavePlacement(CavePlanet cave)
     private bool Natural(in VolumeRayHit hit) =>
         cave.Field.SampleDensity(cave.Descriptor.SampleAt(Subtract(hit.Position, hit.Normal)).Vertex) < 0 &&
         cave.Field.SampleDensity(cave.Descriptor.SampleAt(Add(hit.Position, hit.Normal)).Vertex) >= 0;
+
+    // Whether a player dug or filled the ground here. A thin natural ledge fails the test above, but keeps its density.
+    private bool IsChanged(VolumeStreamingLease lease, PlanetVector place)
+    {
+        var sample = cave.Descriptor.SampleAt(place);
+        return lease.TryReadDensity(sample, out var density) && density != cave.Field.SampleDensity(sample.Vertex);
+    }
 
     /// <summary>Horizontal metres to the nearest place where the player can start, for a place on the surface.</summary>
     internal static double StartDistance(PlanetVector place) => CaveTerrain.Probes().Min(probe =>
