@@ -9,6 +9,8 @@ internal sealed partial class VolumeExploration
     // Whether the previous step ended on ground. A save does not hold it: the first step after Continue finds out again.
     private bool _footing;
     private BreathState _breath;
+    // Downward speed that the water leaves in the planned step, or null while walking. Only the ground can take more of it.
+    private double? _waterFall;
 
     /// <summary>Depth of the feet below the sea, zero or less out of the water. The sea fills every place below its level,
     /// also a dug one, because the picture shows it there.</summary>
@@ -25,6 +27,7 @@ internal sealed partial class VolumeExploration
     {
         status = VolumeQueryStatus.Clear;
         swims = false;
+        _waterFall = null;
         var depth = WaterDepth(state.Position);
         if (depth <= 0)
             return null;
@@ -33,6 +36,7 @@ internal sealed partial class VolumeExploration
         if (step.VerticalSpeed is not { } speed)
             return null;
         swims = true;
+        _waterFall = -speed;
         var draft = terrain.TryPlanMovementInWater(state, forward, right, speed, out status, obstacles);
         // In a narrow gap the way up or down stays open while the way ahead has no answer.
         return draft is null && (forward != 0 || right != 0) && status is VolumeQueryStatus.BudgetExceeded or VolumeQueryStatus.Contact
@@ -52,7 +56,7 @@ internal sealed partial class VolumeExploration
             return WaterDepth(foot) > ReferenceSwimming.FloatMeters - .1 && !_footing
                 ? $"{Keys.Name(GameKey.Second)} dive · {Keys.Name(GameKey.Climb)} rise" : null;
         var seconds = (BreathState.Capacity - _breath.Used + SurvivalState.StepsPerSecond - 1) / SurvivalState.StepsPerSecond;
-        return _breath.IsEmpty ? "No air left. You rise to the surface." :
+        return _breath.IsEmpty ? "No air left. This costs health until you reach the surface." :
             _breath.IsWarned && IsUnderWater(foot) ? $"Air for {seconds} s. Swim up: {Keys.Name(GameKey.Climb)}" : $"Air {seconds} s";
     }
 }
