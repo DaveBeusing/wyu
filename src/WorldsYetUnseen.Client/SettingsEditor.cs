@@ -24,7 +24,7 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
     // The renderer reads these settings at startup, so a running world keeps its own.
     internal string AppliedNotice => publish is null ? "Settings applied to this session only" :
         _brightnessChanged ? $"Settings saved. Brightness{(_skyChanged ? ", sky and hills change" : " changes")} when you next open a world" :
-        _skyChanged ? "Settings saved. Sky and hills change when you next open a Far Horizon world" : "Settings saved";
+        _skyChanged ? "Settings saved. Sky and hills change when you next open a Far Horizon or Summit Sea world" : "Settings saved";
     internal string? SkyStatus => skyStatus?.Invoke();
     internal bool Fits((int Width, int Height) size) => (fits ?? AlphaWindowSize.Fits)(size);
 
@@ -215,7 +215,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
         labels[_skySelection] = "> " + labels[_skySelection];
         var status = target.SkyStatus is { } text ? $"{text} | " : "";
         return $"Sky and hills (preview) | {string.Join(" | ", labels)} | {status}" +
-            "Select Apply in Settings. Changes show when you next open a Far Horizon world | Up/Down select; Left/Right edit; Esc back";
+            "Select Apply in Settings. Changes show when you next open a Far Horizon or Summit Sea world | Up/Down select; Left/Right edit; Esc back";
     }
 
     private static float Step(float volume, int direction) => Math.Clamp(volume + direction * 0.1f, 0, 1);

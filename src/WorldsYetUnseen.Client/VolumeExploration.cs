@@ -238,6 +238,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             await VerifyTerrainEditFeedbackAsync(terrain, renderHost.Active, state, terrainEditProof, token).ConfigureAwait(false);
             return;
         }
+        if (Program.NativeSummitProofRoot is not null)
+        {
+            await RunNativeSummitMovementAsync(terrain, renderHost, state, token).ConfigureAwait(false);
+            return;
+        }
         if (constructionContinue)
         {
             while (UpdateConstructionPresentation(terrain, renderHost.Active, state, requireEmpty: true))
