@@ -122,7 +122,7 @@ internal static class SummitSeaTests
         foreach (var zone in Enum.GetValues<ClimateZone>())
         for (var ordinal = 0u; ordinal < 8; ordinal++)
         {
-            Check(Share(Pure(zone), 1, ReferencePlant.Tree, ordinal) + Share(Pure(zone), 1, ReferencePlant.Grass, ordinal) == 0, "Plants grow on the beach.");
+            Check(Share(Pure(zone), 1.2, ReferencePlant.Tree, ordinal) + Share(Pure(zone), 1.2, ReferencePlant.Grass, ordinal) == 0, "Plants grow on the beach.");
             Check(Share(Pure(zone), -5, ReferencePlant.Tree, ordinal) + Share(Pure(zone), -5, ReferencePlant.Grass, ordinal) == 0, "Plants grow in the sea.");
         }
     }

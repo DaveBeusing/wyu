@@ -71,6 +71,7 @@ public sealed partial class ReferencePlanet
     // Dry, level places in a mild climate. Those between the sea and the mountains come first.
     private IEnumerable<PlanetVector> FindShores()
     {
+        var coast = new List<PlanetVector>();
         var plain = new List<PlanetVector>();
         var start = (int)(Descriptor.Seed % Places);
         for (var step = 0; step < Places; step++)
@@ -92,15 +93,17 @@ public sealed partial class ReferencePlanet
             var candidate = Settle(direction);
             if (!IsMild(candidate))
                 continue;
-            var scenic = FindWater(candidate) is not null && HasMountainsNear(candidate);
-            if (!scenic && plain.Count == 16 || !IsLevelGround(candidate))
+            var sea = FindWater(candidate) is not null;
+            var scenic = sea && HasMountainsNear(candidate);
+            var rest = sea ? coast : plain;
+            if (!scenic && rest.Count == 16 || !IsLevelGround(candidate))
                 continue;
             if (scenic)
                 yield return candidate;
             else
-                plain.Add(candidate);
+                rest.Add(candidate);
         }
-        foreach (var candidate in plain)
+        foreach (var candidate in coast.Concat(plain))
             yield return candidate;
     }
 
@@ -128,7 +131,7 @@ public sealed partial class ReferencePlanet
         return true;
     }
 
-    /// <summary>Angle from east to the nearest open water between 80 and 400 metres, or null.</summary>
+    /// <summary>Angle from east to the nearest coast between 80 and 400 metres with open sea behind it, or null. Rivers do not count.</summary>
     private double? FindWater(PlanetVector place)
     {
         var (_, east, north) = Axes(place);
@@ -136,8 +139,10 @@ public sealed partial class ReferencePlanet
         for (var turn = 0; turn < 16; turn++)
         {
             var angle = turn * Math.Tau / 16;
-            if (DistantHeight(Move(place, Turn(east, north, angle), distance)) < -3)
+            if (IsSea(distance) && IsSea(distance + 100) && IsSea(distance + 250) && IsSea(distance + 500))
                 return angle;
+
+            bool IsSea(double meters) => DistantHeight(Move(place, Turn(east, north, angle), meters)) < -3;
         }
         return null;
     }
@@ -145,7 +150,7 @@ public sealed partial class ReferencePlanet
     private bool HasMountainsNear(PlanetVector place)
     {
         var (_, east, north) = Axes(place);
-        for (var distance = 500; distance <= 1500; distance += 500)
+        for (var distance = 400; distance <= 1200; distance += 400)
         for (var turn = 0; turn < 12; turn++)
             if (DistantHeight(Move(place, Turn(east, north, turn * Math.Tau / 12), distance)) > 60)
                 return true;

@@ -22,13 +22,13 @@ The seed alone decides the start. The search visits about 16,000 places in a sca
 - 3 to 40 m above the sea, level within 2 m around the player and dry within 16 m;
 - mild: a yearly mean of 8 to 22 °C in a meadow, forest, steppe or savanna;
 - on the side of the planet where the game begins at noon;
-- within 400 m of open water and 1.5 km of mountains. Such places come first, others are a fallback.
+- within 400 m of the open sea and 1.2 km of mountains. Next come other places at the sea, then all others.
 
-The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to 50 ms and its result is kept.
+The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to about 0.1 s and its result is kept.
 
 ## Plants
 
-`ReferencePlants` chooses from the shares of the climate zones, so forests thin out at their edges. Forests are dense, meadows and savannas have single trees, tundra has grass and stones, deserts and ice only stones. The lowest 2.5 m above the sea stay bare, and nothing grows below it. Models are those of Far Horizon.
+`ReferencePlants` chooses from the shares of the climate zones, so forests thin out at their edges. Forests are dense, meadows and savannas have single trees, tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea stay bare, and nothing grows below it. Models are those of Far Horizon.
 
 ## Flight
 

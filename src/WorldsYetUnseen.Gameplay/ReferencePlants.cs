@@ -8,7 +8,7 @@ public enum ReferencePlant { Grass, Boulder, Tree, Scree, None }
 public static class ReferencePlants
 {
     /// <summary>Waves and salt keep this much of the shore bare, in metres above the sea.</summary>
-    public const double ShoreMeters = 2.5;
+    public const double ShoreMeters = 1.6;
     private const uint GrassPlaces = 5, BoulderPlace = 5;
 
     // Chances in the order of the zones: ice, tundra, taiga, steppe, meadow, forest, desert, savanna, rain forest.
