@@ -46,7 +46,7 @@ internal static partial class ReferenceFoliage
     /// <summary>The tree of the textured world, with the bark and needle maps that this world already loads.</summary>
     internal static D3D12PropAsset TexturedTree => LazyTexturedTree.Value;
 
-    /// <summary>The color of one placed prop: 0 grass, 1 rock, 2 tree, 3 scree, 4 fern, 5 bush, 6 fallen trunk.</summary>
+    /// <summary>The color of one placed prop: 0 grass, 1 rock, 2 tree, 3 scree, 4 fern, 5 bush, 6 fallen trunk, 7 broadleaf tree.</summary>
     internal static uint Tint(int kind, ulong hash)
     {
         var light = 0.78f + 0.22f * ((hash >> 32 & 255) / 255f);
@@ -59,7 +59,8 @@ internal static partial class ReferenceFoliage
             3 => Pack(ScreeColor * light),
             4 => Pack(FernColor * light * Vector3.Lerp(Vector3.One, new(1.15f, 0.95f, 0.85f), dry)),
             5 => Pack(BushColor * light * Vector3.Lerp(Vector3.One, new(1.12f, 0.96f, 0.85f), dry)),
-            _ => Pack(LogColor * light),
+            6 => Pack(LogColor * light),
+            _ => Pack(LeafColor * light * Vector3.Lerp(new(0.86f, 0.98f, 1.05f), new(1.18f, 1, 0.75f), dry)),
         };
     }
 

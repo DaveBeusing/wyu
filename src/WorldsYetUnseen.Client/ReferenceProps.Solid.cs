@@ -87,14 +87,14 @@ internal sealed partial class ReferenceProps
     {
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
         var up = Unit(surface);
-        return TryStand(lease, ordinal, hash, up, ExpectedElevation(surface), hits, out var kind, out var size, out var foot, out var ground) && kind is 1 or 2 or (int)ReferencePlant.DeadWood
+        return TryStand(lease, ordinal, hash, up, ExpectedElevation(surface), hits, out var kind, out var size, out var foot, out var ground) && (kind == 1 || IsTree(kind) || kind == (int)ReferencePlant.DeadWood)
             ? SolidBox(kind, size, hash, up, foot, ground) : null;
     }
 
     // The box takes the rotation and the offset of the drawn instance, see Place.
     private ConstructionBox SolidBox(int kind, float scale, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector ground)
     {
-        var (shape, spin) = (kind switch { 1 => RockShape, 2 => TrunkShape, _ => LogShape }, Spin(hash));
+        var (shape, spin) = (kind switch { 1 => RockShape, (int)ReferencePlant.DeadWood => LogShape, _ => TrunkShape }, Spin(hash));
         var axis = up;
         var turn = ReferenceStones.Tilt(Narrow(up)) * spin;
         if (texturedStones && kind == 1)

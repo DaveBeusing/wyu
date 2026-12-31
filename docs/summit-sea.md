@@ -1,6 +1,6 @@
 # Summit Sea
 
-Summit Sea is the second world without caves: continents, mountain ranges, rivers, mountain lakes and a sea, with a climate for each place. It is a preview and stays a separate menu entry, **New Summit Sea World**. Far Horizon, the cave worlds and all saves keep their ground, plants and colors.
+Summit Sea is the second world without caves: continents, mountain ranges, rivers, mountain lakes and a sea, with a climate for each place. It is a preview and stays a separate menu entry, **New Summit Sea World**. Until its content is complete, only `--free-test-world` offers it, because later parts change what a new world holds. Far Horizon, the cave worlds and all saves keep their ground, plants and colors.
 
 ## World
 
@@ -46,10 +46,13 @@ The materials 26 and 28 are those of the Ember worlds. The checkpoint uses the l
 
 `ReferencePlants` chooses from the shares of the climate zones, so forests thin out at their edges. Trees stand in groups about 40 m wide, with clearings between them. Forests are dense and have few clearings, meadows and savannas are open with some groups. Inside a group half of the grass places hold trees too. Young trees stand mostly at the edge of a group, the largest ones inside. `ReferenceGroves` decides this from the seed, the place and the climate. The generated ground is the input, not the mesh, so a tree stays the same when the terrain window reaches it. The rule belongs to the world from its start: a later change could put a tree into something that a player has built. Trees in the first 200 m around the window use all places, farther out only the two tree places of a cell.
 
+Spruces grow in cold land and broadleaf trees in savannas and rain forests. In forests, meadows and steppes both occur: trees of one kind stand together, with some of the other between them. A broadleaf tree has the places, sizes, trunk and collision of a spruce, only its crown is round and wider at the top. Like the places of the trees, its choice belongs to the world from its start.
+
 Between the trees stand patches of ferns, at the edges of groups more bushes, and a few fallen trunks lie along the slope. Ferns and bushes are passable, a trunk stops the player like a rock. They are part of the near placement only and do not stand on the hills.
 
 | Model | Triangles near / far | Drawn up to |
 | --- | ---: | ---: |
+| Broadleaf tree | 414 / 86 | 128 m, on the hills 400 m |
 | Patch of ferns | 320 / 48 | 40 m |
 | Bush | 150 / 40 | 80 m |
 | Fallen trunk | 41 / 12 | 96 m |

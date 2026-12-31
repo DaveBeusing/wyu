@@ -9,6 +9,8 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
 {
     // Distance between the values of the noise in metres. A group is about as wide.
     private const double Spacing = 40, DetailSpacing = 15;
+    // The same for the kind of the trees. It changes inside a group as well.
+    private const double KindSpacing = 55;
     // Width of the edge of a group in values of the noise.
     private const double Border = .16;
     // Part of the tree places that keep a tree in a clearing.
@@ -41,6 +43,17 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
         var age = (own >> 16 & 0xffff) / 65536d;
         var young = .55 - .3 * density;
         return (float)(age < young ? .35 + .4 * age / young : 1 + .5 * density * (age - young) / (1 - young));
+    }
+
+    /// <summary>Whether the tree at a place is broadleaf. Trees of one kind stand together, with some of the other between them.</summary>
+    /// <param name="share">Share of broadleaf trees that the climate allows, from 0 to 1.</param>
+    /// <param name="hash">Random bits of the place. They are mixed again.</param>
+    public bool IsBroadleaf(PlanetVector up, double share, ulong hash)
+    {
+        if (share is <= 0 or >= 1)
+            return share > 0;
+        var chance = (Mix(hash ^ 0x6c656166UL) & 0xffff) / 65536d;
+        return .6 * Noise(up, radius / KindSpacing, seed ^ 0x6b696e64UL) + .4 * chance < share;
     }
 
     /// <summary>What grows or lies between the trees at a place without a tree: ferns inside a group, bushes mostly at its

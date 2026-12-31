@@ -71,7 +71,7 @@ internal sealed partial class VolumeExploration
             foreach (var prop in placed)
             {
                 var box = Boxes(prop.Position).Where(box => Aside(box, prop.Position) < 0.001).ToArray();
-                Check(box.Length == (prop.Model is 1 or ReferenceProps.TreeModelIndex or (int)ReferencePlant.DeadWood ? 1 : 0),
+                Check(box.Length == (prop.Model is 1 or (int)ReferencePlant.DeadWood || ReferenceProps.IsTree(prop.Model) ? 1 : 0),
                     $"A drawn prop of model {prop.Model} has {box.Length} boxes.");
                 if (box.Length == 0)
                     continue;
@@ -85,7 +85,7 @@ internal sealed partial class VolumeExploration
                     var drawn = Vector3.Transform(model, prop.Placement.Orientation);
                     return axis.X * drawn.X + axis.Y * drawn.Y + axis.Z * drawn.Z > 0.99999;
                 }
-                if (prop.Model == 1) rocks++; else if (prop.Model == ReferenceProps.TreeModelIndex) trees++; else trunks++;
+                if (prop.Model == 1) rocks++; else if (ReferenceProps.IsTree(prop.Model)) trees++; else trunks++;
             }
             if (forest && trunks == 0)
             {

@@ -4,18 +4,20 @@ using Groundwork.Rendering.D3D12;
 
 namespace WorldsYetUnseen.Client;
 
-// Ferns, bushes and fallen trunks for worlds whose climate chooses the plants.
+// Ferns, bushes, fallen trunks and broadleaf trees for worlds whose climate chooses the plants.
 internal static partial class ReferenceFoliage
 {
     internal const int FernNearTriangles = 320, FernFarTriangles = 48;
     private const int FernPlants = 4;
     internal const int BushNearTriangles = 150, BushFarTriangles = 40;
     internal const int LogNearTriangles = 41, LogFarTriangles = 12;
+    internal const int BroadleafNearTriangles = 414, BroadleafFarTriangles = 86;
     // Half length and radius of a fallen trunk. Its collision box uses them too.
     internal const float LogReach = 1.2f, LogRadius = 0.17f;
     private static readonly Vector3 FernColor = new(0.105f, 0.175f, 0.050f);
     private static readonly Vector3 BushColor = new(0.095f, 0.145f, 0.050f);
     private static readonly Vector3 LogColor = new(0.150f, 0.120f, 0.090f);
+    private static readonly Vector3 LeafColor = new(0.130f, 0.185f, 0.050f);
     private static readonly Vector3 Moss = new(0.62f, 1, 0.45f);
 
     // The model keys stay clear of the building blocks, which count up from 5 on the same stream.
@@ -24,6 +26,8 @@ internal static partial class ReferenceFoliage
         new(new(1001, 1, 1.6f, 40, 9, 12), Fern(0), Fern(1)),
         new(new(1002, 1, 0.95f, 80, 12, 16), Bush(0), Bush(1)),
         new(new(1003, 1, 1.35f, 96, 16, 21), Log(0), Log(1)),
+        // The same sphere and distances as the spruce.
+        new(new(1004, 1, 4.5f, 128, 22, 28), Broadleaf(0), Broadleaf(1)),
     ]);
 
     /// <summary>The models after the four that every world has, in the order of <see cref="Gameplay.ReferencePlant"/>.</summary>
@@ -97,6 +101,83 @@ internal static partial class ReferenceFoliage
                 new(place + across * size - along * (0.5f * size), default, light * 0.65f, default), new(place + along * (1.3f * size), default, light, default)]);
         }
         return Plain(corners);
+    }
+
+    // Middle and radius of the round parts of a crown. Together they are as wide and as high as a spruce.
+    private static readonly Vector4[] CrownParts =
+    [
+        new(0, 2.60f, 0, 0.72f), new(0.12f, 3.62f, 0.05f, 0.52f), new(-0.42f, 3.22f, -0.38f, 0.54f), new(0.62f, 3.02f, -0.36f, 0.50f),
+        new(0.30f, 3.00f, 0.66f, 0.52f), new(-0.72f, 2.70f, 0.34f, 0.54f), new(0.86f, 2.28f, 0.26f, 0.48f), new(0.10f, 2.18f, -0.84f, 0.50f),
+        new(-0.70f, 2.08f, -0.46f, 0.48f), new(-0.22f, 2.05f, 0.80f, 0.48f),
+    ];
+
+    /// <summary>A tree with a round crown of leaves around a dark inside. Far away fewer and larger leaves keep the outline.</summary>
+    internal static RenderMesh Broadleaf(int lod)
+    {
+        var near = lod == 0;
+        var middle = new Vector3(0, 2.6f, 0);
+        var corners = new List<Corner>();
+        var sides = near ? 7 : 3;
+        for (var side = 0; side < sides; side++)
+        {
+            Corner foot0 = Wood(side, -Root, 0.19f), foot1 = Wood(side + 1, -Root, 0.19f), top0 = Wood(side, 2, 0.11f), top1 = Wood(side + 1, 2, 0.11f);
+            corners.AddRange([foot0, top0, foot1, foot1, top0, top1]);
+        }
+
+        var (points, triangles) = ReferenceStones.Icosphere(near ? 1 : 0);
+        var shell = new Corner[points.Length];
+        for (var index = 0; index < points.Length; index++)
+        {
+            var reach = Reach(points[index]) * (near ? 0.86f : 0.92f);
+            var place = middle + points[index] * reach;
+            shell[index] = new(place, default, Vector3.One * 0.6f * Light(place, reach), default);
+        }
+        foreach (var index in triangles)
+            corners.Add(shell[index]);
+
+        var leaves = near ? BroadleafNearTriangles - 80 - 14 : BroadleafFarTriangles - 20 - 6;
+        for (var leaf = 0; leaf < leaves; leaf++)
+        {
+            var seed = (uint)(leaf * 8 + 51_000);
+            // Even heights and the golden angle spread the leaves over the crown.
+            var height = 1 - 2 * (leaf + 0.5f) / leaves;
+            var ring = MathF.Sqrt(1 - height * height);
+            var outward = new Vector3(ring * MathF.Cos(leaf * 2.39996f), height, ring * MathF.Sin(leaf * 2.39996f));
+            var reach = Reach(outward) * ((near ? 0.84f : 0.80f) + 0.20f * Random(seed));
+            var place = middle + outward * reach;
+            var across = Vector3.Normalize(Vector3.Cross(outward, new(Random(seed + 1) - 0.5f, Random(seed + 2) - 0.5f, Random(seed + 3) - 0.5f)));
+            var along = Vector3.Normalize(Vector3.Cross(across, outward) + outward * (0.2f + 0.8f * Random(seed + 6)));
+            var size = (near ? 0.165f : 0.36f) * (0.7f + 0.6f * Random(seed + 4));
+            var light = Vector3.One * Math.Clamp(Light(place, reach) + 0.20f * (Random(seed + 5) - 0.5f), 0.12f, 1);
+            corners.AddRange([new(place - across * size - along * (0.6f * size), default, light * 0.7f, default),
+                new(place + across * size - along * (0.6f * size), default, light * 0.7f, default), new(place + along * (1.3f * size), default, light, default)]);
+        }
+        return Plain(corners);
+
+        Corner Wood(int side, float height, float radius)
+        {
+            var (sin, cos) = MathF.SinCos(side % sides * MathF.Tau / sides);
+            return new(new(cos * radius, height, sin * radius), default, Bark * (0.70f + 0.18f * cos - (height > 1 ? 0.35f : 0)), default);
+        }
+
+        // Dark below and between the round parts.
+        static float Light(Vector3 place, float reach) =>
+            Math.Clamp((0.42f + 0.50f * (place.Y - 1.6f) / 2.4f) * (0.95f * reach - 0.05f), 0.12f, 1);
+
+        // The outermost surface of all parts, seen from the middle of the crown.
+        float Reach(Vector3 direction)
+        {
+            var reach = 0f;
+            foreach (var part in CrownParts)
+            {
+                var offset = new Vector3(part.X, part.Y, part.Z) - middle;
+                var along = Vector3.Dot(offset, direction);
+                var room = part.W * part.W - offset.LengthSquared() + along * along;
+                if (room > 0)
+                    reach = MathF.Max(reach, along + MathF.Sqrt(room));
+            }
+            return reach;
+        }
     }
 
     /// <summary>A broken trunk along the X axis with moss on top. It lies partly in the ground.</summary>

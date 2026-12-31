@@ -3,7 +3,7 @@ using Groundwork.Voxels;
 namespace WorldsYetUnseen.Gameplay;
 
 /// <summary>What stands on one of the eight places of a plant cell. The numbers are those of the models.</summary>
-public enum ReferencePlant { Grass, Boulder, Tree, Scree, Fern, Bush, DeadWood, None }
+public enum ReferencePlant { Grass, Boulder, Tree, Scree, Fern, Bush, DeadWood, Broadleaf, None }
 
 /// <summary>Plants and stones of a world with a climate. The share of each zone in a place decides, so forests thin out
 /// at their edges instead of ending at a line. Inside a zone the trees stand in groups.</summary>
@@ -16,6 +16,8 @@ public static class ReferencePlants
     // Chances in the order of the zones: ice, tundra, taiga, steppe, meadow, forest, desert, savanna, rain forest.
     private static ReadOnlySpan<double> Grass => [0, .35, .5, .9, 1, .8, .04, .9, .8];
     private static ReadOnlySpan<double> Trees => [0, 0, .85, .06, .3, .95, 0, .18, 1];
+    // Part of the trees that are broadleaf. Warm land has no spruces, cold land nothing else.
+    private static ReadOnlySpan<double> Broadleaves => [0, 0, .04, .7, .65, .55, 1, 1, 1];
     private static ReadOnlySpan<double> Undergrowth => [0, 0, .55, 0, .25, .95, 0, .1, 1];
     private static ReadOnlySpan<double> Stones => [.25, .8, .5, .5, .4, .4, .7, .4, .3];
 
@@ -30,7 +32,7 @@ public static class ReferencePlants
         size = height >= ShoreMeters && ordinal != BoulderPlace
             ? groves.TreeSize(up, TreeShare(climate.Weights), hash, ordinal > BoulderPlace) : 0;
         if (size > 0)
-            return ReferencePlant.Tree;
+            return groves.IsBroadleaf(up, Share(climate, Broadleaves), hash) ? ReferencePlant.Broadleaf : ReferencePlant.Tree;
         if (height >= ShoreMeters && ordinal != BoulderPlace && climate.Snow < .5)
         {
             var below = groves.Undergrowth(up, Share(climate, Undergrowth), hash, ordinal > BoulderPlace);
@@ -45,6 +47,9 @@ public static class ReferencePlants
         // Scree lies where the climate allows few trees. A clearing in a forest stays green.
         return chance < .5 * Share(climate, Stones) * (1 - TreeShare(climate.Weights)) ? ReferencePlant.Scree : ReferencePlant.None;
     }
+
+    /// <summary>Both kinds of trees. They share places, sizes and trunks.</summary>
+    public static bool IsTree(ReferencePlant plant) => plant is ReferencePlant.Tree or ReferencePlant.Broadleaf;
 
     /// <summary>Share of trees that a climate allows, from 0 to 1.</summary>
     internal static double TreeShare(in ClimateWeights weights) => Share(weights, Trees);

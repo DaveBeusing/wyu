@@ -203,6 +203,9 @@ internal readonly record struct PropPlacementWitness(int Requests, HashSet<PropC
 internal sealed partial class ReferenceProps
 {
     internal const int TreeModelIndex = 2;
+    internal const int BroadleafModelIndex = (int)ReferencePlant.Broadleaf;
+
+    internal static bool IsTree(int model) => model is TreeModelIndex or BroadleafModelIndex;
 
     internal readonly record struct PlacedProp(PropInstanceId Id, int Model, PlanetVector Origin, PropPlacement Placement)
     {
