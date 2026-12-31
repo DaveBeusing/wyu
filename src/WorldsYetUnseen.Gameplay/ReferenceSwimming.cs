@@ -30,6 +30,8 @@ public static class ReferenceSwimming
     /// <summary>Seawater freezes here.</summary>
     public const double ColdestWater = -1.8;
     public const double WarmestWater = 30;
+    /// <summary>The water step of the engine refuses faster movement. Only a fall from more than about 180 m reaches it.</summary>
+    public const double MaximumSpeed = 60;
 
     // Resistance per second at rest, and in addition per second and metre per second.
     private const double SlowDrag = 4;
@@ -63,7 +65,7 @@ public static class ReferenceSwimming
             : Math.Min(below, RiseSpeed + vertical * (DiveSpeed - RiseSpeed));
         var next = speed - PlanetSurfaceWalker.GravityStrength * (1 - carried) * PlanetSurfaceWalker.StepSeconds;
         var drag = (SlowDrag + FastDrag * Math.Abs(next - target)) * carried * PlanetSurfaceWalker.StepSeconds;
-        return new(scale, next + (target - next) * Math.Min(1, drag));
+        return new(scale, Math.Clamp(next + (target - next) * Math.Min(1, drag), -MaximumSpeed, MaximumSpeed));
     }
 
     /// <summary>Part of the body in the water, from 0 to 1.</summary>
