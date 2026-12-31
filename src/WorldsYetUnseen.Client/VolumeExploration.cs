@@ -558,6 +558,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
                 ObserveRain(terrain, draft!.Result.State.Position);
+                ObserveCaveSky(terrain, draft.Result.State.Position);
                 if (!consoleInput) ObserveWalkingAudio(terrain, state, draft.Result);
             }
             _audioEvidence?.EndCoreTick(audioCoreTick, _tick, outcome.Status == BarrierStatus.Committed);
@@ -1145,7 +1146,25 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         return ApplySunlight(ApplySky(ApplyAtmosphere(camera, weather), tick, fraction, weather, actualClock), tick, fraction);
     }
 
+    private readonly CaveSky _caveSky = new();
+
+    /// <summary>Runs once for each committed tick of a cave world.</summary>
+    private void ObserveCaveSky(VolumeStreamingCoordinator terrain, PlanetVector foot)
+    {
+        if (cave is null || !ReferenceSunlight.Enabled)
+            return;
+        var eye = WalkingEye(foot);
+        var depth = cave.Depth(eye);
+        using var lease = terrain.TryRead();
+        if (lease is null)
+            return;
+        var buildings = ReadInventory()?.Construction is { Blocks.IsEmpty: false } built ? Collision(built) : null;
+        _caveSky.Update(lease, eye, depth, buildings is null ? null :
+            (origin, direction, range) => buildings.Raycast(origin, direction, range) is not null);
+    }
+
     private VolumeCamera ApplySunlight(VolumeCamera camera, ulong tick, double fraction) =>
+        cave is not null && ReferenceSunlight.Enabled ? CaveLight.Apply(camera, _caveSky.LightDepth(cave.Depth(camera.Position))) :
         _weather is null ? camera : ReferenceSunlight.Enabled
             ? ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo)
             : orbitDemo ? camera : VolumeTreeMaterialPreview.ApplyLighting(camera, tick, fraction, volumeAurora);
