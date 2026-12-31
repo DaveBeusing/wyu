@@ -120,16 +120,25 @@ internal static class SummitSeaTests
 
         double Trees(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Tree, 7);
         double Grass(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Grass, 0);
-        Check(Trees(ClimateZone.TropicalForest) > .7 && Trees(ClimateZone.TemperateForest) > .7 && Trees(ClimateZone.Taiga) > .6,
+        Check(Trees(ClimateZone.TropicalForest) > .6 && Trees(ClimateZone.TemperateForest) > .6 && Trees(ClimateZone.Taiga) > .5,
             $"Forests have no trees: {Trees(ClimateZone.TropicalForest):F2}, {Trees(ClimateZone.TemperateForest):F2}, {Trees(ClimateZone.Taiga):F2}.");
         Check(Trees(ClimateZone.Meadow) is > .1 and < .5 && Trees(ClimateZone.Savanna) is > .05 and < .3, $"Open land is a forest: {Trees(ClimateZone.Meadow):F2}, {Trees(ClimateZone.Savanna):F2}.");
         Check(Trees(ClimateZone.Desert) == 0 && Trees(ClimateZone.Ice) == 0 && Trees(ClimateZone.Tundra) == 0, "Trees grow in the desert or on the ice.");
         Check(Grass(ClimateZone.Meadow) > .85 && Grass(ClimateZone.Desert) < .1 && Grass(ClimateZone.Ice) == 0, "Grass ignores the climate.");
+        foreach (var plant in new[] { ReferencePlant.Fern, ReferencePlant.Bush })
+        {
+            Check(Share(Pure(ClimateZone.TemperateForest), 10, plant, 0) > .05 && Share(Pure(ClimateZone.TropicalForest), 10, plant, 0) > .05, $"No {plant} grows in a forest.");
+            Check(Share(Pure(ClimateZone.Desert), 10, plant, 0) + Share(Pure(ClimateZone.Tundra), 10, plant, 0) + Share(Pure(ClimateZone.Taiga, 1), 10, plant, 0) == 0,
+                $"{plant} grows in the desert or in snow.");
+        }
+        Check(Share(Pure(ClimateZone.TemperateForest), 10, ReferencePlant.DeadWood, 7) is > .02 and < .15 &&
+            Share(Pure(ClimateZone.TemperateForest), 10, ReferencePlant.DeadWood, 0) == 0 && Share(Pure(ClimateZone.Steppe), 10, ReferencePlant.DeadWood, 7) == 0,
+            "Fallen trunks lie in the wrong places.");
         Check(Share(Pure(ClimateZone.Taiga, 1), 10, ReferencePlant.Grass, 0) == 0, "Grass stands on closed snow.");
         foreach (var zone in Enum.GetValues<ClimateZone>())
         for (var ordinal = 0u; ordinal < 8; ordinal++)
         {
-            Check(Share(Pure(zone), 1.2, ReferencePlant.Tree, ordinal) + Share(Pure(zone), 1.2, ReferencePlant.Grass, ordinal) == 0, "Plants grow on the beach.");
+            Check(Share(Pure(zone), 1.2, ReferencePlant.Tree, ordinal) + Share(Pure(zone), 1.2, ReferencePlant.Grass, ordinal) + Share(Pure(zone), 1.2, ReferencePlant.Fern, ordinal) == 0, "Plants grow on the beach.");
             Check(Share(Pure(zone), -5, ReferencePlant.Tree, ordinal) + Share(Pure(zone), -5, ReferencePlant.Grass, ordinal) == 0, "Plants grow in the sea.");
         }
     }

@@ -30,7 +30,15 @@ The first look leads to the water. `TryConfirmSpawn` then checks the published c
 
 `ReferencePlants` chooses from the shares of the climate zones, so forests thin out at their edges. Trees stand in groups about 40 m wide, with clearings between them. Forests are dense and have few clearings, meadows and savannas are open with some groups. Inside a group half of the grass places hold trees too. Young trees stand mostly at the edge of a group, the largest ones inside. `ReferenceGroves` decides this from the seed, the place and the climate. The generated ground is the input, not the mesh, so a tree stays the same when the terrain window reaches it. The rule belongs to the world from its start: a later change could put a tree into something that a player has built. Trees in the first 200 m around the window use all places, farther out only the two tree places of a cell.
 
-Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea stay bare, and nothing grows below it. Models are those of Far Horizon.
+Between the trees stand patches of ferns, at the edges of groups more bushes, and a few fallen trunks lie along the slope. Ferns and bushes are passable, a trunk stops the player like a rock. They are part of the near placement only and do not stand on the hills.
+
+| Model | Triangles near / far | Drawn up to |
+| --- | ---: | ---: |
+| Patch of ferns | 320 / 48 | 40 m |
+| Bush | 150 / 40 | 80 m |
+| Fallen trunk | 41 / 12 | 96 m |
+
+Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea stay bare, and nothing grows below it. The other models are those of Far Horizon.
 
 ## Flight
 

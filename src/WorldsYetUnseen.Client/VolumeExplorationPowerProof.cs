@@ -296,10 +296,11 @@ internal sealed partial class VolumeExploration
         {
             var visuals = new ConstructionVisuals { CraftEnabled = true, LooseBodiesEnabled = true };
             // Blocks, cables and every kind of ground prop share one bounded stream.
-            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
+            var identity = new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678");
+            foreach (var planet in new[] { new ReferencePlanet(identity, 42), new ReferencePlanet(identity, 42, ReferenceWorld.SummitSea) })
             foreach (var distant in new[] { false, true })
                 foreach (var stones in new[] { false, true })
-                    visuals.CreateStream(new ReferenceProps(planet, texturedStones: stones, distant: distant));
+                    visuals.CreateStream(new ReferenceProps(planet, texturedStones: stones, distant: distant) { Fade = ReferenceProps.GameFade });
             visuals.CreateStream();
             var world = World();
             Check(visuals.Update(terrain.WorldIdentity, _published, world.Construction, power: world.Power), "The devices cannot be drawn.");

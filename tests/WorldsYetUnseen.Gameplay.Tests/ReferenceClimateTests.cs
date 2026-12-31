@@ -153,6 +153,29 @@ internal static class ReferenceClimateTests
         static uint Green(uint color) => color >> 8 & 255;
     }
 
+    internal static void ForestsShadeTheirFloor()
+    {
+        var climate = new ReferenceClimate(42, Radius);
+        var groves = new ReferenceGroves(42, Radius);
+        int shaded = 0, open = 0;
+        double inside = 0, clearing = 0;
+        for (var i = 0; i < 200_000; i++)
+        {
+            var place = Spread(i, 200_000, 10);
+            var sample = climate.Evaluate(place);
+            if (sample.Weights[(int)ClimateZone.TemperateForest] < 250)
+                continue;
+            var density = groves.Density(place, .95);
+            Require(density is >= 0 and <= 1 && Math.Abs(density - groves.Density(new(place.X * 2, place.Y * 2, place.Z * 2), .95)) < 1e-6, "The height changed a group of trees.");
+            // The green part of the color, which grass has and the floor of a forest lacks.
+            var color = climate.Color(place, 1);
+            var green = (color >> 8 & 255) / (double)Math.Max(1, color & 255);
+            if (density == 1) (shaded, inside) = (shaded + 1, inside + green);
+            else if (density == 0) (open, clearing) = (open + 1, clearing + green);
+        }
+        Require(shaded > 100 && open > 10 && inside / shaded < .75 * clearing / open, $"{shaded} groups and {open} clearings have the greens {inside / shaded:F2} and {clearing / open:F2}.");
+    }
+
     internal static void RainTurnsToSnowInTheCold()
     {
         var planet = new ReferencePlanet(Guid.NewGuid(), 42, ReferenceWorld.SummitSea);

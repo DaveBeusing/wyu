@@ -81,6 +81,7 @@ internal static class PropUvMaterialVerification
         ExpectRejected(() => PropUvMaterials.Generate(OrbitDemoPreset.LoadUnmappedBoulder(0), 1));
         Console.WriteLine("PASS: opt-in prop UV mapping v2, both checked LOD bases, deterministic identities, full uint materials and bounded rejection.");
         ReferenceStonesVerification.Run();
+        ReferenceFoliageVerification.Run();
     }
 
     private static void ExpectRejected(Action action)

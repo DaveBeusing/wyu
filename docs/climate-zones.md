@@ -30,6 +30,10 @@ Measured on 30 December 2026 in a Linux container with 50 windows of 128 m from 
 
 The climate adds about 1.6 % to the p95 of this preparation. One new vertex costs about 55 ns, and 20,000 vertices spread over the whole planet about 75 ms including the wide values. A warm call allocates nothing. These numbers do not replace a measurement in the game on the reference machine.
 
+## Forest floor
+
+Under the groups of trees the ground turns to the brown of needles and dead leaves, up to 85 % where a group is closed. The density comes from the same `ReferenceGroves` as the trees, so clearings stay green. The greens of the zones are muted, so that grass, ferns and needles do not look brown on them. Beach, rock and snow are mixed in afterwards and cover it. One new vertex costs about 160 ns in a container instead of 115 ns. A mesh asks about six times for each vertex, and repeated questions read the recent color.
+
 ## Tests
 
-`dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --climate-only` checks seeds 42, 20261111 and the largest seed: temperature by latitude and height, snow at the poles and on mountains but not on warm low ground, the presence of all zones, weights, smooth colors along walks, equal results in any order and on several threads, and zero allocations.
+`dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --climate-only` checks seeds 42, 20261111 and the largest seed: temperature by latitude and height, snow at the poles and on mountains but not on warm low ground, the presence of all zones, weights, smooth colors along walks, a browner floor inside groups of trees than in clearings, equal results in any order and on several threads, and zero allocations.
