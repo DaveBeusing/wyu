@@ -1,0 +1,314 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
+using Groundwork.Voxels;
+
+namespace WorldsYetUnseen.Gameplay;
+
+public enum ClimateZone : byte { Ice, Tundra, Taiga, Steppe, Meadow, TemperateForest, Desert, Savanna, TropicalForest }
+
+/// <summary>Weights of the nine zones, which sum to 255.</summary>
+[InlineArray(ReferenceClimate.Zones)]
+public struct ClimateWeights
+{
+    private byte _first;
+}
+
+/// <summary>Climate of one place.</summary>
+/// <param name="Temperature">Yearly mean of the air in degrees Celsius.</param>
+/// <param name="Moisture">0 is desert air, 1 is rain forest.</param>
+/// <param name="Snow">Part of level ground under snow, from 0 to 1.</param>
+public readonly record struct ClimateSample(double Temperature, double Moisture, double Snow, ClimateZone Dominant, ClimateWeights Weights);
+
+/// <summary>
+/// Climate zones that follow from the place on the planet. The poles lie on the X axis, around which the sun moves.
+/// Temperature falls towards them and with the height above the sea. Moisture follows wide belts, regional weather and
+/// the distance from the coast. Near ground, distant ground and the globe use the same evaluator, which reads no camera
+/// and no render origin.
+/// </summary>
+public sealed class ReferenceClimate
+{
+    public const string RecipeId = "wyu.climate.v1";
+    public const int Zones = 9;
+    /// <summary>Loss of the yearly mean per metre above the sea. The planet is small, so its mountains cool faster than real ones.</summary>
+    public const double LossPerMeter = .16;
+    public const double RainLoss = 4;
+    /// <summary>Below this mean the ground starts to turn white. It is white throughout six degrees lower.</summary>
+    public const double SnowStart = 1;
+    private const double SnowRange = 6;
+
+    // Zones lie in a table over temperature and moisture. The edges are wide enough that neighbours always blend.
+    private const int TemperatureSteps = 256, MoistureSteps = 64;
+    private const double Coldest = -32, Hottest = 32;
+    private const int CellSize = 64, CellSlots = 1024;
+    private static readonly Entry[] Table = CreateTable();
+    // The palette and its blends are display values. The scene lights and fogs linear ones.
+    private static readonly byte[] Linear = [.. Enumerable.Range(0, 256).Select(value =>
+        (byte)Math.Round(255 * (value <= 10 ? value / 255d / 12.92 : Math.Pow((value / 255d + .055) / 1.055, 2.4))))];
+
+    private readonly uint _seed;
+    private readonly double _radius;
+    private readonly Func<PlanetVector, double>? _inland;
+    // Immutable cells of pure function values. A lost race only repeats work.
+    private readonly Cell?[] _cells = new Cell?[CellSlots];
+    [ThreadStatic] private static Recent? _recent;
+
+    /// <param name="inland">0 at the coast and 1 deep inside a continent. Called from several threads for a sparse grid.</param>
+    public ReferenceClimate(ulong seed, double radiusMeters, Func<PlanetVector, double>? inland = null)
+    {
+        if (!double.IsFinite(radiusMeters) || radiusMeters < 256)
+            throw new ArgumentOutOfRangeException(nameof(radiusMeters));
+        _seed = unchecked((uint)Mix(seed ^ 0x434C494D415445UL));
+        _radius = radiusMeters;
+        _inland = inland;
+    }
+
+    public ClimateSample Evaluate(PlanetVector position)
+    {
+        ReadPlace(position, out var temperature, out var moisture, out _);
+        ref readonly var entry = ref Table[Index(temperature, moisture)];
+        return new(temperature, moisture, Snow(temperature), entry.Dominant, entry.Weights);
+    }
+
+    /// <summary>Ground color for the terrain vertices, which hold linear values. The height of the position decides about beach, sea floor and snow.</summary>
+    /// <param name="level">1 on level ground, 0 on a vertical wall. Steep ground shows rock and holds no snow.</param>
+    public uint Color(PlanetVector position, ushort material, double level = 1)
+    {
+        // A terrain mesh asks for every vertex once per triangle, about six times in short order.
+        var recent = _recent;
+        if (recent is null || recent.Owner != this)
+            _recent = recent = new(this);
+        var hash = BitConverter.DoubleToUInt64Bits(position.X) ^ BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Y), 21) ^
+            BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Z), 42);
+        ref var known = ref recent.Values[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> 54)];
+        if (known.Color != 0 && known.Position == position && known.Material == material && known.Level == level)
+            return known.Color;
+        var color = Paint(position, material, level);
+        known = new(position, level, color, material);
+        return color;
+    }
+
+    private uint Paint(PlanetVector position, ushort material, double level)
+    {
+        ReadPlace(position, out var temperature, out var moisture, out var height);
+        ref readonly var entry = ref Table[Index(temperature, moisture)];
+        double red = entry.Red, green = entry.Green, blue = entry.Blue;
+
+        // Sand from the sea to about three metres above it, colder shores are gravel. It darkens with the depth.
+        if (height < 3.4)
+        {
+            var shore = 1 - Smooth((height - 1.2) / 2.2);
+            var warm = Smooth((temperature + 2) / 10);
+            var light = 1 - .55 * Smooth(-height / 30);
+            Blend(ref red, ref green, ref blue, (128 + 82 * warm) * light, (128 + 62 * warm) * light, (126 + 20 * warm) * light, shore);
+        }
+        if (level < .8)
+            Blend(ref red, ref green, ref blue, 112, 106, 101, Smooth((.80 - level) / .16));
+        // Waves keep the lowest metre almost free of snow.
+        if (temperature < SnowStart && height > .4)
+        {
+            var snow = Snow(temperature) * Smooth((level - .62) / .16) * Smooth((height - .4) / 2.4);
+            Blend(ref red, ref green, ref blue, 236, 241, 248, snow);
+        }
+        if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
+            red = Math.Min(255, red + 8);
+        return 0xff000000u | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
+    }
+
+    /// <summary>Air temperature at a time of the day. Dry air changes more between day and night.</summary>
+    /// <param name="sunElevation">From -1 at midnight to 1 at noon.</param>
+    /// <param name="rain">Rain or snow that reaches the player, from 0 to 1.</param>
+    public static double AirTemperature(in ClimateSample climate, double sunElevation, double rain)
+    {
+        if (!(sunElevation is >= -1.001 and <= 1.001))
+            throw new ArgumentOutOfRangeException(nameof(sunElevation));
+        if (rain is not (>= 0 and <= 1))
+            throw new ArgumentOutOfRangeException(nameof(rain));
+        return climate.Temperature + (12 - 8 * climate.Moisture) * sunElevation - RainLoss * rain;
+    }
+
+    /// <summary>Part of the precipitation that falls as snow: none from 3 °C, all of it from -2 °C.</summary>
+    public static double SnowShare(double airTemperature) => 1 - Smooth((airTemperature + 2) / 5);
+
+    private static double Snow(double temperature) => Smooth((SnowStart - temperature) / SnowRange);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Blend(ref double red, ref double green, ref double blue, double r, double g, double b, double share)
+    {
+        red += (r - red) * share;
+        green += (g - green) * share;
+        blue += (b - blue) * share;
+    }
+
+    private void ReadPlace(PlanetVector position, out double temperature, out double moisture, out double height)
+    {
+        var radius = Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z);
+        if (!(radius > 0) || !double.IsFinite(radius))
+            throw new ArgumentOutOfRangeException(nameof(position));
+        height = radius - _radius;
+        // The climate at the sea level below the place. All heights of one place share it.
+        var scale = _radius / radius / CellSize;
+        double x = position.X * scale, y = position.Y * scale, z = position.Z * scale;
+        double fx = Math.Floor(x), fy = Math.Floor(y), fz = Math.Floor(z);
+        float tx = (float)(x - fx), ty = (float)(y - fy), tz = (float)(z - fz);
+        var cell = Read((int)fx, (int)fy, (int)fz);
+        temperature = Join(cell.Temperature, tx, ty, tz) - LossPerMeter * Math.Max(0, height);
+        moisture = Join(cell.Moisture, tx, ty, tz);
+        // Small patches break up the snow line and the edges of the zones.
+        var patches = Noise(position.X * (1 / 23d), position.Y * (1 / 23d), position.Z * (1 / 23d), 3);
+        temperature += 1.1 * patches;
+        moisture = Math.Clamp(moisture + .035 * patches, 0, 1);
+    }
+
+    private Cell Read(int x, int y, int z)
+    {
+        var hash = unchecked((uint)x * 0x8DA6B343u ^ (uint)y * 0xD8163841u ^ (uint)z * 0xCB1AB31Fu);
+        ref var slot = ref _cells[(hash ^ (hash >> 15)) & (CellSlots - 1)];
+        var cell = Volatile.Read(ref slot);
+        if (cell is not null && cell.X == x && cell.Y == y && cell.Z == z)
+            return cell;
+        Span<float> temperature = stackalloc float[8], moisture = stackalloc float[8];
+        for (var corner = 0; corner < 8; corner++)
+            Regional((x + (corner & 1)) * (double)CellSize, (y + (corner >> 1 & 1)) * (double)CellSize, (z + (corner >> 2)) * (double)CellSize,
+                out temperature[corner], out moisture[corner]);
+        cell = new(x, y, z, Vector256.Create<float>(temperature), Vector256.Create<float>(moisture));
+        Volatile.Write(ref slot, cell);
+        return cell;
+    }
+
+    private void Regional(double x, double y, double z, out float temperature, out float moisture)
+    {
+        var length = Math.Max(1, Math.Sqrt(x * x + y * y + z * z));
+        var pole = Math.Abs(x) / length;
+        var square = pole * pole;
+        // 28 °C at the equator, 11 °C halfway to the pole and -14 °C at it.
+        var warmth = 28 - 42 * square * (.55 + .45 * square);
+        var wide = 1 / (_radius * .32);
+        var narrow = wide * 2.7;
+        temperature = (float)(warmth + 5 * Noise(x * wide, y * wide, z * wide, 0) + 2 * Noise(x * narrow, y * narrow, z * narrow, 1));
+
+        // Wet at the equator and in the middle latitudes, dry between them and at the poles.
+        var belts = Math.Cos(6 * Math.Asin(Math.Min(1, pole)));
+        var regional = .7 * Noise(x * wide, y * wide, z * wide, 11) + .3 * Noise(x * narrow, y * narrow, z * narrow, 12);
+        var inland = _inland is null ? .4 : Math.Clamp(_inland(new(x, y, z)), 0, 1);
+        moisture = (float)Math.Clamp(.60 + .20 * belts + .62 * regional - .22 * inland, 0, 1);
+    }
+
+    private static int Index(double temperature, double moisture)
+    {
+        var t = (int)((temperature - Coldest) * ((TemperatureSteps - 1) / (Hottest - Coldest)) + .5);
+        var m = (int)(moisture * (MoistureSteps - 1) + .5);
+        return Math.Clamp(t, 0, TemperatureSteps - 1) * MoistureSteps + m;
+    }
+
+    private static Entry[] CreateTable()
+    {
+        ReadOnlySpan<(double Red, double Green, double Blue)> colors =
+        [
+            (222, 230, 240), (124, 122, 98), (72, 98, 74), (150, 141, 84), (94, 138, 66), (62, 108, 54),
+            (206, 172, 112), (168, 148, 78), (46, 104, 44),
+        ];
+        var table = new Entry[TemperatureSteps * MoistureSteps];
+        Span<double> shares = stackalloc double[Zones];
+        for (var t = 0; t < TemperatureSteps; t++)
+        for (var m = 0; m < MoistureSteps; m++)
+        {
+            var temperature = Coldest + (Hottest - Coldest) * t / (TemperatureSteps - 1);
+            var moisture = m / (double)(MoistureSteps - 1);
+            // Every product splits the whole, so the shares always sum to one.
+            double tundra = Edge(temperature, -7, 4), taiga = Edge(temperature, 0, 4), mild = Edge(temperature, 7, 4), warm = Edge(temperature, 18, 5);
+            shares.Clear();
+            shares[(int)ClimateZone.Ice] = 1 - tundra;
+            shares[(int)ClimateZone.Tundra] = tundra * (1 - taiga);
+            var cool = tundra * taiga * (1 - mild);
+            var coolWet = Edge(moisture, .36, .16);
+            shares[(int)ClimateZone.Taiga] = cool * coolWet;
+            shares[(int)ClimateZone.Steppe] = cool * (1 - coolWet);
+            var middle = tundra * taiga * mild * (1 - warm);
+            double green = Edge(moisture, .40, .14), forest = Edge(moisture, .62, .12);
+            shares[(int)ClimateZone.Steppe] += middle * (1 - green);
+            shares[(int)ClimateZone.Meadow] = middle * green * (1 - forest);
+            shares[(int)ClimateZone.TemperateForest] = middle * green * forest;
+            var hot = tundra * taiga * mild * warm;
+            double grass = Edge(moisture, .38, .14), jungle = Edge(moisture, .66, .12);
+            shares[(int)ClimateZone.Desert] = hot * (1 - grass);
+            shares[(int)ClimateZone.Savanna] = hot * grass * (1 - jungle);
+            shares[(int)ClimateZone.TropicalForest] = hot * grass * jungle;
+
+            var weights = new ClimateWeights();
+            int dominant = 0, rest = 255;
+            double red = 0, greenChannel = 0, blue = 0;
+            for (var zone = 0; zone < Zones; zone++)
+            {
+                if (shares[zone] > shares[dominant])
+                    dominant = zone;
+                weights[zone] = (byte)(255 * shares[zone]);
+                rest -= weights[zone];
+                red += shares[zone] * colors[zone].Red;
+                greenChannel += shares[zone] * colors[zone].Green;
+                blue += shares[zone] * colors[zone].Blue;
+            }
+            weights[dominant] += (byte)rest;
+            table[t * MoistureSteps + m] = new((ClimateZone)dominant, weights, (float)red, (float)greenChannel, (float)blue);
+        }
+        return table;
+
+        static double Edge(double value, double middle, double width) => Smooth((value - middle) / width + .5);
+    }
+
+    private static double Smooth(double t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    // Joins the eight corners of a cube. The lanes count in x, then in y, then in z.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float Join(Vector256<float> corners, float tx, float ty, float tz)
+    {
+        var low = corners.GetLower();
+        var plane = low + (corners.GetUpper() - low) * tz;
+        var first = plane.GetElement(0) + (plane.GetElement(1) - plane.GetElement(0)) * tx;
+        var second = plane.GetElement(2) + (plane.GetElement(3) - plane.GetElement(2)) * tx;
+        return first + (second - first) * ty;
+    }
+
+    // Smooth value noise in [-1, 1]. Only plain operations, so every processor gives the same result.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private double Noise(double x, double y, double z, uint layer)
+    {
+        double fx = Math.Floor(x), fy = Math.Floor(y), fz = Math.Floor(z);
+        float tx = (float)(x - fx), ty = (float)(y - fy), tz = (float)(z - fz);
+        const uint a = 0x8DA6B343, b = 0xD8163841, c = 0xCB1AB31F;
+        unchecked
+        {
+            var hash = (Vector256.Create((uint)(int)fx * a) + Vector256.Create(0, a, 0, a, 0, a, 0, a)) ^
+                (Vector256.Create((uint)(int)fy * b) + Vector256.Create(0, 0, b, b, 0, 0, b, b)) ^
+                (Vector256.Create((uint)(int)fz * c) + Vector256.Create(0, 0, 0, 0, c, c, c, c)) ^ Vector256.Create(_seed ^ layer * 0x9E3779B1);
+            hash = (hash ^ (hash >> 15)) * 0x2C1B3C6D;
+            // The conversion keeps the high bits, which the multiplication mixes best.
+            var corners = Vector256.ConvertToSingle(hash.AsInt32()) * (1f / 2147483648f);
+            return Join(corners, tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty), tz * tz * (3 - 2 * tz));
+        }
+    }
+
+    private static ulong Mix(ulong value)
+    {
+        value = unchecked((value ^ (value >> 30)) * 0xbf58476d1ce4e5b9UL);
+        value = unchecked((value ^ (value >> 27)) * 0x94d049bb133111ebUL);
+        return value ^ (value >> 31);
+    }
+
+    // Colors of one thread and one planet.
+    private sealed class Recent(ReferenceClimate owner)
+    {
+        internal readonly ReferenceClimate Owner = owner;
+        internal readonly Known[] Values = new Known[1024];
+    }
+
+    private readonly record struct Known(PlanetVector Position, double Level, uint Color, ushort Material);
+
+    private sealed record Cell(int X, int Y, int Z, Vector256<float> Temperature, Vector256<float> Moisture);
+
+    private readonly record struct Entry(ClimateZone Dominant, ClimateWeights Weights, float Red, float Green, float Blue);
+}
