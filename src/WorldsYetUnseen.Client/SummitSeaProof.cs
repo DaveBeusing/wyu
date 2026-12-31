@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using Groundwork.Core;
 using Groundwork.Rendering;
+using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 using static WorldsYetUnseen.Client.FlightVector;
@@ -290,6 +291,15 @@ internal static partial class GameHost
         }
         Check(lowest > .6 && highest < .98 && warmest < 1, $"Ice starts between the sines {lowest:0.00} and {highest:0.00}, up to {warmest:0.0} degrees.");
         Check(Math.Abs(Unit(start).X) < lowest - .1, "Ice lies at the start.");
+
+        // The globe of a flight has a tint in place of sunlight. Its ice must stay as bright as in the near view.
+        var pole = Scale(new(1, 0, 0), planet.Descriptor.RadiusMeters + 300);
+        var sky = ReferenceSky.Create(pole, Vector3.UnitZ, Vector3.UnitX, 1, planet.Descriptor.Seed, 0, 0, 0, radius: planet.Descriptor.RadiusMeters);
+        var camera = new VolumeCamera(default, pole, Vector3.UnitZ, Vector3.UnitX, ProceduralGlobe.FieldOfView, .1f, 100_000, Vector4.One, default)
+            { Sky = sky, Water = ReferenceWater.Create(planet, pole, sky, 0, 0, 0) };
+        var near = ReferenceSunlight.Apply(camera, 0, 0).Sunlight!.Value;
+        var globe = ProceduralGlobe.Frame(1, ReferenceSunlight.OnGlobe(camera, near)).Scene!.Value;
+        Check(globe.Sunlight is null && globe.Water is { Ice: not null } sea && sea.Sunlight == near && near.Ambient.X > 0, "The ice over the globe is dark.");
 
         int lakes = 0, closed = 0;
         Span<PlanetLake> found = stackalloc PlanetLake[8];
