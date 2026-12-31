@@ -149,6 +149,7 @@ internal sealed partial class VolumeExploration
         {
             token.ThrowIfCancellationRequested();
             Props?.Pump();
+            CaveProps?.Pump();
             Drain(terrain);
             visuals.Update(terrain.WorldIdentity, _published, construction, preview);
             var sequence = ++_sequence;
