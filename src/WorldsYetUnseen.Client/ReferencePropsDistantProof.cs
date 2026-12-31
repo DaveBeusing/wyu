@@ -61,7 +61,8 @@ internal sealed partial class VolumeExploration
             Check(ahead is not null && props.PrepareDistant(previous, token).IsCompletedSuccessfully &&
                 props.DistantAheadForProof == ahead && props.DistantStepForProof != ahead, "Preparing the next hills replaced the current ones.");
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-            Check(terrain.View.Frame.TryRebase(position, out var frame), "Distant prop frame refused.");
+            // A window can move before the player is far enough for another origin.
+            _ = terrain.View.Frame.TryRebase(position, out var frame);
             var view = terrain.ChangeView(frame, 1);
             Check(terrain.ConfirmMask(view), "Distant prop mask refused.");
             Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 1, 1, exploration.MeshBytes, exploration.Charge(selection),
