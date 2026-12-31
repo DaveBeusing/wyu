@@ -906,6 +906,19 @@ internal sealed partial class VolumeExploration
             ? TakeoffStatus.TerrainPending : LaunchSurface.Check(lease, Descriptor, foot);
     }
 
+    // The exact ground costs about ten microseconds, and a world can have 65,536 edited cells. Neighbors share one look:
+    // the ground falls by less than this many metres for each metre to the side.
+    private const double SteepestGround = 4;
+
+    private bool IsAboveClearance(PlanetVector vertex, ref PlanetVector known, ref double floor)
+    {
+        var height = Length(vertex) - Descriptor.RadiusMeters - LandingFootprint.OuterHeight + 8;
+        if (height <= floor - SteepestGround * Length(Subtract(vertex, known)))
+            return false;
+        (known, floor) = (vertex, FlightFloor(vertex));
+        return height > floor;
+    }
+
     private bool TryFlightPad(VolumeStreamingCoordinator terrain, PlanetVector anchor, out PlanetVector pad,
         out string digest, out string blocked) => TryFlightPad(terrain, anchor, out pad, out digest, out blocked, out _);
 
@@ -925,12 +938,15 @@ internal sealed partial class VolumeExploration
         digest = Convert.ToHexStringLower(SHA256.HashData(overlayBytes));
         blocked = "terrain edits exceed the flight clearance envelope";
         status = TakeoffStatus.TerrainRaisedTooHigh;
+        // The ground never counts below the reference radius, so everything up to here is clear without a look at it.
+        var limit = Descriptor.RadiusMeters + LandingFootprint.OuterHeight - 8;
+        var (known, floor) = (default(PlanetVector), double.NegativeInfinity);
         for (var offset = 8; offset < overlayBytes.Length; offset += 32)
         {
             var row = overlayBytes.AsSpan(offset, 24);
             var vertex = new PlanetVector(BinaryPrimitives.ReadInt64LittleEndian(row),
                 BinaryPrimitives.ReadInt64LittleEndian(row[8..]), BinaryPrimitives.ReadInt64LittleEndian(row[16..]));
-            if (Length(vertex) > FlightBoundary(vertex) - 8)
+            if (Length(vertex) > limit && IsAboveClearance(vertex, ref known, ref floor))
                 return false;
         }
 

@@ -22,6 +22,7 @@ internal static partial class GameHost
             Fly(planet, start);
             LookUp(planet, start);
             WatchTheSea(planet, start);
+            Console.WriteLine(RunEditProofWorld(world => Task.FromResult(VolumeExploration.VerifyEditClearance(world, planet))));
             var (summit, shallow) = FindExtremes(planet);
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             foreach (var place in new[] { start, summit })
@@ -178,5 +179,42 @@ internal sealed partial class VolumeExploration
             return "";
         }
         throw new InvalidOperationException($"No pad at {Length(place) - planet.Descriptor.RadiusMeters:0} m: {string.Join(", ", reasons)}.");
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    /// <summary>The fast look at edited cells must give the answer of the exact one, also on the steepest ground.</summary>
+    internal static string VerifyEditClearance(WorldSafetyPorts world, ReferencePlanet planet)
+    {
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        var random = new Random(4);
+        var radius = planet.Descriptor.RadiusMeters;
+        var peaks = Enumerable.Range(0, 4_000).Select(_ => Unit(new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5)))
+            .OrderByDescending(direction => planet.DistantHeight(Scale(direction, radius))).Take(6).ToArray();
+        var spent = TimeSpan.Zero;
+        var (cells, above) = (0, 0);
+        foreach (var peak in peaks)
+        {
+            var middle = Scale(peak, radius + planet.FlightFloor(Scale(peak, radius)) + LandingFootprint.OuterHeight - 8);
+            var (known, floor) = (default(PlanetVector), double.NegativeInfinity);
+            // Around the limit itself, and one block of cells as a brush leaves it.
+            foreach (var lift in new[] { 0, -LandingFootprint.OuterHeight })
+            for (var index = 0; index < 4_096; index++)
+            {
+                var vertex = Add(middle, new((index & 15) - 8, (index >> 4 & 15) - 8, (index >> 8) - 8));
+                vertex = Add(vertex, Scale(peak, lift));
+                var started = Stopwatch.GetTimestamp();
+                var fast = Length(vertex) > radius + LandingFootprint.OuterHeight - 8 && exploration.IsAboveClearance(vertex, ref known, ref floor);
+                spent += lift == 0 ? default : Stopwatch.GetElapsedTime(started);
+                if (fast != Length(vertex) > exploration.FlightBoundary(vertex) - 8)
+                    throw new InvalidOperationException($"The clearance of the edited cell {vertex} differs.");
+                (cells, above) = (cells + 1, above + (fast ? 1 : 0));
+            }
+        }
+        if (above == 0 || above == cells)
+            throw new InvalidOperationException("The clearance check met one side of the limit only.");
+        return FormattableString.Invariant(
+            $"PASS: clearance of {cells} edited cells on the summits of seed {planet.Descriptor.Seed}, {spent.TotalMicroseconds / (cells / 2):0.00} us for each cell close to the ground.");
     }
 }
