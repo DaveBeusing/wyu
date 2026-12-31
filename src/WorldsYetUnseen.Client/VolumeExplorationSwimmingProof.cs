@@ -39,6 +39,10 @@ internal sealed partial class VolumeExploration
 
         // Out of the air into the water, without input.
         var state = new PlanetWalkState(Scale(up, planet.Descriptor.RadiusMeters + level + 3), heading, default);
+        var endpoint = exploration.Camera(terrain.View, state.Position, state.Heading, (ReferenceWeather.InitialTick, 1));
+        var successor = exploration.Camera(terrain.View, state.Position, state.Heading, (ReferenceWeather.InitialTick + 1, 0));
+        Check(endpoint.Water is not null && endpoint.Water == successor.Water,
+            "Water rejected the interpolation endpoint or changed across its canonical successor.");
         exploration._footing = false;
         var deepest = 0d;
         for (var step = 0; step < 600; step++)

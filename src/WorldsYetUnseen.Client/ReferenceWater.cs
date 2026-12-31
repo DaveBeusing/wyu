@@ -171,6 +171,9 @@ internal sealed partial class VolumeExploration
     {
         if (cave is not null || reference is not { HasSea: true } || !AudioSettings.Sea || camera.Sky is not { } sky)
             return null;
+        if (!VolumeCloudProfile.TryNormalizePresentationClock(clock.Tick, clock.Fraction, out var tick, out var fraction))
+            throw new ArgumentOutOfRangeException(nameof(clock));
+        clock = (tick, fraction);
         var cloudiness = _weather is null ? 0 : (float)_weather.EvaluateCloudiness(WeatherPosition(camera.Position, _flightPad), clock.Tick, clock.Fraction);
         return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction) with
         {
