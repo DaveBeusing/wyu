@@ -61,7 +61,8 @@ internal sealed partial class VolumeExploration
             Check(ahead is not null && props.PrepareDistant(previous, token).IsCompletedSuccessfully &&
                 props.DistantAheadForProof == ahead && props.DistantStepForProof != ahead, "Preparing the next hills replaced the current ones.");
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-            Check(terrain.View.Frame.TryRebase(position, out var frame), "Distant prop frame refused.");
+            // A window can move before the player is far enough for another origin.
+            _ = terrain.View.Frame.TryRebase(position, out var frame);
             var view = terrain.ChangeView(frame, 1);
             Check(terrain.ConfirmMask(view), "Distant prop mask refused.");
             Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 1, 1, exploration.MeshBytes, exploration.Charge(selection),
@@ -163,6 +164,38 @@ internal sealed partial class ReferenceProps
             $"{elapsed.TotalMilliseconds:F0} ms";
     }
 
+    /// <summary>The hills around the densest forests must fit into the limits, or their farthest trees would be cut off.</summary>
+    internal static string VerifyForests(ReferencePlanet planet, CancellationToken token)
+    {
+        var props = new ReferenceProps(planet, distant: true);
+        var radius = planet.Descriptor.RadiusMeters;
+        var random = new Random(3);
+        var (forests, most, cells, slowest) = (0, 0, 0, TimeSpan.Zero);
+        for (var index = 0; index < 20_000 && forests < 8; index++)
+        {
+            var up = FlightVector.Unit(new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5));
+            var height = planet.DistantHeight(FlightVector.Scale(up, radius));
+            if (height < 5)
+                continue;
+            var place = FlightVector.Scale(up, radius + height);
+            var weights = planet.Climate!.Evaluate(place).Weights;
+            if (weights[(int)ClimateZone.TemperateForest] + weights[(int)ClimateZone.TropicalForest] < 250)
+                continue;
+            forests++;
+            var aside = Math.Abs(up.X) < .8 ? new PlanetVector(1, 0, 0) : new PlanetVector(0, 1, 0);
+            var ahead = FlightVector.Unit(FlightVector.Subtract(aside, FlightVector.Scale(up, FlightVector.Dot(aside, up))));
+            var started = Stopwatch.GetTimestamp();
+            var plan = props.PlaceDistant(VolumeStreamingSelection.Select(planet.Descriptor, place, ahead), token);
+            slowest = TimeSpan.FromTicks(Math.Max(slowest.Ticks, Stopwatch.GetElapsedTime(started).Ticks));
+            most = Math.Max(most, plan.Cells.Sum(cell => cell.Placements.Length));
+            cells = Math.Max(cells, plan.Cells.Length);
+            Check(plan.Cells.All(cell => cell.Placements.Length <= props.DistantCandidates), "A group of a forest is too large.");
+        }
+        Check(forests > 0 && most > 1000 && most < DistantInstanceCapacity - 200 && cells < DistantCellCapacity,
+            $"{forests} forests put up to {most} trees and stones on {cells} hill cells.");
+        return $"PASS: {forests} forests of seed {planet.Descriptor.Seed}: at most {most} of {DistantInstanceCapacity} trees and stones on the hills, {slowest.TotalMilliseconds:F0} ms.";
+    }
+
     /// <summary>A landing shows near ground first, then the hills outwards, and ends with the direct placement.</summary>
     internal static async Task VerifyDistantRevealAsync(ReferencePlanet planet, VolumeStreamingCoordinator terrain,
         VolumePublicationInfo publication, VolumeStreamingSelection selection, PlanetVector position,
@@ -213,6 +246,7 @@ internal sealed partial class ReferenceProps
         private readonly HashSet<PropCellKey> _fadeIn = [];
         private readonly List<HashSet<(PropCellKey, uint)>> _frames = [];
         private readonly VisibleProp[] _visible;
+        private readonly uint[] _models;
         private PropPoint _eye;
 
         internal DistantScreen(ReferenceProps props)
@@ -220,6 +254,7 @@ internal sealed partial class ReferenceProps
             _admission = (PropCellAdmission)Field("Admission");
             _streamReady = (Array)Field("Ready");
             _visible = new VisibleProp[props.InstanceCapacity];
+            _models = [.. props._assets.Select(asset => asset.Model.Model)];
             props.StagedForProof = (request, fadeIn) =>
             {
                 _ready.Add(request);
@@ -293,9 +328,9 @@ internal sealed partial class ReferenceProps
         {
             foreach (var visible in Visible())
             {
-                var model = (int)visible.Model - 1;
+                var model = Array.IndexOf(_models, visible.Model);
                 // Grass and scree have no counterpart on the hills.
-                if (model is not (StoneModelIndex or TreeModelIndex))
+                if (model != StoneModelIndex && !IsTree(model))
                     continue;
                 Check(_admission.TryRead(visible, out var data, out var origin), "A visible prop has no data.");
                 yield return (visible.Id.Cell, Candidate(new(visible.Id, model, new(origin.X, origin.Y, origin.Z),

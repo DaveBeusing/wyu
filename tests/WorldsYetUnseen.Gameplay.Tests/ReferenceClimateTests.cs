@@ -153,6 +153,84 @@ internal static class ReferenceClimateTests
         static uint Green(uint color) => color >> 8 & 255;
     }
 
+    internal static void ForestsShadeTheirFloor()
+    {
+        var climate = new ReferenceClimate(42, Radius);
+        var groves = new ReferenceGroves(42, Radius);
+        int shaded = 0, open = 0;
+        double inside = 0, clearing = 0;
+        for (var i = 0; i < 200_000; i++)
+        {
+            var place = Spread(i, 200_000, 10);
+            var sample = climate.Evaluate(place);
+            if (sample.Weights[(int)ClimateZone.TemperateForest] < 250)
+                continue;
+            var density = groves.Density(place, .95);
+            Require(density is >= 0 and <= 1 && Math.Abs(density - groves.Density(new(place.X * 2, place.Y * 2, place.Z * 2), .95)) < 1e-6, "The height changed a group of trees.");
+            // The green part of the color, which grass has and the floor of a forest lacks.
+            var color = climate.Color(place, 1);
+            var green = (color >> 8 & 255) / (double)Math.Max(1, color & 255);
+            if (density == 1) (shaded, inside) = (shaded + 1, inside + green);
+            else if (density == 0) (open, clearing) = (open + 1, clearing + green);
+        }
+        Require(shaded > 100 && open > 10 && inside / shaded < .75 * clearing / open, $"{shaded} groups and {open} clearings have the greens {inside / shaded:F2} and {clearing / open:F2}.");
+    }
+
+    internal static void RainTurnsToSnowInTheCold()
+    {
+        var planet = new ReferencePlanet(Guid.NewGuid(), 42, ReferenceWorld.SummitSea);
+        var climate = planet.Climate!;
+        var (snow, sleet, rain, covered) = (0, 0, 0, 0);
+        foreach (var tick in new ulong[] { 0, 9_000, 18_000, 27_000 })
+            for (var index = 0; index < 2_000; index++)
+            {
+                var place = Spread(index, 2_000, index % 5 * 40);
+                var sun = ReferenceWeather.SunDirection(tick);
+                var elevation = (place.X * sun.X + place.Y * sun.Y + place.Z * sun.Z) / (Radius + index % 5 * 40);
+                var air = ReferenceClimate.AirTemperature(climate.Evaluate(place), elevation, 1);
+                var share = ReferenceSnowfall.Share(planet, place, tick, 1);
+                Require(share is >= 0 and <= 1 && (air > -2 || share == 1) && (air < 3 || share == 0), $"At {air} °C the frozen part is {share}.");
+                Require(share == ReferenceSnowfall.Share(planet, place, tick, 1), "The same place and time give another part.");
+                (snow, sleet, rain) = share == 1 ? (snow + 1, sleet, rain) : share == 0 ? (snow, sleet, rain + 1) : (snow, sleet + 1, rain);
+                covered += ReferenceSnowfall.Covers(planet, place) ? 1 : 0;
+                Require(!ReferenceSnowfall.Covers(planet, Spread(index, 2_000, .5)), "Snow lies on the beach.");
+            }
+        Require(snow > 400 && sleet > 100 && rain > 2_000 && covered > 400, $"{snow} snow, {sleet} sleet, {rain} rain, {covered} covered.");
+
+        // From a meadow up to a summit nothing jumps, and it only gets whiter.
+        var before = -1d;
+        var (first, last) = (0d, 0d);
+        for (var height = 2.0; height <= 160; height += .25)
+        {
+            var share = ReferenceSnowfall.Share(planet, At(38, 1, 4, height), 0, .7);
+            Require(before < 0 || share >= before && share - before < .03, $"At {height} m the frozen part jumps from {before} to {share}.");
+            (first, last, before) = (before < 0 ? share : first, share, share);
+        }
+        Require(first == 0 && last == 1, $"The climb leads from {first} to {last}.");
+
+        // Snow lies where snow falls: the weather over cold ground has rain clouds.
+        var weather = new ReferenceWeather(planet);
+        var (seen, showers) = (0, 0);
+        for (var index = 0; index < 1_500; index += 3)
+        {
+            var place = Spread(index, 1_500, 10);
+            if (!ReferenceSnowfall.Covers(planet, place))
+                continue;
+            for (var tick = 0UL; tick < 144_000; tick += 3_600)
+            {
+                seen++;
+                showers += ReferenceRain.Strength(weather, planet.Descriptor, place, tick, 0) is var strength and > .05f &&
+                    ReferenceSnowfall.Share(planet, place, tick, strength) > .5 ? 1 : 0;
+            }
+        }
+        Require(showers > seen / 100 && showers < seen / 5, $"Snow falls in {showers} of {seen} looks at white ground.");
+
+        var far = new ReferencePlanet(Guid.NewGuid(), 42);
+        for (var index = 0; index < 200; index++)
+            Require(ReferenceSnowfall.Share(far, Spread(index, 200, 80), 27_000, 1) == 0 && !ReferenceSnowfall.Covers(far, Spread(index, 200, 80)),
+                "It snows in a world without a climate.");
+    }
+
     private static PlanetVector At(double latitude, double index, double count, double height)
     {
         var (sin, cos) = Math.SinCos(latitude * Math.PI / 180);

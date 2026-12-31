@@ -24,6 +24,7 @@ internal static class GameplayAudioRecipesTests
             Check(CavePlanet.TryFootstep(rock, out var heard) && heard == step, "Cave rock mapping");
         Check(!CavePlanet.TryFootstep(0, out _) && !CavePlanet.TryFootstep((ushort)ReferenceTerrainMaterial.Basalt, out _), "Unknown cave rock invented a step");
         Check(GameplayAudioRecipes.Describe(GameplaySound.SlateFootstep) == new GameplaySoundRecipe(GameplayAudioBus.Footsteps, false), "Slate step must finish");
+        Check(GameplayAudioRecipes.Describe(GameplaySound.SnowFootstep) == new GameplaySoundRecipe(GameplayAudioBus.Footsteps, false), "Snow step must finish");
         foreach (var action in new[] { GameplaySound.TerrainDig, GameplaySound.TerrainFill, GameplaySound.BlockPlace, GameplaySound.BlockDismantle })
             Check(GameplayAudioRecipes.Describe(action) == new GameplaySoundRecipe(GameplayAudioBus.Actions, false), "Actions must finish");
         Reject(() => GameplayAudioRecipes.Describe((GameplaySound)999));
@@ -50,8 +51,12 @@ internal static class GameplayAudioRecipesTests
         var prints = Enum.GetValues<GameplaySound>().Select(sound => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             MemoryMarshal.AsBytes(GameplayAudioRecipes.CreatePcm(sound, 48000).AsSpan())))).ToArray();
         Check(prints.Distinct().Count() == prints.Length, "Two sounds share one recording");
+        Check(Loudness(GameplaySound.SnowFootstep) < .5 * Loudness(GameplaySound.BasaltFootstep), "Snow does not muffle a step");
         Reject(() => GameplayAudioRecipes.CreatePcm(GameplaySound.CaveAir, 7999));
         Reject(() => GameplayAudioRecipes.CreatePcm(GameplaySound.CaveAir, 192001));
+
+        static double Loudness(GameplaySound sound) =>
+            Math.Sqrt(GameplayAudioRecipes.CreatePcm(sound, 48000).Average(static sample => (double)sample * sample));
     }
 
     internal static void CaveEnvelopeIsContinuousAndDoesNotChooseARegion()

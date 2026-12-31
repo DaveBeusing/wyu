@@ -56,8 +56,8 @@ internal sealed partial class VolumeExploration
             (false, CavePlanet.ShallowRock) => "Shallow rock",
             (false, CavePlanet.MiddleRock) => "Middle rock",
             (false, CavePlanet.DeepRock) => "Deep rock",
-            (false, CavePlanet.Ore) => "Ember ore",
-            (false, CavePlanet.Coal) => "Coal",
+            (_, CavePlanet.Ore) => "Ember ore",
+            (_, CavePlanet.Coal) => "Coal",
             _ => null,
         };
         var stride = _selection is { } selection && !hit.IsTransition

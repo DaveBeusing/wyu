@@ -179,7 +179,8 @@ static void VerifyProduction(string clientAssembly)
     NativeVolumeFullFrameTimingVerifierProbe.VerifyCollector(client);
     var gameplay = Assembly.LoadFrom(Path.Combine(Path.GetDirectoryName(clientPath)!, "WorldsYetUnseen.Gameplay.dll"));
     var planetType = gameplay.GetType("WorldsYetUnseen.Gameplay.ReferencePlanet", throwOnError: true)!;
-    var planet = Activator.CreateInstance(planetType, new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), 42UL)!;
+    var referenceWorld = Enum.Parse(gameplay.GetType("WorldsYetUnseen.Gameplay.ReferenceWorld", throwOnError: true)!, "FarHorizon");
+    var planet = Activator.CreateInstance(planetType, new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), 42UL, referenceWorld)!;
     var descriptor = (PlanetDescriptor)planetType.GetProperty("Descriptor")!.GetValue(planet)!;
     var field = (PlanetDensityField)planetType.GetProperty("Field")!.GetValue(planet)!;
     var globe = client.GetType("WorldsYetUnseen.Client.ProceduralGlobe", throwOnError: true)!;

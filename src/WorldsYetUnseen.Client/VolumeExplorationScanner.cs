@@ -13,7 +13,7 @@ internal sealed partial class VolumeExploration
     {
         if (terrain.Statistics.Stopped)
             return TerrainClosedNotice;
-        if (cave is null)
+        if (!HasOre)
         {
             var hit = TraceTerrainAim(terrain, state, out var status, out _);
             if (status is not (VolumeQueryStatus.Contact or VolumeQueryStatus.Clear))
@@ -24,15 +24,21 @@ internal sealed partial class VolumeExploration
                 ReferenceTerrainMaterial.OchreStone => "ochre stone",
                 _ => "unknown rock",
             };
-            return $"Scanner: {rock}\nThis world has no ore. The Ember worlds have some.";
+            return $"Scanner: {rock}\nThis world has no ore. {ReferencePlanet.SummitSeaName} and the Ember worlds have some.";
         }
 
         using var lease = terrain.TryRead();
         var reach = ReadInventory() is { } current ? OreScanner.ReachOf(current.Items) : OreScanner.ReachMeters;
         if (lease is null || lease.Info != _published ||
-            !InventoryOrePreview.TryScan(lease, cave.Field, state.Position, reach, out var ore, out var coal))
+            !InventoryOrePreview.TryScan(lease, Field, state.Position, reach, out var ore, out var coal))
             return ScanHeldNotice;
-        return DescribeScan(reach, ore, cave.HasCoal ? coal : null, state.Position, () => ReadLookDirection(state));
+        PlanetVector Look() => ReadLookDirection(state);
+        var near = DescribeScan(reach, ore, HasCoal ? coal : null, state.Position, Look);
+        if (cave is not null || ore.Cells > 0 && coal.Cells > 0 ||
+            !InventoryOrePreview.TryFindDeposits(lease, planet, state.Position, out var farOre, out var farCoal))
+            return near;
+        return near + DescribeFar("Ember ore", ore.Cells > 0 ? null : farOre, state.Position, Look) +
+            DescribeFar("Coal", coal.Cells > 0 ? null : farCoal, state.Position, Look);
     }
 
     private static string RefusedScanNotice(VolumeQueryStatus status, string scanKey) => status switch
@@ -51,6 +57,11 @@ internal sealed partial class VolumeExploration
         return found.Length > 0 ? $"Scanner: {found}" : FormattableString.Invariant(
             $"Scanner: no ore{(coal is null ? "" : " or coal")} within {reach:0} m");
     }
+
+    /// <summary>A deposit beyond the reach of the scan. Its cells are not counted from so far away.</summary>
+    private static string DescribeFar(string name, PlanetVector? deposit, PlanetVector foot, Func<PlanetVector> look) =>
+        deposit is { } place && PlanetBearing.Measure(foot, place, look) is { } bearing ? FormattableString.Invariant(
+            $"\n{name} deposit {bearing.Distance:0} m · {bearing.Direction?.TrimEnd('.') ?? "at your feet"}") : "";
 
     private static string? DescribeDeposit(double reach, string name, string cells, OreScan scan, PlanetVector foot, Func<PlanetVector> look)
     {

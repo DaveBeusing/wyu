@@ -8,8 +8,8 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class ReferenceProps
 {
-    // Grass and scree stay passable. Only these candidates can become a rock or a tree.
-    private const uint FirstSolidOrdinal = 5;
+    // Grass and scree stay passable. Only these candidates can become a rock, a tree or a fallen trunk. With a climate every one can.
+    private uint FirstSolidOrdinal => planet.Climate is null ? 5u : 0;
     // Covers the longest rock at its steepest lean, the body and one step.
     private const double SolidReach = 1.9;
     // Boxes continue below the ground, so that no gap opens under them on a slope.
@@ -17,6 +17,7 @@ internal sealed partial class ReferenceProps
     // Half width, height above the ground and half depth, before the size of the instance. The rock follows Boulder 01.
     internal static readonly PlanetVector RockShape = new(0.55, 0.8, 0.8);
     internal static readonly PlanetVector TrunkShape = new(0.16, 2, 0.16);
+    internal static readonly PlanetVector LogShape = new(ReferenceFoliage.LogReach, 1.45 * ReferenceFoliage.LogRadius, ReferenceFoliage.LogRadius);
     internal static readonly bool SolidUnlessOff = Environment.GetEnvironmentVariable("WYU_SOLID_PROPS") != "off";
     private readonly Dictionary<(PropCellKey Cell, uint Ordinal), ConstructionBox?> _solid = [];
     private VolumePublicationInfo _solidGround;
@@ -86,14 +87,14 @@ internal sealed partial class ReferenceProps
     {
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
         var up = Unit(surface);
-        return TryStand(lease, ordinal, hash, up, ExpectedElevation(surface), hits, out var kind, out var foot, out var ground) && kind is 1 or 2
-            ? SolidBox(kind, hash, up, foot, ground) : null;
+        return TryStand(lease, ordinal, hash, up, ExpectedElevation(surface), hits, out var kind, out var size, out var foot, out var ground) && (kind == 1 || IsTree(kind) || kind == (int)ReferencePlant.DeadWood)
+            ? SolidBox(kind, size, hash, up, foot, ground) : null;
     }
 
     // The box takes the rotation and the offset of the drawn instance, see Place.
-    private ConstructionBox SolidBox(int kind, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector ground)
+    private ConstructionBox SolidBox(int kind, float scale, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector ground)
     {
-        var (shape, scale, spin) = (kind == 1 ? RockShape : TrunkShape, Size(hash), Spin(hash));
+        var (shape, spin) = (kind switch { 1 => RockShape, (int)ReferencePlant.DeadWood => LogShape, _ => TrunkShape }, Spin(hash));
         var axis = up;
         var turn = ReferenceStones.Tilt(Narrow(up)) * spin;
         if (texturedStones && kind == 1)
@@ -101,6 +102,8 @@ internal sealed partial class ReferenceProps
             (turn, var offset) = ReferenceStones.Rest(Narrow(ground), spin, scale);
             (axis, foot) = (Unit(ground), Add(foot, new(offset.X, offset.Y, offset.Z)));
         }
+        else if (kind == (int)ReferencePlant.DeadWood)
+            (turn, axis) = (ReferenceStones.Tilt(Narrow(ground)) * spin, Unit(ground));
         var side = Vector3.Transform(Vector3.UnitX, turn);
         var x = new PlanetVector(side.X, side.Y, side.Z);
         x = Unit(Subtract(x, Scale(axis, Dot(x, axis))));

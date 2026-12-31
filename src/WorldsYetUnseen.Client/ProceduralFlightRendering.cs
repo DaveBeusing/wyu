@@ -82,7 +82,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal R09NativeUploadGate? R09UploadGate { get; private set; }
     internal R09IndependentTexturePressure? TexturePressure { get; } = qualifyR09 && R09IndependentTexturePressure.Requested
         ? new() : null;
-    private VolumeTerrainColorEvaluator? _colorEvaluator;
+    private VolumeTerrainSurfaceEvaluator? _colorEvaluator;
     private D3D12TextureHandoff? _materialStream;
     private D3D12TextureView? _materialCut;
     private MaterialPalette? _renderMaterialPalette;
@@ -178,18 +178,18 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal void SetBiomes(ReferenceBiomes biomes)
     {
         Biomes = biomes;
-        _colorEvaluator = [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, material) => biomes.Color(position, material);
+        _colorEvaluator = [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, normal, material) => biomes.Color(position, normal, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
         RuntimeHelpers.PrepareDelegate(_colorEvaluator);
-        _ = _colorEvaluator(default, (ushort)ReferenceTerrainMaterial.Basalt);
+        _ = _colorEvaluator(new(0, 1, 0), Vector3.UnitY, (ushort)ReferenceTerrainMaterial.Basalt);
         if (BiomeQueryCounters.Current is { } counters)
             _colorEvaluator = counters.Count(_colorEvaluator);
     }
 
     internal void SetCaveColors()
     {
-        _colorEvaluator = CavePlanet.Color;
+        _colorEvaluator = static (position, _, material) => CavePlanet.Color(position, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
     }
@@ -532,7 +532,7 @@ internal static partial class ProceduralGlobe
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
         bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null)
     {
-        var globe = Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        var globe = Build(planet.Descriptor, planet.SampleDistantLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
         // The textured and the grouped globe have their own bounds and keep the plain surface.
         if (hills is null || textured || mode != MeshMode.Baseline)
             return globe;
@@ -670,6 +670,9 @@ internal static partial class ProceduralGlobe
         }
 
         var material = sampleMaterial(vertex);
+        // A deposit is a few metres wide. One of these triangles would show it as a hill of ore.
+        if (biomes is not null && ReferencePlanet.IsDeposit(material))
+            material = (ushort)ReferenceTerrainMaterial.Basalt;
         return new(position, material, SurfaceColor(position, material, biomes));
     }
 
@@ -804,7 +807,7 @@ internal static partial class ProceduralGlobe
         new(sequence, camera.Sky is not null || camera.Fog is not null ? camera.ClearColor : Space,
             new RenderScene(Matrix4x4.Identity, camera.Tint,
                 Matrix4x4.CreateLookTo(Float(camera.Position), camera.Forward, camera.Up), FieldOfView, 1f, 10_000f)
-            { Sunlight = camera.Sunlight })
+            { Sunlight = camera.Sunlight, Water = camera.Water })
         { Sky = camera.Sky };
 
     internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere)

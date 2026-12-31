@@ -1,6 +1,8 @@
 using Groundwork.Core;
+using Groundwork.Persistence;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
 using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
 
 namespace WorldsYetUnseen.Client;
@@ -15,6 +17,9 @@ internal static partial class GameHost
         foreach (var profile in new (bool Connected, bool Coal)[] { (false, false), (true, false), (true, true) })
             Console.WriteLine($"PASS: {RunEditProofWorld(world => VolumeExploration.VerifyOreScannerAsync(world, profile.Connected, profile.Coal, cancel.Token))}");
         Console.WriteLine($"PASS: {RunEditProofWorld(world => VolumeExploration.VerifyReferenceScanAsync(world, cancel.Token))}");
+        var (mining, saved, middle) = RunEditProofWorld(world => VolumeExploration.VerifySummitSeaMiningAsync(world, cancel.Token));
+        Console.WriteLine($"PASS: {mining}");
+        Console.WriteLine($"PASS: {RunEditProofWorld(world => VolumeExploration.VerifyMinedSummitSeaAsync(world, saved, middle, cancel.Token), saved.Tick)}");
     }
 }
 
@@ -42,6 +47,119 @@ internal sealed partial class VolumeExploration
             DescribeScan(5, default, below, foot, Look) == $"Scanner: {coalBelow}" &&
             DescribeScan(5, below, below, foot, Look) == $"Scanner: Ember ore 3.0 m\nDirectly below\n1 ore cell within 5 m\n{coalBelow}",
             "A scan of a world with coal has the wrong text.");
+    }
+
+    /// <summary>Follows the scanner of a new Summit Sea game to its nearest deposit and digs until nothing is left.</summary>
+    internal static async Task<(string Result, VolumeCheckpoint Saved, PlanetVector Middle)> VerifySummitSeaMiningAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42, ReferenceWorld.SummitSea);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, freeTestWorld: true);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var start = planet.PredictSpawn()!.Value;
+        var deposit = new PlanetDeposit[1];
+        Check(planet.FindDeposits(start, ReferencePlanet.DepositReachMeters, deposit) == 1, "The start has no deposit nearby.");
+        var radius = planet.Descriptor.RadiusMeters;
+        var axis = new PlanetVector(deposit[0].X, deposit[0].Y, deposit[0].Z);
+        var foot = Scale(axis, radius + planet.GroundHeight(Scale(axis, radius)) + .3);
+        var state = new PlanetWalkState(foot, East, default);
+        var begin = await exploration.PublishScanTerrainAsync(terrain, foot, token).ConfigureAwait(false);
+        var isOre = deposit[0].Material == CavePlanet.Ore;
+        var name = isOre ? "Ember ore" : "Coal";
+
+        PlanetVector? Find(PlanetVector from)
+        {
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Deposit read refused.");
+            Check(InventoryOrePreview.TryFindDeposits(lease, planet, from, out var ore, out var coal), "The deposits were not read.");
+            return isOre ? ore : coal;
+        }
+
+        int Held() => exploration.ReadInventory()!.Items.Count(isOre ? InventoryItem.Ore : InventoryItem.Coal);
+
+        var middle = Find(foot) ?? throw new InvalidOperationException("The scanner does not know the deposit below the player.");
+        Check(Find(start) == middle && Length(Subtract(middle, foot)) < 12, "The scanner points elsewhere.");
+        var text = exploration.ScanTerrain(terrain, state);
+        Check(text.StartsWith("Scanner: ", StringComparison.Ordinal) && text.Contains(name, StringComparison.Ordinal) &&
+            !text.Contains("no ore.", StringComparison.Ordinal), $"The scan above a deposit says: {text}");
+
+        // Every natural cell of the deposit, and holes of the module on a grid that covers them.
+        var center = planet.Descriptor.SampleAt(middle).Vertex;
+        var cells = new List<LatticeCoordinate>();
+        for (var x = -12; x <= 12; x++)
+        for (var y = -12; y <= 12; y++)
+        for (var z = -12; z <= 12; z++)
+            if (new LatticeCoordinate(center.X + x, center.Y + y, center.Z + z) is var cell && planet.Field.SampleMaterial(cell) == deposit[0].Material)
+                cells.Add(cell);
+        const int half = TerrainDigging.ModuleHalfWidth;
+        var (holes, mined, pointed) = (0, 0, 0);
+        var spent = new List<double>();
+        // Holes overlap by one point, because a cell goes only with all eight of its corners.
+        foreach (var hole in cells.GroupBy(cell => (X: Slot(cell.X, center.X), Y: Slot(cell.Y, center.Y), Z: Slot(cell.Z, center.Z))).Select(group => group.Key).Order())
+        {
+            // The load of a real player would end long before. This one stores everything after each hole.
+            var full = exploration.ReadInventory()!;
+            var cut = await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
+            Check(exploration.CommitInventoryRoot(cut, full, full with { Items = InventoryState.Starter with { Revision = full.Items.Revision + 1 } }, token),
+                "The inventory was not emptied.");
+            begin = await exploration.BeginAsync(token).ConfigureAwait(false);
+            terrain.BeginTick(begin);
+            var before = Held();
+            (var changed, begin) = await exploration.EditWithoutRendererAsync(terrain, begin, foot,
+                new(center.X + 2 * half * hole.X, center.Y + 2 * half * hole.Y, center.Z + 2 * half * hole.Z), VolumeBrushOperation.Remove, token, halfWidth: half).ConfigureAwait(false);
+            Check(changed, "A hole in a deposit was refused.");
+            mined += Held() - before;
+            holes++;
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
+            pointed += Find(foot) == middle ? 1 : 0;
+            spent.Add(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+        Check(mined == cells.Count && mined >= 30, $"{mined} of {cells.Count} cells reached the inventory.");
+        Check(pointed == holes - 1 && Find(foot) != middle && Find(start) != middle, $"The scanner left the deposit after {pointed} of {holes} holes.");
+        // The bytes of a save without its files.
+        var (slot, lineage) = (Guid.NewGuid(), Guid.NewGuid());
+        var bytes = VolumeCheckpointCodec.Encode(new(new(slot, 0, Guid.NewGuid()), lineage, planet.Descriptor, 1000,
+            exploration._published.TerrainRevision, ReadOverlay(terrain), []));
+        var read = VolumeCheckpointCodec.Decode(bytes, slot, lineage, planet.Descriptor);
+        Check(read is { Status: VolumeCheckpointStatus.Valid, Checkpoint: not null }, $"A world with a mined deposit is not saved ({read.Status}).");
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        terrain.Stop();
+        return (FormattableString.Invariant($"{planet.Name}: {holes} holes mined all {mined} cells of a deposit of {name} {deposit[0].DepthCells:0.0} m deep. The scanner pointed there until the last one, in at most {spent.Max():0.0} ms."), read.Checkpoint!, middle);
+
+        static long Slot(long cell, long center) => (long)Math.Floor((cell - center + half) / (2d * half));
+    }
+
+    /// <summary>A continued world knows what was mined and gives nothing twice.</summary>
+    internal static async Task<string> VerifyMinedSummitSeaAsync(WorldSafetyPorts world, VolumeCheckpoint saved, PlanetVector middle, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(saved.Planet.WorldId, saved.Planet.Seed, ReferenceWorld.SummitSea);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, freeTestWorld: true);
+        exploration._tick = saved.Tick;
+        using var terrain = exploration.CreateTerrain(saved);
+        var foot = Scale(Unit(middle), planet.Descriptor.RadiusMeters + planet.GroundHeight(middle) + .3);
+        var begin = await exploration.PublishScanTerrainAsync(terrain, foot, token, saved.TerrainRevision).ConfigureAwait(false);
+        Check(ReadOverlay(terrain).AsSpan().SequenceEqual(saved.Overlay), "Continue changed the mined ground.");
+        using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Deposit read refused."))
+            Check(InventoryOrePreview.TryFindDeposits(lease, planet, foot, out var ore, out var coal) && ore != middle && coal != middle,
+                "The scanner points to a deposit that was mined before the save.");
+        var before = exploration.ReadInventory()!.Items;
+        var center = planet.Descriptor.SampleAt(middle).Vertex;
+        foreach (var operation in new[] { VolumeBrushOperation.Add, VolumeBrushOperation.Remove })
+        {
+            (var changed, begin) = await exploration.EditWithoutRendererAsync(terrain, begin, foot, center, operation, token).ConfigureAwait(false);
+            Check(changed, "The mined place was not edited.");
+        }
+        var after = exploration.ReadInventory()!.Items;
+        Check(after.OreCount == before.OreCount && after.Count(InventoryItem.Coal) == before.Count(InventoryItem.Coal), "A mined deposit gave something again.");
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        terrain.Stop();
+        return FormattableString.Invariant($"{planet.Name}: a save of {saved.Overlay.Length} bytes of mined ground is read again. The scanner passes the empty place, and filling and digging there gives nothing.");
+    }
+
+    private static byte[] ReadOverlay(VolumeStreamingCoordinator terrain)
+    {
+        using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Overlay read refused.");
+        var bytes = new byte[lease.EditOverlayBytes];
+        Check(lease.TryWriteEditOverlay(bytes, out var written) && written == bytes.Length, "Overlay capture failed.");
+        return bytes;
     }
 
     internal static async Task<string> VerifyOreScannerAsync(WorldSafetyPorts world, bool connected, bool coal, CancellationToken token)
@@ -178,13 +296,14 @@ internal sealed partial class VolumeExploration
         }
     }
 
-    private async Task<BarrierStamp> PublishScanTerrainAsync(VolumeStreamingCoordinator terrain, PlanetVector position, CancellationToken token)
+    private async Task<BarrierStamp> PublishScanTerrainAsync(VolumeStreamingCoordinator terrain, PlanetVector position, CancellationToken token,
+        ulong revision = 1)
     {
         var selection = SelectTerrain(position, East);
         Check(terrain.View.Frame.TryRebase(position, out var frame), "Scan fixture frame refused.");
         var view = terrain.ChangeView(frame, 1);
         Check(terrain.ConfirmMask(view), "Scan fixture mask refused.");
-        Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, 1, MeshBytes, Charge(selection), Field, out var staged) ==
+        Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, revision, MeshBytes, Charge(selection), Field, out var staged) ==
             VolumeAdmission.Accepted && staged is not null, "Scan fixture terrain refused.");
         using var work = staged!;
         Check(await ExecuteTerrainAsync(work, token).ConfigureAwait(false), "Scan fixture terrain failed.");

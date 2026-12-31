@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Reflection;
 using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
@@ -20,7 +21,7 @@ internal static class BiomeBudgetProof
     private static readonly PlanetVector Pad = new(21, 4105, 16);
 
     private delegate RenderMeshRegion? Pack(ReadOnlySpan<PlanetVolumeMesh> meshes, PlanetLocalFrame origin,
-        long nativeLimit, long packingBytes, VolumeTerrainColorEvaluator? evaluator, out bool rejected, bool appearance);
+        long nativeLimit, long packingBytes, VolumeTerrainSurfaceEvaluator? evaluator, out bool rejected, bool appearance);
 
     internal static void Run()
     {
@@ -39,13 +40,13 @@ internal static class BiomeBudgetProof
             // Includes the shared palette unless an earlier proof already created it.
             var before = GC.GetTotalAllocatedBytes(precise: true);
             var biomes = new ReferenceBiomes(planet);
-            VolumeTerrainColorEvaluator color = (position, material) => biomes.Color(position, material);
-            _ = color(default, 1);
+            VolumeTerrainSurfaceEvaluator color = (position, normal, material) => biomes.Color(position, normal, material);
+            _ = color(default, Vector3.UnitY, 1);
             var setup = GC.GetTotalAllocatedBytes(precise: true) - before;
 
             before = GC.GetAllocatedBytesForCurrentThread();
             for (var i = 0; i < Evaluations; i++)
-                _ = color(new(i % 4096, 4096, i % 511), (ushort)(1 + i % 2));
+                _ = color(new(i % 4096, 4096, i % 511), Vector3.UnitY, (ushort)(1 + i % 2));
             var evaluated = GC.GetAllocatedBytesForCurrentThread() - before;
             if (evaluated != 0)
                 throw new InvalidOperationException($"The biome evaluator allocated {evaluated} bytes in {Evaluations} calls.");
@@ -68,7 +69,7 @@ internal static class BiomeBudgetProof
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"PASS: WP13 biome budgets seed={seed}, globe and near pack off={off} on={on} setup={setup} added={added} limit={LimitBytes}, evaluator bytes={evaluated}."));
 
-            (long Bytes, RenderMeshRegion Near) Concurrent(ReferenceBiomes? palette, VolumeTerrainColorEvaluator? terrain)
+            (long Bytes, RenderMeshRegion Near) Concurrent(ReferenceBiomes? palette, VolumeTerrainSurfaceEvaluator? terrain)
             {
                 using var start = new Barrier(2);
                 var allocated = GC.GetTotalAllocatedBytes(precise: true);
@@ -121,19 +122,19 @@ internal static class BiomeBudgetProof
     private static void VerifyCounters()
     {
         var good = new BiomeQueryCounters();
-        var color = good.Count(static (_, _) => 1u);
+        var color = good.Count(static (_, _, _) => 1u);
         good.AddUpload();
-        _ = color(default, 1);
+        _ = color(default, Vector3.UnitY, 1);
         good.Frame("ground", 1, 1, globeIdle: true);
         good.Frame("ground", 1, 1, globeIdle: true);
         good.Verify("ground");
 
         // New content may evaluate and upload. The next frame of the same content may not.
         good.AddUpload();
-        _ = color(default, 1);
+        _ = color(default, Vector3.UnitY, 1);
         good.Frame("ground", 1, 2, globeIdle: true);
         good.Verify("ground");
-        _ = color(default, 1);
+        _ = color(default, Vector3.UnitY, 1);
         good.Frame("ground", 1, 2, globeIdle: true);
         Refuses(() => good.Verify("ground"), "a query");
 
@@ -158,7 +159,7 @@ internal static class BiomeBudgetProof
         Refuses(() => globe.Verify("orbit"), "a globe query");
 
         var blind = new BiomeQueryCounters();
-        blind.Count(static (_, _) => 1u);
+        blind.Count(static (_, _, _) => 1u);
         blind.AddUpload();
         blind.Frame("ground", 1, 1, globeIdle: true);
         blind.Frame("ground", 1, 1, globeIdle: true);

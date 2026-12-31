@@ -398,7 +398,7 @@ internal sealed partial class VolumeExploration
             var draft = plan?.Invoke();
             var before = World;
             var life = draft is null ? null : game.PlanLife(terrain, impact is { } speed ? _player with { Velocity = Scale(Unit(_player.Position), -speed) } : _player,
-                draft.Result.State, falling);
+                draft.Result, falling);
             var cut = await game.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
             if (draft is null)
                 game.Finish(cut);
@@ -851,7 +851,7 @@ internal sealed partial class VolumeExploration
             while (flight.Phase != ProceduralFlightPhase.Landed)
             {
                 var next = flight.Propose();
-                if (far && Length(next.Position) <= game.FlightBoundary)
+                if (far && Length(next.Position) <= game.FlightBoundary(next.Position))
                 {
                     // The orbit used the renderer in between.
                     await LoadAsync(VolumeWorkClass.Recovery, terrain.View.Frame, terrain.View.RendererEpoch + 1, center, LandingFootprint.SupportCells).ConfigureAwait(false);
@@ -862,7 +862,7 @@ internal sealed partial class VolumeExploration
                 if (flight.Phase == ProceduralFlightPhase.FinalApproach)
                     next = game.ResolveTouchdown(terrain, flight.State, next, pad, revision);
                 flight.Accept(next);
-                far |= Length(next.Position) > game.FlightBoundary && flight.Phase < ProceduralFlightPhase.FinalApproach;
+                far |= Length(next.Position) > game.FlightBoundary(next.Position) && flight.Phase < ProceduralFlightPhase.FinalApproach;
                 game.PumpNearFlight(terrain);
             }
             _player = await game.PublishLandingAsync(terrain, _player, new(pad, revision, flight.Tick), token).ConfigureAwait(false);

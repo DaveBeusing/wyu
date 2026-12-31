@@ -170,7 +170,7 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Topic | Resources |
 | --- | --- |
 | Game design | [World vision and lore](docs/World_Vision_Consolidated.md) · [Energy](docs/Energy_Systems.md) · [Physics](docs/Planetary_Physics.md) |
-| Exploration | [Procedural worlds](docs/wp11-exploration.md) · [Reference planet](docs/wp11-reference-planet.md) · [Caves](docs/wp12-caves.md) · [Connected relief](docs/wp17-connected-relief.md) · [Swimming](docs/swimming.md) |
+| Exploration | [Procedural worlds](docs/wp11-exploration.md) · [Reference planet](docs/wp11-reference-planet.md) · [Summit Sea](docs/summit-sea.md) · [Caves](docs/wp12-caves.md) · [Connected relief](docs/wp17-connected-relief.md) · [Swimming](docs/swimming.md) |
 | Gameplay systems | [Inventory recovery](docs/issue-75-save-fault-evidence.md) · [Construction](docs/issue-76-construction-evidence.md) · [Modular craft](docs/issue-112-modular-craft.md) |
 | Flight and saves | [Procedural flight](docs/wp11-flight.md) · [Terrain editing and saves](docs/wp11-volume-save.md) · [Installed playtest](docs/wp11-installed-playtest.md) |
 | Visual systems | [Biomes](docs/wp13-biomes.md) · [Climate zones](docs/climate-zones.md) · [Weather and fog](docs/package-e-weather.md) · [Sky](docs/package-g-sky.md) · [Sunlight](docs/wp15-sunlight.md) · [Props](docs/wp16-props.md) |

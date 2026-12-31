@@ -1,6 +1,6 @@
 # Wading, swimming and diving
 
-`ReferenceSwimming` holds the rules for a player in water. No published world has water yet. The rules know no renderer and no terrain: they take the depth of the feet below the surface and give the pace and the vertical speed of one fixed step. The host passes that speed to `TryPlanMovementInWater` of the engine, which checks the terrain.
+`ReferenceSwimming` holds the rules for a player in water. The rules know no renderer and no terrain: they take the depth of the feet below the surface and give the pace and the vertical speed of one fixed step. The host passes that speed to `TryPlanMovementInWater` of the engine, which checks the terrain.
 
 All numbers are starting values until the owner approves them.
 
@@ -18,9 +18,20 @@ All numbers are starting values until the owner approves them.
 
 A player walks as long as the feet reach the ground at 1.35 m or less. So every beach that can be walked on leads out of the water without extra input.
 
+## In the game
+
+[Summit Sea](summit-sea.md) uses the rules. The client reads the depth from the level of the sea or the mountain lake at that place and drives the water step of the engine.
+
+- **Keys:** the key for *Climb out* rises and the key for *Second function* dives. Both are held.
+- **Air:** the sidebar shows the seconds left. Without air the diver rises, whatever the input says, and the existing survival rule costs 5 health per played second until the eyes are above water. Planning a refused step consumes neither air nor health.
+- **Temperature:** body warmth reads the same climate as snow, then blends the warmed air with the yearly water temperature by immersion. A coat stops helping once half the body is submerged. The craft keeps its existing temperature rules.
+- **Falls:** water drag alone never counts as an impact. An actual contact with shallow ground still uses the existing fall-damage rule.
+- **Holes:** the sea or a lake fills every place below its level, also a dug hole inland, because the picture shows water there.
+- **Sound:** steps splash in shallow water. Below the surface there is neither wind nor rain.
+- **Digging and building** work below the surface as above it.
+
 ## Not included
 
-- The game does not use the rules yet. That needs the new world with a sea level and an engine package with the water step.
 - Nothing lifts a player over an edge above the water. A steep cliff has to be swum around.
-- Waves do not move the player. Dug holes below the sea level stay dry.
-- `BreathState` is not part of a save yet.
+- Waves do not move the player.
+- `BreathState` is not part of a save. A diver has full air after Continue.

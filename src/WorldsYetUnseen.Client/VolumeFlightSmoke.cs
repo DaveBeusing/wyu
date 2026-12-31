@@ -192,7 +192,7 @@ internal sealed partial class VolumeExploration
         {
             VerifyEnvironmentPayload(checkpoint, landed);
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Missing restored terrain.");
-            var outer = planet.Descriptor.SampleAt(Scale(Unit(landed.Foot), FlightBoundary + 1));
+            var outer = planet.Descriptor.SampleAt(Scale(Unit(landed.Foot), FlightBoundary(landed.Foot) + 1));
             if (!skyRoute && lease.TryReadDensity(outer, out _))
                 throw new InvalidOperationException("The restore fixture must omit the upper flight corridor.");
         }
