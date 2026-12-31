@@ -9,6 +9,9 @@ internal sealed partial class VolumeExploration
     // A walker covers the remaining 4 m in one second. Builds take a fraction of that.
     private const double WalkAheadStartMeters = 8;
     private const double WalkAheadReachMeters = 6;
+    // A faster descent is a fall, not a slope or a step. It gets the same second for its build.
+    private const double FallMetersPerSecond = 6;
+    private const int FallAheadSteps = 60;
     // A walker who turns crosses beside the predicted point. Up to here its terrain window still fits.
     private const double WalkPredictionToleranceMeters = 4;
     private static readonly bool WalkPrebuild = Environment.GetEnvironmentVariable("WYU_WALK_PREBUILD") != "off";
@@ -22,7 +25,7 @@ internal sealed partial class VolumeExploration
     private bool _walkStagePending;
     private (PlanetVector Target, VolumeStreamingSelection Selection)? _walkPrediction;
 
-    private sealed record WalkAheadTerrain(VolumeStreamingWork Work, Task<bool> Build);
+    private sealed record WalkAheadTerrain(VolumeStreamingWork Work, VolumeStreamingSelection Selection, Task<bool> Build);
 
     /// <summary>Builds the terrain of the next render origin while the player keeps walking.</summary>
     /// <remarks>The result is only a donor, at most one at a time. The load at the new origin selects, admits and
@@ -37,6 +40,11 @@ internal sealed partial class VolumeExploration
             return;
         if (_walkAhead is { } outdated)
         {
+            if (outdated.Selection.Requests.SequenceEqual(next.Selection.Requests))
+            {
+                _walkStagePending = false;
+                return;
+            }
             // Its reservation returns when the cancelled build ends. A later step continues here.
             outdated.Work.Dispose();
             if (!outdated.Build.IsCompleted)
@@ -46,7 +54,7 @@ internal sealed partial class VolumeExploration
         _walkStagePending = false;
         PrepareDistantAhead(next.Selection, token);
         if (TryStageAhead(terrain, next.Selection) is { } work)
-            _walkAhead = new(work, ExecuteTerrainAsync(work, token, "walk-prebuild"));
+            _walkAhead = new(work, next.Selection, ExecuteTerrainAsync(work, token, "walk-prebuild"));
     }
 
     // Uses only the walked path, never the progress of a build.
@@ -59,18 +67,23 @@ internal sealed partial class VolumeExploration
             _walkPrediction = null;
             _walkStagePending = false;
         }
-        if (_walkPredictions == WalkPredictionsPerOrigin ||
+        var falling = IsFalling(previous, state.Position);
+        if (!falling && _walkPredictions == WalkPredictionsPerOrigin ||
             !TryPredictRebase(origin.Origin, previous, state.Position, out var target))
             return;
         if (_walkPrediction is { } known)
         {
-            // A single step beside an obstacle is not a turn.
-            _walkMisses = cave is not null || SupportsWalker(known.Selection, known.Target, target) ? 0 : _walkMisses + 1;
+            // A single step beside an obstacle is not a turn. Caves need the exact window, so only the distance counts there.
+            var fits = cave is null ? SupportsWalker(known.Selection, known.Target, target) :
+                Length(Subtract(known.Target, target)) <= WalkPredictionToleranceMeters;
+            _walkMisses = fits ? 0 : _walkMisses + 1;
             if (_walkMisses < WalkPredictionMissSteps)
                 return;
         }
         _walkMisses = 0;
-        _walkPredictions++;
+        // Short falls can end before their crossing. The walk after them keeps its own predictions.
+        if (!falling)
+            _walkPredictions++;
         _walkPrediction = (target, SelectTerrain(target, state.Heading));
         _walkStagePending = true;
     }
@@ -106,7 +119,12 @@ internal sealed partial class VolumeExploration
         return needed == 0;
     }
 
-    /// <summary>Extends the last step to the distance at which the render origin moves.</summary>
+    private static bool IsFalling(PlanetVector previous, PlanetVector position) =>
+        -Dot(Subtract(position, previous), Unit(position)) > FallMetersPerSecond * PlanetSurfaceWalker.StepSeconds;
+
+    /// <summary>Extends the last fixed step to the distance at which the render origin moves.</summary>
+    /// <remarks>A walker keeps the direction. A falling player is followed along the accelerating fall instead, because a
+    /// fall crosses the whole distance in a fraction of a second.</remarks>
     internal static bool TryPredictRebase(PlanetVector origin, PlanetVector previous, PlanetVector position, out PlanetVector target)
     {
         target = default;
@@ -114,7 +132,23 @@ internal sealed partial class VolumeExploration
         var step = Subtract(position, previous);
         var distance = Length(offset);
         var stride = Length(step);
-        if (distance < WalkAheadStartMeters || distance > PlanetLocalFrame.RebaseDistanceMeters || stride < 1e-6)
+        if (distance > PlanetLocalFrame.RebaseDistanceMeters || stride < 1e-6)
+            return false;
+        if (IsFalling(previous, position))
+        {
+            var gain = Scale(Unit(position), -PlanetSurfaceWalker.GravityStrength * PlanetSurfaceWalker.StepSeconds * PlanetSurfaceWalker.StepSeconds);
+            target = position;
+            for (var ahead = 0; ahead < FallAheadSteps; ahead++)
+            {
+                step = Add(step, gain);
+                target = Add(target, step);
+                if (Length(Subtract(target, origin)) > PlanetLocalFrame.RebaseDistanceMeters)
+                    return true;
+            }
+            target = default;
+            return false;
+        }
+        if (distance < WalkAheadStartMeters)
             return false;
         var direction = Scale(step, 1 / stride);
         var along = Dot(offset, direction);
@@ -127,9 +161,12 @@ internal sealed partial class VolumeExploration
         return true;
     }
 
-    /// <summary>Hands over the finished donor. The caller disposes it after the load.</summary>
-    private async ValueTask<VolumeStreamingWork?> TakeWalkTerrainAsync()
+    /// <summary>Hands over the donor. The caller disposes it after the load.</summary>
+    /// <remarks>A donor for the same window is worth its remaining time, because the load would start the same build again.</remarks>
+    private async ValueTask<VolumeStreamingWork?> TakeWalkTerrainAsync(VolumeStreamingSelection next)
     {
+        if (_walkAhead is { } running && running.Selection.Requests.SequenceEqual(next.Requests))
+            await ((Task)running.Build).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (_walkAhead is not { Build: { IsCompletedSuccessfully: true, Result: true } } ahead)
         {
             await DropWalkTerrainAsync().ConfigureAwait(false);
