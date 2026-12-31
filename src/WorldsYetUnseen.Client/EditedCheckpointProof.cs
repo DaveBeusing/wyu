@@ -154,8 +154,9 @@ internal sealed partial class VolumeExploration
         }
         else
         {
-            await Edit(VolumeBrushOperation.Add, slot.Cave is null ? (ushort)2 : CavePlanet.MiddleRock).ConfigureAwait(false);
-            // A deposit of Summit Sea lies below closed ground, where no ray meets the filled hole.
+            // The rock around the deposit of Summit Sea is ochre stone, so basalt shows that the fill was kept.
+            await Edit(VolumeBrushOperation.Add, slot.Cave is not null ? CavePlanet.MiddleRock : exploration.HasOre ? (ushort)1 : (ushort)2).ConfigureAwait(false);
+            // A deposit of Summit Sea lies below closed ground. Its filled hole has no surface until it is dug again.
             Check(slot.Planet is { HasDeposits: true } || Observe().Hits.Any(hit => hit.Material == (slot.Cave is null ? 2 : CavePlanet.MiddleRock)),
                 "The edited local material was not present in published collision.");
             if (exploration.HasOre)
@@ -253,7 +254,7 @@ internal sealed partial class VolumeExploration
                 var start = new PlanetVector(point.X + axis.X, point.Y + axis.Y, point.Z + axis.Z);
                 var end = new PlanetVector(point.X - axis.X, point.Y - axis.Y, point.Z - axis.Z);
                 var ray = lease.Raycast(start, end, hits, CaveQueries);
-                Check(ray.Status is VolumeQueryStatus.Contact or VolumeQueryStatus.Clear or VolumeQueryStatus.InitialOverlap, "Edited material ray was not answered.");
+                Check(ray.Status is VolumeQueryStatus.Contact or VolumeQueryStatus.Clear, "Edited material ray was not answered.");
                 observed.AddRange(hits[..ray.Count]);
             }
             return (density, observed.ToArray(), Carried());

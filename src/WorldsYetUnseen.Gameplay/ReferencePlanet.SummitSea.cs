@@ -198,8 +198,12 @@ public sealed partial class ReferencePlanet
         for (var distance = 100; distance <= 600; distance += 100)
         for (var turn = 0; turn < 12; turn++)
         {
-            var candidate = Settle(Move(place, Turn(east, north, turn * Math.Tau / 12), distance));
-            if (IsBrightLatitude(candidate) && HasOreAndCoal(candidate) && IsMild(candidate) && FindWater(candidate) is not null && IsLevelGround(candidate))
+            var rough = Move(place, Turn(east, north, turn * Math.Tau / 12), distance);
+            // The exact ground costs much more than the deposits.
+            if (!HasOreAndCoal(rough))
+                continue;
+            var candidate = Settle(rough);
+            if (IsBrightLatitude(candidate) && IsMild(candidate) && FindWater(candidate) is not null && IsLevelGround(candidate))
                 yield return candidate;
         }
     }

@@ -23,10 +23,10 @@ The seed alone decides the start. The search visits about 16,000 places in a sca
 - 3 to 40 m above the sea and 3 m above a lake, level within 2 m around the player and dry within 16 m;
 - mild: a yearly mean of 8 to 22 °C in a meadow, forest, steppe or savanna;
 - on the side of the planet where the game begins at noon;
-- within 300 m of ember ore and of coal;
+- within 300 m of ember ore and of coal. About one seed of a thousand has no such place in a mild climate and starts without one of them;
 - within 400 m of the open sea and 1.2 km of mountains. Next come other places at the sea, then all others.
 
-The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to about 0.1 s and its result is kept.
+The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to about 0.2 s and its result is kept.
 
 ## Ore and coal
 
@@ -90,7 +90,7 @@ The player [wades, swims and dives](swimming.md).
 
 ## Checks
 
-- `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them. Every start must have ore and coal within 300 m, and nine of ten must look at the water.
+- `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them. Each of them must have ore and coal within 300 m, and nine of ten must look at the water.
 - `--action-feedback-contract-proof` follows the scanner to a deposit, mines every cell of it, reads the save again and finds nothing left.
 - The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day, holds the shores of the lakes against the mesh of the hills and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
 
