@@ -133,6 +133,8 @@ internal static class Program
         ];
         (string Name, Action Run)[] tests = args.Contains("--cave-fallback-first-witness", StringComparer.Ordinal)
             ? [(nameof(ConnectedPlanetTests.CaveFallbackFirstWitness), ConnectedPlanetTests.CaveFallbackFirstWitness)] :
+            args.Contains("--measure-terrain", StringComparer.Ordinal)
+            ? [(nameof(TerrainCostMeasurement), () => TerrainCostMeasurement.Run(args.SkipWhile(static arg => arg != "--measure-terrain").Skip(1).FirstOrDefault()))] :
             args.Contains("--measure-cave-fallback", StringComparer.Ordinal)
             ? [(nameof(ConnectedPlanetTests.MeasureCaveFallback), ConnectedPlanetTests.MeasureCaveFallback)] :
             args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
