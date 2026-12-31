@@ -93,6 +93,7 @@ internal sealed partial class VolumeExploration
         if (_audio is null) return;
         // Snow falls without a sound.
         var target = _rainFall > 0 ? _rainFall * (1 - _rainSnow) * _rainShelter!.Exposure(foot) : 0;
+        if (IsUnderWater(foot)) target = 0;
         _rainLevel += Math.Clamp(target - _rainLevel, -RainLevelStep, RainLevelStep);
     }
 
@@ -113,7 +114,7 @@ internal sealed partial class VolumeExploration
     {
         // Drops need the clouds that they fall from.
         if (!RainEnabled || !RainIsCurrent || _rainFall <= 0 || _rainShelter is not { } shelter || camera.Sky?.CloudLighting is not { } light ||
-            shelter.Locate(camera.Position) is not { } eye)
+            WaterDepth(camera.Position) > 0 || shelter.Locate(camera.Position) is not { } eye)
             return null;
         const double limit = RenderRain.MaximumEyeMeters;
         var seconds = (clock.Tick + clock.Fraction) / 60;

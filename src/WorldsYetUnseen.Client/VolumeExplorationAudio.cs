@@ -63,7 +63,8 @@ internal sealed partial class VolumeExploration : IDisposable
             var after = result.State;
             var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
             audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
-            audio.Ambience(cave?.Enclosure(after.Position) ?? 0);
+            // Below the surface the wind is gone, as in a cave.
+            audio.Ambience(cave?.Enclosure(after.Position) ?? (IsUnderWater(after.Position) ? 1 : 0));
             if (RainEnabled) audio.Rain(_rainLevel);
             if (!audio.AdvanceStride(before.Position,after.Position,result.Status==PlanetWalkStatus.Moved,result.Grounded)) return;
             if (ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings)
@@ -76,7 +77,8 @@ internal sealed partial class VolumeExploration : IDisposable
             }
             if (PublishedFootstepMaterial.TryRead(terrain, _ports, _published, after.Position, after, out var material) &&
                 (cave is null ? GameplayAudioRecipes.TryFootstep(material, out var sound) : CavePlanet.TryFootstep(material, out sound)))
-                audio.Footstep(reference is not null && ReferenceSnowfall.Covers(reference, after.Position) ? GameplaySound.SnowFootstep : sound, after.Position);
+                audio.Footstep(WaterDepth(after.Position) > .03 ? GameplaySound.WadeFootstep :
+                    reference is not null && ReferenceSnowfall.Covers(reference, after.Position) ? GameplaySound.SnowFootstep : sound, after.Position);
         }
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }

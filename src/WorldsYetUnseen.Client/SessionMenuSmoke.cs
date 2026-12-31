@@ -201,7 +201,7 @@ internal static class SessionMenuSmoke
         Select(menu, InputControl.Down, 10);
         RequireCaption(menu, "> Keys Standard");
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-        RequireCaption(menu, "> Page 1/8: Movement", "Forward: W", "Second function (hold): Shift");
+        RequireCaption(menu, "> Page 1/8: Movement", "Forward: W", "Second function, dive (hold): Shift");
         // The step to the page consumes its frame. A reserved key keeps waiting and Escape keeps the old key.
         Select(menu, InputControl.Down, 1);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));

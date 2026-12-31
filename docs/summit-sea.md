@@ -50,6 +50,8 @@ The globe uses the distant height of the generator. The exact ground of one lone
 
 The values cost about 0.05 ms of CPU time for each frame. The time on the graphics card is not measured yet. Ice on the polar seas is not drawn yet.
 
+The player [wades, swims and dives](swimming.md).
+
 ## Snowfall
 
 `ReferenceSnowfall` turns the rain of the clouds into snow. It adds no state.
