@@ -7,12 +7,13 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>
 /// Save section of the power supply: revision, devices in ID order, then cables as pairs of device indices. Version 2
-/// adds workbenches with their recipe. A supply without one keeps version 1.
+/// adds workbenches with their recipe and version 3 heaters. Every supply keeps the lowest version that holds its devices.
 /// </summary>
 internal static class PowerCheckpoint
 {
     private const ushort Version = 1;
     private const ushort WorkbenchVersion = 2;
+    private const ushort HeaterVersion = 3;
     private const int HeaderBytes = 12;
     private const int DeviceBytes = 12;
     private const int CableBytes = 2;
@@ -60,7 +61,7 @@ internal static class PowerCheckpoint
         if (bytes.Length < HeaderBytes)
             return SaveGameValidation.Malformed;
         var version = ReadUInt16LittleEndian(bytes);
-        if (version is not (Version or WorkbenchVersion))
+        if (version is not (Version or WorkbenchVersion or HeaterVersion))
             return SaveGameValidation.Unsupported;
         var (deviceCount, cableCount) = (bytes[2], bytes[3]);
         if (deviceCount is 0 or > PowerState.MaximumDevices || cableCount > PowerState.MaximumCables ||
@@ -73,7 +74,7 @@ internal static class PowerCheckpoint
             var row = bytes.Slice(HeaderBytes + index * DeviceBytes, DeviceBytes);
             var device = new PowerDevice(ReadUInt32LittleEndian(row), (PowerDeviceKind)row[8], ReadInt32LittleEndian(row[4..]), row[9], row[10],
                 (WorkbenchRecipe)row[11]);
-            if (!Enum.IsDefined(device.Kind) || version == Version && device.Kind == PowerDeviceKind.Workbench)
+            if (!Enum.IsDefined(device.Kind) || version < VersionOf(device.Kind))
                 return SaveGameValidation.Unsupported;
             if (device.Kind == PowerDeviceKind.Workbench && !Enum.IsDefined(device.Recipe))
                 return SaveGameValidation.Unsupported;
@@ -94,5 +95,12 @@ internal static class PowerCheckpoint
     }
 
     private static ushort VersionOf(PowerState power) =>
-        power.Devices.Any(static device => device.Kind == PowerDeviceKind.Workbench) ? WorkbenchVersion : Version;
+        power.Devices.IsEmpty ? Version : power.Devices.Max(static device => VersionOf(device.Kind));
+
+    private static ushort VersionOf(PowerDeviceKind kind) => kind switch
+    {
+        PowerDeviceKind.Heater => HeaterVersion,
+        PowerDeviceKind.Workbench => WorkbenchVersion,
+        _ => Version
+    };
 }
