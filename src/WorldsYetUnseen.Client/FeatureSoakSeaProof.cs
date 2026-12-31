@@ -133,14 +133,25 @@ internal sealed partial class VolumeExploration
                 await DigAsync().ConfigureAwait(false);
         }
 
-        /// <summary>The shortest way from dry ground to water of some metres around the start of the world.</summary>
+        /// <summary>A short way from dry ground to water of some metres: around the start of the world, or else on the first
+        /// mild coast that has one. The start can lie high or behind a wide flat beach.</summary>
         private (PlanetVector Deep, PlanetVector Shore) FindBeach()
         {
-            var start = planet!.FindSpawnCandidates().First();
+            foreach (var place in planet!.FindSpawnCandidates().Take(1).Concat(Places().Where(IsMildCoast)))
+                if (FindShortestBeach(place) is { Meters: < 60 } beach)
+                    return (beach.Deep, beach.Shore);
+            throw new InvalidOperationException("The planet has no beach.");
+
+            // The player rests here for minutes, also at night.
+            bool IsMildCoast(PlanetVector place) => planet.GroundHeight(place) is > 0.3 and < 10 && planet.Climate!.Evaluate(place).Temperature is > 14 and < 24;
+        }
+
+        private (int Meters, PlanetVector Deep, PlanetVector Shore) FindShortestBeach(PlanetVector start)
+        {
             var up = Unit(start);
-            var ahead = planet.StartHeading(start);
+            var ahead = planet!.StartHeading(start);
             var side = CraftPose.Cross(up, ahead);
-            var best = (Meters: double.MaxValue, Deep: default(PlanetVector), Shore: default(PlanetVector));
+            var best = (Meters: int.MaxValue, Deep: default(PlanetVector), Shore: default(PlanetVector));
             for (var direction = 0; direction < 32; direction++)
             {
                 var (sine, cosine) = Math.SinCos(direction * Math.Tau / 32);
@@ -158,8 +169,7 @@ internal sealed partial class VolumeExploration
                     break;
                 }
             }
-            Check(best.Meters < 100, "The start has no beach.");
-            return (best.Deep, best.Shore);
+            return best;
         }
 
         /// <summary>The ground of a sea with this temperature, so deep that nobody without air comes up from it alive.</summary>
