@@ -27,7 +27,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static readonly Lazy<D3D12PropAsset[]> OrbitAssets = new(() => CreateOrbitAssets(false));
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
     private static readonly Lazy<D3D12PropAsset[]> StoneAssets = new(() =>
-        [Assets.Value[0], ReferenceStones.Boulder, Assets.Value[2], ReferenceStones.ScreeAsset]);
+        [Assets.Value[0], ReferenceStones.Boulder, TreeUvMaterials.Enabled ? ReferenceFoliage.TexturedTree : Assets.Value[2], ReferenceStones.ScreeAsset]);
     private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant);
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly ReferenceGroves _groves = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
@@ -462,13 +462,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         var tilt = ReferenceStones.Tilt(normalVector);
         var spin = Spin(hash);
         var delta = Subtract(foot, origin);
-        var tint = kind switch
-        {
-            0 => 0xff397b57u,
-            1 => 0xff8d8e99u,
-            2 => 0xff286933u,
-            _ => 0xff71788du,
-        };
+        // The Orbit Demo boulder keeps its single color, because its mesh holds no light.
+        var tint = orbitBoulder && kind == 1 ? 0xff8d8e99u : ReferenceFoliage.Tint(kind, hash);
         tint = PropUvMaterials.InstanceTint(_assets[kind], tint);
         tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
         var rotation = tilt * spin;
@@ -520,10 +515,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
 
     private static D3D12PropAsset[] CreateAssets() =>
     [
-        new(new(1, 1, 0.65f, 32, 10, 14), Tuft(0.5f, 0.16f, 3), Tuft(0.5f, 0.2f, 2)),
-        new(new(2, 2, 1.35f, 128, 18, 23), Cone(0.95f, 0, 0.8f, 7), Cone(0.95f, 0, 0.8f, 4)),
-        TreeUvMaterials.Enabled ? TreeUvMaterials.Asset() : new(new(3, 3, 4.5f, 128, 22, 28), Tree(7), Tree(4)),
-        new(new(4, 4, 0.9f, 128, 17, 22), Cone(0.72f, 0, 0.46f, 6), Cone(0.72f, 0, 0.46f, 3)),
+        new(new(1, 1, 0.65f, 32, 10, 14), ReferenceFoliage.Grass(0), ReferenceFoliage.Grass(1)),
+        new(new(2, 2, 1.35f, 128, 18, 23), ReferenceFoliage.Rock(0), ReferenceFoliage.Rock(1)),
+        TreeUvMaterials.Enabled ? TreeUvMaterials.Asset() : new(new(3, 3, 4.5f, 128, 22, 28), ReferenceFoliage.Tree(0), ReferenceFoliage.Tree(1)),
+        new(new(4, 4, 0.9f, 128, 17, 22), ReferenceFoliage.Scree(0), ReferenceFoliage.Scree(1)),
     ];
 
     private static D3D12PropAsset[] CreateOrbitAssets(bool uvMaterials)
@@ -536,43 +531,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return assets;
     }
 
-    private static RenderMesh Tuft(float height, float width, int blades)
-    {
-        var vertices = new Vector3[blades * 3];
-        var indices = new uint[blades * 6];
-        for (var i = 0; i < blades; i++)
-        {
-            var offset = 3 * i;
-            var angle = i * MathF.PI / blades;
-            var side = new Vector3(MathF.Cos(angle) * width, 0, MathF.Sin(angle) * width);
-            vertices[offset] = -side;
-            vertices[offset + 1] = side;
-            vertices[offset + 2] = side / 2 + Vector3.UnitY * height;
-            var first = (uint)offset;
-            uint[] face = [first, first + 1, first + 2, first + 2, first + 1, first];
-            face.CopyTo(indices, 6 * i);
-        }
-        return RenderMesh.Create(vertices, indices);
-    }
-
     internal static RenderMesh UnmappedTree(int sides) => LayeredTree(sides);
-
-    private static RenderMesh Tree(int sides)
-    {
-        var trunk = Cone(0.2f, 0, 2.25f, sides);
-        var crown = Cone(1.25f, 1.2f, 4.2f, sides);
-        var vertices = new Vector3[trunk.Positions.Length + crown.Positions.Length];
-        trunk.Positions.CopyTo(vertices);
-        crown.Positions.CopyTo(vertices.AsSpan(trunk.Positions.Length));
-        var colors = new uint[vertices.Length];
-        Array.Fill(colors, 0xff48789bu, 0, trunk.Positions.Length);
-        Array.Fill(colors, 0xffffffffu, trunk.Positions.Length, crown.Positions.Length);
-        var indices = new uint[trunk.Indices.Length + crown.Indices.Length];
-        trunk.Indices.CopyTo(indices);
-        for (var i = 0; i < crown.Indices.Length; i++)
-            indices[trunk.Indices.Length + i] = crown.Indices[i] + (uint)trunk.Positions.Length;
-        return RenderMesh.Create(vertices, indices, colors);
-    }
 
     private static RenderMesh Cone(float radius, float bottom, float top, int sides)
     {
