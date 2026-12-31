@@ -64,6 +64,41 @@ internal static class CaveExitTests
         }
     }
 
+    /// <summary>Players tell rock from ore by color, and see their own movement by the pattern on it.</summary>
+    internal static void RockColorsShowMaterialAndShape()
+    {
+        ushort[] materials = [CavePlanet.ShallowRock, CavePlanet.MiddleRock, CavePlanet.DeepRock, CavePlanet.Ore, CavePlanet.Coal];
+        foreach (var material in materials)
+        {
+            float low = float.MaxValue, high = 0, previous = 0, jump = 0;
+            for (var step = 0; step <= 4000; step++)
+            {
+                var position = new PlanetVector(4100 + step * 0.013, -30 + step * 0.021, 35 - step * 0.017);
+                var color = CavePlanet.Color(position, material);
+                Check(color == CavePlanet.Color(position, material) && color >> 24 == 255, "Rock color is not repeatable or not opaque.");
+                var red = color!.Value & 255;
+                (low, high) = (Math.Min(low, red), Math.Max(high, red));
+                jump = Math.Max(jump, step == 0 ? 0 : Math.Abs(red - previous));
+                previous = red;
+            }
+            Check(material == CavePlanet.Coal || high > 1.3f * low, $"Material {material} looks flat ({low} to {high}).");
+            Check(jump <= 3, $"Material {material} has a hard step of {jump}.");
+        }
+        for (var step = 0; step < 4000; step++)
+        {
+            var position = new PlanetVector(4060 + step * 0.02, 30 - step * 0.03, step * 0.05);
+            // Red over blue tells the rocks apart in every light and shade.
+            Check(Warmth(position, CavePlanet.Ore) > 3 && Warmth(position, CavePlanet.MiddleRock) < 1, "Ore looks like slate.");
+            Check((CavePlanet.Color(position, CavePlanet.Coal)!.Value & 255) < 14, "Coal is not black.");
+        }
+
+        static float Warmth(PlanetVector position, ushort material)
+        {
+            var color = CavePlanet.Color(position, material)!.Value;
+            return (color & 255) / (float)Math.Max(1, color >> 16 & 255);
+        }
+    }
+
     private static void RoundTrip(CavePlanet planet, double forward, double right)
     {
         var state = Start(planet);
