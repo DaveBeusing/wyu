@@ -84,6 +84,69 @@ internal static class InventoryOrePreview
         }
     }
 
+    /// <summary>Finds the middle of the nearest ore and the nearest coal deposit that still holds something. It reads the generator
+    /// and the changes of this world, so the ground there need not be loaded.</summary>
+    internal static bool TryFindDeposits(VolumeStreamingLease lease, ReferencePlanet planet, PlanetVector foot,
+        out PlanetVector? ore, out PlanetVector? coal)
+    {
+        ore = coal = null;
+        var size = lease.EditOverlayBytes;
+        if (size < 8 || lease.EditLineage != planet.Descriptor)
+            return false;
+        var buffer = ArrayPool<byte>.Shared.Rent(size);
+        try
+        {
+            if (!TryReadOverlay(lease, buffer.AsSpan(0, size), out var split))
+                return false;
+            var material = buffer.AsSpan(split, size - split);
+            Span<PlanetDeposit> found = stackalloc PlanetDeposit[32];
+            foreach (ref readonly var deposit in found[..planet.FindDeposits(foot, ReferencePlanet.DepositReachMeters, found)])
+            {
+                ref var nearest = ref deposit.Material == CavePlanet.Ore ? ref ore : ref coal;
+                if (nearest is null && !IsMinedOut(material, planet, deposit, out var middle))
+                    nearest = middle;
+            }
+            return true;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private static bool IsMinedOut(ReadOnlySpan<byte> material, ReferencePlanet planet, in PlanetDeposit deposit, out PlanetVector middle)
+    {
+        var radius = planet.Descriptor.RadiusMeters;
+        var ground = planet.GroundHeight(new(deposit.X * radius, deposit.Y * radius, deposit.Z * radius));
+        var height = radius + ground - deposit.DepthCells;
+        middle = new(deposit.X * height, deposit.Y * height, deposit.Z * height);
+        var center = planet.Descriptor.SampleAt(middle).Vertex;
+        // The ragged edge reaches a quarter farther. Two more cells cover the slope.
+        var reach = (int)Math.Ceiling(deposit.RadiusCells * 1.25) + 2;
+        if (!HasRowWithin(material, center, reach))
+            return false;
+        for (var x = -reach; x <= reach; x++)
+        for (var y = -reach; y <= reach; y++)
+        for (var z = -reach; z <= reach; z++)
+        {
+            var cell = new LatticeCoordinate(center.X + x, center.Y + y, center.Z + z);
+            if (planet.Field.SampleMaterial(cell) == deposit.Material &&
+                !(TryRead(material, cell, out var previous) && (previous & PreviouslyDepletedOrPlaced) != 0))
+                return false;
+        }
+        return true;
+    }
+
+    private static bool HasRowWithin(ReadOnlySpan<byte> rows, LatticeCoordinate center, int reach)
+    {
+        for (; rows.Length >= RowBytes; rows = rows[RowBytes..])
+            if (Math.Abs(BinaryPrimitives.ReadInt64LittleEndian(rows) - center.X) <= reach &&
+                Math.Abs(BinaryPrimitives.ReadInt64LittleEndian(rows[8..]) - center.Y) <= reach &&
+                Math.Abs(BinaryPrimitives.ReadInt64LittleEndian(rows[16..]) - center.Z) <= reach)
+                return true;
+        return false;
+    }
+
     private static bool TryReadOverlay(VolumeStreamingLease lease, Span<byte> bytes, out int split)
     {
         split = 0;

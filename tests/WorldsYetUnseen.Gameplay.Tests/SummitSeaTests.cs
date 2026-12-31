@@ -15,13 +15,13 @@ internal static class SummitSeaTests
         var far = new ReferencePlanet(World, 42);
         Check(planet.Descriptor.PlanetId != far.Descriptor.PlanetId && planet.HasSea && !far.HasSea && far.Climate is null,
             "The two worlds share an identity.");
-        Check(planet.Descriptor.ParameterSha256 == "0823fedb0a08fd8a537e010c222533061c60cb381805146c1c174d9fa5d49810", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
+        Check(planet.Descriptor.ParameterSha256 == "873e8cb449ac1288d383ec109faf5fe0a1d18afa498328f335801ff3ee92d4fa", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
     }
 
     // The whole suite checks fewer seeds, because each one builds its first terrain.
     internal static void SeedsStartDryAndLevel(int seeds)
     {
-        var (scenic, second, longest) = (0, 0, 0d);
+        var (scenic, second, longest, supplied, farthest) = (0, 0, 0d, 0, 0d);
         Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = 2 }, index =>
         {
             // Small numbers and scattered ones, as players type them and as the menu draws them.
@@ -49,17 +49,31 @@ internal static class SummitSeaTests
             Check(start.Y > .65 * planet.Descriptor.RadiusMeters && start.Y > Math.Abs(start.X), $"Seed {seed} does not start at noon.");
             var heading = planet.StartHeading(start);
             Check(Math.Abs(Length(heading) - 1) < 1e-9 && Math.Abs(Dot(heading, start)) < 1e-6, $"Seed {seed} looks into the ground.");
+            var (ore, coal) = (Nearest(planet, start, ReferenceTerrainMaterial.EmberOre), Nearest(planet, start, ReferenceTerrainMaterial.Coal));
             lock (World.GetType())
             {
+                supplied += ore is not null && coal is not null ? 1 : 0;
+                farthest = Math.Max(farthest, Math.Max(ore ?? 0, coal ?? 0));
                 scenic += Enumerable.Range(1, 40).Any(step => planet.GroundHeight(Along(start, heading, step * 10)) < -2) ? 1 : 0;
                 second += loads > 1 ? 1 : 0;
                 longest = Math.Max(longest, spent);
             }
         });
         Console.WriteLine(FormattableString.Invariant(
-            $"{seeds} starts, {scenic} look at the water, {second} needed a second place, longest search {longest:0} ms"));
+            $"{seeds} starts, {scenic} look at the water, {second} needed a second place, {supplied} have ore and coal within {farthest:0} m, longest search {longest:0} ms"));
+        Check(supplied == seeds, "A start has no ore or no coal nearby.");
         Check(scenic >= seeds * 9 / 10, "Too few starts look at the water.");
         Check(second <= seeds / 20, "Too many starts load terrain for nothing.");
+    }
+
+    // Distance along the ground to the nearest deposit of a kind.
+    private static double? Nearest(ReferencePlanet planet, PlanetVector place, ReferenceTerrainMaterial material)
+    {
+        var found = new PlanetDeposit[32];
+        foreach (var deposit in found.AsSpan(0, planet.FindDeposits(place, ReferencePlanet.DepositReachMeters, found)))
+            if (deposit.Material == (ushort)material)
+                return Math.Acos(Math.Min(1, Dot(place, new(deposit.X, deposit.Y, deposit.Z)) / Length(place))) * planet.Descriptor.RadiusMeters;
+        return null;
     }
 
     internal static void NearFarAndOrbitAgree()

@@ -6,7 +6,7 @@ Summit Sea is the second world without caves: continents, mountain ranges, river
 
 | Part | Value |
 | --- | --- |
-| Recipe | `wyu.summit-sea.v1` on generator 5 of the engine, planet ID `7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27` |
+| Recipe | `wyu.summit-sea.v1` on generator 6 of the engine, the ground of generator 5 with ore and coal in it, planet ID `7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27` |
 | Size | radius 8192 m, twice that of Far Horizon |
 | Sea | about half of the planet, up to 60 m deep, its level is the reference radius |
 | Mountains | up to about 150 m above the sea, away from the coasts. The ridges stand 300 m apart, which gives peaks instead of wide hills |
@@ -23,9 +23,24 @@ The seed alone decides the start. The search visits about 16,000 places in a sca
 - 3 to 40 m above the sea and 3 m above a lake, level within 2 m around the player and dry within 16 m;
 - mild: a yearly mean of 8 to 22 °C in a meadow, forest, steppe or savanna;
 - on the side of the planet where the game begins at noon;
+- within 300 m of ember ore and of coal;
 - within 400 m of the open sea and 1.2 km of mountains. Next come other places at the sea, then all others.
 
 The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to about 0.1 s and its result is kept.
+
+## Ore and coal
+
+| | Ember ore | Coal |
+| --- | --- | --- |
+| Where | many deposits in the mountains, few in the plains | in plains and hills, none in high mountains, fewer at the poles |
+| Cells in a deposit | 60 to 150 | 40 to 100 |
+| Depth of its middle | 2 to 9 m | 2 to 8 m |
+
+Beaches have neither. About every tenth deposit shows on the surface, rust brown or black. The hills in the distance and the globe leave deposits out, because their triangles are much larger.
+
+Mining works as in the Ember worlds: a deposit is finite, and basalt stays behind. The scanner counts the cells within its reach of 5 m, or 10 m with the module. Beyond that it names distance and direction of the nearest deposit of each kind within 300 m, until the last cell is mined. It reads the generator and the changes of the world, so the ground there need not be loaded. This takes less than 1 ms.
+
+The materials 26 and 28 are those of the Ember worlds. The checkpoint uses the layout of the cave worlds, which remembers mined and filled cells. Far Horizon keeps its ground without ore.
 
 ## Plants
 
@@ -75,7 +90,8 @@ The player [wades, swims and dives](swimming.md).
 
 ## Checks
 
-- `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them.
+- `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them. Every start must have ore and coal within 300 m, and nine of ten must look at the water.
+- `--action-feedback-contract-proof` follows the scanner to a deposit, mines every cell of it, reads the save again and finds nothing left.
 - The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day, holds the shores of the lakes against the mesh of the hills and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
 
 Steep slopes show rock on the ground, on the hills around it and on those hills in flight. The globe behind them does not, because its triangles are wider than most slopes.

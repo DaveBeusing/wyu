@@ -667,6 +667,9 @@ internal static partial class ProceduralGlobe
         }
 
         var material = sampleMaterial(vertex);
+        // A deposit is a few metres wide. One of these triangles would show it as a hill of ore.
+        if (biomes is not null && ReferencePlanet.IsDeposit(material))
+            material = (ushort)ReferenceTerrainMaterial.Basalt;
         return new(position, material, SurfaceColor(position, material, biomes));
     }
 

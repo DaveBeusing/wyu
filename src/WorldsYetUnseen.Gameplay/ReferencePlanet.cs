@@ -52,9 +52,9 @@ public sealed partial class ReferencePlanet
         _shore = new(() => FindShores().Cast<PlanetVector?>().FirstOrDefault());
         if (world == ReferenceWorld.SummitSea)
         {
-            Descriptor = new(worldId, SummitSeaId, seed, PlanetDensityField.LandscapeGeneratorVersion,
-                PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, Landscape.ParameterSha256, SummitSeaRadiusMeters);
-            Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, Landscape);
+            Descriptor = new(worldId, SummitSeaId, seed, PlanetDensityField.DepositGeneratorVersion,
+                PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, Ground.ParameterSha256, SummitSeaRadiusMeters);
+            Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, Ground);
             Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes);
             return;
         }
@@ -68,7 +68,7 @@ public sealed partial class ReferencePlanet
     private readonly Lazy<PlanetVector?> _shore;
 
     /// <summary>Whether the ground holds ember ore and coal that a player can mine.</summary>
-    public bool HasDeposits => HasSea;
+    public bool HasDeposits => Field.Deposits is not null;
 
     /// <summary>Whether a saved change of the ground can hold this material.</summary>
     public bool SupportsMaterial(ushort material) => (ReferenceTerrainMaterial)material is ReferenceTerrainMaterial.Basalt or
