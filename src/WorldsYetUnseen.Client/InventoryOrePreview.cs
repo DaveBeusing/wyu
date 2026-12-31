@@ -121,8 +121,9 @@ internal static class InventoryOrePreview
         var height = radius + ground - deposit.DepthCells;
         middle = new(deposit.X * height, deposit.Y * height, deposit.Z * height);
         var center = planet.Descriptor.SampleAt(middle).Vertex;
-        // The ragged edge reaches a quarter farther. Two more cells cover the slope.
-        var reach = (int)Math.Ceiling(deposit.RadiusCells * 1.25) + 2;
+        // The ragged edge reaches a quarter farther. A deposit follows the slope of the ground, so its height needs more room.
+        var width = deposit.RadiusCells * 1.25 + 2;
+        var reach = (int)Math.Ceiling(width) + 3;
         if (!HasRowWithin(material, center, reach))
             return false;
         for (var x = -reach; x <= reach; x++)
@@ -130,7 +131,9 @@ internal static class InventoryOrePreview
         for (var z = -reach; z <= reach; z++)
         {
             var cell = new LatticeCoordinate(center.X + x, center.Y + y, center.Z + z);
-            if (planet.Field.SampleMaterial(cell) == deposit.Material &&
+            // A neighbour of the same kind can reach into this box.
+            var along = x * deposit.X + y * deposit.Y + z * deposit.Z;
+            if (x * x + y * y + z * z - along * along <= width * width && planet.Field.SampleMaterial(cell) == deposit.Material &&
                 !(TryRead(material, cell, out var previous) && (previous & PreviouslyDepletedOrPlaced) != 0))
                 return false;
         }
