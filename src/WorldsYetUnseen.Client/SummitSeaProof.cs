@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Numerics;
 using Groundwork.Core;
 using Groundwork.Rendering;
 using Groundwork.Voxels;
@@ -19,6 +21,7 @@ internal static partial class GameHost
             var start = planet.PredictSpawn() ?? throw new InvalidOperationException("Summit Sea has no start.");
             Fly(planet, start);
             LookUp(planet, start);
+            WatchTheSea(planet, start);
             var (summit, shallow) = FindExtremes(planet);
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             foreach (var place in new[] { start, summit })
@@ -67,6 +70,46 @@ internal static partial class GameHost
                 if (!VolumeCloudProfile.ValidSky(sky) || sky.CloudLayers is null || height < 2 && sky.GroundFog is null)
                     throw new InvalidOperationException($"The sky of seed {planet.Descriptor.Seed} at {height} m and step {tick} lacks clouds or mist.");
             }
+    }
+
+    // The sea follows the day and the height without a jump, and it stands still with the clock.
+    private static void WatchTheSea(ReferencePlanet planet, PlanetVector start)
+    {
+        RenderWater At(double height, ulong tick, double fraction = 0, float clouds = .2f)
+        {
+            var up = Unit(start);
+            var eye = Scale(up, planet.Descriptor.RadiusMeters + height);
+            var sky = ReferenceSky.Create(eye, ProceduralGlobe.Float(planet.StartHeading(start)), ProceduralGlobe.Float(up), 1, planet.Descriptor.Seed,
+                tick, fraction, 0, radius: planet.Descriptor.RadiusMeters);
+            return ReferenceWater.Create(planet, eye, sky, clouds, tick, fraction);
+        }
+
+        static float Light(Vector3 color) => (color.X + color.Y + color.Z) / 3;
+        var (noon, dusk, night) = (At(2, 9_000), At(2, 18_000), At(2, 27_000));
+        Check(Light(noon.Deep) > 2 * Light(dusk.Deep) && Light(dusk.Deep) > 10 * Light(night.Deep), "The sea does not follow the daylight.");
+        Check(noon.Zenith.Z > 1.3f * noon.Zenith.X && dusk.Horizon.X > 1.3f * dusk.Horizon.Z, "The sea reflects no blue noon or no red evening.");
+        Check(Light(At(2, 9_000, clouds: 1).Zenith - noon.Zenith) > 0 && At(2, 9_000, clouds: 1).Wind > noon.Wind, "Clouds change neither sky nor wind.");
+        Check(At(2, 9_000) == noon && At(2, 9_000, .5).Seconds > noon.Seconds, "The sea moves while the clock stands or stands while it runs.");
+
+        // The switch to the globe happens at one height, and the climb takes 24 seconds.
+        var (previous, jump) = (noon, 0f);
+        for (var height = 2.5; height <= 320; height += .5)
+        {
+            var next = At(height, 9_000);
+            jump = MathF.Max(jump, MathF.Max(Largest(next.Deep - previous.Deep), MathF.Max(Largest(next.Zenith - previous.Zenith),
+                MathF.Max(Largest(next.Horizon - previous.Horizon), Largest(next.Extinction - previous.Extinction)))));
+            previous = next;
+        }
+        for (var tick = 0UL; tick < 36_000; tick += 10)
+            jump = MathF.Max(jump, Largest(At(2, tick + 10).Horizon - At(2, tick).Horizon));
+        Check(jump < .02f, $"The sea changes by {jump} within one frame.");
+        var started = Stopwatch.GetTimestamp();
+        for (var tick = 0UL; tick < 2_000; tick++)
+            _ = At(2, tick);
+        Console.WriteLine(FormattableString.Invariant(
+            $"PASS: Summit Sea water seed {planet.Descriptor.Seed}: largest step {jump:0.0000}, {Stopwatch.GetElapsedTime(started).TotalMicroseconds / 2_000:0.0} us for each frame."));
+
+        static float Largest(Vector3 change) => MathF.Max(MathF.Abs(change.X), MathF.Max(MathF.Abs(change.Y), MathF.Abs(change.Z)));
     }
 
     // Level ground high in the mountains, and level sea floor that a player can stand on.

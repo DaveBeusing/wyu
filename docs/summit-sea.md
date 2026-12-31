@@ -36,9 +36,21 @@ Flights count their clearance from the ground instead of the reference radius, b
 
 The globe uses the distant height of the generator. The exact ground of one lone place costs about 150 µs, the distant one 0.5 µs. Both differ by about 2 m on the tested planet.
 
+## Water
+
+`ReferenceWater` fills the sea of the engine for each frame, on the ground, in flight and over the globe. It needs the scene color output.
+
+- **Level:** the reference radius, also in rivers.
+- **Light:** the reflection is the clear sky of the frame, integrated like the sky pass but with fewer steps. Clouds turn it gray. Deep water glows with the height of the sun and is almost black at night.
+- **Color:** warm water is clear and turquoise, cold water greener and darker. The climate below the player decides. From 280 m up it is one color for the whole ocean, because many climates are in view.
+- **Waves:** they follow the fixed steps of the world, so they stand still in a pause. Clouds bring wind.
+- **Menu:** *Settings, Sky and hills, Sea* switches it at once. It is on by default. Without it the sea floor is dry to the eye.
+
+The values cost about 0.05 ms of CPU time for each frame. The time on the graphics card is not measured yet. Ice on the polar seas is not drawn yet.
+
 ## Checks
 
 - `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them.
-- The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds and mist over a whole day and places the plants on the hills. It also saves and continues an edited world.
+- The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day and places the plants on the hills. It also saves and continues an edited world.
 
-Not drawn yet: the water itself, snowfall and rock on steep slopes. They follow in the next steps of the milestone.
+Not drawn yet: snowfall and rock on steep slopes. They follow in the next steps of the milestone.
