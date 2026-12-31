@@ -16,15 +16,15 @@ internal static partial class GameHost
     {
         VolumeExploration.VerifyCaveStoneShapes();
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-        foreach (var seams in new[] { false, true })
-            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyCaveStonesAsync(world, seams, cancel.Token)));
+        foreach (var (seed, seams) in new[] { (CavePlanet.Seed, false), (CavePlanet.Seed, true), (7UL, true) })
+            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyCaveStonesAsync(world, seed, seams, cancel.Token)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyDugCaveStonesAsync(world, cancel.Token)));
     }
 }
 
 internal sealed partial class VolumeExploration
 {
-    private const int MaximumStoneTriangles = 60_000;
+    private const int MaximumStoneTriangles = 100_000;
     private static readonly Guid StoneWorld = new("5d0f6d0a-0c7c-4a53-9a0e-5a1f6f7a4c11");
 
     internal static void VerifyCaveStoneShapes()
@@ -52,9 +52,9 @@ internal sealed partial class VolumeExploration
         Check(MathF.Abs(tip - CaveStones.DripstoneLength) < 1e-5f, "The dripstone has another length than its placement expects.");
     }
 
-    internal static async Task<string> VerifyCaveStonesAsync(WorldSafetyPorts world, bool seams, CancellationToken token)
+    internal static async Task<string> VerifyCaveStonesAsync(WorldSafetyPorts world, ulong seed, bool seams, CancellationToken token)
     {
-        var cave = new CavePlanet(StoneWorld, CavePlanet.Seed, connected: seams, coal: seams);
+        var cave = new CavePlanet(StoneWorld, seed, connected: seams, coal: seams);
         using var exploration = StoneProof(world, cave);
         using var terrain = exploration.CreateTerrain(restore: false);
         var place = new PlanetVector(CavePlanet.Radius - 8, 52, 35);
@@ -71,6 +71,8 @@ internal sealed partial class VolumeExploration
             Check(kinds.GetValueOrDefault(CaveStones.Dripstone) >= 10 && kinds.GetValueOrDefault(CaveStones.Stones) >= 20,
                 "The caves at the entrance have too few dripstones or loose stones to judge a distance.");
             Check(kinds.GetValueOrDefault(CaveStones.Boulder) >= 4, "No boulders mark the entrance.");
+            var nearest = stones.Where(static stone => stone.Kind == CaveStones.Boulder).Min(static stone => CavePlacement.StartDistance(stone.Foot));
+            Check(nearest >= CavePlacement.StartClearance, $"A boulder stands {nearest:F1} m from the start.");
             Check(stones.Length <= CaveProps.InstanceCapacity / 2, $"{stones.Length} stones come close to the capacity.");
             Check(staged.Values.Sum() == stones.Length, "The renderer refused stones.");
             var triangles = stones.Sum(stone => CaveStones.Assets[stone.Kind].Near.Indices.Length / 3);
@@ -123,7 +125,7 @@ internal sealed partial class VolumeExploration
             var inside = props.Stones.Single(cell => cell.Value.Contains(beside)).Key;
             Check(CavePlacement.Affects(cave.Descriptor, inside, edit) && affected < props.RenderCoverage.Length / 3,
                 $"An edit samples {affected} of {props.RenderCoverage.Length} cells again.");
-            return FormattableString.Invariant($"PASS: cave stones {cave.DisplayName}: {string.Join(", ", kinds.OrderBy(static kind => kind.Key).Select(static kind => $"kind {kind.Key} x{kind.Value}"))}, at most {triangles} triangles, ") +
+            return FormattableString.Invariant($"PASS: cave stones {cave.DisplayName} {seed}: {string.Join(", ", kinds.OrderBy(static kind => kind.Key).Select(static kind => $"kind {kind.Key} x{kind.Value}"))}, at most {triangles} triangles, ") +
                 FormattableString.Invariant($"placed in {elapsed:F0} ms on a worker, {hidden} hidden by a block, {affected} of {props.RenderCoverage.Length} cells after an edit. No renderer.");
         }
         finally

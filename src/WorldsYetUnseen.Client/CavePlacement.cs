@@ -30,6 +30,8 @@ internal sealed class CavePlacement(CavePlanet cave)
     private const int PartHeight = 6;
     // How far beside a place the ground may open for the place to count as the edge of an entrance.
     private const double EdgeReach = 2.6;
+    // No boulder stands closer to a place where the player can start.
+    internal const double StartClearance = 3;
     private const int FaceCount = 6;
     // The cells of blocks, cables and machines on the same stream use 6 to 10.
     private const int FirstKey = 16;
@@ -186,7 +188,8 @@ internal sealed class CavePlacement(CavePlanet cave)
             var edge = AtEdge(hit.Position, up);
             if (chance > (edge ? 0.6f : 0.08f))
                 return null;
-            (kind, scale) = edge && ordinal % 3 != 0 ? (CaveStones.Boulder, 0.55f + 0.6f * size) : (CaveStones.Stones, 0.8f + 0.7f * size);
+            (kind, scale) = edge && ordinal % 3 != 0 && StartDistance(hit.Position)
+                >= StartClearance ? (CaveStones.Boulder, 0.55f + 0.6f * size) : (CaveStones.Stones, 0.8f + 0.7f * size);
         }
         // The first places keep a dripstone and its stalagmite above each other.
         else if (ordinal < 9 && steep > 0.65 && chance < Wetness(hit.Position))
@@ -212,6 +215,10 @@ internal sealed class CavePlacement(CavePlanet cave)
     private bool Natural(in VolumeRayHit hit) =>
         cave.Field.SampleDensity(cave.Descriptor.SampleAt(Subtract(hit.Position, hit.Normal)).Vertex) < 0 &&
         cave.Field.SampleDensity(cave.Descriptor.SampleAt(Add(hit.Position, hit.Normal)).Vertex) >= 0;
+
+    /// <summary>Horizontal metres to the nearest place where the player can start, for a place on the surface.</summary>
+    internal static double StartDistance(PlanetVector place) => CaveTerrain.Probes().Min(probe =>
+        Length(Subtract(Scale(Unit(place), CavePlanet.Radius), Scale(Unit(probe), CavePlanet.Radius))));
 
     // Air below the surface next to a place on the surface means that a cave opens there.
     private bool AtEdge(PlanetVector foot, PlanetVector up)
