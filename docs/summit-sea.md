@@ -1,6 +1,6 @@
 # Summit Sea
 
-Summit Sea is the second world without caves: continents, mountain ranges, rivers, mountain lakes and a sea, with a climate for each place. It is a preview and stays a separate menu entry, **New Summit Sea World**. Far Horizon, the cave worlds and all saves keep their ground, plants and colors.
+Summit Sea is the second world without caves: continents, mountain ranges, rivers, mountain lakes and a sea, with a climate for each place. It is a preview and stays a separate menu entry, **New Summit Sea World**. Until its content is complete, only `--free-test-world` offers it, because later parts change what a new world holds. Far Horizon, the cave worlds and all saves keep their ground, plants and colors.
 
 ## World
 
