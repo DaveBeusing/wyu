@@ -26,7 +26,9 @@ The stones use the prop stream of the buildings. The terrain mesh does not chang
 | Side passage, 23 m deep | 147,382 | 8,455 | 118 |
 | Upper shaft, 52 m deep | 88,100 | 1,343 | 39 |
 
-The search for places runs on a worker and takes 8 to 33 ms per window after the first one. `--walking-preview-proof` checks the shapes, the places, the headroom, blocks and a dug room without a renderer. `WYU_CAVE_STONES=off` turns the stones off. Frame times on the reference workstation are not measured.
+One view draws only a part of them. In 53 cave windows of nine worlds (Ember Caves 42 and Ember Seams with eight seeds), the worst direction from any place on the ground selected 10,366 stone triangles at the normal camera angle and 13,741 at the widest one of 100 degrees. Rock in front of the stones is not counted, so the game draws less.
+
+The search for places runs on a worker and takes 8 to 33 ms per window after the first one. `--walking-preview-proof` checks the shapes, the places, the headroom, the triangles in the worst view, blocks and a dug room without a renderer. `WYU_CAVE_STONES=off` turns the stones off. Frame times on the reference workstation are not measured.
 
 ## Windows qualification
 

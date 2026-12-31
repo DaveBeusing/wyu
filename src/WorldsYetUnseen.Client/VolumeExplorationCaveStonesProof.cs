@@ -24,7 +24,10 @@ internal static partial class GameHost
 
 internal sealed partial class VolumeExploration
 {
-    private const int MaximumStoneTriangles = 100_000;
+    // Half of the terrain triangles at an entrance.
+    private const int MaximumDrawnTriangles = 20_000;
+    // The widest camera angle of the game, in degrees.
+    private const float WidestView = 100;
     private static readonly Guid StoneWorld = new("5d0f6d0a-0c7c-4a53-9a0e-5a1f6f7a4c11");
 
     internal static void VerifyCaveStoneShapes()
@@ -75,8 +78,10 @@ internal sealed partial class VolumeExploration
             Check(nearest >= CavePlacement.StartClearance, $"A boulder stands {nearest:F1} m from the start.");
             Check(stones.Length <= CaveProps.InstanceCapacity / 2, $"{stones.Length} stones come close to the capacity.");
             Check(staged.Values.Sum() == stones.Length, "The renderer refused stones.");
-            var triangles = stones.Sum(stone => CaveStones.Assets[stone.Kind].Near.Indices.Length / 3);
-            Check(triangles <= MaximumStoneTriangles, $"The stones have {triangles} triangles.");
+            // Rock hides many of these stones, so the game draws less.
+            var triangles = stones.Where(stone => stone.Kind != CaveStones.Dripstone && Length(Subtract(stone.Foot, place)) < 14)
+                .Max(stone => CountDrawnTriangles(stones, Add(stone.Foot, Scale(Unit(stone.Foot), PlanetSurfaceWalker.BodyHeight))));
+            Check(triangles <= MaximumDrawnTriangles, $"One view draws {triangles} stone triangles.");
             using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("The cave terrain is unavailable."))
                 foreach (var stone in stones)
                     CheckRoom(lease, stone);
@@ -125,7 +130,7 @@ internal sealed partial class VolumeExploration
             var inside = props.Stones.Single(cell => cell.Value.Contains(beside)).Key;
             Check(CavePlacement.Affects(cave.Descriptor, inside, edit) && affected < props.RenderCoverage.Length / 3,
                 $"An edit samples {affected} of {props.RenderCoverage.Length} cells again.");
-            return FormattableString.Invariant($"PASS: cave stones {cave.DisplayName} {seed}: {string.Join(", ", kinds.OrderBy(static kind => kind.Key).Select(static kind => $"kind {kind.Key} x{kind.Value}"))}, at most {triangles} triangles, ") +
+            return FormattableString.Invariant($"PASS: cave stones {cave.DisplayName} {seed}: {string.Join(", ", kinds.OrderBy(static kind => kind.Key).Select(static kind => $"kind {kind.Key} x{kind.Value}"))}, at most {triangles} triangles in a view, ") +
                 FormattableString.Invariant($"placed in {elapsed:F0} ms on a worker, {hidden} hidden by a block, {affected} of {props.RenderCoverage.Length} cells after an edit. No renderer.");
         }
         finally
@@ -161,6 +166,42 @@ internal sealed partial class VolumeExploration
             Check(lease.Raycast(tip, Add(tip, Scale(up, -PlanetSurfaceWalker.BodyHeight)), hits, CaveTerrain.Queries).Status !=
                 VolumeQueryStatus.Contact, "A dripstone hangs in the way of the player.");
         }
+    }
+
+    // The most triangles that the prop stream selects in any direction from one eye, with every stone near as long as it can be.
+    private static int CountDrawnTriangles(CaveStone[] stones, PlanetVector eye)
+    {
+        var up = Unit(eye);
+        var side = Unit(new PlanetVector(up.Y, -up.X, 0));
+        var ahead = new PlanetVector(up.Y * side.Z - up.Z * side.Y, up.Z * side.X - up.X * side.Z, up.X * side.Y - up.Y * side.X);
+        var visible = new List<(Vector3 Place, float Radius, int Triangles)>();
+        foreach (var stone in stones)
+        {
+            var asset = CaveStones.Assets[stone.Kind];
+            var offset = Subtract(stone.Foot, eye);
+            var (distance, radius) = ((float)Length(offset), asset.Model.Radius * stone.Scale);
+            if (distance - radius <= asset.Model.Range)
+                visible.Add((new((float)Dot(offset, side), (float)Dot(offset, up), (float)Dot(offset, ahead)), radius,
+                    (distance <= asset.Model.NearExit ? asset.Near : asset.Far).Indices.Length / 3));
+        }
+        var tall = MathF.Tan(WidestView * MathF.PI / 360);
+        var wide = tall * 16 / 9;
+        var most = 0;
+        for (var pitch = -75; pitch <= 75; pitch += 15)
+            for (var yaw = 0; yaw < 360; yaw += 15)
+            {
+                var view = Matrix4x4.CreateRotationY(yaw * MathF.PI / 180) * Matrix4x4.CreateRotationX(pitch * MathF.PI / 180);
+                var drawn = 0;
+                foreach (var (at, radius, triangles) in visible)
+                {
+                    var seen = Vector3.Transform(at, view);
+                    if (seen.Z >= -radius && MathF.Abs(seen.X) - seen.Z * wide <= radius * MathF.Sqrt(1 + wide * wide) &&
+                        MathF.Abs(seen.Y) - seen.Z * tall <= radius * MathF.Sqrt(1 + tall * tall))
+                        drawn += triangles;
+                }
+                most = Math.Max(most, drawn);
+            }
+        return most;
     }
 
     /// <summary>Old worlds contain dug rooms. Nothing may stand or hang in them.</summary>
