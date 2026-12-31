@@ -42,6 +42,9 @@ public sealed class ReferenceClimate
     private const double Coldest = -32, Hottest = 32;
     private const int CellSize = 64, CellSlots = 1024;
     private static readonly Entry[] Table = CreateTable();
+    // The palette and its blends are display values. The scene lights and fogs linear ones.
+    private static readonly byte[] Linear = [.. Enumerable.Range(0, 256).Select(value =>
+        (byte)Math.Round(255 * (value <= 10 ? value / 255d / 12.92 : Math.Pow((value / 255d + .055) / 1.055, 2.4))))];
 
     private readonly uint _seed;
     private readonly double _radius;
@@ -67,7 +70,7 @@ public sealed class ReferenceClimate
         return new(temperature, moisture, Snow(temperature), entry.Dominant, entry.Weights);
     }
 
-    /// <summary>Ground color as in the vertex colors of the terrain. The height of the position decides about beach, sea floor and snow.</summary>
+    /// <summary>Ground color for the terrain vertices, which hold linear values. The height of the position decides about beach, sea floor and snow.</summary>
     /// <param name="level">1 on level ground, 0 on a vertical wall. Steep ground shows rock and holds no snow.</param>
     public uint Color(PlanetVector position, ushort material, double level = 1)
     {
@@ -109,7 +112,7 @@ public sealed class ReferenceClimate
         }
         if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
             red = Math.Min(255, red + 8);
-        return 0xff000000u | (uint)(red + .5) | (uint)(green + .5) << 8 | (uint)(blue + .5) << 16;
+        return 0xff000000u | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
     }
 
     /// <summary>Air temperature at a time of the day. Dry air changes more between day and night.</summary>

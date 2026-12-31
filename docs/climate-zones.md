@@ -10,6 +10,8 @@
 - **Ground:** beaches and sea floor follow from the height above the sea. Cold shores are gravel. Snow starts at a mean of 1 °C and covers level ground completely at -5 °C. Steep ground shows rock and holds no snow, if the caller passes the steepness.
 - **Air:** `AirTemperature` adds the time of the day and rain. Dry air changes by 12 °C around the mean, wet air by 4 °C. `SnowShare` turns precipitation into snow between 3 °C and -2 °C.
 
+The palette is chosen as it appears on the display. `Color` returns linear values, because the [scene output](scene-color-preview.md) lights and encodes them.
+
 Near ground, distant ground and the globe call the same function. It knows neither camera nor render origin.
 
 The terrain color callback of the engine passes position and material only. Until it also passes the normal, the color function treats all ground as level.

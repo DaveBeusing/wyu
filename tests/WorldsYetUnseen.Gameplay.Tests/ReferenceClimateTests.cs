@@ -77,9 +77,11 @@ internal static class ReferenceClimateTests
                 var a = climate.Color(previous, 1);
                 var b = climate.Color(next, 1);
                 for (var shift = 0; shift < 24; shift += 8)
-                    Require(Math.Abs((int)(a >> shift & 255) - (int)(b >> shift & 255)) <= 28, $"The ground color jumped from {a:x8} to {b:x8}.");
+                    Require(Math.Abs(Display(a >> shift) - Display(b >> shift)) <= 28, $"The ground color jumped from {a:x8} to {b:x8}.");
                 previous = next;
             }
+
+            static double Display(uint channel) => 255 * Math.Pow((channel & 255) / 255d, 1 / 2.2);
 
             PlanetVector Place(int step)
             {
@@ -134,11 +136,11 @@ internal static class ReferenceClimateTests
         var climate = new ReferenceClimate(42, Radius);
         var pole = new PlanetVector(Radius + 30, 0, 0);
         Require(Green(climate.Color(pole, 1)) > 215, "Level ground at the pole was not white.");
-        Require(Green(climate.Color(pole, 1, .3)) < 130, "A wall held snow.");
+        Require(Green(climate.Color(pole, 1, .3)) < 60, "A wall held snow.");
         Require(climate.Color(new(0, Radius + 20, 0), (ushort)ReferenceTerrainMaterial.OchreStone) != climate.Color(new(0, Radius + 20, 0), 1), "Ochre had no tint.");
         var beach = climate.Color(new(0, Radius + .2, 0), 1);
         var deep = climate.Color(new(0, Radius - 40, 0), 1);
-        Require((beach & 255) > 190 && (deep & 255) < 110, "A warm beach was not sand, or the deep sea floor not dark.");
+        Require((beach & 255) > 140 && (deep & 255) < 40, "A warm beach was not sand, or the deep sea floor not dark.");
         Require(ReferenceClimate.SnowShare(3) == 0 && ReferenceClimate.SnowShare(-2) == 1 && ReferenceClimate.SnowShare(.5) is > .4 and < .6,
             "Rain and snow changed at the wrong temperature.");
         var sample = climate.Evaluate(new(0, Radius, 0));
