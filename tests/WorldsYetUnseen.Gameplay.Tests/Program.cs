@@ -74,6 +74,15 @@ internal static class Program
             (nameof(RainTests.RoofsCavesAndHolesDecideWhereRainEnds), RainTests.RoofsCavesAndHolesDecideWhereRainEnds),
             (nameof(RainTests.HeightsForThePictureFollowTheMap), RainTests.HeightsForThePictureFollowTheMap),
             (nameof(RainTests.UnknownPlacesStayDryAndWorkStaysBounded), RainTests.UnknownPlacesStayDryAndWorkStaysBounded)];
+        (string Name, Action Run)[] climate =
+        [
+            (nameof(ReferenceClimateTests.ZonesFollowLatitudeAndHeight), ReferenceClimateTests.ZonesFollowLatitudeAndHeight),
+            (nameof(ReferenceClimateTests.EveryZoneAppearsAndBlends), ReferenceClimateTests.EveryZoneAppearsAndBlends),
+            (nameof(ReferenceClimateTests.NeighboursNeverJump), ReferenceClimateTests.NeighboursNeverJump),
+            (nameof(ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter), ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter),
+            (nameof(ReferenceClimateTests.WarmPlacesDoNotAllocate), ReferenceClimateTests.WarmPlacesDoNotAllocate),
+            (nameof(ReferenceClimateTests.SnowRockAndShoresColorTheGround), ReferenceClimateTests.SnowRockAndShoresColorTheGround),
+        ];
         (string Name, Action Run)[] connected =
         [
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),
@@ -140,6 +149,7 @@ internal static class Program
             args.Contains("--viewpoints-only", StringComparer.Ordinal) ? viewpoints :
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
+            args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
@@ -161,6 +171,7 @@ internal static class Program
             (nameof(ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions), ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions),
             (nameof(ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather), ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather),
             (nameof(ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase), ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase),
+            .. climate,
             .. twilight,
             .. aurora,
             .. clouds,

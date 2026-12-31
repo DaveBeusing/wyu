@@ -1,0 +1,192 @@
+using Groundwork.Voxels;
+
+namespace WorldsYetUnseen.Gameplay.Tests;
+
+internal static class ReferenceClimateTests
+{
+    private const double Radius = 8192;
+    private static readonly ulong[] Seeds = [42, 20261111, ulong.MaxValue];
+
+    internal static void ZonesFollowLatitudeAndHeight()
+    {
+        foreach (var seed in Seeds)
+        {
+            var climate = new ReferenceClimate(seed, Radius);
+            double equator = 0, middle = 0, pole = 0;
+            const int count = 400;
+            for (var i = 0; i < count; i++)
+            {
+                equator += climate.Evaluate(At(0, i, count, 0)).Temperature / count;
+                middle += climate.Evaluate(At(45, i, count, 0)).Temperature / count;
+                pole += climate.Evaluate(At(i % 2 == 0 ? 84 : -84, i, count, 0)).Temperature / count;
+            }
+            Require(equator is > 23 and < 33 && middle is > 6 and < 16 && pole is > -19 and < -9,
+                $"Seed {seed}: {equator:F1}, {middle:F1} and {pole:F1} °C.");
+            for (var i = 0; i < 100; i++)
+            {
+                var low = climate.Evaluate(At(45, i, 100, 0));
+                var high = climate.Evaluate(At(45, i, 100, 130));
+                // Small patches differ by up to 2.2 °C between two heights.
+                Require(Math.Abs(low.Temperature - high.Temperature - 130 * ReferenceClimate.LossPerMeter) < 2.3, "Height did not cool the air as documented.");
+                Require(climate.Evaluate(At(0, i, 100, 1)).Snow == 0, "Snow lay on warm low ground.");
+            }
+            Require(Enumerable.Range(0, 100).All(i => climate.Evaluate(At(88, i, 100, 40)).Snow > .5), "A pole had no snow.");
+            Require(Enumerable.Range(0, 100).Count(i => climate.Evaluate(At(45, i, 100, 130)).Snow > .5) > 50, "Mountains of the middle latitudes had no snow.");
+        }
+    }
+
+    internal static void EveryZoneAppearsAndBlends()
+    {
+        var found = new Dictionary<ClimateZone, int>();
+        foreach (var seed in Seeds)
+        {
+            var climate = new ReferenceClimate(seed, Radius);
+            var counts = new int[ReferenceClimate.Zones];
+            const int total = 40_000;
+            for (var i = 0; i < total; i++)
+            {
+                var sample = climate.Evaluate(Spread(i, total, 6));
+                counts[(int)sample.Dominant]++;
+                var sum = 0;
+                foreach (var weight in sample.Weights)
+                    sum += weight;
+                Require(sum == 255, "Zone weights did not sum to 255.");
+                Require(sample.Weights[(int)ClimateZone.Desert] == 0 ||
+                    sample.Weights[(int)ClimateZone.Ice] + sample.Weights[(int)ClimateZone.Tundra] == 0, "A desert touched the ice.");
+                Require(sample.Moisture is >= 0 and <= 1 && sample.Snow is >= 0 and <= 1, "A climate value left its range.");
+            }
+            Console.WriteLine($"Climate {seed}: " + string.Join(", ", counts.Select((n, zone) => $"{(ClimateZone)zone} {100.0 * n / total:F1} %")));
+            for (var zone = 0; zone < counts.Length; zone++)
+                if (counts[zone] > total / 200)
+                    found[(ClimateZone)zone] = found.GetValueOrDefault((ClimateZone)zone) + 1;
+        }
+        Require(Enum.GetValues<ClimateZone>().All(zone => found.GetValueOrDefault(zone) >= 2), "A zone was missing on two of three planets.");
+    }
+
+    internal static void NeighboursNeverJump()
+    {
+        var climate = new ReferenceClimate(42, Radius);
+        for (var walk = 0; walk < 60; walk++)
+        {
+            var angle = walk * .7;
+            var previous = Place(0);
+            for (var step = 1; step < 400; step++)
+            {
+                // A quarter of a metre per step, with a slope of 45 degrees.
+                var next = Place(step);
+                var a = climate.Color(previous, 1);
+                var b = climate.Color(next, 1);
+                for (var shift = 0; shift < 24; shift += 8)
+                    Require(Math.Abs(Display(a >> shift) - Display(b >> shift)) <= 28, $"The ground color jumped from {a:x8} to {b:x8}.");
+                previous = next;
+            }
+
+            static double Display(uint channel) => 255 * Math.Pow((channel & 255) / 255d, 1 / 2.2);
+
+            PlanetVector Place(int step)
+            {
+                var latitude = -80 + walk * 2.7 + step * .25 / Radius * 180 / Math.PI;
+                return At(latitude, angle, Math.Tau, -4 + step * .25);
+            }
+        }
+    }
+
+    internal static void OrderThreadsAndHistoryDoNotMatter()
+    {
+        var points = Enumerable.Range(0, 20_000).Select(i => Spread(i, 20_000, i % 90)).ToArray();
+        foreach (var seed in Seeds)
+        {
+            var climate = new ReferenceClimate(seed, Radius, position => Math.Abs(position.Z) / Radius);
+            var serial = points.Select(point => climate.Color(point, 1, .9)).ToArray();
+            var shared = new ReferenceClimate(seed, Radius, position => Math.Abs(position.Z) / Radius);
+            var parallel = new uint[points.Length];
+            Parallel.For(0, points.Length, i => parallel[points.Length - 1 - i] = shared.Color(points[points.Length - 1 - i], 1, .9));
+            Require(serial.SequenceEqual(parallel), "The order of evaluation changed the climate.");
+
+            // Repeated questions of one thread must keep planet, material and steepness apart.
+            var other = new ReferenceClimate(seed ^ 1, Radius);
+            for (var i = 0; i < 200; i++)
+            {
+                Require(shared.Color(points[i * 100], 1, .9) == serial[i * 100], "A recent color was wrong.");
+                var plain = shared.Color(points[i * 100], 1);
+                var foreign = other.Color(points[i * 100], 1);
+                Require(plain == new ReferenceClimate(seed, Radius, position => Math.Abs(position.Z) / Radius).Color(points[i * 100], 1) &&
+                    foreign == new ReferenceClimate(seed ^ 1, Radius).Color(points[i * 100], 1) &&
+                    other.Color(points[i * 100], 1) == foreign && shared.Color(points[i * 100], 1) == plain, "Recent colors mixed two questions.");
+            }
+        }
+    }
+
+    internal static void WarmPlacesDoNotAllocate()
+    {
+        var climate = new ReferenceClimate(42, Radius);
+        var points = Enumerable.Range(0, 1024).Select(i => new PlanetVector(i % 32, Radius + 3, i / 32)).ToArray();
+        uint sum = 0;
+        foreach (var point in points)
+            sum |= climate.Color(point, 1);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        foreach (var point in points)
+            sum |= climate.Color(point, 1) + (uint)climate.Evaluate(point).Dominant;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Require(allocated == 0 && sum != 0, $"The climate allocated {allocated} bytes.");
+    }
+
+    internal static void SnowRockAndShoresColorTheGround()
+    {
+        var climate = new ReferenceClimate(42, Radius);
+        var pole = new PlanetVector(Radius + 30, 0, 0);
+        Require(Green(climate.Color(pole, 1)) > 215, "Level ground at the pole was not white.");
+        Require(Green(climate.Color(pole, 1, .3)) < 60, "A wall held snow.");
+        Require(climate.Color(new(0, Radius + 20, 0), (ushort)ReferenceTerrainMaterial.OchreStone) != climate.Color(new(0, Radius + 20, 0), 1), "Ochre had no tint.");
+        var beach = climate.Color(new(0, Radius + .2, 0), 1);
+        var deep = climate.Color(new(0, Radius - 40, 0), 1);
+        Require((beach & 255) > 140 && (deep & 255) < 40, "A warm beach was not sand, or the deep sea floor not dark.");
+        Require(ReferenceClimate.SnowShare(3) == 0 && ReferenceClimate.SnowShare(-2) == 1 && ReferenceClimate.SnowShare(.5) is > .4 and < .6,
+            "Rain and snow changed at the wrong temperature.");
+        var sample = climate.Evaluate(new(0, Radius, 0));
+        Require(ReferenceClimate.AirTemperature(sample, 1, 0) > ReferenceClimate.AirTemperature(sample, -1, 0), "Noon was not warmer than midnight.");
+        Rejects(() => ReferenceClimate.AirTemperature(sample, 2, 0));
+        Rejects(() => ReferenceClimate.AirTemperature(sample, 0, double.NaN));
+        Rejects(() => climate.Evaluate(default));
+        Rejects(() => _ = new ReferenceClimate(1, double.NaN));
+
+        static uint Green(uint color) => color >> 8 & 255;
+    }
+
+    private static PlanetVector At(double latitude, double index, double count, double height)
+    {
+        var (sin, cos) = Math.SinCos(latitude * Math.PI / 180);
+        var (y, z) = Math.SinCos(index / count * Math.Tau);
+        var radius = Radius + height;
+        return new(sin * radius, cos * y * radius, cos * z * radius);
+    }
+
+    // Even spread over the sphere.
+    private static PlanetVector Spread(int index, int count, double height)
+    {
+        var x = 1 - (2 * index + 1.0) / count;
+        var (sin, cos) = Math.SinCos(index * 2.399963229728653);
+        var side = Math.Sqrt(1 - x * x);
+        var radius = Radius + height;
+        return new(x * radius, side * sin * radius, side * cos * radius);
+    }
+
+    private static void Rejects(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return;
+        }
+        throw new InvalidOperationException("An invalid value was accepted.");
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+}

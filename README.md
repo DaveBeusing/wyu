@@ -173,7 +173,7 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Exploration | [Procedural worlds](docs/wp11-exploration.md) · [Reference planet](docs/wp11-reference-planet.md) · [Caves](docs/wp12-caves.md) · [Connected relief](docs/wp17-connected-relief.md) |
 | Gameplay systems | [Inventory recovery](docs/issue-75-save-fault-evidence.md) · [Construction](docs/issue-76-construction-evidence.md) · [Modular craft](docs/issue-112-modular-craft.md) |
 | Flight and saves | [Procedural flight](docs/wp11-flight.md) · [Terrain editing and saves](docs/wp11-volume-save.md) · [Installed playtest](docs/wp11-installed-playtest.md) |
-| Visual systems | [Biomes](docs/wp13-biomes.md) · [Weather and fog](docs/package-e-weather.md) · [Sky](docs/package-g-sky.md) · [Sunlight](docs/wp15-sunlight.md) · [Props](docs/wp16-props.md) |
+| Visual systems | [Biomes](docs/wp13-biomes.md) · [Climate zones](docs/climate-zones.md) · [Weather and fog](docs/package-e-weather.md) · [Sky](docs/package-g-sky.md) · [Sunlight](docs/wp15-sunlight.md) · [Props](docs/wp16-props.md) |
 | Development tools | [Console and diagnostics](docs/developer-console.md) · [Build guide](docs/build-bootstrap.md) · [Engineering tooling](scripts/README.md) |
 | Qualification | [Reference measurement policy](docs/reference-measurement-policy.md) · [Installed R09 measurements](docs/wp11-r09-installed.md) · [Orbital renderer qualification](docs/gpu-driven-orbit-qualification.md) · [Qualification records](docs/qualification) |
 
