@@ -52,7 +52,7 @@ public sealed partial class ReferencePlanet
             Descriptor = new(worldId, SummitSeaId, seed, PlanetDensityField.LandscapeGeneratorVersion,
                 PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, Landscape.ParameterSha256, SummitSeaRadiusMeters);
             Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, Landscape);
-            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland);
+            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes);
             return;
         }
         if (world != ReferenceWorld.FarHorizon)

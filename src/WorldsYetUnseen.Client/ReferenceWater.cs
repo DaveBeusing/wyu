@@ -126,12 +126,34 @@ internal static class ReferenceWater
 
 internal sealed partial class VolumeExploration
 {
-    /// <summary>The sea of a world that has one, or null. The menu can switch it off, which shows its dry floor.</summary>
+    // The search costs about half a millisecond, so it repeats only after a part of its range.
+    private const double LakeRangeMeters = 6000, LakeRefreshMeters = 512;
+    private (PlanetVector Place, RenderLakes? Lakes)? _visibleLakes;
+
+    /// <summary>The sea and the lakes of a world that has them, or null. The menu can switch it off, which shows its dry floor.</summary>
     private RenderWater? VisibleWater(in VolumeCamera camera, (ulong Tick, double Fraction) clock)
     {
         if (cave is not null || reference is not { HasSea: true } || !AudioSettings.Sea || camera.Sky is not { } sky)
             return null;
         var cloudiness = _weather is null ? 0 : (float)_weather.EvaluateCloudiness(WeatherPosition(camera.Position, _flightPad), clock.Tick, clock.Fraction);
-        return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction);
+        return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction) with
+        {
+            Lakes = VisibleLakes(reference, camera.Position),
+        };
+    }
+
+    private RenderLakes? VisibleLakes(ReferencePlanet world, PlanetVector eye)
+    {
+        var place = Scale(Unit(eye), world.Descriptor.RadiusMeters);
+        if (_visibleLakes is { } known && Length(Subtract(place, known.Place)) < LakeRefreshMeters)
+            return known.Lakes;
+        Span<PlanetLake> found = stackalloc PlanetLake[RenderLakes.Maximum];
+        Span<RenderLake> lakes = stackalloc RenderLake[RenderLakes.Maximum];
+        var count = world.FindLakes(place, LakeRangeMeters, found);
+        for (var index = 0; index < count; index++)
+            lakes[index] = new(new(found[index].X, found[index].Y, found[index].Z), found[index].LevelCells, found[index].RadiusCells);
+        var result = count == 0 ? null : new RenderLakes(lakes[..count]);
+        _visibleLakes = (place, result);
+        return result;
     }
 }

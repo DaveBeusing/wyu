@@ -956,7 +956,7 @@ internal sealed partial class VolumeExploration
             return false;
         blocked = "the landing footprint is under water";
         status = TakeoffStatus.InWater;
-        if (cave is null && planet.HasSea && Length(pad) < Descriptor.RadiusMeters + .3)
+        if (cave is null && Length(pad) < Descriptor.RadiusMeters + planet.WaterLevel(pad) + .3)
             return false;
         blocked = "landing footprint lacks full collision detail";
         status = TakeoffStatus.TerrainPending;

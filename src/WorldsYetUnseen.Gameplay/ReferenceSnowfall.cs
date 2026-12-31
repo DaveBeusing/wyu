@@ -27,7 +27,7 @@ public static class ReferenceSnowfall
     public static bool Covers(ReferencePlanet planet, PlanetVector position)
     {
         ArgumentNullException.ThrowIfNull(planet);
-        return planet.Climate is { } climate && Radius(position) - planet.Descriptor.RadiusMeters > BeachMeters &&
+        return planet.Climate is { } climate && Radius(position) - planet.Descriptor.RadiusMeters - climate.WaterLevel(position) > BeachMeters &&
             climate.Evaluate(position).Snow > ClosedCover;
     }
 

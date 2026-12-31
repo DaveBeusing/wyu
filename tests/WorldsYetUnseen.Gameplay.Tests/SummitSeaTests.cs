@@ -15,7 +15,7 @@ internal static class SummitSeaTests
         var far = new ReferencePlanet(World, 42);
         Check(planet.Descriptor.PlanetId != far.Descriptor.PlanetId && planet.HasSea && !far.HasSea && far.Climate is null,
             "The two worlds share an identity.");
-        Check(planet.Descriptor.ParameterSha256 == "e63be41bcc3beb507659d52020e3bf5162cf5080e146ff3ed0d18929f09c7f0b", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
+        Check(planet.Descriptor.ParameterSha256 == "aef1285a576c279e62f9b07eab6915e8d66bcf9dc60b2318d6a6dfe6feb79b62", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
     }
 
     // The whole suite checks fewer seeds, because each one builds its first terrain.
@@ -93,6 +93,55 @@ internal static class SummitSeaTests
         Check(worst < 10, "Coasts and mountains from orbit are not those on the ground.");
         Check(sea is > samples * 40 / 100 and < samples * 65 / 100, "The sea has the wrong size.");
         Check(mountains > samples / 100 && snow > samples / 50, "The world has no mountains or no snow.");
+    }
+
+    internal static void LakesHoldWaterAboveTheSea()
+    {
+        var planet = new ReferencePlanet(World, 42, ReferenceWorld.SummitSea);
+        var radius = planet.Descriptor.RadiusMeters;
+        Check(new ReferencePlanet(World, 42).WaterLevel(new(0, 4096, 0)) is null, "Far Horizon has water.");
+        var lakes = new HashSet<PlanetLake>();
+        var found = new PlanetLake[64];
+        for (var index = 0; index < 600; index++)
+        {
+            var x = (2 * index + 1d) / 600 - 1;
+            var ring = Math.Sqrt(1 - x * x);
+            var place = new PlanetVector(x * radius, radius * ring * Math.Cos(index * 2.399963229728653), radius * ring * Math.Sin(index * 2.399963229728653));
+            foreach (var lake in found.AsSpan(0, planet.FindLakes(place, 1200, found)))
+                lakes.Add(lake);
+        }
+        double lowestBank = 99, farBank = 99, deepest = 0, highest = 0;
+        var white = 0;
+        foreach (var lake in lakes)
+        {
+            var axis = new PlanetVector(lake.X, lake.Y, lake.Z);
+            var side = Along(default, new(axis.Y, -axis.X, 0), 1 / Length(new(axis.Y, -axis.X, 0)));
+            var other = new PlanetVector(axis.Y * side.Z - axis.Z * side.Y, axis.Z * side.X - axis.X * side.Z, axis.X * side.Y - axis.Y * side.X);
+            var middle = Along(default, axis, radius);
+            var bed = planet.GroundHeight(middle);
+            Check(planet.WaterLevel(middle) == lake.LevelCells && bed < lake.LevelCells - 3, $"A lake at {lake.LevelCells:0} m has its bed at {bed:0} m.");
+            deepest = Math.Max(deepest, lake.LevelCells - bed);
+            highest = Math.Max(highest, lake.LevelCells);
+            // The bed is shore and floor, never grass or snow. Its color comes from the depth below its own water.
+            var floor = planet.Climate!.Color(Along(default, axis, radius + bed), (ushort)ReferenceTerrainMaterial.Basalt);
+            white += (floor & 0xff) > 170 ? 1 : 0;
+            Check(!ReferenceSnowfall.Covers(planet, Along(default, axis, radius + bed)), "Snow covers the bed of a lake.");
+            for (var turn = 0; turn < 24; turn++)
+            {
+                var (sine, cosine) = Math.SinCos(turn * Math.Tau / 24);
+                PlanetVector At(double distance) => Along(Along(middle, side, cosine * distance), other, sine * distance);
+                Check(planet.WaterLevel(At(lake.RadiusCells - 1)) == lake.LevelCells && planet.WaterLevel(At(lake.RadiusCells + 1)) != lake.LevelCells,
+                    "The water does not end at the radius of the lake.");
+                lowestBank = Math.Min(lowestBank, planet.GroundHeight(At(lake.RadiusCells)) - lake.LevelCells);
+                farBank = Math.Min(farBank, planet.DistantHeight(At(lake.RadiusCells)) - lake.LevelCells);
+            }
+        }
+        Console.WriteLine(FormattableString.Invariant(
+            $"{lakes.Count} lakes up to {highest:0} m above the sea and {deepest:0} m deep, banks at least {lowestBank:0.0} m high, {farBank:0.0} m from afar"));
+        Check(lakes.Count > 60 && highest > 40, "The mountains have no lakes.");
+        Check(lowestBank > 2, "The water of a lake ends in the air.");
+        Check(farBank > 0, "From afar the water of a lake ends in the air.");
+        Check(white == 0, $"{white} lakes have snow on their bed.");
     }
 
     internal static void PlantsFollowTheClimate()

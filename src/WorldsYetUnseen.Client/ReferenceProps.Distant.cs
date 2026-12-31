@@ -233,7 +233,8 @@ internal sealed partial class ReferenceProps
                     continue;
                 var (kind, size) = (StoneModelIndex, 0f);
                 if (planet.Climate is { } climate)
-                    kind = (int)ReferencePlants.Choose(climate.Evaluate(foot), _groves, up, expected - planetRadius, (uint)ordinal, hash, out size);
+                    kind = (int)ReferencePlants.Choose(climate.Evaluate(foot), _groves, up,
+                        expected - planetRadius - climate.WaterLevel(up), (uint)ordinal, hash, out size);
                 if (kind is not (StoneModelIndex or TreeModelIndex))
                     continue;
                 foot = Scale(up, planetRadius + Ground(foot, up, out var normal));

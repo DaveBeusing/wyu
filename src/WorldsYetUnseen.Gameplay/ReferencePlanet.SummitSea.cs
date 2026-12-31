@@ -2,7 +2,7 @@ using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Gameplay;
 
-/// <summary>Summit Sea: continents, mountain ranges, rivers and a sea at the reference radius, with a climate for each place.</summary>
+/// <summary>Summit Sea: continents, mountain ranges, rivers, mountain lakes and a sea at the reference radius, with a climate for each place.</summary>
 public sealed partial class ReferencePlanet
 {
     public const string SummitSeaRecipeId = "wyu.summit-sea.v1";
@@ -26,6 +26,9 @@ public sealed partial class ReferencePlanet
         RiverScaleCells = 2560,
         RiverWidthCells = 112,
         RiverDepthCells = 10,
+        LakeScaleCells = 448,
+        LakeWidthCells = 112,
+        LakeDepthCells = 14,
     }, 48, (ushort)ReferenceTerrainMaterial.Basalt, (ushort)ReferenceTerrainMaterial.OchreStone);
 
     // About one place for each quarter kilometre of the planet, visited in a scattered order.
@@ -40,6 +43,22 @@ public sealed partial class ReferencePlanet
     public string Name => HasSea ? SummitSeaName : DisplayName;
     /// <summary>The sea lies at the reference radius. Far Horizon has none, its valleys below that radius are dry.</summary>
     public bool HasSea => World == ReferenceWorld.SummitSea;
+    /// <summary>Height of the water at a place in metres above the reference radius: that of a mountain lake, or 0 for the sea.
+    /// Water fills every place below it. Null for a world without water.</summary>
+    public double? WaterLevel(PlanetVector place) => HasSea ? Climate!.WaterLevel(place) : null;
+
+    /// <summary>Lakes that come closer to a place than this distance, measured at the reference radius.</summary>
+    /// <param name="lakes">The nearest first. If there are more than fit, the farthest are left out.</param>
+    public int FindLakes(PlanetVector place, double meters, Span<PlanetLake> lakes) =>
+        Field.FindLakes(Descriptor.SampleAt(place).Vertex, meters, lakes);
+
+    private PlanetLake[]? FindLakes(PlanetVector place, double meters)
+    {
+        Span<PlanetLake> lakes = stackalloc PlanetLake[8];
+        var count = FindLakes(place, meters, lakes);
+        return count == 0 ? null : lakes[..count].ToArray();
+    }
+
     /// <summary>Climate of a world that has one.</summary>
     public ReferenceClimate? Climate { get; }
 
@@ -107,7 +126,8 @@ public sealed partial class ReferencePlanet
             yield return candidate;
     }
 
-    private bool IsMild(PlanetVector place) => Height(place) is >= LowestStart and <= HighestStart && IsMildClimate(place);
+    private bool IsMild(PlanetVector place) => Height(place) is >= LowestStart and <= HighestStart &&
+        Height(place) - WaterLevel(place) >= LowestStart && IsMildClimate(place);
 
     private bool IsMildClimate(PlanetVector place)
     {
@@ -126,8 +146,11 @@ public sealed partial class ReferencePlanet
                 return false;
         // The first steps stay dry as well.
         for (var turn = 0; turn < 8; turn++)
-            if (GroundHeight(Move(candidate, Turn(east, north, turn * Math.Tau / 8), 16)) < 1.5)
+        {
+            var step = Move(candidate, Turn(east, north, turn * Math.Tau / 8), 16);
+            if (GroundHeight(step) - WaterLevel(step) < 1.5)
                 return false;
+        }
         return true;
     }
 
