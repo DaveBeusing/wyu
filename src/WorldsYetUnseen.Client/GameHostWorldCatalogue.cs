@@ -184,7 +184,8 @@ internal static partial class GameHost
                     };
                     ulong? seed = profile == VolumeWorldSlot.WorldProfile.Cave ? CavePlanet.Seed :
                         await VolumeExploration.ChooseSeedAsync(window, overlay, token, VolumeWorldSlot.ProfileName(profile),
-                            freeTestWorld ? replacementSeed ?? CavePlanet.Seed : null).ConfigureAwait(false);
+                            freeTestWorld ? replacementSeed ?? CavePlanet.Seed : null,
+                            profile is VolumeWorldSlot.WorldProfile.Connected or VolumeWorldSlot.WorldProfile.Seamed).ConfigureAwait(false);
                     if (seed is { } value)
                         return await Task.Run(() => VolumeWorldSlot.Create(root, value, profile)).ConfigureAwait(false);
                     await RefreshAsync(choice).ConfigureAwait(false);

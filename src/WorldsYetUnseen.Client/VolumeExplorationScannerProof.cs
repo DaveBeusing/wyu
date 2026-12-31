@@ -223,11 +223,11 @@ internal sealed partial class VolumeExploration
         var center = Descriptor.SampleAt(new(ore.X - .5, ore.Y - .5, ore.Z - .5)).Vertex;
         // Through the player's open cave down to its floor, so that the edit fixture keeps a collision witness.
         var (rayStart, rayEnd) = (state.Position with { X = state.Position.X + 1 }, state.Position with { X = state.Position.X - 60 });
-        (_, begin) = await ExecuteLocalEditCpuStep(terrain, new(FreeTestWorld: true), begin, state.Position, center,
+        (_, begin) = await ExecuteLocalEditCpuStep(terrain, reuse: true, begin, state.Position, center,
             VolumeBrushOperation.Remove, false, rayStart, rayEnd, token).ConfigureAwait(false);
         var mined = Scan(state.Position);
         Check(mined.Cells < before.Cells && mined.Nearest != before.Nearest, $"Mined ore is still shown: {before} became {mined}.");
-        (_, begin) = await ExecuteLocalEditCpuStep(terrain, new(FreeTestWorld: true), begin, state.Position, center,
+        (_, begin) = await ExecuteLocalEditCpuStep(terrain, reuse: true, begin, state.Position, center,
             VolumeBrushOperation.Add, false, rayStart, rayEnd, token).ConfigureAwait(false);
         var filled = Scan(state.Position);
         // The brush replaces the material of every cell it touches, so ore beside the hole is gone as well. Mining agrees.

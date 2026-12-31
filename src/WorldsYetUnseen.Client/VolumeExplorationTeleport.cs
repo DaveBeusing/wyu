@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Groundwork.Core;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
@@ -9,12 +10,13 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     private sealed class ConsoleRelocationAttempt(VolumeWorldRoot source, VolumeRelocationRequest request,
-        VolumeStreamingSelection selection, ConstructionCollision? obstacles)
+        VolumeStreamingSelection selection, ConstructionCollision? obstacles, IEnumerable<PlanetVector> places)
     {
         internal VolumeWorldRoot Source { get; } = source;
         internal VolumeRelocationRequest Request { get; } = request;
         internal VolumeStreamingSelection Selection { get; } = selection;
         internal ConstructionCollision? Obstacles { get; } = obstacles;
+        internal IEnumerable<PlanetVector> Places { get; } = places;
         internal VolumeRelocationStatus Status { get; set; }
         internal PlanetWalkState? CommittedPose { get; set; }
     }
@@ -35,18 +37,41 @@ internal sealed partial class VolumeExploration
         if (distance == 0)
             return (null, "Already at that position.");
 
-        if (_ports.Committed.Read().Root is not VolumeWorldRoot root || root.Player != source ||
-            root.Terrain != _published || root.Terrain.View != terrain.View ||
-            terrain.Statistics is { Stopped: true } or { MovementHeld: true })
-            return (null, "Teleport held. Wait for terrain.");
+        var (pose, status, outcome) = await RelocateAsync(terrain, renderer, source, [destination], token).ConfigureAwait(false);
+        return pose is not null ? (pose, "Teleported.") : (null, status switch
+        {
+            VolumeRelocationStatus.Obstructed => "Teleport blocked.\nTerrain or construction.",
+            VolumeRelocationStatus.Unsupported => "No walkable support within 1 m.",
+            VolumeRelocationStatus.InvalidDestination => "Invalid teleport destination.",
+            VolumeRelocationStatus.StaleSource => "Teleport source changed. Try again.",
+            _ => outcome switch
+            {
+                TerrainPublicationOutcome.Busy => "Teleport terrain busy. Try again.",
+                TerrainPublicationOutcome.Stale => "Teleport held. Wait for terrain.",
+                TerrainPublicationOutcome.InvalidRegion => "Teleport coordinates outside terrain.",
+                _ => "Teleport terrain unavailable.",
+            },
+        });
+    }
 
-        var up = Scale(destination, 1 / radius);
-        var horizontal = Subtract(source.Heading, Scale(up, Dot(source.Heading, up)));
-        var horizontalLength = Length(horizontal);
-        if (!double.IsFinite(horizontalLength) || horizontalLength < 1e-9)
-            return (null, "Teleport heading unavailable.");
-        var heading = Scale(horizontal, 1 / horizontalLength);
+    private bool CanRelocate(VolumeStreamingCoordinator terrain, PlanetWalkState source, [NotNullWhen(true)] out VolumeWorldRoot? root)
+    {
+        root = _ports.Committed.Read().Root as VolumeWorldRoot;
+        return root is not null && root.Player == source && root.Terrain == _published && root.Terrain.View == terrain.View &&
+            terrain.Statistics is not ({ Stopped: true } or { MovementHeld: true });
+    }
 
+    /// <summary>Moves the player to the first of these places where a body can stand. All of them must lie within the
+    /// terrain around the first one. Without a pose the player stands where they stood and the terrain there is back.</summary>
+    private async Task<(PlanetWalkState? Pose, VolumeRelocationStatus Status, TerrainPublicationOutcome Outcome)> RelocateAsync(
+        VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState source, IEnumerable<PlanetVector> places,
+        CancellationToken token)
+    {
+        var destination = places.First();
+        if (!CanRelocate(terrain, source, out var root))
+            return (null, VolumeRelocationStatus.Unavailable, TerrainPublicationOutcome.Stale);
+
+        var heading = LevelHeading(source.Heading, Unit(destination));
         VolumeStreamingSelection selection;
         try
         {
@@ -54,12 +79,12 @@ internal sealed partial class VolumeExploration
         }
         catch (ArgumentOutOfRangeException)
         {
-            return (null, "Teleport coordinates outside terrain.");
+            return (null, VolumeRelocationStatus.Unavailable, TerrainPublicationOutcome.InvalidRegion);
         }
 
         var obstacles = root.State is CaveInventory inventory && !inventory.Construction.Blocks.IsEmpty
             ? Collision(inventory.Construction) : null;
-        var attempt = new ConsoleRelocationAttempt(root, new(root.Terrain, source, destination), selection, obstacles);
+        var attempt = new ConsoleRelocationAttempt(root, new(root.Terrain, source, destination), selection, obstacles, places);
         var sourceView = terrain.View;
         token.ThrowIfCancellationRequested();
 
@@ -78,7 +103,7 @@ internal sealed partial class VolumeExploration
         {
             if (outcome != TerrainPublicationOutcome.Presented)
                 throw new InvalidOperationException("Committed relocation was not presented.");
-            return (pose, "Teleported.");
+            return (pose, attempt.Status, outcome);
         }
 
         // The view and mask may be newer, but the old root still owns the walking pose.
@@ -94,18 +119,19 @@ internal sealed partial class VolumeExploration
                 throw new InvalidOperationException("Could not restore the source view after relocation.");
         }
 
-        return (null, attempt.Status switch
-        {
-            VolumeRelocationStatus.Obstructed => "Teleport blocked.\nTerrain or construction.",
-            VolumeRelocationStatus.Unsupported => "No walkable support within 1 m.",
-            VolumeRelocationStatus.InvalidDestination => "Invalid teleport destination.",
-            VolumeRelocationStatus.StaleSource => "Teleport source changed. Try again.",
-            _ => outcome == TerrainPublicationOutcome.Busy ? "Teleport terrain busy. Try again." : "Teleport terrain unavailable.",
-        });
+        return (null, attempt.Status, outcome);
     }
 
+    private delegate PreparedBarrierPublication? PrepareRelocation(VolumeRelocationRequest request,
+        out VolumeRelocationStatus status, out PlanetWalkState? pose);
+
     private PreparedBarrierPublication? PrepareConsoleRelocation(ConsoleRelocationAttempt attempt, D3D12Renderer renderer,
-        ulong generation, CandidateSet commit, out PlanetWalkState? pose)
+        ulong generation, CandidateSet commit, out PlanetWalkState? pose) => PrepareFirstPlace(attempt,
+            (VolumeRelocationRequest request, out VolumeRelocationStatus status, out PlanetWalkState? stand) =>
+                renderer.TryPrepareVolumeRelocation(generation, commit, [], request, out status, out stand, attempt.Obstacles?.Query), out pose);
+
+    /// <summary>A refused place leaves the staged terrain as it is, so the next one needs no new terrain.</summary>
+    private PreparedBarrierPublication? PrepareFirstPlace(ConsoleRelocationAttempt attempt, PrepareRelocation prepare, out PlanetWalkState? pose)
     {
         if (!ReferenceEquals(_ports.Committed.Read().Root, attempt.Source))
         {
@@ -114,9 +140,16 @@ internal sealed partial class VolumeExploration
             return null;
         }
 
-        var prepared = renderer.TryPrepareVolumeRelocation(generation, commit, [], attempt.Request,
-            out var status, out pose, attempt.Obstacles?.Query);
-        attempt.Status = status;
-        return prepared;
+        pose = null;
+        foreach (var place in attempt.Places)
+        {
+            var prepared = prepare(attempt.Request with { Destination = place }, out var status, out pose);
+            // The first refusal is the one that a single destination reports.
+            if (prepared is not null || attempt.Status == VolumeRelocationStatus.Unavailable)
+                attempt.Status = status;
+            if (prepared is not null || status == VolumeRelocationStatus.StaleSource)
+                return prepared;
+        }
+        return null;
     }
 }

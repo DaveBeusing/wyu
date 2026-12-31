@@ -8,7 +8,8 @@ public enum PowerDeviceKind : byte
     Battery = 2,
     Smelter = 3,
     Junction = 4,
-    Workbench = 5
+    Workbench = 5,
+    Heater = 6
 }
 
 /// <summary>
@@ -36,11 +37,17 @@ public static class PowerRules
     public const int WorkbenchWatts = 1_000;
     /// <summary>Pieces that one workbench holds, unfinished and finished together.</summary>
     public const int WorkbenchPieces = 8;
+
+    public const int HeaterWatts = 1_000;
+    /// <summary>Heat that a heater and its surroundings give off in every step.</summary>
+    public const int HeaterLossWatts = 200;
+    /// <summary>Full heat. It takes one hour at full power and is gone four hours after the last power.</summary>
+    public const int HeaterCapacity = 4 * StepsPerHour * HeaterLossWatts;
 }
 
 /// <param name="Id">Construction block that this device belongs to.</param>
-/// <param name="Energy">Rest of the burning coal, battery charge or progress of the current metal or piece.</param>
-/// <param name="Input">Coal of a generator or ore of a smelter, or unfinished pieces of a workbench.</param>
+/// <param name="Energy">Rest of the burning coal, battery charge, progress of the current metal or piece, or heat of a heater.</param>
+/// <param name="Input">Coal of a generator or ore of a smelter, or unfinished pieces of a workbench. One for a heater that is switched off.</param>
 /// <param name="Output">Finished metal of a smelter or finished pieces of a workbench.</param>
 /// <param name="Recipe">What a workbench makes, as long as it holds a piece.</param>
 public readonly record struct PowerDevice(uint Id, PowerDeviceKind Kind, int Energy = 0, byte Input = 0, byte Output = 0,
@@ -57,6 +64,7 @@ public readonly record struct PowerDevice(uint Id, PowerDeviceKind Kind, int Ene
         PowerDeviceKind.Workbench when Input == 0 && Output == 0 => Energy == 0 && Recipe == WorkbenchRecipe.None,
         PowerDeviceKind.Workbench => Input + Output <= PowerRules.WorkbenchPieces &&
             (Input == 0 ? Energy == 0 && WorkbenchRecipes.EnergyOf(Recipe) != 0 : Energy < WorkbenchRecipes.EnergyOf(Recipe)),
+        PowerDeviceKind.Heater => Energy <= PowerRules.HeaterCapacity && Input <= 1 && Output == 0,
         _ => false
     };
 }
