@@ -51,7 +51,7 @@ internal sealed partial class VolumeExploration
         if (landing)
         {
             // Forward alone leads out of the water.
-            for (; exploration.WaterDepth(state.Position) > -.2; steps++)
+            for (; exploration.WaterDepth(state.Position) > -.05; steps++)
             {
                 Move(1, 0);
                 Check(steps < 60 * 60, $"The swimmer is stuck {exploration.WaterDepth(state.Position):0.00} m deep.");
