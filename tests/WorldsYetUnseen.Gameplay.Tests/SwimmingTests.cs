@@ -45,7 +45,7 @@ internal static class SwimmingTests
 
     internal static void DeepWaterBreaksAFallAndShallowWaterDoesNot()
     {
-        foreach (var fall in new[] { 20d, 46, 72.7, 180 })
+        foreach (var fall in new[] { 20d, 46, 72.7, 180, 300 })
         {
             var last = int.MaxValue;
             for (var depth = .25; depth <= 8; depth += .25)
@@ -57,6 +57,10 @@ internal static class SwimmingTests
             Check(SurvivalOperations.FallDamage(Landing(fall, 5)) == 0, $"A fall of {fall} m into five metres of water costs health.");
         }
         Check(SurvivalOperations.FallDamage(Landing(46, .25)) > 5_000, "A puddle breaks a deep fall.");
+        // 77 m/s is a fall from 300 m. The engine would refuse the step and the player would hang above the water.
+        for (var depth = .05; depth <= 8; depth += .05)
+            Check(ReferenceSwimming.Plan(depth, -77, grounded: false, -1).VerticalSpeed is { } speed &&
+                Math.Abs(speed) <= ReferenceSwimming.MaximumSpeed, $"A deep fall is too fast for the engine in {depth} m of water.");
 
         static double Landing(double fall, double depth)
         {
