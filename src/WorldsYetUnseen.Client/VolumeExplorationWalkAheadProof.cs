@@ -37,8 +37,14 @@ internal sealed partial class VolumeExploration
         Check(!TryPredictRebase(origin, At(9), At(9), out _), "A standing player predicted a crossing.");
         Check(!TryPredictRebase(origin, At(9.1), At(9), out _), "Walking back towards the origin predicted a crossing.");
         Check(!TryPredictRebase(origin, At(12), At(12.1), out _), "A crossing was predicted after it happened.");
+        Check(TryPredictRebase(origin, Below(0), Below(0.25), out target) && Reach(target) is > 12 and < 12.5,
+            "A fall of 15 m/s did not predict its crossing at once.");
+        Check(!TryPredictRebase(origin, Below(-1), Below(-0.88), out _), "A short fall predicted a crossing more than a second ahead.");
+        Check(!TryPredictRebase(origin, Below(0), Below(0.05), out _), "A step down predicted a fall.");
+        Check(!TryPredictRebase(origin, Below(0.25), Below(0), out _), "A rise predicted a fall.");
 
         PlanetVector At(double distance) => FlightVector.Add(origin, new(distance, 0, 0));
+        PlanetVector Below(double distance) => FlightVector.Add(origin, FlightVector.Scale(FlightVector.Unit(origin), -distance));
         double Reach(PlanetVector point) => FlightVector.Length(FlightVector.Subtract(point, origin));
     }
 
@@ -128,14 +134,14 @@ internal sealed partial class VolumeExploration
                 var pending = exploration._walkAhead ?? throw new InvalidOperationException("No terrain was started before the render origin moved.");
                 // Headless steps are much faster than 60 Hz.
                 Check(await pending.Build.ConfigureAwait(false), "Walk terrain did not build.");
-                using var donor = await exploration.TakeWalkTerrainAsync().ConfigureAwait(false)
-                    ?? throw new InvalidOperationException("Finished walk terrain was not handed over.");
                 var exact = exploration.SelectTerrain(state.Position, state.Heading);
                 var predicted = exploration.TakeWalkSelection(terrain.View.Frame.Revision, state.Position);
                 Check(predicted is not null && exploration.TakeWalkSelection(terrain.View.Frame.Revision, state.Position) is null,
                     "A walk did not keep its predicted window exactly once.");
                 corrected += predicted!.Requests.SequenceEqual(exact.Requests) ? 0 : 1;
                 selection = predicted;
+                using var donor = await exploration.TakeWalkTerrainAsync(selection).ConfigureAwait(false)
+                    ?? throw new InvalidOperationException("Finished walk terrain was not handed over.");
                 await VerifyHillsAsync().ConfigureAwait(false);
                 var view = terrain.ChangeView(frame, terrain.View.RendererEpoch);
                 Check(terrain.ConfirmMask(view), "Walk proof mask refused.");

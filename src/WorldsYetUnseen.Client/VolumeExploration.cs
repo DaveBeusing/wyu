@@ -471,11 +471,12 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
                     ? Stopwatch.GetTimestamp() : 0;
                 var holdStarted = BiomeMeasurements.Start();
-                var predicted = TakeWalkSelection(next.Revision, state.Position);
-                using (var prebuilt = await TakeWalkTerrainAsync().ConfigureAwait(false))
+                var walkWindow = TakeWalkSelection(next.Revision, state.Position) ??
+                    SelectTerrain(state.Position, state.Heading);
+                using (var prebuilt = await TakeWalkTerrainAsync(walkWindow).ConfigureAwait(false))
                     await LoadAsync(terrain, renderer, state.Position, state.Heading, rebased, token,
                         reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt,
-                        predicted: predicted).ConfigureAwait(false);
+                        predicted: walkWindow).ConfigureAwait(false);
                 BiomeMeasurements.Write("walk-hold", holdStarted);
                 OrbitPbrMeasurements.WriteCrossing(steps, _published.Generation, crossingStarted);
                 // A new tick must capture focus, surface and keys after the potentially long load.
