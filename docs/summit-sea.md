@@ -22,15 +22,15 @@ The seed alone decides the start. The search visits about 16,000 places in a sca
 - 3 to 40 m above the sea, level within 2 m around the player and dry within 16 m;
 - mild: a yearly mean of 8 to 22 °C in a meadow, forest, steppe or savanna;
 - on the side of the planet where the game begins at noon;
-- within 400 m of open water and 1.5 km of mountains. Such places come first, others are a fallback.
+- within 400 m of the open sea and 1.2 km of mountains. Next come other places at the sea, then all others.
 
-The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to 50 ms and its result is kept.
+The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to about 0.1 s and its result is kept.
 
 ## Plants
 
 `ReferencePlants` chooses from the shares of the climate zones, so forests thin out at their edges. Trees stand in groups about 40 m wide, with clearings between them. Forests are dense and have few clearings, meadows and savannas are open with some groups. Inside a group half of the grass places hold trees too. Young trees stand mostly at the edge of a group, the largest ones inside. `ReferenceGroves` decides this from the seed, the place and the climate. The generated ground is the input, not the mesh, so a tree stays the same when the terrain window reaches it. The rule belongs to the world from its start: a later change could put a tree into something that a player has built. Trees in the first 200 m around the window use all places, farther out only the two tree places of a cell.
 
-Tundra has grass and stones, deserts and ice only stones. The lowest 2.5 m above the sea stay bare, and nothing grows below it. Models are those of Far Horizon.
+Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea stay bare, and nothing grows below it. Models are those of Far Horizon.
 
 ## Flight
 

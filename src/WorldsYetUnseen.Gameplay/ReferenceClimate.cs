@@ -94,10 +94,11 @@ public sealed class ReferenceClimate
         ref readonly var entry = ref Table[Index(temperature, moisture)];
         double red = entry.Red, green = entry.Green, blue = entry.Blue;
 
-        // Sand from the sea to about three metres above it, colder shores are gravel. It darkens with the depth.
-        if (height < 3.4)
+        // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
+        // coasts rise slowly. It darkens with the depth.
+        if (height < 2.6)
         {
-            var shore = 1 - Smooth((height - 1.2) / 2.2);
+            var shore = 1 - Smooth((height - .4) / 2.2);
             var warm = Smooth((temperature + 2) / 10);
             var light = 1 - .55 * Smooth(-height / 30);
             Blend(ref red, ref green, ref blue, (128 + 82 * warm) * light, (128 + 62 * warm) * light, (126 + 20 * warm) * light, shore);
