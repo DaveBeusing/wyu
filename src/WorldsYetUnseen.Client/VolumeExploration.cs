@@ -169,6 +169,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         throw new InvalidOperationException("The seed has no collision-verified spawn.");
     }
 
+    // The first frames of a world run code that nothing has called before.
+    private const int FirstMeasuredSteps = 3;
+
     internal async Task ExploreAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost, bool scripted,
         CancellationToken token, bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
         TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool modularCraft = false, bool looseBodies = false)
@@ -218,6 +221,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             return;
         }
         diagnostics?.Enter("Exploration");
+        var firstSteps = BiomeMeasurements.StartStop();
         var restoredState = ReadInventory();
         diagnostics?.Write(slot?.Resume is null ? "spawn" : slot.ResumesAutosave ? "continue-autosave" : "continue", FormattableString.Invariant(
             $"seed={Descriptor.Seed} generator={Descriptor.GeneratorVersion} revision={_published.TerrainRevision} generation={slot?.Resume?.Generation ?? 0} blocks={restoredState?.Construction.Blocks.Length ?? 0} anchors={restoredState?.Construction.Anchors.Length ?? 0} ore={restoredState?.Ore ?? 0}"));
@@ -637,6 +641,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 if (orbitReceipt != 0)
                     OrbitPbrMeasurements.WriteFrame("surface", steps, frame, _published.Generation,
                         presentStarted, orbitReceipt, renderer);
+            }
+            if (steps == FirstMeasuredSteps && firstSteps.Started != 0)
+            {
+                BiomeMeasurements.WriteStop("first-steps", firstSteps);
+                firstSteps = default;
             }
             Drain(terrain);
             if (scripted && steps == 100 && orbitDemo && Environment.GetEnvironmentVariable("WYU_ORBIT_CAPTURE") == "1")

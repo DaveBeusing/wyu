@@ -96,6 +96,12 @@ Reference machine, 29 December 2026, engine `0.1.0-dev.52559597012.1`, one build
 
 The first flight without a delay was the outlier with a gap of 583 ms at takeoff. The other nine stayed between 83 and 167 ms. The globe build had a higher median without a delay, but it runs in the background and to-orbit stayed equal (64 and 65 ms). Frame gaps while the world loads were not comparable, because recording started at different times.
 
+## First steps of a world
+
+The first frames after loading run code that nothing has called before. In ten recorded starts on the reference machine, the gap after the first terrain frame was 237 to 406 ms, and 146 to 193 ms with precompiled code. The client therefore compiles the walking loop in the background from the moment its window opens, so this usually happens while the player still chooses a world. `CodePreparation` follows the direct calls, so there is no list of methods to maintain. Proofs, flights and dialogs are left out.
+
+`WYU_PREPARE_CODE=off` restores the previous start for comparisons. With `WYU_WP13_MEASURE=on`, `prepare-code` measures the background work and `first-steps` the time from the loaded terrain to the third step, with the methods compiled in it.
+
 ## Globe build without a window
 
 After a Release build of the client, this command times the production globe build without a window or GPU, with `40` as the number of pairs:

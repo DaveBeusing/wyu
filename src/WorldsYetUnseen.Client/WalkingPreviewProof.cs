@@ -6,6 +6,7 @@ internal static class WalkingPreviewProof
     {
         try
         {
+            Console.WriteLine(VolumeExploration.VerifyFirstStepsPreparation());
             RetainedExactSlideProof.VerifyLocalPaths();
             WalkingBudgetReceiptProof.Verify();
             GameHost.VerifyCapturedWalkingBudgetRegression();
