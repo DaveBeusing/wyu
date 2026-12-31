@@ -23,10 +23,10 @@ The seed alone decides the start. The search visits about 16,000 places in a sca
 - 3 to 40 m above the sea and 3 m above a lake, level within 2 m around the player and dry within 16 m;
 - mild: a yearly mean of 8 to 22 °C in a meadow, forest, steppe or savanna;
 - on the side of the planet where the game begins at noon;
-- within 300 m of ember ore and of coal. About one seed of a thousand has no such place in a mild climate and starts without one of them;
-- within 400 m of the open sea and 1.2 km of mountains. Next come other places at the sea, then all others.
+- within 300 m of ember ore and of coal, with a dry way to both. The search follows it on the rough ground in steps of 10 m, up to 450 m away;
+- within 400 m of the open sea and 1.2 km of mountains. Next come other places at the sea, then all others. If the sea has none, or no place has ore and coal, the search goes on with eight times as many places.
 
-The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to about 0.2 s and its result is kept.
+The first look leads to the water, or east if none is near. Of 3,256 seeds 34 have no such view, and all can walk to ore and coal. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes mostly 0.05 s, at most about 0.5 s. It runs once for each opened world, beside the graphics start, and its result is kept. A loaded world searches again for its home beacon, so the rules above must not change after the release. A test holds the starts of nine seeds.
 
 ## Ore and coal
 

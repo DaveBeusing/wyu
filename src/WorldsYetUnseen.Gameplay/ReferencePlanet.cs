@@ -83,7 +83,7 @@ public sealed partial class ReferencePlanet
     /// <summary>Bounded candidate search on the positive-Y face. A host must confirm collision coverage before spawning.
     /// The first places keep their order, because the start of a world follows from its seed. Places after them only
     /// appear on level ground, so that a host does not load terrain that <see cref="TryConfirmSpawn"/> refuses.</summary>
-    public IEnumerable<PlanetVector> FindSpawnCandidates() => HasSea ? FindShores() : FindFlatPlaces();
+    public IEnumerable<PlanetVector> FindSpawnCandidates() => HasSea ? FindStarts() : FindFlatPlaces();
 
     private IEnumerable<PlanetVector> FindFlatPlaces()
     {

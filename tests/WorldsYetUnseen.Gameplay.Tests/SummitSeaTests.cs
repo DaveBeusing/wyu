@@ -18,6 +18,32 @@ internal static class SummitSeaTests
         Check(planet.Descriptor.ParameterSha256 == "873e8cb449ac1288d383ec109faf5fe0a1d18afa498328f335801ff3ee92d4fa", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
     }
 
+    // The home beacon of a loaded world comes from its seed again. A different search would move it away from where the player began.
+    internal static void StartsAreFrozen()
+    {
+        (ulong Seed, PlanetVector Start)[] frozen =
+        [
+            (0, new(-4226.685, 6422.440, -2879.041)),
+            (1, new(-5167.615, 5741.368, 2741.198)),
+            (66, new(4450.893, 6540.646, 2142.564)),
+            (ulong.MaxValue, new(-4715.876, 5796.807, -3404.606)),
+            // The first place has water before the ore.
+            (1906020184575502131, new(-5017.181, 5750.871, -2997.434)),
+            // Only the finer search finds a place at the sea.
+            (2, new(3276.715, 7445.494, -1022.450)),
+            (150, new(3253.023, 7102.718, -2519.015)),
+            // Ore is rare in the mild parts of this planet.
+            (1590, new(3607.854, 7030.266, -2180.125)),
+            // No place at the sea has ore and coal.
+            (16911503352091354625, new(3030.904, 6015.357, -4683.314)),
+        ];
+        foreach (var (seed, start) in frozen)
+        {
+            var found = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea).PredictSpawn()!.Value;
+            Check(Length(Along(found, start, -1)) < .01, $"The start of saved worlds with seed {seed} moved to {found}.");
+        }
+    }
+
     // The whole suite checks fewer seeds, because each one builds its first terrain.
     internal static void SeedsStartDryAndLevel(int seeds)
     {
@@ -30,6 +56,12 @@ internal static class SummitSeaTests
             var search = Stopwatch.StartNew();
             Check(planet.PredictSpawn() is not null, $"Seed {seed} has no start.");
             var spent = search.Elapsed.TotalMilliseconds;
+            // The host and the plants use the same search. The places after the first one continue it.
+            if (index < 8)
+            {
+                var places = planet.FindSpawnCandidates().Take(3).ToArray();
+                Check(places[0] == planet.PredictSpawn() && places.Distinct().Count() == places.Length, $"Seed {seed} has two different starts.");
+            }
             PlanetVector? foot = null;
             var loads = 0;
             foreach (var candidate in planet.FindSpawnCandidates())
@@ -50,6 +82,8 @@ internal static class SummitSeaTests
             var heading = planet.StartHeading(start);
             Check(Math.Abs(Length(heading) - 1) < 1e-9 && Math.Abs(Dot(heading, start)) < 1e-6, $"Seed {seed} looks into the ground.");
             var (ore, coal) = (Nearest(planet, start, ReferenceTerrainMaterial.EmberOre), Nearest(planet, start, ReferenceTerrainMaterial.Coal));
+            Check(CanWalk(planet, start, ReferenceTerrainMaterial.EmberOre) && CanWalk(planet, start, ReferenceTerrainMaterial.Coal),
+                $"Seed {seed} has water between the start and ore or coal.");
             lock (World.GetType())
             {
                 supplied += ore is not null && coal is not null ? 1 : 0;
@@ -62,7 +96,7 @@ internal static class SummitSeaTests
         Console.WriteLine(FormattableString.Invariant(
             $"{seeds} starts, {scenic} look at the water, {second} needed a second place, {supplied} have ore and coal within {farthest:0} m, longest search {longest:0} ms"));
         Check(supplied == seeds, "A start has no ore or no coal nearby.");
-        Check(scenic >= seeds * 9 / 10, "Too few starts look at the water.");
+        Check(scenic >= seeds * 95 / 100, "Too few starts look at the water.");
         Check(second <= seeds / 20, "Too many starts load terrain for nothing.");
     }
 
@@ -74,6 +108,41 @@ internal static class SummitSeaTests
             if (deposit.Material == (ushort)material)
                 return Math.Acos(Math.Min(1, Dot(place, new(deposit.X, deposit.Y, deposit.Z)) / Length(place))) * planet.Descriptor.RadiusMeters;
         return null;
+    }
+
+    // Follows the exact ground in steps of 8 m. Water deeper than 1.3 m makes a player swim, and walking ends at 45 degrees.
+    private static bool CanWalk(ReferencePlanet planet, PlanetVector start, ReferenceTerrainMaterial material)
+    {
+        const double step = 8;
+        const int reach = 75;
+        var radius = planet.Descriptor.RadiusMeters;
+        var up = Along(default, start, 1 / Length(start));
+        var east = Along(default, new(up.Y, -up.X, 0), 1 / Math.Sqrt(up.X * up.X + up.Y * up.Y));
+        var north = new PlanetVector(up.Y * east.Z - up.Z * east.Y, up.Z * east.X - up.X * east.Z, up.X * east.Y - up.Y * east.X);
+        var found = new PlanetDeposit[32];
+        var goals = found[..planet.FindDeposits(start, ReferencePlanet.DepositReachMeters, found)].Where(deposit => deposit.Material == (ushort)material)
+            .Select(deposit => Along(default, new(deposit.X, deposit.Y, deposit.Z), radius)).ToArray();
+        var seen = new HashSet<(int, int)> { (0, 0) };
+        var open = new PriorityQueue<(int X, int Y, double Height), double>();
+        open.Enqueue((0, 0, Length(start) - radius), 0);
+        while (open.TryDequeue(out var at, out _))
+            for (var turn = 0; turn < 4; turn++)
+            {
+                var (x, y) = (at.X + (turn == 0 ? 1 : turn == 1 ? -1 : 0), at.Y + (turn == 2 ? 1 : turn == 3 ? -1 : 0));
+                if (x * x + y * y > reach * reach || seen.Contains((x, y)))
+                    continue;
+                var place = Along(Along(Along(default, up, radius), east, x * step), north, y * step);
+                place = Along(default, place, radius / Length(place));
+                var height = planet.GroundHeight(place);
+                if (planet.WaterLevel(place) - height > 1.3 || height - at.Height > step)
+                    continue;
+                seen.Add((x, y));
+                var left = goals.Min(goal => Length(Along(goal, place, -1)));
+                if (left < step)
+                    return true;
+                open.Enqueue((x, y, height), left);
+            }
+        return false;
     }
 
     internal static void NearFarAndOrbitAgree()

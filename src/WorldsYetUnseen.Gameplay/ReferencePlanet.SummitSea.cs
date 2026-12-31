@@ -109,6 +109,75 @@ public sealed partial class ReferencePlanet
         return ore && coal;
     }
 
+    // A new player should not have to swim. Places 10 m apart on the rough ground are enough to see rivers, lakes and bays.
+    private bool CanWalkToOreAndCoal(PlanetVector place)
+    {
+        const double step = 10;
+        const int reach = 45, width = 2 * reach + 1;
+        Span<PlanetDeposit> found = stackalloc PlanetDeposit[32];
+        found = found[..FindDeposits(place, DepositReachMeters, found)];
+        var (up, east, north) = Axes(place);
+        Span<(int X, int Y, bool Ore)> goals = stackalloc (int, int, bool)[found.Length];
+        for (var index = 0; index < found.Length; index++)
+        {
+            var direction = new PlanetVector(found[index].X, found[index].Y, found[index].Z);
+            var scale = Descriptor.RadiusMeters / Dot(direction, up) / step;
+            goals[index] = ((int)Math.Round(Dot(direction, east) * scale), (int)Math.Round(Dot(direction, north) * scale),
+                found[index].Material == (ushort)ReferenceTerrainMaterial.EmberOre);
+        }
+
+        // Most ways are straight and dry.
+        var (ore, coal) = (false, false);
+        foreach (var goal in goals)
+            if (!(goal.Ore ? ore : coal) && IsStraightWayDry(goal.X, goal.Y))
+                if (goal.Ore) ore = true;
+                else coal = true;
+        if (ore && coal)
+            return true;
+
+        var seen = new bool[width * width];
+        var open = new Queue<(int X, int Y)>();
+        open.Enqueue((0, 0));
+        seen[reach * width + reach] = true;
+        while (open.TryDequeue(out var at))
+        {
+            foreach (var goal in goals)
+                if (Math.Abs(goal.X - at.X) <= 1 && Math.Abs(goal.Y - at.Y) <= 1)
+                    if (goal.Ore) ore = true;
+                    else coal = true;
+            if (ore && coal)
+                return true;
+            for (var turn = 0; turn < 4; turn++)
+            {
+                var (x, y) = (at.X + (turn == 0 ? 1 : turn == 1 ? -1 : 0), at.Y + (turn == 2 ? 1 : turn == 3 ? -1 : 0));
+                if (x * x + y * y > reach * reach)
+                    continue;
+                ref var known = ref seen[(y + reach) * width + x + reach];
+                if (known)
+                    continue;
+                known = true;
+                if (IsDry(x, y))
+                    open.Enqueue((x, y));
+            }
+        }
+        return false;
+
+        bool IsStraightWayDry(int x, int y)
+        {
+            var count = Math.Max(Math.Abs(x), Math.Abs(y));
+            for (var part = 1; part <= count; part++)
+                if (!IsDry(x * (double)part / count, y * (double)part / count))
+                    return false;
+            return true;
+        }
+
+        bool IsDry(double x, double y)
+        {
+            var ground = Move(Move(place, east, x * step), north, y * step);
+            return DistantHeight(ground) - WaterLevel(ground) > -.5;
+        }
+    }
+
     /// <summary>Climate of a world that has one.</summary>
     public ReferenceClimate? Climate { get; }
 
@@ -137,28 +206,34 @@ public sealed partial class ReferencePlanet
         return FindWater(foot) is { } angle ? Turn(east, north, angle) : east;
     }
 
-    // Dry, level places in a mild climate with ore and coal. Those between the sea and the mountains come first.
+    /// <summary>Searches the start of Summit Sea in the background, so that it is known when the terrain, the plants or the home
+    /// beacon ask for it. Whoever asks earlier waits for the rest of the same search. Other worlds find their start at once.</summary>
+    public Task PrepareStartAsync() => HasSea ? Task.Run(() => _shore.Value) : Task.CompletedTask;
+
+    // The first place comes from the shared search. Only a host that refuses it, which is rare, searches again for the others.
+    private IEnumerable<PlanetVector> FindStarts()
+    {
+        if (_shore.Value is not { } first)
+            yield break;
+        yield return first;
+        foreach (var candidate in FindShores().Skip(1))
+            yield return candidate;
+    }
+
+    // Dry, level places in a mild climate, from where a player can walk to ore and coal. Those between the sea and the mountains come first.
     private IEnumerable<PlanetVector> FindShores()
     {
         var coast = new List<PlanetVector>();
         var plain = new List<PlanetVector>();
-        // Without ore or coal nearby.
+        // Without ore or coal, or with water on the way to it.
         var bareCoast = new List<PlanetVector>();
         var barePlain = new List<PlanetVector>();
         var start = (int)(Descriptor.Seed % Places);
         for (var step = 0; step < Places; step++)
         {
             var index = (int)((start + (long)step * PlaceStride) % Places);
-            var x = (2 * index + 1) / (double)Places - 1;
-            // The poles lie on the X axis. Between these latitudes the sea is neither frozen nor the land a desert.
-            if (Math.Abs(x) is < .3 or > .66)
+            if (!TryPickDirection(index, Places, out var direction))
                 continue;
-            var ring = Math.Sqrt(1 - x * x);
-            var (sine, cosine) = Math.SinCos(index * 2.399963229728653);
-            // A game begins at noon, when the sun stands over the positive Y axis. Mist and clouds are made for this side too.
-            if (ring * cosine < .7)
-                continue;
-            var direction = new PlanetVector(x, ring * cosine, ring * sine);
             var rough = DistantHeight(Move(default, direction, Descriptor.RadiusMeters));
             if (rough is < LowestStart or > HighestStart || !IsMildClimate(Move(default, direction, Descriptor.RadiusMeters + rough)))
                 continue;
@@ -172,38 +247,57 @@ public sealed partial class ReferencePlanet
             var rest = sea ? supplied ? coast : bareCoast : supplied ? plain : barePlain;
             if (!scenic && rest.Count == 16 || !IsLevelGround(candidate))
                 continue;
+            if (supplied && !CanWalkToOreAndCoal(candidate))
+            {
+                scenic = false;
+                rest = sea ? bareCoast : barePlain;
+                if (rest.Count == 16)
+                    continue;
+            }
             if (scenic)
                 yield return candidate;
             else
                 rest.Add(candidate);
         }
-        // About one seed of seven has no such place at the sea. A few steps along the coast there is one.
+        // About one seed of seven has no such place at the sea. A finer search finds one for most of them.
         if (coast.Count == 0)
-            foreach (var candidate in bareCoast.SelectMany(FindSuppliedNear))
+            foreach (var candidate in FindSuppliedAnywhere(coast: true))
                 yield return candidate;
-        foreach (var candidate in coast.Concat(plain).Concat(bareCoast).Concat(barePlain))
+        foreach (var candidate in coast.Concat(plain))
+            yield return candidate;
+        // About one seed of a thousand has ore and coal together only in a few places between those above.
+        if (coast.Count == 0 && plain.Count == 0)
+            foreach (var candidate in FindSuppliedAnywhere(coast: false))
+                yield return candidate;
+        foreach (var candidate in bareCoast.Concat(barePlain))
             yield return candidate;
     }
 
-    // The same part of the planet as in the search above.
-    private static bool IsBrightLatitude(PlanetVector place)
+    // Spreads the places evenly over the planet and leaves out those where no game begins.
+    private static bool TryPickDirection(int index, int places, out PlanetVector direction)
     {
-        var length = Math.Sqrt(Dot(place, place));
-        return Math.Abs(place.X) / length is >= .3 and <= .66 && place.Y / length >= .7;
+        var x = (2 * index + 1) / (double)places - 1;
+        var ring = Math.Sqrt(1 - x * x);
+        var (sine, cosine) = Math.SinCos(index * 2.399963229728653);
+        direction = new(x, ring * cosine, ring * sine);
+        // The poles lie on the X axis. Between these latitudes the sea is neither frozen nor the land a desert.
+        // A game begins at noon, when the sun stands over the positive Y axis. Mist and clouds are made for this side too.
+        return Math.Abs(x) is >= .3 and <= .66 && direction.Y >= .7;
     }
 
-    private IEnumerable<PlanetVector> FindSuppliedNear(PlanetVector place)
+    // Eight times as many places. The deposits rule out most of them before the exact ground, which costs much more.
+    private IEnumerable<PlanetVector> FindSuppliedAnywhere(bool coast)
     {
-        var (_, east, north) = Axes(place);
-        for (var distance = 100; distance <= 600; distance += 100)
-        for (var turn = 0; turn < 12; turn++)
+        const int places = Places * 8;
+        for (var index = 0; index < places; index++)
         {
-            var rough = Move(place, Turn(east, north, turn * Math.Tau / 12), distance);
-            // The exact ground costs much more than the deposits.
-            if (!HasOreAndCoal(rough))
+            if (!TryPickDirection(index, places, out var direction))
+                continue;
+            var rough = Move(default, direction, Descriptor.RadiusMeters);
+            if (DistantHeight(rough) is < LowestStart or > HighestStart || !HasOreAndCoal(rough) || coast && FindWater(rough) is null)
                 continue;
             var candidate = Settle(rough);
-            if (IsBrightLatitude(candidate) && IsMild(candidate) && FindWater(candidate) is not null && IsLevelGround(candidate))
+            if (IsMild(candidate) && (!coast || FindWater(candidate) is not null) && IsLevelGround(candidate) && CanWalkToOreAndCoal(candidate))
                 yield return candidate;
         }
     }
