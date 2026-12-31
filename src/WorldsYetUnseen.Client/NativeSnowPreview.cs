@@ -100,7 +100,8 @@ internal sealed partial class VolumeExploration
         bool transition = false)
     {
         var planet = slot.Planet ?? throw new InvalidOperationException("The snow fixture has no planet.");
-        using var exploration = new VolumeExploration(world, planet, null!, null, null, slot, null);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, slot, null,
+            volumeAurora: new(FreeTestWorld: true, PreviewClouds: true, PreviewCloudLayers: true, PreviewRain: true));
         using var terrain = exploration.CreateTerrain();
         var (foot, weatherTick) = Shower();
         _ = await exploration.PublishScanTerrainAsync(terrain, foot, token).ConfigureAwait(false);
