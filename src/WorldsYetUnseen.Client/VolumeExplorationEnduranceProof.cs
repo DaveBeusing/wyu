@@ -132,8 +132,8 @@ internal sealed partial class VolumeExploration
                 return;
             if (exploration._walkAhead is { } ahead)
                 await ahead.Build.ConfigureAwait(false);
-            using var donor = await exploration.TakeWalkTerrainAsync().ConfigureAwait(false);
             var selection = exploration.SelectTerrain(state.Position, state.Heading);
+            using var donor = await exploration.TakeWalkTerrainAsync(selection).ConfigureAwait(false);
             var view = terrain.ChangeView(frame, terrain.View.RendererEpoch);
             Check(terrain.ConfirmMask(view), "Endurance mask refused.");
             var revision = exploration._published.TerrainRevision;

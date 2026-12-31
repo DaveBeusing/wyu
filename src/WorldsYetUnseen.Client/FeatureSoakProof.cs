@@ -345,11 +345,11 @@ internal sealed partial class VolumeExploration
         private async Task LoadAsync(VolumeWorkClass path, PlanetLocalFrame frame, ulong epoch, PlanetVector center, int supportCells = 8,
             ulong? revision = null)
         {
-            using var donor = path == VolumeWorkClass.Movement && revision is null ? await game.TakeWalkTerrainAsync().ConfigureAwait(false) : null;
+            var selection = game.SelectTerrain(center, _player.Heading, supportCells: supportCells);
+            using var donor = path == VolumeWorkClass.Movement && revision is null ? await game.TakeWalkTerrainAsync(selection).ConfigureAwait(false) : null;
             var before = revision is null ? game._published.TerrainRevision : 0;
             var view = terrain.ChangeView(frame, epoch);
             Check(terrain.ConfirmMask(view), "A terrain mask was refused.");
-            var selection = game.SelectTerrain(center, _player.Heading, supportCells: supportCells);
             var (work, admission) = await game.AdmitTerrainAsync(terrain, new(path, view, before, revision ?? before, selection, null),
                 Stopwatch.GetTimestamp(), token).ConfigureAwait(false);
             Check(admission == VolumeAdmission.Accepted && work is not null, $"A terrain window was not admitted ({admission}).");
