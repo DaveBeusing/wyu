@@ -126,9 +126,9 @@ internal static class ReferenceWater
 
 internal sealed partial class VolumeExploration
 {
-    // The search costs about half a millisecond, so it repeats only after a part of its range.
-    private const double LakeRangeMeters = 6000, LakeRefreshMeters = 512;
-    private (PlanetVector Place, RenderLakes? Lakes)? _visibleLakes;
+    // Without hills, only the terrain window holds the water of a lake.
+    private const double WindowLakeMeters = 40, WindowLakeRefreshMeters = 8;
+    private (PlanetDistantTerrain? Hills, PlanetVector Place, RenderLakes? Lakes)? _visibleLakes;
 
     /// <summary>The sea and the lakes of a world that has them, or null. The menu can switch it off, which shows its dry floor.</summary>
     private RenderWater? VisibleWater(in VolumeCamera camera, (ulong Tick, double Fraction) clock)
@@ -142,18 +142,36 @@ internal sealed partial class VolumeExploration
         };
     }
 
+    /// <summary>Only lakes whose whole shore lies on drawn hills. The globe behind them is so coarse that lakes would hang over it.</summary>
     private RenderLakes? VisibleLakes(ReferencePlanet world, PlanetVector eye)
     {
+        var hills = DrawsDistantTerrain ? _distantTerrain : null;
         var place = Scale(Unit(eye), world.Descriptor.RadiusMeters);
-        if (_visibleLakes is { } known && Length(Subtract(place, known.Place)) < LakeRefreshMeters)
+        if (_visibleLakes is { } known && known.Hills == hills &&
+            (hills is not null || Length(Subtract(place, known.Place)) < WindowLakeRefreshMeters))
             return known.Lakes;
         Span<PlanetLake> found = stackalloc PlanetLake[RenderLakes.Maximum];
+        var count = hills is not null ? FindDrawnLakes(world, hills, found) : world.FindLakes(place, WindowLakeMeters, found);
         Span<RenderLake> lakes = stackalloc RenderLake[RenderLakes.Maximum];
-        var count = world.FindLakes(place, LakeRangeMeters, found);
         for (var index = 0; index < count; index++)
             lakes[index] = new(new(found[index].X, found[index].Y, found[index].Z), found[index].LevelCells, found[index].RadiusCells);
         var result = count == 0 ? null : new RenderLakes(lakes[..count]);
-        _visibleLakes = (place, result);
+        _visibleLakes = (hills, place, result);
         return result;
+    }
+
+    internal static int FindDrawnLakes(ReferencePlanet world, PlanetDistantTerrain hills, Span<PlanetLake> lakes)
+    {
+        var low = hills.Minimum.Vertex(0, 0, 0);
+        var half = hills.Width * PlanetDescriptor.BrickEdge / 2d;
+        var middle = Unit(new(low.X + half, low.Y + half, low.Z + half));
+        var radius = world.Descriptor.RadiusMeters;
+        // The range counts on a plane that touches the planet in the middle of the window.
+        var covered = Math.Atan((hills.RangeMeters - ProceduralGlobe.HillsEdgeMeters) / radius);
+        var count = 0;
+        foreach (var lake in lakes[..world.FindLakes(Scale(middle, radius), hills.RangeMeters, lakes)])
+            if (Math.Acos(Math.Min(1, Dot(middle, new(lake.X, lake.Y, lake.Z)))) + lake.RadiusCells / radius <= covered)
+                lakes[count++] = lake;
+        return count;
     }
 }

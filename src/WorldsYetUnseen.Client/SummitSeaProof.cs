@@ -23,6 +23,8 @@ internal static partial class GameHost
             LookUp(planet, start);
             WatchTheSea(planet, start);
             Console.WriteLine(RunEditProofWorld(world => Task.FromResult(VolumeExploration.VerifyEditClearance(world, planet))));
+            using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            LookAtTheLakes(planet, start, budget.Token);
             var (summit, shallow) = FindExtremes(planet);
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             foreach (var place in new[] { start, summit })
@@ -52,6 +54,70 @@ internal static partial class GameHost
             throw new InvalidOperationException($"The flight of seed {planet.Descriptor.Seed} passes {clearance:0} m above the ground in {flight.Tick} steps.");
         Console.WriteLine(FormattableString.Invariant(
             $"PASS: Summit Sea flight seed {planet.Descriptor.Seed}: {flight.Tick / 60} s, at least {clearance:0} m above the ground."));
+    }
+
+    // The hills are drawn with a coarse mesh. The shore of every drawn lake must still stand above its water.
+    private static void LookAtTheLakes(ReferencePlanet planet, PlanetVector start, CancellationToken token)
+    {
+        var radius = planet.Descriptor.RadiusMeters;
+        var around = new PlanetLake[12];
+        var lowest = double.MaxValue;
+        var (drawn, left) = (0, 0);
+        foreach (var lake in around.AsSpan(0, planet.FindLakes(start, 12_000, around)))
+        foreach (var (range, away) in new[] { (400d, 0d), (400d, 280d), (800d, 660d), (800d, 780d) })
+        {
+            var axis = new PlanetVector(lake.X, lake.Y, lake.Z);
+            var side = Unit(new(axis.Y, -axis.X, 0));
+            var foot = Scale(Unit(Add(Scale(axis, radius), Scale(side, away))), radius);
+            foot = Scale(Unit(foot), radius + planet.GroundHeight(foot));
+            var hills = PlanetDistantTerrain.Build(planet.Field, VolumeStreamingSelection.Select(planet.Descriptor, foot, Unit(side)), range, token);
+            var found = new PlanetLake[RenderLakes.Maximum];
+            var visible = found.AsSpan(0, VolumeExploration.FindDrawnLakes(planet, hills, found));
+            // The last distance lies at the edge of the hills.
+            if (visible.Contains(lake) != (away < 700))
+                throw new InvalidOperationException($"A lake {away} m away {(away < 700 ? "is missing" : "hangs over the globe")} on hills of {range} m.");
+            left += away < 700 ? 0 : 1;
+            var half = hills.Width * PlanetDescriptor.BrickEdge / 2d;
+            var corner = hills.Minimum.Vertex(0, 0, 0);
+            foreach (var other in visible)
+            {
+                drawn++;
+                var up = new PlanetVector(other.X, other.Y, other.Z);
+                var east = Unit(new(up.Y, -up.X, 0));
+                var north = new PlanetVector(up.Y * east.Z - up.Z * east.Y, up.Z * east.X - up.X * east.Z, up.X * east.Y - up.Y * east.X);
+                for (var turn = 0; turn < 24; turn++)
+                {
+                    var (sine, cosine) = Math.SinCos(turn * Math.Tau / 24);
+                    var ray = Unit(Add(Scale(up, radius), Add(Scale(east, cosine * other.RadiusCells), Scale(north, sine * other.RadiusCells))));
+                    var ground = Scale(ray, radius + other.LevelCells);
+                    // The terrain window has the exact ground, which another check covers.
+                    if (Math.Abs(ground.X - corner.X - half) < half + 2 && Math.Abs(ground.Y - corner.Y - half) < half + 2 && Math.Abs(ground.Z - corner.Z - half) < half + 2)
+                        continue;
+                    lowest = Math.Min(lowest, MeshHeight(hills.Mesh, ray) - radius - other.LevelCells);
+                }
+            }
+        }
+        if (!(lowest > .5))
+            throw new InvalidOperationException($"The water of a lake ends {-lowest:0.0} m above the drawn hills.");
+        Console.WriteLine(FormattableString.Invariant(
+            $"PASS: lakes of seed {planet.Descriptor.Seed}: {drawn} drawn, their shores at least {lowest:0.0} m above the water on the drawn hills, {left} at the edge left out."));
+
+        // Distance from the planet center to the mesh along a direction, or not a number where the mesh has a hole.
+        static double MeshHeight(PlanetVolumeMesh mesh, PlanetVector ray)
+        {
+            PlanetVector At(in VolumeVertex vertex) =>
+                new(mesh.Origin.X + (double)vertex.Position.X, mesh.Origin.Y + (double)vertex.Position.Y, mesh.Origin.Z + (double)vertex.Position.Z);
+            static double Volume(PlanetVector a, PlanetVector b, PlanetVector c) =>
+                a.X * (b.Y * c.Z - b.Z * c.Y) + a.Y * (b.Z * c.X - b.X * c.Z) + a.Z * (b.X * c.Y - b.Y * c.X);
+            foreach (ref readonly var triangle in mesh.Triangles)
+            {
+                PlanetVector a = At(triangle.A), b = At(triangle.B), c = At(triangle.C);
+                double u = Volume(ray, b, c), v = Volume(a, ray, c), w = Volume(a, b, ray), all = Volume(a, b, c);
+                if (u * all >= -1e-9 && v * all >= -1e-9 && w * all >= -1e-9 && u + v + w != 0)
+                    return all / (u + v + w);
+            }
+            return double.NaN;
+        }
     }
 
     // Clouds, mist and the scattering of the air have limits that were chosen on the smaller planet.

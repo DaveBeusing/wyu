@@ -10,7 +10,7 @@ namespace WorldsYetUnseen.Client;
 internal static partial class ProceduralGlobe
 {
     // The sheet drops a cell when its centre lies out of range. Half the diagonal of its largest cell is 14.2 m.
-    private const double HillsEdgeMeters = 15;
+    internal const double HillsEdgeMeters = 15;
     private const double WindowSpacingMeters = 8;
     // The sheet lies up to 1 m below the landform beside the window. The window surface stays below that.
     private const double WindowDepthMeters = 1.5;
