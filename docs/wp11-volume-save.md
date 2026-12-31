@@ -280,6 +280,11 @@ count the unfinished and the finished pieces. Sizes stay the same. A supply with
 keeps version 1 byte for byte. Older clients reject the block type 9 and version 2 as
 unsupported and leave the files unchanged. This client does the same with an unknown recipe.
 
+A supply with a heater writes version 3, with or without a workbench. The energy of the device
+is its heat, and the input is 1 while it is switched off. Sizes stay the same. A supply without
+a heater keeps version 1 or 2 byte for byte. Older clients reject the block type 10 and version 3
+as unsupported and leave the files unchanged. Rooms are not saved.
+
 The scanner module is item 10 and recipe 2, and stands in equipment slot 4. It uses the existing
 records, so a world without it is saved byte for byte as before. Older clients reject both
 numbers as unsupported and leave the files unchanged.
