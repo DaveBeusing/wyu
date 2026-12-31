@@ -27,7 +27,10 @@ internal sealed partial class VolumeExploration
         if (!GameHost.WindowClosesAsync(() => ++reads < 3 ? HostWindowPhase.Open : HostWindowPhase.Closing).GetAwaiter().GetResult() || reads != 3 ||
             GameHost.WindowClosesAsync(static () => HostWindowPhase.Open, attempts: 2).GetAwaiter().GetResult())
             throw new InvalidOperationException("A closing window was not recognized.");
-        Console.WriteLine("PASS: a renderer that stops with its window ends the game normally; faults and an open window stay errors.");
+        foreach (var conditions in Enum.GetValues<SafetyCondition>())
+            if (RendererClosedException.ForWorld(conditions, "") is RendererClosedException != conditions.HasFlag(SafetyCondition.TerminalStop))
+                throw new InvalidOperationException($"World condition {conditions} has the wrong reason.");
+        Console.WriteLine("PASS: a renderer or world that stops with its window ends the game normally; faults and an open window stay errors.");
 
         static bool Closes(RendererSnapshot state)
         {
