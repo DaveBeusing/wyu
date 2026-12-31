@@ -58,6 +58,26 @@ internal sealed partial class VolumeExploration
     private long _nextCaveAim;
     private string _caveAim = "Aim at nearby terrain";
 
+    private long _nextMouthCheck;
+    private bool? _naturalMouth;
+    private bool? _mouthOpen;
+
+    /// <summary>Reads a naturally closed mouth in the published terrain, so that the player's own hole counts as open.
+    /// Without loaded terrain the last answer stays, and null means that the mouth was not read yet.</summary>
+    private bool? IsCaveMouthOpen(VolumeStreamingCoordinator terrain)
+    {
+        if (_naturalMouth ??= cave!.HasOpenMouth)
+            return true;
+        var now = Environment.TickCount64;
+        if (now < _nextMouthCheck)
+            return _mouthOpen;
+        _nextMouthCheck = now + 500;
+        using var lease = terrain.TryRead();
+        if (lease is not null)
+            _mouthOpen = CaveTerrain.IsMouthOpen(lease, Descriptor) ?? _mouthOpen;
+        return _mouthOpen;
+    }
+
     private string CaveHint(VolumeStreamingCoordinator terrain, PlanetWalkState state)
     {
         var below = Length(state.Position) < CavePlanet.Radius - 1;
@@ -79,7 +99,7 @@ internal sealed partial class VolumeExploration
         }
         return below
             ? FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine{HoleHint} | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
-            : FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\nCave mouth {Length(Subtract(CavePlanet.Entrance, state.Position)):F1} m\nFollow the ramp ahead | {Keys.Name(GameKey.MoveForward)} to walk");
+            : FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{CavePlanet.DescribeMouth(IsCaveMouthOpen(terrain), state.Position, Keys.Name(GameKey.Dig), Keys.Name(GameKey.MoveForward))}");
     }
 
     private string CaveExitHint(PlanetWalkState state) =>

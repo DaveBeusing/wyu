@@ -106,7 +106,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     }
 
     internal static async Task<ulong?> ChooseSeedAsync(WindowsHostModule window, AlphaOverlay overlay,
-        CancellationToken token, string profile = ReferencePlanet.DisplayName, ulong? defaultSeed = null)
+        CancellationToken token, string profile = ReferencePlanet.DisplayName, ulong? defaultSeed = null, bool caveMouth = false)
     {
         var seed = "";
         string? error = null;
@@ -133,12 +133,14 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 if (key is not (InputControl.Enter or InputControl.NumpadEnter))
                     continue;
                 if (seed.Length == 0)
-                    return defaultSeed ?? BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong)));
+                    return defaultSeed ?? (caveMouth ? CavePlanet.DrawSeed(RandomSeed) : RandomSeed());
                 if (ulong.TryParse(seed, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
                     return parsed;
                 error = "Seed must be between 0 and 18446744073709551615.";
             }
         }
+
+        static ulong RandomSeed() => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong)));
     }
 
     private async Task<PlanetWalkState> OpenTerrainAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,

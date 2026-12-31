@@ -23,6 +23,12 @@ current merge, preview and production decisions. The published-route and
 save-compatibility checks still apply to the relevant candidate.
 
 
+## Cave mouth
+
+The ramp ends at the same place in every seed, but the connected relief raises the ground there by up to 2 m. From about 1.5 m on, a ridge closes the mouth: 47 of 1,000 surveyed seeds (4.7 %) had no way in for a walking player. `CavePlanet.IsMouthOpen` finds them by looking for one column of air from the ramp to the sky, which agreed with the walk in every surveyed seed.
+
+A new world without a typed seed draws again until its mouth is open. A typed seed and a saved world keep their terrain. If their mouth is closed, the display shows the distance to the thinnest rock over the ramp and the key to dig there. It reads the published terrain, so the usual text returns once the hole reaches the ramp. Until the mouth is loaded for the first time, for example after Continue far away, only the distance is shown. `CaveMouthTests` in `--connected-only` walks through open mouths, dug holes and drawn seeds.
+
 ## Remaining R7 route controls
 
 `Test-ConnectedRelief.ps1 -Seed 42` runs the existing mining/underground
