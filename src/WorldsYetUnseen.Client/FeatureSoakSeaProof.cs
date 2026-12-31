@@ -8,14 +8,15 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     // The world with water: wade, swim, dive until the air ends, dig and save under water and stand in the snow. Digging and
-    // flights take most of the time, so each session does them once, at changing places. Every third session
-    // ends with a death in the water.
+    // flights take most of the time, so each session does them once, at changing places. The sessions end in
+    // turn with a death without air, by a fall, in the frost and in cold water far from any ground.
     private sealed partial class FeatureSoak
     {
         private (PlanetVector Deep, PlanetVector Shore)? _beach;
         private (PlanetVector Foot, ulong Tick)? _shower;
+        private PlanetVector? _warmDepth, _coldDepth;
 
-        private async Task PlaySeaCycleAsync(int cycle, bool digs, bool stays)
+        private async Task PlaySeaCycleAsync(int cycle, bool digs)
         {
             if (cycle == 1)
             {
@@ -23,7 +24,9 @@ internal sealed partial class VolumeExploration
                 return;
             }
             var (deep, shore) = _beach ??= FindBeach();
-            await RelocateAsync(shore).ConfigureAwait(false);
+            // After the snow the player is there already.
+            if (Length(Subtract(_player.Position, shore)) > 50)
+                await RelocateAsync(shore).ConfigureAwait(false);
             await ReachAsync(deep, 1).ConfigureAwait(false);
             // Who walks in stays on the ground until the first stroke up. Then the water carries.
             for (var step = 0; step < 300; step++)
@@ -31,8 +34,6 @@ internal sealed partial class VolumeExploration
             Check(!game._footing && Math.Abs(game.WaterDepth(_player.Position) - ReferenceSwimming.FloatMeters) < 0.1,
                 $"The player does not swim but is {game.WaterDepth(_player.Position):F2} m deep.");
             await DiveAsync(untilEmpty: cycle == 0, digs: digs && cycle == 0).ConfigureAwait(false);
-            if (stays)
-                return;
             // The way out needs no other input than the direction.
             await ReachAsync(shore, 1).ConfigureAwait(false);
             for (var step = 0; step < 60; step++)
@@ -56,17 +57,56 @@ internal sealed partial class VolumeExploration
                 await SaveAsync().ConfigureAwait(false);
             }
             Check(touched && game.IsUnderWater(_player.Position), "The diver does not reach the ground.");
+            var health = World.Life.State.Health;
             for (var step = 0; game._breath.Used > 0; step++)
             {
                 Check(step < 60 * 60, $"The diver stays {game.WaterDepth(_player.Position):F2} m deep.");
                 await SwimAsync(untilEmpty ? game._breath.IsEmpty ? -1 : 0 : 1).ConfigureAwait(false);
             }
+            // A dive in shallow water costs health without air, but not the life.
+            Check(!World.Life.State.IsDead && World.Life.State.Health < health == untilEmpty, $"The end of the air left {World.Life.State.Health} of {health} health.");
             ledger.Swims += untilEmpty ? 1 : 0;
+        }
+
+        private Task LeaveSnowAsync() => RelocateAsync((_beach ??= FindBeach()).Shore);
+
+        /// <summary>Death without air on the way up from a deep place, in the frost on land, or in cold water.</summary>
+        private async Task DieInNatureAsync(int kind)
+        {
+            await RelocateAsync(kind switch
+            {
+                0 => _warmDepth ??= FindDeepSea(14, ReferenceSwimming.WarmestWater),
+                2 => (_shower ??= FindSnowShower()).Foot,
+                _ => _coldDepth ??= FindDeepSea(ReferenceSwimming.ColdestWater, 4)
+            }).ConfigureAwait(false);
+            await StandAsync().ConfigureAwait(false);
+            var alive = World;
+            for (var step = 0; !World.Life.State.IsDead; step++)
+            {
+                Check(step < 30 * 60 * 60, $"The player survives: {game.DescribeLife()}");
+                alive = World;
+                await (kind switch
+                {
+                    0 => SwimAsync(-1),
+                    2 => StandAsync(),
+                    _ => WalkAsync(1, 0)
+                }).ConfigureAwait(false);
+            }
+            Check(game._breath.IsEmpty == (kind == 0) && World.Life.State.IsExhausted != (kind == 0), $"The wrong cause of death: {game.DescribeLife()}");
+            VerifyDeath(alive, keeps: kind == 3);
+            ledger.Drowned += kind == 0 ? 1 : 0;
+            ledger.Frozen += kind == 0 ? 0 : 1;
+            ledger.Kept += kind == 3 ? 1 : 0;
         }
 
         /// <summary>From the start to a bundle that can lie on the ground of the sea.</summary>
         private async Task DiveToAsync(PlanetVector place)
         {
+            if (Length(Subtract(place, (_beach ??= FindBeach()).Shore)) > 200)
+            {
+                await RelocateAsync(place).ConfigureAwait(false);
+                return;
+            }
             await RelocateAsync((_beach ??= FindBeach()).Shore).ConfigureAwait(false);
             await ReachAsync(place, 0.5).ConfigureAwait(false);
             for (var step = 0; Length(Subtract(_player.Position, place)) > 1; step++)
@@ -122,15 +162,32 @@ internal sealed partial class VolumeExploration
             return (best.Deep, best.Shore);
         }
 
-        private (PlanetVector Foot, ulong Tick) FindSnowShower()
+        /// <summary>The ground of a sea with this temperature, so deep that nobody without air comes up from it alive.</summary>
+        private PlanetVector FindDeepSea(double coldest, double warmest)
+        {
+            foreach (var place in Places())
+                if (planet!.GroundHeight(place) is var height and < -45 and > -60 &&
+                    ReferenceSwimming.WaterTemperature(planet.Climate!.Evaluate(place).Temperature) is var water && water >= coldest && water <= warmest)
+                    return Scale(Unit(place), planet.Descriptor.RadiusMeters + height);
+            throw new InvalidOperationException("The planet has no deep sea of this temperature.");
+        }
+
+        private IEnumerable<PlanetVector> Places()
         {
             for (var index = 0; index < 4_000; index++)
             {
                 var x = 1 - (2 * index + 1) / 4_000d;
                 var (sine, cosine) = Math.SinCos(index * 2.399963229728653);
                 var side = Math.Sqrt(1 - x * x);
-                var place = Scale(new(x, side * cosine, side * sine), planet!.Descriptor.RadiusMeters);
-                var foot = Scale(Unit(place), planet.Descriptor.RadiusMeters + planet.GroundHeight(place));
+                yield return Scale(new(x, side * cosine, side * sine), planet!.Descriptor.RadiusMeters);
+            }
+        }
+
+        private (PlanetVector Foot, ulong Tick) FindSnowShower()
+        {
+            foreach (var place in Places())
+            {
+                var foot = Scale(Unit(place), planet!.Descriptor.RadiusMeters + planet.GroundHeight(place));
                 if (Length(foot) < planet.Descriptor.RadiusMeters + 6 || !ReferenceSnowfall.Covers(planet, foot))
                     continue;
                 for (var tick = ReferenceWeather.InitialTick; tick < 36_000; tick += 300)
