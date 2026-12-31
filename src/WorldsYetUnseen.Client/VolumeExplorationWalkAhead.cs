@@ -54,7 +54,7 @@ internal sealed partial class VolumeExploration
         _walkStagePending = false;
         PrepareDistantAhead(next.Selection, token);
         if (TryStageAhead(terrain, next.Selection) is { } work)
-            _walkAhead = new(work, next.Selection, ExecuteTerrainAsync(work, token, "walk-prebuild"));
+            _walkAhead = new(work, next.Selection, ExecuteTerrainAsync(work, token, "walk-prebuild", reusePublishedAhead: true));
     }
 
     // Uses only the walked path, never the progress of a build.
@@ -182,6 +182,8 @@ internal sealed partial class VolumeExploration
         if (_walkAhead is not { } ahead)
             return;
         _walkAhead = null;
+        // A terrain edit drops the donor but keeps the walked path, so the next step builds the edited terrain ahead again.
+        _walkStagePending = _walkPrediction is not null;
         ahead.Work.Dispose();
         // The regular load repeats a failed build and reports its error.
         await ((Task)ahead.Build).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);

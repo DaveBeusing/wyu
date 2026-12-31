@@ -979,15 +979,20 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             ? "The terrain streaming budget is full. The planet could not load. Close the game and try again."
             : $"The planet could not load terrain ({result}). Close the game and try again.");
 
+    // The game loop and the renderer need the other half of the cores. More than four threads save little.
+    private static readonly int TerrainWorkers = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+
     private static Task<bool> ExecuteTerrainAsync(VolumeStreamingWork work, CancellationToken token,
         string phase = "terrain-build", bool reusePublishedRebase = false, bool reuseCommittedEditBase = false,
-        VolumeStreamingWork? prebuilt = null) =>
+        VolumeStreamingWork? prebuilt = null, bool reusePublishedAhead = false) =>
         Task.Run(() =>
         {
+            work.MaximumWorkers = TerrainWorkers;
             if (reusePublishedRebase && reuseCommittedEditBase)
                 throw new InvalidOperationException("A terrain job cannot combine rebase and committed edit-base reuse.");
             var started = BiomeMeasurements.Start();
             var result = prebuilt is not null ? work.ExecuteReusing(prebuilt, token) :
+                reusePublishedAhead ? work.ExecuteReusingPublishedAhead(token) :
                 reuseCommittedEditBase ? work.ExecuteReusingCommittedEditBase(token) :
                 reusePublishedRebase ? work.ExecuteReusingPublishedAtRebase(token) : work.Execute(token);
             BiomeMeasurements.Write(phase, started);
