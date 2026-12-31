@@ -22,6 +22,7 @@ public static class GameplayAudioRecipes
         {
             case ReferenceTerrainMaterial.Basalt: sound = GameplaySound.BasaltFootstep; return true;
             case ReferenceTerrainMaterial.OchreStone: sound = GameplaySound.OchreStoneFootstep; return true;
+            case ReferenceTerrainMaterial.EmberOre or ReferenceTerrainMaterial.Coal: sound = GameplaySound.SlateFootstep; return true;
             default: sound = default; return false;
         }
     }

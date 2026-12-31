@@ -11,7 +11,7 @@ internal static class InventoryOrePreview
     // Groundwork's canonical overlay retains these flags across fill/remove cycles.
     private const long PreviouslyDepletedOrPlaced = (1L << 16) | (1L << 17);
 
-    internal static bool TryCount(VolumeStreamingLease lease, PlanetGeologyField baseline, LatticeCoordinate center,
+    internal static bool TryCount(VolumeStreamingLease lease, IPlanetBrickSource baseline, LatticeCoordinate center,
         out MinedDeposits deposits, int halfWidth = 1)
     {
         deposits = default;
@@ -55,7 +55,7 @@ internal static class InventoryOrePreview
     /// Scans the published terrain around the feet for ore and coal. Mined cells and filled terrain do not count. Returns false
     /// when a part of the range is not loaded, so that missing terrain never reads as "no ore".
     /// </summary>
-    internal static bool TryScan(VolumeStreamingLease lease, PlanetGeologyField baseline, PlanetVector foot, double reach,
+    internal static bool TryScan(VolumeStreamingLease lease, IPlanetBrickSource baseline, PlanetVector foot, double reach,
         out OreScan ore, out OreScan coal)
     {
         ore = coal = default;
@@ -118,7 +118,7 @@ internal static class InventoryOrePreview
 
     // Preview only. The authoritative edit recomputes depletion and accepts the warning
     // only for the exact brush, inventory revision and count staged by Groundwork.
-    private static bool DepletesOre(ReadOnlySpan<byte> density, PlanetGeologyField baseline, LatticeCoordinate center,
+    private static bool DepletesOre(ReadOnlySpan<byte> density, IPlanetBrickSource baseline, LatticeCoordinate center,
         int halfWidth, LatticeCoordinate cell)
     {
         var hadSolid = false;
