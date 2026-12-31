@@ -12,13 +12,17 @@ internal static class ReferenceFoliageVerification
         for (var lod = 0; lod < 2; lod++)
         {
             VerifyMesh(() => ReferenceFoliage.Grass(lod), lod == 0 ? ReferenceFoliage.GrassNearTriangles : ReferenceFoliage.GrassFarTriangles, 0.65f);
-            VerifyMesh(() => ReferenceFoliage.Rock(lod), PropUvMaterials.Boulder(lod).Mesh.Indices.Length / 3, 1.35f);
+            VerifyMesh(() => ReferenceFoliage.Rock(lod), lod == 0 ? ReferenceFoliage.RockNearTriangles : ReferenceFoliage.RockFarTriangles, 1.35f);
             VerifyMesh(() => ReferenceFoliage.Tree(lod), lod == 0 ? ReferenceFoliage.TreeNearTriangles : ReferenceFoliage.TreeFarTriangles, 4.5f);
             VerifyMesh(() => ReferenceFoliage.Scree(lod), lod == 0 ? ReferenceStones.NearTriangles : ReferenceStones.FarTriangles, 0.9f);
         }
         var (near, far) = (Outline(ReferenceFoliage.Tree(0)), Outline(ReferenceFoliage.Tree(1)));
         for (var band = 0; band < near.Length; band++)
             Require(MathF.Abs(near[band] - far[band]) < 0.35f, "The tree outline jumps when its detail changes.");
+
+        var (rock, small) = (ReferenceFoliage.Bounds(ReferenceFoliage.Rock(0).Positions), ReferenceFoliage.Bounds(ReferenceFoliage.Rock(1).Positions));
+        Require(Vector3.Distance(rock.Low, small.Low) < 0.01f && Vector3.Distance(rock.High, small.High) < 0.01f,
+            "A plain rock changes its size with its detail.");
 
         for (var kind = 0; kind < 4; kind++)
             for (ulong hash = 0; hash < 1UL << 48; hash += 0x0011_1f35_7531UL)

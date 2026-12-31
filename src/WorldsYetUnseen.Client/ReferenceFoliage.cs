@@ -15,6 +15,8 @@ internal static class ReferenceFoliage
 {
     internal const int GrassNearTriangles = 180;
     internal const int GrassFarTriangles = 18;
+    internal const int RockNearTriangles = 496;
+    internal const int RockFarTriangles = 80;
     internal const int TreeNearTriangles = 388;
     internal const int TreeFarTriangles = 61;
     private const float TreeTop = 4.25f;
@@ -101,8 +103,55 @@ internal static class ReferenceFoliage
     /// <summary>A spruce without texture maps. It has no normals, so light from above is part of the vertex colors.</summary>
     internal static RenderMesh Tree(int lod) => Plain(Spruce(lod, textured: false));
 
-    /// <summary>A rock without texture maps: the Boulder 01 shape with light from above in the vertex colors.</summary>
-    internal static RenderMesh Rock(int lod) => Shaded(OrbitDemoPreset.LoadUnmappedBoulder(lod).Mesh);
+    /// <summary>A rock without texture maps: the Boulder 01 shape with light from above in the vertex colors. Without maps
+    /// the coarse Boulder is enough up close, and far away a wrapped sphere keeps its outline.</summary>
+    internal static RenderMesh Rock(int lod)
+    {
+        var boulder = OrbitDemoPreset.LoadUnmappedBoulder(1).Mesh;
+        return Shaded(lod == 0 ? boulder : Wrap(boulder));
+    }
+
+    // Moves every corner of a small sphere outward to the last surface of the source.
+    private static RenderMesh Wrap(RenderMesh source)
+    {
+        var (low, high) = Bounds(source.Positions);
+        var center = (low + high) / 2;
+        var (points, triangles) = ReferenceStones.Icosphere(1);
+        for (var index = 0; index < points.Length; index++)
+        {
+            var reach = 0f;
+            for (var first = 0; first < source.Indices.Length; first += 3)
+                reach = MathF.Max(reach, Reach(center, points[index], source.Positions[(int)source.Indices[first]],
+                    source.Positions[(int)source.Indices[first + 1]], source.Positions[(int)source.Indices[first + 2]]));
+            points[index] *= reach;
+        }
+        // The few corners miss the outermost tips. Stretch them, so the rock keeps its size when its detail changes.
+        var (smallLow, smallHigh) = Bounds(points);
+        for (var index = 0; index < points.Length; index++)
+            points[index] = low + (points[index] - smallLow) * (high - low) / (smallHigh - smallLow);
+        return RenderMesh.Create(points, triangles);
+    }
+
+    internal static (Vector3 Low, Vector3 High) Bounds(ReadOnlySpan<Vector3> positions)
+    {
+        var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
+        foreach (var position in positions)
+            (low, high) = (Vector3.Min(low, position), Vector3.Max(high, position));
+        return (low, high);
+    }
+
+    // Distance along a unit ray to a triangle from either side, or 0.
+    private static float Reach(Vector3 origin, Vector3 direction, Vector3 a, Vector3 b, Vector3 c)
+    {
+        Vector3 e1 = b - a, e2 = c - a, p = Vector3.Cross(direction, e2), t = origin - a;
+        var area = Vector3.Dot(e1, p);
+        if (MathF.Abs(area) < 1e-12f)
+            return 0;
+        var q = Vector3.Cross(t, e1);
+        var (u, v) = (Vector3.Dot(t, p) / area, Vector3.Dot(direction, q) / area);
+        const float edge = -1e-4f;
+        return u < edge || v < edge || u + v > 1 - edge ? 0 : MathF.Max(0, Vector3.Dot(e2, q) / area);
+    }
 
     internal static RenderMesh Scree(int lod) => Shaded(ReferenceStones.ScreeMesh(lod));
 
