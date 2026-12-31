@@ -23,8 +23,13 @@ The render origin moves after 12 m. From 8 m on, the client builds the terrain
 for the expected crossing in the background while the player keeps walking,
 within the speculative share of the streaming budget. A player who turns away
 gets a new prediction, at most three per origin and one build at a time.
+A fall crosses 12 m in less than half a second. Faster than 6 m/s, the
+prediction follows the accelerating fall and starts one second ahead, usually
+right after the last crossing. A crossing that comes before the build of the
+same window has finished waits for the rest of it instead of starting again.
+Falls do not count towards the three predictions per origin.
 The load at the crossing then takes over matching bricks and meshes, so the
-neutral mask no longer covers their generation. A missing, unfinished or
+neutral mask no longer covers their generation. A missing or
 outdated build only costs time: the load selects, admits and publishes its own
 terrain as before. R09 measurements and sessions with loose rocks never build
 ahead. Distant hills with their trees and rocks are built at the same time if
@@ -38,7 +43,8 @@ build. Caves keep their exact window.
 `WYU_WP13_MEASURE=on`, `walk-prebuild` and `walk-hold` separate the
 background build from the time without a walking view.
 `--walking-preview-proof` walks across render origins without a renderer and
-compares the terrain with full builds.
+compares the terrain with full builds. It also falls down the deep shaft of
+both cave worlds.
 
 ## Windows route
 
