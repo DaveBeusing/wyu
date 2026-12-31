@@ -99,7 +99,7 @@ internal sealed partial class VolumeExploration
                 new(center.X - 1, center.Y - 1, center.Z - 1), new(center.X + 1, center.Y + 1, center.Z + 1),
                 VolumeBrushOperation.Remove, 0);
             var up = FlightVector.Unit(tree.Position);
-            _ = await exploration.ExecuteLocalEditCpuStep(terrain, VolumeAuroraOptions.Parse([]), begin, position, center,
+            _ = await exploration.ExecuteLocalEditCpuStep(terrain, reuse: true, begin, position, center,
                 VolumeBrushOperation.Remove, false, FlightVector.Add(tree.Position, FlightVector.Scale(up, 6)),
                 FlightVector.Add(tree.Position, FlightVector.Scale(up, -10)), token).ConfigureAwait(false);
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
