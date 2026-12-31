@@ -25,6 +25,7 @@ internal static class GlobeBuildBenchmark
             method.GetParameters()[0].ParameterType == typeof(PlanetDescriptor));
         var baseline = Enum.Parse(globe.GetNestedType("MeshMode", BindingFlags.NonPublic)!, "Baseline");
         var planetType = gameplay.GetType("WorldsYetUnseen.Gameplay.ReferencePlanet", true)!;
+        var referenceWorld = Enum.Parse(gameplay.GetType("WorldsYetUnseen.Gameplay.ReferenceWorld", true)!, "FarHorizon");
         var biomesType = gameplay.GetType("WorldsYetUnseen.Gameplay.ReferenceBiomes", true)!;
         var caveType = client.GetType("WorldsYetUnseen.Client.CavePlanet", true)!;
         globe.GetMethod("Prepare", Any)!.Invoke(null, null);
@@ -36,7 +37,7 @@ internal static class GlobeBuildBenchmark
             // The shipped V2 recipe is verified for seed 42 only.
             if (terrain == "V2" && seed != 42)
                 continue;
-            var reference = Activator.CreateInstance(planetType, World, seed)!;
+            var reference = Activator.CreateInstance(planetType, World, seed, referenceWorld)!;
             var planet = terrain == "V1" ? reference :
                 Activator.CreateInstance(caveType, Any, null, [World, seed, terrain == "V3", false], CultureInfo.InvariantCulture)!;
             var descriptor = (PlanetDescriptor)planet.GetType().GetProperty("Descriptor", Any)!.GetValue(planet)!;
