@@ -9,6 +9,7 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     private const double InventoryReach = 3;
+    private const double InventoryEyeHeight = 1.2;
     private readonly Guid _inventorySession = Guid.NewGuid();
     private bool _inventoryOpen;
     private int _inventoryPage;
@@ -19,7 +20,7 @@ internal sealed partial class VolumeExploration
     private InventoryRequest? _inventoryConfirmation;
     private InventoryReceipt? _inventoryReceipt;
 
-    private CaveInventory? ReadInventory() => _ports.Committed.Read().Root switch
+    internal CaveInventory? ReadInventory() => _ports.Committed.Read().Root switch
     {
         VolumeWorldRoot { State: CaveInventory inventory } => inventory,
         CaveInventory inventory => inventory,
@@ -256,12 +257,14 @@ internal sealed partial class VolumeExploration
     private static bool InReach(PlanetVector playerFoot, PlanetVector objectFoot) => Length(Subtract(playerFoot, objectFoot)) <= InventoryReach;
 
     private static bool CanAccessInventory(VolumeStreamingLease lease, PlanetVector playerFoot, InventoryContainer? owner,
-        ConstructionCollision? construction)
+        ConstructionCollision? construction) => owner is not null && CanAccessInventory(lease, playerFoot, owner.Position, construction);
+
+    private static bool CanAccessInventory(VolumeStreamingLease lease, PlanetVector playerFoot, PlanetVector place, ConstructionCollision? construction)
     {
-        if (owner is null || !InReach(playerFoot, owner.Position))
+        if (!InReach(playerFoot, place))
             return false;
-        var eye = Add(playerFoot, Scale(Unit(playerFoot), 1.2));
-        var target = Add(owner.Position, Scale(Unit(owner.Position), 0.3));
+        var eye = Add(playerFoot, Scale(Unit(playerFoot), InventoryEyeHeight));
+        var target = Add(place, Scale(Unit(place), 0.3));
         var ray = Subtract(target, eye);
         if (construction?.Raycast(eye, Unit(ray), Length(ray)) is not null)
             return false;

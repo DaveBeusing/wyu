@@ -19,7 +19,8 @@ internal static class BaseTests
             (ConstructionBlockType.Junction, new(0.125, 0.125, 0.125), 1, 0, 0),
             (ConstructionBlockType.StoneCube, new(0.125, 0.125, 0.125), 0, 0, 1),
             (ConstructionBlockType.StoneLong, new(0.25, 0.125, 0.125), 0, 0, 2),
-            (ConstructionBlockType.Workbench, new(0.5, 0.5, 0.375), 8, 0, 20)
+            (ConstructionBlockType.Workbench, new(0.5, 0.5, 0.375), 8, 0, 20),
+            (ConstructionBlockType.Heater, new(0.25, 0.375, 0.25), 6, 4, 0)
         ];
         Require(expected.Select(static row => row.Type).SequenceEqual(Enum.GetValues<ConstructionBlockType>()), "Every type is covered.");
         foreach (var (type, half, ore, metal, stone) in expected)
@@ -132,6 +133,9 @@ internal static class BaseTests
         Refused(pending, smelter, loaded, some, ConstructionStatus.OverloadConfirmation);
         Require(pending.ProjectedLoad is not null && BaseOperations.Remove(smelter, loaded, some, 2, allowOverload: true) is
             { Status: ConstructionStatus.Applied, Inventory.OreCount: 76, Power.Devices.IsEmpty: true }, "The confirmed removal returns everything.");
+        var bare = InventoryState.Starter with { Carried = [], Equipped = [] };
+        Require(BaseOperations.Remove(smelter, loaded with { Devices = [new(2, PowerDeviceKind.Smelter, 0, 1, 0)] }, bare, 2) is
+            { Status: ConstructionStatus.Applied, Inventory.OreCount: 17, Power.Devices.IsEmpty: true }, "Bare hands dismantle a device as well.");
         Require(ConstructionOperations.Remove(smelter, some, 2).Status == ConstructionStatus.Invalid, "A device is never removed without its power state.");
 
         static ConstructionBlock Junction(uint id, short x) => new(id, 1, x, 0, 0, ConstructionBlockType.Junction, 0);

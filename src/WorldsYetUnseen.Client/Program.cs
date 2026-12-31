@@ -74,6 +74,7 @@ internal static class Program
             return RetainedExactSlideProof.Run(args[1]);
         }
         if (args is ["--walking-preview-proof"]) return WalkingPreviewProof.Run();
+        if (args is ["--feature-soak-proof", var soakSessions]) return GameHost.RunFeatureSoak(soakSessions);
         if (args is ["--spatial-audio-proof"]) return GameplayAudioProof.Run();
         if (args.Contains("--spatial-audio-preview", StringComparer.Ordinal) &&
             (args.Length != 2 || args[0] != "--spatial-audio-preview" ||

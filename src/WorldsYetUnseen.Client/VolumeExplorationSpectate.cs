@@ -102,6 +102,7 @@ internal sealed partial class VolumeExploration
         var camera = ApplyNearEnvironment(new(spectate.View, spectate.Eye, direction, up,
             _fieldOfView, 0.08f, NearViewFarPlane, Vector4.One, Sky), _previewTime ?? _environmentTick, 0);
         Props?.Pump();
+        CaveProps?.Pump();
         var frame = ++_sequence;
         OrbitMaterialHost?.RetryMaterials(renderer, frame);
         RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, frame, camera));

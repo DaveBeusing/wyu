@@ -25,6 +25,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     internal bool ReadOnly { get; private set; }
     internal bool HasPendingWrite => _retry;
     internal Guid Id => id;
+    internal string Root => root;
     private ulong Seed => (Cave?.Descriptor ?? Planet!.Descriptor).Seed;
     private WorldProfile Profile => OrbitDemo ? WorldProfile.OrbitDemo : Cave is null ? WorldProfile.Reference :
         Cave.HasCoal ? WorldProfile.Seamed : Cave.Connected ? WorldProfile.Connected : WorldProfile.Cave;
@@ -150,7 +151,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
             var looseSection = CaptureLooseBodies?.Invoke() ?? SavedLooseBodySection();
             var admitted = _writer!.TryAdmit(cut, 1, (root, buffer) => root.State is CaveInventory state
                 ? InventoryCheckpoint.Write(state.Items, state.Construction, state.Landing, root.Player, root.Terrain.TerrainRevision,
-                    environmentTick, state.Craft, looseSection, state.Waypoints, state.Power, buffer.Span)
+                    environmentTick, state.Craft, looseSection, state.Waypoints, state.Power, state.Life, buffer.Span)
                 : -1);
             if (admitted != VolumeCaptureAdmission.Accepted)
                 return new(admitted switch

@@ -36,6 +36,24 @@ internal static class Program
             (nameof(WorkbenchTests.AShortageSlowsAndKeepsTheWork), WorkbenchTests.AShortageSlowsAndKeepsTheWork),
             (nameof(WorkbenchTests.NoMaterialAppearsOrVanishes), WorkbenchTests.NoMaterialAppearsOrVanishes),
             (nameof(WorkbenchTests.RefusalsAndDamagedBenchesAreFound), WorkbenchTests.RefusalsAndDamagedBenchesAreFound),
+            (nameof(HeaterTests.AHeaterFollowsTheDocumentedTimes), HeaterTests.AHeaterFollowsTheDocumentedTimes),
+            (nameof(HeaterTests.HeatersShareAShortageAndIgnoreTheCallLength), HeaterTests.HeatersShareAShortageAndIgnoreTheCallLength),
+            (nameof(HeaterTests.HeatWarmsTheAirWithinItsLimits), HeaterTests.HeatWarmsTheAirWithinItsLimits),
+            (nameof(HeaterTests.ClosedRoomsAreFound), HeaterTests.ClosedRoomsAreFound),
+            (nameof(HeaterTests.ALongRoomIsTheSameFromEveryPlace), HeaterTests.ALongRoomIsTheSameFromEveryPlace),
+            (nameof(HeaterTests.AWallOnAnotherGridStaysClosed), HeaterTests.AWallOnAnotherGridStaysClosed),
+            (nameof(HeaterTests.TheSearchKeepsItsBudget), HeaterTests.TheSearchKeepsItsBudget),
+        ];
+        (string Name, Action Run)[] swimming =
+        [
+            (nameof(SwimmingTests.APlayerSettlesAtTheSurface), SwimmingTests.APlayerSettlesAtTheSurface),
+            (nameof(SwimmingTests.DeepWaterBreaksAFallAndShallowWaterDoesNot), SwimmingTests.DeepWaterBreaksAFallAndShallowWaterDoesNot),
+            (nameof(SwimmingTests.EveryBeachLeadsOut), SwimmingTests.EveryBeachLeadsOut),
+            (nameof(SwimmingTests.InputDivesAndRises), SwimmingTests.InputDivesAndRises),
+            (nameof(SwimmingTests.DryGroundChangesNothing), SwimmingTests.DryGroundChangesNothing),
+            (nameof(SwimmingTests.AirLastsForTheDocumentedTime), SwimmingTests.AirLastsForTheDocumentedTime),
+            (nameof(SwimmingTests.ColdWaterCoolsFasterThanAir), SwimmingTests.ColdWaterCoolsFasterThanAir),
+            (nameof(SwimmingTests.InvalidValuesAreRejected), SwimmingTests.InvalidValuesAreRejected),
         ];
         (string Name, Action Run)[] survival =
         [
@@ -74,12 +92,23 @@ internal static class Program
             (nameof(RainTests.RoofsCavesAndHolesDecideWhereRainEnds), RainTests.RoofsCavesAndHolesDecideWhereRainEnds),
             (nameof(RainTests.HeightsForThePictureFollowTheMap), RainTests.HeightsForThePictureFollowTheMap),
             (nameof(RainTests.UnknownPlacesStayDryAndWorkStaysBounded), RainTests.UnknownPlacesStayDryAndWorkStaysBounded)];
+        (string Name, Action Run)[] climate =
+        [
+            (nameof(ReferenceClimateTests.ZonesFollowLatitudeAndHeight), ReferenceClimateTests.ZonesFollowLatitudeAndHeight),
+            (nameof(ReferenceClimateTests.EveryZoneAppearsAndBlends), ReferenceClimateTests.EveryZoneAppearsAndBlends),
+            (nameof(ReferenceClimateTests.NeighboursNeverJump), ReferenceClimateTests.NeighboursNeverJump),
+            (nameof(ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter), ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter),
+            (nameof(ReferenceClimateTests.WarmPlacesDoNotAllocate), ReferenceClimateTests.WarmPlacesDoNotAllocate),
+            (nameof(ReferenceClimateTests.SnowRockAndShoresColorTheGround), ReferenceClimateTests.SnowRockAndShoresColorTheGround),
+        ];
         (string Name, Action Run)[] connected =
         [
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),
             (nameof(ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre), ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre),
             (nameof(ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo), ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo),
             (nameof(ConnectedPlanetTests.PublishedSpawnWalkAndLanding), ConnectedPlanetTests.PublishedSpawnWalkAndLanding),
+            (nameof(CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole), CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole),
+            (nameof(CaveMouthTests.DrawnSeedsHaveAWayIn), CaveMouthTests.DrawnSeedsHaveAWayIn),
             (nameof(CaveExitTests.RockColorsShowMaterialAndShape), CaveExitTests.RockColorsShowMaterialAndShape),
             (nameof(CaveExitTests.OpenPitsKeepTheDaylight), CaveExitTests.OpenPitsKeepTheDaylight),
             (nameof(CaveExitTests.SurfaceIsNotUnderground), CaveExitTests.SurfaceIsNotUnderground),
@@ -135,6 +164,8 @@ internal static class Program
         ];
         (string Name, Action Run)[] tests = args.Contains("--cave-fallback-first-witness", StringComparer.Ordinal)
             ? [(nameof(ConnectedPlanetTests.CaveFallbackFirstWitness), ConnectedPlanetTests.CaveFallbackFirstWitness)] :
+            args.Contains("--measure-terrain", StringComparer.Ordinal)
+            ? [(nameof(TerrainCostMeasurement), () => TerrainCostMeasurement.Run(args.SkipWhile(static arg => arg != "--measure-terrain").Skip(1).FirstOrDefault()))] :
             args.Contains("--measure-cave-fallback", StringComparer.Ordinal)
             ? [(nameof(ConnectedPlanetTests.MeasureCaveFallback), ConnectedPlanetTests.MeasureCaveFallback)] :
             args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
@@ -142,9 +173,11 @@ internal static class Program
             args.Contains("--viewpoints-only", StringComparer.Ordinal) ? viewpoints :
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
+            args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
+            args.Contains("--swimming-only", StringComparer.Ordinal) ? swimming :
             args.Contains("--survival-only", StringComparer.Ordinal) ? survival :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
@@ -163,6 +196,7 @@ internal static class Program
             (nameof(ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions), ReferenceWeatherDeterminismTests.ChangeRateIsBoundedThroughDayNightAndRegions),
             (nameof(ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather), ReferenceWeatherDeterminismTests.FramePacingCacheHistoryAndRestoreDoNotChangeWeather),
             (nameof(ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase), ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase),
+            .. climate,
             .. twilight,
             .. aurora,
             .. clouds,
@@ -175,6 +209,7 @@ internal static class Program
             .. inventory,
             .. construction,
             .. power,
+            .. swimming,
             .. survival,
             .. craft,
         ];

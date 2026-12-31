@@ -195,10 +195,11 @@ internal static partial class GameHost
             ModularCraftState? restoredCraft = null;
             var waypoints = WaypointState.Empty;
             var power = PowerState.Empty;
+            var life = PlayerLife.New;
             if (slot?.Resume is { } checkpoint &&
-                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power) != SaveGameValidation.Valid)
+                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power, out life) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
-            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power,
+            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power, Life = life,
                 FreeGround = scripted };
             var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;
             var world = runtime.OpenWorld(id, worldQuota,
@@ -287,6 +288,8 @@ internal static partial class GameHost
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
                     Solid = !scripted && ReferenceProps.SolidUnlessOff,
                 };
+            if (!scripted && slot?.Cave is { } stoneCave && renderHost.ConstructionVisuals is not null && CaveProps.EnabledUnlessOff)
+                exploration.CaveProps = renderHost.CaveProps = new(stoneCave) { Buildings = () => exploration.ReadInventory()?.Construction };
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
                 !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
@@ -352,8 +355,9 @@ internal static partial class GameHost
         }
         catch (RendererClosedException error) when (!scripted && !terrainEditFeedback)
         {
-            // Closing the window stops the renderer. A flight or a loading step can notice that before the close watcher.
-            if (await WindowClosesAsync(() => window.Read().Phase).ConfigureAwait(false))
+            // Closing the window stops the renderer and the world. A walking step, a flight or a loading step can notice that
+            // before the close watcher. A recorded fault stays an error.
+            if (runtime.Diagnostics.ReadEmergency().Primary is null && await WindowClosesAsync(() => window.Read().Phase).ConfigureAwait(false))
                 reason = HostStopReason.ExternalCancellation;
             else
                 failure = error;
@@ -374,6 +378,8 @@ internal static partial class GameHost
             slot?.Dispose();
             if (renderHost.Props is { } props)
                 await props.StopAsync().ConfigureAwait(false);
+            if (renderHost.CaveProps is { } caveProps)
+                await caveProps.StopAsync().ConfigureAwait(false);
             exploration?.LooseBodiesOwner?.Dispose();
             terrain?.Stop();
             renderer = renderHost.Current;

@@ -9,36 +9,6 @@ namespace WorldsYetUnseen.Client;
 
 internal static class LocalEditReusePreviewProof
 {
-    internal static void VerifyOptions()
-    {
-        var ordinary = VolumeAuroraOptions.Parse([]);
-        var preview = VolumeAuroraOptions.Parse(["--preview-local-edit-reuse", "--free-test-world"]);
-        Check(!ordinary.PreviewLocalEditReuse && preview.PreviewLocalEditReuse && preview.FreeTestWorld,
-            "Local edit reuse must be an explicit test-world opt-in.");
-        Check(preview == VolumeAuroraOptions.Parse(["--free-test-world", "--preview-local-edit-reuse"]),
-            "Local edit preview ordering changed.");
-        preview.RequireHostMode(true);
-        var combined = VolumeAuroraOptions.Parse(["--free-test-world", "--preview-tree-cutouts", "--preview-bark-brown", "--preview-local-edit-reuse"]);
-        Check(combined.PreviewBarkBrown && combined.PreviewTreeCutouts && combined.PreviewLocalEditReuse,
-            "The additive bark option was lost when combining previews.");
-        foreach (var args in new string[][]
-        {
-            ["--preview-local-edit-reuse"], ["--free-test-world", "--preview-local-edit-reuse", "--preview-local-edit-reuse"],
-            ["--free-test-world", "--preview-local-edit-reuse", "true"],
-        })
-        {
-            var rejected = false;
-            try { _ = VolumeAuroraOptions.Parse(args); } catch (ArgumentException) { rejected = true; }
-            Check(rejected, "Malformed or non-test edit reuse preview was admitted.");
-        }
-        var invalid = false;
-        try { new VolumeAuroraOptions(PreviewLocalEditReuse: true).RequireHostMode(false); }
-        catch (InvalidOperationException) { invalid = true; }
-        Check(invalid, "Programmatic options bypassed the test-world requirement.");
-        Check(preview.WalkingPolicy == ordinary.WalkingPolicy && preview.SelectSaveRoot("ordinary", "test") == "test",
-            "Edit preview changed walking defaults or save namespace selection.");
-    }
-
     internal static void Check(bool value, string message)
     {
         if (!value) throw new InvalidOperationException(message);
@@ -55,27 +25,22 @@ internal static partial class GameHost
     {
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         var ordinary = RunLocalEditReuseArm(false, cancel.Token);
-        var preview = RunLocalEditReuseArm(true, cancel.Token);
-        Check(ordinary.Length == 2 && preview.Length == 2, "Missing bounded edit observations.");
+        var reused = RunLocalEditReuseArm(true, cancel.Token);
+        Check(ordinary.Length == 2 && reused.Length == 2, "Missing bounded edit observations.");
         for (var index = 0; index < 2; index++)
         {
-            Check(ordinary[index].Meshes.SequenceEqual(preview[index].Meshes) &&
-                ordinary[index].Hits.SequenceEqual(preview[index].Hits) && ordinary[index].RayStatus == preview[index].RayStatus &&
-                ordinary[index].Revision == preview[index].Revision, "CPU edit adapter public outcomes differ.");
-            Check(ordinary[index].SharedRanges == 0, "Ordinary edit unexpectedly shared old triangle storage.");
+            Check(ordinary[index].Meshes.SequenceEqual(reused[index].Meshes) &&
+                ordinary[index].Hits.SequenceEqual(reused[index].Hits) && ordinary[index].RayStatus == reused[index].RayStatus &&
+                ordinary[index].Revision == reused[index].Revision, "CPU edit adapter public outcomes differ.");
+            Check(ordinary[index].SharedRanges == 0, "A full edit build unexpectedly shared old triangle storage.");
         }
-        Check(preview[0].SharedRanges > 0 && preview[1].SharedRanges == 0,
-            "Opt-in reuse or reader-pressure full fallback was not witnessed.");
+        Check(reused[0].SharedRanges > 0 && reused[1].SharedRanges == 0,
+            "Edit reuse or reader-pressure full fallback was not witnessed.");
         Console.WriteLine("PASS: public game CPU edit worker reused immutable triangle backing, then rebuilt under reader pressure; atomic revisions and holds preserved. Fake frame acknowledgment only; full GPU upload unchanged/unmeasured, no performance or native qualification.");
     }
 
-    private static LocalEditReuseStep[] RunLocalEditReuseArm(bool reuse, CancellationToken token)
-    {
-        var options = VolumeAuroraOptions.Parse(reuse
-            ? ["--free-test-world", "--preview-local-edit-reuse"] : ["--free-test-world"]);
-        options.RequireHostMode(true);
-        return RunEditProofWorld(world => VolumeExploration.VerifyLocalEditReuseArm(world, options, token));
-    }
+    private static LocalEditReuseStep[] RunLocalEditReuseArm(bool reuse, CancellationToken token) =>
+        RunEditProofWorld(world => VolumeExploration.VerifyLocalEditReuseArm(world, reuse, token));
 
     // One real Core world per arm, settled even when the proof fails.
     private static T RunEditProofWorld<T>(Func<WorldSafetyPorts, Task<T>> verify, ulong completedTick = 0,
@@ -110,11 +75,11 @@ internal static partial class GameHost
 internal sealed partial class VolumeExploration
 {
     internal static async Task<LocalEditReuseStep[]> VerifyLocalEditReuseArm(WorldSafetyPorts world,
-        VolumeAuroraOptions options, CancellationToken token)
+        bool reuse, CancellationToken token)
     {
         var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null,
-            freeTestWorld: true, volumeAurora: options);
+            freeTestWorld: true, volumeAurora: new(FreeTestWorld: true));
         Check(!exploration.MeasureR09 && exploration.MeshBytes == 32L * 1024 * 1024,
             "CPU edit proof requires the ordinary 32MiB game path, not protected/profiled R09.");
         using var terrain = exploration.CreateTerrain(restore: false);
@@ -132,7 +97,7 @@ internal sealed partial class VolumeExploration
         BarrierStamp begin;
         using (var work = baseline!)
         {
-            if (!options.PreviewLocalEditReuse)
+            if (!reuse)
             {
                 var rejected = false;
                 try { _ = await ExecuteTerrainAsync(work, token, reusePublishedRebase: true, reuseCommittedEditBase: true).ConfigureAwait(false); }
@@ -157,9 +122,9 @@ internal sealed partial class VolumeExploration
         var rows = new LocalEditReuseStep[2];
         for (var step = 0; step < 2; step++)
         {
-            (rows[step], begin) = await exploration.ExecuteLocalEditCpuStep(terrain, options, begin, position,
+            (rows[step], begin) = await exploration.ExecuteLocalEditCpuStep(terrain, reuse, begin, position,
                 center, step == 0 ? VolumeBrushOperation.Add : VolumeBrushOperation.Remove,
-                options.PreviewLocalEditReuse && step == 1, rayStart, rayEnd, token).ConfigureAwait(false);
+                reuse && step == 1, rayStart, rayEnd, token).ConfigureAwait(false);
             Check(terrain.Statistics.Readers == 0, "CPU edit proof retained a reader after comparison.");
         }
         exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
@@ -170,7 +135,7 @@ internal sealed partial class VolumeExploration
     }
 
     private async Task<(LocalEditReuseStep Row, BarrierStamp Begin)> ExecuteLocalEditCpuStep(
-        VolumeStreamingCoordinator terrain, VolumeAuroraOptions options, BarrierStamp begin, PlanetVector position,
+        VolumeStreamingCoordinator terrain, bool reuse, BarrierStamp begin, PlanetVector position,
         LatticeCoordinate center, VolumeBrushOperation operation, bool pressureFallback,
         PlanetVector rayStart, PlanetVector rayEnd, CancellationToken token)
     {
@@ -203,7 +168,7 @@ internal sealed partial class VolumeExploration
             }
             var readers = terrain.Statistics.Readers;
             var before = _ports.Committed.Read();
-            Check(await ExecuteTerrainAsync(owned, token, reuseCommittedEditBase: options.PreviewLocalEditReuse).ConfigureAwait(false),
+            Check(await ExecuteTerrainAsync(owned, token, reuseCommittedEditBase: reuse).ConfigureAwait(false),
                 "Actual game edit worker failed.");
             var after = _ports.Committed.Read();
             Check(ReferenceEquals(before.Root, after.Root) && before.Stamp == after.Stamp && terrain.Statistics.Readers == readers &&

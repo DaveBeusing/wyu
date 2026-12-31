@@ -138,8 +138,25 @@ internal sealed partial class VolumeExploration
             World().Items.OreCount == before.Items.OreCount + 13 && World().Items.Count(InventoryItem.Coal) == before.Items.Count(InventoryItem.Coal) + 1 &&
             World().Power is { Devices.Length: 2, Cables.Length: 1 } && BaseOperations.Matches(World().Construction, World().Power), "Dismantling lost something.");
         await ProveWorkbenchAsync().ConfigureAwait(false);
+        await ProveHeaterAsync().ConfigureAwait(false);
         _pitch = 1.5f;
         Check(await UsePressAsync(take: false).ConfigureAwait(false) == "Aim at a device within 4 m to use it.", "A device out of view was used.");
+
+        async Task ProveHeaterAsync()
+        {
+            await GiveAsync(InventoryItem.Ore, 6).ConfigureAwait(false);
+            await GiveAsync(InventoryItem.Metal, 4).ConfigureAwait(false);
+            var (ore, metal) = (World().Items.OreCount, World().Items.Count(InventoryItem.Metal));
+            var heater = await PlaceAsync(ConstructionBlockType.Heater, 7).ConfigureAwait(false);
+            Check(World().Items.OreCount == ore - 6 && World().Items.Count(InventoryItem.Metal) == metal - 4, "The heater has another price.");
+            await RunAsync(PowerCommitSteps).ConfigureAwait(false);
+            Check(!_powerShort, "A heater without a cable reports a shortage.");
+            await UseAsync(heater, "Heater off.").ConfigureAwait(false);
+            Check(DescribePowerDevice(World().Power, Device(heater), KeyBindings.Standard).StartsWith("Heater\nOff\nHeat 0 %\nNot connected.", StringComparison.Ordinal),
+                $"The heater shows: {DescribePowerDevice(World().Power, Device(heater), KeyBindings.Standard)}");
+            await UseAsync(heater, "Heater on.", take: true).ConfigureAwait(false);
+            Check(Device(heater) == new PowerDevice(heater, PowerDeviceKind.Heater), "Switching changed something else.");
+        }
 
         async Task ProveWorkbenchAsync()
         {
