@@ -128,6 +128,8 @@ internal static partial class GameHost
                 initialState: id => new CaveInventory(id, InventoryState.Starter)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyColdNightAsync(world, cancel.Token),
             initialState: id => new CaveInventory(id, InventoryState.Starter)));
+        Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyHeatedRoomAsync(world, cancel.Token),
+            initialState: static id => new CaveInventory(id, InventoryState.Starter)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyPitDeathAsync(world, cancel.Token),
             initialState: id => new CaveInventory(id, InventoryState.Starter) { FreeGround = true }));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyColdRainAsync(world, cancel.Token)));
@@ -207,15 +209,10 @@ internal sealed partial class VolumeExploration
         var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, volumeAurora: new VolumeAuroraOptions(PreviewRain: true));
         using var terrain = exploration.CreateTerrain(restore: false);
-        var biomes = new ReferenceBiomes(planet);
-        var foot = Enumerable.Range(1, 400).Select(step => Unit(new(Math.Sin(step * .01), Math.Cos(step * .01), .1)))
-            .Select(up => Scale(up, exploration.Descriptor.RadiusMeters)).Select(place => Scale(Unit(place), Length(place) + ReferenceTemperature.Depth(planet, place)))
-            .First(place => biomes.Evaluate(place).Highland == 255 && Length(place) > exploration.Descriptor.RadiusMeters);
+        var foot = FindHighland(planet);
         await exploration.PublishScanTerrainAsync(terrain, foot, token).ConfigureAwait(false);
         exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-        // It is night at another time on every side of the planet.
-        exploration._environmentTick = Enumerable.Range(0, 100).Select(static part => ReferenceWeather.InitialTick + (ulong)part * 360)
-            .MinBy(tick => ReferenceWeather.SunDirection(tick) is var sun ? Dot(Unit(foot), new(sun.X, sun.Y, sun.Z)) : 0);
+        exploration._environmentTick = FindNight(foot);
         var player = new PlanetWalkState(Add(foot, Scale(Unit(foot), 1)), LevelHeading(East, Unit(foot)), default);
 
         // An hour in the craft is warm. The air counts from the first step outside.
@@ -286,6 +283,20 @@ internal sealed partial class VolumeExploration
         terrain.Stop();
         return $"PASS: rain of {strength:F2} cools the start by {dry - wet:F1} °C; one reading takes {cost:F3} ms.";
     }
+
+    /// <summary>The natural ground of a highland.</summary>
+    private static PlanetVector FindHighland(ReferencePlanet planet)
+    {
+        var (biomes, radius) = (new ReferenceBiomes(planet), planet.Descriptor.RadiusMeters);
+        return Enumerable.Range(1, 400).Select(step => Unit(new(Math.Sin(step * .01), Math.Cos(step * .01), .1)))
+            .Select(up => Scale(up, radius)).Select(place => Scale(Unit(place), Length(place) + ReferenceTemperature.Depth(planet, place)))
+            .First(place => biomes.Evaluate(place).Highland == 255 && Length(place) > radius);
+    }
+
+    /// <summary>It is night at another time on every side of the planet.</summary>
+    private static ulong FindNight(PlanetVector foot) =>
+        Enumerable.Range(0, 100).Select(static part => ReferenceWeather.InitialTick + (ulong)part * 360)
+            .MinBy(tick => ReferenceWeather.SunDirection(tick) is var sun ? Dot(Unit(foot), new(sun.X, sun.Y, sun.Z)) : 0);
 
     /// <summary>Digs down, dies at every depth in the middle and at each wall, and reaches the bundle from there.</summary>
     internal static async Task<string> VerifyPitDeathAsync(WorldSafetyPorts world, CancellationToken token)

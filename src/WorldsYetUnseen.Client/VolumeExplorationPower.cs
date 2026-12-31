@@ -14,7 +14,8 @@ internal sealed partial class VolumeExploration
     private static readonly ImmutableArray<ConstructionBlockType> BuildTypes =
     [
         ConstructionBlockType.StoneCube, ConstructionBlockType.StoneLong, ConstructionBlockType.FuelGenerator,
-        ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction, ConstructionBlockType.Workbench
+        ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction, ConstructionBlockType.Workbench,
+        ConstructionBlockType.Heater
     ];
     private int _powerSteps;
     private bool _powerShort;
@@ -35,7 +36,9 @@ internal sealed partial class VolumeExploration
                 return;
         }
         _powerSteps = 0;
-        var isShort = !next.Devices.IsEmpty && PowerGrid.Read(next).Networks.Any(static network => network.IsShort);
+        // A device without a cable is not short of power. Its own display says that it is not connected.
+        var isShort = !next.Cables.IsEmpty && PowerGrid.Read(next).Networks.Any(network => network.IsShort &&
+            next.Cables.Any(cable => cable.First == network.Id));
         if (isShort && !_powerShort)
             Notice("Power shortage. Refuel a generator or build another one.");
         _powerShort = isShort;
@@ -61,7 +64,7 @@ internal sealed partial class VolumeExploration
     }
 
     /// <summary>U puts coal or ore into the device in view. Shift+U takes finished metal, or else the coal or ore.
-    /// At a workbench U opens its recipes and Shift+U takes finished pieces.</summary>
+    /// At a workbench U opens its recipes and Shift+U takes finished pieces. A heater is switched on and off.</summary>
     private async Task<bool> HandlePowerAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, InputSnapshot input,
         CancellationToken token)
     {
@@ -97,6 +100,9 @@ internal sealed partial class VolumeExploration
         if (device.Kind == PowerDeviceKind.Workbench)
             return device.Output == 0 ? (null, "Nothing is finished yet.") :
                 TakeFrom(current, device, PowerOperations.OutputOf(device)!.Value, device.Output);
+        if (device.Kind == PowerDeviceKind.Heater)
+            return PowerOperations.Switch(current.Power, device.Id, out var switched) == PowerChangeStatus.Applied
+                ? (new(PowerChangeStatus.Applied, switched, current.Items), $"Heater {(device.Input == 0 ? "off" : "on")}.") : (null, "The heater cannot be switched now.");
         if (device.Kind is not (PowerDeviceKind.FuelGenerator or PowerDeviceKind.Smelter))
             return (null, $"The {DeviceName(device.Kind)} holds no items.");
         var input = device.Kind == PowerDeviceKind.Smelter ? InventoryItem.Ore : InventoryItem.Coal;
@@ -149,12 +155,12 @@ internal sealed partial class VolumeExploration
         {
             _nextPowerHint = now + 200;
             _powerHint = ReadInventory() is { } current && AimPowerDevice(terrain, player, current) is { } device
-                ? DescribePowerDevice(current.Power, device, Keys) : null;
+                ? DescribePowerDevice(current.Power, device, Keys, device.Kind == PowerDeviceKind.Heater ? DescribeRoom(device.Id) : null) : null;
         }
         return _powerHint is null ? null : JoinSidebar(_powerHint, CurrentNotice);
     }
 
-    internal static string DescribePowerDevice(PowerState power, PowerDevice device, KeyBindings keys)
+    internal static string DescribePowerDevice(PowerState power, PowerDevice device, KeyBindings keys, string? room = null)
     {
         var reading = PowerGrid.Read(power);
         var flow = reading.Devices.First(candidate => candidate.Id == device.Id);
@@ -178,6 +184,10 @@ internal sealed partial class VolumeExploration
             case PowerDeviceKind.Workbench:
                 text.Append(FormattableString.Invariant($"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.WorkbenchWatts)} kW\n{DescribeOrder(device)}\n"));
                 break;
+            case PowerDeviceKind.Heater:
+                text.Append(device.Input != 0 ? "Off" : FormattableString.Invariant($"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.HeaterWatts)} kW"))
+                    .Append(FormattableString.Invariant($"\nHeat {Math.Floor(100 * RoomHeat.Level(device)):0} %\n{(room is null ? "" : $"{room}\n")}"));
+                break;
         }
         if (!power.Cables.Any(cable => cable.First == device.Id || cable.Second == device.Id))
             text.Append(FormattableString.Invariant($"Not connected. Press {keys.Name(GameKey.Build)}, then {keys.Name(GameKey.Cable)} to lay a cable."));
@@ -196,6 +206,8 @@ internal sealed partial class VolumeExploration
             text.Append(FormattableString.Invariant($"\n\n{use} add ore · {keys.Name(GameKey.Second)}+{use} take metal or ore"));
         else if (device.Kind is PowerDeviceKind.Workbench)
             text.Append(FormattableString.Invariant($"\n\n{use} recipes · {keys.Name(GameKey.Second)}+{use} take finished"));
+        else if (device.Kind is PowerDeviceKind.Heater)
+            text.Append(FormattableString.Invariant($"\n\n{use} switch {(device.Input == 0 ? "off" : "on")}"));
         return text.ToString();
 
         static string Kilowatts(int watts) => (watts / 1000d).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
@@ -208,7 +220,7 @@ internal sealed partial class VolumeExploration
         if (!current.Power.TryGetDevice(_cableFrom, out _))
             _cableFrom = 0;
         if (hit is not { BlockId: > 0 } aimed || !current.Power.TryGetDevice(aimed.BlockId, out _))
-            Notice(hold ?? "Aim at a generator, battery, smelter, workbench or junction within 4 m.");
+            Notice(hold ?? "Aim at a generator, battery, smelter, workbench, heater or junction within 4 m.");
         else if (_cableFrom == aimed.BlockId)
         {
             _cableFrom = 0;
@@ -257,6 +269,7 @@ internal sealed partial class VolumeExploration
         PowerDeviceKind.Battery => "battery",
         PowerDeviceKind.Smelter => "smelter",
         PowerDeviceKind.Workbench => "workbench",
+        PowerDeviceKind.Heater => "heater",
         _ => "junction"
     };
 
