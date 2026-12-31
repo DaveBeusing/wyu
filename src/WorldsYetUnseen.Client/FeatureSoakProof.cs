@@ -26,7 +26,7 @@ internal sealed class FeatureSoakLedger
     internal readonly List<MinedPlace> Mines = [];
     internal readonly Dictionary<PlanetDeposit, int> Visits = [];
     internal (ulong Id, string Contents)? Lost;
-    internal int Rechecks, Refills, Recovered, ExtraDeaths, CourseDeaths;
+    internal int Rechecks, Refills, Recovered, ExtraDeaths, CourseDeaths, Colds, Heats, FullBuilds;
     internal readonly int[] Course = new int[6];
 
     internal static (string All, string Worn) ReadBelongings(InventoryState items) => (List(items.Carried.Concat(items.Equipped)),
@@ -171,6 +171,7 @@ internal static partial class GameHost
             Check(ledger.Flights == flights && ledger.Deaths == sessions + ledger.ExtraDeaths && (profile == VolumeWorldSlot.WorldProfile.Reference ? ledger.Contacts > 0 && ledger.Edits > 0 :
                 profile == VolumeWorldSlot.WorldProfile.SummitSea ? ledger.Swims == sessions && ledger.Showers == sessions && ledger is { Drowned: > 0, Frozen: > 0, Kept: > 0, Ore: > 0, Coal: > 0, Metal: > 0, ModulesMade: > 0, ChestsMade: > 0, Rechecks: > 0, Refills: > 0, Recovered: > 0 } :
                 ledger is { Ore: > 0, Coal: > 0, Metal: > 0, ChestsMade: > 0, ModulesMade: > 0 }), $"The run left out a feature: {ledger.Metal} metal, {ledger.ChestsMade} chests, {ledger.ModulesMade} modules, {ledger.Contacts} steps beside a prop, {ledger.Deaths} deaths, {ledger.Swims} dives, {ledger.Showers} showers, {ledger.Rechecks} mined places found again, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched.");
+            Check(ledger.FullBuilds > 0 && (profile == VolumeWorldSlot.WorldProfile.Seamed || ledger.Colds == sessions && ledger.Heats == sessions), "The run left out a full build, frost or heat.");
             Check(ledger.Course.Take(profile == VolumeWorldSlot.WorldProfile.SummitSea ? 6 : 4).All(static count => count > 0), "The run left out a place to die.");
             // The last save must be readable as well.
             if (files)
@@ -183,7 +184,7 @@ internal static partial class GameHost
         }
         Console.WriteLine(FormattableString.Invariant($"PASS: features together, {VolumeWorldSlot.ProfileName(profile)}, {sessions} sessions, {ledger.Steps / 216_000d:F1} h in {Stopwatch.GetElapsedTime(started).TotalSeconds:F0} s: ") +
             FormattableString.Invariant($"{ledger.Origins} render origins, {ledger.Edits} terrain edits, mined {ledger.Ore} ore and {ledger.Coal} coal, stone {ledger.Stone:+0;-0;0}, {ledger.Metal} metal, {ledger.ChestsMade} chests and {ledger.ModulesMade} scanner modules made, ") +
-            FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Swims} dives until the air ended, {ledger.Showers} snow showers, {ledger.Drowned} drowned, {ledger.Frozen} frozen, {ledger.Kept} without a bundle, {ledger.Rechecks} mined places still empty after loading, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back (pit {ledger.Course[0]}, wall {ledger.Course[1]}, slope beside a pit {ledger.Course[2]}, blocks {ledger.Course[3]}, sea floor {ledger.Course[4]}, below the surface {ledger.Course[5]}). Nothing was lost. ") +
+            FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Swims} dives until the air ended, {ledger.Showers} snow showers, {ledger.Drowned} drowned, {ledger.Frozen} frozen, {ledger.Kept} without a bundle, {ledger.Rechecks} mined places still empty after loading, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back (pit {ledger.Course[0]}, wall {ledger.Course[1]}, slope beside a pit {ledger.Course[2]}, blocks {ledger.Course[3]}, sea floor {ledger.Course[4]}, below the surface {ledger.Course[5]}, frost {ledger.Colds}, heat {ledger.Heats}). {ledger.FullBuilds} terrains after an edit equal a full build. Nothing was lost. ") +
             FormattableString.Invariant($"Managed memory between sessions {memory >> 10} KiB, peak {ledger.PeakBytes >> 10} KiB; open handles {handles}, peak {ledger.PeakHandles}. ") +
             (OperatingSystem.IsWindows() ? "No renderer." : "Saves in memory only. No renderer."));
     }
@@ -328,7 +329,11 @@ internal sealed partial class VolumeExploration
                 if (planet is { HasSea: true } && cycle == 1)
                     await LeaveSnowAsync().ConfigureAwait(false);
                 if (cycle == 1)
+                {
                     await PlayDeathCourseAsync().ConfigureAwait(false);
+                    await DigFieldAsync().ConfigureAwait(false);
+                    await PlayClimateAsync().ConfigureAwait(false);
+                }
                 while (_cycleSteps < StepsPerCycle)
                     await StepAsync(null).ConfigureAwait(false);
                 if (cycle == GameHost.SoakCycles - 1)
@@ -522,7 +527,7 @@ internal sealed partial class VolumeExploration
 
         private async Task<bool> EditAsync(LatticeCoordinate center, VolumeBrushOperation operation)
         {
-            if (operation == VolumeBrushOperation.Add && game.FillHold(terrain, center) is not null)
+            if (operation == VolumeBrushOperation.Add && (game.BuriedHold(center) ?? game.FillHold(terrain, center)) is not null)
                 return false;
             MinedDeposits deposits = default;
             int points;
@@ -556,6 +561,9 @@ internal sealed partial class VolumeExploration
             ledger.Coal += deposits.Coal;
             ledger.Stone += stone;
             ledger.Edits++;
+            // Not after every edit, because the full build is the start of the next ones.
+            if (ledger.Edits % 4 == 0)
+                await CompareWithFullBuildAsync().ConfigureAwait(false);
             return true;
         }
 

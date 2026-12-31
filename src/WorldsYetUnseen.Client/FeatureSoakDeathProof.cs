@@ -123,6 +123,8 @@ internal sealed partial class VolumeExploration
         private async Task FetchAsync(InventoryContainer bundle)
         {
             await RelocateAsync(_mouth ?? bundle.Position).ConfigureAwait(false);
+            Check(game.BuriedHold(game.Descriptor.SampleAt(Add(bundle.Position, Scale(Unit(bundle.Position), 0.3))).Vertex) is not null,
+                $"The ground could bury the bundle at {bundle.Position}.");
             for (var step = 0; !InReach(); step++)
             {
                 Check(step < 30 * 60, $"The bundle at {bundle.Position} is out of reach from {_player.Position}.");

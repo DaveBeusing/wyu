@@ -295,6 +295,8 @@ internal sealed partial class VolumeExploration
             $"PASS: edit limit of {limit} points refused new places after {edits} fills, survived a mesh over its budget and still allowed changed places. No renderer.");
     }
 
+    private VolumeStreamingSelection? _editSelectionForProof;
+
     // The edit steps of the game without its frames. A refused edit rebuilds the previous terrain, like the game does.
     private async Task<(bool Changed, BarrierStamp Begin)> EditWithoutRendererAsync(VolumeStreamingCoordinator terrain, BarrierStamp begin,
         PlanetVector position, LatticeCoordinate center, VolumeBrushOperation operation, CancellationToken token, long? meshBytes = null,
@@ -326,7 +328,9 @@ internal sealed partial class VolumeExploration
                     old.TerrainRevision + (edit is null ? 0UL : 1UL), selection, edit), Stopwatch.GetTimestamp(), token).ConfigureAwait(false);
             Check(admission == VolumeAdmission.Accepted && work is not null, $"Edit without a renderer was not admitted ({admission}).");
             using var owned = work!;
-            var generated = ExecuteTerrainAsync(owned, token);
+            // Like in the game, an edit builds only the regions that it changes.
+            var generated = ExecuteTerrainAsync(owned, token, reuseCommittedEditBase: edit is not null);
+            _editSelectionForProof = selection;
             return await (edit is null ? generated : CompletesTerrainAsync(generated)).ConfigureAwait(false)
                 ? await PublishLocalEditCpuWork(terrain, owned, view, token).ConfigureAwait(false) : null;
         }
