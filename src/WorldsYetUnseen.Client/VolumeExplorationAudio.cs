@@ -75,7 +75,8 @@ internal sealed partial class VolumeExploration : IDisposable
                 if (Collision(buildings).Sweep(ConstructionCollision.Body(after),ConstructionCollision.Body(below)).Status != VolumeQueryStatus.Clear) return;
             }
             if (PublishedFootstepMaterial.TryRead(terrain, _ports, _published, after.Position, after, out var material) &&
-                (cave is null ? GameplayAudioRecipes.TryFootstep(material, out var sound) : CavePlanet.TryFootstep(material, out sound))) audio.Footstep(sound, after.Position);
+                (cave is null ? GameplayAudioRecipes.TryFootstep(material, out var sound) : CavePlanet.TryFootstep(material, out sound)))
+                audio.Footstep(reference is not null && ReferenceSnowfall.Covers(reference, after.Position) ? GameplaySound.SnowFootstep : sound, after.Position);
         }
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }

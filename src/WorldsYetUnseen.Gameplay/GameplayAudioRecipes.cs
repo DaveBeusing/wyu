@@ -1,7 +1,7 @@
 namespace WorldsYetUnseen.Gameplay;
 
 public enum GameplaySound { BasaltFootstep, OchreStoneFootstep, CraftThruster, ExteriorAir, CaveAir,
-    TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep, RainWash, RainPatter }
+    TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep, RainWash, RainPatter, SnowFootstep }
 public enum GameplayAudioBus { Footsteps, Machinery, Environment, Actions }
 public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loop);
 
@@ -12,7 +12,7 @@ public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loo
 /// </summary>
 public static class GameplayAudioRecipes
 {
-    public const string ContentRecipe = "wyu.original-audio.v4";
+    public const string ContentRecipe = "wyu.original-audio.v5";
 
     // Material IDs belong to the existing reference world's published material catalogue.
     // Missing/stale publication and unknown materials must not invent a footstep sound.
@@ -28,7 +28,8 @@ public static class GameplayAudioRecipes
 
     public static GameplaySoundRecipe Describe(GameplaySound sound) => sound switch
     {
-        GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep or GameplaySound.SlateFootstep => new(GameplayAudioBus.Footsteps, false),
+        GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep or GameplaySound.SlateFootstep or
+            GameplaySound.SnowFootstep => new(GameplayAudioBus.Footsteps, false),
         GameplaySound.CraftThruster => new(GameplayAudioBus.Machinery, true),
         GameplaySound.ExteriorAir or GameplaySound.CaveAir or GameplaySound.RainWash or GameplaySound.RainPatter => new(GameplayAudioBus.Environment, true),
         GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockPlace or GameplaySound.BlockDismantle =>
@@ -57,7 +58,7 @@ public static class GameplayAudioRecipes
         int count = sound switch
         {
             GameplaySound.BasaltFootstep => sampleRate / 8,
-            GameplaySound.OchreStoneFootstep => sampleRate / 6,
+            GameplaySound.OchreStoneFootstep or GameplaySound.SnowFootstep => sampleRate / 6,
             GameplaySound.CraftThruster => sampleRate / 2,
             GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockDismantle => sampleRate / 4,
             GameplaySound.BlockPlace => sampleRate / 6,
@@ -93,6 +94,8 @@ public static class GameplayAudioRecipes
                 GameplaySound.BlockPlace => (Triangle(frame, sampleRate, 220) * 2 + Triangle(frame, sampleRate, 587) + noise) / 4,
                 GameplaySound.BlockDismantle => (Triangle(frame, sampleRate, frame < strike ? 440 : 294) * 2 + noise) / 3,
                 GameplaySound.SlateFootstep => (noise * 2 + Triangle(frame, sampleRate, 190)) / 3,
+                // Snow crunches in grains that are much softer than those of digging, and it has no tone.
+                GameplaySound.SnowFootstep => (int)((long)filtered * Math.Abs(Triangle(frame, sampleRate, 41)) / 32768) * 2 / 3,
                 GameplaySound.RainWash => (noise - filtered) / 4,
                 GameplaySound.RainPatter => (int)((long)noise * drop / 65536),
                 _ => 0,

@@ -64,6 +64,8 @@ internal sealed partial class VolumeExploration
     private ulong _rainRevision, _rainVersion, _rainGroundRevision, _rainTick;
     // One strength for the picture and the sound. The level also counts what keeps the rain off.
     private float _rainFall, _rainLevel;
+    // Frozen part of what falls, from 0 to 1. It follows the air and moves as slowly as the strength.
+    private float _rainSnow, _rainSnowTarget;
     private float? _rainStrength;
 
     // The weather clock moves by one with each observed tick. After a flight it has moved on without anyone looking.
@@ -79,12 +81,18 @@ internal sealed partial class VolumeExploration
         _rainTick = _environmentTick;
         var first = _rainStrength is null;
         if (first || _tick % RainWeatherTicks == 0)
+        {
             _rainStrength = ReferenceRain.Strength(_opticalWeather!, Descriptor, foot, _environmentTick, 0);
+            _rainSnowTarget = (float)ReferenceSnowfall.Share(reference!, foot, _environmentTick, _rainStrength.Value);
+        }
         var gap = _rainStrength!.Value - _rainFall;
         _rainFall = first || Math.Abs(gap) < RainSettled ? _rainStrength.Value : _rainFall + gap * RainEase;
+        var change = _rainSnowTarget - _rainSnow;
+        _rainSnow = first || Math.Abs(change) < RainSettled ? _rainSnowTarget : _rainSnow + change * RainEase;
         if (_rainFall > 0) UpdateRainShelter(terrain, foot);
         if (_audio is null) return;
-        var target = _rainFall > 0 ? _rainFall * _rainShelter!.Exposure(foot) : 0;
+        // Snow falls without a sound.
+        var target = _rainFall > 0 ? _rainFall * (1 - _rainSnow) * _rainShelter!.Exposure(foot) : 0;
         _rainLevel += Math.Clamp(target - _rainLevel, -RainLevelStep, RainLevelStep);
     }
 
@@ -118,7 +126,7 @@ internal sealed partial class VolumeExploration
             (_rainGround, _rainGroundRevision) = (new(x, y, tops), shelter.Revision);
         }
         return new(_rainFall, ToVector3(shelter.East), ToVector3(shelter.Up), new((float)eye.East, (float)eye.North, (float)eye.Up),
-            seconds, DropLight(light), _rainGround);
+            seconds, DropLight(light), _rainGround) { Snow = _rainSnow };
 
         static Vector3 ToVector3(PlanetVector value) => new((float)value.X, (float)value.Y, (float)value.Z);
     }
