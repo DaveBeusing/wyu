@@ -20,6 +20,7 @@ internal sealed record CaveInventory(WorldId World, InventoryState Items, Proced
     internal ModularCraftState? Craft { get; init; }
     internal WaypointState Waypoints { get; init; } = WaypointState.Empty;
     internal PowerState Power { get; init; } = PowerState.Empty;
+    internal PlayerLife Life { get; init; } = PlayerLife.New;
     public ulong OreInventoryRevision => Items.Revision;
     internal InventoryOreApproval? OreApproval { get; init; }
 
