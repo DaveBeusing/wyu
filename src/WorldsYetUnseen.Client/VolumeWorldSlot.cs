@@ -273,9 +273,6 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
 
     public void Dispose() => _writer?.Dispose();
 
-    internal static bool SupportsMaterial(ushort material) =>
-        material is (ushort)ReferenceTerrainMaterial.Basalt or (ushort)ReferenceTerrainMaterial.OchreStone;
-
     private static VolumeWorldSlot Reserve(string root, ulong seed, WorldProfile profile, Guid? worldIdentity = null)
     {
         Directory.CreateDirectory(root);

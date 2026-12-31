@@ -43,6 +43,8 @@ public sealed class ReferenceClimate
     private const double Coldest = -32, Hottest = 32;
     // Part of the ground color that a closed group of trees replaces.
     private const double FloorShare = .85;
+    // Linear values like the rock of the Ember worlds: rust brown and almost black.
+    private const uint OreColor = 0xff0e2048, CoalColor = 0xff060607;
     private const int CellSize = 64, CellSlots = 1024;
     private static readonly Entry[] Table = CreateTable();
     // The palette and its blends are display values. The scene lights and fogs linear ones.
@@ -92,6 +94,9 @@ public sealed class ReferenceClimate
     /// <param name="level">1 on level ground, 0 on a vertical wall. Steep ground shows rock and holds no snow.</param>
     public uint Color(PlanetVector position, ushort material, double level = 1)
     {
+        // Ore and coal lie bare wherever they show, also below snow and leaves. A player must find them again.
+        if (ReferencePlanet.IsDeposit(material))
+            return material == (ushort)ReferenceTerrainMaterial.Coal ? CoalColor : OreColor;
         // A terrain mesh asks for every vertex once per triangle, about six times in short order.
         var recent = _recent;
         if (recent is null || recent.Owner != this)

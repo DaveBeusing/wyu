@@ -13,7 +13,7 @@ internal sealed partial class VolumeExploration
     {
         if (terrain.Statistics.Stopped)
             return TerrainClosedNotice;
-        if (cave is null)
+        if (!HasOre)
         {
             var hit = TraceTerrainAim(terrain, state, out var status, out _);
             if (status is not (VolumeQueryStatus.Contact or VolumeQueryStatus.Clear))
@@ -24,15 +24,15 @@ internal sealed partial class VolumeExploration
                 ReferenceTerrainMaterial.OchreStone => "ochre stone",
                 _ => "unknown rock",
             };
-            return $"Scanner: {rock}\nThis world has no ore. The Ember worlds have some.";
+            return $"Scanner: {rock}\nThis world has no ore. {ReferencePlanet.SummitSeaName} and the Ember worlds have some.";
         }
 
         using var lease = terrain.TryRead();
         var reach = ReadInventory() is { } current ? OreScanner.ReachOf(current.Items) : OreScanner.ReachMeters;
         if (lease is null || lease.Info != _published ||
-            !InventoryOrePreview.TryScan(lease, cave.Field, state.Position, reach, out var ore, out var coal))
+            !InventoryOrePreview.TryScan(lease, Field, state.Position, reach, out var ore, out var coal))
             return ScanHeldNotice;
-        return DescribeScan(reach, ore, cave.HasCoal ? coal : null, state.Position, () => ReadLookDirection(state));
+        return DescribeScan(reach, ore, HasCoal ? coal : null, state.Position, () => ReadLookDirection(state));
     }
 
     private static string RefusedScanNotice(VolumeQueryStatus status, string scanKey) => status switch

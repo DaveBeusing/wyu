@@ -6,6 +6,9 @@ public enum ReferenceTerrainMaterial : ushort
 {
     Basalt = 1,
     OchreStone = 2,
+    /// <summary>The deposits have the numbers of the Ember worlds, so the inventory knows them.</summary>
+    EmberOre = 26,
+    Coal = 28,
 }
 
 public readonly record struct ReferenceSpawn(PlanetVector Foot, VolumePublicationInfo Terrain);
@@ -63,6 +66,16 @@ public sealed partial class ReferencePlanet
     }
 
     private readonly Lazy<PlanetVector?> _shore;
+
+    /// <summary>Whether the ground holds ember ore and coal that a player can mine.</summary>
+    public bool HasDeposits => HasSea;
+
+    /// <summary>Whether a saved change of the ground can hold this material.</summary>
+    public bool SupportsMaterial(ushort material) => (ReferenceTerrainMaterial)material is ReferenceTerrainMaterial.Basalt or
+        ReferenceTerrainMaterial.OchreStone || HasDeposits && IsDeposit(material);
+
+    /// <summary>Whether this ground is mined into the inventory as ore or coal.</summary>
+    public static bool IsDeposit(ushort material) => (ReferenceTerrainMaterial)material is ReferenceTerrainMaterial.EmberOre or ReferenceTerrainMaterial.Coal;
 
     public PlanetDescriptor Descriptor { get; }
     public PlanetDensityField Field { get; }
