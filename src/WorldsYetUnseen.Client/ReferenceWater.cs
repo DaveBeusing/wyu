@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
@@ -17,6 +18,32 @@ internal static class ReferenceWater
     // Warm water is clear and turquoise. Cold water holds more life, so it is greener and darker.
     private static readonly Vector3 WarmLoss = new(.32f, .052f, .036f), ColdLoss = new(.46f, .10f, .095f);
     private static readonly Vector3 WarmDeep = new(.004f, .062f, .105f), ColdDeep = new(.006f, .034f, .046f);
+
+    // From the first floes to closed ice, the yearly mean falls by about ten degrees.
+    private const float IceWidth = .1f;
+    // The edges depend on the planet alone. Finding them takes a millisecond, once for each world.
+    private static readonly ConditionalWeakTable<ReferenceClimate, RenderIce> Polar = [];
+
+    /// <summary>Drift ice around both poles, which ends where the climate does not freeze the sea.</summary>
+    internal static RenderIce Ice(ReferenceClimate climate) => Polar.GetValue(climate, static climate =>
+    {
+        // The sun moves around this axis.
+        var axis = new PropPoint(1, 0, 0);
+        Span<float> first = stackalloc float[RenderIce.Longitudes], second = stackalloc float[RenderIce.Longitudes];
+        for (var index = 0; index < RenderIce.Longitudes; index++)
+        {
+            var longitude = index;
+            first[index] = (float)climate.IceEdge(sine => Place(longitude, sine));
+            second[index] = (float)climate.IceEdge(sine => Place(longitude, -sine));
+        }
+        return new(axis, first, second, IceWidth);
+
+        PlanetVector Place(int longitude, double sine)
+        {
+            var place = RenderIce.Direction(axis, longitude, sine);
+            return new(place.X, place.Y, place.Z);
+        }
+    });
 
     /// <param name="cloudiness">From 0 to 1. Clouds hide the blue sky from the reflection and come with wind.</param>
     /// <param name="ticks">Fixed steps of the world, which stand still in a pause.</param>
@@ -49,7 +76,7 @@ internal static class ReferenceWater
         var daylight = .003f + Smooth((elevation + .12f) / .62f) * (1 - .4f * cover);
         return new(radius, new(eye.X, eye.Y, eye.Z), Math.Min(ticks / 60d + fraction / 60, RenderWater.MaximumSeconds),
             .16f + .55f * Math.Clamp(cloudiness, 0, 1), Vector3.Lerp(ColdLoss, WarmLoss, warmth),
-            daylight * Vector3.Lerp(ColdDeep, WarmDeep, warmth), zenith, horizon);
+            daylight * Vector3.Lerp(ColdDeep, WarmDeep, warmth), zenith, horizon) { Ice = Ice(planet.Climate) };
 
         Vector3 Low(Vector3 direction) => Vector3.SquareRoot(Radiance(sky, vertical, Vector3.Normalize(direction + .08f * vertical)));
     }
@@ -154,7 +181,10 @@ internal sealed partial class VolumeExploration
         var count = hills is not null ? FindDrawnLakes(world, hills, found) : world.FindLakes(place, WindowLakeMeters, found);
         Span<RenderLake> lakes = stackalloc RenderLake[RenderLakes.Maximum];
         for (var index = 0; index < count; index++)
-            lakes[index] = new(new(found[index].X, found[index].Y, found[index].Z), found[index].LevelCells, found[index].RadiusCells);
+            lakes[index] = new(new(found[index].X, found[index].Y, found[index].Z), found[index].LevelCells, found[index].RadiusCells)
+            {
+                Ice = (float)world.Climate!.LakeIce(found[index]),
+            };
         var result = count == 0 ? null : new RenderLakes(lakes[..count]);
         _visibleLakes = (hills, place, result);
         return result;

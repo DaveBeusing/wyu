@@ -158,6 +158,48 @@ public sealed class ReferenceClimate
     /// <summary>Part of the precipitation that falls as snow: none from 3 °C, all of it from -2 °C.</summary>
     public static double SnowShare(double airTemperature) => 1 - Smooth((airTemperature + 2) / 5);
 
+    /// <summary>The sea carries its first floes where the yearly mean falls below this value.</summary>
+    public const double IceStart = -1;
+    private const double LakeIceRange = 6;
+
+    /// <summary>Yearly mean at the sea level below a place in degrees Celsius, without the small patches of the ground.</summary>
+    public double SeaLevelTemperature(PlanetVector position)
+    {
+        var scale = _radius / Radius(position);
+        return Warmth(position.X * scale, position.Y * scale, position.Z * scale, out _);
+    }
+
+    /// <summary>Frozen part of a mountain lake, from 0 to 1. It closes where the ground around it is white.</summary>
+    public double LakeIce(PlanetLake lake) =>
+        Smooth((IceStart - SeaLevelTemperature(new(lake.X, lake.Y, lake.Z)) + LossPerMeter * lake.LevelCells) / LakeIceRange);
+
+    /// <summary>Sine of the latitude where the ice around a pole ends, seen from the pole along one line. One is a sea without ice.</summary>
+    /// <param name="direction">Direction of a place from its sine of latitude. The line must reach the pole at one.</param>
+    public double IceEdge(Func<double, PlanetVector> direction)
+    {
+        ArgumentNullException.ThrowIfNull(direction);
+        const int steps = 40;
+        double frozen = 1, open = 0;
+        if (!Freezes(frozen))
+            return 1;
+        for (var step = 1; step <= steps; step++)
+            if (!Freezes(1 - (double)step / steps))
+            {
+                open = 1 - (double)step / steps;
+                break;
+            }
+            else
+                frozen = 1 - (double)step / steps;
+        for (var step = 0; step < 8; step++)
+        {
+            var middle = (frozen + open) / 2;
+            (frozen, open) = Freezes(middle) ? (middle, open) : (frozen, middle);
+        }
+        return frozen;
+
+        bool Freezes(double sine) => SeaLevelTemperature(direction(sine)) < IceStart;
+    }
+
     private static double Snow(double temperature) => Smooth((SnowStart - temperature) / SnowRange);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -226,14 +268,9 @@ public sealed class ReferenceClimate
 
     private void Regional(double x, double y, double z, out float temperature, out float moisture)
     {
-        var length = Math.Max(1, Math.Sqrt(x * x + y * y + z * z));
-        var pole = Math.Abs(x) / length;
-        var square = pole * pole;
-        // 28 °C at the equator, 11 °C halfway to the pole and -14 °C at it.
-        var warmth = 28 - 42 * square * (.55 + .45 * square);
+        temperature = (float)Warmth(x, y, z, out var square);
         var wide = 1 / (_radius * .32);
         var narrow = wide * 2.7;
-        temperature = (float)(warmth + 5 * Noise(x * wide, y * wide, z * wide, 0) + 2 * Noise(x * narrow, y * narrow, z * narrow, 1));
 
         // Wet at the equator and in the middle latitudes, dry between them and at the poles.
         // The polynomial is the cosine of six times the latitude, without functions that differ between processors.
@@ -241,6 +278,19 @@ public sealed class ReferenceClimate
         var regional = .7 * Noise(x * wide, y * wide, z * wide, 11) + .3 * Noise(x * narrow, y * narrow, z * narrow, 12);
         var inland = _inland is null ? .4 : Math.Clamp(_inland(new(x, y, z)), 0, 1);
         moisture = (float)Math.Clamp(.60 + .20 * belts + .62 * regional - .22 * inland, 0, 1);
+    }
+
+    // Yearly mean at the sea level, and the square of the sine of the latitude.
+    private double Warmth(double x, double y, double z, out double square)
+    {
+        var length = Math.Max(1, Math.Sqrt(x * x + y * y + z * z));
+        var pole = Math.Abs(x) / length;
+        square = pole * pole;
+        // 28 °C at the equator, 11 °C halfway to the pole and -14 °C at it.
+        var warmth = 28 - 42 * square * (.55 + .45 * square);
+        var wide = 1 / (_radius * .32);
+        var narrow = wide * 2.7;
+        return warmth + 5 * Noise(x * wide, y * wide, z * wide, 0) + 2 * Noise(x * narrow, y * narrow, z * narrow, 1);
     }
 
     private static int Index(double temperature, double moisture)

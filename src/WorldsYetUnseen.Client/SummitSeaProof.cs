@@ -21,6 +21,7 @@ internal static partial class GameHost
             var start = planet.PredictSpawn() ?? throw new InvalidOperationException("Summit Sea has no start.");
             Fly(planet, start);
             LookUp(planet, start);
+            WatchTheIce(planet, start);
             WatchTheSea(planet, start);
             Console.WriteLine(RunEditProofWorld(world => Task.FromResult(VolumeExploration.VerifyEditClearance(world, planet))));
             using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(60));
@@ -223,6 +224,53 @@ internal static partial class GameHost
             $"PASS: Summit Sea water seed {planet.Descriptor.Seed}: largest step {jump:0.0000}, {Stopwatch.GetElapsedTime(started).TotalMicroseconds / 2_000:0.0} us for each frame."));
 
         static float Largest(Vector3 change) => MathF.Max(MathF.Abs(change.X), MathF.Max(MathF.Abs(change.Y), MathF.Abs(change.Z)));
+    }
+
+    // Ice lies only on water that freezes, at both poles, and never where the player starts.
+    private static void WatchTheIce(ReferencePlanet planet, PlanetVector start)
+    {
+        var climate = planet.Climate!;
+        var started = Stopwatch.GetTimestamp();
+        var ice = ReferenceWater.Ice(climate);
+        var spent = Stopwatch.GetElapsedTime(started);
+        Check(ReferenceWater.Ice(climate) == ice, "The ice is computed again.");
+        double lowest = 1, highest = 0, warmest = double.MinValue;
+        for (var longitude = 0; longitude < RenderIce.Longitudes; longitude++)
+        foreach (var side in new[] { 1, -1 })
+        {
+            var edge = climate.IceEdge(sine => Place(longitude, side * sine));
+            (lowest, highest) = (Math.Min(lowest, edge), Math.Max(highest, edge));
+            Check(climate.SeaLevelTemperature(Place(longitude, side * (edge - .01))) > ReferenceClimate.IceStart, "The ice ends too early.");
+            for (var sine = edge; sine <= 1; sine += .01)
+                warmest = Math.Max(warmest, climate.SeaLevelTemperature(Place(longitude, side * sine)));
+        }
+        Check(lowest > .6 && highest < .98 && warmest < 1, $"Ice starts between the sines {lowest:0.00} and {highest:0.00}, up to {warmest:0.0} degrees.");
+        Check(Math.Abs(Unit(start).X) < lowest - .1, "Ice lies at the start.");
+
+        int lakes = 0, closed = 0;
+        Span<PlanetLake> found = stackalloc PlanetLake[8];
+        for (var index = 0; index < 4_000; index++)
+        {
+            var x = (2 * index + 1) / 4_000d - 1;
+            var ring = Math.Sqrt(1 - x * x);
+            var up = new PlanetVector(x, ring * Math.Cos(index * 2.399963229728653), ring * Math.Sin(index * 2.399963229728653));
+            foreach (var lake in found[..planet.FindLakes(Scale(up, planet.Descriptor.RadiusMeters), 60, found)])
+            {
+                var share = climate.LakeIce(lake);
+                var ground = climate.Evaluate(Scale(new(lake.X, lake.Y, lake.Z), planet.Descriptor.RadiusMeters + lake.LevelCells + 2));
+                Check(share < .99 || ground.Snow > .6, $"A closed lake lies in ground with {ground.Snow:0.00} snow.");
+                Check(share > 0 || ground.Temperature > ReferenceClimate.IceStart - 2, "An open lake lies in the frost.");
+                (lakes, closed) = (lakes + 1, closed + (share > .99 ? 1 : 0));
+            }
+        }
+        Console.WriteLine(FormattableString.Invariant(
+            $"PASS: ice of seed {planet.Descriptor.Seed} from {Math.Asin(lowest) * 180 / Math.PI:0} to {Math.Asin(highest) * 180 / Math.PI:0} degrees of latitude, {closed} of {lakes} visits to lakes found them closed, {spent.TotalMilliseconds:0.0} ms once."));
+
+        static PlanetVector Place(int longitude, double sine)
+        {
+            var place = RenderIce.Direction(new(1, 0, 0), longitude, sine);
+            return new(place.X, place.Y, place.Z);
+        }
     }
 
     // Level ground high in the mountains, and level sea floor that a player can stand on.

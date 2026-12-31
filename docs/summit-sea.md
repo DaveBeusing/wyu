@@ -55,10 +55,11 @@ The globe uses the distant height of the generator. The exact ground of one lone
 - **Lakes:** the engine draws up to 16 lakes whose whole shore lies on the drawn hills, 400 m around a walk and 800 m around a flight. The globe behind them has edges of more than 200 m, so the water would hang over it. Other lakes show their bed. Ground colors read their lake from the 64 m cells of the climate.
 - **Light:** the reflection is the clear sky of the frame, integrated like the sky pass but with fewer steps. Clouds turn it gray. Deep water glows with the height of the sun and is almost black at night.
 - **Color:** warm water is clear and turquoise, cold water greener and darker. The climate below the player decides. From 280 m up it is one color for the whole ocean, because many climates are in view.
+- **Ice:** floes drift where the yearly mean at the sea level lies below -1 °C, and close towards the poles. `ReferenceClimate.IceEdge` finds that line for 16 longitudes at each pole. Lakes freeze by the mean at their own height and are closed below -7 °C, where the ground is white. The ice is a picture: nobody can stand on it, and it opens around a swimmer.
 - **Waves:** they follow the fixed steps of the world, so they stand still in a pause. Clouds bring wind.
 - **Menu:** *Settings, Sky and hills, Sea* switches it at once. It is on by default. Without it the sea floor is dry to the eye.
 
-The values cost about 0.05 ms of CPU time for each frame. The time on the graphics card is not measured yet. Ice on the polar seas and on lakes in the snow is not drawn yet.
+The values cost about 0.05 ms of CPU time for each frame. The time on the graphics card is not measured yet.
 
 The player [wades, swims and dives](swimming.md).
 
