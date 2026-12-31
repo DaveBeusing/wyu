@@ -72,7 +72,7 @@ The player [wades, swims and dives](swimming.md).
 - **Change:** the picture follows the air within about a second, as the strength of the rain does.
 - **Sound:** snow falls without a sound, and sleet is quieter than rain. Steps on snow are muffled.
 - **Shelter:** snow uses the map of the rain, so roofs keep it out in the same way.
-- **Ground:** a shower does not make the ground whiter yet. That would need new terrain colors while it snows.
+- **Light:** white ground and snow clouds throw the light back at each other, so the light in the shade grows by up to 35 % with the strength of the snowfall and the snow on the ground. It comes and goes within three seconds, not under a roof and not on green ground. The colors of the ground stay, so a shower does not cover a meadow.
 
 ## Checks
 

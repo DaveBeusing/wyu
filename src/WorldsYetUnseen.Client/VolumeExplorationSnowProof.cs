@@ -32,6 +32,18 @@ internal sealed partial class VolumeExploration
         _ = await exploration.PublishScanTerrainAsync(terrain, cold, token).ConfigureAwait(false);
         var snow = Watch(cold, snowTick);
         var quiet = exploration._rainLevel;
+        // One and a half seconds of snow so far. The light takes three seconds and leaves with the shower.
+        var early = Ambient();
+        for (var pass = 0; pass < 200; pass++)
+            exploration.ObserveRain(terrain, cold);
+        var white = Ambient();
+        exploration._environmentTick += 90;
+        var leaving = Ambient();
+        exploration._environmentTick += 200;
+        var gone = Ambient();
+        exploration._environmentTick = snowTick;
+        Check(white > early && early > 1 && white is > 1.15f and < 1.36f && leaving > 1 && leaving < white && gone == 1,
+            $"The light of the snow is wrong: {early:0.000}, {white:0.000}, {leaving:0.000}, {gone:0.000}.");
         Check(snow is { Snow: 1, Strength: > .6f } && quiet == 0 && audio.StatisticsProof().StartedVoices == 0,
             $"The cold shower is no silent snow: {snow?.Snow}, sound {quiet}.");
         Check(ReferenceSnowfall.Covers(planet, cold), "The cold ground has no snow for the steps.");
@@ -51,9 +63,26 @@ internal sealed partial class VolumeExploration
         exploration._environmentTick = rainTick;
         exploration.ObserveRain(terrain, warm);
         Check(exploration is { _rainSnow: 0, _rainFall: > .6f } && !ReferenceSnowfall.Covers(planet, warm), "The warm shower is no rain.");
+        for (var pass = 0; pass < 200; pass++)
+            exploration.ObserveRain(terrain, warm);
+        Check(Ambient() == 1, "Rain on green ground brightens it.");
         exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         return FormattableString.Invariant(
-            $"snowfall on Summit Sea at {planet.Climate!.Evaluate(cold).Temperature:0.0} °C, silent, strength {snow!.Value.Strength:0.00}. Rain at {planet.Climate.Evaluate(warm).Temperature:0.0} °C.");
+            $"snowfall on Summit Sea at {planet.Climate!.Evaluate(cold).Temperature:0.0} °C, silent, strength {snow!.Value.Strength:0.00}, ground {white - 1:P0} brighter in the shade. Rain at {planet.Climate.Evaluate(warm).Temperature:0.0} °C.");
+
+        // Ambient light against the same view without snow.
+        float Ambient()
+        {
+            var clock = (exploration._environmentTick, 0d);
+            var light = exploration._snowLight;
+            var seen = Light();
+            exploration._snowLight = 0;
+            var plain = Light();
+            exploration._snowLight = light;
+            return seen / plain;
+
+            float Light() => exploration.Camera(terrain.View, cold, planet.StartHeading(cold), clock).Sunlight!.Value.Ambient.X;
+        }
 
         Groundwork.Rendering.RenderRain? Watch(PlanetVector foot, ulong tick)
         {
