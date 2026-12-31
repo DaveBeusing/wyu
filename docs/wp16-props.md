@@ -13,7 +13,7 @@ Rocks, scree and trees have a 128 m render cutoff and separate LOD enter and exi
 ## Textured rocks and scree
 
 `--volume-aurora --preview-tree-cutouts` and the scene views that use it, such as `detail` and `banner`, draw rocks as the
-textured Boulder 01 and scree as six chipped stones instead of single-colored cones. Both use the Rock 01 maps that this
+textured Boulder 01 and scree as six chipped stones. Both use the Rock 01 maps that this
 world already loads, so the twelve texture targets stay the same. Normals are rounded across edges below about 53 degrees and
 stay hard at sharper ones. Each stone lies on the ground plane under it, slightly sunk in, with a small seeded variation in
 brightness and warmth. Prop IDs, models, positions on the ground, scales, LOD distances and saves do not change.
@@ -26,12 +26,34 @@ brightness and warmth. Prop IDs, models, positions on the ground, scales, LOD di
 | Scree, textured | 960 / 120 | 161,280 / 20,160 B |
 
 The meshes are uploaded once per renderer. The number of models, and with it the upper bound of prop draws, is unchanged.
-GPU time and native pictures are NOT RUN. The ordinary world without texture maps keeps its cones, and the Orbit Demo keeps
-its scree and its upright boulders. The rounded normals are mapping version 2 and also apply to `WYU_PROP_UV_MATERIALS=1` and
+GPU time and native pictures are NOT RUN. The ordinary world without texture maps uses the same shapes in plain colors, see
+[Plants and plain stones](#plants-and-plain-stones). There the stones stand upright, as in the Orbit Demo. The rounded normals are mapping version 2 and also apply to `WYU_PROP_UV_MATERIALS=1` and
 the tree previews; earlier captures belong to version 1.
 
 `--cooked-static-asset-proof` checks meshes, shading and alignment. `--world-catalogue-proof` checks that the textured world
 places the same props.
+
+## Plants and plain stones
+
+`ReferenceFoliage` builds the shapes and colors of grass and trees for every Far Horizon view, and those of rocks and scree
+for views without texture maps. Prop IDs, places, scales, model spheres, LOD distances, collision and saves do not change.
+
+- **Grass:** a clump of thin bent blades, dark at the root, some of them dry.
+- **Trees:** a spruce with whorls of single drooping branches around a dark core. The textured world draws the same branches
+  with the bark and needle maps that it already loads. The tree preview modes keep their own mesh.
+- **Rocks and scree:** the shapes of the textured stones. They have no normals, so light from above is part of the colors.
+- **Colors:** all colors are linear light. The instance tint is the brightest color of a prop, with a small seeded variation.
+  The mesh holds shares of it, so another tint recolors the whole plant.
+
+| Mesh | Triangles near / far | Before |
+| --- | ---: | ---: |
+| Grass | 180 / 18 | 6 / 4 |
+| Tree | 388 / 61 | 14 / 8, with maps 28 / 16 |
+| Rock without maps | 2,496 / 496 | 7 / 4 |
+| Scree without maps | 960 / 120 | 6 / 3 |
+
+The number of models and draws stays the same. GPU time and native pictures are NOT RUN. `--cooked-static-asset-proof` checks
+the meshes and colors, `--tree-cutout-material-contract-proof` checks the mapped tree.
 
 ## Solid trees and rocks
 
@@ -39,8 +61,8 @@ Tree trunks and rocks stop the player in Far Horizon. Grass, scree and tree crow
 launch to walk through them. `WYU_WP16=off` also removes the collision. Scripted routes walk without it.
 
 - **Shape:** a box per trunk or rock, in the size, place and rotation of the drawn prop. The box of a textured rock leans with the
-  ground like the rock. Trunks and plain rocks stand upright. The rock box follows the textured Boulder 01, so the rim of the plain
-  cone and rounded corners differ by some centimetres. A player can stand on top of a rock.
+  ground like the rock. Trunks and plain rocks stand upright. The rock box follows Boulder 01, so rounded corners differ
+  by some centimetres. A player can stand on top of a rock.
 - **Same places:** collision and drawing use the same recipe and the same published ground. Collision does not wait for a prop to appear. After loading or
   landing a prop near the player can therefore stop them until its cell is placed, and for the 0.25 s in which it still dissolves in.
   Cells near the player come first.
