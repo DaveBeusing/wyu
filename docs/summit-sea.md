@@ -76,7 +76,7 @@ The globe uses the distant height of the generator. The exact ground of one lone
 - **Waves:** they follow the fixed steps of the world, so they stand still in a pause. Clouds bring wind.
 - **Menu:** *Settings, Sky and hills, Sea* switches it at once. It is on by default. Without it the sea floor is dry to the eye.
 
-The values cost about 0.05 ms of CPU time for each frame. The time on the graphics card is not measured yet. Ice on the polar seas and on lakes in the snow is not drawn yet.
+The earlier water values cost about 0.05 ms of CPU time for each frame. Ice now uses the engine's existing surface: the yearly climate fixes both polar sea edges, and each lake takes its frozen share from the snow at its surface. The sea edges are cached per opened planet. Water and ice receive explicit sunlight also when the globe uses a tint. This consumer integration has no GPU timing or owner image approval yet.
 
 The player [wades, swims and dives](swimming.md).
 
@@ -98,3 +98,9 @@ The player [wades, swims and dives](swimming.md).
 - The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day, holds the shores of the lakes against the mesh of the hills and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
 
 Steep slopes show rock on the ground, on the hills around it and on those hills in flight. The globe behind them does not, because its triangles are wider than most slopes.
+
+## Integration boundary
+
+The regular engine package is `0.1.0-dev.52953065095.1`, source `acfa69c4254aa12c0c902f5dfb6ab9694657e8a0`, from successful master-push run [52953065095/1](https://github.com/DaveBeusing/Groundwork/actions/runs/52953065095/attempts/1). Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.52953065095.1-immutable-complete) contains the original twelve packages, manifest, source license and provenance record. No local replacement package is used. See [build provenance](build-bootstrap.md).
+
+This remains a separately selected, unqualified preview. It does not replace the default world. The existing 256-seed and 3,256-seed studies in [PR #433](https://github.com/DaveBeusing/wyu/pull/433) cover their original generator/spawn and path-search scope; 34 of the latter seeds had no water view. Those studies are not repeated and do not qualify this package's native game. Windows CI verifies the changed save/Continue and finite-deposit paths. Native walk, flight, return, swimming Continue, combined visual approval and performance qualification remain separate gates; report them as NOT RUN until actually exercised. Ground whitening during an active shower remains unimplemented; static snow, precipitation and roof shelter use the existing paths.

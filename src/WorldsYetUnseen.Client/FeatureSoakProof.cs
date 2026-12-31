@@ -398,7 +398,7 @@ internal sealed partial class VolumeExploration
             var draft = plan?.Invoke();
             var before = World;
             var life = draft is null ? null : game.PlanLife(terrain, impact is { } speed ? _player with { Velocity = Scale(Unit(_player.Position), -speed) } : _player,
-                draft.Result.State, falling);
+                draft.Result, falling);
             var cut = await game.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
             if (draft is null)
                 game.Finish(cut);

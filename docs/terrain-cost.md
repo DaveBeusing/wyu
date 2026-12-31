@@ -99,7 +99,11 @@ because one window through the public sampler alone misses the one second of
 walking. Climate belongs in a cheap function or a table, not in several noise
 calls per vertex.
 
-## Where time is left
+## Current consumer integration
+
+The regular package `0.1.0-dev.52953065095.1` contains the parallel sampling (Groundwork #542), mesh construction (#544) and parallel collision metadata (#558). WYU's existing background worker now sets `MaximumWorkers` to the processor count capped at four before executing the job. The same worker keeps the existing committed-edit reuse path from WYU #434, cancellation, reservation cleanup and full-build fallback. The engine's worker/parity tests passed in producer [52953065095/1](https://github.com/DaveBeusing/Groundwork/actions/runs/52953065095/attempts/1); consumer proofs exercise the combined path. The historical single-worker numbers above are not measurements of this candidate. No new frame-time or reference performance claim follows from the integration.
+
+## Earlier bottleneck observations
 
 - The window built ahead of a walking player samples all bricks again, although 48 to
   64 of 64 are already published. Reusing them saves 40 to 45% of the build. The engine

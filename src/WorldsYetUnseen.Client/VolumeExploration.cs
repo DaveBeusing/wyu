@@ -565,7 +565,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
             ReportWalkingBudget(status, terrain, state, begin, forward, right, angle, speed, x, z, divisor);
             var priorLife = scripted ? null : ReadInventory();
-            var life = scripted || draft is null ? null : PlanLife(terrain, state, draft.Result.State, falling: climb is null);
+            var life = scripted || draft is null ? null : PlanLife(terrain, state, draft.Result, falling: climb is null);
             var commit = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
             var prepared = draft is null ? null : terrain.TryPrepareMovement(draft, commit, [], life);
             var outcome = Finish(commit, prepared);
@@ -1013,6 +1013,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             if (reusePublishedRebase && reuseCommittedEditBase)
                 throw new InvalidOperationException("A terrain job cannot combine rebase and committed edit-base reuse.");
+            work.MaximumWorkers = Math.Min(4, Environment.ProcessorCount);
             var started = BiomeMeasurements.Start();
             var result = prebuilt is not null ? work.ExecuteReusing(prebuilt, token) :
                 reuseCommittedEditBase ? work.ExecuteReusingCommittedEditBase(token) :

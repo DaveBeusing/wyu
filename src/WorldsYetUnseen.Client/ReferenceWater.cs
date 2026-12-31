@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
@@ -12,6 +13,7 @@ namespace WorldsYetUnseen.Client;
 internal static class ReferenceWater
 {
     private const int SkySteps = 10;
+    private static readonly ConditionalWeakTable<ReferencePlanet, RenderIce> Ice = new();
     // Moonless nights keep a trace of light, as the ground does.
     private static readonly Vector3 NightSky = new(.0025f, .0035f, .0065f);
     // Warm water is clear and turquoise. Cold water holds more life, so it is greener and darker.
@@ -49,9 +51,43 @@ internal static class ReferenceWater
         var daylight = .003f + Smooth((elevation + .12f) / .62f) * (1 - .4f * cover);
         return new(radius, new(eye.X, eye.Y, eye.Z), Math.Min(ticks / 60d + fraction / 60, RenderWater.MaximumSeconds),
             .16f + .55f * Math.Clamp(cloudiness, 0, 1), Vector3.Lerp(ColdLoss, WarmLoss, warmth),
-            daylight * Vector3.Lerp(ColdDeep, WarmDeep, warmth), zenith, horizon);
+            daylight * Vector3.Lerp(ColdDeep, WarmDeep, warmth), zenith, horizon)
+        {
+            Ice = Ice.GetValue(planet, CreateIce),
+        };
 
         Vector3 Low(Vector3 direction) => Vector3.SquareRoot(Radiance(sky, vertical, Vector3.Normalize(direction + .08f * vertical)));
+    }
+
+    // The yearly climate fixes the ice edge; neither camera height nor the clock can move it.
+    private static RenderIce CreateIce(ReferencePlanet planet)
+    {
+        PropPoint axis = new(1, 0, 0);
+        Span<float> first = stackalloc float[RenderIce.Longitudes];
+        Span<float> second = stackalloc float[RenderIce.Longitudes];
+        for (var longitude = 0; longitude < RenderIce.Longitudes; longitude++)
+        {
+            first[longitude] = Edge(longitude, 1);
+            second[longitude] = Edge(longitude, -1);
+        }
+        return new(axis, first, second, .04f);
+
+        float Edge(int longitude, int pole)
+        {
+            double low = 0, high = 1;
+            for (var step = 0; step < 12; step++)
+            {
+                var middle = (low + high) / 2;
+                var direction = RenderIce.Direction(axis, longitude, pole * middle);
+                var place = new PlanetVector(direction.X * planet.Descriptor.RadiusMeters,
+                    direction.Y * planet.Descriptor.RadiusMeters, direction.Z * planet.Descriptor.RadiusMeters);
+                if (planet.Climate!.Evaluate(place).Temperature > -2)
+                    low = middle;
+                else
+                    high = middle;
+            }
+            return (float)high;
+        }
     }
 
     /// <summary>Light of the clear sky along one direction from the sea level below the eye. The same integral as the sky pass
@@ -139,6 +175,7 @@ internal sealed partial class VolumeExploration
         return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction) with
         {
             Lakes = VisibleLakes(reference, camera.Position),
+            Sunlight = camera.Sunlight ?? ReferenceSunlight.Apply(camera, clock.Tick, clock.Fraction).Sunlight,
         };
     }
 
@@ -154,7 +191,14 @@ internal sealed partial class VolumeExploration
         var count = hills is not null ? FindDrawnLakes(world, hills, found) : world.FindLakes(place, WindowLakeMeters, found);
         Span<RenderLake> lakes = stackalloc RenderLake[RenderLakes.Maximum];
         for (var index = 0; index < count; index++)
-            lakes[index] = new(new(found[index].X, found[index].Y, found[index].Z), found[index].LevelCells, found[index].RadiusCells);
+        {
+            var lake = found[index];
+            var surface = Scale(new(lake.X, lake.Y, lake.Z), world.Descriptor.RadiusMeters + lake.LevelCells);
+            lakes[index] = new(new(lake.X, lake.Y, lake.Z), lake.LevelCells, lake.RadiusCells)
+            {
+                Ice = (float)world.Climate!.Evaluate(surface).Snow,
+            };
+        }
         var result = count == 0 ? null : new RenderLakes(lakes[..count]);
         _visibleLakes = (hills, place, result);
         return result;

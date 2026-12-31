@@ -18,11 +18,13 @@ var pixels = scaleType.GetMethod("Pixels", BindingFlags.NonPublic | BindingFlags
 var fontMethod = overlay.GetMethod("CreateFont", BindingFlags.NonPublic | BindingFlags.Static)!;
 var delete = overlay.GetMethod("DeleteObject", BindingFlags.NonPublic | BindingFlags.Static)!;
 var pointType = overlay.GetNestedType("Point", BindingFlags.NonPublic)!;
+var areaType = overlay.GetNestedType("Area", BindingFlags.NonPublic)!;
 var drawPanel = overlay.GetMethod("DrawPanel", BindingFlags.NonPublic | BindingFlags.Static)!;
-var denied = (int)drawPanel.Invoke(null, [(nint)0, "Optional diagnostics\nFrame and memory statistics",
-    Activator.CreateInstance(pointType, 0, 0), Activator.CreateInstance(sizeType, 540, 12), 10, 16, true, 540, true,
+var denied = drawPanel.Invoke(null, [(nint)0, "Optional diagnostics\nFrame and memory statistics",
+    Activator.CreateInstance(areaType, Activator.CreateInstance(pointType, 0, 0), Activator.CreateInstance(sizeType, 540, 12)), 10, 16, true, 540, true,
     Activator.CreateInstance(scaleType, 96u)])!;
-if (denied != -1) throw new InvalidOperationException("Optional telemetry must hide rather than draw a partial panel.");
+if ((int)sizeType.GetProperty("Height")!.GetValue(denied)! != -1)
+    throw new InvalidOperationException("Optional telemetry must hide rather than draw a partial panel.");
 Console.WriteLine("PASS: optional telemetry refuses an incomplete 12-pixel viewport before native painting.");
 
 // Real menu wording, with a failed-open notice and full checkpoint identity.

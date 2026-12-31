@@ -49,6 +49,8 @@ internal sealed partial class VolumeExploration
         var rest = exploration.WaterDepth(state.Position);
         Check(Math.Abs(rest - ReferenceSwimming.FloatMeters) < .02 && deepest > ReferenceSwimming.FloatMeters && exploration._breath.Used == 0,
             $"The swimmer rests {rest:0.00} m deep after {deepest:0.00} m.");
+        if (!landing)
+            VerifyLife();
 
         var steps = 0;
         if (landing)
@@ -90,6 +92,41 @@ internal sealed partial class VolumeExploration
             Check(draft is not null, $"A step in the water has no answer ({status}) at {exploration.WaterDepth(state.Position):0.00} m.");
             state = draft!.Result.State;
             exploration.ObserveSwimming(draft.Result);
+        }
+
+        void VerifyLife()
+        {
+            var health = exploration.ReadInventory()!.Life.State.Health;
+            var fast = state with { Velocity = Scale(up, -60) };
+            var draft = exploration.PlanWalkingStep(terrain, fast, 0, 0, out var status);
+            Check(draft is not null && !draft.Result.Grounded, $"The water drag fixture hit ground ({status}).");
+            var life = exploration.PlanLife(terrain, fast, draft!.Result, falling: true);
+            Check((life?.Life.State.Health ?? health) == health && exploration._fallDamage == 0,
+                "Water drag caused fall damage without an impact.");
+
+            var submerged = state with { Position = Scale(up, planet.Descriptor.RadiusMeters + level - 2) };
+            var movement = new PlanetWalkResult(submerged, PlanetWalkStatus.Moved, false);
+            exploration._lifeSteps = 59;
+            exploration._breath = new(BreathState.Capacity - 1);
+            life = exploration.PlanLife(terrain, submerged, movement, falling: true);
+            Check(life is not null && life.Life.State.Health == health - 500 && life.Life.State.RestSeconds == SurvivalState.RecoveryDelaySeconds,
+                "A second without air did not apply the existing health rules.");
+            Check(exploration._breath.Used == BreathState.Capacity - 1,
+                "Planning an unpublished step consumed air.");
+
+            exploration._breath = default;
+            var air = exploration.ReadAirTemperature(terrain, state.Position);
+            var sun = ReferenceWeather.SunDirection(exploration._environmentTick);
+            var climate = planet.Climate!.Evaluate(state.Position);
+            var expected = ReferenceTemperature.AtDepth(ReferenceClimate.AirTemperature(climate,
+                Dot(state.Position, new(sun.X, sun.Y, sun.Z)) / Length(state.Position), 0), ReferenceTemperature.Depth(planet, state.Position));
+            Check(Math.Abs(air - expected) < 1e-8, "Survival reads another climate than the snow and water.");
+            exploration._lifeSteps = 59;
+            life = exploration.PlanLife(terrain, state, new(state, PlanetWalkStatus.Moved, false), falling: false);
+            var felt = ReferenceSwimming.Felt(air, ReferenceSwimming.WaterTemperature(climate.Temperature), rest);
+            var cold = SurvivalOperations.AfterSecond(exploration.ReadInventory()!.Life.State, felt, false);
+            Check((life?.Life.State.Warmth ?? 0) == cold.Warmth, "The water temperature did not reach body warmth.");
+            exploration._lifeSteps = 0;
         }
 
         // The highest lake around the first start, from its bank inwards.

@@ -198,6 +198,8 @@ internal static partial class GameHost
 
         static float Light(Vector3 color) => (color.X + color.Y + color.Z) / 3;
         var (noon, dusk, night) = (At(2, 9_000), At(2, 18_000), At(2, 27_000));
+        Check(noon.Ice is { Axis.X: 1 } && ReferenceEquals(noon.Ice, night.Ice) && ReferenceEquals(noon.Ice, At(320, 9_000).Ice),
+            "The climate ice is missing or changes with the camera or clock.");
         Check(Light(noon.Deep) > 2 * Light(dusk.Deep) && Light(dusk.Deep) > 10 * Light(night.Deep), "The sea does not follow the daylight.");
         Check(noon.Zenith.Z > 1.3f * noon.Zenith.X && dusk.Horizon.X > 1.3f * dusk.Horizon.Z, "The sea reflects no blue noon or no red evening.");
         var overcast = At(2, 9_000, clouds: 1);
