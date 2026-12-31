@@ -107,6 +107,15 @@ menu and near flight frames for four simulated hours. It fails when managed memo
 open handles, terrain readers or reserved terrain memory grow after the warm-up.
 There is no renderer in it, and outside Windows it takes checkpoints without files.
 
+The same proof then plays the newer features together for two simulated hours in each
+of two worlds. In Ember Seams it mines ore and coal, supplies a base with power, smelts,
+makes chests and a scanner module at the workbench and uses changed keys. In Far Horizon
+it walks between solid trees, digs and fills. Every cycle also sets a waypoint, flies and
+saves. Between the sessions the world is opened from its save or autosave, goes to the
+trash and back, and is copied. The proof counts all material and energy itself and fails
+when anything is missing. `--feature-soak-proof <sessions>` runs only this part, with as
+many sessions as wanted.
+
 ## Autosave
 
 Worlds opened from the planet or Free Test World selector are saved automatically

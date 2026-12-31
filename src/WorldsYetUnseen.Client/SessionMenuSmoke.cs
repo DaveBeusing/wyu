@@ -441,6 +441,22 @@ internal static class SessionMenuSmoke
         }
         Require(day > 0 && dark > 0, "The hours must cover day and night.");
 
+        // The single layer is reduced on the ground only. Cloud layers keep their level, also with ground fog.
+        foreach (var clouds in new[] { CloudEffect.Low, CloudEffect.High, CloudEffect.Layers })
+        foreach (var fog in new[] { false, true })
+        foreach (var globe in new[] { false, true })
+        {
+            var options = SkyEffectsMode.ToOptions(new(Clouds: clouds, GroundFog: fog), false) with { GlobeSky = globe };
+            var sky = VolumeAuroraProfile.Apply(ReferenceSky.Create(new PlanetVector(16, 4137, 16), Vector3.UnitZ,
+                Vector3.UnitY, 1, 42, 9_000, 0, 0), 42, 9_000, 0, options);
+            var layers = clouds == CloudEffect.Layers;
+            Require(sky.Optical!.Value.Quality ==
+                    (layers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.ReducedClouds) &&
+                VolumeAuroraProfile.OverGlobe(sky, options).Optical!.Value.Quality ==
+                    (layers ? RenderOpticalQuality.TemporalCloudLayers : RenderOpticalQuality.FullResolution128),
+                $"{clouds} must be reduced on the ground and at full resolution over the globe.");
+        }
+
         bool Foreground(RenderSky sky)
         {
             var optical = VolumeAuroraProfile.OverGlobe(sky, aurora).Optical!.Value;

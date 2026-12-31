@@ -38,7 +38,7 @@ internal static class GlobeBuildBenchmark
                 continue;
             var reference = Activator.CreateInstance(planetType, World, seed)!;
             var planet = terrain == "V1" ? reference :
-                Activator.CreateInstance(caveType, Any, null, [World, seed, terrain == "V3"], CultureInfo.InvariantCulture)!;
+                Activator.CreateInstance(caveType, Any, null, [World, seed, terrain == "V3", false], CultureInfo.InvariantCulture)!;
             var descriptor = (PlanetDescriptor)planet.GetType().GetProperty("Descriptor", Any)!.GetValue(planet)!;
             var field = planet.GetType().GetProperty("Field", Any)!.GetValue(planet)!;
             Func<LatticeCoordinate, PlanetLandform> landform = field is PlanetDensityField density
