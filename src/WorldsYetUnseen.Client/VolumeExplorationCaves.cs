@@ -86,8 +86,9 @@ internal sealed partial class VolumeExploration
         AtCaveExitRope(state) || IsUnderground(state) ? $"{Keys.Name(GameKey.Climb)} climb to the surface" : "Walk up the ramp to leave";
 
     private static VolumeMovementDraft? PlanCaveMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
-        double forward, double right, out VolumeQueryStatus status, ConstructionCollision? obstacles = null) =>
-        CaveTerrain.TryPlanMovement(terrain, state, forward, right, out status, obstacles is null ? null : obstacles.Query);
+        double forward, double right, out VolumeQueryStatus status,
+        Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult>? obstacles = null) =>
+        CaveTerrain.TryPlanMovement(terrain, state, forward, right, out status, obstacles);
 
     internal async Task RunCaveSmokeAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         string phase, CancellationToken token)

@@ -563,6 +563,7 @@ internal sealed partial class VolumeExploration
     private void PumpNearFlight(VolumeStreamingCoordinator terrain)
     {
         Props?.Pump();
+        CaveProps?.Pump();
         Drain(terrain);
     }
 
@@ -842,7 +843,13 @@ internal sealed partial class VolumeExploration
     {
         var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
         if (cave is not null)
-            return PlanCaveMovement(terrain, state, forward, right, out status, obstacles);
+        {
+            if (CaveProps?.FindSolid(state.Position) is not { } boulders)
+                return PlanCaveMovement(terrain, state, forward, right, out status, obstacles?.Query);
+            if (forward != 0 || right != 0)
+                (forward, right) = boulders.Follow(state, ReferenceProps.FindSlope(terrain, state), forward, right);
+            return PlanCaveMovement(terrain, state, forward, right, out status, boulders.With(obstacles?.Query));
+        }
         var query = obstacles?.Query;
         if (Props?.FindSolid(terrain, _published, state.Position) is { } solid)
         {
