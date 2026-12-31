@@ -26,7 +26,8 @@ internal sealed class FeatureSoakLedger
     internal readonly List<MinedPlace> Mines = [];
     internal readonly Dictionary<PlanetDeposit, int> Visits = [];
     internal (ulong Id, string Contents)? Lost;
-    internal int Rechecks, Refills, Recovered, LostDeaths;
+    internal int Rechecks, Refills, Recovered, ExtraDeaths, CourseDeaths;
+    internal readonly int[] Course = new int[6];
 
     internal static (string All, string Worn) ReadBelongings(InventoryState items) => (List(items.Carried.Concat(items.Equipped)),
         List(items.Equipped.Where(static stack => InventoryItems.TryGet(stack.Item, out var item) && !item.NeedsWorkbench)));
@@ -101,6 +102,7 @@ internal static partial class GameHost
 {
     internal const int SoakSessions = 4;
     internal const int SoakCycles = 3;
+    internal const int SoakCourse = 2;
 
     internal static int RunFeatureSoak(string sessions)
     {
@@ -166,9 +168,10 @@ internal static partial class GameHost
             }
             // The run must have used what it is about.
             var flights = profile == VolumeWorldSlot.WorldProfile.SummitSea ? sessions : sessions * SoakCycles;
-            Check(ledger.Flights == flights && ledger.Deaths == sessions + ledger.LostDeaths && (profile == VolumeWorldSlot.WorldProfile.Reference ? ledger.Contacts > 0 && ledger.Edits > 0 :
+            Check(ledger.Flights == flights && ledger.Deaths == sessions + ledger.ExtraDeaths && (profile == VolumeWorldSlot.WorldProfile.Reference ? ledger.Contacts > 0 && ledger.Edits > 0 :
                 profile == VolumeWorldSlot.WorldProfile.SummitSea ? ledger.Swims == sessions && ledger.Showers == sessions && ledger is { Drowned: > 0, Frozen: > 0, Kept: > 0, Ore: > 0, Coal: > 0, Metal: > 0, ModulesMade: > 0, ChestsMade: > 0, Rechecks: > 0, Refills: > 0, Recovered: > 0 } :
                 ledger is { Ore: > 0, Coal: > 0, Metal: > 0, ChestsMade: > 0, ModulesMade: > 0 }), $"The run left out a feature: {ledger.Metal} metal, {ledger.ChestsMade} chests, {ledger.ModulesMade} modules, {ledger.Contacts} steps beside a prop, {ledger.Deaths} deaths, {ledger.Swims} dives, {ledger.Showers} showers, {ledger.Rechecks} mined places found again, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched.");
+            Check(ledger.Course.Take(profile == VolumeWorldSlot.WorldProfile.SummitSea ? 6 : 4).All(static count => count > 0), "The run left out a place to die.");
             // The last save must be readable as well.
             if (files)
                 Continue(root, id, saved).Dispose();
@@ -180,7 +183,7 @@ internal static partial class GameHost
         }
         Console.WriteLine(FormattableString.Invariant($"PASS: features together, {VolumeWorldSlot.ProfileName(profile)}, {sessions} sessions, {ledger.Steps / 216_000d:F1} h in {Stopwatch.GetElapsedTime(started).TotalSeconds:F0} s: ") +
             FormattableString.Invariant($"{ledger.Origins} render origins, {ledger.Edits} terrain edits, mined {ledger.Ore} ore and {ledger.Coal} coal, stone {ledger.Stone:+0;-0;0}, {ledger.Metal} metal, {ledger.ChestsMade} chests and {ledger.ModulesMade} scanner modules made, ") +
-            FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Swims} dives until the air ended, {ledger.Showers} snow showers, {ledger.Drowned} drowned, {ledger.Frozen} frozen, {ledger.Kept} without a bundle, {ledger.Rechecks} mined places still empty after loading, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back. Nothing was lost. ") +
+            FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Swims} dives until the air ended, {ledger.Showers} snow showers, {ledger.Drowned} drowned, {ledger.Frozen} frozen, {ledger.Kept} without a bundle, {ledger.Rechecks} mined places still empty after loading, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back (pit {ledger.Course[0]}, wall {ledger.Course[1]}, slope beside a pit {ledger.Course[2]}, blocks {ledger.Course[3]}, sea floor {ledger.Course[4]}, below the surface {ledger.Course[5]}). Nothing was lost. ") +
             FormattableString.Invariant($"Managed memory between sessions {memory >> 10} KiB, peak {ledger.PeakBytes >> 10} KiB; open handles {handles}, peak {ledger.PeakHandles}. ") +
             (OperatingSystem.IsWindows() ? "No renderer." : "Saves in memory only. No renderer."));
     }
@@ -324,6 +327,8 @@ internal sealed partial class VolumeExploration
                     await FlyAsync().ConfigureAwait(false);
                 if (planet is { HasSea: true } && cycle == 1)
                     await LeaveSnowAsync().ConfigureAwait(false);
+                if (cycle == 1)
+                    await PlayDeathCourseAsync().ConfigureAwait(false);
                 while (_cycleSteps < StepsPerCycle)
                     await StepAsync(null).ConfigureAwait(false);
                 if (cycle == GameHost.SoakCycles - 1)
@@ -777,9 +782,12 @@ internal sealed partial class VolumeExploration
         {
             var alive = World;
             await StepAsync(StandPlan, impact: 18).ConfigureAwait(false);
-            Check(World.Life.State is { IsDead: false, IsHealthy: false } && ReferenceEquals(alive.Items, World.Items), "A fall did not hurt or moved items.");
-            while (!World.Life.State.IsDead)
+            Check(World.Life.State is { IsDead: false, IsHealthy: false } && ReferenceEquals(alive.Items, World.Items), $"A fall at {_player.Position} did not hurt or moved items: {World.Life.State}, water {(planet is { HasSea: true } ? game.WaterDepth(_player.Position) : 0):F2} m, fall {game._waterFall}, footing {game._footing}.");
+            for (var fall = 0; !World.Life.State.IsDead; fall++)
+            {
+                Check(fall < 60, $"The player at {_player.Position} survives every fall: {game.DescribeLife()}");
                 await StepAsync(StandPlan, impact: 60).ConfigureAwait(false);
+            }
             VerifyDeath(alive);
 
             VolumeMovementDraft? StandPlan() => game.PlanWalkingStep(terrain, _player, 0, 0, out _);
@@ -812,18 +820,20 @@ internal sealed partial class VolumeExploration
         }
 
         /// <summary>Back at the start of the world, then on foot to the bundle.</summary>
-        private async Task ReturnAsync()
+        private async Task ReturnAsync(bool direct = false)
         {
             await RelocateAsync(null).ConfigureAwait(false);
             Check(await game.ReviveAsync(terrain, token).ConfigureAwait(false), "The player did not recover.");
             await StandAsync().ConfigureAwait(false);
-            if (planet is { HasSea: true } && World.Life.FindBundle(World.Items) is null)
+            if ((direct || planet is { HasSea: true }) && World.Life.FindBundle(World.Items) is null)
             {
                 Check(FeatureSoakLedger.ReadBelongings(World.Items) == ledger.Belongings, "The way back took items.");
                 return;
             }
             var bundle = World.Life.FindBundle(World.Items) ?? throw new InvalidOperationException("The bundle did not survive the way back.");
-            if (planet is { HasSea: true })
+            if (direct)
+                await FetchAsync(bundle).ConfigureAwait(false);
+            else if (planet is { HasSea: true })
                 await DiveToAsync(bundle.Position).ConfigureAwait(false);
             else
                 await ReachAsync(bundle.Position, 1.5).ConfigureAwait(false);

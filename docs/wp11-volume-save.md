@@ -121,6 +121,10 @@ in the other two worlds and saves. Every session ends with a deadly fall, or in 
 Sea in turn with the end of the air in a deep sea, a fall, frost and cold water far from
 any ground, where the player keeps everything. The player returns to the start,
 sometimes only after the save was loaded, walks to the bundle and takes everything back.
+Twice more in a session the player dies where a bundle has little room: at the bottom of
+a dug pit, at its wall, on the slope beside it, on a block, and in Summit Sea on the
+ground of the sea and below its surface. A bundle must lie within 4 m every time, except
+below the surface, and the player fetches it on foot or by diving.
 Between the sessions the world is opened from its save or autosave, goes to the trash
 and back, and is copied. The proof counts all material and energy itself and fails when
 anything is missing. `--feature-soak-proof <sessions>` runs only this part, with as many

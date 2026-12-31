@@ -180,7 +180,7 @@ internal sealed partial class VolumeExploration
         {
             await MineDepositAsync(CavePlanet.Coal).ConfigureAwait(false);
             await DieAsync().ConfigureAwait(false);
-            ledger.LostDeaths++;
+            ledger.ExtraDeaths++;
             var bundle = World.Life.FindBundle(World.Items)!;
             await RelocateAsync(null).ConfigureAwait(false);
             Check(await game.ReviveAsync(terrain, token).ConfigureAwait(false), "The player did not recover.");
