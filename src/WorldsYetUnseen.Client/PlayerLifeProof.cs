@@ -383,7 +383,7 @@ internal sealed partial class VolumeExploration
         var first = places.First();
         var selection = SelectTerrain(first, LevelHeading(player.Heading, Unit(first)));
         // Near the start the player keeps the render origin, like in the game.
-        var view = terrain.ChangeView(terrain.View.Frame.TryRebase(first, out var frame) ? frame : terrain.View.Frame, 1);
+        var view = terrain.ChangeView(terrain.View.Frame.TryRebase(first, out var frame) ? frame : terrain.View.Frame, terrain.View.RendererEpoch);
         Check(terrain.ConfirmMask(view), "The start has no mask.");
         Check(terrain.TryStage(VolumeWorkClass.Movement, selection, _published.TerrainRevision, _published.TerrainRevision,
             MeshBytes, Charge(selection), Field, out var staged) == VolumeAdmission.Accepted && staged is not null, "The terrain at the start was refused.");
