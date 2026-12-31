@@ -304,8 +304,10 @@ A death is one change of the world state: health 0, the bundle with everything c
 and the last step of the fall. A save holds all of it or nothing. Health stays 0 until the player
 stands at the start again. A game that ends in between finishes the way back on **Continue** and
 never drops anything a second time. The bundle uses the space that the inventory section
-always keeps free for it. If there is no free spot within 2 m of the place of death, it lies
-where the player last stood. If there is none either, the player keeps everything.
+always keeps free for it. If there is no level spot in sight within 2 m of the place of death, it takes
+the place of the body and sinks up to 2 m onto the ground or onto blocks, so a narrow pit holds it as
+well. In the air or in deep water it lies where the player last stood. If there is no ground
+either, the player keeps everything.
 
 The start can be dug away or built over. The player then stands at the nearest free place within
 8 m to the side and 12 m up or down. If there is none, the player recovers where the fall ended.
@@ -318,7 +320,8 @@ A recovered read-only world costs no health.
 Digging gives one stone for each terrain point that is no longer solid, and filling costs one
 stone for each point that becomes solid. Both are part of the publication that changes the
 terrain. Stone only fills the bag up to the normal load, and what does not fit is lost. A fill
-without enough stone changes nothing and names the missing amount. The rule also applies to
+without enough stone changes nothing and names the missing amount. A fill that would bury a
+block, a device, a chest or a bundle is refused as well. These rules also apply to
 existing worlds. Scripted runs change terrain without stone.
 
 Stone is item 9 and stone blocks are the block types 7 and 8 in the existing records, so there

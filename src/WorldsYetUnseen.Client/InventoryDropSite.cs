@@ -12,6 +12,7 @@ internal static class InventoryDropSite
     private const double GridSpacing = 0.5;
     private const int SearchSteps = 4;
     private const double ProbeHeight = 0.5;
+    private const double SinkMeters = 2;
     private const double FootClearance = 0.025;
     private const double MinimumSupportNormal = 0.7071067811865476;
     private const double SupportHeightTolerance = 0.10;
@@ -81,6 +82,33 @@ internal static class InventoryDropSite
             remaining -= clearance.TriangleTests;
             return clearance.Status == VolumeQueryStatus.Clear ? InventoryDropSiteStatus.Found : Reject(clearance.Status);
         }
+    }
+
+    /// <summary>The place that a bundle takes when the player leaves it. It fits into the lower end of the body and sinks from
+    /// there onto the ground, so a narrow pit, a slope and a floor of blocks hold it as well.</summary>
+    internal static bool TryReplace(VolumeStreamingLease lease, PlanetVector foot, out PlanetVector site, ConstructionCollision? construction = null)
+    {
+        site = default;
+        var body = ContainerBody(foot);
+        var down = Scale(Unit(foot), -SinkMeters);
+        var terrain = lease.Sweep(body, down, new(TriangleBudget));
+        if (terrain.Status is not (VolumeQueryStatus.Clear or VolumeQueryStatus.Contact))
+            return false;
+        var fraction = terrain.Status == VolumeQueryStatus.Contact ? terrain.Fraction : 1;
+        if (construction is not null)
+        {
+            if (construction.Intersects(body))
+                return false;
+            var built = construction.Sweep(body, ContainerBody(Add(foot, down)));
+            if (built.Status is not (VolumeQueryStatus.Clear or VolumeQueryStatus.Contact))
+                return false;
+            if (built.Status == VolumeQueryStatus.Contact)
+                fraction = Math.Min(fraction, built.Fraction);
+        }
+        if (fraction >= 1)
+            return false;
+        site = Add(foot, Scale(down, fraction));
+        return true;
     }
 
     internal static VolumeCapsule ContainerBody(PlanetVector foot)
