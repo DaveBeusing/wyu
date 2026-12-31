@@ -50,6 +50,8 @@ internal static class SummitSeaTests
             var heading = planet.StartHeading(start);
             Check(Math.Abs(Length(heading) - 1) < 1e-9 && Math.Abs(Dot(heading, start)) < 1e-6, $"Seed {seed} looks into the ground.");
             var (ore, coal) = (Nearest(planet, start, ReferenceTerrainMaterial.EmberOre), Nearest(planet, start, ReferenceTerrainMaterial.Coal));
+            Check(CanWalk(planet, start, ReferenceTerrainMaterial.EmberOre) && CanWalk(planet, start, ReferenceTerrainMaterial.Coal),
+                $"Seed {seed} has water between the start and ore or coal.");
             lock (World.GetType())
             {
                 supplied += ore is not null && coal is not null ? 1 : 0;
@@ -62,7 +64,7 @@ internal static class SummitSeaTests
         Console.WriteLine(FormattableString.Invariant(
             $"{seeds} starts, {scenic} look at the water, {second} needed a second place, {supplied} have ore and coal within {farthest:0} m, longest search {longest:0} ms"));
         Check(supplied == seeds, "A start has no ore or no coal nearby.");
-        Check(scenic >= seeds * 9 / 10, "Too few starts look at the water.");
+        Check(scenic >= seeds * 95 / 100, "Too few starts look at the water.");
         Check(second <= seeds / 20, "Too many starts load terrain for nothing.");
     }
 
@@ -74,6 +76,41 @@ internal static class SummitSeaTests
             if (deposit.Material == (ushort)material)
                 return Math.Acos(Math.Min(1, Dot(place, new(deposit.X, deposit.Y, deposit.Z)) / Length(place))) * planet.Descriptor.RadiusMeters;
         return null;
+    }
+
+    // Follows the exact ground in steps of 8 m. Water deeper than 1.3 m makes a player swim, and walking ends at 45 degrees.
+    private static bool CanWalk(ReferencePlanet planet, PlanetVector start, ReferenceTerrainMaterial material)
+    {
+        const double step = 8;
+        const int reach = 75;
+        var radius = planet.Descriptor.RadiusMeters;
+        var up = Along(default, start, 1 / Length(start));
+        var east = Along(default, new(up.Y, -up.X, 0), 1 / Math.Sqrt(up.X * up.X + up.Y * up.Y));
+        var north = new PlanetVector(up.Y * east.Z - up.Z * east.Y, up.Z * east.X - up.X * east.Z, up.X * east.Y - up.Y * east.X);
+        var found = new PlanetDeposit[32];
+        var goals = found[..planet.FindDeposits(start, ReferencePlanet.DepositReachMeters, found)].Where(deposit => deposit.Material == (ushort)material)
+            .Select(deposit => Along(default, new(deposit.X, deposit.Y, deposit.Z), radius)).ToArray();
+        var seen = new HashSet<(int, int)> { (0, 0) };
+        var open = new PriorityQueue<(int X, int Y, double Height), double>();
+        open.Enqueue((0, 0, Length(start) - radius), 0);
+        while (open.TryDequeue(out var at, out _))
+            for (var turn = 0; turn < 4; turn++)
+            {
+                var (x, y) = (at.X + (turn == 0 ? 1 : turn == 1 ? -1 : 0), at.Y + (turn == 2 ? 1 : turn == 3 ? -1 : 0));
+                if (x * x + y * y > reach * reach || seen.Contains((x, y)))
+                    continue;
+                var place = Along(Along(Along(default, up, radius), east, x * step), north, y * step);
+                place = Along(default, place, radius / Length(place));
+                var height = planet.GroundHeight(place);
+                if (planet.WaterLevel(place) - height > 1.3 || height - at.Height > step)
+                    continue;
+                seen.Add((x, y));
+                var left = goals.Min(goal => Length(Along(goal, place, -1)));
+                if (left < step)
+                    return true;
+                open.Enqueue((x, y, height), left);
+            }
+        return false;
     }
 
     internal static void NearFarAndOrbitAgree()
