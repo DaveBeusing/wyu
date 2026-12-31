@@ -41,7 +41,7 @@ public sealed class ReferenceClimate
     private const int TemperatureSteps = 256, MoistureSteps = 64;
     private const double Coldest = -32, Hottest = 32;
     // Part of the ground color that a closed group of trees replaces.
-    private const double FloorShare = .6;
+    private const double FloorShare = .85;
     private const int CellSize = 64, CellSlots = 1024;
     private static readonly Entry[] Table = CreateTable();
     // The palette and its blends are display values. The scene lights and fogs linear ones.
@@ -218,8 +218,8 @@ public sealed class ReferenceClimate
     {
         ReadOnlySpan<(double Red, double Green, double Blue)> colors =
         [
-            (222, 230, 240), (124, 122, 98), (72, 98, 74), (150, 141, 84), (94, 138, 66), (62, 108, 54),
-            (206, 172, 112), (168, 148, 78), (46, 104, 44),
+            (222, 230, 240), (124, 122, 98), (80, 94, 66), (150, 141, 84), (104, 124, 64), (80, 100, 52),
+            (206, 172, 112), (168, 148, 78), (62, 94, 42),
         ];
         var table = new Entry[TemperatureSteps * MoistureSteps];
         Span<double> shares = stackalloc double[Zones];
