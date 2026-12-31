@@ -76,7 +76,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         if (_device is not null)
             throw new InvalidOperationException("Sky effects must be selected before the graphics device starts.");
         volumeAurora = true;
-        groundFogPreview = options.RequiresForegroundOptics;
+        groundFogPreview = options.UsesForegroundOptics;
     }
     internal Wp11WarpReadback? WarpReadback { get; init; }
     internal R09NativeUploadGate? R09UploadGate { get; private set; }

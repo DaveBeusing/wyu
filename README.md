@@ -138,6 +138,7 @@ These are the standard keys. **Settings > Keys** changes every key of the game o
 | W / A / S / D, mouse | Move and look |
 | E | Interact |
 | F | Scan the ground around you for ore and coal |
+| H | Small or large hole, with a dig module |
 | M | Set and manage your own waypoints |
 | Esc | Pause menu with save, settings and controls; flight has its own menu or exit |
 | Arrow keys / Enter | Navigate the rescue mission sidebar |

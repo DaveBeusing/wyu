@@ -298,11 +298,11 @@ internal sealed partial class VolumeExploration
     // The edit steps of the game without its frames. A refused edit rebuilds the previous terrain, like the game does.
     private async Task<(bool Changed, BarrierStamp Begin)> EditWithoutRendererAsync(VolumeStreamingCoordinator terrain, BarrierStamp begin,
         PlanetVector position, LatticeCoordinate center, VolumeBrushOperation operation, CancellationToken token, long? meshBytes = null,
-        PlanetVector? heading = null, ushort material = 2)
+        int halfWidth = TerrainDigging.HalfWidth, PlanetVector? heading = null, ushort material = 2)
     {
         var old = _published;
-        var brush = new VolumeBrushIntent(begin.Tick, 1, old.TerrainRevision, new(center.X - 1, center.Y - 1, center.Z - 1),
-            new(center.X + 1, center.Y + 1, center.Z + 1), operation, operation == VolumeBrushOperation.Add ? material : (ushort)0);
+        var brush = new VolumeBrushIntent(begin.Tick, 1, old.TerrainRevision, Corner(center, -halfWidth), Corner(center, halfWidth),
+            operation, operation == VolumeBrushOperation.Add ? material : (ushort)0);
         Check(terrain.SealEditTick(begin.Tick, Descriptor, [brush]) == VolumeAdmission.Accepted, "Edit without a renderer was not sealed.");
         Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         var changed = await LoadWithoutRendererAsync(VolumeWorkClass.FirstEdit, brush).ConfigureAwait(false);

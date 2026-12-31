@@ -283,6 +283,10 @@ The scanner module is item 10 and recipe 2, and stands in equipment slot 4. It u
 records, so a world without it is saved byte for byte as before. Older clients reject both
 numbers as unsupported and leave the files unchanged.
 
+The dig module is item 11 and recipe 3, and stands in equipment slot 5, under the same rules. Older
+clients allow five worn pieces. A sixth piece would need a weapon, which the game does not give out
+yet. They would then reject the save as damaged instead of unsupported.
+
 ## Stone
 
 Digging gives one stone for each terrain point that is no longer solid, and filling costs one
