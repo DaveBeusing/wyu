@@ -23,14 +23,14 @@ A player walks as long as the feet reach the ground at 1.35 m or less. So every 
 [Summit Sea](summit-sea.md) uses the rules. The client reads the depth from the sea level and drives the water step of the engine.
 
 - **Keys:** the key for *Climb out* rises and the key for *Second function* dives. Both are held.
-- **Air:** the sidebar shows the seconds left. Without air the diver rises, whatever the input says. The game has no health yet, so nothing is lost.
+- **Air:** the sidebar shows the seconds left. Without air the diver rises, whatever the input says. It costs no health yet.
 - **Holes:** the sea fills every place below its level, also a dug hole inland, because the picture shows water there.
 - **Sound:** steps splash in shallow water. Below the surface there is neither wind nor rain.
 - **Digging and building** work below the surface as above it.
 
 ## Not included
 
-- Damage without air and the cold of the water. Both need health and warmth in the game.
+- Damage without air and the cold of the water. They follow in a later step. In the game water neither hurts nor cools yet.
 - Nothing lifts a player over an edge above the water. A steep cliff has to be swum around.
 - Waves do not move the player.
 - `BreathState` is not part of a save. A diver has full air after Continue.
