@@ -115,7 +115,7 @@ In Free Test World, **spectate on** switches to a free camera in the loaded
 terrain. Use WASD, mouse look, E to rise, and Q to descend. **spectate off**
 or Esc returns to the avatar. **give ore|coal|metal|stone <1–64>** adds materials
 through the existing inventory rules. Use **teleport mark <name>** or
-**teleport <x> <y> <z>** to relocate up to 512 m when the destination has
+**teleport <x> <y> <z>** to relocate anywhere on the planet, up to 16 km away, when the destination has
 walkable ground. Coordinates are planet-centered meters at foot level.
 **teleport back** returns to the last departure point in this session.
 

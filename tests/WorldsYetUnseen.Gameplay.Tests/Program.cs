@@ -100,6 +100,8 @@ internal static class Program
             (nameof(ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre), ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre),
             (nameof(ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo), ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo),
             (nameof(ConnectedPlanetTests.PublishedSpawnWalkAndLanding), ConnectedPlanetTests.PublishedSpawnWalkAndLanding),
+            (nameof(CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole), CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole),
+            (nameof(CaveMouthTests.DrawnSeedsHaveAWayIn), CaveMouthTests.DrawnSeedsHaveAWayIn),
             (nameof(CaveExitTests.RockColorsShowMaterialAndShape), CaveExitTests.RockColorsShowMaterialAndShape),
             (nameof(CaveExitTests.OpenPitsKeepTheDaylight), CaveExitTests.OpenPitsKeepTheDaylight),
             (nameof(CaveExitTests.SurfaceIsNotUnderground), CaveExitTests.SurfaceIsNotUnderground),

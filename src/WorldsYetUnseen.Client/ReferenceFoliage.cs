@@ -17,11 +17,12 @@ internal static class ReferenceFoliage
     internal const int GrassFarTriangles = 18;
     internal const int RockNearTriangles = 496;
     internal const int RockFarTriangles = 80;
-    internal const int TreeNearTriangles = 388;
-    internal const int TreeFarTriangles = 61;
+    internal const int TreeNearTriangles = 442;
+    internal const int TreeFarTriangles = 90;
     private const float TreeTop = 4.25f;
     private const float CrownBottom = 0.95f;
     private const float CrownRadius = 1.3f;
+    private const int Whorls = 12;
     // Plants stand upright, so on a slope one side of the foot hangs above the ground.
     private const float Root = 0.25f;
 
@@ -176,7 +177,7 @@ internal static class ReferenceFoliage
         return Plain(corners);
     }
 
-    // Whorls of single drooping branches around a dark core. Both LODs fill the same outline.
+    // Whorls of single drooping branches around dark skirts. Far away only the skirts are left. Both LODs fill the same outline.
     private static List<Corner> Spruce(int lod, bool textured)
     {
         if (lod is not (0 or 1)) throw new ArgumentOutOfRangeException(nameof(lod));
@@ -184,15 +185,15 @@ internal static class ReferenceFoliage
         var corners = new List<Corner>();
         var needles = textured ? AtlasNeedles : Vector3.One;
         Trunk(near ? 7 : 3);
-        Core(near ? 6 : 5);
-        var whorls = near ? 12 : 5;
-        for (var whorl = 0; whorl < whorls; whorl++)
+        Skirts();
+        // Far away the needle map is too fine for a few large branches. The skirts alone are the crown there.
+        for (var whorl = 0; near && whorl < Whorls; whorl++)
         {
-            var branches = !near ? 5 : whorl < 4 ? 9 : whorl < 8 ? 8 : 6;
-            var share = (whorl + (near ? 0.15f : 0.30f)) / whorls;
+            var branches = whorl < 4 ? 9 : whorl < 8 ? 8 : 6;
+            var share = (whorl + 0.15f) / Whorls;
             for (var branch = 0; branch < branches; branch++)
             {
-                var seed = (uint)(whorl * 256 + branch * 8 + (near ? 3000 : 9000));
+                var seed = (uint)(whorl * 256 + branch * 8 + 3000);
                 var angle = (branch + 0.5f * (whorl & 1) + 0.45f * (Random(seed) - 0.5f)) * MathF.Tau / branches + whorl * 0.7f;
                 Branch(share + 0.03f * (Random(seed + 1) - 0.5f), angle, 0.84f + 0.24f * Random(seed + 2), branches,
                     0.82f + 0.18f * Random(seed + 3));
@@ -218,34 +219,58 @@ internal static class ReferenceFoliage
             }
         }
 
-        // Fills the inside, so a crown is not transparent between its branches.
-        void Core(int sides)
+        // Jagged cones on top of each other. Up close they are the dark inside behind the branches, far away the whole crown.
+        void Skirts()
         {
-            for (var side = 0; side < sides; side++)
+            var (count, spikes, wide) = near ? (6, 5, textured ? 0.50f : 0.62f) : (7, 6, textured ? 1.04f : 1.11f);
+            // Sun and needle map change the branches more than the skirts. This keeps the crown as bright when its detail changes.
+            var tone = near ? 1 : textured ? 0.72f : 1.18f;
+            for (var skirt = 0; skirt < count; skirt++)
             {
-                Corner left = At(side), right = At(side + 1);
-                var apex = new Corner(new(0, TreeTop, 0), Vector3.UnitY, needles * 0.50f, SolidNeedles - new Vector2(0, SolidNeedlesExtent));
-                corners.AddRange([left, apex, right]);
-            }
+                var share = (skirt + 0.05f) / count;
+                // The bare tip above the last branches is only a thin shoot.
+                var reach = Reach(share) * (near && skirt == count - 1 ? 0.6f * wide : wide);
+                var hem = CrownHeight(share) - reach * 0.12f;
+                var peak = skirt == count - 1 ? TreeTop : CrownHeight((skirt + 1.5f) / count);
+                var apex = new Corner(new(0, peak, 0), Vector3.UnitY, needles * (near ? 0.16f : 0.26f * tone),
+                    SolidNeedles - new Vector2(0, SolidNeedlesExtent));
+                for (var side = 0; side < 2 * spikes; side++)
+                {
+                    var (left, right) = (At(side), At(side + 1));
+                    // With one upright normal for all sides, a whole far crown shines when the sun stands behind it.
+                    var around = (left.Normal + right.Normal) with { Y = 0 };
+                    corners.AddRange([left, near ? apex : apex with { Normal = Vector3.Normalize(Vector3.Normalize(around) + 5 * Vector3.UnitY) }, right]);
+                }
 
-            Corner At(int side)
-            {
-                var (sin, cos) = MathF.SinCos(side * MathF.Tau / sides);
-                var radius = CrownRadius * (near ? textured ? 0.24f : 0.42f : 0.55f);
-                return new(new(cos * radius, CrownBottom + 0.25f, sin * radius), Vector3.Normalize(new(cos, 0.5f, sin)),
-                    needles * 0.20f, SolidNeedles + new Vector2((side & 1) == 0 ? -SolidNeedlesExtent : SolidNeedlesExtent, SolidNeedlesExtent));
+                Corner At(int side)
+                {
+                    var corner = side % (2 * spikes);
+                    var seed = (uint)(skirt * 64 + corner * 2 + (near ? 5000 : 7000));
+                    var spike = (corner & 1) == 0;
+                    var (sin, cos) = MathF.SinCos((corner + 0.5f * (Random(seed) - 0.5f)) * MathF.PI / spikes + skirt * 1.1f);
+                    var radius = reach * (spike ? 0.84f + 0.24f * Random(seed + 1) : 0.58f);
+                    // The gaps between the spikes lie higher, so the hem hangs like branches.
+                    var height = hem + (spike ? 0 : reach * 0.16f);
+                    var color = near ? spike ? 0.26f : 0.16f : spike ? 0.70f + 0.18f * Random(seed + 1) : 0.44f;
+                    return new(new(cos * radius, height, sin * radius), Vector3.Normalize(new(cos, 0.7f, sin)), needles * (color * tone),
+                        SolidNeedles + new Vector2((side & 1) == 0 ? -SolidNeedlesExtent : SolidNeedlesExtent, SolidNeedlesExtent));
+                }
             }
         }
+
+        static float Reach(float share) => CrownRadius * MathF.Pow(1 - share, 0.85f);
+
+        static float CrownHeight(float share) => CrownBottom + (TreeTop - 0.35f - CrownBottom) * share;
 
         void Branch(float share, float angle, float length, int branches, float shade)
         {
             var outward = new Vector3(MathF.Cos(angle), 0, MathF.Sin(angle));
             var aside = new Vector3(-outward.Z, 0, outward.X);
-            var reach = CrownRadius * MathF.Pow(1 - share, 0.85f) * length + 0.06f;
-            var height = CrownBottom + (TreeTop - 0.35f - CrownBottom) * share;
-            var width = reach * (near ? 2.6f : 3.4f) / branches;
+            var reach = Reach(share) * length + 0.06f;
+            var height = CrownHeight(share);
+            var width = reach * 2.6f / branches;
             // The upper branches rise, the lower ones hang.
-            var root = Vector3.UnitY * (height + reach * (near ? 0.40f : 0.62f));
+            var root = Vector3.UnitY * (height + reach * 0.40f);
             // The sun already shades a mapped branch.
             var (inside, edge) = textured ? (0.45f, 0.85f) : (0.25f, 0.62f);
             var tip = outward * reach + Vector3.UnitY * (height - reach * (0.16f - 0.35f * share));
@@ -259,8 +284,6 @@ internal static class ReferenceFoliage
             Corner leftTop = new(left, Vector3.Normalize(up - aside * 0.5f), top * edge, new(0.5625f, 0.45f));
             Corner rightTop = new(right, Vector3.Normalize(up + aside * 0.5f), top * edge, new(0.9375f, 0.45f));
             corners.AddRange([innerTop, outerTop, leftTop, innerTop, rightTop, outerTop]);
-            if (!near)
-                return;
             var inner = innerTop with { Position = root - Vector3.UnitY * (reach * 0.32f) };
             corners.AddRange([Below(inner), Below(leftTop), Below(outerTop), Below(inner), Below(outerTop), Below(rightTop)]);
 

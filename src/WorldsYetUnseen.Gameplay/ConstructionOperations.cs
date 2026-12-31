@@ -73,7 +73,7 @@ public static class ConstructionOperations
     public static ConstructionChange Remove(ConstructionState construction, InventoryState inventory, uint blockId,
         bool allowOverload = false)
     {
-        var status = StageRemoval(construction, inventory, blockId, out var changed, out var definition);
+        var status = StageRemoval(construction, blockId, out var changed, out var definition);
         if (status == ConstructionStatus.Applied && definition.Device is not null)
             status = ConstructionStatus.Invalid;
         if (status != ConstructionStatus.Applied)
@@ -84,16 +84,17 @@ public static class ConstructionOperations
             : new(InventoryStatus(refund.Status), construction, inventory, refund.ProjectedLoad);
     }
 
-    /// <summary>Takes a block out of the construction. The caller returns its cost and removes its device.</summary>
-    internal static ConstructionStatus StageRemoval(ConstructionState construction, InventoryState inventory, uint blockId,
+    /// <summary>
+    /// Takes a block out of the construction. The caller returns its cost and removes its device. It needs no tool: a player who
+    /// lost everything can still leave a closed room.
+    /// </summary>
+    internal static ConstructionStatus StageRemoval(ConstructionState construction, uint blockId,
         out ConstructionState changed, out ConstructionBlockDefinition definition)
     {
         changed = construction;
         definition = default;
         if (!CanEdit(construction))
             return ConstructionStatus.Invalid;
-        if (!HasTool(inventory))
-            return ConstructionStatus.ToolRequired;
         if (!construction.TryGetBlock(blockId, out var block))
             return ConstructionStatus.NotFound;
         if (!block.TryGetGridBounds(out _) || !ConstructionBlocks.TryGet(block.Type, out definition) ||

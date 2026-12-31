@@ -28,6 +28,7 @@ internal sealed class ConstructionVisuals
 
     private D3D12PropCells? _stream;
     private ReferenceProps? _props;
+    private CaveProps? _caveProps;
     private int _firstModel;
     private PropPublication _publication;
     private ConstructionState? _built;
@@ -46,17 +47,18 @@ internal sealed class ConstructionVisuals
     private int _looseModel;
     private const int LooseLayer = 10;
 
-    internal void Attach(D3D12Renderer renderer, ReferenceProps? props = null)
+    internal void Attach(D3D12Renderer renderer, ReferenceProps? props = null, CaveProps? caveProps = null)
     {
-        var stream = CreateStream(props);
+        var stream = CreateStream(props, caveProps);
         renderer.AttachPropCells(stream);
         props?.UseAttachedStream(stream);
+        caveProps?.UseAttachedStream(stream);
     }
 
     /// <summary>Builds every model and the bounded stream. Needs no graphics device.</summary>
-    internal D3D12PropCells CreateStream(ReferenceProps? props = null)
+    internal D3D12PropCells CreateStream(ReferenceProps? props = null, CaveProps? caveProps = null)
     {
-        var decorativeAssets = props is null ? ReadOnlySpan<D3D12PropAsset>.Empty : props.RenderAssets;
+        var decorativeAssets = props is not null ? props.RenderAssets : caveProps is null ? [] : CaveStones.Assets;
         var assets = new D3D12PropAsset[decorativeAssets.Length + 2 * SolidExtents.Length + CableLengths.Length + (LooseBodiesEnabled ? 1 : 0)];
         decorativeAssets.CopyTo(assets);
         _firstModel = decorativeAssets.Length;
@@ -86,13 +88,14 @@ internal sealed class ConstructionVisuals
             assets[_looseModel] = new(new(FirstModelId + (uint)(2 * SolidExtents.Length + CableLengths.Length), 5, 0.181f, 1000, 32, 40), mesh, mesh);
         }
         const int cableInstances = CablePlacements * PowerState.MaximumCables;
-        var decorativeCells = props?.CellCapacity ?? 0;
+        var decorativeCells = props?.CellCapacity ?? (caveProps is null ? 0 : CavePlacement.CellCapacity);
         var maxCells = decorativeCells + ConstructionState.MaximumBlocks + PowerState.MaximumCables + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
-        var maxInstances = (props?.InstanceCapacity ?? 0) + ConstructionState.MaximumBlocks + cableInstances + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
-        var perCell = Math.Max(CablePlacements, props?.InstancesPerCell ?? 1);
+        var maxInstances = (props?.InstanceCapacity ?? (caveProps is null ? 0 : CaveProps.InstanceCapacity)) + ConstructionState.MaximumBlocks + cableInstances + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
+        var perCell = Math.Max(CablePlacements, props?.InstancesPerCell ?? (caveProps is null ? 1 : CavePlacement.InstancesPerCell));
         _stream = new(new(maxCells, maxCells, maxInstances, maxInstances, assets.Length * 2),
-            perCell, props?.RenderSeed ?? 0, 1, assets, props?.Fade ?? default);
+            perCell, props?.RenderSeed ?? 0, 1, assets, props?.Fade ?? (caveProps is null ? default : ReferenceProps.GameFade));
         _props = props;
+        _caveProps = caveProps;
         _publication = default;
         _built = null;
         _cables = [];
@@ -127,6 +130,11 @@ internal sealed class ConstructionVisuals
             if (_props is { } props)
             {
                 if (!props.HasPublished(terrain))
+                    return false;
+            }
+            else if (_caveProps is { } caveProps)
+            {
+                if (!caveProps.HasPublished(terrain))
                     return false;
             }
             else
@@ -191,7 +199,7 @@ internal sealed class ConstructionVisuals
             invalidated.Add(key);
             cablesToStage.Add(i);
         }
-        var decorative = _props is null ? ReadOnlySpan<PropCellKey>.Empty : _props.RenderCoverage;
+        var decorative = _props is not null ? _props.RenderCoverage : _caveProps is null ? [] : _caveProps.RenderCoverage;
         var coverage = new PropCellKey[decorative.Length + required.Length];
         decorative.CopyTo(coverage);
         required.AsSpan().CopyTo(coverage.AsSpan(decorative.Length));

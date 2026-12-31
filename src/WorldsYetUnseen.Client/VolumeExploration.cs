@@ -42,6 +42,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private readonly ReferenceWeather? _opticalWeather = reference is null ||
         Environment.GetEnvironmentVariable("WYU_PACKAGE_E") == "off" ? null : new(reference);
     internal ReferenceProps? Props { get; set; }
+    internal CaveProps? CaveProps { get; set; }
     internal string? ConsolePresetDirectory { get; init; }
     internal ProceduralRenderHost? OrbitMaterialHost { get; init; }
     internal string? OrbitMaterialFallbackNotice { get; init; }
@@ -105,7 +106,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     }
 
     internal static async Task<ulong?> ChooseSeedAsync(WindowsHostModule window, AlphaOverlay overlay,
-        CancellationToken token, string profile = ReferencePlanet.DisplayName, ulong? defaultSeed = null)
+        CancellationToken token, string profile = ReferencePlanet.DisplayName, ulong? defaultSeed = null, bool caveMouth = false)
     {
         var seed = "";
         string? error = null;
@@ -132,12 +133,14 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 if (key is not (InputControl.Enter or InputControl.NumpadEnter))
                     continue;
                 if (seed.Length == 0)
-                    return defaultSeed ?? BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong)));
+                    return defaultSeed ?? (caveMouth ? CavePlanet.DrawSeed(RandomSeed) : RandomSeed());
                 if (ulong.TryParse(seed, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
                     return parsed;
                 error = "Seed must be between 0 and 18446744073709551615.";
             }
         }
+
+        static ulong RandomSeed() => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(sizeof(ulong)));
     }
 
     private async Task<PlanetWalkState> OpenTerrainAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
@@ -411,6 +414,14 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 ReportConsole("save verify", await VerifyQueuedSaveAsync(token).ConfigureAwait(false));
                 continue;
             }
+            if (!scripted && ReadInventory()?.Life.State.IsDead == true)
+            {
+                StopSpectating();
+                _queuedConsoleTeleport = null;
+                state = await ReturnToStartAsync(terrain, renderer, state, token).ConfigureAwait(false);
+                previousFrame = Stopwatch.GetTimestamp();
+                continue;
+            }
             if (_queuedConsoleTeleport is { } target)
             {
                 PauseAudio();
@@ -549,8 +560,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
 
             ReportWalkingBudget(status, terrain, state, begin, forward, right, angle, speed, x, z, divisor);
+            var priorLife = scripted ? null : ReadInventory();
+            var life = scripted || draft is null ? null : PlanLife(terrain, state, draft.Result.State, falling: climb is null);
             var commit = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
-            var prepared = draft is null ? null : terrain.TryPrepareMovement(draft, commit, []);
+            var prepared = draft is null ? null : terrain.TryPrepareMovement(draft, commit, [], life);
             var outcome = Finish(commit, prepared);
             if (climb is not null && (draft?.Result.Status != PlanetWalkStatus.Moved || outcome.Status != BarrierStatus.Committed))
             {
@@ -571,6 +584,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 PrepareWalkTerrain(terrain, previousPosition, state, token);
                 _environmentTick = nextEnvironmentTick;
                 _powerSteps++;
+                if (!scripted)
+                    FinishLife(priorLife, life, draft.Result);
                 steps++;
                 if (steps == 12 && placementGate is not null)
                 {
@@ -606,6 +621,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 : prepared is not null && outcome.Status == BarrierStatus.Committed && cave is null
                     ? (_environmentTick - 1, fraction) : null);
             Props?.Pump();
+            CaveProps?.Pump();
             if (!scripted && ConstructionRenderer is { } buildVisuals && ReadInventory() is { Construction: var renderConstruction, Power: var renderPower })
                 buildVisuals.Update(terrain.WorldIdentity, _published, renderConstruction, _buildPreview?.Box,
                     _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint, power: renderPower);
@@ -655,7 +671,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             {
                 var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? $"Movement held by carried load\n{Keys.Name(GameKey.Inventory)} inventory" :
                     ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? null : CaveHint(terrain, state)));
-                overlay.Menu = JoinSidebar(JoinSidebar(sidebar, ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
+                overlay.Menu = JoinSidebar(JoinSidebar(JoinSidebar(DescribeLife(), sidebar), ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
                     $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\n{Keys.Name(GameKey.TestActions)} test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}") : null;
@@ -694,6 +710,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var sequence = ++_sequence;
             host.RetryMaterials(renderer, sequence);
             Props?.Pump();
+            CaveProps?.Pump();
             RequireFrame(submit(sequence));
             await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token).ConfigureAwait(false);
             if (ready && host.MaterialsResident(renderer, nearView))
@@ -930,6 +947,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var propsCarried = timing is null && edit is null && Props?.CanCarry(_published) == true;
         if (propsCarried)
             Props!.Refresh(terrain, _published, selection, position, null, token);
+        var stonesCarried = timing is null && edit is null && CaveProps?.CanCarry(_published) == true;
+        if (stonesCarried)
+            CaveProps!.Refresh(terrain, _published, selection, position, null, token);
         var sequence = ++_sequence;
         var submitted = timing is null ? 0 : Stopwatch.GetTimestamp();
         // Later cuts can reuse resident maps without admitting any optional copy ahead of first content.
@@ -949,6 +969,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         OrbitMaterialHost?.PublishSurfaceMaterials(renderer, terrain.WorldIdentity, _published, presented: true);
         if (!propsCarried && Props is { } props)
             props.Refresh(terrain, _published, selection, position, edit, token, gradual: flightCamera.HasValue);
+        if (!stonesCarried && CaveProps is { } caveProps)
+            caveProps.Refresh(terrain, _published, selection, position, edit, token);
         _selection = selection;
         _fineBricks = CountFineBricks(selection);
         _views++;

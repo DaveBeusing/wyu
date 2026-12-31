@@ -93,6 +93,12 @@ internal static class ConstructionTests
         CheckRejected(ConstructionOperations.Remove(refund.Construction, refund.Inventory, 2), refund.Construction, refund.Inventory,
             ConstructionStatus.NotFound);
 
+        // Only building needs the tool, so nobody stays locked in without it.
+        var bare = InventoryState.Starter with { Carried = [], Equipped = [] };
+        Require(ConstructionOperations.Remove(placed.Construction, bare, 2) is
+            { Status: ConstructionStatus.Applied, Inventory: { OreCount: 2, Equipped.IsEmpty: true }, Construction.Blocks.IsEmpty: true },
+            "Bare hands dismantle a block for its full cost.");
+
         var normal = InventoryOperations.AcquireOre(tool, 74).State;
         var pending = ConstructionOperations.Remove(placed.Construction, normal, 2);
         CheckRejected(pending, placed.Construction, normal, ConstructionStatus.OverloadConfirmation);
