@@ -28,7 +28,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
     private static readonly Lazy<D3D12PropAsset[]> StoneAssets = new(() =>
         [Assets.Value[0], ReferenceStones.Boulder, TreeUvMaterials.Enabled ? ReferenceFoliage.TexturedTree : Assets.Value[2], ReferenceStones.ScreeAsset]);
-    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant);
+    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, planet.Climate is not null);
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly ReferenceGroves _groves = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
@@ -65,7 +65,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
 
     internal void Attach(D3D12Renderer renderer)
     {
-        var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 8),
+        var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 2 * _assets.Length),
             InstancesPerCell, planet.Descriptor.Seed, Recipe, _assets, Fade);
         renderer.AttachPropCells(stream);
         UseAttachedStream(stream);
@@ -473,6 +473,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
             tint = ReferenceStones.Tint(hash);
         }
+        // A fallen trunk lies along the slope.
+        else if (kind == (int)ReferencePlant.DeadWood)
+            rotation = ReferenceStones.Tilt(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z))) * spin;
         return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
     }
 
@@ -507,9 +510,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return value ^ (value >> 31);
     }
 
-    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant)
+    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant, bool undergrowth)
     {
         var assets = texturedStones ? StoneAssets.Value : orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
+        if (undergrowth)
+            assets = [.. assets, .. ReferenceFoliage.Undergrowth];
         return distant ? WithDistantRange(assets) : assets;
     }
 

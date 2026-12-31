@@ -11,6 +11,10 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
     private const double Spacing = 40, DetailSpacing = 15;
     // Part of the tree places that keep a tree in a clearing.
     private const double ClearingShare = .08;
+    // The same inside a group. The rest leaves room for fallen trunks.
+    private const double GroupShare = .9;
+    // Part of the tree places without a tree that hold a fallen trunk instead, inside a group.
+    private const double DeadWoodShare = .5;
     // Part of the grass places that hold a tree inside a group of the densest forest.
     private const double FilledShare = .5;
 
@@ -29,12 +33,30 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
         if (chance >= (treePlace ? 1 : FilledShare * trees))
             return 0;
         var density = Density(up, trees);
-        if (chance >= (treePlace ? Math.Min(1, 3 * trees) * (ClearingShare + (1 - ClearingShare) * density) : FilledShare * trees * density))
+        if (chance >= (treePlace ? Math.Min(1, 3 * trees) * (ClearingShare + (GroupShare - ClearingShare) * density) : FilledShare * trees * density))
             return 0;
         // Young trees stand mostly at the edge of a group, the largest ones inside.
         var age = (own >> 16 & 0xffff) / 65536d;
         var young = .55 - .3 * density;
         return (float)(age < young ? .35 + .4 * age / young : 1 + .5 * density * (age - young) / (1 - young));
+    }
+
+    /// <summary>What grows or lies between the trees at a place without a tree: ferns inside a group, bushes mostly at its
+    /// edge, and few fallen trunks on tree places. None leaves the place to grass or stones.</summary>
+    /// <param name="share">Share of undergrowth that the climate allows, from 0 to 1.</param>
+    public ReferencePlant Undergrowth(PlanetVector up, double share, ulong hash, bool treePlace)
+    {
+        if (share <= 0)
+            return ReferencePlant.None;
+        var own = Mix(hash ^ 0x6665726eUL);
+        var chance = (own & 0xffff) / 65536d;
+        var density = Density(up, share);
+        if (treePlace)
+            return chance < DeadWoodShare * share * density ? ReferencePlant.DeadWood : ReferencePlant.None;
+        if (chance < .7 * share * density)
+            return ReferencePlant.Fern;
+        // The edge of a group gets the most light.
+        return chance > 1 - share * (.12 + density * (1 - density)) ? ReferencePlant.Bush : ReferencePlant.None;
     }
 
     /// <summary>Whether any climate puts a tree on this grass place.</summary>

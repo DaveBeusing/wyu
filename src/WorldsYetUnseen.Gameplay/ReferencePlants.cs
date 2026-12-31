@@ -2,8 +2,8 @@ using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Gameplay;
 
-/// <summary>What stands on one of the eight places of a plant cell. The first four numbers are those of the models.</summary>
-public enum ReferencePlant { Grass, Boulder, Tree, Scree, None }
+/// <summary>What stands on one of the eight places of a plant cell. The numbers are those of the models.</summary>
+public enum ReferencePlant { Grass, Boulder, Tree, Scree, Fern, Bush, DeadWood, None }
 
 /// <summary>Plants and stones of a world with a climate. The share of each zone in a place decides, so forests thin out
 /// at their edges instead of ending at a line. Inside a zone the trees stand in groups.</summary>
@@ -16,6 +16,7 @@ public static class ReferencePlants
     // Chances in the order of the zones: ice, tundra, taiga, steppe, meadow, forest, desert, savanna, rain forest.
     private static ReadOnlySpan<double> Grass => [0, .35, .5, .9, 1, .8, .04, .9, .8];
     private static ReadOnlySpan<double> Trees => [0, 0, .85, .06, .3, .95, 0, .18, 1];
+    private static ReadOnlySpan<double> Undergrowth => [0, 0, .55, 0, .25, .95, 0, .1, 1];
     private static ReadOnlySpan<double> Stones => [.25, .8, .5, .5, .4, .4, .7, .4, .3];
 
     /// <param name="height">Metres above the sea.</param>
@@ -30,6 +31,12 @@ public static class ReferencePlants
             ? groves.TreeSize(up, Share(climate, Trees), hash, ordinal > BoulderPlace) : 0;
         if (size > 0)
             return ReferencePlant.Tree;
+        if (height >= ShoreMeters && ordinal != BoulderPlace && climate.Snow < .5)
+        {
+            var below = groves.Undergrowth(up, Share(climate, Undergrowth), hash, ordinal > BoulderPlace);
+            if (below != ReferencePlant.None)
+                return below;
+        }
         var chance = (hash >> 32 & 0xffff) / 65536d;
         if (ordinal < GrassPlaces)
             return height >= ShoreMeters && chance < Share(climate, Grass) * (1 - climate.Snow) ? ReferencePlant.Grass : ReferencePlant.None;
