@@ -67,6 +67,9 @@ internal sealed partial class VolumeExploration
     // Frozen part of what falls, from 0 to 1. It follows the air and moves as slowly as the strength.
     private float _rainSnow, _rainSnowTarget;
     private float? _rainStrength;
+    // Light that snow on the ground and the snow clouds throw back at each other. It comes and goes within three seconds.
+    private const float SnowLightTicks = 180, SnowLightGain = .35f;
+    private float _snowLight, _snowCover;
 
     // The weather clock moves by one with each observed tick. After a flight it has moved on without anyone looking.
     private bool RainIsCurrent => _environmentTick - _rainTick <= 1;
@@ -77,24 +80,37 @@ internal sealed partial class VolumeExploration
     private void ObserveRain(VolumeStreamingCoordinator terrain, PlanetVector foot)
     {
         if (!RainEnabled) return;
-        if (!RainIsCurrent) (_rainStrength, _rainLevel) = (null, 0);
+        if (!RainIsCurrent) (_rainStrength, _rainLevel, _snowLight) = (null, 0, 0);
         _rainTick = _environmentTick;
         var first = _rainStrength is null;
         if (first || _tick % RainWeatherTicks == 0)
         {
             _rainStrength = ReferenceRain.Strength(_opticalWeather!, Descriptor, foot, _environmentTick, 0);
             _rainSnowTarget = (float)ReferenceSnowfall.Share(reference!, foot, _environmentTick, _rainStrength.Value);
+            _snowCover = (float)(reference!.Climate?.Evaluate(foot).Snow ?? 0);
         }
         var gap = _rainStrength!.Value - _rainFall;
         _rainFall = first || Math.Abs(gap) < RainSettled ? _rainStrength.Value : _rainFall + gap * RainEase;
         var change = _rainSnowTarget - _rainSnow;
         _rainSnow = first || Math.Abs(change) < RainSettled ? _rainSnowTarget : _rainSnow + change * RainEase;
         if (_rainFall > 0) UpdateRainShelter(terrain, foot);
+        var bright = _rainFall * _rainSnow * _snowCover;
+        if (bright > 0) bright *= _rainShelter!.Exposure(foot);
+        _snowLight += Math.Clamp(bright - _snowLight, -1 / SnowLightTicks, 1 / SnowLightTicks);
         if (_audio is null) return;
         // Snow falls without a sound.
         var target = _rainFall > 0 ? _rainFall * (1 - _rainSnow) * _rainShelter!.Exposure(foot) : 0;
         if (IsUnderWater(foot)) target = 0;
         _rainLevel += Math.Clamp(target - _rainLevel, -RainLevelStep, RainLevelStep);
+    }
+
+    /// <summary>Brightens a white landscape while it snows. A flight that starts in a shower loses this light gradually.</summary>
+    private VolumeCamera ApplySnowLight(VolumeCamera camera)
+    {
+        if (_snowLight <= 0 || camera.Sunlight is not { } light)
+            return camera;
+        var left = 1 - Math.Min(1, (_environmentTick - _rainTick) / SnowLightTicks);
+        return camera with { Sunlight = light with { Ambient = light.Ambient * (1 + SnowLightGain * _snowLight * left) } };
     }
 
     private void UpdateRainShelter(VolumeStreamingCoordinator terrain, PlanetVector foot)

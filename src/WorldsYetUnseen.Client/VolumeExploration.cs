@@ -66,6 +66,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private CavePlanet? UnsavedCave { get; init; }
     private CavePlanet? cave => slot?.Cave ?? UnsavedCave;
     private bool Connected => cave?.Connected == true;
+    private bool HasOre => cave is not null || planet.HasDeposits;
+    private bool HasCoal => cave?.HasCoal ?? planet.HasDeposits;
     private ReferencePlanet planet => reference ?? throw new InvalidOperationException("This world uses cave geology.");
     private PlanetDescriptor Descriptor => cave?.Descriptor ?? planet.Descriptor;
     private IPlanetBrickSource Field => (IPlanetBrickSource?)cave?.Field ?? planet.Field;
@@ -86,7 +88,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var intervalMode = MeasureR09 ? R09DensityComparison.Mode : DensityIntervalMode.ConservativeProof;
         var terrain = resume is { } checkpoint
             ? checkpoint.RestoreTerrain(world, Field, limits, OverlayLimit,
-                cave is null ? VolumeWorldSlot.SupportsMaterial : CavePlanet.SupportsMaterial)
+                cave is null ? planet.SupportsMaterial : CavePlanet.SupportsMaterial)
             : new VolumeStreamingCoordinator(world, Field, limits, OverlayLimit, intervalMode);
         if (MeasureR09)
         {
@@ -669,7 +671,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (overlay is not null)
             {
                 var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? $"Movement held by carried load\n{Keys.Name(GameKey.Inventory)} inventory" :
-                    ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? SwimmingHint(state.Position) : CaveHint(terrain, state)));
+                    ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? SwimmingHint(state.Position) ?? DepositHint(terrain, state) : CaveHint(terrain, state)));
                 overlay.Menu = JoinSidebar(JoinSidebar(JoinSidebar(DescribeLife(), sidebar), ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
@@ -1187,7 +1189,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private VolumeCamera ApplySunlight(VolumeCamera camera, ulong tick, double fraction) =>
         cave is not null && ReferenceSunlight.Enabled ? CaveLight.Apply(camera, _caveSky.LightDepth(cave.Depth(camera.Position))) :
         _weather is null ? camera : ReferenceSunlight.Enabled
-            ? ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo)
+            ? ApplySnowLight(ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo))
             : orbitDemo ? camera : VolumeTreeMaterialPreview.ApplyLighting(camera, tick, fraction, volumeAurora);
 
     private VolumeCamera ApplySky(VolumeCamera camera, ulong tick, double fraction, ReferenceAtmosphere? weather,
@@ -1557,7 +1559,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             var profileHelp = cave is not null
                 ? "Choose Far Horizon for time, weather, vegetation and lighting."
-                : "Choose an Ember world for cave mining and ore.";
+                : HasOre ? "This world has ore and coal in the ground." : "Choose an Ember world for cave mining and ore.";
             var selection = actions.Length == 0 ? "No setup actions available." : $"> {actions[_testAction]}";
             var active = WeatherStatus(state.Position) is { } weather ? $"Now: {weather}" : CurrentNotice;
             overlay.Menu = $"Free Test World | {PlanetName}\n{selection}\n{active}\n{profileHelp}\nUp / Down / Enter | {Keys.Name(GameKey.TestActions)} or Esc to resume";

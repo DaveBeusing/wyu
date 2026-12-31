@@ -233,7 +233,8 @@ internal sealed partial class ReferenceProps
                     continue;
                 var (kind, size) = (StoneModelIndex, 0f);
                 if (planet.Climate is { } climate)
-                    kind = (int)ReferencePlants.Choose(climate.Evaluate(foot), _groves, up, expected - planetRadius, (uint)ordinal, hash, out size);
+                    kind = (int)ReferencePlants.Choose(climate.Evaluate(foot), _groves, up,
+                        expected - planetRadius - climate.WaterLevel(up), (uint)ordinal, hash, out size);
                 if (kind is not (StoneModelIndex or TreeModelIndex))
                     continue;
                 foot = Scale(up, planetRadius + Ground(foot, up, out var normal));
@@ -256,6 +257,8 @@ internal sealed partial class ReferenceProps
 
     private static PropCellKey DistantGroup(PropCellKey cell) => new(cell.X >> 2, cell.Y >> 2, cell.Z + DistantLayer);
     private static uint DistantMember(PropCellKey cell) => (uint)((cell.Y & 3) * DistantCellSpan + (cell.X & 3));
+    private static PropCellKey DistantMemberCell(PropCellKey group, uint member) => new((group.X << 2) + (int)(member % DistantCellSpan),
+        (group.Y << 2) + (int)(member / DistantCellSpan), group.Z - DistantLayer);
 
     private bool TryCellCenter(PropCellKey key, out PlanetVector middle)
     {
@@ -386,7 +389,7 @@ internal sealed partial class ReferenceProps
             if (stream.TryRequest(cell.Key, Math.Max(1, cell.Placements.Length), out var request) != PropCellResult.Accepted)
                 return;
             next.Dequeue();
-            var fadeIn = !_leavingNear.Contains(cell.Key);
+            var fadeIn = !_leavingNear.Contains(cell.Key) && !StoodNear(cell);
             if (stream.TryStage(request, cell.Origin, cell.Placements, fadeIn) != PropCellResult.Accepted)
             {
                 stream.CompleteWorker(request);

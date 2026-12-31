@@ -12,10 +12,10 @@ internal sealed partial class VolumeExploration
     // Downward speed that the water leaves in the planned step, or null while walking. Only the ground can take more of it.
     private double? _waterFall;
 
-    /// <summary>Depth of the feet below the sea, zero or less out of the water. The sea fills every place below its level,
+    /// <summary>Depth of the feet below the sea or a lake, zero or less out of the water. It fills every place below its level,
     /// also a dug one, because the picture shows it there.</summary>
     private double WaterDepth(PlanetVector foot) =>
-        cave is null && reference is { HasSea: true } ? planet.Descriptor.RadiusMeters - Length(foot) : 0;
+        cave is null && reference?.WaterLevel(foot) is { } level ? planet.Descriptor.RadiusMeters + level - Length(foot) : 0;
 
     private bool IsUnderWater(PlanetVector foot) => WaterDepth(foot) > ReferenceSwimming.EyeMeters;
 

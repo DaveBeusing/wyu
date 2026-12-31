@@ -20,14 +20,14 @@ A player walks as long as the feet reach the ground at 1.35 m or less. So every 
 
 ## In the game
 
-[Summit Sea](summit-sea.md) uses the rules. The client reads the depth from the sea level and drives the water step of the engine.
+[Summit Sea](summit-sea.md) uses the rules. The client reads the depth from the level of the sea or the mountain lake at that place and drives the water step of the engine.
 
 - **Keys:** the key for *Climb out* rises and the key for *Second function* dives. Both are held.
 - **Air:** the sidebar shows the seconds left. Without air the diver rises, whatever the input says, and loses health until the eyes are above the water.
 - **Falls:** only the speed that the ground takes costs health, never the speed that the water takes.
 - **Cold:** the body feels the water as far as it is in it, and a wet coat does not warm. The display names the temperature of the water and advises to get out.
 - **Death:** the bundle lies on the ground under water if the player dies there. Who dies while swimming leaves it at the last place to stand, or keeps everything if that is too far away.
-- **Holes:** the sea fills every place below its level, also a dug hole inland, because the picture shows water there.
+- **Holes:** the sea or a lake fills every place below its level, also a dug hole inland, because the picture shows water there.
 - **Sound:** steps splash in shallow water. Below the surface there is neither wind nor rain.
 - **Digging and building** work below the surface as above it.
 

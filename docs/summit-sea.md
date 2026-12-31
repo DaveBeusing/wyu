@@ -1,15 +1,16 @@
 # Summit Sea
 
-Summit Sea is the second world without caves: continents, mountain ranges, rivers and a sea, with a climate for each place. It is a preview and stays a separate menu entry, **New Summit Sea World**. Far Horizon, the cave worlds and all saves keep their ground, plants and colors.
+Summit Sea is the second world without caves: continents, mountain ranges, rivers, mountain lakes and a sea, with a climate for each place. It is a preview and stays a separate menu entry, **New Summit Sea World**. Far Horizon, the cave worlds and all saves keep their ground, plants and colors.
 
 ## World
 
 | Part | Value |
 | --- | --- |
-| Recipe | `wyu.summit-sea.v1` on generator 5 of the engine, planet ID `7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27` |
+| Recipe | `wyu.summit-sea.v1` on generator 6 of the engine, the ground of generator 5 with ore and coal in it, planet ID `7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27` |
 | Size | radius 8192 m, twice that of Far Horizon |
 | Sea | about half of the planet, up to 60 m deep, its level is the reference radius |
-| Mountains | up to about 150 m above the sea, away from the coasts |
+| Mountains | up to about 150 m above the sea, away from the coasts. The ridges stand 300 m apart, which gives peaks instead of wide hills |
+| Lakes | round, about 110 m wide and up to 14 m deep, each with a level of its own between 6 and about 110 m above the sea |
 | Climate and colors | [Climate zones](climate-zones.md) |
 | Save | profile 5 in the `WYUVOL05` manifest. The number never changes |
 
@@ -19,12 +20,27 @@ The recipe hash is part of the world identity. A test holds it, because another 
 
 The seed alone decides the start. The search visits about 16,000 places in a scattered order and takes the first that is
 
-- 3 to 40 m above the sea, level within 2 m around the player and dry within 16 m;
+- 3 to 40 m above the sea and 3 m above a lake, level within 2 m around the player and dry within 16 m;
 - mild: a yearly mean of 8 to 22 °C in a meadow, forest, steppe or savanna;
 - on the side of the planet where the game begins at noon;
+- within 300 m of ember ore and of coal. About one seed of a thousand has no such place in a mild climate and starts without one of them;
 - within 400 m of the open sea and 1.2 km of mountains. Next come other places at the sea, then all others.
 
-The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to about 0.1 s and its result is kept.
+The first look leads to the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes up to about 0.2 s and its result is kept.
+
+## Ore and coal
+
+| | Ember ore | Coal |
+| --- | --- | --- |
+| Where | many deposits in the mountains, few in the plains | in plains and hills, none in high mountains, fewer at the poles |
+| Cells in a deposit | 60 to 150 | 40 to 100 |
+| Depth of its middle | 2 to 9 m | 2 to 8 m |
+
+Beaches have neither. About every tenth deposit shows on the surface, rust brown or black. The hills in the distance and the globe leave deposits out, because their triangles are much larger.
+
+Mining works as in the Ember worlds: a deposit is finite, and basalt stays behind. The scanner counts the cells within its reach of 5 m, or 10 m with the module. Beyond that it names distance and direction of the nearest deposit of each kind within 300 m, until the last cell is mined. It reads the generator and the changes of the world, so the ground there need not be loaded. This takes less than 1 ms.
+
+The materials 26 and 28 are those of the Ember worlds. The checkpoint uses the layout of the cave worlds, which remembers mined and filled cells. Far Horizon keeps its ground without ore.
 
 ## Plants
 
@@ -38,7 +54,7 @@ Between the trees stand patches of ferns, at the edges of groups more bushes, an
 | Bush | 150 / 40 | 80 m |
 | Fallen trunk | 41 / 12 | 96 m |
 
-Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea stay bare, and nothing grows below it. The other models are those of Far Horizon.
+Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea or a lake stay bare, and nothing grows below it. The other models are those of Far Horizon.
 
 ## Flight
 
@@ -50,13 +66,15 @@ The globe uses the distant height of the generator. The exact ground of one lone
 
 `ReferenceWater` fills the sea of the engine for each frame, on the ground, in flight and over the globe. It needs the scene color output.
 
-- **Level:** the reference radius, also in rivers.
+- **Level:** the reference radius, also in rivers. `ReferencePlanet.WaterLevel` gives the level of a place, which is higher in a mountain lake. Water fills every place below it.
+- **Lakes:** the engine draws up to 16 lakes whose whole shore lies on the drawn hills, 400 m around a walk and 800 m around a flight. The globe behind them has edges of more than 200 m, so the water would hang over it. Other lakes show their bed. Ground colors read their lake from the 64 m cells of the climate.
 - **Light:** the reflection is the clear sky of the frame, integrated like the sky pass but with fewer steps. Clouds turn it gray. Deep water glows with the height of the sun and is almost black at night.
 - **Color:** warm water is clear and turquoise, cold water greener and darker. The climate below the player decides. From 280 m up it is one color for the whole ocean, because many climates are in view.
+- **Ice:** floes drift where the yearly mean at the sea level lies below -1 °C, and close towards the poles. `ReferenceClimate.IceEdge` finds that line for 16 longitudes at each pole. Lakes freeze by the mean at their own height and are closed below -7 °C, where the ground is white. The ice is a picture: nobody can stand on it, and it opens around a swimmer.
 - **Waves:** they follow the fixed steps of the world, so they stand still in a pause. Clouds bring wind.
 - **Menu:** *Settings, Sky and hills, Sea* switches it at once. It is on by default. Without it the sea floor is dry to the eye.
 
-The values cost about 0.05 ms of CPU time for each frame. The time on the graphics card is not measured yet. Ice on the polar seas is not drawn yet.
+The values cost about 0.05 ms of CPU time for each frame. The time on the graphics card is not measured yet.
 
 The player [wades, swims and dives](swimming.md).
 
@@ -69,11 +87,12 @@ The player [wades, swims and dives](swimming.md).
 - **Change:** the picture follows the air within about a second, as the strength of the rain does.
 - **Sound:** snow falls without a sound, and sleet is quieter than rain. Steps on snow are muffled.
 - **Shelter:** snow uses the map of the rain, so roofs keep it out in the same way.
-- **Ground:** a shower does not make the ground whiter yet. That would need new terrain colors while it snows.
+- **Light:** white ground and snow clouds throw the light back at each other, so the light in the shade grows by up to 35 % with the strength of the snowfall and the snow on the ground. It comes and goes within three seconds, not under a roof and not on green ground. The colors of the ground stay, so a shower does not cover a meadow.
 
 ## Checks
 
-- `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them.
-- The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
+- `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them. Each of them must have ore and coal within 300 m, and nine of ten must look at the water.
+- `--action-feedback-contract-proof` follows the scanner to a deposit, mines every cell of it, reads the save again and finds nothing left.
+- The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day, holds the shores of the lakes against the mesh of the hills and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
 
-Not drawn yet: rock on steep slopes. It follows in a later step.
+Steep slopes show rock on the ground, on the hills around it and on those hills in flight. The globe behind them has cells of about 200 m, which are wider than most slopes. Each of its vertices more than 24 m above the sea therefore takes the mean color of nine places in its cell, with the slope and the height that the distant generator gives there. Around 60 random mountain vertices of each tested seed this lowers the mean difference to the exact ground from 18 to 8 and from 12 to 4 of 255 steps. It adds about 40 ms of work to one globe, which two workers share.

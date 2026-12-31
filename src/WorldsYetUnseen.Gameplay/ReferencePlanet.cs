@@ -6,6 +6,9 @@ public enum ReferenceTerrainMaterial : ushort
 {
     Basalt = 1,
     OchreStone = 2,
+    /// <summary>The deposits have the numbers of the Ember worlds, so the inventory knows them.</summary>
+    EmberOre = 26,
+    Coal = 28,
 }
 
 public readonly record struct ReferenceSpawn(PlanetVector Foot, VolumePublicationInfo Terrain);
@@ -49,10 +52,10 @@ public sealed partial class ReferencePlanet
         _shore = new(() => FindShores().Cast<PlanetVector?>().FirstOrDefault());
         if (world == ReferenceWorld.SummitSea)
         {
-            Descriptor = new(worldId, SummitSeaId, seed, PlanetDensityField.LandscapeGeneratorVersion,
-                PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, Landscape.ParameterSha256, SummitSeaRadiusMeters);
-            Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, Landscape);
-            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland);
+            Descriptor = new(worldId, SummitSeaId, seed, PlanetDensityField.DepositGeneratorVersion,
+                PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, Ground.ParameterSha256, SummitSeaRadiusMeters);
+            Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, Ground);
+            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes);
             return;
         }
         if (world != ReferenceWorld.FarHorizon)
@@ -63,6 +66,16 @@ public sealed partial class ReferencePlanet
     }
 
     private readonly Lazy<PlanetVector?> _shore;
+
+    /// <summary>Whether the ground holds ember ore and coal that a player can mine.</summary>
+    public bool HasDeposits => Field.Deposits is not null;
+
+    /// <summary>Whether a saved change of the ground can hold this material.</summary>
+    public bool SupportsMaterial(ushort material) => (ReferenceTerrainMaterial)material is ReferenceTerrainMaterial.Basalt or
+        ReferenceTerrainMaterial.OchreStone || HasDeposits && IsDeposit(material);
+
+    /// <summary>Whether this ground is mined into the inventory as ore or coal.</summary>
+    public static bool IsDeposit(ushort material) => (ReferenceTerrainMaterial)material is ReferenceTerrainMaterial.EmberOre or ReferenceTerrainMaterial.Coal;
 
     public PlanetDescriptor Descriptor { get; }
     public PlanetDensityField Field { get; }

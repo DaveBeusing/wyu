@@ -16,13 +16,13 @@ internal sealed class BiomeQueryCounters
     private bool _colored;
 
     /// <summary>Counts every color that the renderer requests while it packs terrain.</summary>
-    internal VolumeTerrainColorEvaluator Count(VolumeTerrainColorEvaluator evaluator)
+    internal VolumeTerrainSurfaceEvaluator Count(VolumeTerrainSurfaceEvaluator evaluator)
     {
         _colored = true;
-        return (position, material) =>
+        return (position, normal, material) =>
         {
             Interlocked.Increment(ref _colors);
-            return evaluator(position, material);
+            return evaluator(position, normal, material);
         };
     }
 

@@ -409,7 +409,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         if (planet.Climate is { } climate)
         {
             // The generated ground decides, not the mesh. So a plant stays the same when the window reaches it or a player digs beside it.
-            kind = (int)ReferencePlants.Choose(climate.Evaluate(Scale(up, radius + elevation)), _groves, up, elevation, ordinal, hash, out var tree);
+            kind = (int)ReferencePlants.Choose(climate.Evaluate(Scale(up, radius + elevation)), _groves, up,
+                elevation - climate.WaterLevel(up), ordinal, hash, out var tree);
             if (tree > 0)
                 size = tree;
             return kind != (int)ReferencePlant.None;

@@ -2,7 +2,7 @@ using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Gameplay;
 
-/// <summary>Summit Sea: continents, mountain ranges, rivers and a sea at the reference radius, with a climate for each place.</summary>
+/// <summary>Summit Sea: continents, mountain ranges, rivers, mountain lakes and a sea at the reference radius, with a climate for each place.</summary>
 public sealed partial class ReferencePlanet
 {
     public const string SummitSeaRecipeId = "wyu.summit-sea.v1";
@@ -14,7 +14,7 @@ public sealed partial class ReferencePlanet
     {
         ContinentScaleCells = 6144,
         RangeScaleCells = 3072,
-        RidgeScaleCells = 640,
+        RidgeScaleCells = 300,
         HillScaleCells = 320,
         SeaPermille = 520,
         MountainPermille = 350,
@@ -26,7 +26,45 @@ public sealed partial class ReferencePlanet
         RiverScaleCells = 2560,
         RiverWidthCells = 112,
         RiverDepthCells = 10,
+        LakeScaleCells = 448,
+        LakeWidthCells = 112,
+        LakeDepthCells = 14,
     }, 48, (ushort)ReferenceTerrainMaterial.Basalt, (ushort)ReferenceTerrainMaterial.OchreStone);
+
+    // Ore belongs to the mountains and coal to the plains, so a base needs both kinds of land. Beaches have neither.
+    private static readonly PlanetDepositRecipe Ground = new(Landscape,
+        new()
+        {
+            Material = (ushort)ReferenceTerrainMaterial.EmberOre,
+            ScaleCells = 256,
+            LowestGroundCells = 4,
+            LowlandPermille = 150,
+            HighlandCells = 60,
+            HighlandPermille = 1000,
+            FewestCells = 60,
+            MostCells = 150,
+            ThicknessCells = 5,
+            LeastDepthCells = 2,
+            GreatestDepthCells = 9,
+        },
+        new()
+        {
+            Material = (ushort)ReferenceTerrainMaterial.Coal,
+            ScaleCells = 256,
+            LowestGroundCells = 4,
+            LowlandPermille = 900,
+            HighlandCells = 60,
+            HighlandPermille = 0,
+            PolarPermille = 400,
+            FewestCells = 40,
+            MostCells = 100,
+            ThicknessCells = 3,
+            LeastDepthCells = 2,
+            GreatestDepthCells = 8,
+        }, polarAxis: 0);
+
+    /// <summary>A new game finds ore and coal within this distance, and the scanner points to deposits as far away.</summary>
+    public const double DepositReachMeters = 300;
 
     // About one place for each quarter kilometre of the planet, visited in a scattered order.
     private const int Places = 16384;
@@ -40,6 +78,37 @@ public sealed partial class ReferencePlanet
     public string Name => HasSea ? SummitSeaName : DisplayName;
     /// <summary>The sea lies at the reference radius. Far Horizon has none, its valleys below that radius are dry.</summary>
     public bool HasSea => World == ReferenceWorld.SummitSea;
+    /// <summary>Height of the water at a place in metres above the reference radius: that of a mountain lake, or 0 for the sea.
+    /// Water fills every place below it. Null for a world without water.</summary>
+    public double? WaterLevel(PlanetVector place) => HasSea ? Climate!.WaterLevel(place) : null;
+
+    /// <summary>Lakes that come closer to a place than this distance, measured at the reference radius.</summary>
+    /// <param name="lakes">The nearest first. If there are more than fit, the farthest are left out.</param>
+    public int FindLakes(PlanetVector place, double meters, Span<PlanetLake> lakes) =>
+        Field.FindLakes(Descriptor.SampleAt(place).Vertex, meters, lakes);
+
+    private PlanetLake[]? FindLakes(PlanetVector place, double meters)
+    {
+        Span<PlanetLake> lakes = stackalloc PlanetLake[8];
+        var count = FindLakes(place, meters, lakes);
+        return count == 0 ? null : lakes[..count].ToArray();
+    }
+
+    /// <summary>Natural deposits around a place, measured along the ground. They stay in this list after a player has mined them.</summary>
+    /// <param name="deposits">The nearest first. If there are more than fit, the farthest are left out.</param>
+    public int FindDeposits(PlanetVector place, double meters, Span<PlanetDeposit> deposits) =>
+        HasDeposits ? Field.FindDeposits(Descriptor.SampleAt(place).Vertex, meters, deposits) : 0;
+
+    private bool HasOreAndCoal(PlanetVector place)
+    {
+        Span<PlanetDeposit> found = stackalloc PlanetDeposit[32];
+        var (ore, coal) = (false, false);
+        foreach (ref readonly var deposit in found[..FindDeposits(place, DepositReachMeters, found)])
+            if (deposit.Material == (ushort)ReferenceTerrainMaterial.EmberOre) ore = true;
+            else coal = true;
+        return ore && coal;
+    }
+
     /// <summary>Climate of a world that has one.</summary>
     public ReferenceClimate? Climate { get; }
 
@@ -68,11 +137,14 @@ public sealed partial class ReferencePlanet
         return FindWater(foot) is { } angle ? Turn(east, north, angle) : east;
     }
 
-    // Dry, level places in a mild climate. Those between the sea and the mountains come first.
+    // Dry, level places in a mild climate with ore and coal. Those between the sea and the mountains come first.
     private IEnumerable<PlanetVector> FindShores()
     {
         var coast = new List<PlanetVector>();
         var plain = new List<PlanetVector>();
+        // Without ore or coal nearby.
+        var bareCoast = new List<PlanetVector>();
+        var barePlain = new List<PlanetVector>();
         var start = (int)(Descriptor.Seed % Places);
         for (var step = 0; step < Places; step++)
         {
@@ -95,7 +167,9 @@ public sealed partial class ReferencePlanet
                 continue;
             var sea = FindWater(candidate) is not null;
             var scenic = sea && HasMountainsNear(candidate);
-            var rest = sea ? coast : plain;
+            var supplied = HasOreAndCoal(candidate);
+            scenic &= supplied;
+            var rest = sea ? supplied ? coast : bareCoast : supplied ? plain : barePlain;
             if (!scenic && rest.Count == 16 || !IsLevelGround(candidate))
                 continue;
             if (scenic)
@@ -103,11 +177,39 @@ public sealed partial class ReferencePlanet
             else
                 rest.Add(candidate);
         }
-        foreach (var candidate in coast.Concat(plain))
+        // About one seed of seven has no such place at the sea. A few steps along the coast there is one.
+        if (coast.Count == 0)
+            foreach (var candidate in bareCoast.SelectMany(FindSuppliedNear))
+                yield return candidate;
+        foreach (var candidate in coast.Concat(plain).Concat(bareCoast).Concat(barePlain))
             yield return candidate;
     }
 
-    private bool IsMild(PlanetVector place) => Height(place) is >= LowestStart and <= HighestStart && IsMildClimate(place);
+    // The same part of the planet as in the search above.
+    private static bool IsBrightLatitude(PlanetVector place)
+    {
+        var length = Math.Sqrt(Dot(place, place));
+        return Math.Abs(place.X) / length is >= .3 and <= .66 && place.Y / length >= .7;
+    }
+
+    private IEnumerable<PlanetVector> FindSuppliedNear(PlanetVector place)
+    {
+        var (_, east, north) = Axes(place);
+        for (var distance = 100; distance <= 600; distance += 100)
+        for (var turn = 0; turn < 12; turn++)
+        {
+            var rough = Move(place, Turn(east, north, turn * Math.Tau / 12), distance);
+            // The exact ground costs much more than the deposits.
+            if (!HasOreAndCoal(rough))
+                continue;
+            var candidate = Settle(rough);
+            if (IsBrightLatitude(candidate) && IsMild(candidate) && FindWater(candidate) is not null && IsLevelGround(candidate))
+                yield return candidate;
+        }
+    }
+
+    private bool IsMild(PlanetVector place) => Height(place) is >= LowestStart and <= HighestStart &&
+        Height(place) - WaterLevel(place) >= LowestStart && IsMildClimate(place);
 
     private bool IsMildClimate(PlanetVector place)
     {
@@ -126,8 +228,11 @@ public sealed partial class ReferencePlanet
                 return false;
         // The first steps stay dry as well.
         for (var turn = 0; turn < 8; turn++)
-            if (GroundHeight(Move(candidate, Turn(east, north, turn * Math.Tau / 8), 16)) < 1.5)
+        {
+            var step = Move(candidate, Turn(east, north, turn * Math.Tau / 8), 16);
+            if (GroundHeight(step) - WaterLevel(step) < 1.5)
                 return false;
+        }
         return true;
     }
 

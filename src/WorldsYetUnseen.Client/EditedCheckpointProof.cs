@@ -14,15 +14,15 @@ internal static partial class GameHost
 {
     internal static void VerifyEditedCheckpoints(string fixtureRoot)
     {
-        foreach (var profile in new[] { VolumeWorldSlot.WorldProfile.Reference, VolumeWorldSlot.WorldProfile.Connected, VolumeWorldSlot.WorldProfile.Seamed, VolumeWorldSlot.WorldProfile.SummitSea })
+        // Seed 42 has no coal in the collision window of the start of Ember Seams. On Summit Sea a coal deposit lies beside the start of seed 66.
+        foreach (var (profile, seed) in new[] { (VolumeWorldSlot.WorldProfile.Reference, 42UL), (VolumeWorldSlot.WorldProfile.Connected, 42UL),
+            (VolumeWorldSlot.WorldProfile.Seamed, 20261111UL), (VolumeWorldSlot.WorldProfile.SummitSea, 66UL) })
         {
             var root = Path.Combine(fixtureRoot, "edited-continue", profile.ToString(), "v2");
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
             EditedCheckpointWitness saved;
             Guid id;
             ReferenceBiomeBlend[]? biomes;
-            // Seed 42 has no coal in the collision window of the start.
-            var seed = profile == VolumeWorldSlot.WorldProfile.Seamed ? 20261111UL : 42;
             using (var slot = VolumeWorldSlot.Create(root, seed, profile))
             {
                 id = VolumeWorldSlot.List(root).Single();
@@ -133,31 +133,33 @@ internal sealed partial class VolumeExploration
         {
             Check(before.Density.SequenceEqual(previous.Density) && before.Hits.SequenceEqual(previous.Hits) && before.Deposits == previous.Deposits,
                 "Continue changed published density, material-bearing rays or live ore inventory.");
-            if (slot.Cave is not null) Check(CountDeposits().IsEmpty, "Continue resurrected a mined ore deposit.");
+            if (exploration.HasOre) Check(CountDeposits().IsEmpty, "Continue resurrected a mined ore deposit.");
             if (!editAgain) return new(slot.Checkpoint!, center, before.Density, before.Hits, before.Deposits);
         }
 
         var oldOverlay = Overlay();
         var oldRevision = exploration._published.TerrainRevision;
         var carriedBefore = Carried();
-        if (slot.Cave is not null && previous is null)
+        if (exploration.HasOre && previous is null)
         {
             var deposits = CountDeposits();
-            Check(slot.Cave.HasCoal ? deposits.Coal > 0 : deposits is { Ore: > 0, Coal: 0 }, "The fixture has no natural deposit to deplete.");
+            Check(exploration.HasCoal ? deposits.Coal > 0 : deposits is { Ore: > 0, Coal: 0 }, "The fixture has no natural deposit to deplete.");
             await Edit(VolumeBrushOperation.Remove, 0).ConfigureAwait(false);
             Check(Carried() == new MinedDeposits(carriedBefore.Ore + deposits.Ore, carriedBefore.Coal + deposits.Coal) && CountDeposits().IsEmpty,
                 "Mining did not award/deplete the deposits atomically.");
         }
-        else if (slot.Cave is null && previous is not null)
+        else if (!exploration.HasOre && previous is not null)
         {
             await Edit(VolumeBrushOperation.Remove, 0).ConfigureAwait(false);
         }
         else
         {
-            await Edit(VolumeBrushOperation.Add, slot.Cave is null ? (ushort)2 : CavePlanet.MiddleRock).ConfigureAwait(false);
-            Check(Observe().Hits.Any(hit => hit.Material == (slot.Cave is null ? 2 : CavePlanet.MiddleRock)),
+            // The rock around the deposit of Summit Sea is ochre stone, so basalt shows that the fill was kept.
+            await Edit(VolumeBrushOperation.Add, slot.Cave is not null ? CavePlanet.MiddleRock : exploration.HasOre ? (ushort)1 : (ushort)2).ConfigureAwait(false);
+            // A deposit of Summit Sea lies below closed ground. Its filled hole has no surface until it is dug again.
+            Check(slot.Planet is { HasDeposits: true } || Observe().Hits.Any(hit => hit.Material == (slot.Cave is null ? 2 : CavePlanet.MiddleRock)),
                 "The edited local material was not present in published collision.");
-            if (slot.Cave is not null)
+            if (exploration.HasOre)
             {
                 Check(CountDeposits().IsEmpty, "Filling a continued deposit reset depletion.");
                 await Edit(VolumeBrushOperation.Remove, 0).ConfigureAwait(false);
@@ -200,6 +202,14 @@ internal sealed partial class VolumeExploration
                 }
                 throw new InvalidOperationException("No bounded natural deposit witness in the published entrance window.");
             }
+            if (slot.Planet is { HasDeposits: true } planet)
+            {
+                var found = new PlanetDeposit[1];
+                Check(planet.FindDeposits(position, 14, found) == 1, "The fixture has no deposit beside the start.");
+                var radius = planet.Descriptor.RadiusMeters;
+                var height = radius - found[0].DepthCells + planet.GroundHeight(new(found[0].X * radius, found[0].Y * radius, found[0].Z * radius));
+                return planet.Descriptor.SampleAt(new(found[0].X * height, found[0].Y * height, found[0].Z * height)).Vertex;
+            }
             var hits = new VolumeRayHit[8];
             var start = position with { X = position.X + 6, Y = position.Y + 8, Z = position.Z + 6 };
             var ray = lease.Raycast(start, start with { Y = position.Y - 10 }, hits);
@@ -214,7 +224,7 @@ internal sealed partial class VolumeExploration
         MinedDeposits CountDeposits()
         {
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("Ore preview read refused.");
-            Check(InventoryOrePreview.TryCount(lease, slot.Cave!.Field, center, out var count), "Ore preview failed.");
+            Check(InventoryOrePreview.TryCount(lease, exploration.Field, center, out var count), "Ore preview failed.");
             return count;
         }
 

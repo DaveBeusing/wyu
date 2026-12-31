@@ -53,6 +53,7 @@ internal static class Program
             (nameof(SummitSeaTests.IdentityIsFrozen), SummitSeaTests.IdentityIsFrozen),
             (nameof(SummitSeaTests.SeedsStartDryAndLevel), () => SummitSeaTests.SeedsStartDryAndLevel(args.Contains("--summit-sea-only", StringComparer.Ordinal) ? 256 : 48)),
             (nameof(SummitSeaTests.NearFarAndOrbitAgree), SummitSeaTests.NearFarAndOrbitAgree),
+            (nameof(SummitSeaTests.LakesHoldWaterAboveTheSea), SummitSeaTests.LakesHoldWaterAboveTheSea),
             (nameof(SummitSeaTests.PlantsFollowTheClimate), SummitSeaTests.PlantsFollowTheClimate),
             (nameof(ReferenceGrovesTests.TreesFormGroupsAndClearings), ReferenceGrovesTests.TreesFormGroupsAndClearings),
         ];

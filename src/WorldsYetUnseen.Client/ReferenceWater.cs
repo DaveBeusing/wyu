@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
@@ -17,6 +18,32 @@ internal static class ReferenceWater
     // Warm water is clear and turquoise. Cold water holds more life, so it is greener and darker.
     private static readonly Vector3 WarmLoss = new(.32f, .052f, .036f), ColdLoss = new(.46f, .10f, .095f);
     private static readonly Vector3 WarmDeep = new(.004f, .062f, .105f), ColdDeep = new(.006f, .034f, .046f);
+
+    // From the first floes to closed ice, the yearly mean falls by about ten degrees.
+    private const float IceWidth = .1f;
+    // The edges depend on the planet alone. Finding them takes a millisecond, once for each world.
+    private static readonly ConditionalWeakTable<ReferenceClimate, RenderIce> Polar = [];
+
+    /// <summary>Drift ice around both poles, which ends where the climate does not freeze the sea.</summary>
+    internal static RenderIce Ice(ReferenceClimate climate) => Polar.GetValue(climate, static climate =>
+    {
+        // The sun moves around this axis.
+        var axis = new PropPoint(1, 0, 0);
+        Span<float> first = stackalloc float[RenderIce.Longitudes], second = stackalloc float[RenderIce.Longitudes];
+        for (var index = 0; index < RenderIce.Longitudes; index++)
+        {
+            var longitude = index;
+            first[index] = (float)climate.IceEdge(sine => Place(longitude, sine));
+            second[index] = (float)climate.IceEdge(sine => Place(longitude, -sine));
+        }
+        return new(axis, first, second, IceWidth);
+
+        PlanetVector Place(int longitude, double sine)
+        {
+            var place = RenderIce.Direction(axis, longitude, sine);
+            return new(place.X, place.Y, place.Z);
+        }
+    });
 
     /// <param name="cloudiness">From 0 to 1. Clouds hide the blue sky from the reflection and come with wind.</param>
     /// <param name="ticks">Fixed steps of the world, which stand still in a pause.</param>
@@ -49,7 +76,7 @@ internal static class ReferenceWater
         var daylight = .003f + Smooth((elevation + .12f) / .62f) * (1 - .4f * cover);
         return new(radius, new(eye.X, eye.Y, eye.Z), Math.Min(ticks / 60d + fraction / 60, RenderWater.MaximumSeconds),
             .16f + .55f * Math.Clamp(cloudiness, 0, 1), Vector3.Lerp(ColdLoss, WarmLoss, warmth),
-            daylight * Vector3.Lerp(ColdDeep, WarmDeep, warmth), zenith, horizon);
+            daylight * Vector3.Lerp(ColdDeep, WarmDeep, warmth), zenith, horizon) { Ice = Ice(planet.Climate) };
 
         Vector3 Low(Vector3 direction) => Vector3.SquareRoot(Radiance(sky, vertical, Vector3.Normalize(direction + .08f * vertical)));
     }
@@ -126,12 +153,55 @@ internal static class ReferenceWater
 
 internal sealed partial class VolumeExploration
 {
-    /// <summary>The sea of a world that has one, or null. The menu can switch it off, which shows its dry floor.</summary>
+    // Without hills, only the terrain window holds the water of a lake.
+    private const double WindowLakeMeters = 40, WindowLakeRefreshMeters = 8;
+    private (PlanetDistantTerrain? Hills, PlanetVector Place, RenderLakes? Lakes)? _visibleLakes;
+
+    /// <summary>The sea and the lakes of a world that has them, or null. The menu can switch it off, which shows its dry floor.</summary>
     private RenderWater? VisibleWater(in VolumeCamera camera, (ulong Tick, double Fraction) clock)
     {
         if (cave is not null || reference is not { HasSea: true } || !AudioSettings.Sea || camera.Sky is not { } sky)
             return null;
         var cloudiness = _weather is null ? 0 : (float)_weather.EvaluateCloudiness(WeatherPosition(camera.Position, _flightPad), clock.Tick, clock.Fraction);
-        return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction);
+        return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction) with
+        {
+            Lakes = VisibleLakes(reference, camera.Position),
+        };
+    }
+
+    /// <summary>Only lakes whose whole shore lies on drawn hills. The globe behind them is so coarse that lakes would hang over it.</summary>
+    private RenderLakes? VisibleLakes(ReferencePlanet world, PlanetVector eye)
+    {
+        var hills = DrawsDistantTerrain ? _distantTerrain : null;
+        var place = Scale(Unit(eye), world.Descriptor.RadiusMeters);
+        if (_visibleLakes is { } known && known.Hills == hills &&
+            (hills is not null || Length(Subtract(place, known.Place)) < WindowLakeRefreshMeters))
+            return known.Lakes;
+        Span<PlanetLake> found = stackalloc PlanetLake[RenderLakes.Maximum];
+        var count = hills is not null ? FindDrawnLakes(world, hills, found) : world.FindLakes(place, WindowLakeMeters, found);
+        Span<RenderLake> lakes = stackalloc RenderLake[RenderLakes.Maximum];
+        for (var index = 0; index < count; index++)
+            lakes[index] = new(new(found[index].X, found[index].Y, found[index].Z), found[index].LevelCells, found[index].RadiusCells)
+            {
+                Ice = (float)world.Climate!.LakeIce(found[index]),
+            };
+        var result = count == 0 ? null : new RenderLakes(lakes[..count]);
+        _visibleLakes = (hills, place, result);
+        return result;
+    }
+
+    internal static int FindDrawnLakes(ReferencePlanet world, PlanetDistantTerrain hills, Span<PlanetLake> lakes)
+    {
+        var low = hills.Minimum.Vertex(0, 0, 0);
+        var half = hills.Width * PlanetDescriptor.BrickEdge / 2d;
+        var middle = Unit(new(low.X + half, low.Y + half, low.Z + half));
+        var radius = world.Descriptor.RadiusMeters;
+        // The range counts on a plane that touches the planet in the middle of the window.
+        var covered = Math.Atan((hills.RangeMeters - ProceduralGlobe.HillsEdgeMeters) / radius);
+        var count = 0;
+        foreach (var lake in lakes[..world.FindLakes(Scale(middle, radius), hills.RangeMeters, lakes)])
+            if (Math.Acos(Math.Min(1, Dot(middle, new(lake.X, lake.Y, lake.Z)))) + lake.RadiusCells / radius <= covered)
+                lakes[count++] = lake;
+        return count;
     }
 }

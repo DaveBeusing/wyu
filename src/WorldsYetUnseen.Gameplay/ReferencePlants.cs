@@ -9,7 +9,7 @@ public enum ReferencePlant { Grass, Boulder, Tree, Scree, Fern, Bush, DeadWood, 
 /// at their edges instead of ending at a line. Inside a zone the trees stand in groups.</summary>
 public static class ReferencePlants
 {
-    /// <summary>Waves and salt keep this much of the shore bare, in metres above the sea.</summary>
+    /// <summary>Waves and salt keep this much of the shore bare, in metres above the sea or a lake.</summary>
     public const double ShoreMeters = 1.6;
     private const uint GrassPlaces = 5, BoulderPlace = 5;
 
@@ -19,7 +19,7 @@ public static class ReferencePlants
     private static ReadOnlySpan<double> Undergrowth => [0, 0, .55, 0, .25, .95, 0, .1, 1];
     private static ReadOnlySpan<double> Stones => [.25, .8, .5, .5, .4, .4, .7, .4, .3];
 
-    /// <param name="height">Metres above the sea.</param>
+    /// <param name="height">Metres above the sea or the lake at this place.</param>
     /// <param name="up">Direction from the planet center.</param>
     /// <param name="ordinal">Number of the place in its cell, from 0 to 7.</param>
     /// <param name="hash">Random bits of the place. The upper ones decide here, the lower ones place and turn the model.</param>

@@ -82,7 +82,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal R09NativeUploadGate? R09UploadGate { get; private set; }
     internal R09IndependentTexturePressure? TexturePressure { get; } = qualifyR09 && R09IndependentTexturePressure.Requested
         ? new() : null;
-    private VolumeTerrainColorEvaluator? _colorEvaluator;
+    private VolumeTerrainSurfaceEvaluator? _colorEvaluator;
     private D3D12TextureHandoff? _materialStream;
     private D3D12TextureView? _materialCut;
     private MaterialPalette? _renderMaterialPalette;
@@ -177,18 +177,18 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal void SetBiomes(ReferenceBiomes biomes)
     {
         Biomes = biomes;
-        _colorEvaluator = [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, material) => biomes.Color(position, material);
+        _colorEvaluator = [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, normal, material) => biomes.Color(position, normal, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
         RuntimeHelpers.PrepareDelegate(_colorEvaluator);
-        _ = _colorEvaluator(default, (ushort)ReferenceTerrainMaterial.Basalt);
+        _ = _colorEvaluator(new(0, 1, 0), Vector3.UnitY, (ushort)ReferenceTerrainMaterial.Basalt);
         if (BiomeQueryCounters.Current is { } counters)
             _colorEvaluator = counters.Count(_colorEvaluator);
     }
 
     internal void SetCaveColors()
     {
-        _colorEvaluator = CavePlanet.Color;
+        _colorEvaluator = static (position, _, material) => CavePlanet.Color(position, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
     }
@@ -552,7 +552,7 @@ internal static partial class ProceduralGlobe
             var start = batch * batchSize;
             var end = Math.Min(start + batchSize, samples.Length);
             for (var i = start; i < end; i++)
-                samples[i] = Sample(descriptor, landform, material, plan.Directions[i], biomes);
+                samples[i] = Sample(descriptor, landform, material, plan.Directions[i], biomes, CellWidth(descriptor));
         });
 
         if (biomes is not null)
@@ -649,8 +649,13 @@ internal static partial class ProceduralGlobe
         }
     }
 
+    /// <summary>Mean width of a globe cell.</summary>
+    internal static double CellWidth(PlanetDescriptor descriptor) =>
+        Math.PI / 2 * descriptor.RadiusMeters / (PlanetCoordinates.IntervalsPerPatch * TilesPerAxis);
+
     internal static GlobeSample Sample(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
-        Func<LatticeCoordinate, ushort> sampleMaterial, PlanetVector direction, ReferenceBiomes? biomes)
+        Func<LatticeCoordinate, ushort> sampleMaterial, PlanetVector direction, ReferenceBiomes? biomes,
+        double width = 0)
     {
         var radius = descriptor.RadiusMeters;
         var height = 0d;
@@ -667,7 +672,11 @@ internal static partial class ProceduralGlobe
         }
 
         var material = sampleMaterial(vertex);
-        return new(position, material, SurfaceColor(position, material, biomes));
+        // A deposit is a few metres wide. One of these triangles would show it as a hill of ore.
+        if (biomes is not null && ReferencePlanet.IsDeposit(material))
+            material = (ushort)ReferenceTerrainMaterial.Basalt;
+        return new(position, material, width > 0 && biomes is not null ? biomes.WideColor(position, material, width) :
+            SurfaceColor(position, material, biomes));
     }
 
     private static RenderMesh BuildHalf(HalfPlan half, GlobeSample[] samples, PlanetVector pad, bool marker,

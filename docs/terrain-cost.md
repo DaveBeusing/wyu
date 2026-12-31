@@ -15,6 +15,8 @@ source, its color function and its start. The globe has its own tool:
 | Case | Terrain |
 | --- | --- |
 | `far-horizon` | The recipe of the game |
+| `summit-sea` | The world with sea and climate zones, walking from its start at a coast |
+| `summit-sea-peak` | The same world, walking down from its highest summit. The worst place known |
 | `high-relief` | Relief of up to 496 m instead of 96 m. It prices mountains and sea floors and is not a proposal for their shape |
 | `caves` | Connected cave world |
 | `sampled-only` | Far Horizon through `SampleDensity` and `SampleMaterial` alone |
@@ -52,6 +54,31 @@ They are diagnostic. The reference workstation was not used.
   window. One color takes about 26 ns here, including the walk over the mesh.
 - The first window of a process also compiles its code and takes longer. The
   measurement leaves it out.
+
+## Summit Sea, measured on 31 December 2026
+
+The same container, all cases one after another, against a local build of the engine
+with mountain lakes and the terrain color with a normal. Three seeds, p50 / p95 in milliseconds.
+
+| Work | Far Horizon | Summit Sea, start | Summit Sea, highest summit |
+| --- | ---: | ---: | ---: |
+| Window at the start | 141 / 153 | 151 / 179 | 301 / 327 |
+| Window for takeoff and landing | 148 / 154 | 173 / 178 | 168 / 175 |
+| Next window after 12.5 m, same bricks | 130 / 152 | 131 / 152 | 165 / 339 |
+| Next window after 12.5 m, moved bricks | 122 / 154 | 127 / 178 | 183 / 336 |
+| Distant hills, 400 m | 31 / 32 | 39 / 50 | 50 / 53 |
+| Distant hills, 800 m | 62 / 65 | 74 / 91 | 97 / 102 |
+| Colors of the near window | 1.4 / 1.7 | 7.2 / 8.7 | 13.4 / 14.5 |
+| One color | 23 ns | 68 ns | 70 ns |
+| Allocated for one window | 19 MB | 15 MB | 22 MB |
+
+- The start keeps the budgets below for windows, memory and one color. The hills miss theirs by 14%.
+- The highest summit misses three: 301 instead of 180 ms for the first window, 339 instead of
+  300 ms for the p95 while walking, and 97 instead of 65 ms for the hills. All of this runs beside
+  the frame, and a window is still ready within the second that walking leaves.
+- Its bricks cost less to sample than those of Far Horizon. The time goes into the mesh: steep
+  ground has 68,000 triangles in the window instead of 20,000.
+- The globe is not measured yet.
 
 ## Proposed budgets
 
