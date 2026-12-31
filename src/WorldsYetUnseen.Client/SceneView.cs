@@ -23,6 +23,7 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
     private static readonly string[] Scene = [.. Weather, "--preview-tree-cutouts", "--preview-prop-mips"];
     private static readonly string[] Ridges = [.. Scene, "--preview-distant-terrain"];
     private static readonly string[] Layers = [.. Weather, "--preview-cloud-layers"];
+    private static readonly string[] Rain = [.. Layers, "--preview-rain"];
     private static readonly string[] Quiet = ["--preview-activity", "0"];
 
     internal static readonly SceneView[] All =
@@ -43,6 +44,9 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
         new("layers-fair", "Separate cumulus below thin cirrus", 486, Day + 12_000, 0, .45f, Layers),
         new("layers-rain", "Closed nimbostratus deck", 351, Noon, 0, .45f, Layers),
         new("layers-storm", "Cumulonimbus with anvils", 704, Noon, 0, .45f, Layers),
+        // A shower passes within half a minute. Rain is visible at once and heaviest after some seconds.
+        new("rain-shower", "Ordinary rain by day", 351, 2 * Day + 8_280, 0, .05f, Rain),
+        new("rain-storm", "Heavy rain of the thunderstorm in layers-storm", 704, Noon, 0, .05f, Rain),
         // Without clouds and aurora, only the time of day differs between these three.
         new("sky-noon", "Sky at noon", 42, Noon, 2.92f, .6f, Quiet),
         new("sky-dusk", "The same camera at dusk, sun 8 degrees below the horizon", 42, 18_800, 2.92f, .6f, Quiet),
