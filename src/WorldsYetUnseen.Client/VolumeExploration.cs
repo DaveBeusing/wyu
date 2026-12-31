@@ -560,6 +560,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
                 ObserveRain(terrain, draft!.Result.State.Position);
+                ObserveCaveSky(terrain, draft.Result.State.Position);
                 if (!consoleInput) ObserveWalkingAudio(terrain, state, draft.Result);
             }
             _audioEvidence?.EndCoreTick(audioCoreTick, _tick, outcome.Status == BarrierStatus.Committed);
@@ -840,7 +841,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             token.ThrowIfCancellationRequested();
             if (edit is not null || relocation is not null)
                 return TerrainPublicationOutcome.WorkRejected;
-            throw new InvalidOperationException("Terrain generation did not complete.");
+            throw WorldFailure("Terrain generation did not complete.");
         }
         if (!holdsOrbitalImage)
             await WaitForPresentationAsync(renderer, mask,
@@ -901,13 +902,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return preparation == MeshReplacementSubmissionResult.Backpressure
                     ? TerrainPublicationOutcome.Busy : TerrainPublicationOutcome.PublicationRejected;
             }
-            throw new InvalidOperationException($"Terrain publication was rejected ({preparation}).");
+            throw WorldFailure($"Terrain publication was rejected ({preparation}).");
         }
         if (Finish(commit, prepared).Status != BarrierStatus.Committed)
         {
             if (relocation is not null)
                 return TerrainPublicationOutcome.Stale;
-            throw new InvalidOperationException("Terrain publication did not commit.");
+            throw WorldFailure("Terrain publication did not commit.");
         }
         if (relocation is not null)
         {
@@ -920,7 +921,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             heading = pose.Heading;
             camera = Camera(view, position, heading);
         }
-        using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Published terrain unavailable."))
+        using (var lease = terrain.TryRead() ?? throw WorldFailure("Published terrain unavailable."))
         {
             _published = lease.Info;
             _transitions = CountTransitions(lease);
@@ -972,8 +973,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         Console.WriteLine("WP16 edit reuse rejected both a shifted collision window and a LOD-only change.");
     }
 
-    private static PlanetLoadException TerrainAdmissionFailure(VolumeAdmission result) =>
-        new(result == VolumeAdmission.Backpressure
+    private InvalidOperationException TerrainAdmissionFailure(VolumeAdmission result) =>
+        result == VolumeAdmission.Closed && WorldFailure($"Terrain admission failed ({result}).") is RendererClosedException closed ? closed :
+        new PlanetLoadException(result == VolumeAdmission.Backpressure
             ? "The terrain streaming budget is full. The planet could not load. Close the game and try again."
             : $"The planet could not load terrain ({result}). Close the game and try again.");
 
@@ -1069,24 +1071,27 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (drain != BorrowDrainStatus.Drained)
         {
             token.ThrowIfCancellationRequested();
-            throw new InvalidOperationException($"Terrain borrow drain failed ({drain}).");
+            throw WorldFailure($"Terrain borrow drain failed ({drain}).");
         }
         return _ports.Candidates.SealCandidates(request).Candidates ??
-            throw new InvalidOperationException($"Unable to seal {kind} candidates.");
+            throw WorldFailure($"Unable to seal {kind} candidates.");
     }
+
+    private InvalidOperationException WorldFailure(string message) =>
+        RendererClosedException.ForWorld(world.State.Read().Conditions, message);
 
     private BarrierOutcome Finish(CandidateSet candidates, PreparedBarrierPublication? prepared = null)
     {
         var pending = world.State.Read().PendingFaultGeneration;
         prepared ??= _ports.Preparation.TryPrepare(new BarrierPublicationDraft(candidates,
             _ports.Committed.Read().Root, pending, [])).Publication
-            ?? throw new InvalidOperationException("Could not prepare the empty terrain barrier.");
+            ?? throw WorldFailure("Could not prepare the empty terrain barrier.");
         var result = _ports.Finalization.TryFinalize(prepared);
         if (result.Stamp is not { } stamp)
-            throw new InvalidOperationException($"Terrain barrier failed ({result.Status}).");
+            throw WorldFailure($"Terrain barrier failed ({result.Status}).");
         if (stamp.Kind == BarrierKind.CommitResults &&
             _ports.Observer.TryPublish(new ObserverPublicationDraft(stamp, pending, new ExplorationObserver(stamp.World))) != ObserverPublication.Published)
-            throw new InvalidOperationException("Could not publish the terrain observer.");
+            throw WorldFailure("Could not publish the terrain observer.");
         return result;
     }
 
@@ -1147,7 +1152,25 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         return ApplySunlight(ApplySky(ApplyAtmosphere(camera, weather), tick, fraction, weather, actualClock), tick, fraction);
     }
 
+    private readonly CaveSky _caveSky = new();
+
+    /// <summary>Runs once for each committed tick of a cave world.</summary>
+    private void ObserveCaveSky(VolumeStreamingCoordinator terrain, PlanetVector foot)
+    {
+        if (cave is null || !ReferenceSunlight.Enabled)
+            return;
+        var eye = WalkingEye(foot);
+        var depth = cave.Depth(eye);
+        using var lease = terrain.TryRead();
+        if (lease is null)
+            return;
+        var buildings = ReadInventory()?.Construction is { Blocks.IsEmpty: false } built ? Collision(built) : null;
+        _caveSky.Update(lease, eye, depth, buildings is null ? null :
+            (origin, direction, range) => buildings.Raycast(origin, direction, range) is not null);
+    }
+
     private VolumeCamera ApplySunlight(VolumeCamera camera, ulong tick, double fraction) =>
+        cave is not null && ReferenceSunlight.Enabled ? CaveLight.Apply(camera, _caveSky.LightDepth(cave.Depth(camera.Position))) :
         _weather is null ? camera : ReferenceSunlight.Enabled
             ? ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo)
             : orbitDemo ? camera : VolumeTreeMaterialPreview.ApplyLighting(camera, tick, fraction, volumeAurora);
@@ -1463,12 +1486,12 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             throw new InvalidOperationException($"Terrain frame rejected ({result}).");
     }
 
-    private static void RequireMesh(MeshReplacementSubmissionResult result)
+    private void RequireMesh(MeshReplacementSubmissionResult result)
     {
         if (result == MeshReplacementSubmissionResult.Closed)
             throw new RendererClosedException("Terrain mesh rejected (Closed).");
         if (result != MeshReplacementSubmissionResult.Accepted)
-            throw new InvalidOperationException($"Terrain mesh rejected ({result}).");
+            throw WorldFailure($"Terrain mesh rejected ({result}).");
     }
 
     private sealed record ExplorationObserver(WorldId World) : IWorldObserverState;

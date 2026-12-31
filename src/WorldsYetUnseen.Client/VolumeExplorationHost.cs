@@ -291,7 +291,7 @@ internal static partial class GameHost
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
             if (planet is not null && (!scripted || BiomeMeasurements.UseBiomes || propsSmoke))
                 renderHost.SetBiomes(new ReferenceBiomes(planet));
-            if (slot?.Cave is { HasCoal: true })
+            if (slot?.Cave is not null)
                 renderHost.SetCaveColors();
             if (measureR09)
                 terrain = exploration.CreateTerrain();
@@ -351,8 +351,9 @@ internal static partial class GameHost
         }
         catch (RendererClosedException error) when (!scripted && !terrainEditFeedback)
         {
-            // Closing the window stops the renderer. A flight or a loading step can notice that before the close watcher.
-            if (await WindowClosesAsync(() => window.Read().Phase).ConfigureAwait(false))
+            // Closing the window stops the renderer and the world. A walking step, a flight or a loading step can notice that
+            // before the close watcher. A recorded fault stays an error.
+            if (runtime.Diagnostics.ReadEmergency().Primary is null && await WindowClosesAsync(() => window.Read().Phase).ConfigureAwait(false))
                 reason = HostStopReason.ExternalCancellation;
             else
                 failure = error;

@@ -64,6 +64,84 @@ internal static class CaveExitTests
         }
     }
 
+    /// <summary>A dug pit under the open sky stays bright. A roof over it, a deep cave and a narrow shaft do not.</summary>
+    internal static void OpenPitsKeepTheDaylight()
+    {
+        var planet = new CavePlanet(World, CavePlanet.Seed);
+        const double y = 80, z = 80;
+        var pit = Openness(new Pit(planet.Field, y, z, 5, 6, false), 6);
+        var narrow = Openness(new Pit(planet.Field, y, z, 1.6, 9, false), 9);
+        var roofed = Openness(new Pit(planet.Field, y, z, 5, 6, true), 6);
+        Check(pit > 0.99f, $"An open pit is dark ({pit:F2}).");
+        Check(narrow is > 0.1f and < 0.7f, $"A narrow shaft has the light of a pit or of a cave ({narrow:F2}).");
+        Check(roofed < 0.01f, $"A pit with a roof is bright ({roofed:F2}).");
+        var cave = 1f;
+        InWindow(planet, planet.Field, new(4094, 33, 34), (lease, _) => cave = Watch(lease, new(4095.6, 33, 34)));
+        Check(cave < 0.01f, $"The cave far below is bright ({cave:F2}).");
+
+        var sky = new CaveSky();
+        Check(sky.LightDepth(1) == 1 && sky.LightDepth(12) == 12, "Without an open sky the depth itself must decide.");
+
+        float Openness(IPlanetBrickSource field, double deep)
+        {
+            var ground = CavePlanet.Radius + planet.Field.SampleLandform(planet.Descriptor.SampleAt(new(CavePlanet.Radius, y, z)).Vertex)
+                .Elevation / (double)PlanetDensityField.UnitsPerCell;
+            var foot = Scale(Unit(new PlanetVector(CavePlanet.Radius, y, z)), ground - deep + 0.1);
+            var result = 0f;
+            InWindow(planet, field, foot, (lease, _) => result = Watch(lease, Add(foot, Scale(Unit(foot), 1.65))));
+            return result;
+        }
+
+        float Watch(VolumeStreamingLease lease, PlanetVector eye)
+        {
+            var sky = new CaveSky();
+            var depth = planet.Depth(eye);
+            for (var tick = 0; tick < 120; tick++)
+            {
+                var before = sky.Openness;
+                sky.Update(lease, eye, depth);
+                Check(Math.Abs(sky.Openness - before) < 0.03f, "The light of a pit jumps.");
+            }
+            Check(sky.LightDepth(depth) <= depth, "The open sky made a place darker.");
+            return sky.Openness;
+        }
+    }
+
+    /// <summary>Players tell rock from ore by color, and see their own movement by the pattern on it.</summary>
+    internal static void RockColorsShowMaterialAndShape()
+    {
+        ushort[] materials = [CavePlanet.ShallowRock, CavePlanet.MiddleRock, CavePlanet.DeepRock, CavePlanet.Ore, CavePlanet.Coal];
+        foreach (var material in materials)
+        {
+            float low = float.MaxValue, high = 0, previous = 0, jump = 0;
+            for (var step = 0; step <= 4000; step++)
+            {
+                var position = new PlanetVector(4100 + step * 0.013, -30 + step * 0.021, 35 - step * 0.017);
+                var color = CavePlanet.Color(position, material);
+                Check(color == CavePlanet.Color(position, material) && color >> 24 == 255, "Rock color is not repeatable or not opaque.");
+                var red = color!.Value & 255;
+                (low, high) = (Math.Min(low, red), Math.Max(high, red));
+                jump = Math.Max(jump, step == 0 ? 0 : Math.Abs(red - previous));
+                previous = red;
+            }
+            Check(material == CavePlanet.Coal || high > 1.3f * low, $"Material {material} looks flat ({low} to {high}).");
+            Check(jump <= 3, $"Material {material} has a hard step of {jump}.");
+        }
+        for (var step = 0; step < 4000; step++)
+        {
+            var position = new PlanetVector(4060 + step * 0.02, 30 - step * 0.03, step * 0.05);
+            // Red over blue tells the rocks apart in every light and shade.
+            Check(Warmth(position, CavePlanet.Ore) > 3 && Warmth(position, CavePlanet.MiddleRock) < 1, "Ore looks like slate.");
+            Check((CavePlanet.Color(position, CavePlanet.Coal)!.Value & 255) < 14, "Coal is not black.");
+        }
+
+        static float Warmth(PlanetVector position, ushort material)
+        {
+            var color = CavePlanet.Color(position, material)!.Value;
+            return (color & 255) / (float)Math.Max(1, color >> 16 & 255);
+        }
+    }
+
     private static void RoundTrip(CavePlanet planet, double forward, double right)
     {
         var state = Start(planet);
@@ -167,6 +245,24 @@ internal static class CaveExitTests
     }
 
     /// <summary>The natural cave with solid rock between two heights of the shaft.</summary>
+    /// <summary>A round pit from the ground down, with an optional roof of two cells.</summary>
+    private sealed class Pit(PlanetGeologyField natural, double y, double z, double radius, double deep, bool roof) : IPlanetBrickSource
+    {
+        public PlanetDescriptor Descriptor => natural.Descriptor;
+        public ushort SampleMaterial(LatticeCoordinate cell) => natural.SampleMaterial(cell);
+        public long SampleDensity(LatticeCoordinate vertex)
+        {
+            var density = natural.SampleDensity(vertex);
+            var away = Math.Sqrt((vertex.Y - y) * (vertex.Y - y) + (vertex.Z - z) * (vertex.Z - z));
+            var height = Math.Sqrt((double)vertex.X * vertex.X + vertex.Y * vertex.Y + vertex.Z * vertex.Z) - CavePlanet.Radius -
+                natural.SampleLandform(vertex).Elevation / (double)PlanetDensityField.UnitsPerCell;
+            if (away > radius + 1 || roof && height > -2.5)
+                return density;
+            var free = Math.Min(radius - away, height + deep);
+            return Math.Max(density, (long)(free * PlanetDensityField.UnitsPerCell));
+        }
+    }
+
     private sealed class FilledShaft(PlanetGeologyField natural, long from, long to) : IPlanetBrickSource
     {
         public PlanetDescriptor Descriptor => natural.Descriptor;
