@@ -224,7 +224,7 @@ internal static class ReferenceFoliage
         {
             var (count, spikes, wide) = near ? (6, 5, textured ? 0.50f : 0.62f) : (7, 6, textured ? 1.04f : 1.11f);
             // Sun and needle map change the branches more than the skirts. This keeps the crown as bright when its detail changes.
-            var tone = near ? 1 : textured ? 0.85f : 1.18f;
+            var tone = near ? 1 : textured ? 0.78f : 1.18f;
             for (var skirt = 0; skirt < count; skirt++)
             {
                 var share = (skirt + 0.05f) / count;
@@ -247,7 +247,10 @@ internal static class ReferenceFoliage
                     // The gaps between the spikes lie higher, so the hem hangs like branches.
                     var height = hem + (spike ? 0 : reach * 0.16f);
                     var color = near ? spike ? 0.26f : 0.16f : spike ? 0.70f + 0.18f * Random(seed + 1) : 0.44f;
-                    return new(new(cos * radius, height, sin * radius), Vector3.Normalize(new(cos, 0.7f, sin)), needles * (color * tone),
+                    // Far away the spikes catch the sun like the top of a branch and the gaps stay dark like its underside.
+                    // Otherwise a whole skirt shines when the sun stands behind the tree.
+                    var tilt = near ? 0.7f : spike ? 5 : -2;
+                    return new(new(cos * radius, height, sin * radius), Vector3.Normalize(new(cos, tilt, sin)), needles * (color * tone),
                         SolidNeedles + new Vector2((side & 1) == 0 ? -SolidNeedlesExtent : SolidNeedlesExtent, SolidNeedlesExtent));
                 }
             }
