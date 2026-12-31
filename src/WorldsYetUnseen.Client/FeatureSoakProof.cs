@@ -18,6 +18,17 @@ internal sealed class FeatureSoakLedger
     internal long PeakBytes;
     internal int PeakHandles;
     internal (long Ore, long Coal, long Metal, long Stone, long Chests, long Modules)? Start;
+    // What the player had and wore at the last death. A session can end before the way back. Modules go back on only at
+    // the workbench, so they count as had.
+    internal (string All, string Worn) Belongings;
+
+    internal static (string All, string Worn) ReadBelongings(InventoryState items) => (List(items.Carried.Concat(items.Equipped)),
+        List(items.Equipped.Where(static stack => InventoryItems.TryGet(stack.Item, out var item) && !item.NeedsWorkbench)));
+
+    /// <summary>The amount of each item, whatever stacks it lies in.</summary>
+    internal static string List(IEnumerable<InventoryStack> stacks) =>
+        string.Join(", ", stacks.GroupBy(static stack => stack.Item).OrderBy(static item => item.Key)
+            .Select(static item => $"{item.Sum(static stack => stack.Quantity)} {item.Key}"));
 
     /// <summary>All material in the world. Chests, modules, devices and cables count with what they cost.</summary>
     internal static (long Ore, long Coal, long Metal, long Stone, long Chests, long Modules) Count(CaveInventory world)
@@ -748,8 +759,12 @@ internal sealed partial class VolumeExploration
             Check(World.Life.State is { IsDead: false, IsHealthy: false } && ReferenceEquals(alive.Items, World.Items), "A fall did not hurt or moved items.");
             while (!World.Life.State.IsDead)
                 await StepAsync(StandPlan, impact: 60).ConfigureAwait(false);
-            Check(World.Items is { Carried.IsEmpty: true, Equipped.IsEmpty: true } && World.Life.FindBundle(World.Items) is not null &&
+            var bundle = World.Life.FindBundle(World.Items);
+            Check(World.Items is { Carried.IsEmpty: true, Equipped.IsEmpty: true } && bundle is not null &&
                 World.Items.Containers.Length == alive.Items.Containers.Length + 1, "The death left no single bundle.");
+            ledger.Belongings = FeatureSoakLedger.ReadBelongings(alive.Items);
+            Check(FeatureSoakLedger.List(bundle!.Stacks) == ledger.Belongings.All,
+                $"The player had {ledger.Belongings.All}, but the bundle holds {FeatureSoakLedger.List(bundle.Stacks)}.");
             ledger.Deaths++;
 
             VolumeMovementDraft? StandPlan() => game.PlanWalkingStep(terrain, _player, 0, 0, out _);
@@ -785,6 +800,8 @@ internal sealed partial class VolumeExploration
                 if (World.Items.Carried.Any(carried => carried.Item == stack.Item) && InventoryOperations.Equip(World.Items, Slot(stack.Item)).Status == InventoryChangeStatus.Applied)
                     await RequestAsync(InventoryAction.Equip, slot: Slot(stack.Item)).ConfigureAwait(false);
             Check(World.Life.FindBundle(World.Items) is null && World.Life.State.IsHealthy && game.DescribeBundle(_player) is null, "The bundle did not give everything back.");
+            var belongings = FeatureSoakLedger.ReadBelongings(World.Items);
+            Check(belongings == ledger.Belongings, $"The player came back with {belongings.All} and wears {belongings.Worn}, but had {ledger.Belongings.All} and wore {ledger.Belongings.Worn}.");
 
             async Task TakeAndWearAsync(InventoryItem item)
             {
