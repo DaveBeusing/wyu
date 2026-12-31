@@ -90,6 +90,25 @@ internal sealed class CavePlanet
     /// It reads only the position and the material, so every renderer and every reload gets the same color.</summary>
     internal static uint? Color(PlanetVector position, ushort material)
     {
+        // A terrain mesh asks for every corner once per triangle, about six times in short order.
+        var recent = _recent ??= new Known[1 << RecentBits];
+        var hash = BitConverter.DoubleToUInt64Bits(position.X) ^ BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Y), 21) ^
+            BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Z), 42);
+        ref var known = ref recent[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> (64 - RecentBits))];
+        if (known.Color != 0 && known.Position == position && known.Material == material)
+            return known.Color;
+        var color = Paint(position, material);
+        known = new(position, color, material);
+        return color;
+    }
+
+    private const int RecentBits = 10;
+    [ThreadStatic] private static Known[]? _recent;
+
+    private readonly record struct Known(PlanetVector Position, uint Color, ushort Material);
+
+    private static uint Paint(PlanetVector position, ushort material)
+    {
         // One noise serves both: it runs for every corner that is packed.
         var patches = Noise(position.X * PatchFrequency, position.Y * PatchFrequency, position.Z * PatchFrequency);
         // Layers follow the radius. The noise bends them by up to four metres.

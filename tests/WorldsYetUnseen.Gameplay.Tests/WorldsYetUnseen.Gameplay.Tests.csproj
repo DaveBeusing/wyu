@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../../src/WorldsYetUnseen.Client/CaveExit.cs" Link="CaveExit.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CavePlanet.cs" Link="CavePlanet.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/CaveSky.cs" Link="CaveSky.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/ConstructionCollision.cs" Link="ConstructionCollision.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/FlightVector.cs" Link="FlightVector.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/HomeBeacon.cs" Link="HomeBeacon.cs" />

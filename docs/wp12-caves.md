@@ -8,6 +8,8 @@ The game uses the V2 geology field, protected cave streaming and the atomic terr
 
 Above the ground a fixed sun with terrain shadows lights the cave worlds. Between 1.5 m and 4 m below the natural ground the sun fades and a head lamp takes over. It shines from the eye in the view direction, so every wall, edge and side passage shows its shape. The view fades into darkness up to 48 m away. Openings to the sky stay bright and mark the way out. Below 16 m missing terrain at the edge of the loaded window is dark instead of sky blue.
 
+A pit that is open to the sky keeps the daylight. One ray per tick looks from the eye in one of nine directions through the published terrain and the blocks. If at least half of them reach the sky, the light of the surface reaches down to the player. A narrow shaft gets a part of it, and a roof brings the lamp back. The change takes at least three quarters of a second. More than 16 m below the ground the lamp always takes over.
+
 The rocks have natural colors with layers and patches: brown basalt, blue-gray slate, dark deep basalt, rust-brown ore and black coal. Blocks and machines have no surface normals, so in these worlds they are now lit by the ambient light alone, as in Far Horizon. Saves and terrain do not change. `WYU_WP15=off` turns the sun and the lamp off. `--tree-cutout-material-contract-proof` checks the transition from the sun to the lamp.
 
 ## Windows qualification

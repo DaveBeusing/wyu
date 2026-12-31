@@ -10,12 +10,12 @@ namespace WorldsYetUnseen.Client;
 internal static class CaveLight
 {
     // Depth below the uncarved ground in metres. The sun ends where the lamp begins.
-    internal const double SunFade = 1.5;
+    internal const double SunFade = CaveSky.Start;
     internal const double LampStart = 3;
     internal const double LampFull = 4;
     // Below this depth no opening shows the sky, so a gap at the edge of the loaded terrain stays dark.
     internal const double SkyFade = 8;
-    internal const double SkyEnd = 16;
+    internal const double SkyEnd = CaveSky.End;
     internal const float LampReach = 48;
     private const float LampNear = 5;
     private const float MaximumHaze = 0.97f;
