@@ -90,7 +90,7 @@ internal sealed partial class VolumeExploration
         var flight = cave is null || Connected ? $"{Keys.Name(GameKey.Flight)} flight | " : "";
         var test = freeTestWorld ? $"{Keys.Name(GameKey.TestActions)} test actions · " : "";
         var build = ConstructionRenderer is null ? "" : $" · {Keys.Name(GameKey.Build)} build · {Keys.Name(GameKey.UseDevice)} use a device";
-        return $"{Keys.MoveNames()} move · Mouse look | {dig} | {Keys.Name(GameKey.Scan)} scan · {Keys.Name(GameKey.Inventory)} inventory · " +
+        return $"{Keys.MoveNames()} move · Mouse look | {dig}{HoleHint} | {Keys.Name(GameKey.Scan)} scan · {Keys.Name(GameKey.Inventory)} inventory · " +
             $"{Keys.Name(GameKey.Waypoints)} waypoints{build} | {flight}{Keys.Name(GameKey.Save)} save · {Keys.Name(GameKey.SaveAndLeave)} save and leave | " +
             $"{test}{Keys.Name(GameKey.Diagnostics)} diagnostics · {Keys.Name(GameKey.Console)} console";
     }

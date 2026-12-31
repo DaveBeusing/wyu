@@ -33,6 +33,8 @@ internal static class WorkbenchTests
     {
         Require(WorkbenchRecipes.TryGet(WorkbenchRecipe.ScannerModule, out var module) && module.Product == InventoryItem.ScannerModule &&
                 module.Cost.SequenceEqual([new(InventoryItem.Metal, 6), new(InventoryItem.Coal, 4)]), "A module costs 6 metal and 4 coal.");
+        Require(WorkbenchRecipes.TryGet(WorkbenchRecipe.DigModule, out var dig) && dig is { Product: InventoryItem.DigModule, Energy: PowerRules.KilowattHour } &&
+                dig.Cost.SequenceEqual([new(InventoryItem.Metal, 8), new(InventoryItem.Coal, 6)]) && WorkbenchRecipes.All.Length == 3, "A dig module costs 8 metal, 6 coal and 1 kWh.");
         var stock = InventoryOperations.Acquire(Stock(10, 5), [new(InventoryItem.Coal, 4)]).State;
         var ordered = Applied(WorkbenchOperations.Order(Supply(coal: 1), stock, Bench, WorkbenchRecipe.ScannerModule, 1));
         Require(ordered.Inventory.Count(InventoryItem.Metal) == 4 && ordered.Inventory.Count(InventoryItem.Coal) == 0, "The order takes another material.");

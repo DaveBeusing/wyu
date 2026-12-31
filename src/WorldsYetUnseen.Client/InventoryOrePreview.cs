@@ -12,7 +12,7 @@ internal static class InventoryOrePreview
     private const long PreviouslyDepletedOrPlaced = (1L << 16) | (1L << 17);
 
     internal static bool TryCount(VolumeStreamingLease lease, PlanetGeologyField baseline, LatticeCoordinate center,
-        out MinedDeposits deposits)
+        out MinedDeposits deposits, int halfWidth = 1)
     {
         deposits = default;
         var size = lease.EditOverlayBytes;
@@ -28,16 +28,16 @@ internal static class InventoryOrePreview
             var material = bytes[split..];
 
             var (ore, coal) = (0, 0);
-            for (var x = -2; x <= 1; x++)
-            for (var y = -2; y <= 1; y++)
-            for (var z = -2; z <= 1; z++)
+            for (var x = -halfWidth - 1; x <= halfWidth; x++)
+            for (var y = -halfWidth - 1; y <= halfWidth; y++)
+            for (var z = -halfWidth - 1; z <= halfWidth; z++)
             {
                 var cell = new LatticeCoordinate(center.X + x, center.Y + y, center.Z + z);
                 var rock = baseline.SampleMaterial(cell);
                 if (rock is not (CavePlanet.Ore or CavePlanet.Coal) ||
                     TryRead(material, cell, out var previous) && (previous & PreviouslyDepletedOrPlaced) != 0)
                     continue;
-                if (!DepletesOre(density, baseline, center, cell))
+                if (!DepletesOre(density, baseline, center, halfWidth, cell))
                     continue;
                 if (rock == CavePlanet.Ore) ore++;
                 else coal++;
@@ -119,7 +119,7 @@ internal static class InventoryOrePreview
     // Preview only. The authoritative edit recomputes depletion and accepts the warning
     // only for the exact brush, inventory revision and count staged by Groundwork.
     private static bool DepletesOre(ReadOnlySpan<byte> density, PlanetGeologyField baseline, LatticeCoordinate center,
-        LatticeCoordinate cell)
+        int halfWidth, LatticeCoordinate cell)
     {
         var hadSolid = false;
         for (var x = 0; x <= 1; x++)
@@ -130,7 +130,7 @@ internal static class InventoryOrePreview
             var value = TryRead(density, corner, out var edited) ? edited : baseline.SampleDensity(corner);
             if (value >= 0)
                 continue;
-            if (Math.Abs(corner.X - center.X) > 1 || Math.Abs(corner.Y - center.Y) > 1 || Math.Abs(corner.Z - center.Z) > 1)
+            if (Math.Abs(corner.X - center.X) > halfWidth || Math.Abs(corner.Y - center.Y) > halfWidth || Math.Abs(corner.Z - center.Z) > halfWidth)
                 return false;
             hadSolid = true;
         }

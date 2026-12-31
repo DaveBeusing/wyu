@@ -116,8 +116,31 @@ internal sealed partial class VolumeExploration
         Check(filled.Cells <= mined.Cells && filled.Nearest is { } left && !Touched(left), $"Filled terrain counts as ore: {mined} became {filled}.");
         using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Scan fixture read refused."))
             Check(InventoryOrePreview.TryCount(lease, cave!.Field, center, out var deposits) && deposits.IsEmpty, "Filled terrain can be mined for ore.");
+        var large = await MineLargeAsync().ConfigureAwait(false);
         Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-        return $"{PlanetName} scan finds {before.Cells} {name} cells, {mined.Cells} after mining the nearest and {filled.Cells} after filling the hole. Median/max time: {times}.";
+        return $"{PlanetName} scan finds {before.Cells} {name} cells, {mined.Cells} after mining the nearest and {filled.Cells} after filling the hole. Median/max time: {times}. A large hole mined the {large} cells of its preview.";
+
+        // The preview of a dig module names exactly what its hole mines.
+        async Task<int> MineLargeAsync()
+        {
+            foreach (var side in new[] { 6, -6, 9, -9 })
+            {
+                var middle = center with { Z = center.Z + side };
+                MinedDeposits count;
+                using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("Scan fixture read refused."))
+                    Check(InventoryOrePreview.TryCount(lease, cave!.Field, middle, out count, TerrainDigging.ModuleHalfWidth), "A large hole has no preview.");
+                var held = ReadInventory()!.Items;
+                if (count.IsEmpty || InventoryOperations.Acquire(held, count.Amounts).Status != InventoryChangeStatus.Applied)
+                    continue;
+                (var changed, begin) = await EditWithoutRendererAsync(terrain, begin, state.Position, middle, VolumeBrushOperation.Remove, token,
+                    halfWidth: TerrainDigging.ModuleHalfWidth).ConfigureAwait(false);
+                var mine = ReadInventory()!.Items;
+                Check(changed && mine.OreCount - held.OreCount == count.Ore && mine.Count(InventoryItem.Coal) - held.Count(InventoryItem.Coal) == count.Coal,
+                    $"A large hole mined other cells than its preview {count}.");
+                return count.Ore + count.Coal;
+            }
+            throw new InvalidOperationException("The fixture has no place for a large hole.");
+        }
 
         bool Touched(PlanetVector middle) => Math.Abs(middle.X - center.X) < 2 && Math.Abs(middle.Y - center.Y) < 2 && Math.Abs(middle.Z - center.Z) < 2;
 
