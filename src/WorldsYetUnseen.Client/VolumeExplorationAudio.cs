@@ -217,14 +217,17 @@ internal sealed class GameplayAudioRuntime : IDisposable
     internal void Ambience(float amount)
     {
         if (suspended) return;
-        if(exterior.Value==0) mixer.TryPlay((int)GameplaySound.ExteriorAir,listener,100,1,2,32,true,out exterior);
-        if(cave.Value==0) mixer.TryPlay((int)GameplaySound.CaveAir,listener,100,1,3,32,true,out cave);
-        mixer.TrySetPosition(exterior,listener); mixer.TrySetPosition(cave,listener);
         var gains=GameplayAudioRecipes.CaveGains(amount);
         bool exteriorAdmitted = mixer.TrySetBusGain(2,gains.Exterior*environment);
         bool caveAdmitted = mixer.TrySetBusGain(3,gains.Cave*environment);
         evidence?.Observe(AudioCommandKind.Ambience, exteriorAdmitted && caveAdmitted,
             first: gains.Exterior*environment, second: gains.Cave*environment);
+        // A loop must never start at the mixer's default bus gain when a full
+        // queue refuses its level. The next host update retries without waiting.
+        if (!exteriorAdmitted || !caveAdmitted) return;
+        if(exterior.Value==0) mixer.TryPlay((int)GameplaySound.ExteriorAir,listener,100,1,2,32,true,out exterior);
+        if(cave.Value==0) mixer.TryPlay((int)GameplaySound.CaveAir,listener,100,1,3,32,true,out cave);
+        mixer.TrySetPosition(exterior,listener); mixer.TrySetPosition(cave,listener);
     }
     /// <summary>Rain around the listener. Without rain it starts no voice and sends no command.</summary>
     internal void Rain(float level)
