@@ -18,6 +18,32 @@ internal static class SummitSeaTests
         Check(planet.Descriptor.ParameterSha256 == "873e8cb449ac1288d383ec109faf5fe0a1d18afa498328f335801ff3ee92d4fa", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
     }
 
+    // The home beacon of a loaded world comes from its seed again. A different search would move it away from where the player began.
+    internal static void StartsAreFrozen()
+    {
+        (ulong Seed, PlanetVector Start)[] frozen =
+        [
+            (0, new(-4226.685, 6422.440, -2879.041)),
+            (1, new(-5167.615, 5741.368, 2741.198)),
+            (66, new(4450.893, 6540.646, 2142.564)),
+            (ulong.MaxValue, new(-4715.876, 5796.807, -3404.606)),
+            // The first place has water before the ore.
+            (1906020184575502131, new(-5017.181, 5750.871, -2997.434)),
+            // Only the finer search finds a place at the sea.
+            (2, new(3276.715, 7445.494, -1022.450)),
+            (150, new(3253.023, 7102.718, -2519.015)),
+            // Ore is rare in the mild parts of this planet.
+            (1590, new(3607.854, 7030.266, -2180.125)),
+            // No place at the sea has ore and coal.
+            (16911503352091354625, new(3030.904, 6015.357, -4683.314)),
+        ];
+        foreach (var (seed, start) in frozen)
+        {
+            var found = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea).PredictSpawn()!.Value;
+            Check(Length(Along(found, start, -1)) < .01, $"The start of saved worlds with seed {seed} moved to {found}.");
+        }
+    }
+
     // The whole suite checks fewer seeds, because each one builds its first terrain.
     internal static void SeedsStartDryAndLevel(int seeds)
     {
