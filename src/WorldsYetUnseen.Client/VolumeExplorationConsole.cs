@@ -568,7 +568,7 @@ internal sealed partial class VolumeExploration
 
     private string Inspect(PlanetVector position)
     {
-        var biome = cave is null ? new ReferenceBiomes(planet).Evaluate(position).Dominant.ToString() : "n/a";
+        var biome = cave is null ? new ReferenceBiomes(planet).Describe(position) : "n/a";
         var altitude = FlightVector.Length(position) - Descriptor.RadiusMeters;
         var eye = WalkingEye(position);
         var regionalWeather = _weather?.Evaluate(eye, _environmentTick,

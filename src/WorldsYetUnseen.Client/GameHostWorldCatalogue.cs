@@ -174,9 +174,14 @@ internal static partial class GameHost
                     var seed = profile == VolumeWorldSlot.WorldProfile.OrbitDemo ? OrbitDemoPreset.Seed : CavePlanet.Seed;
                     return await Task.Run(() => VolumeWorldSlot.Create(root, seed, profile)).ConfigureAwait(false);
                 }
-                if (choice.Kind is WorldCatalogueChoiceKind.NewDefault or WorldCatalogueChoiceKind.Reference)
+                if (choice.Kind is WorldCatalogueChoiceKind.NewDefault or WorldCatalogueChoiceKind.Reference or WorldCatalogueChoiceKind.SummitSea)
                 {
-                    var profile = choice.Kind == WorldCatalogueChoiceKind.NewDefault ? defaultProfile : VolumeWorldSlot.WorldProfile.Reference;
+                    var profile = choice.Kind switch
+                    {
+                        WorldCatalogueChoiceKind.NewDefault => defaultProfile,
+                        WorldCatalogueChoiceKind.SummitSea => VolumeWorldSlot.WorldProfile.SummitSea,
+                        _ => VolumeWorldSlot.WorldProfile.Reference,
+                    };
                     ulong? seed = profile == VolumeWorldSlot.WorldProfile.Cave ? CavePlanet.Seed :
                         await VolumeExploration.ChooseSeedAsync(window, overlay, token, VolumeWorldSlot.ProfileName(profile),
                             freeTestWorld ? replacementSeed ?? CavePlanet.Seed : null).ConfigureAwait(false);
@@ -481,6 +486,7 @@ internal static partial class GameHost
             WorldCatalogueChoiceKind.Connected => $"New V3 World\n{CavePlanet.ConnectedName} · seed {CavePlanet.Seed}",
             WorldCatalogueChoiceKind.Orbit => $"New {OrbitDemoPreset.DisplayName}\nSeed {OrbitDemoPreset.Seed} · sunset lighting",
             WorldCatalogueChoiceKind.Reference => "New Far Horizon World\nBiomes, weather, sky, shadows and vegetation",
+            WorldCatalogueChoiceKind.SummitSea => $"New {ReferencePlanet.SummitSeaName} World\nPreview · continents, coasts, mountains and climate zones",
             WorldCatalogueChoiceKind.Trash => "Deleted worlds\nRestore a world",
             WorldCatalogueChoiceKind.Back => "Back to the worlds",
             WorldCatalogueChoiceKind.More => "More worlds\nShow the next group of worlds",

@@ -72,12 +72,13 @@ internal static class LandingFootprint
     /// <summary>Centre of the terrain window for takeoff and landing. It must cover every pad beside the player up to the
     /// flight boundary. Windows start at brick edges, so on low ground the usual centre can end below that boundary.
     /// Only then the centre moves to the next brick edge along that axis. There all four brick layers have full detail.</summary>
-    internal static PlanetVector CoverageCenter(PlanetDescriptor planet, PlanetVector position)
+    /// <param name="floor">See <see cref="ReferencePlanet.FlightFloor"/>.</param>
+    internal static PlanetVector CoverageCenter(PlanetDescriptor planet, PlanetVector position, double floor = 0)
     {
         var up = Unit(position);
         var center = Add(position, Scale(up, 26));
         var lower = Length(position) - PadRayDepth;
-        var upper = planet.RadiusMeters + OuterHeight + 1 + GearHeight;
+        var upper = planet.RadiusMeters + floor + OuterHeight + 1 + GearHeight;
         var reach = PadDistance * upper / Length(position) + GearRadius;
         return new(Axis(center.X, up.X), Axis(center.Y, up.Y), Axis(center.Z, up.Z));
 
@@ -174,6 +175,7 @@ internal enum TakeoffStatus
     ConstructionInTheWay,
     CorridorObstructed,
     TerrainRaisedTooHigh,
+    InWater,
 }
 
 /// <summary>The player's own position before a takeoff. The craft's pad is checked separately by <see cref="LandingFootprint"/>.</summary>
@@ -226,6 +228,7 @@ internal static class LaunchSurface
         TakeoffStatus.ConstructionInTheWay => $"Takeoff blocked. A built block is in the way. Move away from it, then press {flightKey} again.",
         TakeoffStatus.CorridorObstructed => $"Takeoff blocked. Terrain is in the way of the craft. Walk into the open, then press {flightKey} again.",
         TakeoffStatus.TerrainRaisedTooHigh => "Takeoff blocked. Raised terrain nearby is too high for the flight. Remove the highest part first.",
+        TakeoffStatus.InWater => $"Takeoff blocked. The craft cannot stand in the water. Walk to dry ground, then press {flightKey} again.",
         _ => throw new ArgumentOutOfRangeException(nameof(status)),
     };
 }

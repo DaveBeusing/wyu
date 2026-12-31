@@ -15,6 +15,16 @@ public sealed class ReferenceBiomes
     private const int Midpoint = TableSize / 2;
     private const int BlendWidth = 32;
     private static readonly ColorEntry[] Palette = CreatePalette();
+    // Highland stands for cold and for dry ground without trees.
+    private static readonly ReferenceBiome[] ZoneBiomes =
+    [
+        ReferenceBiome.Highland, ReferenceBiome.Highland, ReferenceBiome.Meadow, ReferenceBiome.Steppe, ReferenceBiome.Meadow,
+        ReferenceBiome.Meadow, ReferenceBiome.Highland, ReferenceBiome.Steppe, ReferenceBiome.Meadow,
+    ];
+    // Highland has almost no rain clouds. Cold ground needs a part of the meadow weather, or no snow would ever fall on it.
+    // Of 256, in the order of the zones.
+    private static ReadOnlySpan<byte> CloudyParts => [168, 208, 0, 0, 0, 0, 0, 0, 0];
+    private readonly ReferenceClimate? _climate;
     private readonly ColorEntry[] _palette = Palette;
     private readonly double _x;
     private readonly double _y;
@@ -23,6 +33,7 @@ public sealed class ReferenceBiomes
     public ReferenceBiomes(ReferencePlanet planet)
     {
         ArgumentNullException.ThrowIfNull(planet);
+        _climate = planet.Climate;
         var seed = Mix(planet.Descriptor.Seed);
         var angle = (seed & 0xffff) * (Math.Tau / 65536);
         var scale = 256 / planet.Descriptor.RadiusMeters;
@@ -31,11 +42,33 @@ public sealed class ReferenceBiomes
         _z = Math.Sin(angle) * scale;
     }
 
-    public ReferenceBiomeBlend Evaluate(PlanetVector position) => _palette[Index(position)].Blend;
+    public ReferenceBiomeBlend Evaluate(PlanetVector position) =>
+        _climate is { } climate ? Join(climate.Evaluate(position)) : _palette[Index(position)].Blend;
+
+    /// <summary>Name of the ground at one place, as the console and the inspector show it.</summary>
+    public string Describe(PlanetVector position) => _climate is { } climate
+        ? climate.Evaluate(position).Dominant.ToString() : Evaluate(position).Dominant.ToString();
+
+    // Weather, clouds and mist know three biomes. The nine zones of a climate join into them.
+    private static ReferenceBiomeBlend Join(in ClimateSample sample)
+    {
+        Span<int> shares = stackalloc int[3];
+        for (var zone = 0; zone < ReferenceClimate.Zones; zone++)
+        {
+            var cloudy = sample.Weights[zone] * CloudyParts[zone] >> 8;
+            shares[(int)ReferenceBiome.Meadow] += cloudy;
+            shares[(int)ZoneBiomes[zone]] += sample.Weights[zone] - cloudy;
+        }
+        var dominant = shares[0] >= shares[1] && shares[0] >= shares[2] ? ReferenceBiome.Meadow :
+            shares[1] >= shares[2] ? ReferenceBiome.Steppe : ReferenceBiome.Highland;
+        return new(dominant, (byte)shares[0], (byte)shares[1], (byte)shares[2]);
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Color(PlanetVector position, ushort material)
     {
+        if (_climate is { } climate)
+            return climate.Color(position, material);
         // The generated radial relief contributes to the canonical position. The
         // existing material adds the same tint to both representations.
         ref readonly var entry = ref _palette[Index(position)];

@@ -1,0 +1,220 @@
+using System.Diagnostics;
+using System.Numerics;
+using Groundwork.Core;
+using Groundwork.Rendering;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
+using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
+
+namespace WorldsYetUnseen.Client;
+
+/// <summary>What Far Horizon never needed: mountains higher than its whole take-off, water beside the pad and bare shores.</summary>
+internal static partial class GameHost
+{
+    internal static void VerifySummitSea()
+    {
+        var world = new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678");
+        foreach (var seed in new[] { 42UL, 20261110UL })
+        {
+            var planet = new ReferencePlanet(world, seed, ReferenceWorld.SummitSea);
+            var start = planet.PredictSpawn() ?? throw new InvalidOperationException("Summit Sea has no start.");
+            Fly(planet, start);
+            LookUp(planet, start);
+            WatchTheSea(planet, start);
+            Console.WriteLine(RunEditProofWorld(world => Task.FromResult(VolumeExploration.VerifyEditClearance(world, planet))));
+            var (summit, shallow) = FindExtremes(planet);
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            foreach (var place in new[] { start, summit })
+                RunEditProofWorld(proof => VolumeExploration.ProveSummitSeaPad(proof, planet, place, dry: true, cancel.Token));
+            RunEditProofWorld(proof => VolumeExploration.ProveSummitSeaPad(proof, planet, shallow, dry: false, cancel.Token));
+            Console.WriteLine(RunEditProofWorld(proof => VolumeExploration.ProveDistantProps(proof, planet, slanted: false, cancel.Token)));
+            Console.WriteLine(ReferenceProps.VerifyForests(planet, cancel.Token));
+        }
+    }
+
+    // The whole planned flight, without terrain. The orbit must clear every mountain below it.
+    private static void Fly(ReferencePlanet planet, PlanetVector pad)
+    {
+        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, planet.StartHeading(pad));
+        var clearance = double.MaxValue;
+        while (flight.Phase != ProceduralFlightPhase.Landed)
+        {
+            var next = flight.Propose();
+            if (flight.Phase == ProceduralFlightPhase.FinalApproach && Length(next.Position) <= Length(pad))
+                next = next with { Position = pad, Grounded = true };
+            var orbiting = flight.Phase == ProceduralFlightPhase.Orbit;
+            flight.Accept(next);
+            if (orbiting && flight.Tick % 12 == 0)
+                clearance = Math.Min(clearance, Length(next.Position) - planet.Descriptor.RadiusMeters - planet.FlightFloor(next.Position));
+        }
+        if (!flight.CompletedOrbit || flight.Tick > 30_000 || clearance < 100)
+            throw new InvalidOperationException($"The flight of seed {planet.Descriptor.Seed} passes {clearance:0} m above the ground in {flight.Tick} steps.");
+        Console.WriteLine(FormattableString.Invariant(
+            $"PASS: Summit Sea flight seed {planet.Descriptor.Seed}: {flight.Tick / 60} s, at least {clearance:0} m above the ground."));
+    }
+
+    // Clouds, mist and the scattering of the air have limits that were chosen on the smaller planet.
+    private static void LookUp(ReferencePlanet planet, PlanetVector start)
+    {
+        var options = VolumeAuroraOptions.Parse(["--preview-clouds", "--preview-ground-fog", "--preview-cloud-layers"]);
+        var weather = new ReferenceWeather(planet);
+        var up = Unit(start);
+        var look = planet.StartHeading(start);
+        foreach (var height in new[] { 1.65, 60, 310 })
+            for (var tick = 0UL; tick < 36_000; tick += 3_000)
+            {
+                var eye = Add(start, Scale(up, height));
+                var sky = ReferenceSky.Create(eye, ProceduralGlobe.Float(look), ProceduralGlobe.Float(up), 1, planet.Descriptor.Seed, tick, 0, 0,
+                    radius: planet.Descriptor.RadiusMeters) with { Celestial = null };
+                sky = VolumeAuroraProfile.Apply(VolumeAuroraProfile.SelectBackground(sky, tick, 0), planet.Descriptor.Seed, tick, 0, options);
+                sky = VolumeExploration.PrepareFlightCaptureSky(sky, eye, planet.Descriptor.Seed, (tick, 0), (tick, 0), weather, options, null);
+                if (!VolumeCloudProfile.ValidSky(sky) || sky.CloudLayers is null || height < 2 && sky.GroundFog is null)
+                    throw new InvalidOperationException($"The sky of seed {planet.Descriptor.Seed} at {height} m and step {tick} lacks clouds or mist.");
+            }
+    }
+
+    // The sea follows the day and the height without a jump, and it stands still with the clock.
+    private static void WatchTheSea(ReferencePlanet planet, PlanetVector start)
+    {
+        RenderWater At(double height, ulong tick, double fraction = 0, float clouds = .2f)
+        {
+            var up = Unit(start);
+            var eye = Scale(up, planet.Descriptor.RadiusMeters + height);
+            var sky = ReferenceSky.Create(eye, ProceduralGlobe.Float(planet.StartHeading(start)), ProceduralGlobe.Float(up), 1, planet.Descriptor.Seed,
+                tick, fraction, 0, radius: planet.Descriptor.RadiusMeters);
+            return ReferenceWater.Create(planet, eye, sky, clouds, tick, fraction);
+        }
+
+        static float Light(Vector3 color) => (color.X + color.Y + color.Z) / 3;
+        var (noon, dusk, night) = (At(2, 9_000), At(2, 18_000), At(2, 27_000));
+        Check(Light(noon.Deep) > 2 * Light(dusk.Deep) && Light(dusk.Deep) > 10 * Light(night.Deep), "The sea does not follow the daylight.");
+        Check(noon.Zenith.Z > 1.3f * noon.Zenith.X && dusk.Horizon.X > 1.3f * dusk.Horizon.Z, "The sea reflects no blue noon or no red evening.");
+        Check(Light(At(2, 9_000, clouds: 1).Zenith - noon.Zenith) > 0 && At(2, 9_000, clouds: 1).Wind > noon.Wind, "Clouds change neither sky nor wind.");
+        Check(At(2, 9_000) == noon && At(2, 9_000, .5).Seconds > noon.Seconds, "The sea moves while the clock stands or stands while it runs.");
+
+        // The switch to the globe happens at one height, and the climb takes 24 seconds.
+        var (previous, jump) = (noon, 0f);
+        for (var height = 2.5; height <= 320; height += .5)
+        {
+            var next = At(height, 9_000);
+            jump = MathF.Max(jump, MathF.Max(Largest(next.Deep - previous.Deep), MathF.Max(Largest(next.Zenith - previous.Zenith),
+                MathF.Max(Largest(next.Horizon - previous.Horizon), Largest(next.Extinction - previous.Extinction)))));
+            previous = next;
+        }
+        for (var tick = 0UL; tick < 36_000; tick += 10)
+            jump = MathF.Max(jump, Largest(At(2, tick + 10).Horizon - At(2, tick).Horizon));
+        Check(jump < .02f, $"The sea changes by {jump} within one frame.");
+        var started = Stopwatch.GetTimestamp();
+        for (var tick = 0UL; tick < 2_000; tick++)
+            _ = At(2, tick);
+        Console.WriteLine(FormattableString.Invariant(
+            $"PASS: Summit Sea water seed {planet.Descriptor.Seed}: largest step {jump:0.0000}, {Stopwatch.GetElapsedTime(started).TotalMicroseconds / 2_000:0.0} us for each frame."));
+
+        static float Largest(Vector3 change) => MathF.Max(MathF.Abs(change.X), MathF.Max(MathF.Abs(change.Y), MathF.Abs(change.Z)));
+    }
+
+    // Level ground high in the mountains, and level sea floor that a player can stand on.
+    private static (PlanetVector Summit, PlanetVector Shallow) FindExtremes(ReferencePlanet planet)
+    {
+        PlanetVector? summit = null, shallow = null;
+        var highest = 90d;
+        for (var index = 0; index < 60_000; index++)
+        {
+            var x = (2 * index + 1) / 60_000d - 1;
+            var ring = Math.Sqrt(1 - x * x);
+            var up = new PlanetVector(x, ring * Math.Cos(index * 2.399963229728653), ring * Math.Sin(index * 2.399963229728653));
+            var radius = planet.Descriptor.RadiusMeters;
+            var rough = planet.DistantHeight(Scale(up, radius));
+            if (rough <= highest - 4 && (shallow is not null || rough is not (> -4 and < 2)))
+                continue;
+            var place = Scale(up, radius + planet.GroundHeight(Scale(up, radius)));
+            var height = planet.GroundHeight(place);
+            if (height <= highest && (shallow is not null || height is not (> -1.4 and < -.6)) || !Level())
+                continue;
+            if (height > highest)
+                (summit, highest) = (place, height);
+            else
+                shallow ??= place;
+
+            bool Level()
+            {
+                var axis = Unit(new(0, -up.Z, up.Y));
+                var other = new PlanetVector(axis.Y * up.Z - axis.Z * up.Y, axis.Z * up.X - axis.X * up.Z, axis.X * up.Y - axis.Y * up.X);
+                for (var turn = 0; turn < 8; turn++)
+                {
+                    var (sine, cosine) = Math.SinCos(turn * Math.Tau / 8);
+                    if (Math.Abs(planet.GroundHeight(Add(place, Add(Scale(axis, 6 * cosine), Scale(other, 6 * sine)))) - height) > (height < 0 ? .3 : 1.5))
+                        return false;
+                }
+                return true;
+            }
+        }
+        return (summit ?? throw new InvalidOperationException("No level summit."), shallow ?? throw new InvalidOperationException("No level shallow."));
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    internal static async Task<string> ProveSummitSeaPad(WorldSafetyPorts world, ReferencePlanet planet, PlanetVector place, bool dry,
+        CancellationToken token)
+    {
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var heading = planet.StartHeading(place);
+        var selection = exploration.SelectTerrain(LandingFootprint.CoverageCenter(planet.Descriptor, place, exploration.FlightFloor(place)),
+            heading, supportCells: LandingFootprint.SupportCells);
+        _ = await exploration.PublishPropProofTerrain(terrain, planet, place, selection, 1, token).ConfigureAwait(false);
+        exploration._selection = selection;
+        var reasons = new List<string>();
+        foreach (var anchor in LandingFootprint.Anchors(new PlanetWalkState(place, heading, default)))
+        {
+            if (!exploration.TryFlightPad(terrain, anchor, out var pad, out _, out var blocked, out var status) && dry)
+            {
+                reasons.Add(blocked);
+                continue;
+            }
+            Require(dry ? Math.Abs(Length(pad) - Length(place)) < 5 : status == TakeoffStatus.InWater,
+                $"The pad at {Length(place) - planet.Descriptor.RadiusMeters:0} m is wrong ({status}).");
+            return "";
+        }
+        throw new InvalidOperationException($"No pad at {Length(place) - planet.Descriptor.RadiusMeters:0} m: {string.Join(", ", reasons)}.");
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    /// <summary>The fast look at edited cells must give the answer of the exact one, also on the steepest ground.</summary>
+    internal static string VerifyEditClearance(WorldSafetyPorts world, ReferencePlanet planet)
+    {
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        var random = new Random(4);
+        var radius = planet.Descriptor.RadiusMeters;
+        var peaks = Enumerable.Range(0, 4_000).Select(_ => Unit(new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5)))
+            .OrderByDescending(direction => planet.DistantHeight(Scale(direction, radius))).Take(6).ToArray();
+        var spent = TimeSpan.Zero;
+        var (cells, above) = (0, 0);
+        foreach (var peak in peaks)
+        {
+            var middle = Scale(peak, radius + planet.FlightFloor(Scale(peak, radius)) + LandingFootprint.OuterHeight - 8);
+            var (known, floor) = (default(PlanetVector), double.NegativeInfinity);
+            // Around the limit itself, and one block of cells as a brush leaves it.
+            foreach (var lift in new[] { 0, -LandingFootprint.OuterHeight })
+            for (var index = 0; index < 4_096; index++)
+            {
+                var vertex = Add(middle, new((index & 15) - 8, (index >> 4 & 15) - 8, (index >> 8) - 8));
+                vertex = Add(vertex, Scale(peak, lift));
+                var started = Stopwatch.GetTimestamp();
+                var fast = Length(vertex) > radius + LandingFootprint.OuterHeight - 8 && exploration.IsAboveClearance(vertex, ref known, ref floor);
+                spent += lift == 0 ? default : Stopwatch.GetElapsedTime(started);
+                if (fast != Length(vertex) > exploration.FlightBoundary(vertex) - 8)
+                    throw new InvalidOperationException($"The clearance of the edited cell {vertex} differs.");
+                (cells, above) = (cells + 1, above + (fast ? 1 : 0));
+            }
+        }
+        if (above == 0 || above == cells)
+            throw new InvalidOperationException("The clearance check met one side of the limit only.");
+        return FormattableString.Invariant(
+            $"PASS: clearance of {cells} edited cells on the summits of seed {planet.Descriptor.Seed}, {spent.TotalMicroseconds / (cells / 2):0.00} us for each cell close to the ground.");
+    }
+}

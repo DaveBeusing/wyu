@@ -69,13 +69,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private ReferencePlanet planet => reference ?? throw new InvalidOperationException("This world uses cave geology.");
     private PlanetDescriptor Descriptor => cave?.Descriptor ?? planet.Descriptor;
     private IPlanetBrickSource Field => (IPlanetBrickSource?)cave?.Field ?? planet.Field;
-    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave?.DisplayName ?? ReferencePlanet.DisplayName;
+    private string PlanetName => orbitDemo ? OrbitDemoPreset.DisplayName : cave?.DisplayName ?? planet.Name;
 
     internal VolumeStreamingCoordinator CreateTerrain(bool restore = true) => CreateTerrain(restore ? slot?.Resume : null);
 
     private VolumeStreamingCoordinator CreateTerrain(VolumeCheckpoint? resume)
     {
-        var unit = Charge(SelectTerrain(cave is null ? new(16, ReferencePlanet.RadiusMeters, 16) : CavePlanet.SurfaceProbe, East));
+        var unit = Charge(SelectTerrain(cave is null ? new(16, Descriptor.RadiusMeters, 16) : CavePlanet.SurfaceProbe, East));
         // These six generation credits also bound the memory of loose rocks, see LooseBodyMemory.
         var baseline = unit.Retained + unit.Retained;
         baseline = baseline with { LeaseSlots = baseline.LeaseSlots + 16, CpuBytes = baseline.CpuBytes + 32L * OverlayLimit };
@@ -164,9 +164,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
         foreach (var candidate in _sceneView?.Starts(planet) ?? planet.FindSpawnCandidates())
         {
-            await LoadAsync(terrain, renderer, candidate, East, PlanetLocalFrame.Create(candidate), token).ConfigureAwait(false);
+            var heading = planet.StartHeading(candidate);
+            await LoadAsync(terrain, renderer, candidate, heading, PlanetLocalFrame.Create(candidate), token).ConfigureAwait(false);
             if (planet.TryConfirmSpawn(terrain, candidate, out var site) && site.Terrain == _published)
-                return StartAtHome(new(site.Foot, East, default));
+                return StartAtHome(new(site.Foot, heading, default));
         }
         throw new InvalidOperationException("The seed has no collision-verified spawn.");
     }
@@ -553,7 +554,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             else
             {
-                draft = PlanWalkingStep(terrain, state, speed * x / divisor, speed * z / divisor, out status);
+                draft = PlanWalkingStep(terrain, state, speed * x / divisor, speed * z / divisor, out status,
+                    scripted ? 0 : speed * Keys.Axis(input, GameKey.Climb, GameKey.Second));
             }
 
             ReportWalkingBudget(status, terrain, state, begin, forward, right, angle, speed, x, z, divisor);
@@ -569,7 +571,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
-                ObserveRain(terrain, draft!.Result.State.Position);
+                ObserveSwimming(draft!.Result);
+                ObserveRain(terrain, draft.Result.State.Position);
                 ObserveCaveSky(terrain, draft.Result.State.Position);
                 if (!consoleInput) ObserveWalkingAudio(terrain, state, draft.Result);
             }
@@ -666,7 +669,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (overlay is not null)
             {
                 var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? $"Movement held by carried load\n{Keys.Name(GameKey.Inventory)} inventory" :
-                    ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? null : CaveHint(terrain, state)));
+                    ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? SwimmingHint(state.Position) : CaveHint(terrain, state)));
                 overlay.Menu = JoinSidebar(JoinSidebar(JoinSidebar(DescribeLife(), sidebar), ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
@@ -1116,7 +1119,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var (tick, fraction) = _previewTime is { } preview ? (preview, 0d) : actualClock;
         var camera = ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, NearViewFarPlane, Vector4.One, Sky),
             tick, fraction, actualClock);
-        return camera with { Rain = VisibleRain(camera, actualClock) };
+        return camera with { Rain = VisibleRain(camera, actualClock), Water = VisibleWater(camera, actualClock) };
     }
 
     private (Vector3 Direction, Vector3 Up) WalkingView(PlanetVector foot, PlanetVector heading)
@@ -1193,7 +1196,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (!RenderSkyEnabled) return camera;
         var sky = ReferenceSky.Create(camera.Position, camera.Forward, camera.Up, camera.FieldOfView,
             Descriptor.Seed, tick, fraction, weather?.FogOpacity ?? 0,
-            orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo);
+            orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo, Descriptor.RadiusMeters);
         if (volumeAurora is not null)
         {
             sky = VolumeAuroraProfile.SelectBackground(sky, tick, fraction, orbitDemo);
@@ -1249,7 +1252,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             Fog = null, Tint = Vector4.One, ClearColor = Sky, Sky = null,
         };
         var generation = _published.Generation;
-        var height = ReferencePlanet.RadiusMeters;
+        var height = Descriptor.RadiusMeters;
         var timestampPairs = Environment.GetEnvironmentVariable("WYU_PACKAGE_E_TIMESTAMP_PAIRS") == "1";
         foreach (var phase in new[] { "clear", "dense", "boundary" })
         {

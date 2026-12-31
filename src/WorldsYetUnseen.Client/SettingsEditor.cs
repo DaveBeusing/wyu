@@ -63,7 +63,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
     private const int ApplyRow = 11;
     private const int CancelRow = 12;
     private const int ResetRow = 13;
-    private const int SkyBackRow = 5;
+    private const int SkyBackRow = 6;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
@@ -180,7 +180,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
         var direction = Pressed(input, InputControl.Left) ? -1 : Pressed(input, InputControl.Right) ? 1 : 0;
         var sky = _draft.Sky;
         if (direction != 0)
-            _draft = _draft with
+            _draft = _skySelection == 5 ? _draft with { Sea = !_draft.Sea } : _draft with
             {
                 Sky = _skySelection switch
                 {
@@ -209,7 +209,8 @@ internal sealed class SettingsEditor(SettingsTarget target)
         [
             $"Night sky {night}", $"Clouds {sky.Clouds}", $"Ground fog {(sky.GroundFog ? "On" : "Off")}",
             $"Distant hills {(sky.DistantHills ? "On" : "Off")}",
-            $"Rain {(!sky.Rain ? "Off" : sky.RainFalls ? "On" : "On (needs Clouds Layers)")}", "Back",
+            $"Rain {(!sky.Rain ? "Off" : sky.RainFalls ? "On" : "On (needs Clouds Layers)")}",
+            $"Sea {(_draft.Sea ? "On" : "Off")} (Summit Sea, at once)", "Back",
         ];
         labels[_skySelection] = "> " + labels[_skySelection];
         var status = target.SkyStatus is { } text ? $"{text} | " : "";

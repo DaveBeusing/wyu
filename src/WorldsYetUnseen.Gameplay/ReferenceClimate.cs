@@ -40,6 +40,8 @@ public sealed class ReferenceClimate
     // Zones lie in a table over temperature and moisture. The edges are wide enough that neighbours always blend.
     private const int TemperatureSteps = 256, MoistureSteps = 64;
     private const double Coldest = -32, Hottest = 32;
+    // Part of the ground color that a closed group of trees replaces.
+    private const double FloorShare = .85;
     private const int CellSize = 64, CellSlots = 1024;
     private static readonly Entry[] Table = CreateTable();
     // The palette and its blends are display values. The scene lights and fogs linear ones.
@@ -48,6 +50,7 @@ public sealed class ReferenceClimate
 
     private readonly uint _seed;
     private readonly double _radius;
+    private readonly ReferenceGroves _groves;
     private readonly Func<PlanetVector, double>? _inland;
     // Immutable cells of pure function values. A lost race only repeats work.
     private readonly Cell?[] _cells = new Cell?[CellSlots];
@@ -60,6 +63,7 @@ public sealed class ReferenceClimate
             throw new ArgumentOutOfRangeException(nameof(radiusMeters));
         _seed = unchecked((uint)Mix(seed ^ 0x434C494D415445UL));
         _radius = radiusMeters;
+        _groves = new(seed, radiusMeters);
         _inland = inland;
     }
 
@@ -94,10 +98,18 @@ public sealed class ReferenceClimate
         ref readonly var entry = ref Table[Index(temperature, moisture)];
         double red = entry.Red, green = entry.Green, blue = entry.Blue;
 
-        // Sand from the sea to about three metres above it, colder shores are gravel. It darkens with the depth.
-        if (height < 3.4)
+        // Needles, dead leaves and shade under the groups of trees. Beach, rock and snow lie on top of it.
+        if (height > .4 && level > .62 && Trees(temperature, moisture) is > 0 and var trees)
         {
-            var shore = 1 - Smooth((height - 1.2) / 2.2);
+            var shade = FloorShare * Math.Min(1, 2 * trees) * _groves.Density(position, trees);
+            Blend(ref red, ref green, ref blue, 66, 58, 38, shade);
+        }
+
+        // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
+        // coasts rise slowly. It darkens with the depth.
+        if (height < 2.6)
+        {
+            var shore = 1 - Smooth((height - .4) / 2.2);
             var warm = Smooth((temperature + 2) / 10);
             var light = 1 - .55 * Smooth(-height / 30);
             Blend(ref red, ref green, ref blue, (128 + 82 * warm) * light, (128 + 62 * warm) * light, (126 + 20 * warm) * light, shore);
@@ -188,7 +200,8 @@ public sealed class ReferenceClimate
         temperature = (float)(warmth + 5 * Noise(x * wide, y * wide, z * wide, 0) + 2 * Noise(x * narrow, y * narrow, z * narrow, 1));
 
         // Wet at the equator and in the middle latitudes, dry between them and at the poles.
-        var belts = Math.Cos(6 * Math.Asin(Math.Min(1, pole)));
+        // The polynomial is the cosine of six times the latitude, without functions that differ between processors.
+        var belts = 1 + square * (-18 + square * (48 - 32 * square));
         var regional = .7 * Noise(x * wide, y * wide, z * wide, 11) + .3 * Noise(x * narrow, y * narrow, z * narrow, 12);
         var inland = _inland is null ? .4 : Math.Clamp(_inland(new(x, y, z)), 0, 1);
         moisture = (float)Math.Clamp(.60 + .20 * belts + .62 * regional - .22 * inland, 0, 1);
@@ -201,12 +214,24 @@ public sealed class ReferenceClimate
         return Math.Clamp(t, 0, TemperatureSteps - 1) * MoistureSteps + m;
     }
 
+    // The share of trees moves the edge of a group, so one step of the table would show on the ground. This joins the steps.
+    private static double Trees(double temperature, double moisture)
+    {
+        var t = Math.Clamp((temperature - Coldest) * ((TemperatureSteps - 1) / (Hottest - Coldest)), 0, TemperatureSteps - 1.001);
+        var m = Math.Clamp(moisture * (MoistureSteps - 1), 0, MoistureSteps - 1.001);
+        var index = (int)t * MoistureSteps + (int)m;
+        double low = Table[index].Trees, high = Table[index + MoistureSteps].Trees;
+        low += (Table[index + 1].Trees - low) * (m - (int)m);
+        high += (Table[index + MoistureSteps + 1].Trees - high) * (m - (int)m);
+        return low + (high - low) * (t - (int)t);
+    }
+
     private static Entry[] CreateTable()
     {
         ReadOnlySpan<(double Red, double Green, double Blue)> colors =
         [
-            (222, 230, 240), (124, 122, 98), (72, 98, 74), (150, 141, 84), (94, 138, 66), (62, 108, 54),
-            (206, 172, 112), (168, 148, 78), (46, 104, 44),
+            (222, 230, 240), (124, 122, 98), (80, 94, 66), (150, 141, 84), (104, 124, 64), (80, 100, 52),
+            (206, 172, 112), (168, 148, 78), (62, 94, 42),
         ];
         var table = new Entry[TemperatureSteps * MoistureSteps];
         Span<double> shares = stackalloc double[Zones];
@@ -249,7 +274,7 @@ public sealed class ReferenceClimate
                 blue += shares[zone] * colors[zone].Blue;
             }
             weights[dominant] += (byte)rest;
-            table[t * MoistureSteps + m] = new((ClimateZone)dominant, weights, (float)red, (float)greenChannel, (float)blue);
+            table[t * MoistureSteps + m] = new((ClimateZone)dominant, weights, (float)red, (float)greenChannel, (float)blue, (float)ReferencePlants.TreeShare(weights));
         }
         return table;
 
@@ -310,5 +335,5 @@ public sealed class ReferenceClimate
 
     private sealed record Cell(int X, int Y, int Z, Vector256<float> Temperature, Vector256<float> Moisture);
 
-    private readonly record struct Entry(ClimateZone Dominant, ClimateWeights Weights, float Red, float Green, float Blue);
+    private readonly record struct Entry(ClimateZone Dominant, ClimateWeights Weights, float Red, float Green, float Blue, float Trees);
 }

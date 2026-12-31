@@ -1,4 +1,5 @@
 using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -27,7 +28,8 @@ internal sealed class ProceduralFlight
         _up = Unit(pad);
         _east = Unit(Subtract(heading, Scale(_up, Dot(_up, heading))));
         _mu = PlanetSurfaceWalker.GravityStrength * radius * radius;
-        _orbitRadius = radius + 160;
+        // 160 m on Far Horizon. A larger planet has higher mountains and more air.
+        _orbitRadius = radius + 160 * (radius / ReferencePlanet.RadiusMeters);
         _angularSpeed = Math.Sqrt(_mu / _orbitRadius / _orbitRadius / _orbitRadius);
         State = new PlanetFlightState(pad, default, PlanetFlightOrientation.Identity, Grounded: true);
     }

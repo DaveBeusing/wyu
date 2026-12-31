@@ -529,7 +529,7 @@ internal static partial class ProceduralGlobe
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
         bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null)
     {
-        var globe = Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        var globe = Build(planet.Descriptor, planet.SampleDistantLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
         // The textured and the grouped globe have their own bounds and keep the plain surface.
         if (hills is null || textured || mode != MeshMode.Baseline)
             return globe;
@@ -801,7 +801,7 @@ internal static partial class ProceduralGlobe
         new(sequence, camera.Sky is not null || camera.Fog is not null ? camera.ClearColor : Space,
             new RenderScene(Matrix4x4.Identity, camera.Tint,
                 Matrix4x4.CreateLookTo(Float(camera.Position), camera.Forward, camera.Up), FieldOfView, 1f, 10_000f)
-            { Sunlight = camera.Sunlight })
+            { Sunlight = camera.Sunlight, Water = camera.Water })
         { Sky = camera.Sky };
 
     internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere)

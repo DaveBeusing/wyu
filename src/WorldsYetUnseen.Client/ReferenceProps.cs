@@ -28,8 +28,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
     private static readonly Lazy<D3D12PropAsset[]> StoneAssets = new(() =>
         [Assets.Value[0], ReferenceStones.Boulder, TreeUvMaterials.Enabled ? ReferenceFoliage.TexturedTree : Assets.Value[2], ReferenceStones.ScreeAsset]);
-    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant);
+    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, planet.Climate is not null);
     private readonly ReferenceBiomes _biomes = new(planet);
+    private readonly ReferenceGroves _groves = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
     private readonly Dictionary<PropCellKey, PlanetVector>? _observedBoulders = orbitBoulder && observeBoulder ? [] : null;
     private D3D12PropCells? _stream;
@@ -64,7 +65,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
 
     internal void Attach(D3D12Renderer renderer)
     {
-        var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 8),
+        var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 2 * _assets.Length),
             InstancesPerCell, planet.Descriptor.Seed, Recipe, _assets, Fade);
         renderer.AttachPropCells(stream);
         UseAttachedStream(stream);
@@ -382,11 +383,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 var up = Unit(surface);
                 var elevation = ExpectedElevation(surface);
                 supports.Add(planet.Descriptor.SampleAt(Scale(up, radius + elevation)).Vertex);
-                if (!TryStand(lease, ordinal, hash, up, elevation, hits, out var kind, out var foot, out var ground))
+                if (!TryStand(lease, ordinal, hash, up, elevation, hits, out var kind, out var size, out var foot, out var ground))
                     continue;
                 if (placements.Count == 0)
                     origin = foot;
-                placements.Add(Place(ordinal, kind, hash, up, foot, origin, ground));
+                placements.Add(Place(ordinal, kind, size, hash, up, foot, origin, ground));
             }
             result.Add(new(request, origin, placements.ToArray(), supports.ToArray()));
         }
@@ -395,9 +396,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
 
     /// <summary>What a candidate becomes on the published ground, if anything. Drawing and collision share this answer.</summary>
     private bool TryStand(VolumeStreamingLease lease, uint ordinal, ulong hash, PlanetVector up, double elevation,
-        Span<VolumeRayHit> hits, out int kind, out PlanetVector foot, out PlanetVector ground)
+        Span<VolumeRayHit> hits, out int kind, out float size, out PlanetVector foot, out PlanetVector ground)
     {
-        (kind, foot, ground) = (0, default, default);
+        (kind, size, foot, ground) = (0, Size(hash), default, default);
         var radius = planet.Descriptor.RadiusMeters;
         var ray = lease.Raycast(Scale(up, radius + elevation + SampleReach), Scale(up, radius + elevation - SampleReach), hits);
         if (ray.Status != VolumeQueryStatus.Contact || Dot(up, hits[0].Normal) < MinimumSlope)
@@ -405,6 +406,14 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         (foot, ground) = (hits[0].Position, hits[0].Normal);
         if (ClearsLandingPad(foot))
             return false;
+        if (planet.Climate is { } climate)
+        {
+            // The generated ground decides, not the mesh. So a plant stays the same when the window reaches it or a player digs beside it.
+            kind = (int)ReferencePlants.Choose(climate.Evaluate(Scale(up, radius + elevation)), _groves, up, elevation, ordinal, hash, out var tree);
+            if (tree > 0)
+                size = tree;
+            return kind != (int)ReferencePlant.None;
+        }
         var biome = _biomes.Evaluate(foot).Dominant;
         kind = Kind(ordinal, biome);
         return kind != 0 || biome != ReferenceBiome.Highland || (hash & 1) != 0;
@@ -442,10 +451,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     };
 
     // Keep the initial landing/launch footprint clear.
-    private static bool ClearsLandingPad(PlanetVector foot) =>
-        Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
+    private bool ClearsLandingPad(PlanetVector foot) => planet.HasSea
+        ? planet.PredictSpawn() is { } start && Length(Subtract(foot, start)) < 6
+        : Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
 
-    private PropPlacement Place(uint ordinal, int kind, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin,
+    private PropPlacement Place(uint ordinal, int kind, float scale, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin,
         PlanetVector ground)
     {
         var normalVector = Vector3.Normalize(new((float)up.X, (float)up.Y, (float)up.Z));
@@ -458,12 +468,14 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
         var rotation = tilt * spin;
         var offset = Vector3.Zero;
-        var scale = Size(hash);
         if (texturedStones && kind is (1 or 3))
         {
             (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
             tint = ReferenceStones.Tint(hash);
         }
+        // A fallen trunk lies along the slope.
+        else if (kind == (int)ReferencePlant.DeadWood)
+            rotation = ReferenceStones.Tilt(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z))) * spin;
         return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
     }
 
@@ -498,9 +510,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return value ^ (value >> 31);
     }
 
-    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant)
+    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant, bool undergrowth)
     {
         var assets = texturedStones ? StoneAssets.Value : orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
+        if (undergrowth)
+            assets = [.. assets, .. ReferenceFoliage.Undergrowth];
         return distant ? WithDistantRange(assets) : assets;
     }
 
