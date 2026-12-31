@@ -4,6 +4,12 @@ From the alpha launcher, open **New World**, then press **Up** to select **New C
 
 The game uses the V2 geology field, protected cave streaming and the atomic terrain/inventory publication from Groundwork. The V2 slot manifest and game payload keep the original WP11 planet save selection available. Ore inventory and terrain depletion come from the same finalized checkpoint. The route is a fixed seed qualification fixture.
 
+## Light and rock colors
+
+Above the ground a fixed sun with terrain shadows lights the cave worlds. Between 1.5 m and 4 m below the natural ground the sun fades and a head lamp takes over. It shines from the eye in the view direction, so every wall, edge and side passage shows its shape. The view fades into darkness up to 48 m away. Openings to the sky stay bright and mark the way out. Below 16 m missing terrain at the edge of the loaded window is dark instead of sky blue.
+
+The rocks have natural colors with layers and patches: brown basalt, blue-gray slate, dark deep basalt, rust-brown ore and black coal. Blocks and machines have no surface normals, so in these worlds they are now lit by the ambient light alone, as in Far Horizon. Saves and terrain do not change. `WYU_WP15=off` turns the sun and the lamp off. `--tree-cutout-material-contract-proof` checks the transition from the sun to the lamp.
+
 ## Windows qualification
 
 - The WP12 qualification used Groundwork package `0.1.0-dev.43301223359.1`. [Immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.43301223359.1-immutable)

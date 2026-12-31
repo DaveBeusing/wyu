@@ -127,5 +127,5 @@ internal static partial class ProceduralGlobe
     }
 
     private static uint SurfaceColor(PlanetVector position, ushort material, ReferenceBiomes? biomes) =>
-        biomes?.Color(position, material) ?? (material == (ushort)ReferenceTerrainMaterial.Basalt ? 0xff6f806au : 0xff76a3c4u);
+        biomes?.Color(position, material) ?? (CavePlanet.SupportsMaterial(material) ? CavePlanet.GlobeColor(material) : material == (ushort)ReferenceTerrainMaterial.Basalt ? 0xff6f806au : 0xff76a3c4u);
 }

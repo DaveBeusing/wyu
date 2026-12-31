@@ -25,6 +25,7 @@ public static class TreeCutoutMaterialProof
         GravelGroundProof.Verify(appearance);
         ReferenceSceneColor.Verify();
         ReferenceSunlight.Verify();
+        CaveLight.Verify();
         VolumeExploration.VerifyPresentationTimeContract();
         var baseline = OrbitTerrainMaterials.LoadWithPropMaterials(true);
         var palette = appearance.PropPalette ?? throw new InvalidOperationException("Missing cutout prop palette.");

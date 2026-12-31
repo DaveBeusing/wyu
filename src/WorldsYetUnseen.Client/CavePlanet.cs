@@ -1,3 +1,4 @@
+using System.Numerics;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 
@@ -70,12 +71,65 @@ internal sealed class CavePlanet
 
     internal static bool SupportsMaterial(ushort material) => material is ShallowRock or MiddleRock or DeepRock or Ore or Coal;
 
-    /// <summary>The engine has three rock colors. Coal needs one of its own, so worlds with coal set all colors here.</summary>
-    internal static uint? Color(PlanetVector position, ushort material) => material switch
+    // Linear RGB albedo in 1/255. The scene color output encodes it for the display.
+    private static readonly Vector3 ShallowAlbedo = new(65, 46, 31);
+    private static readonly Vector3 SlateAlbedo = new(35, 43, 52);
+    private static readonly Vector3 DeepAlbedo = new(38, 30, 34);
+    private static readonly Vector3 OreAlbedo = new(72, 32, 14);
+    private static readonly Vector3 CoalAlbedo = new(7, 6, 6);
+
+    private const double PatchFrequency = 1 / 3.1;
+    private const double LayerFrequency = 1 / 2.6;
+    // The globe has no light of its own. This is the light of CaveLight on level ground.
+    private const float GlobeGain = 1.5f;
+
+    /// <summary>The plain color of one rock on the globe, whose corners lie too far apart for layers and patches.</summary>
+    internal static uint GlobeColor(ushort material) => Pack(Albedo(material) * GlobeGain);
+
+    /// <summary>Rock color with layers and patches, so that a wall shows its shape and the player's own movement.
+    /// It reads only the position and the material, so every renderer and every reload gets the same color.</summary>
+    internal static uint? Color(PlanetVector position, ushort material)
     {
-        Coal => 0xff2b2826u,
-        MiddleRock => 0xff50905au,
-        Ore => 0xffa06b63u,
-        _ => 0xff4688b8u,
+        // One noise serves both: it runs for every corner that is packed.
+        var patches = Noise(position.X * PatchFrequency, position.Y * PatchFrequency, position.Z * PatchFrequency);
+        // Layers follow the radius. The noise bends them by up to four metres.
+        var layer = FlightVector.Length(position) * LayerFrequency + 1.5 * patches;
+        var shade = 0.70f + 0.36f * patches + 0.24f * Smooth(Math.Abs(layer - 2 * Math.Floor(layer / 2) - 1));
+        return Pack(Albedo(material) * shade);
+    }
+
+    private static Vector3 Albedo(ushort material) => material switch
+    {
+        Coal => CoalAlbedo,
+        MiddleRock => SlateAlbedo,
+        DeepRock => DeepAlbedo,
+        Ore => OreAlbedo,
+        _ => ShallowAlbedo,
     };
+
+    private static uint Pack(Vector3 color) => 0xff000000u | Channel(color.X) | Channel(color.Y) << 8 | Channel(color.Z) << 16;
+
+    private static uint Channel(float value) => (uint)Math.Clamp(value + 0.5f, 0, 255);
+
+    private static float Smooth(double value) => (float)(value * value * (3 - 2 * value));
+
+    // Smooth value noise from zero to one with a period of one unit.
+    private static float Noise(double x, double y, double z)
+    {
+        var (cellX, cellY, cellZ) = (Math.Floor(x), Math.Floor(y), Math.Floor(z));
+        var (i, j, k) = ((int)cellX, (int)cellY, (int)cellZ);
+        var (u, v, w) = (Smooth(x - cellX), Smooth(y - cellY), Smooth(z - cellZ));
+        return Mix(Mix(Mix(Value(i, j, k), Value(i + 1, j, k), u), Mix(Value(i, j + 1, k), Value(i + 1, j + 1, k), u), v),
+            Mix(Mix(Value(i, j, k + 1), Value(i + 1, j, k + 1), u), Mix(Value(i, j + 1, k + 1), Value(i + 1, j + 1, k + 1), u), v), w);
+
+        static float Mix(float a, float b, float t) => a + (b - a) * t;
+
+        static float Value(int i, int j, int k)
+        {
+            var hash = (uint)i * 0x8da6b343u ^ (uint)j * 0xd8163841u ^ (uint)k * 0xcb1ab31fu;
+            hash = (hash ^ (hash >> 15)) * 0x2c1b3c6du;
+            hash = (hash ^ (hash >> 12)) * 0x297a2d39u;
+            return ((hash ^ (hash >> 15)) & 0xffff) / 65535f;
+        }
+    }
 }
