@@ -72,6 +72,7 @@ internal static class Program
             (nameof(RainTests.ShowersStayOccasionalAndSoft), RainTests.ShowersStayOccasionalAndSoft),
             (nameof(RainTests.RainFallsOnlyFromRainCloudsAndBelowThem), RainTests.RainFallsOnlyFromRainCloudsAndBelowThem),
             (nameof(RainTests.RoofsCavesAndHolesDecideWhereRainEnds), RainTests.RoofsCavesAndHolesDecideWhereRainEnds),
+            (nameof(RainTests.HeightsForThePictureFollowTheMap), RainTests.HeightsForThePictureFollowTheMap),
             (nameof(RainTests.UnknownPlacesStayDryAndWorkStaysBounded), RainTests.UnknownPlacesStayDryAndWorkStaysBounded)];
         (string Name, Action Run)[] connected =
         [
@@ -88,6 +89,7 @@ internal static class Program
             (nameof(OreScannerTests.ScannerFindsTheNearestOreInRange), OreScannerTests.ScannerFindsTheNearestOreInRange),
             (nameof(OreScannerTests.ScannerStopsAtItsReach), OreScannerTests.ScannerStopsAtItsReach),
             (nameof(OreScannerTests.DepositsAreFoundInOnePass), OreScannerTests.DepositsAreFoundInOnePass),
+            (nameof(TerrainDiggingTests.OnlyAFittedModuleDigsLargeHoles), TerrainDiggingTests.OnlyAFittedModuleDigsLargeHoles),
             (nameof(HomeBeaconTests.BeaconShowsTheWayHome), HomeBeaconTests.BeaconShowsTheWayHome),
             (nameof(HomeBeaconTests.BeaconMarksTheRealStart), HomeBeaconTests.BeaconMarksTheRealStart),
         ];

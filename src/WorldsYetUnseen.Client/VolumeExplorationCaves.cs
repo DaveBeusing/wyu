@@ -67,7 +67,7 @@ internal sealed partial class VolumeExploration
             _nextCaveAim = now + 200;
             var aim = AimTerrainEdit(terrain, state, VolumeBrushOperation.Remove);
             _caveAim = aim.Status != TerrainEditAimStatus.Target
-                ? "Aim at terrain 3.5–10 m away"
+                ? $"Aim at terrain {AimRange(aim.HalfWidth)} m away"
                 : aim.Material switch
                 {
                     CavePlanet.Ore => "Target: Ember ore",
@@ -78,7 +78,7 @@ internal sealed partial class VolumeExploration
                 };
         }
         return below
-            ? FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
+            ? FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine{HoleHint} | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
             : FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\nCave mouth {Length(Subtract(CavePlanet.Entrance, state.Position)):F1} m\nFollow the ramp ahead | {Keys.Name(GameKey.MoveForward)} to walk");
     }
 

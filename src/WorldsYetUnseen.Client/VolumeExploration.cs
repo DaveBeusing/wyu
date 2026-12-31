@@ -31,8 +31,6 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private const int RouteSteps = 480;
     // Changed terrain points of one world. This is the engine's limit for a checkpoint. Each point needs 32 bytes in a save.
     private const int OverlayLimit = VolumeStreamingCoordinator.MaximumOverlaySamples;
-    // One edit covers 3 x 3 x 3 density points and the 4 x 4 x 4 cells around them.
-    private const int MaximumEditPoints = 27 + 64;
     private static readonly PlanetVector East = new(1, 0, 0);
     private static readonly Vector4 Sky = new(0.18f, 0.28f, 0.42f, 1);
     private readonly WorldPublicationPorts _ports = world.Publication;
@@ -568,7 +566,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
-                if (!consoleInput) ObserveWalkingAudio(terrain, state, draft!.Result);
+                ObserveRain(terrain, draft!.Result.State.Position);
+                if (!consoleInput) ObserveWalkingAudio(terrain, state, draft.Result);
             }
             _audioEvidence?.EndCoreTick(audioCoreTick, _tick, outcome.Status == BarrierStatus.Committed);
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
@@ -1107,8 +1106,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var eye = WalkingEye(foot);
         var actualClock = interpolation ?? (_environmentTick, 0d);
         var (tick, fraction) = _previewTime is { } preview ? (preview, 0d) : actualClock;
-        return ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, NearViewFarPlane, Vector4.One, Sky),
+        var camera = ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, NearViewFarPlane, Vector4.One, Sky),
             tick, fraction, actualClock);
+        return camera with { Rain = VisibleRain(camera, actualClock) };
     }
 
     private (Vector3 Direction, Vector3 Up) WalkingView(PlanetVector foot, PlanetVector heading)

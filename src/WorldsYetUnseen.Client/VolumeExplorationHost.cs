@@ -177,6 +177,7 @@ internal static partial class GameHost
                 if (volumeAurora is not null)
                 {
                     skyEffectsFromSettings = true;
+                    volumeAurora = volumeAurora with { GlobeSky = true };
                     renderHost.EnableSkyEffects(volumeAurora);
                 }
             }
