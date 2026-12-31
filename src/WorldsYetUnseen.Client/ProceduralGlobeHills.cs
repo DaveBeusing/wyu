@@ -10,7 +10,7 @@ namespace WorldsYetUnseen.Client;
 internal static partial class ProceduralGlobe
 {
     // The sheet drops a cell when its centre lies out of range. Half the diagonal of its largest cell is 14.2 m.
-    private const double HillsEdgeMeters = 15;
+    internal const double HillsEdgeMeters = 15;
     private const double WindowSpacingMeters = 8;
     // The sheet lies up to 1 m below the landform beside the window. The window surface stays below that.
     private const double WindowDepthMeters = 1.5;
@@ -76,14 +76,15 @@ internal static partial class ProceduralGlobe
                 if (!exists)
                     index = Add(new((origin.X + (double)vertex.Position.X) * descriptor.CellSizeMeters,
                         (origin.Y + (double)vertex.Position.Y) * descriptor.CellSizeMeters,
-                        (origin.Z + (double)vertex.Position.Z) * descriptor.CellSizeMeters), vertex.Material);
+                        (origin.Z + (double)vertex.Position.Z) * descriptor.CellSizeMeters), vertex.Normal, vertex.Material);
                 return index;
             }
 
-            uint Add(PlanetVector position, ushort surface)
+            uint Add(PlanetVector position, Vector3 normal, ushort surface)
             {
                 positions.Add(Float(position));
-                colors.Add(SurfaceColor(position, surface, biomes));
+                // The same rock on the same slopes as on the ground.
+                colors.Add(biomes?.Color(position, normal, surface) ?? SurfaceColor(position, surface, null));
                 return (uint)positions.Count - 1;
             }
 

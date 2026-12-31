@@ -23,7 +23,7 @@ internal sealed partial class VolumeExploration
         PlanetVector? rayStart = null, PlanetVector? rayEnd = null)
     {
         var biome = WorldInspection.ValidPoint(Descriptor, point) && cave is null
-            ? new ReferenceBiomes(planet).Evaluate(point).Dominant.ToString() : null;
+            ? new ReferenceBiomes(planet).Describe(point) : null;
         var snapshot = WorldInspection.ReadCurrent(terrain, _ports, Descriptor, PlanetName, point, biome,
             _published, InspectionAssets, rayStart, rayEnd);
         if (snapshot.State != WorldInspectionState.InvalidPoint) _lastInspection = snapshot;

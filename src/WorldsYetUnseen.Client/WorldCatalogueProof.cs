@@ -32,6 +32,8 @@ internal static class WorldCatalogueProof
             ("exhausted cave step after Save and Continue", () => GameHost.VerifyCaveFallbackCheckpoint(Path.Combine(root, "cave-fallback", "v2"))),
             ("props after support edits and LOD changes", GameHost.VerifyReferencePropEdits),
             ("props on the hills around the terrain window", GameHost.VerifyDistantProps),
+            ("flight, sky and plants of Summit Sea", GameHost.VerifySummitSea),
+            ("swimming on Summit Sea", GameHost.VerifySwimming),
             ("props after Save and Continue", () => GameHost.VerifyReferencePropContinue(root)),
             ("autosave beside the manual save", () => GameHost.VerifyAutosave(root)),
             ("waypoints through Save, autosave and Continue", () => GameHost.VerifyWaypoints(root)),
@@ -462,6 +464,10 @@ internal static class WorldCatalogueProof
         var existing = new WorldCatalogueChoice(WorldCatalogueChoiceKind.Existing, id);
         var worlds = new WorldCatalogueSelection(freeTestWorld: true, restricted: false);
         worlds.ApplyPage(page);
+        var ordinary = new WorldCatalogueSelection(freeTestWorld: false, restricted: false);
+        ordinary.ApplyPage(page);
+        Check(worlds.Choices.Any(static choice => choice.Kind == WorldCatalogueChoiceKind.SummitSea) &&
+            ordinary.Choices.Any(static choice => choice.Kind == WorldCatalogueChoiceKind.SummitSea), "Summit Sea was not offered");
         Check(worlds.Handle(Keys(InputControl.Delete)) == WorldCatalogueAction.None &&
             worlds.Choices.All(static choice => choice.Kind != WorldCatalogueChoiceKind.Trash),
             "a new-world row could be deleted, or an empty trash was offered");

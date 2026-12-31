@@ -570,7 +570,7 @@ internal sealed partial class VolumeExploration
         Check(draft is not null, $"The step was held ({status}).");
         var before = ReadInventory();
         var life = PlanLife(terrain, impact is { } speed ? player with { Velocity = Scale(Unit(player.Position), -speed) } : player,
-            draft!.Result.State, falling: true);
+            draft!.Result, falling: true);
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
         Check(Finish(cut, terrain.TryPrepareMovement(draft, cut, [], life)).Status == BarrierStatus.Committed, "The step did not commit.");
         FinishLife(before, life, draft.Result);

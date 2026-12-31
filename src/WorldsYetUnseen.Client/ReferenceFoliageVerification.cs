@@ -15,24 +15,38 @@ internal static class ReferenceFoliageVerification
             VerifyMesh(() => ReferenceFoliage.Rock(lod), lod == 0 ? ReferenceFoliage.RockNearTriangles : ReferenceFoliage.RockFarTriangles, 1.35f);
             VerifyMesh(() => ReferenceFoliage.Tree(lod), lod == 0 ? ReferenceFoliage.TreeNearTriangles : ReferenceFoliage.TreeFarTriangles, 4.5f);
             VerifyMesh(() => ReferenceFoliage.Scree(lod), lod == 0 ? ReferenceStones.NearTriangles : ReferenceStones.FarTriangles, 0.9f);
+            VerifyMesh(() => ReferenceFoliage.Fern(lod), lod == 0 ? ReferenceFoliage.FernNearTriangles : ReferenceFoliage.FernFarTriangles, 1.6f);
+            VerifyMesh(() => ReferenceFoliage.Bush(lod), lod == 0 ? ReferenceFoliage.BushNearTriangles : ReferenceFoliage.BushFarTriangles, 0.95f);
+            VerifyMesh(() => ReferenceFoliage.Log(lod), lod == 0 ? ReferenceFoliage.LogNearTriangles : ReferenceFoliage.LogFarTriangles, 1.35f);
+            VerifyMesh(() => ReferenceFoliage.Broadleaf(lod), lod == 0 ? ReferenceFoliage.BroadleafNearTriangles : ReferenceFoliage.BroadleafFarTriangles, 4.5f);
         }
-        var (near, far) = (Outline(ReferenceFoliage.Tree(0)), Outline(ReferenceFoliage.Tree(1)));
-        for (var band = 0; band < near.Length; band++)
-            Require(MathF.Abs(near[band] - far[band]) < 0.35f, "The tree outline jumps when its detail changes.");
+        foreach (var tree in new Func<int, RenderMesh>[] { ReferenceFoliage.Tree, ReferenceFoliage.Broadleaf })
+        {
+            var (near, far) = (Outline(tree(0)), Outline(tree(1)));
+            for (var band = 0; band < near.Length; band++)
+                Require(MathF.Abs(near[band] - far[band]) < 0.35f, "The tree outline jumps when its detail changes.");
+        }
 
         var (rock, small) = (ReferenceFoliage.Bounds(ReferenceFoliage.Rock(0).Positions), ReferenceFoliage.Bounds(ReferenceFoliage.Rock(1).Positions));
         Require(Vector3.Distance(rock.Low, small.Low) < 0.01f && Vector3.Distance(rock.High, small.High) < 0.01f,
             "A plain rock changes its size with its detail.");
 
-        for (var kind = 0; kind < 4; kind++)
+        foreach (var mesh in new Func<int, RenderMesh>[] { ReferenceFoliage.Fern, ReferenceFoliage.Bush, ReferenceFoliage.Log })
+        {
+            var (detailed, coarse) = (ReferenceFoliage.Bounds(mesh(0).Positions), ReferenceFoliage.Bounds(mesh(1).Positions));
+            Require(Vector3.Distance(detailed.Low, coarse.Low) < 0.25f && Vector3.Distance(detailed.High, coarse.High) < 0.25f,
+                "Undergrowth changes its size with its detail.");
+        }
+
+        for (var kind = 0; kind < 8; kind++)
             for (ulong hash = 0; hash < 1UL << 48; hash += 0x0011_1f35_7531UL)
             {
                 var tint = ReferenceFoliage.Tint(kind, hash);
                 uint red = tint & 255, green = tint >> 8 & 255, blue = tint >> 16 & 255;
                 Require(tint >> 24 == 255 && Math.Max(red, Math.Max(green, blue)) is >= 25 and <= 75 && blue < green, "A prop tint is not a natural linear color.");
-                Require(kind != 2 || green > red, "A tree tint is not green.");
+                Require(kind is not (2 or 4 or 5 or 7) || green > red, "A plant tint is not green.");
             }
-        Console.WriteLine("PASS: plants and plain stones: triangle counts, model spheres, shared tree outline at both LODs and natural tints.");
+        Console.WriteLine("PASS: plants, fallen trunks and plain stones: triangle counts, model spheres, shared tree outline at both LODs and natural tints.");
     }
 
     /// <summary>The mapped tree uses the maps and the alpha test that the textured world already has.</summary>

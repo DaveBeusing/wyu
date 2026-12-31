@@ -207,6 +207,8 @@ internal static partial class GameHost
                 measureR09 ? new R09JobScope() : new ExplorationJobScope(), slot?.Resume?.Tick ?? 0);
             var planet = slot?.Planet ?? (slot?.Cave is null
                 ? new ReferencePlanet(new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), smokeSeed!.Value) : null);
+            // The graphics start takes longer than this search. A failure appears where the start is needed.
+            _ = planet?.PrepareStartAsync();
             if (!scripted)
                 mouse = new PrototypeMouseLook(window, settings);
             var retrySmoke = scripted ? Environment.GetEnvironmentVariable("WYU_HOST_RETRY_SMOKE") : null;

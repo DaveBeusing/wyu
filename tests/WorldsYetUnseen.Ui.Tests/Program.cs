@@ -18,11 +18,13 @@ var pixels = scaleType.GetMethod("Pixels", BindingFlags.NonPublic | BindingFlags
 var fontMethod = overlay.GetMethod("CreateFont", BindingFlags.NonPublic | BindingFlags.Static)!;
 var delete = overlay.GetMethod("DeleteObject", BindingFlags.NonPublic | BindingFlags.Static)!;
 var pointType = overlay.GetNestedType("Point", BindingFlags.NonPublic)!;
+var areaType = overlay.GetNestedType("Area", BindingFlags.NonPublic)!;
 var drawPanel = overlay.GetMethod("DrawPanel", BindingFlags.NonPublic | BindingFlags.Static)!;
-var denied = (int)drawPanel.Invoke(null, [(nint)0, "Optional diagnostics\nFrame and memory statistics",
-    Activator.CreateInstance(pointType, 0, 0), Activator.CreateInstance(sizeType, 540, 12), 10, 16, true, 540, true,
+var denied = drawPanel.Invoke(null, [(nint)0, "Optional diagnostics\nFrame and memory statistics",
+    Activator.CreateInstance(areaType, Activator.CreateInstance(pointType, 0, 0), Activator.CreateInstance(sizeType, 540, 12)), 10, 16, true, 540, true,
     Activator.CreateInstance(scaleType, 96u)])!;
-if (denied != -1) throw new InvalidOperationException("Optional telemetry must hide rather than draw a partial panel.");
+if ((int)sizeType.GetProperty("Height")!.GetValue(denied)! != -1)
+    throw new InvalidOperationException("Optional telemetry must hide rather than draw a partial panel.");
 Console.WriteLine("PASS: optional telemetry refuses an incomplete 12-pixel viewport before native painting.");
 
 // Real menu wording, with a failed-open notice and full checkpoint identity.
@@ -45,7 +47,7 @@ var controls = "Controls\nWASD move · Mouse look\nE remove terrain · Q add ter
 var skyEffects = "Sky and hills (preview)\nNight sky Stars (shown with other effects)\n> Clouds Layers\nGround fog On\nDistant hills On\nBack\n" +
     "Chosen: stars, cloud layers, ground fog, distant hills. Clouds, aurora and fog are not drawn: " + new string('W', 40) + "\n" +
     "Select Apply in Settings. Changes show when you next open a Far Horizon world\nUp/Down select; Left/Right edit; Esc back";
-var keys = "Keys\nPage 3/8: Building\nPlace: E\nDismantle: X\n> Cable: C (also Second function (hold))\nTurn: R\nSnap: Tab\nNew grid: N\nCube: 1\nLong block: 2\n" +
+var keys = "Keys\nPage 3/8: Building\nPlace: E\nDismantle: X\n> Cable: C (also Second function, dive (hold))\nTurn: R\nSnap: Tab\nNew grid: N\nCube: 1\nLong block: 2\n" +
     "Generator: 3\nBattery: 4\nSmelter: 5\nJunction: 6\nWorkbench: 7\nHeater: 8\nStandard keys for this page\nBack\nLeft/Right page; Up/Down select; Enter change; Esc back";
 var workbench = "Workbench\nChest: 7 finished · 1 to do · next 100 %\nNot connected to a generator or battery\n\n> Chest · 10 s\n" +
     "    4 metal · you carry 1000, 4 missing\n    5 stone · you carry 1000, 5 missing\n  Scanner module · 20 s\n    6 metal · you carry 1000, 6 missing\n    4 coal · you carry 1000, 4 missing\n\nScanner reaches 10 m · E remove the module\n\nUp/Down select · Enter make one\n" +

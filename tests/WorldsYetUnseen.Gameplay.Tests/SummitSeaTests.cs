@@ -1,0 +1,309 @@
+using System.Diagnostics;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+
+namespace WorldsYetUnseen.Gameplay.Tests;
+
+/// <summary>The world with continents and a sea needs a dry start for every seed, and its ground may never change.</summary>
+internal static class SummitSeaTests
+{
+    private static readonly Guid World = new("5d0f6d0a-0c7c-4a53-9a0e-5a1f6f7a4c11");
+
+    internal static void IdentityIsFrozen()
+    {
+        var planet = new ReferencePlanet(World, 42, ReferenceWorld.SummitSea);
+        var far = new ReferencePlanet(World, 42);
+        Check(planet.Descriptor.PlanetId != far.Descriptor.PlanetId && planet.HasSea && !far.HasSea && far.Climate is null,
+            "The two worlds share an identity.");
+        Check(planet.Descriptor.ParameterSha256 == "873e8cb449ac1288d383ec109faf5fe0a1d18afa498328f335801ff3ee92d4fa", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
+    }
+
+    // The home beacon of a loaded world comes from its seed again. A different search would move it away from where the player began.
+    internal static void StartsAreFrozen()
+    {
+        (ulong Seed, PlanetVector Start)[] frozen =
+        [
+            (0, new(-4226.685, 6422.440, -2879.041)),
+            (1, new(-5167.615, 5741.368, 2741.198)),
+            (66, new(4450.893, 6540.646, 2142.564)),
+            (ulong.MaxValue, new(-4715.876, 5796.807, -3404.606)),
+            // The first place has water before the ore.
+            (1906020184575502131, new(-5017.181, 5750.871, -2997.434)),
+            // Only the finer search finds a place at the sea.
+            (2, new(3276.715, 7445.494, -1022.450)),
+            (150, new(3253.023, 7102.718, -2519.015)),
+            // Ore is rare in the mild parts of this planet.
+            (1590, new(3607.854, 7030.266, -2180.125)),
+            // No place at the sea has ore and coal.
+            (16911503352091354625, new(3030.904, 6015.357, -4683.314)),
+        ];
+        foreach (var (seed, start) in frozen)
+        {
+            var found = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea).PredictSpawn()!.Value;
+            Check(Length(Along(found, start, -1)) < .01, $"The start of saved worlds with seed {seed} moved to {found}.");
+        }
+    }
+
+    // The whole suite checks fewer seeds, because each one builds its first terrain.
+    internal static void SeedsStartDryAndLevel(int seeds)
+    {
+        var (scenic, second, longest, supplied, farthest) = (0, 0, 0d, 0, 0d);
+        Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = 2 }, index =>
+        {
+            // Small numbers and scattered ones, as players type them and as the menu draws them.
+            var seed = index % 2 == 0 ? (ulong)index : unchecked((ulong)index * 0x9E3779B97F4A7C15UL);
+            var planet = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+            var search = Stopwatch.StartNew();
+            Check(planet.PredictSpawn() is not null, $"Seed {seed} has no start.");
+            var spent = search.Elapsed.TotalMilliseconds;
+            // The host and the plants use the same search. The places after the first one continue it.
+            if (index < 8)
+            {
+                var places = planet.FindSpawnCandidates().Take(3).ToArray();
+                Check(places[0] == planet.PredictSpawn() && places.Distinct().Count() == places.Length, $"Seed {seed} has two different starts.");
+            }
+            PlanetVector? foot = null;
+            var loads = 0;
+            foreach (var candidate in planet.FindSpawnCandidates())
+            {
+                loads++;
+                ConnectedPlanetTests.PublishAsync(planet.Field, VolumeStreamingSelection.Select(planet.Descriptor, candidate, planet.StartHeading(candidate)),
+                    terrain => foot = planet.TryConfirmSpawn(terrain, candidate, out var spawn) ? spawn.Foot : null).GetAwaiter().GetResult();
+                if (foot is not null || loads == 8)
+                    break;
+            }
+            Check(foot is not null, $"Seed {seed} has no confirmed start.");
+            var start = foot!.Value;
+            var height = Length(start) - planet.Descriptor.RadiusMeters;
+            var climate = planet.Climate!.Evaluate(start);
+            Check(height is > 2.5 and < 42, $"Seed {seed} starts at a height of {height}.");
+            Check(climate.Temperature is > 7.5 and < 22.5 && climate.Snow == 0, $"Seed {seed} starts at {climate.Temperature} °C.");
+            Check(start.Y > .65 * planet.Descriptor.RadiusMeters && start.Y > Math.Abs(start.X), $"Seed {seed} does not start at noon.");
+            var heading = planet.StartHeading(start);
+            Check(Math.Abs(Length(heading) - 1) < 1e-9 && Math.Abs(Dot(heading, start)) < 1e-6, $"Seed {seed} looks into the ground.");
+            var (ore, coal) = (Nearest(planet, start, ReferenceTerrainMaterial.EmberOre), Nearest(planet, start, ReferenceTerrainMaterial.Coal));
+            Check(CanWalk(planet, start, ReferenceTerrainMaterial.EmberOre) && CanWalk(planet, start, ReferenceTerrainMaterial.Coal),
+                $"Seed {seed} has water between the start and ore or coal.");
+            lock (World.GetType())
+            {
+                supplied += ore is not null && coal is not null ? 1 : 0;
+                farthest = Math.Max(farthest, Math.Max(ore ?? 0, coal ?? 0));
+                scenic += Enumerable.Range(1, 40).Any(step => planet.GroundHeight(Along(start, heading, step * 10)) < -2) ? 1 : 0;
+                second += loads > 1 ? 1 : 0;
+                longest = Math.Max(longest, spent);
+            }
+        });
+        Console.WriteLine(FormattableString.Invariant(
+            $"{seeds} starts, {scenic} look at the water, {second} needed a second place, {supplied} have ore and coal within {farthest:0} m, longest search {longest:0} ms"));
+        Check(supplied == seeds, "A start has no ore or no coal nearby.");
+        Check(scenic >= seeds * 95 / 100, "Too few starts look at the water.");
+        Check(second <= seeds / 20, "Too many starts load terrain for nothing.");
+    }
+
+    // Distance along the ground to the nearest deposit of a kind.
+    private static double? Nearest(ReferencePlanet planet, PlanetVector place, ReferenceTerrainMaterial material)
+    {
+        var found = new PlanetDeposit[32];
+        foreach (var deposit in found.AsSpan(0, planet.FindDeposits(place, ReferencePlanet.DepositReachMeters, found)))
+            if (deposit.Material == (ushort)material)
+                return Math.Acos(Math.Min(1, Dot(place, new(deposit.X, deposit.Y, deposit.Z)) / Length(place))) * planet.Descriptor.RadiusMeters;
+        return null;
+    }
+
+    // Follows the exact ground in steps of 8 m. Water deeper than 1.3 m makes a player swim, and walking ends at 45 degrees.
+    private static bool CanWalk(ReferencePlanet planet, PlanetVector start, ReferenceTerrainMaterial material)
+    {
+        const double step = 8;
+        const int reach = 75;
+        var radius = planet.Descriptor.RadiusMeters;
+        var up = Along(default, start, 1 / Length(start));
+        var east = Along(default, new(up.Y, -up.X, 0), 1 / Math.Sqrt(up.X * up.X + up.Y * up.Y));
+        var north = new PlanetVector(up.Y * east.Z - up.Z * east.Y, up.Z * east.X - up.X * east.Z, up.X * east.Y - up.Y * east.X);
+        var found = new PlanetDeposit[32];
+        var goals = found[..planet.FindDeposits(start, ReferencePlanet.DepositReachMeters, found)].Where(deposit => deposit.Material == (ushort)material)
+            .Select(deposit => Along(default, new(deposit.X, deposit.Y, deposit.Z), radius)).ToArray();
+        var seen = new HashSet<(int, int)> { (0, 0) };
+        var open = new PriorityQueue<(int X, int Y, double Height), double>();
+        open.Enqueue((0, 0, Length(start) - radius), 0);
+        while (open.TryDequeue(out var at, out _))
+            for (var turn = 0; turn < 4; turn++)
+            {
+                var (x, y) = (at.X + (turn == 0 ? 1 : turn == 1 ? -1 : 0), at.Y + (turn == 2 ? 1 : turn == 3 ? -1 : 0));
+                if (x * x + y * y > reach * reach || seen.Contains((x, y)))
+                    continue;
+                var place = Along(Along(Along(default, up, radius), east, x * step), north, y * step);
+                place = Along(default, place, radius / Length(place));
+                var height = planet.GroundHeight(place);
+                if (planet.WaterLevel(place) - height > 1.3 || height - at.Height > step)
+                    continue;
+                seen.Add((x, y));
+                var left = goals.Min(goal => Length(Along(goal, place, -1)));
+                if (left < step)
+                    return true;
+                open.Enqueue((x, y, height), left);
+            }
+        return false;
+    }
+
+    internal static void NearFarAndOrbitAgree()
+    {
+        var planet = new ReferencePlanet(World, 42, ReferenceWorld.SummitSea);
+        var biomes = new ReferenceBiomes(planet);
+        int sea = 0, snow = 0, mountains = 0;
+        var worst = 0d;
+        const int samples = 4000;
+        for (var index = 0; index < samples; index++)
+        {
+            var x = (2 * index + 1d) / samples - 1;
+            var ring = Math.Sqrt(1 - x * x);
+            var direction = new PlanetVector(x, ring * Math.Cos(index * 2.399963229728653), ring * Math.Sin(index * 2.399963229728653));
+            var place = Along(default, direction, planet.Descriptor.RadiusMeters);
+            place = Along(default, direction, planet.Descriptor.RadiusMeters + planet.DistantHeight(place));
+            var height = planet.DistantHeight(place);
+            Check(planet.SampleDistantLandform(planet.Descriptor.SampleAt(place).Vertex).Elevation == Math.Round(height * PlanetDensityField.UnitsPerCell),
+                "The globe has another height.");
+            if (index % 20 == 0)
+                worst = Math.Max(worst, Math.Abs(planet.GroundHeight(place) - height));
+            sea += height < 0 ? 1 : 0;
+            mountains += height > 60 ? 1 : 0;
+            var climate = planet.Climate!.Evaluate(place);
+            snow += height > 3 && climate.Snow > .5 ? 1 : 0;
+            Check(biomes.Color(place, 1) == planet.Climate.Color(place, 1), "The globe and the ground use other colors.");
+            var blend = biomes.Evaluate(place);
+            Check(blend.Meadow + blend.Steppe + blend.Highland == 255, "The three biomes do not share the whole place.");
+        }
+        Console.WriteLine(FormattableString.Invariant($"sea {sea * 100d / samples:0} %, high mountains {mountains * 100d / samples:0.0} %, snow on land {snow * 100d / samples:0.0} %, the globe differs by at most {worst:0.0} m"));
+        Check(worst < 10, "Coasts and mountains from orbit are not those on the ground.");
+        Check(sea is > samples * 40 / 100 and < samples * 65 / 100, "The sea has the wrong size.");
+        Check(mountains > samples / 100 && snow > samples / 50, "The world has no mountains or no snow.");
+    }
+
+    internal static void LakesHoldWaterAboveTheSea()
+    {
+        var planet = new ReferencePlanet(World, 42, ReferenceWorld.SummitSea);
+        var radius = planet.Descriptor.RadiusMeters;
+        Check(new ReferencePlanet(World, 42).WaterLevel(new(0, 4096, 0)) is null, "Far Horizon has water.");
+        var lakes = new HashSet<PlanetLake>();
+        var found = new PlanetLake[64];
+        for (var index = 0; index < 600; index++)
+        {
+            var x = (2 * index + 1d) / 600 - 1;
+            var ring = Math.Sqrt(1 - x * x);
+            var place = new PlanetVector(x * radius, radius * ring * Math.Cos(index * 2.399963229728653), radius * ring * Math.Sin(index * 2.399963229728653));
+            foreach (var lake in found.AsSpan(0, planet.FindLakes(place, 1200, found)))
+                lakes.Add(lake);
+        }
+        var fewest = 24;
+        double lowestBank = 99, farBank = 99, deepest = 0, highest = 0;
+        var white = 0;
+        foreach (var lake in lakes)
+        {
+            var axis = new PlanetVector(lake.X, lake.Y, lake.Z);
+            var side = Along(default, new(axis.Y, -axis.X, 0), 1 / Length(new(axis.Y, -axis.X, 0)));
+            var other = new PlanetVector(axis.Y * side.Z - axis.Z * side.Y, axis.Z * side.X - axis.X * side.Z, axis.X * side.Y - axis.Y * side.X);
+            var middle = Along(default, axis, radius);
+            var bed = planet.GroundHeight(middle);
+            Check(planet.WaterLevel(middle) == lake.LevelCells && bed < lake.LevelCells - 3, $"A lake at {lake.LevelCells:0} m has its bed at {bed:0} m.");
+            deepest = Math.Max(deepest, lake.LevelCells - bed);
+            highest = Math.Max(highest, lake.LevelCells);
+            // The bed is shore and floor, never grass or snow. Its color comes from the depth below its own water.
+            var floor = planet.Climate!.Color(Along(default, axis, radius + bed), (ushort)ReferenceTerrainMaterial.Basalt);
+            white += (floor & 0xff) > 170 ? 1 : 0;
+            Check(!ReferenceSnowfall.Covers(planet, Along(default, axis, radius + bed)), "Snow covers the bed of a lake.");
+            var exits = 0;
+            for (var turn = 0; turn < 24; turn++)
+            {
+                var (sine, cosine) = Math.SinCos(turn * Math.Tau / 24);
+                PlanetVector At(double distance) => Along(Along(middle, side, cosine * distance), other, sine * distance);
+                Check(planet.WaterLevel(At(lake.RadiusCells - 1)) == lake.LevelCells && planet.WaterLevel(At(lake.RadiusCells + 1)) != lake.LevelCells,
+                    "The water does not end at the radius of the lake.");
+                // From where a swimmer begins to stand to two metres above the water. Walking ends at 45 degrees.
+                var steepest = 0d;
+                var previous = planet.GroundHeight(At(0)) - lake.LevelCells;
+                for (var distance = 1; distance < lake.RadiusCells && previous < 2; distance++)
+                {
+                    var next = planet.GroundHeight(At(distance)) - lake.LevelCells;
+                    if (next > -1.2) steepest = Math.Max(steepest, next - previous);
+                    previous = next;
+                }
+                exits += steepest < .9 ? 1 : 0;
+                lowestBank = Math.Min(lowestBank, planet.GroundHeight(At(lake.RadiusCells)) - lake.LevelCells);
+                farBank = Math.Min(farBank, planet.DistantHeight(At(lake.RadiusCells)) - lake.LevelCells);
+            }
+            fewest = Math.Min(fewest, exits);
+        }
+        Console.WriteLine(FormattableString.Invariant(
+            $"{lakes.Count} lakes up to {highest:0} m above the sea and {deepest:0} m deep, banks at least {lowestBank:0.0} m high, {farBank:0.0} m from afar, {fewest} of 24 sides lead out"));
+        Check(lakes.Count > 60 && highest > 40, "The mountains have no lakes.");
+        Check(lowestBank > 2, "The water of a lake ends in the air.");
+        Check(fewest >= 2, "A swimmer cannot leave a lake.");
+        Check(farBank > 0, "From afar the water of a lake ends in the air.");
+        Check(white == 0, $"{white} lakes have snow on their bed.");
+    }
+
+    internal static void PlantsFollowTheClimate()
+    {
+        var random = new Random(7);
+        var groves = new ReferenceGroves(42, 8192);
+        double Share(ClimateSample climate, double height, ReferencePlant plant, uint ordinal)
+        {
+            var count = 0;
+            for (var index = 0; index < 4000; index++)
+            {
+                // Trees stand in groups, so only places all over the planet show the share of a climate.
+                var up = Along(default, new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5), 1);
+                up = Along(default, up, 1 / Length(up));
+                count += ReferencePlants.Choose(climate, groves, up, height, ordinal, unchecked((ulong)random.NextInt64()), out _) == plant ? 1 : 0;
+            }
+            return count / 4000d;
+        }
+        static ClimateSample Pure(ClimateZone zone, double snow = 0)
+        {
+            var weights = new ClimateWeights();
+            weights[(int)zone] = 255;
+            return new(10, .5, snow, zone, weights);
+        }
+
+        double Broadleaves(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Broadleaf, 7);
+        double Spruces(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Tree, 7);
+        double Trees(ClimateZone zone) => Spruces(zone) + Broadleaves(zone);
+        double Grass(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Grass, 0);
+        Check(Trees(ClimateZone.TropicalForest) > .6 && Trees(ClimateZone.TemperateForest) > .6 && Trees(ClimateZone.Taiga) > .5,
+            $"Forests have no trees: {Trees(ClimateZone.TropicalForest):F2}, {Trees(ClimateZone.TemperateForest):F2}, {Trees(ClimateZone.Taiga):F2}.");
+        Check(Trees(ClimateZone.Meadow) is > .1 and < .5 && Trees(ClimateZone.Savanna) is > .05 and < .3, $"Open land is a forest: {Trees(ClimateZone.Meadow):F2}, {Trees(ClimateZone.Savanna):F2}.");
+        Check(Trees(ClimateZone.Desert) == 0 && Trees(ClimateZone.Ice) == 0 && Trees(ClimateZone.Tundra) == 0, "Trees grow in the desert or on the ice.");
+        Check(Grass(ClimateZone.Meadow) > .85 && Grass(ClimateZone.Desert) < .1 && Grass(ClimateZone.Ice) == 0, "Grass ignores the climate.");
+        double Mix(ClimateZone zone) => 1 / (1 + Spruces(zone) / Broadleaves(zone));
+        Check(Mix(ClimateZone.Taiga) < .02 && Mix(ClimateZone.TemperateForest) is > .4 and < .8 && Mix(ClimateZone.TropicalForest) == 1 && Mix(ClimateZone.Savanna) == 1,
+            $"Trees ignore the climate: {Mix(ClimateZone.Taiga):F2}, {Mix(ClimateZone.TemperateForest):F2}, {Mix(ClimateZone.TropicalForest):F2}, {Mix(ClimateZone.Savanna):F2}.");
+        foreach (var plant in new[] { ReferencePlant.Fern, ReferencePlant.Bush })
+        {
+            Check(Share(Pure(ClimateZone.TemperateForest), 10, plant, 0) > .05 && Share(Pure(ClimateZone.TropicalForest), 10, plant, 0) > .05, $"No {plant} grows in a forest.");
+            Check(Share(Pure(ClimateZone.Desert), 10, plant, 0) + Share(Pure(ClimateZone.Tundra), 10, plant, 0) + Share(Pure(ClimateZone.Taiga, 1), 10, plant, 0) == 0,
+                $"{plant} grows in the desert or in snow.");
+        }
+        Check(Share(Pure(ClimateZone.TemperateForest), 10, ReferencePlant.DeadWood, 7) is > .02 and < .15 &&
+            Share(Pure(ClimateZone.TemperateForest), 10, ReferencePlant.DeadWood, 0) == 0 && Share(Pure(ClimateZone.Steppe), 10, ReferencePlant.DeadWood, 7) == 0,
+            "Fallen trunks lie in the wrong places.");
+        Check(Share(Pure(ClimateZone.Taiga, 1), 10, ReferencePlant.Grass, 0) == 0, "Grass stands on closed snow.");
+        foreach (var zone in Enum.GetValues<ClimateZone>())
+        for (var ordinal = 0u; ordinal < 8; ordinal++)
+        {
+            Check(Share(Pure(zone), 1.2, ReferencePlant.Tree, ordinal) + Share(Pure(zone), 1.2, ReferencePlant.Broadleaf, ordinal) + Share(Pure(zone), 1.2, ReferencePlant.Grass, ordinal) + Share(Pure(zone), 1.2, ReferencePlant.Fern, ordinal) == 0, "Plants grow on the beach.");
+            Check(Share(Pure(zone), -5, ReferencePlant.Tree, ordinal) + Share(Pure(zone), -5, ReferencePlant.Broadleaf, ordinal) + Share(Pure(zone), -5, ReferencePlant.Grass, ordinal) == 0, "Plants grow in the sea.");
+        }
+    }
+
+    private static PlanetVector Along(PlanetVector place, PlanetVector direction, double distance) =>
+        new(place.X + direction.X * distance, place.Y + direction.Y * distance, place.Z + direction.Z * distance);
+
+    private static double Dot(PlanetVector a, PlanetVector b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+
+    private static double Length(PlanetVector place) => Math.Sqrt(Dot(place, place));
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+}

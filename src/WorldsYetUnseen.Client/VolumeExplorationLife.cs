@@ -24,8 +24,9 @@ internal sealed partial class VolumeExploration
     /// <summary>What one planned step does to the player. The caller publishes the result together with the step, so a
     /// save holds either both or none. Returns null when nothing changes that anyone can see.</summary>
     /// <param name="falling">Whether the ground can end a fall. The rope carries the player.</param>
-    private CaveInventory? PlanLife(VolumeStreamingCoordinator terrain, PlanetWalkState before, PlanetWalkState after, bool falling)
+    private CaveInventory? PlanLife(VolumeStreamingCoordinator terrain, PlanetWalkState before, PlanetWalkResult movement, bool falling)
     {
+        var after = movement.State;
         if (slot?.ReadOnly == true || ReadInventory() is not { Life.State.IsDead: false } current)
             return null;
         _lifeSteps ??= current.Life.State.Steps;
@@ -34,11 +35,22 @@ internal sealed partial class VolumeExploration
         var crafted = Math.Min(seconds, _craftSteps / SurvivalState.StepsPerSecond);
         if (seconds > 0)
             _airTemperature = WarmAir(current, after.Position, ReadAirTemperature(terrain, after.Position));
+        var depth = WaterDepth(after.Position);
+        var felt = seconds == 0 ? 0 : _airTemperature!.Value;
+        if (seconds > 0 && depth > 0 && reference?.Climate is { } climate)
+            felt = ReferenceSwimming.Felt(felt, ReferenceSwimming.WaterTemperature(climate.Evaluate(after.Position).Temperature), depth);
+        var breath = _breath.After(1, IsUnderWater(after.Position));
         for (var second = 0; second < seconds; second++)
-            state = SurvivalOperations.AfterSecond(state, second < crafted ? ReferenceTemperature.Craft : _airTemperature!.Value,
-                current.Items.WearsCoat);
+        {
+            var inCraft = second < crafted;
+            state = SurvivalOperations.AfterSecond(state, inCraft ? ReferenceTemperature.Craft : felt,
+                current.Items.WearsCoat && (inCraft || ReferenceSwimming.CoatHelps(depth)));
+            if (!inCraft && breath.IsEmpty && IsUnderWater(after.Position))
+                state = SurvivalOperations.AfterSecondWithoutAir(state);
+        }
         var standing = state.Health;
-        if (falling)
+        // Water drag is not an impact. Shallow water can still end a fall on the ground.
+        if (falling && (WaterDepth(before.Position) <= 0 || movement.Grounded))
             state = SurvivalOperations.Land(state, DownwardSpeed(before) - DownwardSpeed(after));
         _fallDamage = standing - state.Health;
         if (state with { Steps = 0 } == current.Life.State with { Steps = 0 })
@@ -96,6 +108,13 @@ internal sealed partial class VolumeExploration
         {
             UpdateRainShelter(terrain, foot);
             rain *= _rainShelter!.Exposure(foot);
+        }
+        if (reference?.Climate is { } climate)
+        {
+            var sun = ReferenceWeather.SunDirection(_environmentTick);
+            var elevation = Dot(foot, new(sun.X, sun.Y, sun.Z)) / Length(foot);
+            return ReferenceTemperature.AtDepth(ReferenceClimate.AirTemperature(climate.Evaluate(foot), elevation,
+                Math.Clamp(rain, 0, 1)), ReferenceTemperature.Depth(planet, foot));
         }
         return ReferenceTemperature.AtDepth(ReferenceTemperature.Surface(planet, _airBiomes ??= new(planet), foot, _environmentTick,
             Math.Clamp(rain, 0, 1)), ReferenceTemperature.Depth(planet, foot));
@@ -179,6 +198,8 @@ internal sealed partial class VolumeExploration
         _lifeSteps = 0;
         _returnAttempts = 0;
         _lastStand = null;
+        _breath = default;
+        _footing = false;
         _nextWayfinding = 0;
         return true;
     }
