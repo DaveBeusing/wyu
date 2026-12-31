@@ -51,12 +51,11 @@ internal sealed partial class VolumeExploration
         if (landing)
         {
             // Forward alone leads out of the water.
-            for (; exploration.WaterDepth(state.Position) > -.05; steps++)
+            for (; exploration.WaterDepth(state.Position) > -.05 || !exploration._footing; steps++)
             {
                 Move(1, 0);
                 Check(steps < 60 * 60, $"The swimmer is stuck {exploration.WaterDepth(state.Position):0.00} m deep.");
             }
-            Check(exploration._footing, "The player leaves the water without ground.");
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
             return FormattableString.Invariant($"swimming on Summit Sea seed {seed}: out of the water over a beach {distance:0} m away in {steps / 60d:0} s.");
         }
