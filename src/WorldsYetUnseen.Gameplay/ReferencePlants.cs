@@ -1,0 +1,61 @@
+using Groundwork.Voxels;
+
+namespace WorldsYetUnseen.Gameplay;
+
+/// <summary>What stands on one of the eight places of a plant cell. The numbers are those of the models.</summary>
+public enum ReferencePlant { Grass, Boulder, Tree, Scree, Fern, Bush, DeadWood, None }
+
+/// <summary>Plants and stones of a world with a climate. The share of each zone in a place decides, so forests thin out
+/// at their edges instead of ending at a line. Inside a zone the trees stand in groups.</summary>
+public static class ReferencePlants
+{
+    /// <summary>Waves and salt keep this much of the shore bare, in metres above the sea or a lake.</summary>
+    public const double ShoreMeters = 1.6;
+    private const uint GrassPlaces = 5, BoulderPlace = 5;
+
+    // Chances in the order of the zones: ice, tundra, taiga, steppe, meadow, forest, desert, savanna, rain forest.
+    private static ReadOnlySpan<double> Grass => [0, .35, .5, .9, 1, .8, .04, .9, .8];
+    private static ReadOnlySpan<double> Trees => [0, 0, .85, .06, .3, .95, 0, .18, 1];
+    private static ReadOnlySpan<double> Undergrowth => [0, 0, .55, 0, .25, .95, 0, .1, 1];
+    private static ReadOnlySpan<double> Stones => [.25, .8, .5, .5, .4, .4, .7, .4, .3];
+
+    /// <param name="height">Metres above the sea or the lake at this place.</param>
+    /// <param name="up">Direction from the planet center.</param>
+    /// <param name="ordinal">Number of the place in its cell, from 0 to 7.</param>
+    /// <param name="hash">Random bits of the place. The upper ones decide here, the lower ones place and turn the model.</param>
+    /// <param name="size">Size of a tree. Other plants and stones keep their own size, and this is 0.</param>
+    public static ReferencePlant Choose(in ClimateSample climate, in ReferenceGroves groves, PlanetVector up, double height,
+        uint ordinal, ulong hash, out float size)
+    {
+        size = height >= ShoreMeters && ordinal != BoulderPlace
+            ? groves.TreeSize(up, TreeShare(climate.Weights), hash, ordinal > BoulderPlace) : 0;
+        if (size > 0)
+            return ReferencePlant.Tree;
+        if (height >= ShoreMeters && ordinal != BoulderPlace && climate.Snow < .5)
+        {
+            var below = groves.Undergrowth(up, Share(climate, Undergrowth), hash, ordinal > BoulderPlace);
+            if (below != ReferencePlant.None)
+                return below;
+        }
+        var chance = (hash >> 32 & 0xffff) / 65536d;
+        if (ordinal < GrassPlaces)
+            return height >= ShoreMeters && chance < Share(climate, Grass) * (1 - climate.Snow) ? ReferencePlant.Grass : ReferencePlant.None;
+        if (ordinal == BoulderPlace)
+            return chance < Share(climate, Stones) ? ReferencePlant.Boulder : ReferencePlant.None;
+        // Scree lies where the climate allows few trees. A clearing in a forest stays green.
+        return chance < .5 * Share(climate, Stones) * (1 - TreeShare(climate.Weights)) ? ReferencePlant.Scree : ReferencePlant.None;
+    }
+
+    /// <summary>Share of trees that a climate allows, from 0 to 1.</summary>
+    internal static double TreeShare(in ClimateWeights weights) => Share(weights, Trees);
+
+    private static double Share(in ClimateSample climate, ReadOnlySpan<double> chances) => Share(climate.Weights, chances);
+
+    private static double Share(in ClimateWeights weights, ReadOnlySpan<double> chances)
+    {
+        var sum = 0d;
+        for (var zone = 0; zone < chances.Length; zone++)
+            sum += weights[zone] * chances[zone];
+        return sum / 255;
+    }
+}

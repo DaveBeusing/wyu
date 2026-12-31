@@ -11,7 +11,7 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>Shapes and colors of grass, trees and plain stones in Far Horizon. Only the picture changes: prop IDs, places,
 /// scales, model spheres and LOD distances stay those of recipe 1. All colors are linear light.</summary>
-internal static class ReferenceFoliage
+internal static partial class ReferenceFoliage
 {
     internal const int GrassNearTriangles = 180;
     internal const int GrassFarTriangles = 18;
@@ -47,7 +47,7 @@ internal static class ReferenceFoliage
     /// <summary>The tree of the textured world, with the bark and needle maps that this world already loads.</summary>
     internal static D3D12PropAsset TexturedTree => LazyTexturedTree.Value;
 
-    /// <summary>The color of one placed prop: 0 grass, 1 rock, 2 tree, 3 scree.</summary>
+    /// <summary>The color of one placed prop: 0 grass, 1 rock, 2 tree, 3 scree, 4 fern, 5 bush, 6 fallen trunk.</summary>
     internal static uint Tint(int kind, ulong hash)
     {
         var light = 0.78f + 0.22f * ((hash >> 32 & 255) / 255f);
@@ -57,7 +57,10 @@ internal static class ReferenceFoliage
             0 => Pack(GrassColor * light * Vector3.Lerp(Vector3.One, new(1.12f, 0.90f, 0.85f), dry)),
             1 => Pack(RockColor * light),
             2 => Pack(TreeColor * light * Vector3.Lerp(new(0.92f, 1, 1.05f), new(1.08f, 0.96f, 0.85f), dry)),
-            _ => Pack(ScreeColor * light),
+            3 => Pack(ScreeColor * light),
+            4 => Pack(FernColor * light * Vector3.Lerp(Vector3.One, new(1.15f, 0.95f, 0.85f), dry)),
+            5 => Pack(BushColor * light * Vector3.Lerp(Vector3.One, new(1.12f, 0.96f, 0.85f), dry)),
+            _ => Pack(LogColor * light),
         };
     }
 

@@ -17,6 +17,8 @@ internal sealed partial class VolumeExploration
     private int _craftSteps;
     private int _fallDamage;
     private double? _airTemperature;
+    // Set while the feet are in water that has a temperature.
+    private double? _waterTemperature;
     private ReferenceBiomes? _airBiomes;
     private int _returnAttempts;
     private PlanetVector? _lastStand;
@@ -31,14 +33,27 @@ internal sealed partial class VolumeExploration
         _lifeSteps ??= current.Life.State.Steps;
         var state = SurvivalOperations.AddSteps(current.Life.State with { Steps = 0 }, checked(_lifeSteps.Value + _craftSteps + 1), out var seconds);
         var crafted = Math.Min(seconds, _craftSteps / SurvivalState.StepsPerSecond);
+        var depth = WaterDepth(after.Position);
         if (seconds > 0)
+        {
             _airTemperature = ReadAirTemperature(terrain, after.Position);
+            _waterTemperature = depth > 0 ? ReadWaterTemperature(after.Position) : null;
+        }
         for (var second = 0; second < seconds; second++)
-            state = SurvivalOperations.AfterSecond(state, second < crafted ? ReferenceTemperature.Craft : _airTemperature!.Value,
-                current.Items.WearsCoat);
+        {
+            if (second < crafted)
+            {
+                state = SurvivalOperations.AfterSecond(state, ReferenceTemperature.Craft, current.Items.WearsCoat);
+                continue;
+            }
+            if (_breath.IsEmpty && IsUnderWater(after.Position))
+                state = SurvivalOperations.AfterSecondWithoutAir(state);
+            var felt = _waterTemperature is { } water ? ReferenceSwimming.Felt(_airTemperature!.Value, water, depth) : _airTemperature!.Value;
+            state = SurvivalOperations.AfterSecond(state, felt, current.Items.WearsCoat && ReferenceSwimming.CoatHelps(depth));
+        }
         var standing = state.Health;
         if (falling)
-            state = SurvivalOperations.Land(state, DownwardSpeed(before) - DownwardSpeed(after));
+            state = SurvivalOperations.Land(state, (_waterFall ?? DownwardSpeed(before)) - DownwardSpeed(after));
         _fallDamage = standing - state.Health;
         if (state with { Steps = 0 } == current.Life.State with { Steps = 0 })
             return null;
@@ -56,7 +71,7 @@ internal sealed partial class VolumeExploration
         if (before is null || published is null)
             return;
         KeepBuildPreview(before, published);
-        var warning = WarmthNotice(before.Life.State, published);
+        var warning = WarmthNotice(before.Life.State, published, WaterDepth(step.State.Position) > 0);
         if (_fallDamage > 0)
             Notice(FormattableString.Invariant($"The fall cost {(_fallDamage + 50) / 100} health.{(warning is null ? "" : $"\n{warning}")}"));
         else if (warning is not null)
@@ -67,13 +82,13 @@ internal sealed partial class VolumeExploration
     }
 
     /// <summary>One warning when the body gets too cold or too hot, and one when that starts to cost health.</summary>
-    private string? WarmthNotice(SurvivalState before, CaveInventory now)
+    private string? WarmthNotice(SurvivalState before, CaveInventory now, bool inWater)
     {
         var state = now.Life.State;
         if (state.IsDead || (!state.IsExhausted || before.IsExhausted) && (!state.IsWarned || before.IsWarned))
             return null;
         var inventory = Keys.Name(GameKey.Inventory);
-        var help = state.Warmth < 0
+        var help = state.Warmth < 0 && inWater ? "Get out of the water." : state.Warmth < 0
             ? now.Items.WearsCoat || now.Items.Count(InventoryItem.Coat) == 0 ? "It is warmer below the ground." : $"Put on your coat ({inventory}) or go below the ground."
             : now.Items.WearsCoat ? $"Take off your coat ({inventory})." : "It is cooler below the ground.";
         return (state.Warmth < 0, state.IsExhausted) switch
@@ -96,9 +111,18 @@ internal sealed partial class VolumeExploration
             UpdateRainShelter(terrain, foot);
             rain *= _rainShelter!.Exposure(foot);
         }
+        if (reference?.Climate is { } climate)
+        {
+            var sun = ReferenceWeather.SunDirection(_environmentTick);
+            return ReferenceTemperature.AtDepth(ReferenceClimate.AirTemperature(climate.Evaluate(foot), Dot(Unit(foot), new(sun.X, sun.Y, sun.Z)),
+                Math.Clamp(rain, 0, 1)), Descriptor.RadiusMeters + reference.GroundHeight(foot) - Length(foot));
+        }
         return ReferenceTemperature.AtDepth(ReferenceTemperature.Surface(planet, _airBiomes ??= new(planet), foot, _environmentTick,
             Math.Clamp(rain, 0, 1)), ReferenceTemperature.Depth(planet, foot));
     }
+
+    private double? ReadWaterTemperature(PlanetVector foot) =>
+        reference?.Climate is { } climate ? ReferenceSwimming.WaterTemperature(climate.Evaluate(foot).Temperature) : null;
 
     private static double DownwardSpeed(PlanetWalkState state) => -Dot(state.Velocity, Unit(state.Position));
 
@@ -178,6 +202,7 @@ internal sealed partial class VolumeExploration
         _lifeSteps = 0;
         _returnAttempts = 0;
         _lastStand = null;
+        _breath = default;
         _nextWayfinding = 0;
         return true;
     }
@@ -245,7 +270,7 @@ internal sealed partial class VolumeExploration
             (false, false) => "Heat",
             _ => "HEAT STROKE",
         };
-        var warmth = FormattableString.Invariant($"{name} {Math.Abs((int)state.Warmth) / 100}{(_airTemperature is { } air ? $" · air {Celsius(air)}" : "")}");
+        var warmth = FormattableString.Invariant($"{name} {Math.Abs((int)state.Warmth) / 100}{(_waterTemperature is { } water ? $" · water {Celsius(water)}" : _airTemperature is { } air ? $" · air {Celsius(air)}" : "")}");
         return health is null ? warmth : $"{health}\n{warmth}";
     }
 

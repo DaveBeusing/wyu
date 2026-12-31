@@ -215,7 +215,7 @@ internal sealed partial class ReferenceProps
         bool receipts = true, bool solid = false, bool texturedStones = false)
     {
         var props = new ReferenceProps(planet, texturedStones: texturedStones, distant: distant) { EnableQualificationReceipts = receipts, Clock = clock ?? TimeProvider.System, Solid = solid };
-        props.UseAttachedStream(new D3D12PropCells(new(props.CellCapacity, props.CellCapacity, props.InstanceCapacity, props.InstanceCapacity, 8),
+        props.UseAttachedStream(new D3D12PropCells(new(props.CellCapacity, props.CellCapacity, props.InstanceCapacity, props.InstanceCapacity, 2 * props._assets.Length),
             props.InstancesPerCell, planet.Descriptor.Seed, Recipe, props._assets));
         return props;
     }

@@ -15,6 +15,8 @@ internal sealed partial class ReferenceProps
     internal const double DistantStoneRangeMeters = 192;
     // Every candidate stands up to this distance. Farther out the share falls with the square of the distance.
     internal const double DistantFullDensityMeters = 112;
+    // Trees on grass places only close the groups of a forest. Farther out the others are enough.
+    internal const double DistantFilledRangeMeters = 200;
     internal const int DistantInstanceCapacity = 6144;
     internal const int DistantCellCapacity = 576;
     // All cells of one terrain window. The hills begin at its edge, so the near placement has to reach it too.
@@ -22,7 +24,8 @@ internal sealed partial class ReferenceProps
     // Placement cells take layers 0 to 5 and construction uses 6 to 10.
     internal const int DistantLayer = 16;
     private const int DistantCellSpan = 4;
-    private const int DistantCandidates = 48;
+    // Three of the eight places of a cell can stand on the hills. With a climate every place can hold a tree.
+    private int DistantCandidates => DistantCellSpan * DistantCellSpan * (planet.Climate is null ? 3 : Candidates);
     private const int DistantCellsPerPump = 96;
 
     internal sealed record DistantCell(PropCellKey Key, PropPoint Origin, PropPlacement[] Placements)
@@ -158,7 +161,9 @@ internal sealed partial class ReferenceProps
         var maximum = new PlanetVector(minimum.X + edge, minimum.Y + edge, minimum.Z + edge);
         var center = Scale(Unit(Scale(Add(minimum, maximum), 0.5)), planetRadius);
         var window = new List<(PropCellKey, PlanetVector)>(WindowCellCapacity);
-        var groups = new Dictionary<PropCellKey, List<(uint Ordinal, int Kind, ulong Hash, PlanetVector Up, PlanetVector Foot, PlanetVector Normal)>>();
+        var groups = new Dictionary<PropCellKey, List<(uint Ordinal, int Kind, float Size, ulong Hash, PlanetVector Up, PlanetVector Foot, PlanetVector Normal)>>();
+
+        var filled = planet.Climate is not null;
 
         for (var axis = 0; axis < 3; axis++)
         {
@@ -188,7 +193,7 @@ internal sealed partial class ReferenceProps
             group.Sort((left, right) => left.Ordinal.CompareTo(right.Ordinal));
             var origin = group[0].Foot;
             cells.Add(new(key, new(origin.X, origin.Y, origin.Z),
-                group.ConvertAll(prop => Place(prop.Ordinal, prop.Kind, prop.Hash, prop.Up, prop.Foot, origin, prop.Normal)).ToArray()));
+                group.ConvertAll(prop => Place(prop.Ordinal, prop.Kind, prop.Size, prop.Hash, prop.Up, prop.Foot, origin, prop.Normal)).ToArray()));
             instances += group.Count;
         }
         return new(selection.Minimum, selection.Width, NearestFirst(window, center).ToArray(), cells.ToArray());
@@ -204,13 +209,16 @@ internal sealed partial class ReferenceProps
             // Stones and trees come first: one of them inside the window settles the cell without the grass.
             for (var ordinal = (int)Candidates - 1; ordinal >= 0; ordinal--)
             {
-                if (ordinal < 5 && inWindow || !TryCandidate(key, (uint)ordinal, out var hash, out var surface))
+                if (ordinal < 5 && inWindow && !filled || !TryCandidate(key, (uint)ordinal, out var hash, out var surface))
                     continue;
                 var distance = Length(Subtract(surface, center));
-                if (distance > (ordinal < 5 ? DistantFullDensityMeters : ordinal == 5 ? DistantStoneRangeMeters : DistantTreeRangeMeters) ||
+                if (distance > (ordinal < 5 ? filled ? DistantFilledRangeMeters : DistantFullDensityMeters : ordinal == 5 ? DistantStoneRangeMeters : DistantTreeRangeMeters) ||
                     distance > DistantFullDensityMeters && Rank(hash) * distance * distance > DistantFullDensityMeters * DistantFullDensityMeters)
                     continue;
                 var up = Unit(surface);
+                // Reading the ground costs most, so sort out grass places first.
+                if (ordinal < 5 && filled && (inWindow || distance > DistantFullDensityMeters) && !_groves.MayFill(up, hash))
+                    continue;
                 // The near placement takes exactly the candidates whose whole sampling ray lies in the window.
                 var expected = planetRadius + ExpectedElevation(surface);
                 var foot = Scale(up, expected);
@@ -221,18 +229,25 @@ internal sealed partial class ReferenceProps
                     inWindow = true;
                     continue;
                 }
-                if (ordinal < 5)
+                if (ordinal < 5 && !filled)
                     continue;
-                foot = Scale(up, planetRadius + Ground(Scale(up, expected), up, out var normal));
+                var (kind, size) = (StoneModelIndex, 0f);
+                if (planet.Climate is { } climate)
+                    kind = (int)ReferencePlants.Choose(climate.Evaluate(foot), _groves, up,
+                        expected - planetRadius - climate.WaterLevel(up), (uint)ordinal, hash, out size);
+                if (kind is not (StoneModelIndex or TreeModelIndex))
+                    continue;
+                foot = Scale(up, planetRadius + Ground(foot, up, out var normal));
                 if (Dot(up, normal) < MinimumSlope || ClearsLandingPad(foot))
                     continue;
-                var kind = Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant);
+                if (planet.Climate is null)
+                    kind = Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant);
                 if (kind is not (StoneModelIndex or TreeModelIndex))
                     continue;
                 var owner = DistantGroup(key);
                 if (!groups.TryGetValue(owner, out var group))
                     groups.Add(owner, group = []);
-                group.Add((DistantMember(key) * Candidates + (uint)ordinal, kind, hash, up, foot, normal));
+                group.Add((DistantMember(key) * Candidates + (uint)ordinal, kind, size > 0 ? size : Size(hash), hash, up, foot, normal));
             }
         }
 
@@ -242,6 +257,8 @@ internal sealed partial class ReferenceProps
 
     private static PropCellKey DistantGroup(PropCellKey cell) => new(cell.X >> 2, cell.Y >> 2, cell.Z + DistantLayer);
     private static uint DistantMember(PropCellKey cell) => (uint)((cell.Y & 3) * DistantCellSpan + (cell.X & 3));
+    private static PropCellKey DistantMemberCell(PropCellKey group, uint member) => new((group.X << 2) + (int)(member % DistantCellSpan),
+        (group.Y << 2) + (int)(member / DistantCellSpan), group.Z - DistantLayer);
 
     private bool TryCellCenter(PropCellKey key, out PlanetVector middle)
     {
@@ -372,7 +389,7 @@ internal sealed partial class ReferenceProps
             if (stream.TryRequest(cell.Key, Math.Max(1, cell.Placements.Length), out var request) != PropCellResult.Accepted)
                 return;
             next.Dequeue();
-            var fadeIn = !_leavingNear.Contains(cell.Key);
+            var fadeIn = !_leavingNear.Contains(cell.Key) && !StoodNear(cell);
             if (stream.TryStage(request, cell.Origin, cell.Placements, fadeIn) != PropCellResult.Accepted)
             {
                 stream.CompleteWorker(request);

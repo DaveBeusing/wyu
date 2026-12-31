@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Client;
 
@@ -28,12 +29,14 @@ internal static class TerrainCostMeasurement
         new(384, 160 * Units), new(96, 12 * Units), new(24, 2 * Units), 48,
         (ushort)ReferenceTerrainMaterial.Basalt, (ushort)ReferenceTerrainMaterial.OchreStone);
 
-    private sealed record Case(IPlanetBrickSource Source, Func<PlanetVector, ushort, uint>? Color, PlanetVector Start,
+    private sealed record Case(IPlanetBrickSource Source, Func<PlanetVector, Vector3, ushort, uint>? Color, PlanetVector Start,
         Func<PlanetVector, VolumeStreamingSelection> Near, Func<double, double, PlanetVector> At, bool OneBuild = false);
 
     private static readonly (string Name, Func<ulong, Case> Create)[] Cases =
     [
         ("far-horizon", FarHorizon),
+        ("summit-sea", static seed => SummitSea(seed, summit: false)),
+        ("summit-sea-peak", static seed => SummitSea(seed, summit: true)),
         ("high-relief", static seed => Landform(HighRelief, seed, sampled: false)),
         ("caves", Caves),
         ("sampled-only", static seed => Landform(FarHorizonRecipe(seed), seed, sampled: true)),
@@ -170,7 +173,7 @@ internal static class TerrainCostMeasurement
     }
 
     /// <summary>Colors every corner of every triangle once, which is what the renderer asks for when it packs a window.</summary>
-    private static (double Milliseconds, double Each) MeasureColors(VolumeStreamingCoordinator terrain, Func<PlanetVector, ushort, uint> color)
+    private static (double Milliseconds, double Each) MeasureColors(VolumeStreamingCoordinator terrain, Func<PlanetVector, Vector3, ushort, uint> color)
     {
         using var lease = terrain.TryRead() ?? throw new InvalidOperationException("The window was not published.");
         uint sink = 0;
@@ -179,15 +182,16 @@ internal static class TerrainCostMeasurement
         foreach (var mesh in lease.Meshes)
         foreach (var triangle in mesh.Triangles)
         {
-            sink ^= color(Place(mesh.Origin, triangle.A), triangle.A.Material) ^
-                color(Place(mesh.Origin, triangle.B), triangle.B.Material) ^ color(Place(mesh.Origin, triangle.C), triangle.C.Material);
+            sink ^= Of(triangle.A) ^ Of(triangle.B) ^ Of(triangle.C);
             vertices += 3;
+
+            uint Of(in VolumeVertex vertex) => color(Place(mesh.Origin, vertex), vertex.Normal, vertex.Material);
         }
         var elapsed = Stopwatch.GetElapsedTime(started);
         GC.KeepAlive(sink);
         return (elapsed.TotalMilliseconds, elapsed.TotalNanoseconds / vertices);
 
-        // Both measured planets have cells of one metre.
+        // All measured planets have cells of one metre.
         static PlanetVector Place(LatticeCoordinate origin, VolumeVertex vertex) =>
             new(origin.X + vertex.Position.X, origin.Y + vertex.Position.Y, origin.Z + vertex.Position.Z);
     }
@@ -227,6 +231,57 @@ internal static class TerrainCostMeasurement
         return Surface(planet.Field, planet.Field.SampleLandform, new ReferenceBiomes(planet).Color, planet.FindSpawnCandidates().First());
     }
 
+    // The start lies at a coast. The peak has the steepest and highest ground, and the walk leads down from it.
+    private static Case SummitSea(ulong seed, bool summit)
+    {
+        var planet = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+        var start = summit ? Summit(planet) : planet.PredictSpawn() ?? throw new InvalidOperationException("Summit Sea has no start.");
+        var up = Scale(start, 1 / Length(start));
+        var heading = Math.Abs(up.X) < .9 ? new PlanetVector(1 - up.X * up.X, -up.X * up.Y, -up.X * up.Z)
+            : new PlanetVector(-up.Y * up.X, 1 - up.Y * up.Y, -up.Y * up.Z);
+        heading = Scale(heading, 1 / Length(heading));
+        return new(planet.Field, new ReferenceBiomes(planet).Color, start,
+            position => VolumeStreamingSelection.Select(planet.Descriptor, position, heading), At);
+
+        // The walk goes straight ahead. It asks for places along x only.
+        PlanetVector At(double x, double z)
+        {
+            var ahead = x - start.X;
+            var place = new PlanetVector(start.X + heading.X * ahead, start.Y + heading.Y * ahead, start.Z + heading.Z * ahead);
+            return Ground(planet, Scale(place, 1 / Length(place)));
+        }
+    }
+
+    private static PlanetVector Summit(ReferencePlanet planet)
+    {
+        const int places = 60_000;
+        var (highest, summit) = (double.MinValue, default(PlanetVector));
+        for (var index = 0; index < places; index++)
+        {
+            var x = (2 * index + 1) / (double)places - 1;
+            var ring = Math.Sqrt(1 - x * x);
+            var up = new PlanetVector(x, ring * Math.Cos(index * 2.399963229728653), ring * Math.Sin(index * 2.399963229728653));
+            var height = planet.DistantHeight(Scale(up, planet.Descriptor.RadiusMeters));
+            if (height > highest)
+                (highest, summit) = (height, up);
+        }
+        return Ground(planet, summit);
+    }
+
+    private static PlanetVector Ground(ReferencePlanet planet, PlanetVector up)
+    {
+        var radius = planet.Descriptor.RadiusMeters;
+        var height = 0d;
+        // The landform changes with the height too, so sample it at the ground found so far.
+        for (var step = 0; step < 4; step++)
+            height = planet.GroundHeight(Scale(up, radius + height));
+        return Scale(up, radius + height);
+    }
+
+    private static PlanetVector Scale(PlanetVector value, double factor) => new(value.X * factor, value.Y * factor, value.Z * factor);
+
+    private static double Length(PlanetVector value) => Math.Sqrt(value.X * value.X + value.Y * value.Y + value.Z * value.Z);
+
     private static PlanetLandformRecipe FarHorizonRecipe(ulong seed)
     {
         // The game keeps its recipe private. The digest proves that this copy is the same.
@@ -245,7 +300,7 @@ internal static class TerrainCostMeasurement
     }
 
     private static Case Surface(IPlanetBrickSource source, Func<LatticeCoordinate, PlanetLandform> landform,
-        Func<PlanetVector, ushort, uint>? color, PlanetVector start)
+        Func<PlanetVector, Vector3, ushort, uint>? color, PlanetVector start)
     {
         return new(source, color, At(start.X, start.Z), position => VolumeStreamingSelection.Select(source.Descriptor, position, East), At);
 

@@ -60,6 +60,15 @@ internal sealed partial class ReferenceProps
         return false;
     }
 
+    // The edge of the window can cross a cell. Its props pass to the hills while the near cell stays in use.
+    private bool StoodNear(DistantCell group)
+    {
+        foreach (ref readonly var prop in group.Placements.AsSpan())
+            if (_nearShown.Contains(DistantMemberCell(group.Key, prop.Ordinal / Candidates)))
+                return true;
+        return false;
+    }
+
     // Fading cells need their own draws. The renderer drops the fade above 2,048 fading runs.
     private void ReportPeakDraws()
     {

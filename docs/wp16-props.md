@@ -95,7 +95,7 @@ With `--preview-distant-terrain`, trees and rocks also stand on the hills around
 - **Thinning:** up to 112 m from the window centre every tree and rock stands. Farther out the share falls with the square of the distance. Trees end at 400 m, rocks at 192 m. The window moves with the player, so some thinned props can appear or disappear beyond 112 m. In a group that is already shown they still do so at once.
 - **Limits:** at most 6,144 props in 576 groups of 32 m on the hills. A frame stages at most 96 groups.
 - **Landing:** near props and hills appear in one sequence of 12 waves over 0.66 s, from the near ground outwards. The hills wait for the near placement, so no bare ring shows in between.
-- **No gaps:** when the window moves, props that left it are staged first. Props that it reached stay until the near placement stands. Neither fades in again. Only new groups do.
+- **No gaps:** when the window moves, props that left it are staged first. Props that it reached stay until the near placement stands. Neither fades in again. A group that takes over a prop from a near cell at the edge of the window does not fade either. Only new groups do.
 - **Short hold:** movement waits while the window moves. A worker places the hills and also compares them with what is shown.
 - **Not shown:** the hills ignore caves, digging and buildings. Their props have no collision.
 

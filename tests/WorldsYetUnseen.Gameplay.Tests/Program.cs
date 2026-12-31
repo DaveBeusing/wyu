@@ -48,6 +48,16 @@ internal static class Program
             (nameof(SwimmingTests.ColdWaterCoolsFasterThanAir), SwimmingTests.ColdWaterCoolsFasterThanAir),
             (nameof(SwimmingTests.InvalidValuesAreRejected), SwimmingTests.InvalidValuesAreRejected),
         ];
+        (string Name, Action Run)[] summitSea =
+        [
+            (nameof(SummitSeaTests.IdentityIsFrozen), SummitSeaTests.IdentityIsFrozen),
+            (nameof(SummitSeaTests.StartsAreFrozen), SummitSeaTests.StartsAreFrozen),
+            (nameof(SummitSeaTests.SeedsStartDryAndLevel), () => SummitSeaTests.SeedsStartDryAndLevel(args.Contains("--summit-sea-only", StringComparer.Ordinal) ? 256 : 48)),
+            (nameof(SummitSeaTests.NearFarAndOrbitAgree), SummitSeaTests.NearFarAndOrbitAgree),
+            (nameof(SummitSeaTests.LakesHoldWaterAboveTheSea), SummitSeaTests.LakesHoldWaterAboveTheSea),
+            (nameof(SummitSeaTests.PlantsFollowTheClimate), SummitSeaTests.PlantsFollowTheClimate),
+            (nameof(ReferenceGrovesTests.TreesFormGroupsAndClearings), ReferenceGrovesTests.TreesFormGroupsAndClearings),
+        ];
         (string Name, Action Run)[] survival =
         [
             (nameof(SurvivalTests.FallsCostTheDocumentedHealth), SurvivalTests.FallsCostTheDocumentedHealth),
@@ -90,9 +100,11 @@ internal static class Program
             (nameof(ReferenceClimateTests.ZonesFollowLatitudeAndHeight), ReferenceClimateTests.ZonesFollowLatitudeAndHeight),
             (nameof(ReferenceClimateTests.EveryZoneAppearsAndBlends), ReferenceClimateTests.EveryZoneAppearsAndBlends),
             (nameof(ReferenceClimateTests.NeighboursNeverJump), ReferenceClimateTests.NeighboursNeverJump),
+            (nameof(ReferenceClimateTests.ForestsShadeTheirFloor), ReferenceClimateTests.ForestsShadeTheirFloor),
             (nameof(ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter), ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter),
             (nameof(ReferenceClimateTests.WarmPlacesDoNotAllocate), ReferenceClimateTests.WarmPlacesDoNotAllocate),
             (nameof(ReferenceClimateTests.SnowRockAndShoresColorTheGround), ReferenceClimateTests.SnowRockAndShoresColorTheGround),
+            (nameof(ReferenceClimateTests.RainTurnsToSnowInTheCold), ReferenceClimateTests.RainTurnsToSnowInTheCold),
         ];
         (string Name, Action Run)[] connected =
         [
@@ -171,6 +183,7 @@ internal static class Program
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
             args.Contains("--swimming-only", StringComparer.Ordinal) ? swimming :
+            args.Contains("--summit-sea-only", StringComparer.Ordinal) ? summitSea :
             args.Contains("--survival-only", StringComparer.Ordinal) ? survival :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
@@ -203,6 +216,7 @@ internal static class Program
             .. construction,
             .. power,
             .. swimming,
+            .. summitSea,
             .. survival,
             .. craft,
         ];

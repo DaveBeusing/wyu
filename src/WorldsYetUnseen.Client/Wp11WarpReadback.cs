@@ -18,7 +18,7 @@ internal sealed class Wp11WarpReadback(string fixture, bool markerOnly)
     private readonly List<Present> _completed = [];
     private Request? _pending;
     private int _owner;
-    internal VolumeTerrainColorEvaluator? ColorEvaluator { get; set; }
+    internal VolumeTerrainSurfaceEvaluator? ColorEvaluator { get; set; }
     internal bool MarkerOnly { get; } = markerOnly;
 
     internal void Attach(D3D12Renderer renderer)

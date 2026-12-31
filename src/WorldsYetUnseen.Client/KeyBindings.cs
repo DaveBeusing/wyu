@@ -192,8 +192,8 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
 
         Add(Movement, KeyPlaces.Moving, (GameKey.MoveForward, InputControl.W, "Forward"), (GameKey.MoveBack, InputControl.S, "Back"),
             (GameKey.MoveLeft, InputControl.A, "Left"), (GameKey.MoveRight, InputControl.D, "Right"));
-        Add(Movement, KeyPlaces.Walking, (GameKey.Climb, InputControl.Space, "Climb out, launch"),
-            (GameKey.Second, InputControl.LeftShift, "Second function (hold)"));
+        Add(Movement, KeyPlaces.Walking, (GameKey.Climb, InputControl.Space, "Climb out, launch, swim up"),
+            (GameKey.Second, InputControl.LeftShift, "Second function, dive (hold)"));
         Add(World, KeyPlaces.OnFoot, (GameKey.Dig, InputControl.E, "Dig, mine, interact"), (GameKey.Fill, InputControl.Q, "Fill"),
             (GameKey.HoleSize, InputControl.H, "Small or large hole"),
             (GameKey.FirstMaterial, InputControl.Digit1, "Fill with basalt"), (GameKey.SecondMaterial, InputControl.Digit2, "Fill with ochre stone"),

@@ -131,6 +131,8 @@ internal static partial class GameHost
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyPitDeathAsync(world, cancel.Token),
             initialState: id => new CaveInventory(id, InventoryState.Starter) { FreeGround = true }));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyColdRainAsync(world, cancel.Token)));
+        Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyWaterAsync(world, cancel.Token),
+            initialState: id => new CaveInventory(id, InventoryState.Starter)));
         for (var stop = 0; stop <= VolumeExploration.DeathSteps; stop++)
         {
             // Without files, so it also runs outside Windows. The save section is the real one.
@@ -379,6 +381,103 @@ internal sealed partial class VolumeExploration
         Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
     }
 
+    /// <summary>A fall into a cold sea, the cold of the water, and the end of the air.</summary>
+    internal static async Task<string> VerifyWaterAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42, ReferenceWorld.SummitSea);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        // Cold water, deep enough to break a fall and with its ground inside one terrain window.
+        var up = Enumerable.Range(0, 20_000).Select(static step => Unit(new(Math.Sin(step * .7), Math.Cos(step * .31), Math.Sin(step * .013))))
+            .First(place => planet.GroundHeight(Sea(place)) is > -14 and < -10 && WaterAt(place) is > 0 and < 4);
+        var water = WaterAt(up);
+        _ = await exploration.PublishScanTerrainAsync(terrain, Sea(up), token).ConfigureAwait(false);
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+
+        // The speed of a fall from 100 m.
+        var player = new PlanetWalkState(Add(Sea(up), Scale(up, 2)), LevelHeading(East, up), Scale(up, -Math.Sqrt(200 * PlanetSurfaceWalker.GravityStrength)));
+        var deepest = 0d;
+        for (var step = 0; step < 300; step++)
+        {
+            await StepAsync(0).ConfigureAwait(false);
+            deepest = Math.Max(deepest, exploration.WaterDepth(player.Position));
+        }
+        Check(Life().Health == SurvivalState.FullHealth && deepest > 3, $"A fall into {deepest:F1} m of water leaves {Life().Health} health.");
+        Check(exploration._lastStand is null, "The swimmer stands on the ground.");
+
+        // What the water leaves of the speed still hurts on the ground.
+        var stopped = player with { Velocity = default };
+        exploration._waterFall = 25;
+        var hit = exploration.PlanLife(terrain, player, stopped, falling: true);
+        Check(hit is not null && SurvivalState.FullHealth - hit.Life.State.Health == SurvivalOperations.FallDamage(25), "The ground under water does not hurt.");
+        exploration._waterFall = null;
+        exploration._fallDamage = 0;
+
+        // The coat is wet.
+        var items = World().Items;
+        Check(await exploration.PublishInventoryAsync(World(), InventoryOperations.Equip(items,
+            items.Carried.First(static stack => stack.Item == InventoryItem.Coat).Slot).State, token).ConfigureAwait(false), "The coat cannot be worn.");
+        var before = Life();
+        var expected = SurvivalOperations.AfterSecond(before, water - ReferenceSwimming.WaterLoss, coat: false).Warmth - before.Warmth;
+        for (var step = 0; step < 60; step++)
+            await StepAsync(0).ConfigureAwait(false);
+        Check(expected < 0 && Math.Abs(Life().Warmth - before.Warmth - expected) <= 3, $"The water takes {before.Warmth - Life().Warmth} instead of {-expected} warmth.");
+        var seconds = 0;
+        while (!Life().IsWarned)
+        {
+            Check(++seconds < 300, "The water does not cool the player.");
+            for (var step = 0; step < 60; step++)
+                await StepAsync(0).ConfigureAwait(false);
+        }
+        Check(exploration.CurrentNotice == "You are getting cold. Get out of the water." &&
+            exploration.DescribeLife()?.EndsWith($" · water {Celsius(water)}", StringComparison.Ordinal) == true,
+            $"The cold of the water is not shown: {exploration.CurrentNotice} {exploration.DescribeLife()}");
+
+        // Down to the ground with air: nothing is lost. The end of the air costs health on the way up, and only there.
+        await RestAsync(SurvivalState.FullHealth).ConfigureAwait(false);
+        while (!exploration._footing)
+            await StepAsync(-1).ConfigureAwait(false);
+        Check(Life().Health == SurvivalState.FullHealth, "Diving with air costs health.");
+        await RestAsync(SurvivalState.FullHealth).ConfigureAwait(false);
+        exploration._breath = new(BreathState.Capacity);
+        var below = 0;
+        for (; exploration.IsUnderWater(player.Position); below++)
+            await StepAsync(-1).ConfigureAwait(false);
+        var lost = SurvivalState.FullHealth - Life().Health;
+        Check(lost % 500 == 0 && Math.Abs(lost / 500 - below / 60) <= 1 && lost > 0, $"{below / 60d:F1} s without air cost {lost / 100} health.");
+        for (var step = 0; step < 120; step++)
+            await StepAsync(0).ConfigureAwait(false);
+        Check(SurvivalState.FullHealth - Life().Health == lost && !exploration._breath.IsEmpty, "The player drowns at the surface.");
+
+        // Who dies on the ground of the sea leaves the bundle there and has air again at the start.
+        while (!exploration._footing)
+            await StepAsync(-1).ConfigureAwait(false);
+        await RestAsync(100).ConfigureAwait(false);
+        exploration._breath = new(BreathState.Capacity);
+        while (!Life().IsDead)
+            await StepAsync(-1).ConfigureAwait(false);
+        exploration.CheckBundle(InventoryState.Starter);
+        Check(Length(Subtract(World().Items.Containers[0].Position, player.Position)) < 4, "The bundle does not lie where the player drowned.");
+        Check(await exploration.ReviveAsync(terrain, token).ConfigureAwait(false) && exploration._breath == default, "The player returns without air.");
+        terrain.Stop();
+        return $"PASS: Summit Sea: water breaks a fall from 100 m, {water:F1} °C warns after {seconds + 1} s in a wet coat, " +
+            $"{below / 60d:F1} s without air cost {lost / 100} health, and a bundle lies on the sea floor.";
+
+        CaveInventory World() => exploration.ReadInventory()!;
+        SurvivalState Life() => World().Life.State;
+        PlanetVector Sea(PlanetVector place) => Scale(place, planet.Descriptor.RadiusMeters);
+        double WaterAt(PlanetVector place) => ReferenceSwimming.WaterTemperature(planet.Climate!.Evaluate(Sea(place)).Temperature);
+
+        // Warm and rested, so that only the next loss counts.
+        async Task RestAsync(ushort health) => Check(await exploration.CommitStateAsync(terrain, World(), World() with
+        {
+            Life = World().Life with { State = new(health, 0, 0, 0) }
+        }, token).ConfigureAwait(false), "The player cannot rest.");
+
+        async Task StepAsync(double vertical) =>
+            player = await exploration.StepForProofAsync(terrain, player, null, token, vertical: vertical).ConfigureAwait(false);
+    }
+
     internal static async Task<VolumeCheckpoint> ContinueDeathAsync(WorldSafetyPorts world, PlanetWalkState? saved, int stop, CancellationToken token)
     {
         var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
@@ -552,30 +651,31 @@ internal sealed partial class VolumeExploration
 
     /// <summary>One step like in the game loop. An impact replaces the speed before the step.</summary>
     private async Task<PlanetWalkState> StepForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, double? impact, CancellationToken token,
-        double forward = 0, double right = 0)
+        double forward = 0, double right = 0, double vertical = 0)
     {
         terrain.BeginTick(await BeginAsync(token).ConfigureAwait(false));
-        var draft = PlanWalkingStep(terrain, player, forward, right, out var status);
+        var draft = PlanWalkingStep(terrain, player, forward, right, out var status, vertical);
         Check(draft is not null, $"The step was held ({status}).");
         var before = ReadInventory();
         var life = PlanLife(terrain, impact is { } speed ? player with { Velocity = Scale(Unit(player.Position), -speed) } : player,
             draft!.Result.State, falling: true);
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
         Check(Finish(cut, terrain.TryPrepareMovement(draft, cut, [], life)).Status == BarrierStatus.Committed, "The step did not commit.");
+        ObserveSwimming(draft.Result);
         FinishLife(before, life, draft.Result);
         Drain(terrain);
         return draft.Result.State;
     }
 
     /// <summary>The way back with the game's own search for a place, but without a renderer.</summary>
-    private async Task<PlanetWalkState> ReturnForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, CancellationToken token)
+    private async Task<PlanetWalkState> ReturnForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, CancellationToken token, PlanetVector? target = null)
     {
         var root = (VolumeWorldRoot)_ports.Committed.Read().Root;
-        var places = ReturnPlaces(FindHome()!.Value);
+        var places = ReturnPlaces(target ?? FindHome()!.Value);
         var first = places.First();
         var selection = SelectTerrain(first, LevelHeading(player.Heading, Unit(first)));
         // Near the start the player keeps the render origin, like in the game.
-        var view = terrain.ChangeView(terrain.View.Frame.TryRebase(first, out var frame) ? frame : terrain.View.Frame, 1);
+        var view = terrain.ChangeView(terrain.View.Frame.TryRebase(first, out var frame) ? frame : terrain.View.Frame, terrain.View.RendererEpoch);
         Check(terrain.ConfirmMask(view), "The start has no mask.");
         Check(terrain.TryStage(VolumeWorkClass.Movement, selection, _published.TerrainRevision, _published.TerrainRevision,
             MeshBytes, Charge(selection), Field, out var staged) == VolumeAdmission.Accepted && staged is not null, "The terrain at the start was refused.");

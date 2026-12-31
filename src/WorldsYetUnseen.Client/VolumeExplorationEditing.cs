@@ -119,12 +119,12 @@ internal sealed partial class VolumeExploration
         }
 
         OrePreview? approval = null;
-        if (!add && cave is not null && ReadInventory() is { } inventory &&
+        if (!add && HasOre && ReadInventory() is { } inventory &&
             // The points of a hole touch one more cell than points on each axis.
-            InventoryOperations.Acquire(inventory.Items, new MinedDeposits(EditCells(target.HalfWidth), cave.HasCoal ? EditCells(target.HalfWidth) : 0).Amounts).Status != InventoryChangeStatus.Applied)
+            InventoryOperations.Acquire(inventory.Items, new MinedDeposits(EditCells(target.HalfWidth), HasCoal ? EditCells(target.HalfWidth) : 0).Amounts).Status != InventoryChangeStatus.Applied)
         {
             using var lease = terrain.TryRead();
-            if (lease is null || lease.Info != _published || !InventoryOrePreview.TryCount(lease, cave.Field, center, out var deposits, target.HalfWidth))
+            if (lease is null || lease.Info != _published || !InventoryOrePreview.TryCount(lease, Field, center, out var deposits, target.HalfWidth))
             {
                 Notice(terrain.Statistics.Stopped ? TerrainClosedNotice : "Mining held. Wait for confirmed terrain coverage.");
                 return true;

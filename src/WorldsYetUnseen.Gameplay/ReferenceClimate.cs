@@ -36,10 +36,15 @@ public sealed class ReferenceClimate
     /// <summary>Below this mean the ground starts to turn white. It is white throughout six degrees lower.</summary>
     public const double SnowStart = 1;
     private const double SnowRange = 6;
+    private const double RockStart = .90, RockRange = .14;
 
     // Zones lie in a table over temperature and moisture. The edges are wide enough that neighbours always blend.
     private const int TemperatureSteps = 256, MoistureSteps = 64;
     private const double Coldest = -32, Hottest = 32;
+    // Part of the ground color that a closed group of trees replaces.
+    private const double FloorShare = .85;
+    // Linear values like the rock of the Ember worlds: rust brown and almost black.
+    private const uint OreColor = 0xff0e2048, CoalColor = 0xff060607;
     private const int CellSize = 64, CellSlots = 1024;
     private static readonly Entry[] Table = CreateTable();
     // The palette and its blends are display values. The scene lights and fogs linear ones.
@@ -48,32 +53,50 @@ public sealed class ReferenceClimate
 
     private readonly uint _seed;
     private readonly double _radius;
+    private readonly ReferenceGroves _groves;
     private readonly Func<PlanetVector, double>? _inland;
+    private readonly Func<PlanetVector, double, PlanetLake[]?>? _lakes;
     // Immutable cells of pure function values. A lost race only repeats work.
     private readonly Cell?[] _cells = new Cell?[CellSlots];
     [ThreadStatic] private static Recent? _recent;
 
     /// <param name="inland">0 at the coast and 1 deep inside a continent. Called from several threads for a sparse grid.</param>
-    public ReferenceClimate(ulong seed, double radiusMeters, Func<PlanetVector, double>? inland = null)
+    /// <param name="lakes">Lakes that come closer to a place than a distance in metres, or null. Called like the first one.</param>
+    public ReferenceClimate(ulong seed, double radiusMeters, Func<PlanetVector, double>? inland = null,
+        Func<PlanetVector, double, PlanetLake[]?>? lakes = null)
     {
         if (!double.IsFinite(radiusMeters) || radiusMeters < 256)
             throw new ArgumentOutOfRangeException(nameof(radiusMeters));
         _seed = unchecked((uint)Mix(seed ^ 0x434C494D415445UL));
         _radius = radiusMeters;
+        _groves = new(seed, radiusMeters);
         _inland = inland;
+        _lakes = lakes;
     }
 
     public ClimateSample Evaluate(PlanetVector position)
     {
-        ReadPlace(position, out var temperature, out var moisture, out _);
+        ReadPlace(position, out var temperature, out var moisture, out _, out _);
         ref readonly var entry = ref Table[Index(temperature, moisture)];
         return new(temperature, moisture, Snow(temperature), entry.Dominant, entry.Weights);
     }
 
-    /// <summary>Ground color for the terrain vertices, which hold linear values. The height of the position decides about beach, sea floor and snow.</summary>
+    /// <summary>Height of the water at a place in metres above the sea: that of a lake, or 0 where only the sea can be.
+    /// Water fills every place below this height.</summary>
+    public double WaterLevel(PlanetVector position)
+    {
+        var scale = _radius / Radius(position) / CellSize;
+        return LakeLevel(Read((int)Math.Floor(position.X * scale), (int)Math.Floor(position.Y * scale), (int)Math.Floor(position.Z * scale)), position, scale);
+    }
+
+    /// <summary>Ground color for the terrain vertices, which hold linear values. The height of the position above the sea or its lake
+    /// decides about beach, floor and snow.</summary>
     /// <param name="level">1 on level ground, 0 on a vertical wall. Steep ground shows rock and holds no snow.</param>
     public uint Color(PlanetVector position, ushort material, double level = 1)
     {
+        // Ore and coal lie bare wherever they show, also below snow and leaves. A player must find them again.
+        if (ReferencePlanet.IsDeposit(material))
+            return material == (ushort)ReferenceTerrainMaterial.Coal ? CoalColor : OreColor;
         // A terrain mesh asks for every vertex once per triangle, about six times in short order.
         var recent = _recent;
         if (recent is null || recent.Owner != this)
@@ -90,20 +113,30 @@ public sealed class ReferenceClimate
 
     private uint Paint(PlanetVector position, ushort material, double level)
     {
-        ReadPlace(position, out var temperature, out var moisture, out var height);
+        ReadPlace(position, out var temperature, out var moisture, out var height, out var water);
+        height -= water;
         ref readonly var entry = ref Table[Index(temperature, moisture)];
         double red = entry.Red, green = entry.Green, blue = entry.Blue;
 
-        // Sand from the sea to about three metres above it, colder shores are gravel. It darkens with the depth.
-        if (height < 3.4)
+        // Needles, dead leaves and shade under the groups of trees. Beach, rock and snow lie on top of it.
+        if (height > .4 && level > .62 && Trees(temperature, moisture) is > 0 and var trees)
         {
-            var shore = 1 - Smooth((height - 1.2) / 2.2);
+            var shade = FloorShare * Math.Min(1, 2 * trees) * _groves.Density(position, trees);
+            Blend(ref red, ref green, ref blue, 66, 58, 38, shade);
+        }
+
+        // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
+        // coasts rise slowly. It darkens with the depth.
+        if (height < 2.6)
+        {
+            var shore = 1 - Smooth((height - .4) / 2.2);
             var warm = Smooth((temperature + 2) / 10);
             var light = 1 - .55 * Smooth(-height / 30);
             Blend(ref red, ref green, ref blue, (128 + 82 * warm) * light, (128 + 62 * warm) * light, (126 + 20 * warm) * light, shore);
         }
-        if (level < .8)
-            Blend(ref red, ref green, ref blue, 112, 106, 101, Smooth((.80 - level) / .16));
+        // Rock shows from a slope of 26 degrees and covers everything from 41 degrees.
+        if (level < RockStart)
+            Blend(ref red, ref green, ref blue, 112, 106, 101, Smooth((RockStart - level) / RockRange));
         // Waves keep the lowest metre almost free of snow.
         if (temperature < SnowStart && height > .4)
         {
@@ -130,6 +163,48 @@ public sealed class ReferenceClimate
     /// <summary>Part of the precipitation that falls as snow: none from 3 °C, all of it from -2 °C.</summary>
     public static double SnowShare(double airTemperature) => 1 - Smooth((airTemperature + 2) / 5);
 
+    /// <summary>The sea carries its first floes where the yearly mean falls below this value.</summary>
+    public const double IceStart = -1;
+    private const double LakeIceRange = 6;
+
+    /// <summary>Yearly mean at the sea level below a place in degrees Celsius, without the small patches of the ground.</summary>
+    public double SeaLevelTemperature(PlanetVector position)
+    {
+        var scale = _radius / Radius(position);
+        return Warmth(position.X * scale, position.Y * scale, position.Z * scale, out _);
+    }
+
+    /// <summary>Frozen part of a mountain lake, from 0 to 1. It closes where the ground around it is white.</summary>
+    public double LakeIce(PlanetLake lake) =>
+        Smooth((IceStart - SeaLevelTemperature(new(lake.X, lake.Y, lake.Z)) + LossPerMeter * lake.LevelCells) / LakeIceRange);
+
+    /// <summary>Sine of the latitude where the ice around a pole ends, seen from the pole along one line. One is a sea without ice.</summary>
+    /// <param name="direction">Direction of a place from its sine of latitude. The line must reach the pole at one.</param>
+    public double IceEdge(Func<double, PlanetVector> direction)
+    {
+        ArgumentNullException.ThrowIfNull(direction);
+        const int steps = 40;
+        double frozen = 1, open = 0;
+        if (!Freezes(frozen))
+            return 1;
+        for (var step = 1; step <= steps; step++)
+            if (!Freezes(1 - (double)step / steps))
+            {
+                open = 1 - (double)step / steps;
+                break;
+            }
+            else
+                frozen = 1 - (double)step / steps;
+        for (var step = 0; step < 8; step++)
+        {
+            var middle = (frozen + open) / 2;
+            (frozen, open) = Freezes(middle) ? (middle, open) : (frozen, middle);
+        }
+        return frozen;
+
+        bool Freezes(double sine) => SeaLevelTemperature(direction(sine)) < IceStart;
+    }
+
     private static double Snow(double temperature) => Smooth((SnowStart - temperature) / SnowRange);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -140,11 +215,9 @@ public sealed class ReferenceClimate
         blue += (b - blue) * share;
     }
 
-    private void ReadPlace(PlanetVector position, out double temperature, out double moisture, out double height)
+    private void ReadPlace(PlanetVector position, out double temperature, out double moisture, out double height, out double water)
     {
-        var radius = Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z);
-        if (!(radius > 0) || !double.IsFinite(radius))
-            throw new ArgumentOutOfRangeException(nameof(position));
+        var radius = Radius(position);
         height = radius - _radius;
         // The climate at the sea level below the place. All heights of one place share it.
         var scale = _radius / radius / CellSize;
@@ -152,12 +225,33 @@ public sealed class ReferenceClimate
         double fx = Math.Floor(x), fy = Math.Floor(y), fz = Math.Floor(z);
         float tx = (float)(x - fx), ty = (float)(y - fy), tz = (float)(z - fz);
         var cell = Read((int)fx, (int)fy, (int)fz);
+        water = LakeLevel(cell, position, scale);
         temperature = Join(cell.Temperature, tx, ty, tz) - LossPerMeter * Math.Max(0, height);
         moisture = Join(cell.Moisture, tx, ty, tz);
         // Small patches break up the snow line and the edges of the zones.
         var patches = Noise(position.X * (1 / 23d), position.Y * (1 / 23d), position.Z * (1 / 23d), 3);
         temperature += 1.1 * patches;
         moisture = Math.Clamp(moisture + .035 * patches, 0, 1);
+    }
+
+    private static double Radius(PlanetVector position)
+    {
+        var radius = Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z);
+        return radius > 0 && double.IsFinite(radius) ? radius : throw new ArgumentOutOfRangeException(nameof(position));
+    }
+
+    private double LakeLevel(Cell cell, PlanetVector position, double scale)
+    {
+        if (cell.Lakes is not { } lakes)
+            return 0;
+        scale *= CellSize;
+        foreach (var lake in lakes)
+        {
+            double x = position.X * scale - lake.X * _radius, y = position.Y * scale - lake.Y * _radius, z = position.Z * scale - lake.Z * _radius;
+            if (x * x + y * y + z * z < lake.RadiusCells * lake.RadiusCells)
+                return lake.LevelCells;
+        }
+        return 0;
     }
 
     private Cell Read(int x, int y, int z)
@@ -171,27 +265,37 @@ public sealed class ReferenceClimate
         for (var corner = 0; corner < 8; corner++)
             Regional((x + (corner & 1)) * (double)CellSize, (y + (corner >> 1 & 1)) * (double)CellSize, (z + (corner >> 2)) * (double)CellSize,
                 out temperature[corner], out moisture[corner]);
-        cell = new(x, y, z, Vector256.Create<float>(temperature), Vector256.Create<float>(moisture));
+        cell = new(x, y, z, Vector256.Create<float>(temperature), Vector256.Create<float>(moisture),
+            _lakes?.Invoke(new((x + .5) * CellSize, (y + .5) * CellSize, (z + .5) * CellSize), CellSize));
         Volatile.Write(ref slot, cell);
         return cell;
     }
 
     private void Regional(double x, double y, double z, out float temperature, out float moisture)
     {
+        temperature = (float)Warmth(x, y, z, out var square);
+        var wide = 1 / (_radius * .32);
+        var narrow = wide * 2.7;
+
+        // Wet at the equator and in the middle latitudes, dry between them and at the poles.
+        // The polynomial is the cosine of six times the latitude, without functions that differ between processors.
+        var belts = 1 + square * (-18 + square * (48 - 32 * square));
+        var regional = .7 * Noise(x * wide, y * wide, z * wide, 11) + .3 * Noise(x * narrow, y * narrow, z * narrow, 12);
+        var inland = _inland is null ? .4 : Math.Clamp(_inland(new(x, y, z)), 0, 1);
+        moisture = (float)Math.Clamp(.60 + .20 * belts + .62 * regional - .22 * inland, 0, 1);
+    }
+
+    // Yearly mean at the sea level, and the square of the sine of the latitude.
+    private double Warmth(double x, double y, double z, out double square)
+    {
         var length = Math.Max(1, Math.Sqrt(x * x + y * y + z * z));
         var pole = Math.Abs(x) / length;
-        var square = pole * pole;
+        square = pole * pole;
         // 28 °C at the equator, 11 °C halfway to the pole and -14 °C at it.
         var warmth = 28 - 42 * square * (.55 + .45 * square);
         var wide = 1 / (_radius * .32);
         var narrow = wide * 2.7;
-        temperature = (float)(warmth + 5 * Noise(x * wide, y * wide, z * wide, 0) + 2 * Noise(x * narrow, y * narrow, z * narrow, 1));
-
-        // Wet at the equator and in the middle latitudes, dry between them and at the poles.
-        var belts = Math.Cos(6 * Math.Asin(Math.Min(1, pole)));
-        var regional = .7 * Noise(x * wide, y * wide, z * wide, 11) + .3 * Noise(x * narrow, y * narrow, z * narrow, 12);
-        var inland = _inland is null ? .4 : Math.Clamp(_inland(new(x, y, z)), 0, 1);
-        moisture = (float)Math.Clamp(.60 + .20 * belts + .62 * regional - .22 * inland, 0, 1);
+        return warmth + 5 * Noise(x * wide, y * wide, z * wide, 0) + 2 * Noise(x * narrow, y * narrow, z * narrow, 1);
     }
 
     private static int Index(double temperature, double moisture)
@@ -201,12 +305,24 @@ public sealed class ReferenceClimate
         return Math.Clamp(t, 0, TemperatureSteps - 1) * MoistureSteps + m;
     }
 
+    // The share of trees moves the edge of a group, so one step of the table would show on the ground. This joins the steps.
+    private static double Trees(double temperature, double moisture)
+    {
+        var t = Math.Clamp((temperature - Coldest) * ((TemperatureSteps - 1) / (Hottest - Coldest)), 0, TemperatureSteps - 1.001);
+        var m = Math.Clamp(moisture * (MoistureSteps - 1), 0, MoistureSteps - 1.001);
+        var index = (int)t * MoistureSteps + (int)m;
+        double low = Table[index].Trees, high = Table[index + MoistureSteps].Trees;
+        low += (Table[index + 1].Trees - low) * (m - (int)m);
+        high += (Table[index + MoistureSteps + 1].Trees - high) * (m - (int)m);
+        return low + (high - low) * (t - (int)t);
+    }
+
     private static Entry[] CreateTable()
     {
         ReadOnlySpan<(double Red, double Green, double Blue)> colors =
         [
-            (222, 230, 240), (124, 122, 98), (72, 98, 74), (150, 141, 84), (94, 138, 66), (62, 108, 54),
-            (206, 172, 112), (168, 148, 78), (46, 104, 44),
+            (222, 230, 240), (124, 122, 98), (80, 94, 66), (150, 141, 84), (104, 124, 64), (80, 100, 52),
+            (206, 172, 112), (168, 148, 78), (62, 94, 42),
         ];
         var table = new Entry[TemperatureSteps * MoistureSteps];
         Span<double> shares = stackalloc double[Zones];
@@ -249,7 +365,7 @@ public sealed class ReferenceClimate
                 blue += shares[zone] * colors[zone].Blue;
             }
             weights[dominant] += (byte)rest;
-            table[t * MoistureSteps + m] = new((ClimateZone)dominant, weights, (float)red, (float)greenChannel, (float)blue);
+            table[t * MoistureSteps + m] = new((ClimateZone)dominant, weights, (float)red, (float)greenChannel, (float)blue, (float)ReferencePlants.TreeShare(weights));
         }
         return table;
 
@@ -308,7 +424,7 @@ public sealed class ReferenceClimate
 
     private readonly record struct Known(PlanetVector Position, double Level, uint Color, ushort Material);
 
-    private sealed record Cell(int X, int Y, int Z, Vector256<float> Temperature, Vector256<float> Moisture);
+    private sealed record Cell(int X, int Y, int Z, Vector256<float> Temperature, Vector256<float> Moisture, PlanetLake[]? Lakes);
 
-    private readonly record struct Entry(ClimateZone Dominant, ClimateWeights Weights, float Red, float Green, float Blue);
+    private readonly record struct Entry(ClimateZone Dominant, ClimateWeights Weights, float Red, float Green, float Blue, float Trees);
 }

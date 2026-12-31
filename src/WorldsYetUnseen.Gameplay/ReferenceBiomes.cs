@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using Groundwork.Voxels;
 
@@ -15,6 +16,17 @@ public sealed class ReferenceBiomes
     private const int Midpoint = TableSize / 2;
     private const int BlendWidth = 32;
     private static readonly ColorEntry[] Palette = CreatePalette();
+    // Highland stands for cold and for dry ground without trees.
+    private static readonly ReferenceBiome[] ZoneBiomes =
+    [
+        ReferenceBiome.Highland, ReferenceBiome.Highland, ReferenceBiome.Meadow, ReferenceBiome.Steppe, ReferenceBiome.Meadow,
+        ReferenceBiome.Meadow, ReferenceBiome.Highland, ReferenceBiome.Steppe, ReferenceBiome.Meadow,
+    ];
+    // Highland has almost no rain clouds. Cold ground needs a part of the meadow weather, or no snow would ever fall on it.
+    // Of 256, in the order of the zones.
+    private static ReadOnlySpan<byte> CloudyParts => [168, 208, 0, 0, 0, 0, 0, 0, 0];
+    private readonly ReferenceClimate? _climate;
+    private readonly ReferencePlanet? _planet;
     private readonly ColorEntry[] _palette = Palette;
     private readonly double _x;
     private readonly double _y;
@@ -23,6 +35,8 @@ public sealed class ReferenceBiomes
     public ReferenceBiomes(ReferencePlanet planet)
     {
         ArgumentNullException.ThrowIfNull(planet);
+        _climate = planet.Climate;
+        _planet = _climate is null ? null : planet;
         var seed = Mix(planet.Descriptor.Seed);
         var angle = (seed & 0xffff) * (Math.Tau / 65536);
         var scale = 256 / planet.Descriptor.RadiusMeters;
@@ -31,15 +45,88 @@ public sealed class ReferenceBiomes
         _z = Math.Sin(angle) * scale;
     }
 
-    public ReferenceBiomeBlend Evaluate(PlanetVector position) => _palette[Index(position)].Blend;
+    public ReferenceBiomeBlend Evaluate(PlanetVector position) =>
+        _climate is { } climate ? Join(climate.Evaluate(position)) : _palette[Index(position)].Blend;
+
+    /// <summary>Name of the ground at one place, as the console and the inspector show it.</summary>
+    public string Describe(PlanetVector position) => _climate is { } climate
+        ? climate.Evaluate(position).Dominant.ToString() : Evaluate(position).Dominant.ToString();
+
+    // Weather, clouds and mist know three biomes. The nine zones of a climate join into them.
+    private static ReferenceBiomeBlend Join(in ClimateSample sample)
+    {
+        Span<int> shares = stackalloc int[3];
+        for (var zone = 0; zone < ReferenceClimate.Zones; zone++)
+        {
+            var cloudy = sample.Weights[zone] * CloudyParts[zone] >> 8;
+            shares[(int)ReferenceBiome.Meadow] += cloudy;
+            shares[(int)ZoneBiomes[zone]] += sample.Weights[zone] - cloudy;
+        }
+        var dominant = shares[0] >= shares[1] && shares[0] >= shares[2] ? ReferenceBiome.Meadow :
+            shares[1] >= shares[2] ? ReferenceBiome.Steppe : ReferenceBiome.Highland;
+        return new(dominant, (byte)shares[0], (byte)shares[1], (byte)shares[2]);
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Color(PlanetVector position, ushort material)
     {
+        if (_climate is { } climate)
+            return climate.Color(position, material);
         // The generated radial relief contributes to the canonical position. The
         // existing material adds the same tint to both representations.
         ref readonly var entry = ref _palette[Index(position)];
         return material == (ushort)ReferenceTerrainMaterial.OchreStone ? entry.Ochre : entry.Basalt;
+    }
+
+    /// <summary>Color of ground that lies in the direction of this normal. Only a world with a climate shows rock where it is steep.</summary>
+    /// <param name="normal">Outward and of any length but zero.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public uint Color(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
+        ? climate.Color(position, material, Level(position, normal)) : Color(position, material);
+
+    /// <summary>Mean color of a wide piece of ground, as one vertex of the globe shows it. Its triangles are wider than most slopes,
+    /// so the slopes come from the distant height of the generator.</summary>
+    /// <param name="width">Edge of the piece in metres.</param>
+    public uint WideColor(PlanetVector position, ushort material, double width)
+    {
+        // Lower ground has no slopes that are steep enough.
+        const double lowest = 24, step = 12;
+        if (_climate is not { } climate || _planet is not { } planet)
+            return Color(position, material);
+        // A narrow piece is one slope.
+        var edge = width < 4 * step ? 1 : 3;
+        var length = Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z);
+        if (length < planet.Descriptor.RadiusMeters + lowest)
+            return climate.Color(position, material);
+        double x = position.X / length, y = position.Y / length, z = position.Z / length;
+        // Two axes along the ground.
+        var turn = Math.Abs(z) < .9 ? 1 / Math.Sqrt(x * x + y * y) : 1 / Math.Sqrt(y * y + z * z);
+        var east = Math.Abs(z) < .9 ? new PlanetVector(-y * turn, x * turn, 0) : new PlanetVector(0, -z * turn, y * turn);
+        var north = new PlanetVector(y * east.Z - z * east.Y, z * east.X - x * east.Z, x * east.Y - y * east.X);
+        int red = 0, green = 0, blue = 0;
+        for (var index = 0; index < edge * edge; index++)
+        {
+            var (right, forward) = (((index % edge + .5) / edge - .5) * width, ((index / edge + .5) / edge - .5) * width);
+            var height = Height(right, forward);
+            var (slopeX, slopeY) = ((Height(right + step, forward) - height) / step, (Height(right, forward + step) - height) / step);
+            // The same place at the height of this part, because the climate knows one place much faster than nine.
+            var scale = (planet.Descriptor.RadiusMeters + height) / length;
+            var color = climate.Color(new(position.X * scale, position.Y * scale, position.Z * scale), material, 1 / Math.Sqrt(1 + slopeX * slopeX + slopeY * slopeY));
+            (red, green, blue) = (red + (int)(color & 255), green + (int)(color >> 8 & 255), blue + (int)(color >> 16 & 255));
+        }
+        var count = edge * edge;
+        return 0xff000000u | (uint)((red + count / 2) / count | (green + count / 2) / count << 8 | (blue + count / 2) / count << 16);
+
+        double Height(double right, double forward) => planet.DistantHeight(new(position.X + east.X * right + north.X * forward,
+            position.Y + east.Y * right + north.Y * forward, position.Z + east.Z * right + north.Z * forward));
+    }
+
+    private static double Level(PlanetVector position, Vector3 normal)
+    {
+        var along = position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z;
+        var square = (position.X * position.X + position.Y * position.Y + position.Z * position.Z) * normal.LengthSquared();
+        // An overhang counts as a wall.
+        return square > 0 && along > 0 ? along / Math.Sqrt(square) : square > 0 ? 0 : 1;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
