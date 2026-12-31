@@ -56,9 +56,10 @@ internal sealed partial class VolumeExploration
         if (before is null || published is null)
             return;
         KeepBuildPreview(before, published);
+        var warning = WarmthNotice(before.Life.State, published);
         if (_fallDamage > 0)
-            Notice(FormattableString.Invariant($"The fall cost {(_fallDamage + 50) / 100} health."));
-        else if (WarmthNotice(before.Life.State, published) is { } warning)
+            Notice(FormattableString.Invariant($"The fall cost {(_fallDamage + 50) / 100} health.{(warning is null ? "" : $"\n{warning}")}"));
+        else if (warning is not null)
             Notice(warning);
         if (published.Life.State.IsDead)
             diagnostics?.Write("death", FormattableString.Invariant(
@@ -102,7 +103,7 @@ internal sealed partial class VolumeExploration
     private static double DownwardSpeed(PlanetWalkState state) => -Dot(state.Velocity, Unit(state.Position));
 
     /// <summary>Puts everything carried and worn into one bundle where the player died, or else where the player last
-    /// stood. Without a free spot at both places the player keeps it all.</summary>
+    /// stood. Without ground at both places the player keeps it all.</summary>
     private CaveInventory LeaveBundle(VolumeStreamingCoordinator terrain, CaveInventory current, PlanetVector foot)
     {
         if (current.Items.Carried.IsEmpty && current.Items.Equipped.IsEmpty)
@@ -114,14 +115,26 @@ internal sealed partial class VolumeExploration
         var construction = current.Construction.Blocks.IsEmpty ? null : Collision(current.Construction);
         foreach (var origin in _lastStand is { } stand ? [foot, stand] : new[] { foot })
         {
-            if (InventoryDropSite.Find(lease, origin, foot, occupied, out var site, construction) != InventoryDropSiteStatus.Found)
-                continue;
+            var level = InventoryDropSite.Find(lease, origin, foot, occupied, out var site, construction) == InventoryDropSiteStatus.Found;
+            if (!level || !CanAccessInventory(lease, origin, site, construction))
+            {
+                // The dead player leaves this place, so the bundle can take it. A pit often has no level ground beside it,
+                // and level ground can lie behind a wall. The place where the player last stood can be filled by now.
+                if (InventoryDropSite.TryReplace(lease, origin, out var place, construction) && (origin == foot || IsOpen(lease, origin)) &&
+                    CanAccessInventory(lease, origin, place, construction))
+                    site = place;
+                else if (!level)
+                    continue;
+            }
             var left = InventoryOperations.Relieve(current.Items, site);
             if (left.Status == InventoryChangeStatus.Applied)
                 return current with { Items = left.State, OreApproval = null, Life = current.Life with { Bundle = left.State.Containers[^1].Id } };
         }
         return current;
     }
+
+    private bool IsOpen(VolumeStreamingLease lease, PlanetVector foot) =>
+        lease.TryReadDensity(Descriptor.SampleAt(Add(foot, Scale(Unit(foot), InventoryEyeHeight))), out var density) && density >= 0;
 
     /// <summary>Brings a dead player back to the start of the world. Health 0 stays in the world state until the player
     /// stands there, so a game that ends in between resumes here. What was carried has left the player before.</summary>
