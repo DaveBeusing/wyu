@@ -21,6 +21,13 @@ internal static class ReferenceSunlight
         return new(light, 1);
     }
 
+    /// <summary>The same light over that globe. Only its water has normals, so it brings the sunlight itself.</summary>
+    internal static VolumeCamera OnGlobe(VolumeCamera camera, RenderSunlight sun) => camera with
+    {
+        Tint = GlobeTint(camera.Position, sun),
+        Water = camera.Water is { } water ? water with { Sunlight = sun } : null,
+    };
+
     internal static VolumeCamera Apply(VolumeCamera camera, ulong tick, double fraction, bool orbitDemo = false)
     {
         var sun = camera.Sky?.SunDirection ??
