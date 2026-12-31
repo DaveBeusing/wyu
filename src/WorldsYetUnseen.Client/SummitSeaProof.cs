@@ -25,6 +25,7 @@ internal static partial class GameHost
                 RunEditProofWorld(proof => VolumeExploration.ProveSummitSeaPad(proof, planet, place, dry: true, cancel.Token));
             RunEditProofWorld(proof => VolumeExploration.ProveSummitSeaPad(proof, planet, shallow, dry: false, cancel.Token));
             Console.WriteLine(RunEditProofWorld(proof => VolumeExploration.ProveDistantProps(proof, planet, slanted: false, cancel.Token)));
+            Console.WriteLine(ReferenceProps.VerifyForests(planet, cancel.Token));
         }
     }
 

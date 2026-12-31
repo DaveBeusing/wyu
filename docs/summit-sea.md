@@ -28,7 +28,9 @@ The first look leads to the water. `TryConfirmSpawn` then checks the published c
 
 ## Plants
 
-`ReferencePlants` chooses from the shares of the climate zones, so forests thin out at their edges. Forests are dense, meadows and savannas have single trees, tundra has grass and stones, deserts and ice only stones. The lowest 2.5 m above the sea stay bare, and nothing grows below it. Models are those of Far Horizon.
+`ReferencePlants` chooses from the shares of the climate zones, so forests thin out at their edges. Trees stand in groups about 40 m wide, with clearings between them. Forests are dense and have few clearings, meadows and savannas are open with some groups. Inside a group half of the grass places hold trees too. Young trees stand mostly at the edge of a group, the largest ones inside. `ReferenceGroves` decides this from the seed, the place and the climate. The generated ground is the input, not the mesh, so a tree stays the same when the terrain window reaches it. The rule belongs to the world from its start: a later change could put a tree into something that a player has built. Trees in the first 200 m around the window use all places, farther out only the two tree places of a cell.
+
+Tundra has grass and stones, deserts and ice only stones. The lowest 2.5 m above the sea stay bare, and nothing grows below it. Models are those of Far Horizon.
 
 ## Flight
 
@@ -39,6 +41,6 @@ The globe uses the distant height of the generator. The exact ground of one lone
 ## Checks
 
 - `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them.
-- The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds and mist over a whole day and places the plants on the hills. It also saves and continues an edited world.
+- The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds and mist over a whole day and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
 
 Not drawn yet: the water itself, snowfall and rock on steep slopes. They follow in the next steps of the milestone.

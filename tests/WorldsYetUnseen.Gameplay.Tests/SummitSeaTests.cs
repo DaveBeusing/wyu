@@ -98,11 +98,17 @@ internal static class SummitSeaTests
     internal static void PlantsFollowTheClimate()
     {
         var random = new Random(7);
+        var groves = new ReferenceGroves(42, 8192);
         double Share(ClimateSample climate, double height, ReferencePlant plant, uint ordinal)
         {
             var count = 0;
             for (var index = 0; index < 4000; index++)
-                count += ReferencePlants.Choose(climate, height, ordinal, unchecked((ulong)random.NextInt64())) == plant ? 1 : 0;
+            {
+                // Trees stand in groups, so only places all over the planet show the share of a climate.
+                var up = Along(default, new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5), 1);
+                up = Along(default, up, 1 / Length(up));
+                count += ReferencePlants.Choose(climate, groves, up, height, ordinal, unchecked((ulong)random.NextInt64()), out _) == plant ? 1 : 0;
+            }
             return count / 4000d;
         }
         static ClimateSample Pure(ClimateZone zone, double snow = 0)
@@ -114,10 +120,11 @@ internal static class SummitSeaTests
 
         double Trees(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Tree, 7);
         double Grass(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Grass, 0);
-        Check(Trees(ClimateZone.TropicalForest) > .9 && Trees(ClimateZone.TemperateForest) > .8 && Trees(ClimateZone.Taiga) > .7, "Forests have no trees.");
-        Check(Trees(ClimateZone.Meadow) is > .1 and < .5 && Trees(ClimateZone.Savanna) is > .05 and < .3, "Open land is a forest.");
+        Check(Trees(ClimateZone.TropicalForest) > .7 && Trees(ClimateZone.TemperateForest) > .7 && Trees(ClimateZone.Taiga) > .6,
+            $"Forests have no trees: {Trees(ClimateZone.TropicalForest):F2}, {Trees(ClimateZone.TemperateForest):F2}, {Trees(ClimateZone.Taiga):F2}.");
+        Check(Trees(ClimateZone.Meadow) is > .1 and < .5 && Trees(ClimateZone.Savanna) is > .05 and < .3, $"Open land is a forest: {Trees(ClimateZone.Meadow):F2}, {Trees(ClimateZone.Savanna):F2}.");
         Check(Trees(ClimateZone.Desert) == 0 && Trees(ClimateZone.Ice) == 0 && Trees(ClimateZone.Tundra) == 0, "Trees grow in the desert or on the ice.");
-        Check(Grass(ClimateZone.Meadow) > .9 && Grass(ClimateZone.Desert) < .1 && Grass(ClimateZone.Ice) == 0, "Grass ignores the climate.");
+        Check(Grass(ClimateZone.Meadow) > .85 && Grass(ClimateZone.Desert) < .1 && Grass(ClimateZone.Ice) == 0, "Grass ignores the climate.");
         Check(Share(Pure(ClimateZone.Taiga, 1), 10, ReferencePlant.Grass, 0) == 0, "Grass stands on closed snow.");
         foreach (var zone in Enum.GetValues<ClimateZone>())
         for (var ordinal = 0u; ordinal < 8; ordinal++)
