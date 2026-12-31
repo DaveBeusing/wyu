@@ -9,7 +9,7 @@ Summit Sea is the second world without caves: continents, mountain ranges, river
 | Recipe | `wyu.summit-sea.v1` on generator 5 of the engine, planet ID `7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27` |
 | Size | radius 8192 m, twice that of Far Horizon |
 | Sea | about half of the planet, up to 60 m deep, its level is the reference radius |
-| Mountains | up to about 150 m above the sea, away from the coasts |
+| Mountains | up to about 150 m above the sea, away from the coasts. The ridges stand 300 m apart, which gives peaks instead of wide hills |
 | Lakes | round, about 110 m wide and up to 14 m deep, each with a level of its own between 6 and about 110 m above the sea |
 | Climate and colors | [Climate zones](climate-zones.md) |
 | Save | profile 5 in the `WYUVOL05` manifest. The number never changes |
@@ -78,4 +78,4 @@ The player [wades, swims and dives](swimming.md).
 - `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them.
 - The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day, holds the shores of the lakes against the mesh of the hills and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
 
-Not drawn yet: rock on steep slopes. It follows in a later step.
+Steep slopes show rock on the ground, on the hills around it and on those hills in flight. The globe behind them does not, because its triangles are wider than most slopes.

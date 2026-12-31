@@ -82,7 +82,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal R09NativeUploadGate? R09UploadGate { get; private set; }
     internal R09IndependentTexturePressure? TexturePressure { get; } = qualifyR09 && R09IndependentTexturePressure.Requested
         ? new() : null;
-    private VolumeTerrainColorEvaluator? _colorEvaluator;
+    private VolumeTerrainSurfaceEvaluator? _colorEvaluator;
     private D3D12TextureHandoff? _materialStream;
     private D3D12TextureView? _materialCut;
     private MaterialPalette? _renderMaterialPalette;
@@ -177,18 +177,18 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal void SetBiomes(ReferenceBiomes biomes)
     {
         Biomes = biomes;
-        _colorEvaluator = [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, material) => biomes.Color(position, material);
+        _colorEvaluator = [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, normal, material) => biomes.Color(position, normal, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
         RuntimeHelpers.PrepareDelegate(_colorEvaluator);
-        _ = _colorEvaluator(default, (ushort)ReferenceTerrainMaterial.Basalt);
+        _ = _colorEvaluator(new(0, 1, 0), Vector3.UnitY, (ushort)ReferenceTerrainMaterial.Basalt);
         if (BiomeQueryCounters.Current is { } counters)
             _colorEvaluator = counters.Count(_colorEvaluator);
     }
 
     internal void SetCaveColors()
     {
-        _colorEvaluator = CavePlanet.Color;
+        _colorEvaluator = static (position, _, material) => CavePlanet.Color(position, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
     }

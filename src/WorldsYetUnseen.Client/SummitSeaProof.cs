@@ -26,6 +26,7 @@ internal static partial class GameHost
             using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             LookAtTheLakes(planet, start, budget.Token);
             var (summit, shallow) = FindExtremes(planet);
+            LookAtTheRock(planet, start, summit, budget.Token);
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             foreach (var place in new[] { start, summit })
                 RunEditProofWorld(proof => VolumeExploration.ProveSummitSeaPad(proof, planet, place, dry: true, cancel.Token));
@@ -79,6 +80,8 @@ internal static partial class GameHost
             left += away < 700 ? 0 : 1;
             var half = hills.Width * PlanetDescriptor.BrickEdge / 2d;
             var corner = hills.Minimum.Vertex(0, 0, 0);
+            bool InWindow(PlanetVector place) => Math.Abs(place.X - corner.X - half) < half + 2 &&
+                Math.Abs(place.Y - corner.Y - half) < half + 2 && Math.Abs(place.Z - corner.Z - half) < half + 2;
             foreach (var other in visible)
             {
                 drawn++;
@@ -89,9 +92,9 @@ internal static partial class GameHost
                 {
                     var (sine, cosine) = Math.SinCos(turn * Math.Tau / 24);
                     var ray = Unit(Add(Scale(up, radius), Add(Scale(east, cosine * other.RadiusCells), Scale(north, sine * other.RadiusCells))));
-                    var ground = Scale(ray, radius + other.LevelCells);
+                    var water = Scale(ray, radius + other.LevelCells);
                     // The terrain window has the exact ground, which another check covers.
-                    if (Math.Abs(ground.X - corner.X - half) < half + 2 && Math.Abs(ground.Y - corner.Y - half) < half + 2 && Math.Abs(ground.Z - corner.Z - half) < half + 2)
+                    if (InWindow(water) || InWindow(Scale(ray, radius + planet.GroundHeight(water))))
                         continue;
                     lowest = Math.Min(lowest, MeshHeight(hills.Mesh, ray) - radius - other.LevelCells);
                 }
@@ -120,6 +123,45 @@ internal static partial class GameHost
         }
     }
 
+    // The same rule colors the ground, the hills around it and those hills seen in flight.
+    private static void LookAtTheRock(ReferencePlanet planet, PlanetVector start, PlanetVector summit, CancellationToken token)
+    {
+        var biomes = new ReferenceBiomes(planet);
+        var (plain, mountain) = (Rock(start), Rock(summit));
+        if (plain > .25 || mountain is < .1 or > .6 || mountain < plain)
+            throw new InvalidOperationException($"Rock covers {plain:P1} of the ground at the start and {mountain:P1} at the summit.");
+        var watch = Stopwatch.StartNew();
+        const int count = 200_000;
+        var up = Unit(summit);
+        for (var index = 0; index < count; index++)
+            _ = biomes.Color(new(summit.X + index % 400, summit.Y + index / 400, summit.Z), new((float)up.X, (float)up.Y, (float)up.Z + index % 7 * .1f), 1);
+        Console.WriteLine(FormattableString.Invariant(
+            $"PASS: rock of seed {planet.Descriptor.Seed} on {plain:P1} of the ground at the start and {mountain:P1} at the summit, {watch.Elapsed.TotalNanoseconds / count:0} ns for each new vertex."));
+
+        // Part of the area within 800 m that is more rock than anything else.
+        double Rock(PlanetVector foot)
+        {
+            var hills = PlanetDistantTerrain.Build(planet.Field,
+                VolumeStreamingSelection.Select(planet.Descriptor, foot, Unit(new(foot.Y, -foot.X, 0))), 800, token);
+            var origin = hills.Mesh.Origin;
+            double rock = 0, all = 0;
+            foreach (ref readonly var triangle in hills.Mesh.Triangles)
+            {
+                var vertex = triangle.A;
+                var place = new PlanetVector(origin.X + (double)vertex.Position.X, origin.Y + (double)vertex.Position.Y, origin.Z + (double)vertex.Position.Z);
+                var level = Dot(Unit(place), new(vertex.Normal.X, vertex.Normal.Y, vertex.Normal.Z));
+                var area = (double)Vector3.Cross(triangle.B.Position - vertex.Position, triangle.C.Position - vertex.Position).Length();
+                all += area;
+                rock += level < .83 ? area : 0;
+                var color = biomes.Color(place, vertex.Normal, vertex.Material);
+                var flat = biomes.Color(place, vertex.Material);
+                if (level > .901 && color != flat || level < .6 && (color & 0xff) - (long)(color >> 16 & 0xff) is < 0 or > 24)
+                    throw new InvalidOperationException($"Ground with a level of {level:0.00} has the color {color:x8}.");
+            }
+            return rock / all;
+        }
+    }
+
     // Clouds, mist and the scattering of the air have limits that were chosen on the smaller planet.
     private static void LookUp(ReferencePlanet planet, PlanetVector start)
     {
@@ -143,11 +185,13 @@ internal static partial class GameHost
     // The sea follows the day and the height without a jump, and it stands still with the clock.
     private static void WatchTheSea(ReferencePlanet planet, PlanetVector start)
     {
+        // On the meridian where the clock starts at noon. A start lies up to 45 degrees beside it.
+        var up = Unit(new(start.X, Math.Sqrt(start.Y * start.Y + start.Z * start.Z), 0));
+
         RenderWater At(double height, ulong tick, double fraction = 0, float clouds = .2f)
         {
-            var up = Unit(start);
             var eye = Scale(up, planet.Descriptor.RadiusMeters + height);
-            var sky = ReferenceSky.Create(eye, ProceduralGlobe.Float(planet.StartHeading(start)), ProceduralGlobe.Float(up), 1, planet.Descriptor.Seed,
+            var sky = ReferenceSky.Create(eye, Vector3.UnitZ, ProceduralGlobe.Float(up), 1, planet.Descriptor.Seed,
                 tick, fraction, 0, radius: planet.Descriptor.RadiusMeters);
             return ReferenceWater.Create(planet, eye, sky, clouds, tick, fraction);
         }
@@ -156,7 +200,8 @@ internal static partial class GameHost
         var (noon, dusk, night) = (At(2, 9_000), At(2, 18_000), At(2, 27_000));
         Check(Light(noon.Deep) > 2 * Light(dusk.Deep) && Light(dusk.Deep) > 10 * Light(night.Deep), "The sea does not follow the daylight.");
         Check(noon.Zenith.Z > 1.3f * noon.Zenith.X && dusk.Horizon.X > 1.3f * dusk.Horizon.Z, "The sea reflects no blue noon or no red evening.");
-        Check(Light(At(2, 9_000, clouds: 1).Zenith - noon.Zenith) > 0 && At(2, 9_000, clouds: 1).Wind > noon.Wind, "Clouds change neither sky nor wind.");
+        var overcast = At(2, 9_000, clouds: 1);
+        Check(overcast.Zenith.Z / overcast.Zenith.X < .8f * noon.Zenith.Z / noon.Zenith.X && overcast.Wind > noon.Wind, "Clouds change neither sky nor wind.");
         Check(At(2, 9_000) == noon && At(2, 9_000, .5).Seconds > noon.Seconds, "The sea moves while the clock stands or stands while it runs.");
 
         // The switch to the globe happens at one height, and the climb takes 24 seconds.

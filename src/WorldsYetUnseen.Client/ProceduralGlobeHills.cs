@@ -76,14 +76,15 @@ internal static partial class ProceduralGlobe
                 if (!exists)
                     index = Add(new((origin.X + (double)vertex.Position.X) * descriptor.CellSizeMeters,
                         (origin.Y + (double)vertex.Position.Y) * descriptor.CellSizeMeters,
-                        (origin.Z + (double)vertex.Position.Z) * descriptor.CellSizeMeters), vertex.Material);
+                        (origin.Z + (double)vertex.Position.Z) * descriptor.CellSizeMeters), vertex.Normal, vertex.Material);
                 return index;
             }
 
-            uint Add(PlanetVector position, ushort surface)
+            uint Add(PlanetVector position, Vector3 normal, ushort surface)
             {
                 positions.Add(Float(position));
-                colors.Add(SurfaceColor(position, surface, biomes));
+                // The same rock on the same slopes as on the ground.
+                colors.Add(biomes?.Color(position, normal, surface) ?? SurfaceColor(position, surface, null));
                 return (uint)positions.Count - 1;
             }
 

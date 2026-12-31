@@ -104,7 +104,12 @@ internal sealed partial class VolumeExploration
             (level, name) = (best.LevelCells, FormattableString.Invariant($"a lake {best.LevelCells:0} m high"));
             var axis = new PlanetVector(best.X, best.Y, best.Z);
             var middle = Scale(axis, planet.Descriptor.RadiusMeters);
-            var side = Unit(new(axis.Y, -axis.X, 0));
+            // A player looks for the gentlest side as well. Mountains rise straight out of the water on others.
+            var east = Unit(new(axis.Y, -axis.X, 0));
+            var north = new PlanetVector(axis.Y * east.Z - axis.Z * east.Y, axis.Z * east.X - axis.X * east.Z, axis.X * east.Y - axis.Y * east.X);
+            var side = Enumerable.Range(0, 16).Select(turn => Math.SinCos(turn * Math.Tau / 16))
+                .Select(turn => Add(Scale(east, turn.Cos), Scale(north, turn.Sin)))
+                .MinBy(way => planet.GroundHeight(Add(middle, Scale(way, best.RadiusCells))));
             var visible = exploration.VisibleLakes(planet, middle);
             Check(visible is { Count: > 0 } && visible[0].LevelMeters == level, "The picture lacks the lake.");
             PlanetVector? land = null;

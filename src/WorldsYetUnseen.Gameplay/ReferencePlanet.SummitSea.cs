@@ -14,7 +14,7 @@ public sealed partial class ReferencePlanet
     {
         ContinentScaleCells = 6144,
         RangeScaleCells = 3072,
-        RidgeScaleCells = 640,
+        RidgeScaleCells = 300,
         HillScaleCells = 320,
         SeaPermille = 520,
         MountainPermille = 350,

@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using Groundwork.Voxels;
 
@@ -73,6 +74,20 @@ public sealed class ReferenceBiomes
         // existing material adds the same tint to both representations.
         ref readonly var entry = ref _palette[Index(position)];
         return material == (ushort)ReferenceTerrainMaterial.OchreStone ? entry.Ochre : entry.Basalt;
+    }
+
+    /// <summary>Color of ground that lies in the direction of this normal. Only a world with a climate shows rock where it is steep.</summary>
+    /// <param name="normal">Outward and of any length but zero.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public uint Color(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
+        ? climate.Color(position, material, Level(position, normal)) : Color(position, material);
+
+    private static double Level(PlanetVector position, Vector3 normal)
+    {
+        var along = position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z;
+        var square = (position.X * position.X + position.Y * position.Y + position.Z * position.Z) * normal.LengthSquared();
+        // An overhang counts as a wall.
+        return square > 0 && along > 0 ? along / Math.Sqrt(square) : square > 0 ? 0 : 1;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

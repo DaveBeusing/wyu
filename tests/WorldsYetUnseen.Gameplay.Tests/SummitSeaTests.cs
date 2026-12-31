@@ -15,7 +15,7 @@ internal static class SummitSeaTests
         var far = new ReferencePlanet(World, 42);
         Check(planet.Descriptor.PlanetId != far.Descriptor.PlanetId && planet.HasSea && !far.HasSea && far.Climate is null,
             "The two worlds share an identity.");
-        Check(planet.Descriptor.ParameterSha256 == "aef1285a576c279e62f9b07eab6915e8d66bcf9dc60b2318d6a6dfe6feb79b62", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
+        Check(planet.Descriptor.ParameterSha256 == "0823fedb0a08fd8a537e010c222533061c60cb381805146c1c174d9fa5d49810", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
     }
 
     // The whole suite checks fewer seeds, because each one builds its first terrain.
@@ -110,6 +110,7 @@ internal static class SummitSeaTests
             foreach (var lake in found.AsSpan(0, planet.FindLakes(place, 1200, found)))
                 lakes.Add(lake);
         }
+        var fewest = 24;
         double lowestBank = 99, farBank = 99, deepest = 0, highest = 0;
         var white = 0;
         foreach (var lake in lakes)
@@ -126,20 +127,33 @@ internal static class SummitSeaTests
             var floor = planet.Climate!.Color(Along(default, axis, radius + bed), (ushort)ReferenceTerrainMaterial.Basalt);
             white += (floor & 0xff) > 170 ? 1 : 0;
             Check(!ReferenceSnowfall.Covers(planet, Along(default, axis, radius + bed)), "Snow covers the bed of a lake.");
+            var exits = 0;
             for (var turn = 0; turn < 24; turn++)
             {
                 var (sine, cosine) = Math.SinCos(turn * Math.Tau / 24);
                 PlanetVector At(double distance) => Along(Along(middle, side, cosine * distance), other, sine * distance);
                 Check(planet.WaterLevel(At(lake.RadiusCells - 1)) == lake.LevelCells && planet.WaterLevel(At(lake.RadiusCells + 1)) != lake.LevelCells,
                     "The water does not end at the radius of the lake.");
+                // From where a swimmer begins to stand to two metres above the water. Walking ends at 45 degrees.
+                var steepest = 0d;
+                var previous = planet.GroundHeight(At(0)) - lake.LevelCells;
+                for (var distance = 1; distance < lake.RadiusCells && previous < 2; distance++)
+                {
+                    var next = planet.GroundHeight(At(distance)) - lake.LevelCells;
+                    if (next > -1.2) steepest = Math.Max(steepest, next - previous);
+                    previous = next;
+                }
+                exits += steepest < .9 ? 1 : 0;
                 lowestBank = Math.Min(lowestBank, planet.GroundHeight(At(lake.RadiusCells)) - lake.LevelCells);
                 farBank = Math.Min(farBank, planet.DistantHeight(At(lake.RadiusCells)) - lake.LevelCells);
             }
+            fewest = Math.Min(fewest, exits);
         }
         Console.WriteLine(FormattableString.Invariant(
-            $"{lakes.Count} lakes up to {highest:0} m above the sea and {deepest:0} m deep, banks at least {lowestBank:0.0} m high, {farBank:0.0} m from afar"));
+            $"{lakes.Count} lakes up to {highest:0} m above the sea and {deepest:0} m deep, banks at least {lowestBank:0.0} m high, {farBank:0.0} m from afar, {fewest} of 24 sides lead out"));
         Check(lakes.Count > 60 && highest > 40, "The mountains have no lakes.");
         Check(lowestBank > 2, "The water of a lake ends in the air.");
+        Check(fewest >= 2, "A swimmer cannot leave a lake.");
         Check(farBank > 0, "From afar the water of a lake ends in the air.");
         Check(white == 0, $"{white} lakes have snow on their bed.");
     }
