@@ -130,7 +130,7 @@ internal sealed partial class VolumeExploration
         // Dig below the feet. The hole must show in the map without any other change.
         var up = Unit(state.Position);
         var center = Descriptor.SampleAt(Subtract(state.Position, up)).Vertex;
-        (_, begin) = await ExecuteLocalEditCpuStep(terrain, new(FreeTestWorld: true), begin, state.Position, center,
+        (_, begin) = await ExecuteLocalEditCpuStep(terrain, reuse: true, begin, state.Position, center,
             VolumeBrushOperation.Remove, false, Add(state.Position, up), Subtract(state.Position, Scale(up, 40)), token).ConfigureAwait(false);
         Hear(90);
         Check(_rainShelter.TopAbove(state.Position) < -.5, $"The dug hole is not in the map: {_rainShelter.TopAbove(state.Position)}.");
