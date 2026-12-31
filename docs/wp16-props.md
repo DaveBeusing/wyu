@@ -39,8 +39,8 @@ places the same props.
 for views without texture maps. Prop IDs, places, scales, model spheres, LOD distances, collision and saves do not change.
 
 - **Grass:** a clump of thin bent blades, dark at the root, some of them dry.
-- **Trees:** a spruce with whorls of single drooping branches around a dark core. The textured world draws the same branches
-  with the bark and needle maps that it already loads. The tree preview modes keep their own mesh.
+- **Trees:** a spruce with whorls of single drooping branches around dark jagged skirts. Far away the skirts
+  alone are the crown. The textured world draws the same shapes with the bark and needle maps that it already loads. The tree preview modes keep their own mesh.
 - **Rocks and scree:** the shapes of the textured stones. Rocks use the coarse Boulder 01 up close and a small sphere wrapped
   around it far away. They have no normals, so light from above is part of the colors.
 - **Colors:** all colors are linear light. The instance tint is the brightest color of a prop, with a small seeded variation.
@@ -49,7 +49,7 @@ for views without texture maps. Prop IDs, places, scales, model spheres, LOD dis
 | Mesh | Triangles near / far | Before |
 | --- | ---: | ---: |
 | Grass | 180 / 18 | 6 / 4 |
-| Tree | 388 / 61 | 14 / 8, with maps 28 / 16 |
+| Tree | 442 / 90 | 14 / 8, with maps 28 / 16 |
 | Rock without maps | 496 / 80 | 7 / 4 |
 | Scree without maps | 960 / 120 | 6 / 3 |
 
