@@ -9,19 +9,17 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    private const double ComfortableTemperature = 20;
     private const int ReturnAttempts = 3;
     private static readonly (double X, double Z, double Height)[] ReturnOffsets = BuildReturnOffsets();
     // Steps since the last whole second. They stand still in menus, lists and a closed world.
     private int? _lifeSteps;
+    // Steps of a flight that ended after the last committed step on the ground.
+    private int _craftSteps;
+    private int _fallDamage;
+    private double? _airTemperature;
+    private ReferenceBiomes? _airBiomes;
     private int _returnAttempts;
     private PlanetVector? _lastStand;
-
-    private void CountLifeSteps(int steps)
-    {
-        if (ReadInventory() is { } current)
-            _lifeSteps = checked((_lifeSteps ?? current.Life.State.Steps) + steps);
-    }
 
     /// <summary>What one planned step does to the player. The caller publishes the result together with the step, so a
     /// save holds either both or none. Returns null when nothing changes that anyone can see.</summary>
@@ -31,11 +29,17 @@ internal sealed partial class VolumeExploration
         if (slot?.ReadOnly == true || ReadInventory() is not { Life.State.IsDead: false } current)
             return null;
         _lifeSteps ??= current.Life.State.Steps;
-        var state = SurvivalOperations.AddSteps(current.Life.State with { Steps = 0 }, _lifeSteps.Value + 1, out var seconds);
-        for (; seconds > 0; seconds--)
-            state = SurvivalOperations.AfterSecond(state, ComfortableTemperature, current.Items.WearsCoat);
+        var state = SurvivalOperations.AddSteps(current.Life.State with { Steps = 0 }, checked(_lifeSteps.Value + _craftSteps + 1), out var seconds);
+        var crafted = Math.Min(seconds, _craftSteps / SurvivalState.StepsPerSecond);
+        if (seconds > 0)
+            _airTemperature = ReadAirTemperature(terrain, after.Position);
+        for (var second = 0; second < seconds; second++)
+            state = SurvivalOperations.AfterSecond(state, second < crafted ? ReferenceTemperature.Craft : _airTemperature!.Value,
+                current.Items.WearsCoat);
+        var standing = state.Health;
         if (falling)
             state = SurvivalOperations.Land(state, DownwardSpeed(before) - DownwardSpeed(after));
+        _fallDamage = standing - state.Health;
         if (state with { Steps = 0 } == current.Life.State with { Steps = 0 })
             return null;
         var next = current with { Life = current.Life with { State = state } };
@@ -45,19 +49,54 @@ internal sealed partial class VolumeExploration
     /// <summary>Accepts the committed step that <see cref="PlanLife"/> has seen.</summary>
     private void FinishLife(CaveInventory? before, CaveInventory? published, PlanetWalkResult step)
     {
-        CountLifeSteps(1);
-        _lifeSteps %= SurvivalState.StepsPerSecond;
+        _lifeSteps = ((_lifeSteps ?? 0) + _craftSteps + 1) % SurvivalState.StepsPerSecond;
+        _craftSteps = 0;
         if (step.Grounded)
             _lastStand = step.State.Position;
         if (before is null || published is null)
             return;
         KeepBuildPreview(before, published);
-        var lost = before.Life.State.Health - published.Life.State.Health;
-        if (lost > 0)
-            Notice(FormattableString.Invariant($"The fall cost {(lost + 50) / 100} health."));
+        if (_fallDamage > 0)
+            Notice(FormattableString.Invariant($"The fall cost {(_fallDamage + 50) / 100} health."));
+        else if (WarmthNotice(before.Life.State, published) is { } warning)
+            Notice(warning);
         if (published.Life.State.IsDead)
             diagnostics?.Write("death", FormattableString.Invariant(
                 $"bundle={published.Life.Bundle} carried={published.Items.Carried.Length} equipped={published.Items.Equipped.Length}"));
+    }
+
+    /// <summary>One warning when the body gets too cold or too hot, and one when that starts to cost health.</summary>
+    private string? WarmthNotice(SurvivalState before, CaveInventory now)
+    {
+        var state = now.Life.State;
+        if (state.IsDead || (!state.IsExhausted || before.IsExhausted) && (!state.IsWarned || before.IsWarned))
+            return null;
+        var inventory = Keys.Name(GameKey.Inventory);
+        var help = state.Warmth < 0
+            ? now.Items.WearsCoat || now.Items.Count(InventoryItem.Coat) == 0 ? "It is warmer below the ground." : $"Put on your coat ({inventory}) or go below the ground."
+            : now.Items.WearsCoat ? $"Take off your coat ({inventory})." : "It is cooler below the ground.";
+        return (state.Warmth < 0, state.IsExhausted) switch
+        {
+            (true, false) => $"You are getting cold. {help}",
+            (true, true) => $"Hypothermia costs health. {help}",
+            (false, false) => $"You are getting too hot. {help}",
+            _ => $"Heat stroke costs health. {help}",
+        };
+    }
+
+    /// <summary>Air at the player's feet in degrees Celsius. Rain counts only while the world shows it.</summary>
+    private double ReadAirTemperature(VolumeStreamingCoordinator terrain, PlanetVector foot)
+    {
+        if (cave is not null)
+            return ReferenceTemperature.AtDepth(ReferenceTemperature.CaveWorldSurface, cave.Depth(foot));
+        var rain = !RainEnabled ? 0 : ReferenceRain.Strength(_opticalWeather!, Descriptor, foot, _environmentTick, 0);
+        if (rain > 0)
+        {
+            UpdateRainShelter(terrain, foot);
+            rain *= _rainShelter!.Exposure(foot);
+        }
+        return ReferenceTemperature.AtDepth(ReferenceTemperature.Surface(planet, _airBiomes ??= new(planet), foot, _environmentTick,
+            Math.Clamp(rain, 0, 1)), ReferenceTemperature.Depth(planet, foot));
     }
 
     private static double DownwardSpeed(PlanetWalkState state) => -Dot(state.Velocity, Unit(state.Position));
@@ -178,8 +217,26 @@ internal sealed partial class VolumeExploration
             select (x * spacing, z * spacing, lift + step * level)];
     }
 
-    private string? DescribeLife() => ReadInventory()?.Life.State is { Health: < SurvivalState.FullHealth } state
-        ? FormattableString.Invariant($"Health {(state.Health + 99) / 100}") : null;
+    /// <summary>Health and body warmth, each only while it is not normal.</summary>
+    private string? DescribeLife()
+    {
+        if (ReadInventory()?.Life.State is not { IsHealthy: false } state)
+            return null;
+        var health = state.Health == SurvivalState.FullHealth ? null : FormattableString.Invariant($"Health {(state.Health + 99) / 100}");
+        if (Math.Abs((int)state.Warmth) < 100)
+            return health;
+        var name = (state.Warmth < 0, state.IsExhausted) switch
+        {
+            (true, false) => "Cold",
+            (true, true) => "HYPOTHERMIA",
+            (false, false) => "Heat",
+            _ => "HEAT STROKE",
+        };
+        var warmth = FormattableString.Invariant($"{name} {Math.Abs((int)state.Warmth) / 100}{(_airTemperature is { } air ? $" · air {Celsius(air)}" : "")}");
+        return health is null ? warmth : $"{health}\n{warmth}";
+    }
+
+    private static string Celsius(double temperature) => FormattableString.Invariant($"{Math.Round(temperature) + 0d:0} °C");
 
     private string? DescribeBundle(PlanetWalkState state) =>
         ReadInventory() is { } current && current.Life.FindBundle(current.Items) is { } bundle &&
