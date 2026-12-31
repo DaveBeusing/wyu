@@ -48,9 +48,7 @@ internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricte
             if (freeTestWorld)
                 choices.Add(new(WorldCatalogueChoiceKind.Orbit));
             choices.Add(new(WorldCatalogueChoiceKind.Reference));
-            // Lakes, trees and ore still change what a new world holds, so it is only for tests until they are in.
-            if (freeTestWorld)
-                choices.Add(new(WorldCatalogueChoiceKind.SummitSea));
+            choices.Add(new(WorldCatalogueChoiceKind.SummitSea));
         }
         if (hasTrash)
             choices.Add(new(WorldCatalogueChoiceKind.Trash));
