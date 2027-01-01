@@ -11,7 +11,7 @@ internal static partial class ReferenceFoliage
     private const int FernPlants = 4;
     internal const int BushNearTriangles = 150, BushFarTriangles = 40;
     internal const int LogNearTriangles = 41, LogFarTriangles = 12;
-    internal const int BroadleafNearTriangles = 414, BroadleafFarTriangles = 64;
+    internal const int BroadleafNearTriangles = 1000, BroadleafFarTriangles = 96;
     // Half length and radius of a fallen trunk. Its collision box uses them too.
     internal const float LogReach = 1.2f, LogRadius = 0.17f;
     private static readonly Vector3 FernColor = new(0.105f, 0.175f, 0.050f);
@@ -147,11 +147,11 @@ internal static partial class ReferenceFoliage
             var height = 1 - 2 * (leaf + 0.5f) / leaves;
             var ring = MathF.Sqrt(1 - height * height);
             var outward = new Vector3(ring * MathF.Cos(leaf * 2.39996f), height, ring * MathF.Sin(leaf * 2.39996f));
-            var reach = Reach(outward) * ((near ? 0.84f : 0.80f) + 0.20f * Random(seed));
+            var reach = Reach(outward) * ((near ? 0.80f : 0.78f) + 0.26f * Random(seed));
             var place = middle + outward * reach;
             var across = Vector3.Normalize(Vector3.Cross(outward, new(Random(seed + 1) - 0.5f, Random(seed + 2) - 0.5f, Random(seed + 3) - 0.5f)));
             var along = Vector3.Normalize(Vector3.Cross(across, outward) + outward * (0.2f + 0.8f * Random(seed + 6)));
-            var size = (near ? 0.165f : 0.385f) * (0.7f + 0.6f * Random(seed + 4));
+            var size = (near ? 0.100f : 0.320f) * (0.7f + 0.6f * Random(seed + 4));
             var light = Vector3.One * Math.Clamp(Light(place, reach) + 0.20f * (Random(seed + 5) - 0.5f), 0.12f, 1);
             corners.AddRange([new(place - across * size - along * (0.6f * size), default, light * 0.7f, default, Leaf),
                 new(place + across * size - along * (0.6f * size), default, light * 0.7f, default, Leaf), new(place + along * (1.3f * size), default, light, default, Leaf)]);

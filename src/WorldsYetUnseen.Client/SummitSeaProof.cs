@@ -36,7 +36,33 @@ internal static partial class GameHost
             RunEditProofWorld(proof => VolumeExploration.ProveSummitSeaPad(proof, planet, shallow, dry: false, cancel.Token));
             Console.WriteLine(RunEditProofWorld(proof => VolumeExploration.ProveDistantProps(proof, planet, slanted: false, cancel.Token)));
             Console.WriteLine(ReferenceProps.VerifyForests(planet, cancel.Token));
+            // Beside the pad and beside a lake.
+            foreach (var place in new[] { start, FindLakeside(planet, start) })
+                Console.WriteLine(RunEditProofWorld(proof => VolumeExploration.ProveGroundCover(proof, planet, place, cancel.Token)));
         }
+    }
+
+    private static PlanetVector FindLakeside(ReferencePlanet planet, PlanetVector start)
+    {
+        var lakes = new PlanetLake[64];
+        var found = planet.FindLakes(start, 12_000, lakes);
+        foreach (var lake in lakes.AsSpan(0, found))
+        {
+            var middle = Scale(new(lake.X, lake.Y, lake.Z), planet.Descriptor.RadiusMeters);
+            var aside = Unit(new(lake.Y, -lake.X, 0));
+            for (var away = 0d; away < lake.RadiusCells; away++)
+            {
+                var place = Unit(Add(middle, Scale(aside, away)));
+                var height = planet.GroundHeight(Scale(place, planet.Descriptor.RadiusMeters));
+                if (height < lake.LevelCells + 1.3)
+                    continue;
+                var shore = Scale(place, planet.Descriptor.RadiusMeters + height);
+                if (planet.Climate!.Evaluate(shore).Temperature > 6)
+                    return shore;
+                break;
+            }
+        }
+        throw new InvalidOperationException("No lake lies in warm land.");
     }
 
     // The whole planned flight, without terrain. The orbit must clear every mountain below it.

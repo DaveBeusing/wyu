@@ -205,7 +205,7 @@ internal sealed partial class ReferenceProps
     internal const int TreeModelIndex = 2;
     internal const int BroadleafModelIndex = (int)ReferencePlant.Broadleaf;
 
-    internal static bool IsTree(int model) => model is TreeModelIndex or BroadleafModelIndex;
+    internal static bool IsTree(int model) => ReferencePlants.IsTree((ReferencePlant)model);
 
     internal readonly record struct PlacedProp(PropInstanceId Id, int Model, PlanetVector Origin, PropPlacement Placement)
     {
@@ -215,9 +215,9 @@ internal sealed partial class ReferenceProps
 
     // The stream only accepts placements here. Without a renderer nothing is uploaded or drawn.
     internal static ReferenceProps ForProof(ReferencePlanet planet, TimeProvider? clock = null, bool distant = false,
-        bool receipts = true, bool solid = false, bool texturedStones = false)
+        bool receipts = true, bool solid = false, bool texturedStones = false, Func<ConstructionState?>? buildings = null)
     {
-        var props = new ReferenceProps(planet, texturedStones: texturedStones, distant: distant) { EnableQualificationReceipts = receipts, Clock = clock ?? TimeProvider.System, Solid = solid };
+        var props = new ReferenceProps(planet, texturedStones: texturedStones, distant: distant) { EnableQualificationReceipts = receipts, Clock = clock ?? TimeProvider.System, Solid = solid, Buildings = buildings ?? (static () => null) };
         props.UseAttachedStream(new D3D12PropCells(new(props.CellCapacity, props.CellCapacity, props.InstanceCapacity, props.InstanceCapacity, 2 * props._assets.Length),
             props.InstancesPerCell, planet.Descriptor.Seed, Recipe, props._assets));
         return props;

@@ -48,14 +48,39 @@ The materials 26 and 28 are those of the Ember worlds. The checkpoint uses the l
 
 Spruces grow in cold land and broadleaf trees in savannas and rain forests. In forests, meadows and steppes both occur: trees of one kind stand together, with some of the other between them. A broadleaf tree has the places, sizes, trunk and collision of a spruce, only its crown is round and wider at the top. Like the places of the trees, its choice belongs to the world from its start.
 
+Savannas have acacias with a flat crown. Palms stand between the round trees of a rain forest and make up most trees in the first metres behind a warm beach. Both take the place, the size and the trunk of the broadleaf tree that stood there, so this choice is a picture only and may change.
+
 Between the trees stand patches of ferns, at the edges of groups more bushes, and a few fallen trunks lie along the slope. Ferns and bushes are passable, a trunk stops the player like a rock. They are part of the near placement only and do not stand on the hills.
 
 | Model | Triangles near / far | Drawn up to |
 | --- | ---: | ---: |
-| Broadleaf tree | 414 / 64 | 128 m, on the hills 400 m |
+| Broadleaf tree | 1000 / 96 | 128 m, on the hills 400 m |
+| Acacia | 1000 / 108 | 128 m, on the hills 400 m |
+| Palm | 728 / 100 | 128 m, on the hills 400 m |
 | Patch of ferns | 320 / 48 | 40 m |
 | Bush | 150 / 40 | 80 m |
 | Fallen trunk | 41 / 12 | 96 m |
+
+### Ground cover
+
+Patches of low growth fill the ground between these plants within 42 m of the player. `ReferenceCover` chooses one of seven kinds for each of twelve places on 64 m², from the climate, the water, the slope and the groups of trees. Borders of two climates mix their covers. Flowers stand in drifts, tall grass marks savannas and steppes, heath cold land, low leaves the floor of a forest, pebbles deserts and beaches, reeds some of the lake shores. Snow, steep rock and the landing pad stay free.
+
+Grass takes most of its color from the ground below it, and so do the older clumps of grass. Gaps and blades thinner than a pixel then keep the color of the meadow.
+
+The cover is a picture only. It has no collision, no shadow and no part in a save, so its rule may change later. It uses the places after the other plants of a cell, which therefore stay where they were. Building blocks hide grass, ferns and cover within about one metre, and these come back when the block is gone. Only changed blocks are compared, so the last block of the largest base takes 0.10 to 0.15 ms of the frame. No cover stands on ground that was dug or filled by more than 0.6 m. `WYU_GROUND_COVER=off` leaves the cover out.
+
+| Patch, 3.4 m wide | Triangles near / far |
+| --- | ---: |
+| Turf | 1200 / 150 |
+| Tall grass, and reeds in 1.6 times the size | 920 / 146 |
+| Yellow, white and blue flowers | 932 / 136 |
+| Heath | 896 / 168 |
+| Forest floor | 390 / 108 |
+| Pebbles | 170 / 39 |
+
+Props and buildings share one stream of at most 48 models. Summit Sea uses all of them together with the loose bodies, so another model has to replace one. `--cooked-static-asset-proof` builds the stream of every world.
+
+The near meshes end at 10 to 13 m. At the tested starts and lake shores 410 to 790 patches stand in reach, all around the player. Placing every prop of a new window takes 25 to 51 ms on a worker thread.
 
 Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea or a lake stay bare, and nothing grows below it. The other models are those of Far Horizon.
 

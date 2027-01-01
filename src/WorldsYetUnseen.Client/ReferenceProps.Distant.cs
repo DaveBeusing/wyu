@@ -101,8 +101,8 @@ internal sealed partial class ReferenceProps
     private int _distantRevealed;
 
     internal int CellCapacity => distant ? WindowCellCapacity + DistantCellCapacity : CellCount;
-    internal int InstanceCapacity => distant ? WindowCellCapacity * Candidates + DistantInstanceCapacity : CellCount * Candidates;
-    internal int InstancesPerCell => distant ? DistantCandidates : Candidates;
+    internal int InstanceCapacity => CoverCapacity + (distant ? WindowCellCapacity * Candidates + DistantInstanceCapacity : CellCount * Candidates);
+    internal int InstancesPerCell => distant ? Math.Max(DistantCandidates, CellPlaces) : CellPlaces;
     /// <summary>Ends with the placement that the next publication shows. After a failure the hills stay bare.</summary>
     internal Task DistantReady => _distantWork ?? Task.CompletedTask;
     internal bool DistantStagingPending => _distantAdditions.Count + _distantChanges.Count != 0;
@@ -113,8 +113,8 @@ internal sealed partial class ReferenceProps
         var result = (D3D12PropAsset[])assets.Clone();
         result[StoneModelIndex] = Extend(result[StoneModelIndex], (float)DistantStoneRangeMeters + 96);
         result[TreeModelIndex] = Extend(result[TreeModelIndex], (float)DistantTreeRangeMeters + 96);
-        if (result.Length > BroadleafModelIndex)
-            result[BroadleafModelIndex] = Extend(result[BroadleafModelIndex], (float)DistantTreeRangeMeters + 96);
+        for (var model = BroadleafModelIndex; model < result.Length && IsTree(model); model++)
+            result[model] = Extend(result[model], (float)DistantTreeRangeMeters + 96);
         return result;
 
         static D3D12PropAsset Extend(D3D12PropAsset asset, float range) => asset with { Model = asset.Model with { Range = range } };
@@ -357,7 +357,8 @@ internal sealed partial class ReferenceProps
             if (!_distantStaged.ContainsKey(key))
                 continue;
             if (_stream!.TryRequest(key, 1, out var probe) == PropCellResult.Accepted)
-                _stream.TryCancel(probe);
+                // Nothing samples for the probe. A cancelled request would keep its place until a worker returns it.
+                _stream.CompleteWorker(probe);
             else
             {
                 _distantStaged.Remove(key);

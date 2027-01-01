@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using Groundwork.Rendering;
 using Groundwork.Rendering.Assets;
 using Groundwork.Rendering.D3D12;
+using WorldsYetUnseen.Gameplay;
 using Groundwork.Rendering.Materials;
 
 namespace WorldsYetUnseen.Client;
@@ -64,6 +65,8 @@ internal static partial class ReferenceFoliage
             4 => Pack(FernColor * light * Vector3.Lerp(Vector3.One, new(1.15f, 0.95f, 0.85f), dry)),
             5 => Pack(BushColor * light * Vector3.Lerp(Vector3.One, new(1.12f, 0.96f, 0.85f), dry)),
             6 => Pack(LogColor * light),
+            (int)ReferencePlant.Acacia => Pack(AcaciaColor * light * Vector3.Lerp(new(0.90f, 1, 1), new(1.06f, 1, 0.80f), dry)),
+            (int)ReferencePlant.Palm => Pack(PalmColor * light * Vector3.Lerp(new(0.90f, 1, 1), new(1.20f, 1, 0.80f), dry)),
             _ => Pack(LeafColor * light * Vector3.Lerp(new(0.86f, 0.98f, 1.05f), new(1.18f, 1, 0.75f), dry)),
         };
     }

@@ -56,26 +56,30 @@ internal static class ReferenceStonesVerification
         }
         var planet = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42);
         var green = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42, ReferenceWorld.SummitSea);
-        foreach (var (world, models) in new[] { (planet, 4), (green, (int)ReferencePlant.None) })
+        foreach (var (world, models) in new[] { (planet, 4), (green, ReferenceProps.FirstCoverModel + ReferenceFoliage.Cover.Length) })
             foreach (var distant in new[] { false, true })
             {
                 var ordinary = new ReferenceProps(world, texturedStones: true, distant: distant).RenderAssets;
                 var casting = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true).RenderAssets;
                 Require(ordinary.Length == models && casting.Length == models, "The shadow setting must keep the models of a world.");
+                // The stream refuses more models than it can draw. It needs no graphics device.
+                _ = new ConstructionVisuals { CraftEnabled = true, LooseBodiesEnabled = true }.CreateStream(new(world, texturedStones: true, distant: distant)
+                    { Fade = ReferenceProps.GameFade });
                 for (var model = 0; model < models; model++)
-                    Require(!ordinary[model].CastsShadow && casting[model] == ordinary[model] with { CastsShadow = model != 0 },
-                        "The shadow setting must mark all props but grass and change nothing else.");
+                    Require(!ordinary[model].CastsShadow && casting[model] == ordinary[model] with { CastsShadow = model != 0 && model < ReferenceProps.FirstCoverModel },
+                        "The shadow setting must mark all props but grass and ground cover and change nothing else.");
                 var soft = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true) { BlendsModels = true, Fade = ReferenceProps.GameFade };
                 for (var model = 0; model < models; model++)
-                    Require(soft.RenderAssets[model] == casting[model] with { BlendsMeshes = true }, "The soft detail setting must mark all props and change nothing else.");
+                    Require(soft.RenderAssets[model] == casting[model] with { BlendsMeshes = model < ReferenceProps.FirstCoverModel },
+                        "The soft detail setting must mark all props but ground cover and change nothing else.");
                 // The game draws them on one stream with the building blocks. Without soft appearance there is nothing to blend.
                 _ = new ConstructionVisuals().CreateStream(soft);
                 var hard = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true) { BlendsModels = true };
                 Require(hard.RenderAssets.SequenceEqual(casting), "Props that appear at once must not blend.");
                 _ = new ConstructionVisuals().CreateStream(hard);
             }
-        // Props beyond the candidates of the lattice need their own count here before they may blend.
-        var blends = Math.Max(ReferenceProps.MostBlends(planet, 4), ReferenceProps.MostBlends(green, (int)ReferencePlant.None));
+        // Ground cover stands so dense that it stays out. Other props beyond the candidates of the lattice need their own count here before they may blend.
+        var blends = Math.Max(ReferenceProps.MostBlends(planet, 4), ReferenceProps.MostBlends(green, ReferenceProps.FirstCoverModel + ReferenceFoliage.Cover.Length));
         Require(blends is > 0 and <= 128, $"Up to {blends} props blend at once. The renderer allows 256 in a frame, and a blend costs two draws.");
         Console.WriteLine($"PASS: textured stones: outward scree at both LODs, smooth and hard edges, ground alignment, tint range, shadow casters and at most {blends} blends at once.");
     }

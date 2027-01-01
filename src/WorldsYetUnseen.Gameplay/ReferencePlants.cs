@@ -3,7 +3,7 @@ using Groundwork.Voxels;
 namespace WorldsYetUnseen.Gameplay;
 
 /// <summary>What stands on one of the eight places of a plant cell. The numbers are those of the models.</summary>
-public enum ReferencePlant { Grass, Boulder, Tree, Scree, Fern, Bush, DeadWood, Broadleaf, None }
+public enum ReferencePlant { Grass, Boulder, Tree, Scree, Fern, Bush, DeadWood, Broadleaf, Acacia, Palm, None }
 
 /// <summary>Plants and stones of a world with a climate. The share of each zone in a place decides, so forests thin out
 /// at their edges instead of ending at a line. Inside a zone the trees stand in groups.</summary>
@@ -32,7 +32,7 @@ public static class ReferencePlants
         size = height >= ShoreMeters && ordinal != BoulderPlace
             ? groves.TreeSize(up, TreeShare(climate.Weights), hash, ordinal > BoulderPlace) : 0;
         if (size > 0)
-            return groves.IsBroadleaf(up, Share(climate, Broadleaves), hash) ? ReferencePlant.Broadleaf : ReferencePlant.Tree;
+            return groves.IsBroadleaf(up, Share(climate, Broadleaves), hash) ? Crown(climate, height, hash) : ReferencePlant.Tree;
         if (height >= ShoreMeters && ordinal != BoulderPlace && climate.Snow < .5)
         {
             var below = groves.Undergrowth(up, Share(climate, Undergrowth), hash, ordinal > BoulderPlace);
@@ -48,8 +48,23 @@ public static class ReferencePlants
         return chance < .5 * Share(climate, Stones) * (1 - TreeShare(climate.Weights)) ? ReferencePlant.Scree : ReferencePlant.None;
     }
 
-    /// <summary>Both kinds of trees. They share places, sizes and trunks.</summary>
-    public static bool IsTree(ReferencePlant plant) => plant is ReferencePlant.Tree or ReferencePlant.Broadleaf;
+    /// <summary>All kinds of trees. They share places, sizes and trunks.</summary>
+    public static bool IsTree(ReferencePlant plant) => plant is ReferencePlant.Tree or ReferencePlant.Broadleaf or ReferencePlant.Acacia or ReferencePlant.Palm;
+
+    /// <summary>The crown of a broadleaf tree. Flat ones stand in savannas, palms in rain forests and behind warm beaches.
+    /// It changes neither place nor trunk, so it may change in a later version.</summary>
+    private static ReferencePlant Crown(in ClimateSample climate, double height, ulong hash)
+    {
+        var (dry, wet) = (climate.Weights[(int)ClimateZone.Savanna] / 255d, climate.Weights[(int)ClimateZone.TropicalForest] / 255d);
+        if (dry + wet == 0)
+            return ReferencePlant.Broadleaf;
+        var chance = (ReferenceGroves.Mix(hash ^ 0x63726f776eUL) & 0xffff) / 65536d;
+        var coast = Math.Clamp((9 - height) / 4, 0, 1);
+        var palms = wet * (.22 + .58 * coast) + dry * .45 * coast;
+        if (chance < palms)
+            return ReferencePlant.Palm;
+        return chance < palms + .85 * dry * (1 - .45 * coast) ? ReferencePlant.Acacia : ReferencePlant.Broadleaf;
+    }
 
     /// <summary>Share of trees that a climate allows, from 0 to 1.</summary>
     internal static double TreeShare(in ClimateWeights weights) => Share(weights, Trees);

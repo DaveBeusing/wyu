@@ -95,6 +95,7 @@ internal sealed partial class VolumeExploration
                     screen.Present(position);
                 }
                 Check(props.Failed == 0, "A distant prop placement failed.");
+                Check(screen.Pending == 0, $"{screen.Pending} requests of cells stay open. New cells get no place once they fill the stream.");
                 return screen.Read();
             }
         }
@@ -271,6 +272,8 @@ internal sealed partial class ReferenceProps
         }
 
         internal int Staged { get; private set; }
+        /// <summary>Requests that hold a place in the stream.</summary>
+        internal int Pending => _admission.Usage.PendingCells;
         /// <summary>New cells that faded in since the last restart.</summary>
         internal int Faded => _fading.Count;
 
@@ -322,15 +325,19 @@ internal sealed partial class ReferenceProps
             }
         }
 
+        /// <summary>Everything drawn from the last eye, with the plants that only the window has.</summary>
+        internal Dictionary<(PropCellKey, uint), PlacedProp> ReadAll() =>
+            Placed(all: true).ToDictionary(static placed => (placed.Prop.Id.Cell, placed.Prop.Id.Ordinal), static placed => placed.Prop);
+
         private ArraySegment<VisibleProp> Visible() => new(_visible, 0, _admission.Select(_eye, Everywhere, _visible));
 
-        private IEnumerable<(PropCellKey Cell, PlacedProp Prop)> Placed()
+        private IEnumerable<(PropCellKey Cell, PlacedProp Prop)> Placed(bool all = false)
         {
             foreach (var visible in Visible())
             {
                 var model = Array.IndexOf(_models, visible.Model);
                 // Grass and scree have no counterpart on the hills.
-                if (model != StoneModelIndex && !IsTree(model))
+                if (!all && model != StoneModelIndex && !IsTree(model))
                     continue;
                 Check(_admission.TryRead(visible, out var data, out var origin), "A visible prop has no data.");
                 yield return (visible.Id.Cell, Candidate(new(visible.Id, model, new(origin.X, origin.Y, origin.Z),

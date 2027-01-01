@@ -294,6 +294,8 @@ internal static partial class GameHost
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
                     Solid = !scripted && ReferenceProps.SolidUnlessOff,
                     BlendsModels = !scripted && settings.Image.Shown.SoftDetail,
+                    Cover = Environment.GetEnvironmentVariable("WYU_GROUND_COVER") != "off",
+                    Buildings = () => exploration.ReadInventory()?.Construction,
                 };
             if (!scripted && slot?.Cave is { } stoneCave && renderHost.ConstructionVisuals is not null && CaveProps.EnabledUnlessOff)
                 exploration.CaveProps = renderHost.CaveProps = new(stoneCave) { Buildings = () => exploration.ReadInventory()?.Construction };
