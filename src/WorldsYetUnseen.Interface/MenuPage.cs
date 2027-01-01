@@ -32,6 +32,8 @@ public sealed record MenuButton(string Id, string Label) : MenuControl(Id, Label
     /// <summary>Text on the right, such as an amount.</summary>
     public string Value { get; init; } = "";
     public MenuQuestion? Question { get; init; }
+    /// <summary>The first click only selects the row, so the mouse can choose what the actions of the page work on. Another click opens it.</summary>
+    public bool SelectsFirst { get; init; }
 }
 
 public sealed record MenuTab(string Id, string Label) : MenuControl(Id, Label);
@@ -48,6 +50,8 @@ public sealed record MenuChoice(string Id, string Label, ValueList<string> Optio
 
 public sealed record MenuTextField(string Id, string Label, string Text, int MaximumLength) : MenuControl(Id, Label)
 {
+    /// <summary>Shown while the text is empty, such as what happens then.</summary>
+    public string Placeholder { get; init; } = "";
     /// <summary>Refuses characters while typing. Pass a static method, so that equal fields stay equal.</summary>
     public Func<Rune, bool>? Accepts { get; init; }
 }
@@ -70,6 +74,8 @@ public sealed record MenuPage(string Id, string Title)
     public ValueList<MenuButton> Actions { get; init; } = [];
     /// <summary>Shown when there are no items.</summary>
     public string Empty { get; init; } = "";
-    /// <summary>What Escape does.</summary>
+    /// <summary>What just happened, such as the result of an action, or nothing. It shows in place of the details.</summary>
+    public string Notice { get; init; } = "";
+    /// <summary>What Escape does. Empty on the first page, which has no way back.</summary>
     public string Back { get; init; } = "Back";
 }
