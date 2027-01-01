@@ -87,13 +87,9 @@ internal sealed class WorldConsoleMarks(Func<string> world, Func<ulong> seed, Fu
         return true;
     }
 
-    internal string? ReadTrackedHint()
-    {
-        if (_trackedName is not { } name || !TryGetPosition(name, out var target) || Measure(target) is not { } location)
-            return null;
-
-        return FormattableString.Invariant($"Mark {name}\n{location.Distance:0.0} m · {location.Direction ?? "At mark."}");
-    }
+    /// <summary>The tracked mark of this world, or null.</summary>
+    internal (string Name, PlanetVector Position)? Tracked =>
+        _trackedName is { } name && TryGetPosition(name, out var target) ? (name, target) : null;
 
     private string Save(string name)
     {
