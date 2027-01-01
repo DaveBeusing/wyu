@@ -158,10 +158,11 @@ WYU uses [Groundwork Engine](https://github.com/DaveBeusing/Groundwork) as an in
 | --- | --- |
 | [WorldsYetUnseen.Client](src/WorldsYetUnseen.Client) | Windows application, input, menus, world and mission selection, presentation, engine integration and save flows |
 | [WorldsYetUnseen.Gameplay](src/WorldsYetUnseen.Gameplay) | Game rules, resources, inventory, construction and mission progression |
+| [WorldsYetUnseen.Interface](src/WorldsYetUnseen.Interface) | Layout, colors, type and icons of the [interface design](docs/ui-design.md), without a renderer. The game does not show it yet. |
 | [Gameplay tests](tests/WorldsYetUnseen.Gameplay.Tests) | Gameplay and integration-facing behavior checks |
 | Groundwork Engine | Runtime, simulation, terrain, collision, physics, rendering and checkpoint mechanisms |
 
-The [solution](WorldsYetUnseen.slnx) contains two game projects and the gameplay test project. The client consumes eleven Groundwork modules through exact NuGet versions, verified immutable archives and SDK-generated lockfiles. Gameplay rules, content, controls and UI remain in WYU; shared engine mechanisms remain in Groundwork.
+The [solution](WorldsYetUnseen.slnx) contains three game projects and the gameplay test project. The client consumes eleven Groundwork modules through exact NuGet versions, verified immutable archives and SDK-generated lockfiles. Gameplay rules, content, controls and UI remain in WYU; shared engine mechanisms remain in Groundwork.
 
 See [build and package verification](docs/build-bootstrap.md) and the [engine integration tooling](scripts/README.md).
 

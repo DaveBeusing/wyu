@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/WorldsYetUnseen.Client/WorldsYetUnseen.Client.csproj" />
     <Project Path="src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
+    <Project Path="src/WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WorldsYetUnseen.Gameplay.Tests/WorldsYetUnseen.Gameplay.Tests.csproj" />
     <Project Path="tests/WorldsYetUnseen.Client.Tests/WorldsYetUnseen.Client.Tests.csproj" />
+    <Project Path="tests/WorldsYetUnseen.Interface.Tests/WorldsYetUnseen.Interface.Tests.csproj" />
   </Folder>
 </Solution>

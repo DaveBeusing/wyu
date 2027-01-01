@@ -22,8 +22,11 @@ try {
     $gameplayProject = 'src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj'
     $gameplayTests = 'tests/WorldsYetUnseen.Gameplay.Tests/WorldsYetUnseen.Gameplay.Tests.csproj'
     $clientTests = 'tests/WorldsYetUnseen.Client.Tests/WorldsYetUnseen.Client.Tests.csproj'
-    Assert-True ($projects.Count -eq 4 -and $projects -ccontains $clientTests -and $projects -ccontains $clientProject -and
-        $projects -ccontains $gameplayProject -and $projects -ccontains $gameplayTests) 'Unexpected WYU project graph.'
+    $interfaceProject = 'src/WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj'
+    $interfaceTests = 'tests/WorldsYetUnseen.Interface.Tests/WorldsYetUnseen.Interface.Tests.csproj'
+    Assert-True ($projects.Count -eq 6 -and $projects -ccontains $clientTests -and $projects -ccontains $clientProject -and
+        $projects -ccontains $gameplayProject -and $projects -ccontains $gameplayTests -and
+        $projects -ccontains $interfaceProject -and $projects -ccontains $interfaceTests) 'Unexpected WYU project graph.'
     [xml] $props = Get-Content 'Directory.Build.props' -Raw
     $version = $props.SelectSingleNode('//PropertyGroup/Version')
     Assert-True (($null -ne $version) -and ($version.InnerText -eq '0.1.1')) 'Source version must be 0.1.1.'
@@ -91,6 +94,7 @@ try {
     Write-Host 'PASS: WYU structure, exact NuGet pins, locked restore and Release build.' -ForegroundColor Green
     if ($BuildOnly) { return }
     Invoke-Native 'dotnet' @('run', '--project', $clientTests, '-c', 'Release', '--no-build', '--no-restore')
+    Invoke-Native 'dotnet' @('run', '--project', $interfaceTests, '-c', 'Release', '--no-build', '--no-restore')
     $oldPreview = $env:GROUNDWORK_TWILIGHT_PREVIEW
     try {
         $env:GROUNDWORK_TWILIGHT_PREVIEW = $null
