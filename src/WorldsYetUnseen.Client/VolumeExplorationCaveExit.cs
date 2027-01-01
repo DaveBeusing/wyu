@@ -1,4 +1,5 @@
 using Groundwork.Voxels;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -47,7 +48,7 @@ internal sealed partial class VolumeExploration
         }
         _caveExitWaypoint = _caveExitRoute.Length > 0 ? 0 : -1;
         if (_caveExitWaypoint < 0)
-            Notice("No open way to the surface from here. Mine more space or move to a wider passage.");
+            Notice("No open way to the surface from here. Mine more space or move to a wider passage.", HudTopic.Movement, HudSeverity.Warning);
     }
 
     private PlanetVector? NextCaveClimb(PlanetWalkState state)

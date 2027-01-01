@@ -1,6 +1,7 @@
 using System.Text;
 using Groundwork.Core;
 using Groundwork.Voxels;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 
@@ -160,11 +161,13 @@ internal sealed partial class VolumeExploration
             .Append(_waypointFeedback is null ? "" : $"\n\n{_waypointFeedback}").ToString();
     }
 
-    private string? DescribeTargetWaypoint(PlanetWalkState state)
+    private string? DescribeTargetWaypoint(PlanetWalkState state) => FindTargetWaypoint(state) is { } place ? HudText.Place(place) : null;
+
+    private HudPlace? FindTargetWaypoint(PlanetWalkState state)
     {
         if (ReadInventory()?.Waypoints is not { Target: { } target } waypoints ||
             PlanetBearing.Measure(state.Position, waypoints.Items[target].Position, () => ReadLookDirection(state)) is not { } bearing)
             return null;
-        return FormattableString.Invariant($"{waypoints.Items[target].Name} {bearing.Distance:0} m\n{bearing.Direction ?? "You are here."}");
+        return bearing.ToPlace(HudPlaceKind.Waypoint, waypoints.Items[target].Name, waypoints.Items[target].Position);
     }
 }

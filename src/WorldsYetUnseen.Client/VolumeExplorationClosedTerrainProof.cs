@@ -86,7 +86,7 @@ internal sealed partial class VolumeExploration
             }
             else
                 _editStageForProof = stage => { if (stage == TerrainEditStage.Sealed) terrain.Stop(); };
-            _notice = null;
+            _notices.Clear();
             editTick = _tick + 1;
             // No renderer exists here: reaching a frame or a recovery load would fail this proof.
             var outcome = await ApplyTerrainEditAsync(terrain, null!, state, target, VolumeBrushOperation.Remove, null, token)
@@ -109,7 +109,7 @@ internal sealed partial class VolumeExploration
         // An open panel must not trap the player behind the terminal notice.
         _constructionOpen = _testMenu = true;
         _pack.Open();
-        _notice = null;
+        _notices.Clear();
         Check(HoldClosedTerrain(terrain) && CurrentNotice == TerrainClosedNotice &&
             !_pack.IsOpen && !_constructionOpen && !_testMenu, "Closed terrain did not hold on its terminal notice.");
 

@@ -18,6 +18,7 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyInput.cs" Link="KeyInput.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/MenuKeys.cs" Link="MenuKeys.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PackScreen.cs" Link="PackScreen.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/HudSurvival.cs" Link="HudSurvival.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PlanetBearing.cs" Link="PlanetBearing.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SolidProps.cs" Link="SolidProps.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SurfaceSites.cs" Link="SurfaceSites.cs" />
