@@ -156,6 +156,7 @@ internal static class HudViewTests
             var notices = new HudNotices();
             notices.Raise("Saved.", HudTopic.Save, HudSeverity.Hint, 10_000);
             var saved = Calm with { Notices = notices.Read(10_000), Latest = notices.Latest(10_000) };
+            Show(Calm, 10_000);
             Check(Show(saved, 10_060).Notices.First is var rising && (reduced ? rising == 1 : rising is > .4f and < .6f) &&
                 Show(saved, 10_000 + HudNotices.LifetimeMilliseconds).Notices.First == 0, "A notice fades wrong.");
         }
@@ -165,6 +166,73 @@ internal static class HudViewTests
     {
         var frame = Still(Calm with { Target = Workbench }, HudMode.Essential, [("Saved.", HudTopic.Save, HudSeverity.Hint), ("Aim closer. Move up.", HudTopic.Terrain, HudSeverity.Warning)]);
         Check(frame.Refusal is { Opacity: 1, Value: { Step: "Move up." } } && frame.Notices == default && !frame.Target.IsVisible, "The refusal is hidden or shown twice.");
+    }
+
+    internal static void ErrorsAreNeverCrowdedOut()
+    {
+        var wall = new HudHold(HudHoldKind.Terrain, "Movement held", "Contact");
+        foreach (var (name, state) in new[] { ("device", Calm with { Target = Workbench }), ("wall", Calm with { Target = Workbench, Hold = wall }),
+            ("load", Calm with { Hold = new(HudHoldKind.Overload, "Movement held by carried load", "I inventory") }) })
+        foreach (var refused in new[] { false, true })
+        foreach (var (width, height) in new[] { (960, 540), (1280, 720), (1920, 1080) })
+        {
+            var frame = Still(state, notices: refused ? [.. Long[..2], ("This world is read-only.", HudTopic.Device, HudSeverity.Warning)] : Long[..2]);
+            var words = new List<string>();
+            foreach (ref readonly var mark in ViewTests.Show(new HudView(ViewTests.Wide), frame, InterfacePage.Fit(width, height)).Marks)
+                words.Add(mark.Text);
+            foreach (var word in (string[])(refused ? ["The fall cost 35", "Autosave failed", "read-only"] : ["The fall cost 35", "Autosave failed"]))
+                Check(words.Exists(text => text.Contains(word, StringComparison.Ordinal)), $"{name}, {refused}, {width}: {word} is missing in {string.Join(" / ", words)}");
+        }
+    }
+
+    internal static void ARefusalStaysAtItsTarget()
+    {
+        var display = new HudDisplay();
+        var notices = new HudNotices();
+        HudFrame Show(HudTarget? target, long now) => display.Update(Calm with { Target = target, Notices = notices.Read(now), Latest = notices.Latest(now) }, HudMode.Contextual, false, now);
+        Show(Workbench, 1_000);
+        notices.Raise("The workbench is busy.", HudTopic.Device, HudSeverity.Warning, 1_200);
+        Show(Workbench, 1_200);
+        Check(Show(Workbench with { Details = "Ready in 41 s" }, 1_400) is { Refusal.Opacity: 1, Notices.First: 0 }, "The refusal left its target.");
+        Check(Show(null, 1_500).Refusal.Opacity == 1, "The refusal left without another target.");
+        var bed = new HudTarget(HudTargetKind.Bed, "Bed", []);
+        Check(Show(bed, 1_600) is { Refusal.IsVisible: false, Notices.First: 1, Target: { IsVisible: true, Value.Name: "Bed" } }, "The refusal hides another target.");
+        // Quick repeats must not start from nothing each time.
+        for (var now = 2_000; now < 3_000; now += 50)
+        {
+            notices.Raise($"Refused {now}.", HudTopic.Device, HudSeverity.Warning, now);
+            Check(Show(bed, now).Refusal.Opacity == 1, $"The refusal at {now} flickers.");
+        }
+    }
+
+    internal static void ATouchedWallChangesNothing()
+    {
+        var display = new HudDisplay();
+        HudFrame Show(HudState state, long now) => display.Update(state, HudMode.Contextual, false, now);
+        var cave = Calm with { Guide = new(HudGuideKind.CaveExit, [], "Walk up the ramp to leave"), Target = new(HudTargetKind.Deposit, "Coal", []) };
+        var wall = Calm with { Hold = new(HudHoldKind.Terrain, "Movement held", "Contact") };
+        Check(!Show(wall, 1_000).Hold.IsVisible, "The first frame shows a short hold.");
+        Show(cave, 1_100);
+        Show(cave, 1_300);
+        Check(Show(wall, 1_320) is { Guide.Opacity: 1, Target.Opacity: 1, Hold.IsVisible: false }, "A touched wall hides something.");
+        Show(cave, 1_340);
+        Show(wall, 5_000);
+        Check(Show(cave, 5_400) is { Guide.IsVisible: false, Target.Opacity: 1 }, "A touched wall repeats the advice.");
+        // Another hold before it does not count.
+        Show(Calm with { Hold = new(HudHoldKind.Climb, "Climbing exit rope") }, 6_000);
+        Show(Calm with { Hold = new(HudHoldKind.Climb, "Climbing exit rope") }, 7_000);
+        Check(Show(wall, 7_010).Hold is var hold && hold.Value != wall.Hold, "A hold after another one comes at once.");
+        // A clock that goes back must not make anything brighter than visible.
+        Show(cave, 8_000);
+        Check(Show(Calm, 7_000).Target.Opacity <= 1, "The opacity is above 1.");
+    }
+
+    internal static void ASessionStartsQuiet()
+    {
+        var display = new HudDisplay();
+        display.Update(Calm, HudMode.Contextual, false, 1_000);
+        display.Reset();
+        Check(display.Update(Calm with { Carried = new(50, 2, 9) }, HudMode.Contextual, false, 1_100) is { Tool: 0, Gain.IsVisible: false }, "Another world of the same name brings a gain.");
     }
 
     internal static void AStillHudAllocatesNothing()
