@@ -20,6 +20,7 @@ internal static class Program
             (nameof(CompassTests.LettersFadeAtBothPoles), CompassTests.LettersFadeAtBothPoles),
             (nameof(CompassTests.TargetsWithoutADirectionStayVisible), CompassTests.TargetsWithoutADirectionStayVisible),
             (nameof(CompassTests.MarkersStackAndWaitAtTheEdges), CompassTests.MarkersStackAndWaitAtTheEdges),
+            (nameof(CompassTests.TargetsBehindKeepTheirEdge), CompassTests.TargetsBehindKeepTheirEdge),
             (nameof(CompassTests.TheStripFollowsTheView), CompassTests.TheStripFollowsTheView),
             (nameof(CompassTests.TurningBuildsNoText), CompassTests.TurningBuildsNoText),
             (nameof(CompassTests.TheTextNamesEveryTarget), CompassTests.TheTextNamesEveryTarget),

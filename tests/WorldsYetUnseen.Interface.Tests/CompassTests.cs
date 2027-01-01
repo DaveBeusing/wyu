@@ -100,6 +100,29 @@ internal static class CompassTests
         Check(Texts(new(0, 1, new("Target", 50, 0, 59))).Contains("50 m"), "A visible target has an edge arrow");
     }
 
+    internal static void TargetsBehindKeepTheirEdge()
+    {
+        var page = InterfacePage.Fit(1920, 1080);
+        var view = new CompassView(new ViewTests.WideMeasure());
+        var changes = 0;
+        var before = Left(179.9);
+        foreach (var degrees in new[] { -179.9, 179.9, -175, 176, -173, 179 })
+        {
+            changes += Left(degrees) == before ? 0 : 1;
+            before = Left(degrees);
+        }
+        Check(changes == 0 && Left(-170) != before, "A target behind the player jumps between the edges");
+        // Without a bearing nothing may stand where straight ahead is.
+        var far = Draw(new(0, 1, new("Home beacon", null)), page).Single(mark => mark.Kind == MarkKind.Icon).Box;
+        Check(far.Right < page.Width / 2 - 200, "A target out of range seems to be ahead");
+
+        bool Left(double degrees)
+        {
+            view.Update(new(0, 1, new("Target", 50, 0, degrees)), page);
+            return view.Marks.ToArray().Single(mark => mark.Kind == MarkKind.Icon).Box.Left < page.Width / 2;
+        }
+    }
+
     internal static void TheStripFollowsTheView()
     {
         var page = InterfacePage.Fit(1920, 1080);
