@@ -522,7 +522,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 continue;
             var saveRequested = Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave);
             if (!scripted && _caveExitWaypoint >= 0 && !loadHeld && !_constructionOpen && Keys.Pressed(input, GameKey.Scan))
-                Notice(ScanClimbNotice);
+                Notice(ScanClimbNotice, HudTopic.Scan, HudSeverity.Warning);
             if (!scripted && (!_constructionOpen || saveRequested) && (_caveExitWaypoint < 0 || loadHeld) &&
                 await HandleWorldCommandsAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
             {
@@ -534,7 +534,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             {
                 if (loadHeld)
                 {
-                    Notice($"Movement held by carried load. Open inventory ({Keys.Name(GameKey.Inventory)}) to recover.");
+                    Notice($"Movement held by carried load. Open inventory ({Keys.Name(GameKey.Inventory)}) to recover.", HudTopic.Movement, HudSeverity.Warning);
                     continue;
                 }
                 mouse?.Update(false, ref _yaw, ref _pitch);
@@ -594,7 +594,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (climb is not null && (draft?.Result.Status != PlanetWalkStatus.Moved || outcome.Status != BarrierStatus.Committed))
             {
                 _caveExitWaypoint = -1;
-                Notice(status == VolumeQueryStatus.Contact ? "Exit rope blocked by terrain or a constructed block." : $"Exit rope unavailable ({status}).");
+                Notice(status == VolumeQueryStatus.Contact ? "Exit rope blocked by terrain or a constructed block." : $"Exit rope unavailable ({status}).", HudTopic.Movement, HudSeverity.Warning);
             }
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
@@ -707,9 +707,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (overlay is not null)
             {
-                var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? $"Movement held by carried load\n{Keys.Name(GameKey.Inventory)} inventory" :
-                    ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? SwimmingHint(state.Position) ?? DepositHint(terrain, state) : CaveHint(terrain, state)));
-                overlay.Menu = JoinSidebar(JoinSidebar(JoinSidebar(DescribeLife(), sidebar), ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
+                ShowHud(ReadHud(terrain, state, prepared is null ? status : null));
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
                     $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\n{Keys.Name(GameKey.TestActions)} test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}{(_airTemperature is { } air ? $"\nAir {Celsius(air)}" : "")}") : null;
@@ -825,7 +823,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var holdsImage = TerrainImageHold.Allows(rendererReady is not null, MeasureR09 || timing is not null, relocation is not null,
             Length(Subtract(position, priorOrigin)), PlanetLocalFrame.RebaseDistanceMeters) && renderer.TryHoldTerrainImage(view, mask);
         if (overlay is not null && !holdsImage)
-            overlay.Menu = ActiveCaveClimbHint ?? $"Loading planet terrain\n\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation";
+            ShowHold(ActiveCaveClimbHint is { } climbing ? new(HudHoldKind.Loading, climbing) : new(HudHoldKind.Loading, "Loading planet terrain",
+                $"\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation"));
         if (rendererReady is null && !holdsImage)
         {
             SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
@@ -1636,7 +1635,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (slot?.ReadOnly != false || ReadInventory() is not { } inventory ||
             InventoryOperations.AcquireOre(inventory.Items, 16) is not { Status: InventoryChangeStatus.Applied } grant)
         {
-            Notice("Ore grant unavailable.");
+            Notice("Ore grant unavailable.", severity: HudSeverity.Warning);
             return;
         }
 

@@ -58,7 +58,7 @@ internal sealed partial class VolumeExploration
                 var publication = _published;
                 var ore = CaveOre;
                 var checkpoint = slot.Checkpoint;
-                _notice = null;
+                _notices.Clear();
                 InputSnapshot input;
                 var inputEvidence = "";
                 if (keyboardOverlay is null)
@@ -176,7 +176,7 @@ internal sealed partial class VolumeExploration
 
         async Task<InputSnapshot> ReadCaseInputAsync(string scenario)
         {
-            _notice = null;
+            _notices.Clear();
             if (keyboardOverlay is null)
                 return new InputSnapshot(++sequence,
                     [new(InputEventKind.Pressed, InputDevice.Keyboard, key, sequence, 0, default, 0)], [], null, false);

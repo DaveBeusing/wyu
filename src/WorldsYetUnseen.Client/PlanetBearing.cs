@@ -6,7 +6,8 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Distance, height difference and direction to a place on the planet, as the player sees them.</summary>
 /// <param name="Altitude">Height of the target above the player, negative below.</param>
 /// <param name="Direction">Text for the direction, or null at the target.</param>
-internal readonly record struct PlanetBearing(double Distance, double Altitude, string? Direction)
+/// <param name="Degrees">Angle from the view, positive to the right, or null where the text gives none.</param>
+internal readonly record struct PlanetBearing(double Distance, double Altitude, string? Direction, double? Degrees = null)
 {
     private const double LocationTolerance = 0.05;
     private const double DirectionTolerance = 1e-6;
@@ -21,13 +22,19 @@ internal readonly record struct PlanetBearing(double Distance, double Altitude, 
             return null;
 
         var altitude = targetRadius - currentRadius;
-        return new(distance, altitude, distance < LocationTolerance ? null
-            : Describe(current, currentRadius, targetRadius, offset, altitude, forward));
+        if (distance < LocationTolerance)
+            return new(distance, altitude, null);
+        var direction = Describe(current, currentRadius, targetRadius, offset, altitude, forward, out var degrees);
+        return new(distance, altitude, direction, degrees);
     }
 
+    internal HudPlace ToPlace(HudPlaceKind kind, string name, PlanetVector target) =>
+        new(kind, name, Distance, Altitude, Degrees, Direction, new(target.X, target.Y, target.Z));
+
     private static string Describe(PlanetVector current, double currentRadius, double targetRadius, PlanetVector offset,
-        double altitude, Func<PlanetVector>? forward)
+        double altitude, Func<PlanetVector>? forward, out double? degrees)
     {
+        degrees = null;
         if (currentRadius <= DirectionTolerance || targetRadius <= DirectionTolerance)
             return "Bearing unavailable.";
 
@@ -51,6 +58,7 @@ internal readonly record struct PlanetBearing(double Distance, double Altitude, 
         var right = new PlanetVector(view.Y * up.Z - view.Z * up.Y, view.Z * up.X - view.X * up.Z,
             view.X * up.Y - view.Y * up.X);
         var angle = Math.Atan2(Dot(target, right), Dot(target, view)) * (180 / Math.PI);
+        degrees = angle;
         var direction = Math.Abs(angle) <= 45 ? "ahead" : Math.Abs(angle) >= 135 ? "behind"
             : angle > 0 ? "right" : "left";
         return FormattableString.Invariant($"Bearing {angle:+0;-0;0}° {direction}");

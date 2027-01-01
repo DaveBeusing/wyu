@@ -57,14 +57,14 @@ internal sealed partial class VolumeExploration
         {
             _autosaveStatus = $"Autosaved {SaveTime.Format(DateTimeOffset.UtcNow)}";
             if (_autosaveFailing)
-                Notice("Autosave works again.");
+                Notice("Autosave works again.", HudTopic.Autosave);
         }
         else
         {
             _autosaveStatus = "Autosave is failing. Select Save to keep your progress.";
             // Retries stay quiet. The session menu keeps showing the state.
             if (!_autosaveFailing)
-                Notice($"Autosave failed. Your earlier saves were kept.\nCheck storage access and free space, or press {Keys.Name(GameKey.Save)} to save.");
+                Notice($"Autosave failed. Your earlier saves were kept.\nCheck storage access and free space, or press {Keys.Name(GameKey.Save)} to save.", HudTopic.Autosave, HudSeverity.Error);
         }
         _autosaveFailing = !result.Saved;
         return true;

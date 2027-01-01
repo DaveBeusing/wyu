@@ -17,11 +17,15 @@ internal static class HomeBeacon
     internal static PlanetVector FindCave() => CavePlanet.SurfaceProbe;
 
     /// <summary>Text for the display, or null at home.</summary>
-    internal static string? Describe(PlanetVector foot, PlanetVector home, Func<PlanetVector> look)
+    internal static string? Describe(PlanetVector foot, PlanetVector home, Func<PlanetVector> look) =>
+        Find(foot, home, look) is { } place ? HudText.Place(place) : null;
+
+    /// <summary>The home for the display, or null at home.</summary>
+    internal static HudPlace? Find(PlanetVector foot, PlanetVector home, Func<PlanetVector> look)
     {
         if (PlanetBearing.Measure(foot, home, look) is not { } bearing || bearing.Distance < NearMeters)
             return null;
-        return bearing.Distance > RangeMeters ? "Home beacon out of range"
-            : FormattableString.Invariant($"Home beacon {bearing.Distance:0} m\n{bearing.Direction}");
+        return bearing.Distance > RangeMeters ? new(HudPlaceKind.Home, "Home beacon")
+            : bearing.ToPlace(HudPlaceKind.Home, "Home beacon", home);
     }
 }

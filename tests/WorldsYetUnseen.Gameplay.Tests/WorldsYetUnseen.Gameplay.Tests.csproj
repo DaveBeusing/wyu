@@ -12,6 +12,10 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/ConstructionCollision.cs" Link="ConstructionCollision.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/FlightVector.cs" Link="FlightVector.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/HomeBeacon.cs" Link="HomeBeacon.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/HudNotices.cs" Link="HudNotices.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/HudState.cs" Link="HudState.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/HudSurvival.cs" Link="HudSurvival.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/HudText.cs" Link="HudText.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PlanetBearing.cs" Link="PlanetBearing.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SolidProps.cs" Link="SolidProps.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SurfaceSites.cs" Link="SurfaceSites.cs" />
