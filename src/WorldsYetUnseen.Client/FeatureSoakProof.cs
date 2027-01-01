@@ -711,13 +711,15 @@ internal sealed partial class VolumeExploration
         {
             while (true)
             {
-                foreach (var chest in World.Items.Containers.Where(Reaches).Reverse().ToArray())
+                foreach (var chest in World.Items.Containers.Where(chest => chest.Kind == InventoryContainerKind.Chest && Reaches(chest)).Reverse().ToArray())
                     for (var part = quantity; part > 0;)
                     {
                         var stack = World.Items.Carried.First(stack => stack.Item == item);
                         part = Math.Min(part, stack.Quantity);
-                        if (InventoryOperations.Transfer(World.Items, 0, chest.Id, stack.Slot, (ushort)part).Status != InventoryChangeStatus.Applied)
+                        var status = InventoryOperations.Transfer(World.Items, 0, chest.Id, stack.Slot, (ushort)part).Status;
+                        if (status != InventoryChangeStatus.Applied)
                         {
+                            Check(status == InventoryChangeStatus.CapacityExceeded && !HasRoom(chest.Id, item, part), $"A chest refused {part} {item}: {status}.");
                             part /= 2;
                             continue;
                         }
@@ -728,6 +730,22 @@ internal sealed partial class VolumeExploration
                     return;
                 await InventoryAsync(InventoryAction.PlaceChest, 0, 0, InventoryItem.Chest, 1).ConfigureAwait(false);
             }
+        }
+
+        /// <summary>Counts itself whether a chest can take more, so that a wrong refusal is no full chest.</summary>
+        private bool HasRoom(ulong chest, InventoryItem item, int quantity)
+        {
+            Check(InventoryItems.TryGet(item, out var added), "An item is unknown.");
+            var (grams, milliliters) = ((long)added.Grams * quantity, (long)added.Milliliters * quantity);
+            var free = InventoryState.ChestSlots * added.StackLimit;
+            foreach (var stack in World.Items.Containers.First(owner => owner.Id == chest).Stacks)
+            {
+                Check(InventoryItems.TryGet(stack.Item, out var stored), "An item is unknown.");
+                grams += (long)stored.Grams * stack.Quantity;
+                milliliters += (long)stored.Milliliters * stack.Quantity;
+                free -= stack.Item == item ? stack.Quantity : added.StackLimit;
+            }
+            return grams <= 80_000 && milliliters <= 120_000 && free >= quantity;
         }
 
         private async Task WorkAsync()
