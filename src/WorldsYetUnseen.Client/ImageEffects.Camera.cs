@@ -11,17 +11,26 @@ internal readonly partial record struct ImageEffects
     private static readonly RenderAmbientOcclusion Shade = new(RadiusMeters: 1.5f, Strength: 1);
 
     /// <summary>Adds the effects that one camera selects. They build on the sunlight or the lamp and do nothing without it.</summary>
-    internal VolumeCamera Apply(VolumeCamera camera, bool cave) => camera.Sunlight is not { } light ? camera : camera with
+    internal VolumeCamera Apply(VolumeCamera camera, bool cave)
     {
-        AmbientOcclusion = AmbientShade ? Shade : null,
-        // Below the ground no daylight comes back from the floor.
-        PropGroundReflectance = PlantLight && !cave && camera.PropSunlight ? SoilReflectance : null,
-        PropReceiveShadows = PlantShadows && camera is { PropSunlight: true, TerrainShadows: true },
+        if (camera.Sunlight is not { } light)
+            return camera;
         // In a cave the one light is the lamp, which no cloud can shade.
-        CloudShadows = CloudShadows && !cave ? new(Strength: 1) : null,
-        Sunlight = CloudShadows && !cave && camera.Sky is { } sky ? CloudySkylight.Apply(light, sky) : light,
-        TerrainRock = CaveLight && cave && camera.TerrainGrain,
-    };
+        if (CloudShadows && !cave && camera.Sky is { } sky)
+            light = CloudySkylight.Apply(light, sky);
+        return camera with
+        {
+            AmbientOcclusion = AmbientShade ? Shade : null,
+            // Below the ground no daylight comes back from the floor.
+            PropGroundReflectance = PlantLight && !cave && camera.PropSunlight ? SoilReflectance : null,
+            PropReceiveShadows = PlantShadows && camera is { PropSunlight: true, TerrainShadows: true },
+            CloudShadows = CloudShadows && !cave ? new(Strength: 1) : null,
+            TerrainRock = CaveLight && cave && camera.TerrainGrain,
+            Sunlight = light,
+            // Ice takes its light from here. In flight the water is there before the effects.
+            Water = camera.Water is { } water ? water with { Sunlight = light } : null,
+        };
+    }
 
     internal static void Verify()
     {
@@ -45,6 +54,8 @@ internal readonly partial record struct ImageEffects
         Require(High.Apply(day, false) is { AmbientOcclusion: not null, PropGroundReflectance: not null, PropReceiveShadows: true, CloudShadows: not null, TerrainRock: false } &&
             High.Apply(day, true) is { CloudShadows: null, PropGroundReflectance: null, TerrainRock: true } && High.Apply(night, false) is { PropReceiveShadows: false },
             "An effect reached the wrong light.");
+        var sea = day with { Water = default(RenderWater) };
+        Require(High.Apply(sea, false) is { Water: { Sunlight: { } onIce }, Sunlight: { } onLand } && onIce == onLand, "Ice and land got different light.");
 
         static void Require(bool condition, string message)
         {

@@ -36,6 +36,7 @@ internal static class ReferenceSunlight
     internal static VolumeCamera OverGlobe(VolumeCamera camera, VolumeCamera near) => near.Sunlight is not { } sun ? camera : camera with
     {
         Tint = GlobeTint(camera.Position, sun),
+        Water = near.Water,
         CloudShadows = near.CloudShadows is { } shade ? shade with { SunlightInColor = GlobeSunShare(camera.Position, sun) } : null,
     };
 
