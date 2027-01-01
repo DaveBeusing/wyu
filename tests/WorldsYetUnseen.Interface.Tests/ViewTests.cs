@@ -40,26 +40,15 @@ internal static partial class ViewTests
         protected override void Describe(SpecimenState state, StringBuilder text) => text.Append(state.Title).Append('\n');
     }
 
-    /// <summary>Every view of the game with a typical state. Add new views here.</summary>
-    private static IEnumerable<(string Name, Func<InterfacePage, IInterfaceView> Show)> Views()
-    {
-        yield return ("specimen", page =>
-        {
-            var view = new SpecimenView(new WideMeasure());
-            view.Update(new("Anzeigen und Schrift"), page);
-            return view;
-        });
-    }
-
     internal static void EveryViewFitsEveryWindow()
     {
-        foreach (var (name, show) in Views())
+        foreach (var (name, show) in ViewCatalogue.All)
         foreach (var (width, height) in new[] { (960, 540), (1920, 1080), (3840, 2160), (5120, 2160) })
         foreach (var player in new[] { 1f, 2f })
         {
             var page = InterfacePage.Fit(width, height, 1, player);
             var window = new Box(0, 0, page.Width, page.Height);
-            var view = show(page);
+            var view = show(new WideMeasure(), page);
             Check(view.Marks.Length > 0 && view.Mirror.Length > 0, $"{name} is empty");
             foreach (ref readonly var mark in view.Marks)
             {

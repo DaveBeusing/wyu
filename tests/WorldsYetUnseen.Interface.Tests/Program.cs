@@ -2,8 +2,15 @@ namespace WorldsYetUnseen.Interface.Tests;
 
 internal static class Program
 {
-    private static int Main()
+    private static int Main(string[] args)
     {
+        if (args is ["--previews", var directory])
+            return Previews.Write(directory);
+        if (args is ["--recipe", var recipe])
+        {
+            File.WriteAllText(recipe, Previews.Recipe());
+            return 0;
+        }
         (string Name, Action Run)[] tests =
         [
             (nameof(PageTests.ScaleFollowsDisplayWindowAndPlayer), PageTests.ScaleFollowsDisplayWindowAndPlayer),
@@ -16,6 +23,9 @@ internal static class Program
             (nameof(ViewTests.ClipsInsideEachOtherKeepTheirCommonPart), ViewTests.ClipsInsideEachOtherKeepTheirCommonPart),
             (nameof(ViewTests.TextBelowTheSmallestSizeIsRefused), ViewTests.TextBelowTheSmallestSizeIsRefused),
             (nameof(ViewTests.EveryIconHasAPathInsideItsField), ViewTests.EveryIconHasAPathInsideItsField),
+            (nameof(Previews.TheAtlasHasTheIconsOfTheCode), Previews.TheAtlasHasTheIconsOfTheCode),
+            (nameof(Previews.TextKeepsItsLinesAtEveryScale), Previews.TextKeepsItsLinesAtEveryScale),
+            (nameof(Previews.PicturesAreFixedAndUseEveryGlyph), Previews.PicturesAreFixedAndUseEveryGlyph),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)
