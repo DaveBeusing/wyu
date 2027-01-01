@@ -52,7 +52,11 @@ internal sealed class GameInterface
         get { lock (_gate) return _composer.ConsoleRoom; }
     }
 
-    internal void SetSidebar(string? text) { lock (_gate) _content = _content with { Sidebar = text }; }
+    /// <summary>Shows the words of another screen in place of the display on foot.</summary>
+    internal void SetSidebar(string? text) { lock (_gate) _content = _content with { Sidebar = text, Hud = null }; }
+
+    /// <param name="panel">Words of an open panel that has no view of its own, or null.</param>
+    internal void SetHud(in HudFrame frame, string? panel) { lock (_gate) _content = _content with { Hud = frame, Sidebar = panel }; }
     /// <summary>A page of a menu, or null to show the game again.</summary>
     internal void SetMenu(MenuState? state) { lock (_gate) _content = _content with { Menu = state }; }
     internal void SetReticle(bool visible) { lock (_gate) _content = _content with { Reticle = visible }; }
@@ -72,11 +76,11 @@ internal sealed class GameInterface
         get { lock (_gate) return _page == default ? InterfacePage.Fit(1280, 720) : _page; }
     }
 
-    /// <summary>Instruments take the place of the compass and of the text on foot.</summary>
+    /// <summary>Instruments take the place of the compass and of the display on foot.</summary>
     internal void SetInstruments(in InstrumentState state)
     {
         lock (_gate)
-            _content = state == default ? _content with { Instruments = default } : _content with { Instruments = state, Compass = default, Sidebar = null };
+            _content = state == default ? _content with { Instruments = default } : _content with { Instruments = state, Compass = default, Sidebar = null, Hud = null };
     }
 
     /// <summary>A new renderer shows the present interface from its first frame on.</summary>

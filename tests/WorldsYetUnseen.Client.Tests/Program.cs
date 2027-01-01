@@ -198,7 +198,7 @@ internal static class Program
         using (var legacy = new MemoryStream(Encoding.UTF8.GetBytes(Valid)))
             Check(AlphaSettingsStore.LoadFrom(legacy).Value is { Interface: null, Look: { Size: 100, Opacity: Palette.MinimumOpacity } }, "A file of today keeps the standard look");
         var store = new AlphaSettingsStore(directory);
-        foreach (var look in new InterfaceSettings?[] { null, new(200, HudMode.Minimal, true, Palette.MaximumOpacity, true), new(125, HudMode.Always) })
+        foreach (var look in new InterfaceSettings?[] { null, new(200, HudMode.Essential, true, Palette.MaximumOpacity, true), new(125, HudMode.Always) })
         {
             store.Publish(Expected with { Interface = look });
             Check(store.Load() == (Expected with { Interface = look }, null), $"Look lost: {look}");

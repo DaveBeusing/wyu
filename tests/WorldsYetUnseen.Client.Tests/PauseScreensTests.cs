@@ -149,7 +149,6 @@ internal static class PauseScreensTests
         var player = new Player();
         player.Click(PausePages.Settings);
         player.Click(SettingsPages.Interface);
-        Check(player.State.Page.Items.Count == 3, "Settings without an effect in the game are left out");
         player.Turn(nameof(SettingsValues.Size), 2);
         player.Turn(nameof(SettingsValues.HighContrast), 1);
         Check(player.Screens.Look is { Size: 150, HighContrast: true } && player.Target.Current.Interface is null, "The draft shows at once");

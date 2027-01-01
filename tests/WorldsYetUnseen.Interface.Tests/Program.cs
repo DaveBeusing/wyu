@@ -94,6 +94,14 @@ internal static class Program
             (nameof(SettingsTests.LeavingNamesWhatIsLostAndStartsSafe), SettingsTests.LeavingNamesWhatIsLostAndStartsSafe),
             (nameof(SettingsTests.ARunningSaveLocksThePause), SettingsTests.ARunningSaveLocksThePause),
             (nameof(StartTests.AClickSelectsAWorldBeforeAnotherOpensIt), StartTests.AClickSelectsAWorldBeforeAnotherOpensIt),
+            (nameof(HudViewTests.NothingCoversAnything), HudViewTests.NothingCoversAnything),
+            (nameof(HudViewTests.AHealthyPlayerSeesOnlyTheReticle), HudViewTests.AHealthyPlayerSeesOnlyTheReticle),
+            (nameof(HudViewTests.LostHealthIsAlwaysExplained), HudViewTests.LostHealthIsAlwaysExplained),
+            (nameof(HudViewTests.ChangesStayFourSeconds), HudViewTests.ChangesStayFourSeconds),
+            (nameof(HudViewTests.PartsFadeAndReducedMotionSwitches), HudViewTests.PartsFadeAndReducedMotionSwitches),
+            (nameof(HudViewTests.RefusalsTakeThePlaceOfTheTarget), HudViewTests.RefusalsTakeThePlaceOfTheTarget),
+            (nameof(HudViewTests.AStillHudAllocatesNothing), HudViewTests.AStillHudAllocatesNothing),
+            (nameof(HudViewTests.TheMirrorKeepsTheSidebar), HudViewTests.TheMirrorKeepsTheSidebar),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)

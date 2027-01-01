@@ -231,7 +231,7 @@ internal sealed class PauseScreens(ISettingsTarget target, Func<InputControl, st
         return SettingsPages.SettingsPage(new(Values(saved), Values(_draft))
         {
             Tab = _tab, Windows = [.. _windows.Select(static window => window.Name)], BrightnessFixed = target.BrightnessNote,
-            StandardKeys = _draft.Keys is null, KeysEdited = !keys.Equals(saved.KeyMap), SkyNow = target.SkyStatus ?? "", HasHud = false, Notice = _notice,
+            StandardKeys = _draft.Keys is null, KeysEdited = !keys.Equals(saved.KeyMap), SkyNow = target.SkyStatus ?? "", Notice = _notice,
             KeyConflict = keys.FindConflict() is { } both
                 ? $"{name(keys[both.First])} is set for \"{KeyBindings.Label(both.First)}\" and \"{KeyBindings.Label(both.Second)}\". Change one under Keys." : null,
         });

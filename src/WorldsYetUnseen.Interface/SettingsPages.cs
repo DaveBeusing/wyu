@@ -2,8 +2,6 @@ using System.Globalization;
 
 namespace WorldsYetUnseen.Interface;
 
-public enum HudMode : byte { Contextual, Always, Minimal }
-
 /// <summary>Every setting except the keys. Volumes, sizes and opacities are percent.</summary>
 public sealed record SettingsValues
 {
@@ -52,8 +50,6 @@ public sealed record SettingsState(SettingsValues Saved, SettingsValues Draft)
     public string Notice { get; init; } = "";
     /// <summary>What the sky of the running world shows now, or nothing.</summary>
     public string SkyNow { get; init; } = "";
-    /// <summary>False while nothing in the game follows the HUD mode and the reduced motion. Their rows are left out then.</summary>
-    public bool HasHud { get; init; } = true;
 
     public bool Edited => KeysEdited || !Draft.Equals(Saved);
 }
@@ -95,13 +91,13 @@ public static class SettingsPages
             Interface =>
             [
                 Percent(nameof(draft.Size), "Size", draft.Size, 100, 200, 25, $"Makes all text and icons larger. A small window limits it.\n{Now}"),
-                .. state.HasHud ? [new MenuChoice(nameof(draft.Hud), "HUD", ["When needed", "Always", "Warnings only"], (int)draft.Hud) { Detail = $"{Explain(draft.Hud)}\n{Now}" }] : Array.Empty<MenuControl>(),
+                new MenuChoice(nameof(draft.Hud), "HUD", ["When needed", "Always", "Warnings only"], (int)draft.Hud) { Detail = $"{Explain(draft.Hud)}\n{Now}" },
                 Switch(nameof(draft.HighContrast), "High contrast", draft.HighContrast, $"Solid panels behind every text.\n{Now}"),
                 Percent(nameof(draft.Opacity), "Panel opacity", draft.Opacity, Palette.MinimumOpacity, Palette.MaximumOpacity, 2, $"How much of the world shines through the panels.\n{Now}") with
                 {
                     Unavailable = draft.HighContrast ? "High contrast keeps the panels solid." : null,
                 },
-                .. state.HasHud ? [Switch(nameof(draft.ReducedMotion), "Reduced motion", draft.ReducedMotion, $"Panels appear and leave without a transition.\n{Now}")] : Array.Empty<MenuControl>(),
+                Switch(nameof(draft.ReducedMotion), "Reduced motion", draft.ReducedMotion, $"Panels appear and leave without a transition.\n{Now}"),
             ],
             Sound =>
             [
@@ -150,7 +146,7 @@ public static class SettingsPages
     private static string Explain(HudMode mode) => mode switch
     {
         HudMode.Always => "All instruments stay visible.",
-        HudMode.Minimal => "Only the reticle and warnings.",
+        HudMode.Essential => "Only the reticle, warnings and lost health.",
         _ => "Instruments appear while they matter.",
     };
 

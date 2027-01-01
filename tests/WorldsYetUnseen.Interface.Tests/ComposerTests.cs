@@ -12,12 +12,13 @@ internal static class ComposerTests
 
     internal static IEnumerable<(string Name, InterfaceContent Content)> Examples()
     {
-        var walking = new InterfaceContent("Health 80\n\nTarget: Ochre stone\nOre 3 | Stone 12\nLeft mouse mine", Reticle: true, Compass: Compass);
+        var walking = new InterfaceContent(Reticle: true, Compass: Compass, Hud: HudViewTests.Frames().Single(frame => frame.Name == "cold").Frame);
         yield return ("walking", walking);
         yield return ("diagnostics", walking with { Performance = new("Seed 42 / gen 7\n96 regions / LOD 1/2 40/56\nFrame 9.1 ms / Ready\nX 1.0 Y 2.0 Z 3.0 / origin 4") });
-        yield return ("menu", walking with { Sidebar = "Paused\n\n> Resume\n  Controls\n  Save\n  Save and leave\n\nUp / Down / Enter\nEsc to resume" });
+        yield return ("menu", walking with { Hud = null, Sidebar = "Paused\n\n> Resume\n  Controls\n  Save\n  Save and leave\n\nUp / Down / Enter\nEsc to resume" });
+        yield return ("full", walking with { Hud = HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame });
+        yield return ("loading", new(Hud: HudViewTests.Frames().Single(frame => frame.Name == "loading").Frame));
         yield return ("paused", walking with { Menu = new Menu().Show(PausePages.PausePage(new() { LastSave = "2027-01-01 20:15", Unsaved = "12 minutes of play" }), Page) });
-        yield return ("loading", new("Loading planet terrain\n\nFar Horizon\nSeed 42\nGenerator 7\n\nWaiting for safe collision and presentation"));
         yield return ("orbit", new(Instruments: new FlightReadings(FlightLeg.Orbit, 161.2, 42.4)));
     }
 
@@ -54,6 +55,12 @@ internal static class ComposerTests
         var crowded = composer.List!.Count;
         composer.Compose(all with { Compass = default }, small);
         Check(composer.List!.Count == crowded, "The diagnostics cover the compass");
+        // The display on foot has its own reticle.
+        var hud = new InterfaceContent(Hud: HudViewTests.Frames().First().Frame);
+        composer.Compose(hud, Page);
+        count = composer.List!.Count;
+        composer.Compose(hud with { Reticle = true }, Page);
+        Check(composer.List!.Count == count, "Two reticles are visible");
         composer.Compose(default, Page);
         Check(composer.List is null, "The interface stays after its last part is gone");
     }
@@ -76,7 +83,8 @@ internal static class ComposerTests
     internal static void Measure()
     {
         var composer = new InterfaceComposer(Previews.ReadArt());
-        var content = new InterfaceContent("Ochre stone\nF mine | R fill", new("Seed 42\nFrame 9.1 ms\nX 1.0 Y 2.0 Z 3.0"), Reticle: true, Compass: Compass);
+        var content = new InterfaceContent(null, new("Seed 42\nFrame 9.1 ms\nX 1.0 Y 2.0 Z 3.0"), Compass: Compass,
+            Hud: HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame);
         var times = new double[4_000];
         for (var round = -1_000; round < times.Length; round++)
         {
