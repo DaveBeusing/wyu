@@ -192,7 +192,7 @@ internal sealed partial class VolumeExploration
                 _yaw += MathF.PI / 2; _pitch = -.25f;
                 var beforeDig = _ports.Committed.Read().Root;
                 var revision = _published.TerrainRevision;
-                _notice = null;
+                _notices.Clear();
                 Check(await HandleWorldCommandsAsync(terrain, renderHost.Active, state, Press(GameKey.Dig), token).ConfigureAwait(false),
                     "The actual underwater dig command was not handled.");
                 var digReason = CurrentNotice ?? throw new InvalidOperationException("The underwater dig had no actual feedback.");
@@ -206,7 +206,7 @@ internal sealed partial class VolumeExploration
                 Check(IsUnderWater(state.Position), "The settled underwater tool step reached the surface.");
                 var beforeBuild = _ports.Committed.Read().Root;
                 var constructionRevision = ReadInventory()!.Construction.Revision;
-                _notice = null;
+                _notices.Clear();
                 _ = await HandleConstructionAsync(terrain, renderHost.Active, state, Press(GameKey.Build, GameKey.Snap), token).ConfigureAwait(false);
                 _ = await HandleConstructionAsync(terrain, renderHost.Active, state, Press(GameKey.Place), token).ConfigureAwait(false);
                 var buildReason = CurrentNotice ?? _buildPreview?.Reason ?? throw new InvalidOperationException("The underwater placement had no actual feedback.");

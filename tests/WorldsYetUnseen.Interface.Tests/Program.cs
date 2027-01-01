@@ -24,6 +24,11 @@ internal static class Program
             (nameof(CompassTests.TurningBuildsNoText), CompassTests.TurningBuildsNoText),
             (nameof(CompassTests.TheTextNamesEveryTarget), CompassTests.TheTextNamesEveryTarget),
             (nameof(CompassTests.TheStripHidesWithoutATarget), CompassTests.TheStripHidesWithoutATarget),
+            (nameof(HudNoticeTests.ErrorsOutrankWarningsAndHints), HudNoticeTests.ErrorsOutrankWarningsAndHints),
+            (nameof(HudNoticeTests.ANoticeIsNeverQueuedTwice), HudNoticeTests.ANoticeIsNeverQueuedTwice),
+            (nameof(HudNoticeTests.NoticesEndOnTime), HudNoticeTests.NoticesEndOnTime),
+            (nameof(HudNoticeTests.WarningsNameTheNextStep), HudNoticeTests.WarningsNameTheNextStep),
+            (nameof(HudNoticeTests.TrendsShowTheDirection), HudNoticeTests.TrendsShowTheDirection),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)
