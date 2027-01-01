@@ -29,6 +29,7 @@ internal static partial class GameHost
             LookAtTheLakes(planet, start, budget.Token);
             var (summit, shallow) = FindExtremes(planet);
             LookAtTheRock(planet, start, summit, budget.Token);
+            WatchTheShore(planet, shallow);
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             foreach (var place in new[] { start, summit })
                 RunEditProofWorld(proof => VolumeExploration.ProveSummitSeaPad(proof, planet, place, dry: true, cancel.Token));
@@ -271,6 +272,32 @@ internal static partial class GameHost
             $"PASS: Summit Sea water seed {planet.Descriptor.Seed}: largest step {jump:0.0000}, {Stopwatch.GetElapsedTime(started).TotalMicroseconds / 2_000:0.0} us for each frame."));
 
         static float Largest(Vector3 change) => MathF.Max(MathF.Abs(change.X), MathF.Max(MathF.Abs(change.Y), MathF.Abs(change.Z)));
+    }
+
+    // The map of the shore must hold the true ground at the places where the engine looks for it, and follow the camera without a gap.
+    private static void WatchTheShore(ReferencePlanet planet, PlanetVector shallow)
+    {
+        var radius = planet.Descriptor.RadiusMeters;
+        var place = Scale(Unit(shallow), radius);
+        var started = Stopwatch.GetTimestamp();
+        var heights = ReferenceShore.Sample(planet, place).Heights;
+        var cost = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        // The four places around the middle.
+        const int middle = (ReferenceShore.Width / 2 - 1) * (ReferenceShore.Width + 1);
+        var bed = (heights[middle] + heights[middle + 1] + heights[middle + ReferenceShore.Width] + heights[middle + ReferenceShore.Width + 1]) / 4;
+        Check(Math.Abs(bed - planet.GroundHeight(place)) < .25, $"The shore map shows {bed} m instead of {planet.GroundHeight(place)} m.");
+
+        var shore = new ReferenceShore();
+        Check(shore.Around(planet, Scale(Unit(place), radius + 100)) is null && shore.Around(planet, place) is null, "A shore map comes too early.");
+        RenderShore? first = null;
+        Check(SpinWait.SpinUntil(() => (first = shore.Around(planet, place)) is not null, 10_000), "The shore map does not arrive.");
+        var side = Unit(new(place.Y, -place.X, 0));
+        Check(shore.Around(planet, Add(place, Scale(side, 5))) == first, "A short step changes the shore map.");
+        var far = Add(place, Scale(side, 9));
+        Check(shore.Around(planet, far) == first, "The last shore map does not stay.");
+        RenderShore? second = null;
+        Check(SpinWait.SpinUntil(() => (second = shore.Around(planet, far)) != first, 10_000) && second is not null, "The shore map does not follow.");
+        Console.WriteLine(FormattableString.Invariant($"PASS: Summit Sea shore map seed {planet.Descriptor.Seed}: {bed:0.0} m in the middle, {cost:0} ms in the background."));
     }
 
     // Level ground high in the mountains, and level sea floor that a player can stand on.

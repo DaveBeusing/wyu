@@ -177,6 +177,7 @@ internal sealed partial class VolumeExploration
     // Without hills, only the terrain window holds the water of a lake.
     private const double WindowLakeMeters = 40, WindowLakeRefreshMeters = 8;
     private (PlanetDistantTerrain? Hills, PlanetVector Place, RenderLakes? Lakes)? _visibleLakes;
+    private readonly ReferenceShore _shore = new();
 
     /// <summary>The sea and the lakes of a world that has them, or null. The menu can switch it off, which shows its dry floor.</summary>
     private RenderWater? VisibleWater(in VolumeCamera camera, (ulong Tick, double Fraction) clock)
@@ -193,6 +194,7 @@ internal sealed partial class VolumeExploration
             AudioSettings.Image.Shown.SeaWaves) with
         {
             Lakes = VisibleLakes(reference, camera.Position),
+            Shore = AudioSettings.Image.Shown.SeaWaves ? _shore.Around(reference, camera.Position) : null,
             Sunlight = camera.Sunlight ?? ReferenceSunlight.Apply(camera, clock.Tick, clock.Fraction).Sunlight,
         };
     }
