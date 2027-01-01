@@ -46,6 +46,47 @@ internal static class GlobeHorizonVerification
         }
     }
 
+    /// <summary>The change above a beach of Summit Sea: the coast around the pad and the mountains beyond the sea stay in place.</summary>
+    internal static void RunSummitSea(ReferencePlanet planet)
+    {
+        var (pad, heading) = FlightSkyVerification.FindBeach(planet);
+        var (radius, up) = (planet.Descriptor.RadiusMeters, Unit(pad));
+        var eye = Scale(up, radius + planet.FlightFloor(pad) + LandingFootprint.OuterHeight + 2.6);
+        var selection = VolumeAuroraProfile.Select(planet.Descriptor, LandingFootprint.CoverageCenter(planet.Descriptor, pad, planet.FlightFloor(pad)),
+            heading, LandingFootprint.SupportCells);
+        var hills = PlanetDistantTerrain.Build(planet.Field, selection, VolumeExploration.FlightDistantTerrainRange(planet));
+        var globe = ProceduralGlobe.Build(planet, pad, null, CancellationToken.None, hills: hills).Meshes;
+
+        // The ground decides inside the terrain window. Less than 20 cm of sand or water is no coast that anyone sees.
+        var random = new Random(7);
+        var (places, moved) = (0, 0);
+        while (places < 600)
+        {
+            var direction = Unit(Add(Scale(up, radius), new((random.NextDouble() * 2 - 1) * 55, (random.NextDouble() * 2 - 1) * 55,
+                (random.NextDouble() * 2 - 1) * 55)));
+            var ground = planet.GroundHeight(Scale(direction, radius));
+            if (Math.Abs(ground) < .2)
+                continue;
+            places++;
+            var drawn = Math.Max(Surface(globe.First.Mesh, direction, 0), Surface(globe.Second.Mesh, direction, 6)) - radius;
+            moved += drawn > 0 != ground > 0 ? 1 : 0;
+        }
+
+        // Below its horizon the sea hides all land.
+        var sea = -Math.Sqrt(1 - radius / Length(eye) * (radius / Length(eye))) / (radius / Length(eye));
+        var near = new Horizon(eye, 3_000, sea);
+        foreach (ref readonly var triangle in hills.Mesh.Triangles)
+            near.Add(Point(triangle.A), Point(triangle.B), Point(triangle.C));
+        var change = Compare(near, OfGlobe(eye, globe, 3_000, sea));
+        var line = FormattableString.Invariant($"seed={planet.Descriptor.Seed} coast={moved}/{places} horizon median={change.Median:F2} p95={change.High:F2} px");
+        // Mountains beyond the largest range of the hills still appear with the globe.
+        Require(moved < places / 20 && change.Median < .1 && change.High < 32, $"Coast or horizon of Summit Sea move between ground and globe: {line}.");
+        Console.WriteLine("Beach change " + line);
+
+        PlanetVector Point(in VolumeVertex vertex) => new(hills.Mesh.Origin.X + (double)vertex.Position.X,
+            hills.Mesh.Origin.Y + (double)vertex.Position.Y, hills.Mesh.Origin.Z + (double)vertex.Position.Z);
+    }
+
     // Looks down on random places around the pad, across the window, the hills and their edge.
     private static void RequireClosed(ReferencePlanet planet, PlanetVector up, RenderMeshPair globe, ulong seed)
     {
@@ -91,9 +132,10 @@ internal static class GlobeHorizonVerification
         return highest;
     }
 
-    private static Horizon OfGlobe(PlanetVector eye, RenderMeshPair globe)
+    private static Horizon OfGlobe(PlanetVector eye, RenderMeshPair globe, double farthest = Horizon.Farthest,
+        double lowest = double.NegativeInfinity)
     {
-        var horizon = new Horizon(eye);
+        var horizon = new Horizon(eye, farthest, lowest);
         AddMesh(globe.First.Mesh, 0);
         AddMesh(globe.Second.Mesh, 6);
         return horizon;
@@ -126,16 +168,18 @@ internal static class GlobeHorizonVerification
     /// <summary>The highest slope of all triangle edges in each direction around the eye.</summary>
     private sealed class Horizon
     {
-        private const double Nearest = 100, Farthest = 2000;
+        internal const double Nearest = 100, Farthest = 2000;
+        private readonly double _farthest;
         private readonly PlanetVector _eye, _east, _north, _up;
         internal readonly double[] Slope = new double[Directions];
 
-        internal Horizon(PlanetVector eye)
+        internal Horizon(PlanetVector eye, double farthest = Farthest, double lowest = double.NegativeInfinity)
         {
+            _farthest = farthest;
             (_eye, _up) = (eye, Unit(eye));
             _east = Unit(new(_up.Y, -_up.X, 0));
             _north = new(_up.Y * _east.Z - _up.Z * _east.Y, _up.Z * _east.X - _up.X * _east.Z, _up.X * _east.Y - _up.Y * _east.X);
-            Array.Fill(Slope, double.NegativeInfinity);
+            Array.Fill(Slope, lowest);
         }
 
         internal void Add(PlanetVector a, PlanetVector b, PlanetVector c)
@@ -173,8 +217,8 @@ internal static class GlobeHorizonVerification
                 Slope[index] = Math.Max(Slope[index], point.Z / Math.Sqrt(point.X * point.X + point.Y * point.Y));
             }
 
-            static bool Far(PlanetVector point) =>
-                point.X * point.X + point.Y * point.Y is < Nearest * Nearest or > Farthest * Farthest;
+            bool Far(PlanetVector point) =>
+                point.X * point.X + point.Y * point.Y is var square && (square < Nearest * Nearest || square > _farthest * _farthest);
         }
     }
 }

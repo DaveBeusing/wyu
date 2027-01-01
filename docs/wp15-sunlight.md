@@ -2,10 +2,10 @@
 
 The near view uses the Package E simulation tick and interpolation fraction
 for sunlight. With Package G active, the sky disk supplies the exact direction
-used by the terrain. The biome RGB is the material color. Package E's daylight
-gain is split into ambient and direct so the material is multiplied once. The
-direct share ramps from zero at the horizon to 65% at an elevation sine of
-0.12, with the remainder left as ambient. At night ambient stays at the
+used by the terrain. The biome RGB is the material color. The light is split
+into ambient and direct so the material is multiplied once. The
+direct share ramps from zero at the horizon to its full strength at an elevation
+sine of 0.12. [Color of the light](#color-of-the-light) has the values. At night ambient stays at the
 Package E floor of 0.18 and the shadow passes are disabled. Fog still follows
 terrain shading. The orbital globe has no surface normals. It takes the
 brightness of level terrain below the camera, so that takeoff and landing do
@@ -15,6 +15,19 @@ Sunlight and terrain shadows are on by default. Set `WYU_WP15=off` before the
 start to get the previous uniform daylight without shadows. The setting is
 never saved. Measurements with limits from the time before shadows set it to
 `off` themselves.
+
+## Color of the light
+
+Sunlight is warm and the light in the shade is blue. `SunlightColor` lets the sun pass through the same air that draws
+the sky (`ReferenceSky`), so the ground turns orange while the sky does. At noon the sun adds 1.3 and the sky 0.38 to
+the ground, so a shadow is about a fifth as bright as the sunlit ground beside it. The gray light before added 0.65
+and 0.35, which made shadows weak and the world flat and dark below its sky. The night keeps its brightness of 0.18
+and turns slightly blue. Only numbers change, so the shaders and their cost stay the same.
+
+`WYU_SUN_COLOR=off` before the start brings the gray light back. Ember Caves, the Orbit Demo and the twilight preview
+keep their own light. Clouds do not dim the sun yet.
+
+## Shadows of trees and rocks
 
 Trees, rocks and scree cast shadows on the ground when **Tree and rock shadows** under **Settings > Sky and hills** is
 on, or with `--preview-prop-shadows`. It is off by default. In Summit Sea ferns, bushes and fallen trunks cast shadows
@@ -27,17 +40,15 @@ open-valley-shadows` shows the same picture as `open-valley` with these shadows.
 
 ## Sunlight on plants and rocks
 
-`WYU_PROP_SUNLIGHT=on` before the start gives trees, rocks, grass and other plants a sunlit and a shaded side. They
-follow the same sun as the ground, so they darken where they turn away from it and at night. It is off by default until
-its look in the game is approved, and `WYU_WP15=off` removes it with the light of the terrain. The engine takes the
-direction of each triangle in the pixel shader (`VolumeCamera.PropSunlight`, `docs/architecture/prop-sunlight.md` in
-Groundwork). Meshes with their own maps already followed the sun and do not change. Cave worlds always use it
-for the sun and the lamp. Plants and rocks receive no shadows.
-
-It makes them darker by day. Computed from the meshes for the sun at 10, 30 and 60 degrees and the eye all around,
-without hidden faces or fog, plants and trunks keep 39 to 73 % of their mean brightness and rocks and scree 72 to 79 %.
-Rocks and scree normally hold light from above in their colors. With this option they do not, because they would get it
-twice and keep only 56 to 65 %. Frame time and look in the game are NOT RUN.
+Trees, rocks, grass and other plants have a sunlit and a shaded side. They follow the same sun as the ground, so they
+darken where they turn away from it and at night. Without it they stay as bright at night as by day, because their
+colors then get no light of the time of day. On by default since 1 January 2027, when the owner asked for a realistic
+world after playing. `WYU_PROP_SUNLIGHT=off` before the start turns it off, and `WYU_WP15=off` removes it with the
+light of the terrain. The engine takes the direction of each triangle in the pixel shader (`VolumeCamera.PropSunlight`,
+`docs/architecture/prop-sunlight.md` in Groundwork). Meshes with their own maps already followed the sun and do not
+change. Cave worlds always use it for the sun and the lamp. Plants and rocks
+receive no shadows. Rocks and scree normally hold light from above in their colors. With this option they do not,
+because they would get it twice. On the reference machine it added no measurable GPU time on 1 January 2027.
 
 ## Fine structure
 

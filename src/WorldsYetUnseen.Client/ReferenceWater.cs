@@ -35,9 +35,16 @@ internal static class ReferenceWater
         var vertical = ProceduralGlobe.Float(up);
         var zenith = Radiance(sky, vertical, vertical);
         // The reflection has one color for all directions. The mean of the roots keeps an evening sun from lighting the whole sea.
-        var side = Vector3.Normalize(Vector3.Cross(vertical, MathF.Abs(vertical.Y) < .9f ? Vector3.UnitY : Vector3.UnitX));
-        var other = Vector3.Cross(vertical, side);
-        var mean = .25f * (Low(side) + Low(-side) + Low(other) + Low(-other));
+        // Counted from the sun, both halves of the sky are the same, and no place or hour changes the directions in one step.
+        var sun = Vector3.Normalize(sky.SunDirection);
+        var level = sun - vertical * Vector3.Dot(sun, vertical);
+        if (level.LengthSquared() < 1e-8f)
+            level = Vector3.Cross(vertical, MathF.Abs(vertical.Y) < .9f ? Vector3.UnitY : Vector3.UnitX);
+        var toward = Vector3.Normalize(level);
+        var side = Vector3.Cross(vertical, toward);
+        const float far = .9238795f, close = .3826834f;
+        var mean = .25f * (Low(far * toward + close * side) + Low(close * toward + far * side) +
+            Low(close * side - far * toward) + Low(far * side - close * toward));
         var horizon = mean * mean;
 
         // A cloud cover shows its gray underside.
@@ -47,7 +54,7 @@ internal static class ReferenceWater
         horizon = Vector3.Lerp(horizon, gray, .7f * cover) + NightSky;
 
         // Deep water sends back a part of the light that falls into it. A low sun mostly glances off.
-        var elevation = Vector3.Dot(vertical, Vector3.Normalize(sky.SunDirection));
+        var elevation = Vector3.Dot(vertical, sun);
         var daylight = .003f + Smooth((elevation + .12f) / .62f) * (1 - .4f * cover);
         return new(radius, new(eye.X, eye.Y, eye.Z), Math.Min(ticks / 60d + fraction / 60, RenderWater.MaximumSeconds),
             .16f + .55f * Math.Clamp(cloudiness, 0, 1), Vector3.Lerp(ColdLoss, WarmLoss, warmth),
@@ -174,7 +181,9 @@ internal sealed partial class VolumeExploration
         if (!VolumeCloudProfile.TryNormalizePresentationClock(clock.Tick, clock.Fraction, out var tick, out var fraction))
             throw new ArgumentOutOfRangeException(nameof(clock));
         clock = (tick, fraction);
-        var cloudiness = _weather is null ? 0 : (float)_weather.EvaluateCloudiness(WeatherPosition(camera.Position, _flightPad), clock.Tick, clock.Fraction);
+        // The clouds of the sky, whose clock is slower than that of the regional weather.
+        var cloudiness = _opticalWeather is null ? 0 : (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather,
+            WeatherPosition(camera.Position, _flightPad), clock.Tick, clock.Fraction);
         return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction) with
         {
             Lakes = VisibleLakes(reference, camera.Position),
