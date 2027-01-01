@@ -47,7 +47,10 @@ All menus use the same controls and the same behavior, `Menu` in the Interface p
 - The pointer only outlines what it is over. A press moves the focus.
 - An entry that cannot be used stays in the list with a lock, can take the focus and says why.
 - The wheel moves the list, and the selected row stays in view.
-- What cannot be undone asks first, and the question starts on the safe answer.
+- What cannot be undone asks first, and the question starts on the safe answer. A warning about something that can be undone starts on the other one, so Enter goes on.
+- A page can have a second list beside the first one, a row of slots and up to two bars. The actions belong to the last entry that was selected in a list or slot, and this entry stays marked. In the compact layout only the list in use shows, and its heading and the other one lead back and forth.
+- Rows that move something are only selected by a click. Enter or a double click uses them.
+- Bars end at 120 % and mark 100 %. The change of the selected action shows before it happens: filled when it adds, as a frame when it takes away.
 - Enter and mouse presses only count for what has already been drawn. Escape goes one step back.
 
 ## Colors

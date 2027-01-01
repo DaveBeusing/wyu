@@ -60,6 +60,14 @@ internal static partial class ViewTests
             yield return (name, page =>
             {
                 var view = new PerformanceView(new WideMeasure());
+                view.Update(state, page);
+                return view;
+            });
+        foreach (var (name, show) in Gameplay.Tests.PackExample.All())
+            yield return ($"pack-{name}", page =>
+            {
+                var view = new MenuView(new WideMeasure());
+                view.Update(show(page), page);
                 return view;
             });
         foreach (var (name, state) in MenuSpecimen.States())

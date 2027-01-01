@@ -8,7 +8,11 @@ namespace WorldsYetUnseen.Interface;
 public readonly record struct MenuShortcut(int Code, string Name);
 
 /// <summary>A question before something that cannot be undone. It starts on the safe answer.</summary>
-public sealed record MenuQuestion(string Text, string Confirm, string Cancel = "Cancel");
+public sealed record MenuQuestion(string Text, string Confirm, string Cancel = "Cancel")
+{
+    /// <summary>Starts on the other answer, for a warning about something that can be undone.</summary>
+    public bool CanBeUndone { get; init; }
+}
 
 /// <summary>One thing that can have the focus.</summary>
 /// <param name="Id">Unique on its page and the same for as long as the thing exists.</param>
@@ -27,13 +31,29 @@ public abstract record MenuControl(string Id, string Label)
 }
 
 /// <summary>A row that opens something, or an action.</summary>
-public sealed record MenuButton(string Id, string Label) : MenuControl(Id, Label)
+public record MenuButton(string Id, string Label) : MenuControl(Id, Label)
 {
     /// <summary>Text on the right, such as an amount.</summary>
     public string Value { get; init; } = "";
+    /// <summary>More numbers left of <see cref="Value"/>. Those that do not fit are left out, the first one first.</summary>
+    public ValueList<string> Columns { get; init; } = [];
+    /// <summary>What Enter does.</summary>
+    public string Verb { get; init; } = "Select";
     public MenuQuestion? Question { get; init; }
     /// <summary>The first click only selects the row, so the mouse can choose what the actions of the page work on. Another click opens it.</summary>
     public bool SelectsFirst { get; init; }
+    /// <summary>
+    /// A click always only selects the row, and a double click uses it. For a row whose use can follow itself, such as
+    /// moving a part of a stack: two fast clicks must not do it twice.
+    /// </summary>
+    public bool NeedsDoubleClick { get; init; }
+}
+
+/// <summary>An amount from 1 to <paramref name="Maximum"/>. Enter goes from one to half to all.</summary>
+public sealed record MenuAmount(string Id, string Label, int Amount, int Maximum) : MenuButton(Id, Label)
+{
+    public MenuShortcut? Less { get; init; }
+    public MenuShortcut? More { get; init; }
 }
 
 public sealed record MenuTab(string Id, string Label) : MenuControl(Id, Label);
@@ -59,17 +79,41 @@ public sealed record MenuTextField(string Id, string Label, string Text, int Max
 /// <summary>Asks for a key. The host decides if the key is allowed and answers with <see cref="MenuControl.Error"/>.</summary>
 public sealed record MenuKeyField(string Id, string Label, string Key) : MenuControl(Id, Label);
 
+/// <summary>A heading with a short note on the right.</summary>
+public sealed record MenuHeading(string Title, string Note = "");
+
+/// <summary>A second list next to the items. In the compact layout only the list in use shows.</summary>
+public sealed record MenuList(MenuHeading Heading)
+{
+    public ValueList<MenuControl> Items { get; init; } = [];
+    public string Empty { get; init; } = "";
+}
+
+/// <summary>A bar that ends at 120 % of its limit.</summary>
+/// <param name="Value">Part of the limit, 1 for 100 %.</param>
+/// <param name="Planned">The same after the selected action.</param>
+public sealed record MenuGauge(string Label, string Text, float Value, float Planned)
+{
+    public const float End = 1.2f;
+}
+
 /// <summary>Everything on one page of a menu. The host builds it from its own state.</summary>
 /// <param name="Id">The focus returns to its old place when a page with the same id shows again.</param>
 /// <param name="Title">Heading.</param>
 public sealed record MenuPage(string Id, string Title)
 {
     /// <summary>More do not fit next to the details in the smallest window.</summary>
-    public const int MaximumActions = 8;
+    public const int MaximumActions = 8, MaximumSlots = 6, MaximumGauges = 2;
 
     public ValueList<MenuTab> Tabs { get; init; } = [];
     public string ActiveTab { get; init; } = "";
+    public MenuHeading? Heading { get; init; }
     public ValueList<MenuControl> Items { get; init; } = [];
+    public MenuList? Beside { get; init; }
+    /// <summary>A row of small fields with icons, at most <see cref="MaximumSlots"/>.</summary>
+    public ValueList<MenuButton> Slots { get; init; } = [];
+    /// <summary>At most <see cref="MaximumGauges"/>.</summary>
+    public ValueList<MenuGauge> Gauges { get; init; } = [];
     /// <summary>At most <see cref="MaximumActions"/>.</summary>
     public ValueList<MenuButton> Actions { get; init; } = [];
     /// <summary>Shown when there are no items.</summary>
