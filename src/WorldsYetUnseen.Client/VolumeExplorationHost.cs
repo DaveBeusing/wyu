@@ -119,7 +119,8 @@ internal static partial class GameHost
             renderHost.SceneColor = ReferenceSceneColor.ForBrightness(settings.Brightness);
             if (!scripted)
             {
-                overlay = new AlphaOverlay(activateOwner: true);
+                overlay = new AlphaOverlay(activateOwner: true, GameInterface.TryCreate(diagnostics));
+                renderHost.Interface = overlay.Interface;
                 _ = VolumeExploration.PrepareFirstStepsAsync(token);
                 AlphaWindow.TryOpen(ref settings);
             }

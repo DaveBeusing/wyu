@@ -374,6 +374,9 @@ internal sealed partial class VolumeExploration
                 var orbitalHorizonHostEligible = false;
                 var routeSubmit = route is null ? 0 : Stopwatch.GetTimestamp();
                 long routeObserved = 0;
+                // Flight and camera stand at the same step, so the numbers belong to this frame.
+                if (!scripted)
+                    ShowInstruments(ReadFlight(flight));
                 try
                 {
                     flightObserver?.RecordLive(R09ObserverPhase.SubmitEntered);
@@ -515,8 +518,6 @@ internal sealed partial class VolumeExploration
                     return (player, true);
                 if (!scripted)
                 {
-                    // Flight and camera stand at the same step here, so the numbers belong to the frame above.
-                    ShowInstruments(ReadFlight(flight));
                     if (overlay is not null)
                         overlay.Performance = AppendAuroraStatus(renderer, null);
                     await Task.Delay(16, token).ConfigureAwait(false);
@@ -527,7 +528,7 @@ internal sealed partial class VolumeExploration
         {
             _flightRenderHost = null;
             _flightPad = null;
-            _instruments = default;
+            overlay?.Interface?.SetInstruments(default);
             renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {

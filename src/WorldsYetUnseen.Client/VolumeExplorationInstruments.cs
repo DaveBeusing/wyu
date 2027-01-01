@@ -4,19 +4,19 @@ namespace WorldsYetUnseen.Client;
 
 internal sealed partial class VolumeExploration
 {
-    /// <summary>The instruments of the last frame. Empty on foot.</summary>
-    private InstrumentState _instruments;
-
+    /// <summary>Shows the instruments of the next frame.</summary>
     private void ShowInstruments(in InstrumentState state)
     {
-        _instruments = state;
-        if (overlay is not null)
-            overlay.Menu = InstrumentText.Sidebar(state);
+        if (overlay is null)
+            return;
+        overlay.Mirror = InstrumentText.Sidebar(state);
+        overlay.Interface?.SetInstruments(state);
+        overlay.Interface?.Publish();
     }
 
     /// <summary>Takes the instruments away when their vehicle is left, also after an error.</summary>
-    private readonly struct InstrumentScope(VolumeExploration owner) : IDisposable
+    private readonly struct InstrumentScope(AlphaOverlay? overlay) : IDisposable
     {
-        public void Dispose() => owner._instruments = default;
+        public void Dispose() => overlay?.Interface?.SetInstruments(default);
     }
 }

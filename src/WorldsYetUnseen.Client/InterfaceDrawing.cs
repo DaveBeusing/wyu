@@ -15,6 +15,7 @@ internal sealed class InterfaceDrawing : ITextMeasure
     private readonly InterfaceIcon?[] _icons = new InterfaceIcon?[Icons.All.Max(icon => (int)icon) + 1];
     private readonly InterfaceText _measured = new(), _drawn = new();
     private InterfaceQuad[] _quads = new InterfaceQuad[256];
+    private int _count;
 
     /// <param name="art">Assets/Interface/interface.gwui.</param>
     /// <exception cref="InvalidDataException">A font or an icon of the design is missing.</exception>
@@ -39,7 +40,18 @@ internal sealed class InterfaceDrawing : ITextMeasure
     /// <summary>Quads for all marks, in pixels. They stay valid until the next call.</summary>
     internal ReadOnlySpan<InterfaceQuad> Draw(ReadOnlySpan<Mark> marks, float scale)
     {
-        var count = 0;
+        Begin();
+        Add(marks, scale);
+        return _quads.AsSpan(0, _count);
+    }
+
+    /// <summary>Starts a new list of quads.</summary>
+    internal void Begin() => _count = 0;
+
+    /// <summary>Puts the marks of one view over all earlier ones.</summary>
+    internal void Add(ReadOnlySpan<Mark> marks, float scale)
+    {
+        var count = _count;
         foreach (ref readonly var mark in marks)
         {
             InterfaceRectangle box = Pixels(mark.Box, scale);
@@ -68,7 +80,7 @@ internal sealed class InterfaceDrawing : ITextMeasure
                     break;
             }
         }
-        return _quads.AsSpan(0, count);
+        _count = count;
 
         void Reserve(int more)
         {
@@ -78,8 +90,16 @@ internal sealed class InterfaceDrawing : ITextMeasure
     }
 
     /// <summary>The marks as the engine takes them.</summary>
-    internal InterfaceList CreateList(ReadOnlySpan<Mark> marks, float scale) =>
-        InterfaceList.TryCreate(Draw(marks, scale), _art.Atlas, out var list) ? list
+    internal InterfaceList CreateList(ReadOnlySpan<Mark> marks, float scale)
+    {
+        Begin();
+        Add(marks, scale);
+        return CreateList();
+    }
+
+    /// <summary>Everything since <see cref="Begin"/> as the engine takes it.</summary>
+    internal InterfaceList CreateList() =>
+        InterfaceList.TryCreate(_quads.AsSpan(0, _count), _art.Atlas, out var list) ? list
             : throw new InvalidOperationException("A view has an invalid mark or more quads than the engine draws.");
 
     // Edges on whole pixels, so panels and rows are sharp at every scale and neighbours leave no gap.

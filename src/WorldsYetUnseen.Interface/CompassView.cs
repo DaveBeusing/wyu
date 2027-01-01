@@ -32,6 +32,13 @@ public sealed class CompassView(ITextMeasure measure) : InterfaceView<CompassSta
     private readonly Label[] _labels = new Label[4];
     private int _count;
 
+    /// <summary>The room of the strip with two rows of markers, which is enough for four targets in nearly every direction.</summary>
+    public static Box Area(in InterfacePage page)
+    {
+        var width = page.IsCompact ? CompactWidth : WideWidth;
+        return Box.At((page.Width - width) / 2, page.Margin, width, LettersHeight + 2 * RowHeight);
+    }
+
     protected override void Draw(CompassState state, in InterfacePage page, Sketch sketch)
     {
         if (!state.IsVisible)

@@ -10,12 +10,19 @@ internal sealed partial class AlphaOverlay
 
     private volatile ConsoleRoom _consoleRoom = ConsoleRoom.None;
 
-    internal ConsoleState? Console { set => _console = value; }
+    internal ConsoleState? Console
+    {
+        set
+        {
+            _console = value;
+            Interface?.SetConsole(value);
+        }
+    }
 
     /// <summary>How far the open console can scroll.</summary>
     internal ConsoleRoom ConsoleRoom => _consoleRoom;
 
-    private readonly record struct ConsoleLayout(ConsoleState View, Point Origin, Size Size, DisplayScale Display);
+    private readonly record struct ConsoleLayout(ConsoleState View, Point Origin, Size Size, DisplayScale Display, bool Hidden);
 
     private sealed class ConsolePanel
     {
@@ -39,16 +46,16 @@ internal sealed partial class AlphaOverlay
             _publication.Reset();
         }
 
-        internal void Update(ConsoleState view, Point origin, Size size, DisplayScale display)
+        internal void Update(ConsoleState view, Point origin, Size size, DisplayScale display, bool hidden)
         {
-            _publication.Update(new(view, origin, size, display));
+            _publication.Update(new(view, origin, size, display, hidden));
         }
 
         private bool Draw(ConsoleLayout layout)
         {
             var geometry = LayoutConsole(layout.View, layout.Size.Height);
             var rows = VisibleConsoleRows(layout.View, layout.Size.Height, geometry);
-            return DrawConsole(_handle, layout.View, rows, layout.Origin, layout.Size, geometry, layout.Display);
+            return DrawConsole(_handle, layout.View, rows, layout.Origin, layout.Size, geometry, layout.Display, layout.Hidden);
         }
 
         private int PublishText(ConsoleLayout layout)
@@ -91,8 +98,8 @@ internal sealed partial class AlphaOverlay
         [.. view.Lines.Skip(MeasureConsole(view, height).First(view)).Take(geometry.RowsAt(height))];
 
     private static bool DrawConsole(nint handle, ConsoleState view, string[] rows, Point origin, Size size,
-        ConsoleGeometry geometry, DisplayScale display) =>
-        DrawLayer(handle, origin, new Size(display.Pixels(size.Width), display.Pixels(size.Height)), 247, 2, dc =>
+        ConsoleGeometry geometry, DisplayScale display, bool hidden) =>
+        DrawLayer(handle, origin, new Size(display.Pixels(size.Width), display.Pixels(size.Height)), hidden ? (byte)0 : (byte)247, 2, dc =>
         {
             const uint Background = 0x00251C16;
             const uint Input = 0x00332920;

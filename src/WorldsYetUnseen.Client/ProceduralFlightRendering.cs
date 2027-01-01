@@ -66,6 +66,8 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         }
     }
     internal D3D12Renderer? Current { get; private set; }
+    /// <summary>The interface follows from one renderer to the next.</summary>
+    internal GameInterface? Interface { private get; set; }
 
     /// <summary>The device reads this once, when it is created.</summary>
     internal D3D12SceneColorOutput? SceneColor { get; set; } = ReferenceSceneColor.Requested;
@@ -397,6 +399,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         NativeSummitPerformance.Current?.Attach(Current);
         SunlightMeasurements.Attach(Current);
         WarpReadback?.Attach(Current);
+        Interface?.Attach(Current);
         var context = new EngineModuleContext(clock, timing, _runtime.Reporter, _runtime.StopControl);
         SkyHandoffDiagnostics.Mark("renderer-initialize-begin");
         await Current.InitializeAsync(context, token).ConfigureAwait(false);
@@ -420,6 +423,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         BiomeMeasurements.Write("stop-props", propsStarted);
         SkyHandoffDiagnostics.Mark("previous-props-stopped");
         var renderer = Current;
+        Interface?.Detach();
         var deadline = runtime.StopControl.RequestStop(HostStopReason.ExternalCancellation);
         SkyHandoffDiagnostics.Mark("previous-renderer-dispose-begin");
         if (renderer is not null)

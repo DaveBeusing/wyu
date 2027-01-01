@@ -27,8 +27,12 @@ internal sealed partial class AlphaOverlay : IDisposable
     private volatile bool _reticle;
     private volatile bool _consoleFits = true;
 
-    internal AlphaOverlay(bool activateOwner)
+    /// <summary>Draws the same content inside the game, or null. These panels then stay invisible and carry only their text.</summary>
+    internal GameInterface? Interface { get; }
+
+    internal AlphaOverlay(bool activateOwner, GameInterface? gameInterface = null)
     {
+        Interface = gameInterface;
         using var process = Process.GetCurrentProcess();
         var owner = process.MainWindowHandle;
         if (owner == 0)
@@ -51,9 +55,26 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
     }
 
-    internal string? Menu { set => _menu = value; }
+    internal string? Menu
+    {
+        set
+        {
+            _menu = value;
+            Interface?.SetSidebar(value);
+        }
+    }
+
+    /// <summary>The words of a screen that <see cref="Interface"/> draws in another form.</summary>
+    internal string? Mirror { set => _menu = value; }
     internal string? Performance { set => _performance = value; }
-    internal bool Reticle { set => _reticle = value; }
+    internal bool Reticle
+    {
+        set
+        {
+            _reticle = value;
+            Interface?.SetReticle(value);
+        }
+    }
     internal bool ConsoleFits => _consoleFits;
 
     internal bool AllowFocusHandoff() =>
@@ -105,6 +126,9 @@ internal sealed partial class AlphaOverlay : IDisposable
                 var display = WindowDpi.Of(owner);
                 var (unitWidth, unitHeight) = (display.Units(bounds.Right), display.Units(bounds.Bottom));
                 _consoleFits = WorldConsole.Fits(unitWidth, unitHeight);
+                Interface?.Update(InterfacePage.Fit(Math.Max(1, bounds.Right), Math.Max(1, bounds.Bottom), display.Factor), _performance, cost.Last);
+                // The text stays in the windows, because test scripts read it there.
+                var hidden = Interface?.IsDrawing == true;
                 var origin = new Point();
                 if (ClientToScreen(owner, ref origin) == 0 || bounds.Right <= 0 || bounds.Bottom <= 0)
                     continue;
@@ -117,9 +141,9 @@ internal sealed partial class AlphaOverlay : IDisposable
                     if (GetForegroundWindow() == owner && _consoleFits)
                     {
                         var size = new Size(Math.Min(760, unitWidth), Math.Min(316, unitHeight));
-                        _consoleRoom = MeasureConsole(view, size.Height);
+                        _consoleRoom = hidden ? Interface!.ConsoleRoom : MeasureConsole(view, size.Height);
                         console.Update(view, new Point(origin.X + (bounds.Right - display.Pixels(size.Width)) / 2, origin.Y),
-                            size, display);
+                            size, display, hidden);
                     }
                     else
                         console.Hide();
@@ -128,15 +152,15 @@ internal sealed partial class AlphaOverlay : IDisposable
                 console.Hide();
 
                 // Recovery and navigation take precedence over optional diagnostics.
-                var used = menu.Update(_menu, new(origin, new Size(bounds.Right, bounds.Bottom)), 18, 340, display);
+                var used = menu.Update(_menu, new(origin, new Size(bounds.Right, bounds.Bottom)), 18, 340, display, hidden);
                 metrics.Update(ReadDiagnostics(), new(new Point(origin.X, origin.Y + used.Height),
-                    new Size(bounds.Right, bounds.Bottom - used.Height)), 10, 540, display,
+                    new Size(bounds.Right, bounds.Bottom - used.Height)), 10, 540, display, hidden,
                     // A long sidebar leaves no room below it in a small window.
                     used.Width == 0 ? null : new Area(new Point(origin.X + used.Width, origin.Y),
                         new Size(bounds.Right - used.Width, bounds.Bottom)));
 
                 var reticleSize = display.Pixels(ReticleUnits);
-                if (!_reticle || bounds.Right < reticleSize || bounds.Bottom < reticleSize)
+                if (!_reticle || hidden || bounds.Right < reticleSize || bounds.Bottom < reticleSize)
                 {
                     HideReticle();
                     continue;
@@ -197,7 +221,7 @@ internal sealed partial class AlphaOverlay : IDisposable
 
     private sealed class Panel(nint handle, string label, int fontSize, bool fitHeight = true, bool requireFit = false)
     {
-        private (string Text, Area Area, int Top, int Width, DisplayScale Display, Area? Fallback)? _drawn;
+        private (string Text, Area Area, int Top, int Width, DisplayScale Display, bool Hidden, Area? Fallback)? _drawn;
         private Size _size;
 
         internal void Hide()
@@ -210,14 +234,14 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
 
         /// <summary>Draws the text in an area, or in the fallback when it must fit and does not. Returns the size of the panel.</summary>
-        internal Size Update(string? text, Area area, int top, int preferredWidth, DisplayScale display, Area? fallback = null)
+        internal Size Update(string? text, Area area, int top, int preferredWidth, DisplayScale display, bool hidden, Area? fallback = null)
         {
             if (text is null || !HasRoom(area) && (fallback is not { } other || !HasRoom(other)))
             {
                 Hide();
                 return default;
             }
-            var layout = (text, area, top, preferredWidth, display, fallback);
+            var layout = (text, area, top, preferredWidth, display, hidden, fallback);
             if (_drawn == layout)
                 return _size;
             var size = Draw(area);
@@ -242,13 +266,14 @@ internal sealed partial class AlphaOverlay : IDisposable
 
             Size Draw(Area place) => !HasRoom(place) ? new Size(0, -1) :
                 DrawPanel(handle, text.Replace(" | ", Environment.NewLine, StringComparison.Ordinal),
-                    place, display.Pixels(top), display.Pixels(fontSize), fitHeight, display.Pixels(preferredWidth), requireFit, display);
+                    place, display.Pixels(top), display.Pixels(fontSize), fitHeight, display.Pixels(preferredWidth), requireFit, display,
+                    hidden ? (byte)0 : PanelOpacity);
         }
     }
 
     // A height of 0 means that nothing was drawn, and -1 that the text does not fit.
     private static Size DrawPanel(nint window, string text, Area area, int top, int fontSize, bool fitHeight,
-        int preferredWidth, bool requireFit, DisplayScale display)
+        int preferredWidth, bool requireFit, DisplayScale display, byte opacity)
     {
         var available = area.Available;
         var font = CreateFont(-fontSize, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, "Segoe UI");
@@ -264,7 +289,7 @@ internal sealed partial class AlphaOverlay : IDisposable
             if (height == 0)
                 return default;
             size = size with { Height = height };
-            return DrawLayer(window, area.Origin, size, PanelOpacity, 2, dc =>
+            return DrawLayer(window, area.Origin, size, opacity, 2, dc =>
             {
                 if (SetBkMode(dc, 1) == 0 || SetTextColor(dc, 0x00FFFFFF) == uint.MaxValue)
                     return false;
