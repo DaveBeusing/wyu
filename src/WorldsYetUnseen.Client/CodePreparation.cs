@@ -59,11 +59,14 @@ internal static class CodePreparation
             .Select(static field => (OpCode)field.GetValue(null)!).ToDictionary(static code => code.Value);
         var known = new HashSet<MethodBase>();
         var found = new List<MethodBase>();
-        foreach (var root in roots)
-            Add(root);
-        // The list grows while it is read, so near calls come before far ones.
-        for (var index = 0; index < found.Count; index++)
+        using var next = roots.GetEnumerator();
+        // The list grows while it is read, so near calls come before far ones. A root waits until the one before is complete.
+        for (var index = 0; ; index++)
         {
+            while (index == found.Count && next.MoveNext())
+                Add(next.Current);
+            if (index == found.Count)
+                break;
             var method = found[index];
             foreach (var token in ReadCalls(method.GetMethodBody()?.GetILAsByteArray() ?? [], opcodes))
             {
