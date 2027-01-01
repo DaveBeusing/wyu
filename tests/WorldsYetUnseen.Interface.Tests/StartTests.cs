@@ -119,16 +119,55 @@ internal static class StartTests
         foreach (var (name, page, row) in StartSpecimen.Pages().Concat(SettingsSpecimen.Pages()))
         {
             // The world of the longest entry may lose its last words, the reasons may not.
+            Whole(name, page, row, room);
+            // A short message about something else leaves the reason in view.
+            Whole(name, page with { Notice = "World copied." }, row, room);
+        }
+
+        static void Whole(string name, MenuPage page, string? row, InterfacePage room)
+        {
             var state = StartSpecimen.Show(page, row, room);
-            var text = page.Notice.Length > 0 ? page.Notice : state.Focused?.Error ?? state.Focused?.Unavailable;
-            if (text is null)
-                continue;
             var measure = new ViewTests.WideMeasure();
             var view = new MenuView(measure);
             view.Update(state, room);
-            var mark = view.Marks.ToArray().First(mark => mark.Text == text);
-            var whole = measure.Measure(text, mark.Style with { MaximumLines = 0 }, mark.Box.Width).Height;
-            Check(whole <= mark.Style.MaximumLines * mark.Style.Size * 1.2f + 0.1f, $"{name} at {room.Width} x {room.Height}: {text}");
+            foreach (var text in new[] { page.Notice, state.Focused?.Error ?? state.Focused?.Unavailable })
+            {
+                if (text is null or "")
+                    continue;
+                var mark = view.Marks.ToArray().FirstOrDefault(mark => mark.Text == text);
+                Check(mark.Text is not null, $"{name} at {room.Width} x {room.Height} does not show: {text}");
+                var whole = measure.Measure(text, mark.Style with { MaximumLines = 0 }, mark.Box.Width).Height;
+                Check(whole <= mark.Style.MaximumLines * mark.Style.Size * 1.2f + 0.1f, $"{name} at {room.Width} x {room.Height}: {text}");
+            }
+        }
+    }
+
+    internal static void AClickSelectsAWorldBeforeAnotherOpensIt()
+    {
+        foreach (var room in new[] { Wide, Compact, Large })
+        {
+            var (menu, page) = (new Menu(), StartSpecimen.List(StartSpecimen.Worlds(4)));
+            var state = menu.Show(page, room);
+            Check(Click(menu, page, room, 2).Count == 0, "The first click opens nothing");
+            state = menu.Show(page, room);
+            Check(state.Row == 2, "The first click selects");
+            Check(Click(menu, page, room, 2) is [{ Kind: MenuRequestKind.Activate } opened] && opened.Id == page.Items[2].Id, "Another click opens");
+            menu.Show(page, room);
+            // The selected world stays selected while an action has the focus, so one click is enough there.
+            menu.Handle([MenuEvent.Press(MenuKey.Next)]);
+            menu.Show(page, room);
+            Check(Click(menu, page, room, 2).Count == 1, "The marked world opens at once");
+            menu.Show(page, room);
+            menu.Handle([MenuEvent.Press(MenuKey.Down)]);
+            menu.Show(page, room);
+            Check(menu.Handle([MenuEvent.Press(MenuKey.Enter)]).Count == 1, "Enter opens the focused row at once");
+        }
+
+        static IReadOnlyList<MenuRequest> Click(Menu menu, MenuPage page, InterfacePage room, int index)
+        {
+            var box = new MenuLayout(page, room, 0).Item(index);
+            var (x, y) = ((box.Left + 20) * room.Scale, (box.Top + 10) * room.Scale);
+            return menu.Handle([MenuEvent.Down(x, y), MenuEvent.Up(x, y)]);
         }
     }
 

@@ -93,6 +93,7 @@ internal static class Program
             (nameof(SettingsTests.TheOpacityReachesThePanels), SettingsTests.TheOpacityReachesThePanels),
             (nameof(SettingsTests.LeavingNamesWhatIsLostAndStartsSafe), SettingsTests.LeavingNamesWhatIsLostAndStartsSafe),
             (nameof(SettingsTests.ARunningSaveLocksThePause), SettingsTests.ARunningSaveLocksThePause),
+            (nameof(StartTests.AClickSelectsAWorldBeforeAnotherOpensIt), StartTests.AClickSelectsAWorldBeforeAnotherOpensIt),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)

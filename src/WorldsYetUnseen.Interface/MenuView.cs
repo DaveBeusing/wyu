@@ -205,26 +205,32 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
     private static void Details(MenuState state, Box box, bool compact, Palette palette, Sketch sketch)
     {
         var control = Explained(state);
-        var (text, icon, tone) = state.Page.Notice.Length > 0 ? (state.Page.Notice, Icon.Hint, palette.Paper) : Notice(control, palette);
-        var lines = Math.Max(1, (int)(box.Height / (TextStyle.Secondary.Size * 1.3f)));
+        var line = TextStyle.Secondary.Size * 1.3f;
         var top = box.Top;
-        if (text is not null)
-        {
-            sketch.Draw(icon, box.Left, top, tone);
-            var left = box.Left + 32;
-            top += sketch.Write(box with { Left = left }, text, TextStyle.Secondary with { MaximumLines = compact ? state.Page.Notice.Length > 0 ? 2 : 1 : Math.Min(5, lines) }, tone).Height + 4;
-        }
-        var rest = (int)((box.Bottom - top) / (TextStyle.Secondary.Size * 1.3f));
+        // What is wrong with the row comes first, because a message can also be about something else.
+        if (control?.Error is { } error)
+            Explain(error, Icon.Error, palette.Danger, compact ? 1 : 5);
+        else if (control?.Unavailable is { } reason)
+            Explain(reason, Icon.Locked, palette.Muted, compact ? 1 : 5);
+        if (state.Page.Notice.Length > 0)
+            Explain(state.Page.Notice, Icon.Hint, palette.Paper, 5);
+        var rest = (int)((box.Bottom - top) / line);
         if (rest > 0 && control is not null)
             sketch.Write(box with { Top = top }, compact ? control.Detail.Replace("\n", " · ", StringComparison.Ordinal) : control.Detail, TextStyle.Secondary with { MaximumLines = rest }, palette.Paper);
+
+        void Explain(string text, Icon icon, Tone tone, int most)
+        {
+            var room = (int)((box.Bottom - top) / line);
+            if (room < 1)
+                return;
+            sketch.Draw(icon, box.Left, top, tone);
+            top += sketch.Write(box with { Left = box.Left + 32, Top = top }, text, TextStyle.Secondary with { MaximumLines = Math.Min(most, room) }, tone).Height + (compact ? 0 : 4);
+        }
     }
 
     // An action without an own explanation leaves that of its item in view.
     private static MenuControl? Explained(MenuState state) => state.Focused is { Detail: "", Unavailable: null, Error: null } && state.Region == MenuRegion.Actions
         ? state.Selected : state.Focused;
-
-    private static (string? Text, Icon Icon, Tone Tone) Notice(MenuControl? control, Palette palette) =>
-        control is null ? default : control.Error is not null ? (control.Error, Icon.Error, palette.Danger) : (control.Unavailable, Icon.Locked, palette.Muted);
 
     private static void Hints(MenuState state, Box box, Palette palette, Sketch sketch)
     {
