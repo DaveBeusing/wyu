@@ -59,6 +59,14 @@ internal static class Program
             (nameof(Previews.PicturesAreFixedAndUseEveryGlyph), Previews.PicturesAreFixedAndUseEveryGlyph),
             (nameof(ComposerTests.OnlyVisiblePartsAreDrawn), ComposerTests.OnlyVisiblePartsAreDrawn),
             (nameof(ComposerTests.LongTextFitsBelowTheCompass), ComposerTests.LongTextFitsBelowTheCompass),
+            (nameof(HudViewTests.NothingCoversAnything), HudViewTests.NothingCoversAnything),
+            (nameof(HudViewTests.AHealthyPlayerSeesOnlyTheReticle), HudViewTests.AHealthyPlayerSeesOnlyTheReticle),
+            (nameof(HudViewTests.LostHealthIsAlwaysExplained), HudViewTests.LostHealthIsAlwaysExplained),
+            (nameof(HudViewTests.ChangesStayFourSeconds), HudViewTests.ChangesStayFourSeconds),
+            (nameof(HudViewTests.PartsFadeAndReducedMotionSwitches), HudViewTests.PartsFadeAndReducedMotionSwitches),
+            (nameof(HudViewTests.RefusalsTakeThePlaceOfTheTarget), HudViewTests.RefusalsTakeThePlaceOfTheTarget),
+            (nameof(HudViewTests.AStillHudAllocatesNothing), HudViewTests.AStillHudAllocatesNothing),
+            (nameof(HudViewTests.TheMirrorKeepsTheSidebar), HudViewTests.TheMirrorKeepsTheSidebar),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)

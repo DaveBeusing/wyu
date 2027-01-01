@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>Everything that the interface shows in one frame. Null and default parts are not visible.</summary>
 internal readonly record struct InterfaceContent(string? Sidebar = null, PerformanceState? Performance = null, ConsoleState? Console = null,
-    bool Reticle = false, InstrumentState Instruments = default, CompassState Compass = default);
+    bool Reticle = false, InstrumentState Instruments = default, CompassState Compass = default, HudFrame? Hud = null);
 
 /// <summary>Draws all visible views into one list for the engine. Without a change it does no work. One instance belongs to one thread at a time.</summary>
 internal sealed class InterfaceComposer
@@ -13,6 +13,7 @@ internal sealed class InterfaceComposer
     private readonly InterfaceDrawing _drawing;
     private readonly CompassView _compass;
     private readonly InstrumentView _instruments;
+    private readonly HudView _hud;
     private readonly ReticleView _reticle;
     private readonly PerformanceView _performance;
     private readonly SidebarView _sidebar;
@@ -25,6 +26,7 @@ internal sealed class InterfaceComposer
         _drawing = new(art);
         _compass = new(_drawing);
         _instruments = new(_drawing);
+        _hud = new(_drawing);
         _reticle = new(_drawing);
         _performance = new(_drawing);
         _sidebar = new(_drawing);
@@ -60,7 +62,10 @@ internal sealed class InterfaceComposer
             }
             Add(_compass, compass, page);
             Add(_instruments, content.Instruments, page);
-            Add(_reticle, content.Reticle, page);
+            if (content.Hud is { } hud)
+                Add(_hud, hud, page);
+            else
+                Add(_reticle, content.Reticle, page);
             if (content.Performance is { } performance)
                 Add(_performance, performance, page);
             if (content.Sidebar is { Length: > 0 } text)

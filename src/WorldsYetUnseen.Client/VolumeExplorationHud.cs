@@ -10,7 +10,8 @@ internal sealed partial class VolumeExploration
 {
     private HudState _hud;
     private bool _hudWritten;
-    private string? _hudText, _hudDrawn;
+    private string? _hudText;
+    private readonly HudDisplay _hudDisplay = new();
     private HudTrendMeter _healthTrend, _warmthTrend, _airTrend;
     private HudMemo<(HudHoldKind, VolumeQueryStatus, KeyBindings), HudHold> _holdMemo;
     private HudMemo<(CaveInventory, bool), HudCarried> _carriedMemo;
@@ -42,23 +43,25 @@ internal sealed partial class VolumeExploration
             ReadCarried(inventory), _notices.Read(now), _notices.Latest(now), ReadWayfinding(state), panel);
     }
 
-    /// <summary>Publishes a state to the sidebar. Text is written only when the state has changed.</summary>
+    /// <summary>Publishes a state to the sidebar and to the interface in the game. Text is written only when the state has changed.</summary>
     private void ShowHud(in HudState state)
     {
         if (!_hudWritten || _hud != state)
         {
             _hud = state;
             _hudText = HudText.Sidebar(state);
-            // The compass shows the places.
-            _hudDrawn = overlay?.Interface is null ? null : HudText.Sidebar(state with { Places = default });
             _hudWritten = true;
         }
         if (overlay is null)
             return;
         overlay.Mirror = _hudText;
-        overlay.Interface?.SetSidebar(_hudDrawn);
-        if (state.Hold?.IsExclusive == true)
-            overlay.Interface?.SetCompass(default);
+        if (overlay.Interface is not { } shown)
+            return;
+        var waits = state.Hold?.IsExclusive == true;
+        // No frame follows while the game waits, so nothing could finish a transition.
+        shown.SetHud(_hudDisplay.Update(state, HudMode.Contextual, reducedMotion: waits, Environment.TickCount64), state.Panel);
+        if (waits)
+            shown.SetCompass(default);
     }
 
     /// <summary>Shows why the world stands still. The next frame on foot ends it.</summary>
