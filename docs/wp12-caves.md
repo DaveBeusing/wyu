@@ -20,6 +20,8 @@ The debris follows the rock. Slate breaks into slabs and basalt into blocks, and
 
 Ground that a player dug or filled stays empty, and stones keep 4 m distance to every block. A new block hides the stones around it, and a removed block brings them back.
 
+With the setting *Stone and bark* they show a rock texture, see [stone and bark](wp16-props.md#stone-and-bark). Shape, colors and triangle counts stay the same.
+
 The stones use the prop stream of the buildings. The terrain mesh does not change, so a cave window builds as fast as before. Measured in a Linux container (Xeon 2.1 GHz, Ember Caves, seed 42):
 
 | Place | Terrain triangles | Stone triangles in the worst view | Stones in range |

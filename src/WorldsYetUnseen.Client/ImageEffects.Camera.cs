@@ -25,7 +25,7 @@ internal readonly partial record struct ImageEffects
             PropGroundReflectance = PlantLight && !cave && camera.PropSunlight ? SoilReflectance : null,
             PropReceiveShadows = PlantShadows && camera is { PropSunlight: true, TerrainShadows: true },
             CloudShadows = CloudShadows && !cave ? new(Strength: 1) : null,
-            PropSurfaces = Surfaces && !cave && camera.PropSunlight,
+            PropSurfaces = Surfaces && camera.PropSunlight,
             TerrainRock = CaveLight && cave && camera.TerrainGrain,
             Sunlight = light,
             // Ice takes its light from here. In flight the water is there before the effects.
@@ -54,7 +54,7 @@ internal readonly partial record struct ImageEffects
         Require(all.Apply(dark, false) == dark && default(ImageEffects).Apply(day, false) == day && default(ImageEffects).Apply(day, true) == day,
             "Without light or without a choice the picture must stay as it was.");
         Require(all.Apply(day, false) is { AmbientOcclusion: not null, PropGroundReflectance: not null, PropReceiveShadows: true, CloudShadows: not null, PropSurfaces: true, TerrainRock: false } &&
-            all.Apply(day, true) is { CloudShadows: null, PropGroundReflectance: null, PropSurfaces: false, TerrainRock: true } && all.Apply(night, false) is { PropReceiveShadows: false },
+            all.Apply(day, true) is { CloudShadows: null, PropGroundReflectance: null, PropSurfaces: true, TerrainRock: true } && all.Apply(night, false) is { PropReceiveShadows: false },
             "An effect reached the wrong light.");
         var sea = day with { Water = default(RenderWater) };
         Require(High.Apply(sea, false) is { Water: { Sunlight: { } onIce }, Sunlight: { } onLand } && onIce == onLand, "Ice and land got different light.");

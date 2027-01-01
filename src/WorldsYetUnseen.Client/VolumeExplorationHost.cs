@@ -216,7 +216,7 @@ internal static partial class GameHost
             var orbitDemo = slot?.OrbitDemo ?? orbitSmoke;
             renderHost.GroundTextures = (planet is not null || slot?.Cave is not null) && !orbitDemo && ReferenceGround.IsShown(settings.Image.Shown.Ground);
             // Stones and wood use the same set, also over plain ground.
-            renderHost.PropSurfaces = planet is not null && !scripted && !orbitDemo && settings.Image.Shown.Surfaces && ReferenceSunlight.Props;
+            renderHost.PropSurfaces = (planet is not null || slot?.Cave is not null) && !scripted && !orbitDemo && settings.Image.Shown.Surfaces && ReferenceSunlight.Props;
             if (renderHost.GroundTextures || renderHost.PropSurfaces)
                 ReferenceGround.Start();
             string? orbitMaterialFallbackNotice = null;
@@ -302,7 +302,8 @@ internal static partial class GameHost
                     Buildings = () => exploration.ReadInventory()?.Construction,
                 };
             if (!scripted && slot?.Cave is { } stoneCave && renderHost.ConstructionVisuals is not null && CaveProps.EnabledUnlessOff)
-                exploration.CaveProps = renderHost.CaveProps = new(stoneCave) { Buildings = () => exploration.ReadInventory()?.Construction };
+                exploration.CaveProps = renderHost.CaveProps = new(stoneCave)
+                    { Buildings = () => exploration.ReadInventory()?.Construction, ShowsSurfaces = renderHost.PropSurfaces };
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
                 !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");

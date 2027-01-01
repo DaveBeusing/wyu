@@ -152,6 +152,19 @@ public static class GroundTextures
         }
     }
 
+    /// <summary>The middle of the texel that changes the ground least, for a smooth face in a model with this texture.</summary>
+    public static Vector2 FindEven(GroundTexture texture)
+    {
+        var (best, least) = (0, int.MaxValue);
+        for (var at = 0; at < Texels && least > 0; at++)
+        {
+            var change = Math.Abs(texture.Pixels[4 * at] - 128) + Math.Abs(texture.Pixels[4 * at + 1] - 128) + Math.Abs(texture.Pixels[4 * at + 2] - 128);
+            if (change < least)
+                (best, least) = (at, change);
+        }
+        return new Vector2(best % Size + .5f, best / Size + .5f) / Size;
+    }
+
     private static GroundTexture Rock()
     {
         const float texel = 4f / Size;

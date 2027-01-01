@@ -61,7 +61,7 @@ internal sealed class ConstructionVisuals
     /// <summary>Builds every model and the bounded stream. Needs no graphics device.</summary>
     internal D3D12PropCells CreateStream(ReferenceProps? props = null, CaveProps? caveProps = null)
     {
-        var decorativeAssets = props is not null ? props.RenderAssets : caveProps is null ? [] : CaveStones.Assets;
+        var decorativeAssets = props is not null ? props.RenderAssets : caveProps is null ? [] : caveProps.RenderAssets;
         var assets = new D3D12PropAsset[decorativeAssets.Length + PlainExtents.Length + SolidExtents.Length + CableLengths.Length +
             ConstructionModels.Shapes.Length + (LooseBodiesEnabled ? 1 : 0)];
         decorativeAssets.CopyTo(assets);

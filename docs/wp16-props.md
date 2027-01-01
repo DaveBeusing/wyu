@@ -64,6 +64,8 @@ the meshes and colors, `--tree-cutout-material-contract-proof` checks the mapped
 - **Shape:** positions, triangles, colors, model spheres, LOD distances, shadows, collision and saves do not change.
 - **Edges:** normals are smoothed, so light runs across the edges of a stone and around a trunk. The outline keeps its corners.
 - **Placement:** stones use a box projection, so a texture can change direction at an edge. Bark runs along the trunk or branch.
+- **Caves:** stones, slabs, blocks and the rims of basins use the same projection at twice the density, because most of them are small.
+  On dripstones the rock is stretched along the axis and looks like streaks of lime. Still water keeps an even surface.
 - **Mixed models:** the alpha of the vertex color marks wood. Leaves in the same model stay as they were.
 - **Needs:** sunlight on props and a Groundwork package with prop surfaces. Orbit Demo and scripted runs keep plain props.
 

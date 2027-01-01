@@ -91,6 +91,7 @@ internal sealed partial class VolumeExploration
         try
         {
             // The stream with every model of the game must accept the stones.
+            _ = new ConstructionVisuals().CreateStream(caveProps: new(cave) { ShowsSurfaces = true });
             props.UseAttachedStream(new ConstructionVisuals().CreateStream(caveProps: props));
             var elapsed = await PlaceAsync(place).ConfigureAwait(false);
             var stones = props.Stones.Values.SelectMany(static cell => cell).ToArray();

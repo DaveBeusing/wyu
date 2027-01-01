@@ -34,6 +34,9 @@ internal sealed class CaveProps(CavePlanet cave)
 
     /// <summary>The buildings of the player. The stones make room for them.</summary>
     internal Func<ConstructionState?> Buildings { get; set; } = static () => null;
+    /// <summary>Stones show a texture. It needs a device with the textures of <see cref="ReferenceGround"/>.</summary>
+    internal bool ShowsSurfaces { get; init; }
+    internal ReadOnlySpan<D3D12PropAsset> RenderAssets => ShowsSurfaces ? CaveStones.Textured : CaveStones.Assets;
     internal int Failed { get; private set; }
     /// <summary>Lets a proof without a renderer see how many stones a cell received.</summary>
     internal Action<PropCellKey, int>? StagedForProof { get; init; }
