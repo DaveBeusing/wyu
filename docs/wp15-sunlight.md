@@ -18,7 +18,7 @@ never saved. Measurements with limits from the time before shadows set it to
 
 Trees, rocks and scree cast shadows on the ground when **Tree and rock shadows** under **Settings > Sky and hills** is
 on, or with `--preview-prop-shadows`. It is off by default. In Summit Sea ferns, bushes and fallen trunks cast shadows
-too. Grass, blocks, loose rocks and the stones in caves cast none, and no plant or rock receives a shadow. The shadows
+too. Grass, ground cover, blocks, loose rocks and the stones in caves cast none, and no plant or rock receives a shadow. The shadows
 use the two existing cascades, so they reach as far as the terrain shadows and vanish with them at night and with
 `WYU_WP15=off`. The meshes keep their darkened foot in both states. The limits of the engine and its measurements are
 in `docs/wp15-cascades.md` of Groundwork (DaveBeusing/Groundwork#113). Frame time in the game on the reference machine
