@@ -360,7 +360,7 @@ internal sealed class CavePlacement(CavePlanet cave)
             CaveStones.Slabs or CaveStones.Scree => 0.15f,
             _ => 0,
         });
-        var shade = (kind switch { CaveStones.Dripstone => 0.6f, CaveStones.Stalagmite or CaveStones.Pool => 0.72f, _ => 0.92f }) + 0.24f * ((hash >> 24 & 255) / 255f);
+        var shade = (kind switch { CaveStones.Dripstone => 0.36f, CaveStones.Stalagmite or CaveStones.Pool => 0.72f, _ => 0.92f }) + 0.24f * ((hash >> 24 & 255) / 255f);
         return 0xff000000u | Channel(rock) | Channel(rock >> 8) << 8 | Channel(rock >> 16) << 16;
 
         uint Channel(uint value) => (uint)Math.Clamp((value & 255) * shade + 0.5f, 0, 255);
