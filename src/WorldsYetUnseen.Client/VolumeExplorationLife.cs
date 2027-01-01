@@ -17,6 +17,8 @@ internal sealed partial class VolumeExploration
     private int _craftSteps;
     private int _fallDamage;
     private double? _airTemperature;
+    // Set while the feet are in water that has a temperature.
+    private double? _waterTemperature;
     private ReferenceBiomes? _airBiomes;
     private int _returnAttempts;
     private int _bedAttempts;
@@ -38,8 +40,11 @@ internal sealed partial class VolumeExploration
             _airTemperature = WarmAir(current, after.Position, ReadAirTemperature(terrain, after.Position));
         var depth = WaterDepth(after.Position);
         var felt = seconds == 0 ? 0 : _airTemperature!.Value;
-        if (seconds > 0 && depth > 0 && reference?.Climate is { } climate)
-            felt = ReferenceSwimming.Felt(felt, ReferenceSwimming.WaterTemperature(climate.Evaluate(after.Position).Temperature), depth);
+        if (seconds > 0)
+            _waterTemperature = depth > 0 && reference?.Climate is { } climate
+                ? ReferenceSwimming.WaterTemperature(climate.Evaluate(after.Position).Temperature) : null;
+        if (seconds > 0 && _waterTemperature is { } water)
+            felt = ReferenceSwimming.Felt(felt, water, depth);
         var breath = _breath.After(1, IsUnderWater(after.Position));
         for (var second = 0; second < seconds; second++)
         {
@@ -70,7 +75,7 @@ internal sealed partial class VolumeExploration
         if (before is null || published is null)
             return;
         KeepBuildPreview(before, published);
-        var warning = WarmthNotice(before.Life.State, published);
+        var warning = WarmthNotice(before.Life.State, published, WaterDepth(step.State.Position) > 0);
         if (_fallDamage > 0)
             Notice(FormattableString.Invariant($"The fall cost {(_fallDamage + 50) / 100} health.{(warning is null ? "" : $"\n{warning}")}"));
         else if (warning is not null)
@@ -81,13 +86,13 @@ internal sealed partial class VolumeExploration
     }
 
     /// <summary>One warning when the body gets too cold or too hot, and one when that starts to cost health.</summary>
-    private string? WarmthNotice(SurvivalState before, CaveInventory now)
+    private string? WarmthNotice(SurvivalState before, CaveInventory now, bool inWater)
     {
         var state = now.Life.State;
         if (state.IsDead || (!state.IsExhausted || before.IsExhausted) && (!state.IsWarned || before.IsWarned))
             return null;
         var inventory = Keys.Name(GameKey.Inventory);
-        var help = state.Warmth < 0
+        var help = state.Warmth < 0 && inWater ? "Get out of the water." : state.Warmth < 0
             ? now.Items.WearsCoat || now.Items.Count(InventoryItem.Coat) == 0 ? "It is warmer below the ground." : $"Put on your coat ({inventory}) or go below the ground."
             : now.Items.WearsCoat ? $"Take off your coat ({inventory})." : "It is cooler below the ground.";
         return (state.Warmth < 0, state.IsExhausted) switch
@@ -287,7 +292,7 @@ internal sealed partial class VolumeExploration
             (false, false) => "Heat",
             _ => "HEAT STROKE",
         };
-        var warmth = FormattableString.Invariant($"{name} {Math.Abs((int)state.Warmth) / 100}{(_airTemperature is { } air ? $" · air {Celsius(air)}" : "")}");
+        var warmth = FormattableString.Invariant($"{name} {Math.Abs((int)state.Warmth) / 100}{(_waterTemperature is { } water ? $" · water {Celsius(water)}" : _airTemperature is { } air ? $" · air {Celsius(air)}" : "")}");
         return health is null ? warmth : $"{health}\n{warmth}";
     }
 

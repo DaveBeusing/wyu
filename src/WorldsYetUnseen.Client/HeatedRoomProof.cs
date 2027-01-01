@@ -11,6 +11,81 @@ internal sealed partial class VolumeExploration
 {
     private const uint ProofGenerator = 2, ProofHeater = 3;
 
+    /// <summary>A house without a floor in a cold sea, with its heater above and then below the water.</summary>
+    internal static async Task<string> VerifyHeatedWaterAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42, ReferenceWorld.SummitSea);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var up = FindColdSea(planet);
+        var sea = Scale(up, planet.Descriptor.RadiusMeters);
+        _ = await exploration.PublishScanTerrainAsync(terrain, sea, token).ConfigureAwait(false);
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        exploration._environmentTick = FindNight(sea);
+        var player = new PlanetWalkState(Add(sea, Scale(up, -1)), LevelHeading(East, up), default);
+        Check(ConstructionAnchor.TryCreate(sea, out var anchor), "The fixture has no grid.");
+
+        var closed = House(heaterY: 4);
+        Check(closed.IsValid() && House(heaterY: -5).IsValid(), "The house in the sea is invalid.");
+        await ChangeAsync(closed).ConfigureAwait(false);
+        await StepAsync(180).ConfigureAwait(false);
+        var outside = exploration.ReadAirTemperature(terrain, player.Position);
+        Check(exploration.WaterDepth(player.Position) > 1 && outside < 15, $"The swimmer is {exploration.WaterDepth(player.Position):F1} m deep in air of {outside:F1} °C.");
+        Check(exploration._room!.Current is { Status: RoomStatus.Closed, Heaters: [ProofHeater] } room && room.CubicMeters is > 14 and < 24,
+            $"The water does not close the house: {exploration._room.Current}.");
+        Check(Math.Abs(exploration._airTemperature!.Value - RoomHeat.Comfort) < .1, $"The air above the water has {exploration._airTemperature:F1} °C.");
+
+        // The warm air does not help a swimmer in cold water.
+        var before = World().Life.State.Warmth;
+        await StepAsync(60).ConfigureAwait(false);
+        Check(World().Life.State.Warmth < before, "The room warms a swimmer in cold water.");
+
+        // An opening below the water keeps the air, one above it does not.
+        await ChangeAsync(Without(closed, -6)).ConfigureAwait(false);
+        await StepAsync(120).ConfigureAwait(false);
+        Check(exploration._room.Current.Status == RoomStatus.Closed, "An opening below the water opens the room.");
+        await ChangeAsync(Without(closed, 6)).ConfigureAwait(false);
+        await StepAsync(120).ConfigureAwait(false);
+        Check(exploration._room.Current.Status == RoomStatus.Open, "An opening above the water does not open the room.");
+
+        await ChangeAsync(House(heaterY: -5)).ConfigureAwait(false);
+        await StepAsync(120).ConfigureAwait(false);
+        Check(exploration._airTemperature == exploration.ReadAirTemperature(terrain, player.Position), "A heater under water warms the air.");
+        Check(exploration.DescribeRoom(ProofHeater) == "The heater stands in water and warms nothing.", $"A heater under water shows: {exploration.DescribeRoom(ProofHeater)}");
+        terrain.Stop();
+        return FormattableString.Invariant($"PASS: Summit Sea: the water closes a heated house from {outside:F1} to 20 °C, also above an opening below the surface; the swimmer still cools, and a heater under water warms nothing.");
+
+        CaveInventory World() => exploration.ReadInventory()!;
+
+        async Task StepAsync(int steps)
+        {
+            for (var step = 0; step < steps; step++)
+                player = await exploration.StepForProofAsync(terrain, player, null, token).ConfigureAwait(false);
+        }
+
+        // Without a cable and without a supply step the heat stays full.
+        async Task ChangeAsync(ConstructionState construction) => Check(await exploration.CommitStateAsync(terrain, World(), World() with
+        {
+            Construction = construction,
+            Power = new(1, [new(ProofHeater, PowerDeviceKind.Heater, PowerRules.HeaterCapacity)], [])
+        }, token).ConfigureAwait(false), "The house was not changed.");
+
+        static ConstructionState Without(ConstructionState house, int height) => house with
+        {
+            Revision = 2,
+            Blocks = house.Blocks.Remove(house.Blocks.First(block => block is { X: -7, Z: 0 } && block.Y == height))
+        };
+
+        ConstructionState House(int heaterY)
+        {
+            var cubes = new List<ConstructionBlock> { new(ProofHeater, 1, 4, (short)heaterY, 4, ConstructionBlockType.Heater, 0) };
+            foreach (var (x, z, y) in from x in Enumerable.Range(-7, 14) from z in Enumerable.Range(-7, 14) from y in Enumerable.Range(-8, 19)
+                where x is -7 or 6 || z is -7 or 6 || y is 10 select (x, z, y))
+                cubes.Add(new((uint)cubes.Count + 3, 1, (short)x, (short)y, (short)z, ConstructionBlockType.StoneCube, 0));
+            return new(1, (uint)cubes.Count + 3, [anchor with { Id = 1 }], [.. cubes]);
+        }
+    }
+
     /// <summary>Heats a house on real ground through its supply, opens the wall, closes it and digs below it.</summary>
     internal static async Task<string> VerifyHeatedRoomAsync(WorldSafetyPorts world, CancellationToken token)
     {
@@ -72,7 +147,7 @@ internal sealed partial class VolumeExploration
 
         // The cost of the whole search and of a step that has nothing to search.
         var terrainLease = terrain.TryRead()!;
-        var probe = new RoomProbe(terrainLease, exploration.Descriptor);
+        var probe = new RoomProbe(terrainLease, exploration.Descriptor, exploration.WaterDepth);
         var search = new RoomSearch();
         var (slowest, calls) = (0d, 0);
         for (var round = 0; round < 40; round++)

@@ -4,14 +4,18 @@ using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>Reads the ground between its grid points, one metre apart, where the picture and the collision have it.</summary>
-internal readonly struct RoomProbe(VolumeStreamingLease terrain, PlanetDescriptor planet) : IRoomProbe
+/// <summary>Reads the ground between its grid points, one metre apart, where the picture and the collision have it. Water
+/// holds the air like the ground does.</summary>
+/// <param name="waterDepth">Depth below the sea or a lake, zero or less out of the water.</param>
+internal readonly struct RoomProbe(VolumeStreamingLease terrain, PlanetDescriptor planet, Func<PlanetVector, double> waterDepth) : IRoomProbe
 {
     // Walls stand level and slopes do not. A gap of this height under a wall does not count.
     private const double GapMeters = .25;
 
     public RoomGround Probe(PlanetVector position)
     {
+        if (waterDepth(position) > 0)
+            return RoomGround.Solid;
         var cell = planet.CellSizeMeters;
         var (x, y, z) = (position.X / cell, position.Y / cell, position.Z / cell);
         var (lowX, lowY, lowZ) = (Math.Floor(x), Math.Floor(y), Math.Floor(z));
@@ -33,6 +37,7 @@ internal sealed partial class VolumeExploration
     // A full search for one heater ends after a quarter of a second.
     internal const int RoomCellsPerTick = 512;
     private RoomSearch? _room;
+    private Func<PlanetVector, double>? _roomWater;
 
     /// <summary>Runs once for each step on foot. A world without a warm or running heater does no work.</summary>
     private void UpdateRoom(VolumeStreamingCoordinator terrain, CaveInventory current, PlanetVector foot)
@@ -42,7 +47,7 @@ internal sealed partial class VolumeExploration
         using var lease = terrain.TryRead();
         if (lease is null)
             return;
-        var probe = new RoomProbe(lease, Descriptor);
+        var probe = new RoomProbe(lease, Descriptor, _roomWater ??= WaterDepth);
         (_room ??= new()).Update(foot, current.Construction, lease.Info.TerrainRevision, RoomCellsPerTick, ref probe);
     }
 
@@ -57,6 +62,9 @@ internal sealed partial class VolumeExploration
         foreach (var device in current.Power.Devices)
         {
             if (device is not { Kind: PowerDeviceKind.Heater, Energy: > 0 })
+                continue;
+            // The water takes the heat of a heater that stands in it.
+            if (BaseOperations.TryGetCenter(current.Construction, device.Id, out var center) && WaterDepth(center) > 0)
                 continue;
             var level = RoomHeat.Level(device);
             var inside = room.Heaters.Contains(device.Id);
@@ -81,6 +89,8 @@ internal sealed partial class VolumeExploration
     /// <summary>The air around the player and why it does not get warm.</summary>
     private string DescribeRoom(uint heater)
     {
+        if (ReadInventory() is { } current && BaseOperations.TryGetCenter(current.Construction, heater, out var center) && WaterDepth(center) > 0)
+            return "The heater stands in water and warms nothing.";
         var room = _room?.Current ?? Room.Unknown;
         var air = _airTemperature is { } temperature ? $"Air here {Celsius(temperature)}" : null;
         var state = room.Status switch
