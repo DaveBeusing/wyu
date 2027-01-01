@@ -17,10 +17,10 @@ public readonly record struct ReferenceSpawn(PlanetVector Foot, VolumePublicatio
 public enum ReferenceWorld : byte
 {
     FarHorizon,
-    /// <summary>Summit Sea with smooth mountains, as worlds from before the eroded ones keep it.</summary>
+    /// <summary>Summit Sea with low, smooth mountains, as older worlds keep it.</summary>
     SummitSea,
-    /// <summary>Summit Sea as new games get it, with channels and rock ledges in its mountains.</summary>
-    ErodedSummitSea,
+    /// <summary>Summit Sea as new games get it, with mountains of up to 800 m after the relief of real ones.</summary>
+    AlpineSummitSea,
 }
 
 public sealed partial class ReferencePlanet
@@ -59,11 +59,11 @@ public sealed partial class ReferencePlanet
         _shore = new(() => FindShores().Cast<PlanetVector?>().FirstOrDefault());
         if (HasSea)
         {
-            var ground = world == ReferenceWorld.SummitSea ? SmoothGround : ErodedGround;
+            var ground = world == ReferenceWorld.SummitSea ? SmoothGround : AlpineGround.Value;
             Descriptor = new(worldId, SummitSeaId, seed, PlanetDensityField.DepositGeneratorVersion,
                 PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, ground.ParameterSha256, SummitSeaRadiusMeters);
             Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, ground);
-            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes);
+            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes, HasHighMountains);
             return;
         }
         if (world != ReferenceWorld.FarHorizon)

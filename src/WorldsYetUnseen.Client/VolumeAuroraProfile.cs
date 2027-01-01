@@ -110,6 +110,8 @@ internal static partial class VolumeAuroraProfile
     internal const long MeshBudgetBytes = 32 * 1024 * 1024;
     internal const float BaseAltitudeMeters = 128;
     internal const float ThicknessMeters = 96;
+    // Between the clouds above high mountains and the orbit there.
+    private const float HighMountainBaseMeters = 1400, HighMountainThicknessMeters = 400;
     // Magnetic north is tilted forty degrees from the reference world's positive-Y spawn pole.
     internal static readonly Quaternion MagneticToPlanet = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI * 40 / 180);
 
@@ -147,10 +149,11 @@ internal static partial class VolumeAuroraProfile
     internal static RenderSky Apply(RenderSky sky, ulong seed, ulong tick, double fraction, VolumeAuroraOptions options)
     {
         var visual = Evaluate(seed, tick, fraction, sky.EyeMeters, options);
+        var high = ReferenceSky.HasHighMountains(sky);
         return sky with
         {
             Aurora = new(MagneticToPlanet, visual.SimulationTimeSeconds, visual.Seed, visual.Activity,
-                BaseAltitudeMeters, ThicknessMeters, 4),
+                high ? HighMountainBaseMeters : BaseAltitudeMeters, high ? HighMountainThicknessMeters : ThicknessMeters, 4),
             Optical = new(1, Quality(options)) { VolumeSky = true, VolumeForeground = options.RequiresForegroundOptics,
                 // A raised eye sees over the installed terrain. Pixels without terrain show the sky there.
                 ClearDepthIsSky = options.RequiresForegroundOptics },

@@ -14,7 +14,7 @@ internal static partial class GameHost
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         foreach (var seed in new ulong[] { 42, 20261110 })
         {
-            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.ErodedSummitSea);
+            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.AlpineSummitSea);
             var beaches = VolumeExploration.FindBeaches(planet);
             Check(beaches.Count > 100, $"Seed {seed} has only {beaches.Count} places at the sea.");
             var steepest = beaches.MaxBy(static shore => shore.Steepest);
@@ -22,12 +22,23 @@ internal static partial class GameHost
             Check(steep.Length <= beaches.Count / 20, $"The sea of seed {seed} has {steep.Length} steep coasts.");
             foreach (var shore in steep)
                 Check(VolumeExploration.HasBeachNearby(planet, shore), $"No beach lies around a steep coast of seed {seed}.");
-            // Mountains rise straight out of the water of some lakes.
-            var walls = VolumeExploration.FindLakeWalls(planet).OrderByDescending(static shore => shore.Steepest).Take(4).ToArray();
-            Check(walls[^1].Steepest > 1.2, $"Seed {seed} has no wall at a lake.");
+            // Mountains rise straight out of the water of some lakes, those of the old world more steeply.
+            var old = new ReferencePlanet(planet.Descriptor.WorldId, seed, ReferenceWorld.SummitSea);
+            var walls = FindWalls(planet, .9);
+            var oldWalls = FindWalls(old, 1.2);
             Console.WriteLine(FormattableString.Invariant($"{beaches.Count} places at the sea of seed {seed}, {steep.Length} of them steeper than a player can walk, at most {steepest.Steepest:0.00} m per metre, lakes up to {walls[0].Steepest:0.00} m."));
             foreach (var shore in Enumerable.Range(0, 4).Select(index => beaches[index * beaches.Count / 4]).Append(steepest).Concat(walls))
                 Console.WriteLine("PASS: " + RunEditProofWorld(world => VolumeExploration.VerifyShoreAsync(world, planet, shore, cancel.Token)));
+            foreach (var shore in oldWalls)
+                Console.WriteLine("PASS: " + RunEditProofWorld(world => VolumeExploration.VerifyShoreAsync(world, old, shore, cancel.Token)));
+        }
+
+        // More than .9 m per metre is steeper than a player can walk.
+        static VolumeExploration.Shore[] FindWalls(ReferencePlanet planet, double least)
+        {
+            var walls = VolumeExploration.FindLakeWalls(planet).OrderByDescending(static shore => shore.Steepest).Take(4).ToArray();
+            Check(walls[^1].Steepest > least, $"Seed {planet.Descriptor.Seed} has no wall at a lake, the steepest sides rise {string.Join(' ', walls.Select(static shore => shore.Steepest))} m per metre.");
+            return walls;
         }
     }
 }
@@ -109,7 +120,7 @@ internal sealed partial class VolumeExploration
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, freeTestWorld: true);
         using var terrain = exploration.CreateTerrain(restore: false);
         var distance = Length(Subtract(shore.Land, shore.Deep));
-        await exploration.PublishScanTerrainAsync(terrain, Scale(Add(shore.Deep, shore.Land), .5), token).ConfigureAwait(false);
+        await exploration.PublishScanTerrainAsync(terrain, Scale(Unit(Add(shore.Deep, shore.Land)), planet.Descriptor.RadiusMeters + shore.Level), token).ConfigureAwait(false);
         var up = Unit(shore.Deep);
         var heading = Unit(Subtract(shore.Land, Scale(up, Dot(shore.Land, up))));
         var state = new PlanetWalkState(Scale(up, planet.Descriptor.RadiusMeters + shore.Level - .5), heading, default);

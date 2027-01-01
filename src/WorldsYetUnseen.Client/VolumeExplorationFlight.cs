@@ -35,6 +35,7 @@ internal sealed partial class VolumeExploration
         ProceduralFlightPhase.Descent => "return", ProceduralFlightPhase.FinalApproach => "landing", _ => "diagnostic",
     };
 
+    private double OrbitMeters => reference?.OrbitMeters ?? 160 * Descriptor.RadiusMeters / ReferencePlanet.RadiusMeters;
     private double FlightFloor(PlanetVector place) => cave is null ? planet.FlightFloor(place) : 0;
     private double FlightBoundary(PlanetVector place) => Descriptor.RadiusMeters + FlightFloor(place) + LandingFootprint.OuterHeight;
 
@@ -107,7 +108,7 @@ internal sealed partial class VolumeExploration
         var orbitalEpoch = 0UL;
         var orbitalGroups = 0;
         var orbitalHorizon = false;
-        var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading);
+        var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading, OrbitMeters);
         if (scripted)
             FlightTrace("launch", flight, revision, digest);
         // The globe shows the same hills as the ground, so the horizon stays in place when the view changes.
@@ -915,8 +916,8 @@ internal sealed partial class VolumeExploration
     }
 
     // The exact ground costs about ten microseconds, and a world can have 65,536 edited cells. Neighbors share one look:
-    // the ground falls by less than this many metres for each metre to the side.
-    private const double SteepestGround = 4;
+    // the ground falls by less than this many metres for each metre to the side. The walls of high mountains fall by up to 10.
+    private double SteepestGround => reference?.HasHighMountains == true ? 16 : 4;
 
     private bool IsAboveClearance(PlanetVector vertex, ref PlanetVector known, ref double floor)
     {

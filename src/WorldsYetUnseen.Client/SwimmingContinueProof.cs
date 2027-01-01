@@ -15,7 +15,7 @@ internal static partial class GameHost
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         foreach (var seed in new ulong[] { 42, 20261110 })
         {
-            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.ErodedSummitSea);
+            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.AlpineSummitSea);
             var place = VolumeExploration.FindBeaches(planet).Select(shore => Add(shore.Deep, Scale(Unit(Subtract(shore.Deep, shore.Land)), 40)))
                 .First(place => planet.GroundHeight(place) < -6);
             foreach (var dive in new[] { true, false })

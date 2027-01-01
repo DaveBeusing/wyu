@@ -1051,7 +1051,7 @@ internal sealed partial class VolumeExploration
             }
             var before = World;
             var revision = game._published.TerrainRevision;
-            var flight = new ProceduralFlight(game.Descriptor.RadiusMeters, pad, _player.Heading);
+            var flight = new ProceduralFlight(game.Descriptor.RadiusMeters, pad, _player.Heading, game.OrbitMeters);
             var far = false;
             while (flight.Phase != ProceduralFlightPhase.Landed)
             {

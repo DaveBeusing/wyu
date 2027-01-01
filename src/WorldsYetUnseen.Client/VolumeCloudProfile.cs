@@ -77,7 +77,7 @@ internal static class VolumeCloudProfile
     {
         result = sky;
         if (!ValidSky(sky) || sky.Optical is not { VolumeSky: true, ReferenceBody: false } ||
-            !ReferenceCloudLayers.TryEvaluate(seed, sky.PlanetRadiusMeters, tick, fraction, cloudiness, biome, out var weather)) return false;
+            !ReferenceCloudLayers.TryEvaluate(seed, sky.PlanetRadiusMeters, tick, fraction, cloudiness, biome, out var weather, ReferenceSky.HasHighMountains(sky))) return false;
         var daylight = Daylight(sky);
         var candidate = sky with
         {

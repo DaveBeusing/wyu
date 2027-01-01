@@ -9,12 +9,33 @@ Summit Sea is the second world without caves: continents, mountain ranges, river
 | Recipe | `wyu.summit-sea.v2` for new worlds, `wyu.summit-sea.v1` for older ones, both on generator 6 of the engine, the ground of generator 5 with ore and coal in it, planet ID `7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27` |
 | Size | radius 8192 m, twice that of Far Horizon |
 | Sea | about half of the planet, up to 60 m deep, its level is the reference radius |
-| Mountains | up to about 150 m above the sea, away from the coasts. The ridges stand 300 m apart, which gives peaks instead of wide hills. In new worlds channels up to 20 m deep run down the slopes, with ribs between them, and layers of rock form ledges every 16 m |
-| Lakes | round, about 110 m wide and up to 14 m deep, each with a level of its own between 6 and about 110 m above the sea |
+| Mountains | new worlds: massifs up to 870 m above the sea, away from the coasts, built from the heights of five real ones. One metre stands for 2.8 m of the original. Older worlds: up to about 150 m, with ridges 300 m apart |
+| Lakes | round, about 110 m wide and up to 14 m deep, each with a level of its own between 6 and about 125 m above the sea |
 | Climate and colors | [Climate zones](climate-zones.md) |
-| Save | profile 6 in the `WYUVOL05` manifest, 5 for worlds with smooth mountains. The numbers never change |
+| Save | profile 6 in the `WYUVOL05` manifest, 5 for worlds with low mountains. The numbers never change |
 
-The recipe hash is part of the world identity. A test holds the hash of both recipes, because another value would move the ground under existing saves. The profile in the manifest selects the recipe, so an older world keeps its smooth mountains, and its copies and autosaves do too. The menu only creates worlds with the new recipe and shows the same name for both. The sea, the climate and the ore stay where a seed had them, and coasts and plains almost do. A few lakes differ, because the ground around them does: seed 42 has 223 instead of 221.
+The recipe hash is part of the world identity. A test holds the hash of both recipes, because another value would move the ground under existing saves. The profile in the manifest selects the recipe, so an older world keeps its low mountains, its air, clouds and flights, and its copies and autosaves do too. The menu only creates worlds with the new recipe and shows the same name for both. The sea and the climate of the lowland stay where a seed had them.
+
+### High mountains
+
+The Teton Range, Mount Shuksan, Yosemite Valley, Mount Whitney and the peaks of Glacier National Park give the relief. Their heights come from the 3D Elevation Program of the U.S. Geological Survey, which is in the public domain. [The folder of the maps](../src/WorldsYetUnseen.Gameplay/Assets/Relief/README.md) names tiles and places. The engine turns and mixes them, so no massif appears twice in the same way, and adds the rock between the samples, which lie 8 m apart. The five maps take 585 KB.
+
+About 6 % of the planet lies in high mountains. Everything above the ground leaves room for them:
+
+| | Older worlds | High mountains |
+| --- | --- | --- |
+| Highest ground | 150 m | 870 m |
+| Clouds | 164 to 296 m | 450 to 1,300 m, with cells six times as wide and twice the wind |
+| Air | 224 m, scale height 80 m | 1,792 m, scale height 640 m, and an eighth of the density |
+| Orbit | 320 m | 1,900 m, a flight takes 10 minutes |
+| Aurora | 128 to 224 m | 1,400 to 1,800 m |
+| Loss of temperature for each metre | 0.16 °C | 0.05 °C |
+| Distance fog | from 24 to 128 m on | eight times as far |
+
+- **Distance:** the ground is drawn to the horizon, with up to 45,000 triangles within 400 m, or 1,024 m in flight, and up to 160,000 beyond. The far plane lies 24 km away. Two metres of depth cannot be told apart at 2 km and twelve at 4 km.
+- **Evening:** light crosses such high air on a short way for its height, so a low sun would stay pale. The air scatters twice as much while the sun is low, and the noon does not change.
+- **Rock and snow:** rock shows from 26 degrees and is darker than in the older worlds. Scree lies between 28 and 38 degrees at the foot of the walls. Snow holds on slopes of up to about 58 degrees, and steeper walls stay bare.
+- **Weather:** the clouds follow the place on the ground, not the height. A climb would otherwise cross a new weather region every 256 m.
 
 ## Start
 
@@ -24,9 +45,11 @@ The seed alone decides the start. The search visits about 16,000 places in a sca
 - mild: a yearly mean of 8 to 22 °C in a meadow, forest, steppe or savanna;
 - on the side of the planet where the game begins at noon;
 - within 300 m of ember ore and of coal, with a dry way to both. The search follows it on the rough ground in steps of 10 m, up to 450 m away;
-- within 400 m of the open sea and 1.2 km of mountains. Next come other places at the sea, then all others. If the sea has none, or no place has ore and coal, the search goes on with eight times as many places.
+- in older worlds within 400 m of the open sea and 1.2 km of mountains, in new ones in view of a mountain 0.8 to 3.2 km away that stands more than 14 degrees above the horizon. Next come other places at the sea, then all others. If no such view or no place at the sea exists, or no place has ore and coal, the search goes on with eight times as many places.
 
-The first look leads to the water, or east if none is near. Of 3,256 seeds 34 have no such view, and all can walk to ore and coal. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes mostly 0.05 s, at most about 0.5 s. It runs once for each opened world, beside the graphics start, and its result is kept. A loaded world searches again for its home beacon, so the rules above must not change after the release. A test holds the starts of nine seeds for both recipes. Eight of them are the same places in both, and one lies 8 cm lower in the new one, because the channels begin in the hills below the mountains.
+In new worlds the way to ore and coal also avoids slopes that are too steep to walk.
+
+The first look leads to the mountain, else to the water, or east if neither is near. Of 256 seeds 215 see a high mountain and 37 the water, and all can walk to ore and coal. In older worlds 34 of 3,256 seeds have no view of the water. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes mostly 0.05 s, at most about 0.5 s, and in new worlds up to 1.1 s beside other work. It runs once for each opened world, beside the graphics start, and its result is kept. A loaded world searches again for its home beacon, so the rules above must not change after the release. A test holds the starts of nine seeds for both recipes.
 
 ## Ore and coal
 
@@ -119,12 +142,12 @@ At the tested places 125 to 360 of them are in reach. They add at most 18,000 fa
 
 ## Flight
 
-Flights count their clearance from the ground instead of the reference radius, because mountains are higher than the whole take-off of Far Horizon. The orbit is 320 m high and passes at least 189 m above every mountain on the tested seeds. The craft cannot stand in water. The air is twice as high and half as dense, which gives the same sky on the larger planet.
+Flights count their clearance from the ground instead of the reference radius, because mountains are higher than the whole take-off of Far Horizon. The orbit is 1,900 m high and passes at least 1,320 m above every mountain on the tested seeds, in older worlds 320 m and 189 m. Climb and descent take 40 s instead of 24 s. The craft cannot stand in water. In older worlds the air is twice as high and half as dense as on Far Horizon, which gives the same sky on the larger planet.
 
 The ground gives way to the globe 72 m above the pad. Three things keep this change steady:
 
 - **Coast:** the globe draws the ground around the pad in cells of 8 m, 1.5 m too low, so that the hills beside it cover it. Within 3 m of the water it keeps its height and the colors of the ground. Otherwise a flat beach sank into the sea.
-- **Horizon:** hills reach 1,024 m around a flight, the largest range of the engine. Mountains beyond that still appear with the globe. At eight beaches they changed the skyline by up to 29 pixels of 1,080 in the worst twentieth of all directions, instead of 62 with 800 m.
+- **Horizon:** hills reach 1,024 m around a flight, the largest range of the engine. The globe shows mountains beyond that in cells of about 200 m. At the beaches of two seeds with high mountains this moves the skyline by 17 and 22 pixels of 1,080 in the worst twentieth of all directions and by less than one in half of them.
 - **Weather:** the climate of the ground decides about clouds and mist, not the cold air at the craft.
 
 The globe uses the distant height of the generator. The exact ground of one lone place costs about 150 µs, the distant one 0.5 µs. Both differ by about 2 m on the tested planet.
@@ -158,11 +181,11 @@ The player [wades, swims and dives](swimming.md).
 
 ## Checks
 
-- `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them. Each of them must have ore and coal within 300 m, and nine of ten must look at the water.
+- `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them. Each of them must have ore and coal within 300 m, eight of ten must look at a high mountain and 95 of 100 at a mountain or the water.
 - `--action-feedback-contract-proof` follows the scanner to a deposit, mines every cell of it, reads the save again and finds nothing left.
 - The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day, compares coast and horizon at the change to the globe, follows sun, light, clouds, mist and sea from below the surface through a whole flight at sunrise, noon and sunset, holds the shores of the lakes against the mesh of the hills and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
 - The same gameplay run compares the distant form that the globe samples with the exact ground at 4,000 places of two seeds. It does not cover the drawn globe with its cells of about 200 m. 10 and 13 of them change between land and sea, all within half a metre of the water, and none between snow and bare ground. Orders and threads do not change climate or color. The rounding of another render origin moves a place by about a micrometre, which changes no zone and no color.
-- The catalogue verification swims at the sea and in lakes: pictures between the steps do not change the way. A save in a dive or at the surface, encoded and read into a new world, continues with the same 180 steps. A diver can build or gets a reason, and the setting hides the water. By the shape of the ground, one of 363 places at the coasts of two seeds is steeper than a player can walk, and a beach lies within 80 m of it. Five of these coasts and the four steepest banks of lakes are swum on each seed: the player comes out, or can turn back after 90 seconds against the bank.
+- The catalogue verification swims at the sea and in lakes: pictures between the steps do not change the way. A save in a dive or at the surface, encoded and read into a new world, continues with the same 180 steps. A diver can build or gets a reason, and the setting hides the water. Five coasts and the four steepest banks of lakes are swum on each seed, and the four steepest banks of the same seed with low mountains, which are steeper: the player comes out, or can turn back after 90 seconds against the bank.
 - Older worlds: biomes, colors, air temperature, plants and rocks of Far Horizon must match hashes from the last version without climate zones. A save written by that version must open with the same ground, edits, pose and game.
 
 Dry and moist places, about 60 m and 13 m wide, change the light and the tone of the ground. Slopes lose their grass to bare earth from about 16 degrees, and dry places in dry land do so on level ground. Rock lies in lighter and darker layers of about 15 m with stains that run down the walls. It is gray, a little blue in the cold and red in hot dry land. The globe shows none of these patterns. A new vertex takes 166 to 191 ns for its color, before it was 109 to 116 ns.

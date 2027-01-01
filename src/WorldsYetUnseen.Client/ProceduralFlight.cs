@@ -22,14 +22,18 @@ internal sealed class ProceduralFlight
     private double _angle, _orbitStart, _brakeStart, _brakeRadius;
     private int _brakeTicks;
 
-    internal ProceduralFlight(double radius, PlanetVector pad, PlanetVector heading)
+    // Climb and descent take 24 s, and longer to a high orbit, so that the thrust suffices.
+    private readonly int _climbTicks;
+
+    /// <param name="orbitMeters">See <see cref="ReferencePlanet.OrbitMeters"/>.</param>
+    internal ProceduralFlight(double radius, PlanetVector pad, PlanetVector heading, double orbitMeters)
     {
         _padRadius = Length(pad);
         _up = Unit(pad);
         _east = Unit(Subtract(heading, Scale(_up, Dot(_up, heading))));
         _mu = PlanetSurfaceWalker.GravityStrength * radius * radius;
-        // 160 m on Far Horizon. A larger planet has higher mountains and more air.
-        _orbitRadius = radius + 160 * (radius / ReferencePlanet.RadiusMeters);
+        _orbitRadius = radius + orbitMeters;
+        _climbTicks = orbitMeters > 1000 ? 2400 : 1440;
         _angularSpeed = Math.Sqrt(_mu / _orbitRadius / _orbitRadius / _orbitRadius);
         State = new PlanetFlightState(pad, default, PlanetFlightOrientation.Identity, Grounded: true);
     }
@@ -46,12 +50,12 @@ internal sealed class ProceduralFlight
         var tick = _legTick + 1;
         return Phase switch
         {
-            ProceduralFlightPhase.Ascent => Track(Scale(_up, Mix(_padRadius, _orbitRadius, Smooth(tick / 1440d)))),
+            ProceduralFlightPhase.Ascent => Track(Scale(_up, Mix(_padRadius, _orbitRadius, Smooth(tick / (double)_climbTicks)))),
             ProceduralFlightPhase.Injection => Track(Circle(_orbitRadius, _angularSpeed * 20 * RampIntegral(tick / 1200d))),
             ProceduralFlightPhase.Orbit => Coast(),
             ProceduralFlightPhase.Brake => Track(Circle(Mix(_brakeRadius, _orbitRadius, Smooth(tick / (double)_brakeTicks)),
                 Mix(_brakeStart, 2 * Math.Tau, 2 * (tick / (double)_brakeTicks - RampIntegral(tick / (double)_brakeTicks))))),
-            ProceduralFlightPhase.Descent => Track(Scale(_up, Mix(_orbitRadius, _padRadius + 2.0, Smooth(tick / 1440d)))),
+            ProceduralFlightPhase.Descent => Track(Scale(_up, Mix(_orbitRadius, _padRadius + 2.0, Smooth(tick / (double)_climbTicks)))),
             ProceduralFlightPhase.FinalApproach => Track(Add(State.Position, Scale(_up, -0.45 * Dt))),
             _ => throw new InvalidOperationException("The craft has landed.")
         };
@@ -67,7 +71,7 @@ internal sealed class ProceduralFlight
         _legTick++;
         switch (Phase)
         {
-            case ProceduralFlightPhase.Ascent when _legTick == 1440:
+            case ProceduralFlightPhase.Ascent when _legTick == _climbTicks:
                 Change(ProceduralFlightPhase.Injection);
                 break;
             case ProceduralFlightPhase.Injection when _legTick == 1200:
@@ -92,7 +96,7 @@ internal sealed class ProceduralFlight
             case ProceduralFlightPhase.Brake when _legTick == _brakeTicks:
                 Change(ProceduralFlightPhase.Descent);
                 break;
-            case ProceduralFlightPhase.Descent when _legTick == 1440:
+            case ProceduralFlightPhase.Descent when _legTick == _climbTicks:
                 Change(ProceduralFlightPhase.FinalApproach);
                 break;
             case ProceduralFlightPhase.FinalApproach when next.Grounded:

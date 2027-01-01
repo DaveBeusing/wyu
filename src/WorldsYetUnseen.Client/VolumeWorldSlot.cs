@@ -30,7 +30,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     private WorldProfile Profile => OrbitDemo ? WorldProfile.OrbitDemo : Cave is null ? Planet!.World switch
         {
             ReferenceWorld.SummitSea => WorldProfile.SummitSea,
-            ReferenceWorld.ErodedSummitSea => WorldProfile.ErodedSummitSea,
+            ReferenceWorld.AlpineSummitSea => WorldProfile.AlpineSummitSea,
             _ => WorldProfile.Reference,
         } :
         Cave.HasCoal ? WorldProfile.Seamed : Cave.Connected ? WorldProfile.Connected : WorldProfile.Cave;
@@ -43,14 +43,14 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     internal static WorldProfile DefaultProfile => WorldProfile.Seamed;
 
     /// <summary>The number of a profile is stored in the world manifest and never changes.</summary>
-    internal enum WorldProfile { Reference, Cave, Connected, OrbitDemo, Seamed, SummitSea, ErodedSummitSea }
+    internal enum WorldProfile { Reference, Cave, Connected, OrbitDemo, Seamed, SummitSea, AlpineSummitSea }
 
     internal static string ProfileName(WorldProfile profile) => profile switch
     {
         WorldProfile.OrbitDemo => OrbitDemoPreset.DisplayName,
         WorldProfile.Reference => ReferencePlanet.DisplayName,
         // A player sees one world. Older ones only keep their smooth mountains.
-        WorldProfile.SummitSea or WorldProfile.ErodedSummitSea => ReferencePlanet.SummitSeaName,
+        WorldProfile.SummitSea or WorldProfile.AlpineSummitSea => ReferencePlanet.SummitSeaName,
         WorldProfile.Cave => CavePlanet.Name,
         WorldProfile.Connected => CavePlanet.ConnectedName,
         WorldProfile.Seamed => CavePlanet.SeamedName,
@@ -306,7 +306,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
                 profile switch
                 {
                     WorldProfile.SummitSea => ReferenceWorld.SummitSea,
-                    WorldProfile.ErodedSummitSea => ReferenceWorld.ErodedSummitSea,
+                    WorldProfile.AlpineSummitSea => ReferenceWorld.AlpineSummitSea,
                     _ => ReferenceWorld.FarHorizon,
                 }) : null,
             cave, profile == WorldProfile.OrbitDemo);
