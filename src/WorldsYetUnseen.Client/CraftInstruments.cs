@@ -7,7 +7,7 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Reads the instruments of the craft pilot from a committed state.</summary>
 internal static class CraftInstruments
 {
-    /// <summary>About 15 seconds with one drive at 60 steps in a second.</summary>
+    /// <summary>About 17 seconds with one drive at 60 steps in a second.</summary>
     internal const long LowEnergyMilliJoules = ModularCraftFixture.MaximumEnergyMilliJoules / 10;
 
     /// <param name="works">The drives of the last step.</param>
