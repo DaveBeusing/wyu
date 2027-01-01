@@ -192,7 +192,8 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Mining, building and power | Stone and power supply checked in the game on the reference laptop; coal seams, workbench and modules not yet |
 | Saving, navigation and settings | Scanner, waypoints, key choice and full screen checked in the game on the reference laptop; copying and deleting worlds not yet |
 | Night sky, clouds, aurora, ground fog, distant hills and rain | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open |
-| Health, swimming and climate zones | Rules and tests only, not used in the game yet |
+| Health, death, temperature and heater | In the game; checked by automated tests, look and play on the reference laptop not yet |
+| Summit Sea: seas, lakes, mountains, climate zones and snow | Separately selected, unqualified preview; native runs with one seed passed; climate color preparation fails its CPU limit |
 | Modular craft and Twilight | Isolated, unqualified previews |
 | Orbital renderer evolution | Fixed grouped CPU preview and current-world admission foundations; installed acceptance remains blocked |
 
