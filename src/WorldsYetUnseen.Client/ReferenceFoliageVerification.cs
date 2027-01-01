@@ -56,6 +56,16 @@ internal static class ReferenceFoliageVerification
                 Require(opacities.SetEquals(expected), "Only leaves may let sunlight through.");
             }
 
+        // A leaf that counts as wood gets bark and keeps the sunlight out.
+        foreach (var (plant, near, far) in new (Func<int, RenderMesh>, int, int)[]
+            { (ReferenceFoliage.Tree, 14, 6), (ReferenceFoliage.Broadleaf, 44, 6), (ReferenceFoliage.Bush, 0, 0), (ReferenceFoliage.Acacia, 110, 12), (ReferenceFoliage.Palm, 48, 12) })
+            for (var lod = 0; lod < 2; lod++)
+            {
+                var mesh = plant(lod);
+                var wood = mesh.Indices.ToArray().Count(index => mesh.Colors[(int)index] >> 24 == 255);
+                Require(wood == 3 * (lod == 0 ? near : far), "A plant has leaves that count as wood, or wood that counts as leaves.");
+            }
+
         foreach (var tree in new Func<int, RenderMesh>[] { ReferenceFoliage.Tree, ReferenceFoliage.Broadleaf })
         {
             var (near, far) = (Outline(tree(0)), Outline(tree(1)));
