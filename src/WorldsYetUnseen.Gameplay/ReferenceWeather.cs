@@ -15,7 +15,12 @@ public sealed class ReferenceWeather(ReferencePlanet planet)
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly Entry[] _entries = new Entry[16];
 
-    public ReferenceAtmosphere Evaluate(PlanetVector position, ulong tick, double fraction = 0, Vector3? sunDirection = null)
+    public ReferenceAtmosphere Evaluate(PlanetVector position, ulong tick, double fraction = 0, Vector3? sunDirection = null) =>
+        Evaluate(position, tick, fraction, sunDirection, tick, fraction);
+
+    /// <summary>Light from the clock of the day, fog from a separate clock of the regional density.</summary>
+    internal ReferenceAtmosphere Evaluate(PlanetVector position, ulong tick, double fraction, Vector3? sunDirection,
+        ulong densityTick, double densityFraction)
     {
         var radius = Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z);
         var sun = SolarComponents(tick, fraction);
@@ -38,7 +43,7 @@ public sealed class ReferenceWeather(ReferencePlanet planet)
             sky = Vector4.Lerp(new(0.025f, 0.035f, 0.075f, 1), new(0.18f, 0.27f, 0.41f, 1), daylight);
         }
         var altitude = radius - planet.Descriptor.RadiusMeters;
-        var density = altitude >= 72 ? 0f : (float)Density(position, tick, fraction);
+        var density = altitude >= 72 ? 0f : (float)Density(position, densityTick, densityFraction);
         var opacity = density * (float)(1 - Smooth(32, 72, altitude));
         return new(tint, sky, 128 - 104 * density, 768 - 640 * density, opacity);
     }

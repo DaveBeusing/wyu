@@ -99,7 +99,7 @@ internal static class FlightSkyVerification
         {
             var up = Vector3.Normalize(ProceduralGlobe.Float(eye));
             var forward = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitX));
-            var air = near.Evaluate(eye, now);
+            var air = ReferenceCloudWeather.EvaluateAtmosphere(near, eye, now);
             var sky = ReferenceSky.Create(eye, forward, up, ProceduralGlobe.FieldOfView, seed, now, 0, air.FogOpacity,
                 radius: planet.Descriptor.RadiusMeters);
             sky = VolumeAuroraProfile.Apply(VolumeAuroraProfile.SelectBackground(sky, now, 0), seed, now, 0, Options);

@@ -169,7 +169,8 @@ or `time night` change the light but not the fog.
 The regional weather picks a new target every second. Clouds and ground fog now follow the same function 60
 times slower (`wyu.cloud-weather.v2`): a change takes at least a minute. New worlds and old saves without a clock
 start with the same weather as before. Nothing new is saved. The slower clock has its own cache of 16
-regions and requests no terrain. The distance fog keeps its own clock.
+regions and requests no terrain. The distance fog and the haze
+of the sky follow the same slower clock, because on the regional clock the distance pulsed every second.
 
 The [scene views](scene-views.md) `valley-dawn`, `valley-noon` and `dry-dawn` show this directly. By hand, start the game once per seed, create a New Far Horizon World with the seed, press F2
 and choose `Dawn`, later `Daylight`. `Dawn` moves the clock of the separate test world to sunrise.

@@ -99,6 +99,7 @@ internal static class Program
             (nameof(ReferenceGroundMistTests.DawnMistInMoistLowlandOnly), ReferenceGroundMistTests.DawnMistInMoistLowlandOnly),
             (nameof(ReferenceGroundMistTests.ComparisonWorldsKeepTheirProfiles), ReferenceGroundMistTests.ComparisonWorldsKeepTheirProfiles),
             (nameof(ReferenceGroundMistTests.OpticalWeatherChangesSlowlyAndRestores), ReferenceGroundMistTests.OpticalWeatherChangesSlowlyAndRestores),
+            (nameof(ReferenceGroundMistTests.DistanceFogFollowsTheSlowWeather), ReferenceGroundMistTests.DistanceFogFollowsTheSlowWeather),
             (nameof(ReferenceGroundMistTests.MistChangesWithoutJumps), ReferenceGroundMistTests.MistChangesWithoutJumps),
             (nameof(ReferenceGroundMistTests.InvalidInputsAreRejected), ReferenceGroundMistTests.InvalidInputsAreRejected),
             (nameof(RainTests.ShowersStayOccasionalAndSoft), RainTests.ShowersStayOccasionalAndSoft),

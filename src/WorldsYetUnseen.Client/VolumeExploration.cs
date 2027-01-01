@@ -1176,8 +1176,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     private static PlanetVector FlightEye(PlanetVector position) => Add(position, Scale(Unit(position), 2.6));
 
     private ReferenceAtmosphere? Atmosphere(PlanetVector position, ulong tick, double fraction = 0) =>
-        _weather?.Evaluate(position, tick, fraction, orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null) is { } weather
-            ? ReferenceWeatherStatus.Apply(weather, _testFog, Length(position) - Descriptor.RadiusMeters,
+        _weather is { } regional
+            ? ReferenceWeatherStatus.Apply(ReferenceCloudWeather.EvaluateAtmosphere(regional, position, tick, fraction,
+                orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null), _testFog, Length(position) - Descriptor.RadiusMeters,
                 _testFog == true ? GroundHeight(position) : 0)
             : null;
 
@@ -1303,7 +1304,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     _ => new PlanetVector(128 + (sample % 41 - 20) * 0.25, height - 128, -128),
                 };
                 var tick = phase == "dense" ? 60UL : ReferenceWeather.InitialTick + (ulong)sample;
-                var atmosphere = Atmosphere(point, tick);
+                // The regional clock itself: at these ticks it is known to be clear or dense.
+                var atmosphere = _weather?.Evaluate(point, tick);
                 if (timestampPairs && ((frame / 44 + frame % 44) & 1) == 0)
                     atmosphere = null;
                 var begin = await BeginAsync(token).ConfigureAwait(false);
