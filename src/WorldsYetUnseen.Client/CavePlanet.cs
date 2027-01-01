@@ -125,19 +125,23 @@ internal sealed class CavePlanet
     private static readonly Vector3 ShallowAlbedo = new(56, 45, 36);
     private static readonly Vector3 SlateAlbedo = new(39, 42, 45);
     private static readonly Vector3 DeepAlbedo = new(38, 30, 34);
-    private static readonly Vector3 OreAlbedo = new(54, 26, 13);
+    private static readonly Vector3 OreAlbedo = new(60, 26, 11);
     private static readonly Vector3 CoalAlbedo = new(7, 6, 6);
     // Clay and dust that settled on level rock. A ceiling stays bare and dark.
     private static readonly Vector3 DustAlbedo = new(84, 71, 54);
-    private const float DustShare = 0.9f, OreDustShare = 0.35f, CeilingShade = 0.5f;
+    private const float DustShare = 0.9f, CeilingShade = 0.5f;
 
     private const double PatchFrequency = 1 / 3.1;
     private const double LayerFrequency = 1 / 2.6;
     // The globe has no light of its own. This is the light of CaveLight on level ground.
     private const float GlobeGain = 1.5f;
 
-    /// <summary>The plain color of one rock on the globe, whose corners lie too far apart for layers and patches.</summary>
-    internal static uint GlobeColor(ushort material) => Pack(Albedo(material) * GlobeGain);
+    /// <summary>The mean color of level ground on the globe, whose corners lie too far apart for layers and patches.
+    /// It continues the ground beside the player, so it has the same dust.</summary>
+    internal static uint GlobeColor(ushort material) => Pack(GlobeGain *
+        (material is Ore or Coal ? Albedo(material) : Vector3.Lerp(Albedo(material), DustTone(0.5f), DustShare)));
+
+    private static Vector3 DustTone(float patches) => DustAlbedo * (0.8f + 0.3f * patches);
 
     /// <summary>The color of bare rock, as a wall shows it.</summary>
     internal static uint? Color(PlanetVector position, ushort material) => Color(position, Vector3.Zero, material);
@@ -173,17 +177,16 @@ internal sealed class CavePlanet
         var layer = radius * LayerFrequency + 1.5 * patches;
         var shade = 0.70f + 0.36f * patches + 0.24f * Smooth(Math.Abs(layer - 2 * Math.Floor(layer / 2) - 1));
         var color = Albedo(material) * shade;
-        // Coal keeps its color everywhere, or nobody would find it.
-        if (material == Coal)
-            return Pack(color);
         // 1 on level ground, 0 on a wall and -1 on a ceiling.
         var level = (float)((position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z) / radius);
         if (level < 0)
             return Pack(color * (1 - CeilingShade * Smooth(Math.Min(1, -level / 0.8))));
+        // Ore and coal have no dust, so that a player finds them on the floor too.
+        if (material is Ore or Coal)
+            return Pack(color);
         // The patches let the edge of the dust climb and fall on the slopes.
-        // Ore shows through it, so that a player finds it on the floor too.
-        var dust = (material == Ore ? OreDustShare : DustShare) * Smooth(Math.Clamp((level + 0.3 * patches - 0.55) / 0.3, 0, 1));
-        return Pack(Vector3.Lerp(color, DustAlbedo * (0.8f + 0.3f * patches), dust));
+        var dust = DustShare * Smooth(Math.Clamp((level + 0.3 * patches - 0.55) / 0.3, 0, 1));
+        return Pack(Vector3.Lerp(color, DustTone(patches), dust));
     }
 
     private static Vector3 Albedo(ushort material) => material switch

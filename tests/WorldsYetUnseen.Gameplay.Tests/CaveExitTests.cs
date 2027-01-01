@@ -147,6 +147,8 @@ internal static class CaveExitTests
     internal static void CaveFloorsAndCeilingsDiffer()
     {
         ushort[] rocks = [CavePlanet.ShallowRock, CavePlanet.MiddleRock, CavePlanet.DeepRock];
+        var nearest = float.MaxValue;
+        var ground = Vector3.Zero;
         for (var step = 0; step < 2000; step++)
         {
             var position = new PlanetVector(4060 + step * 0.02, 30 - step * 0.03, step * 0.05);
@@ -158,10 +160,12 @@ internal static class CaveExitTests
                 Check(floor > 1.15f * wall && wall > 1.5f * ceiling, $"Rock {rock} has the floor {floor}, the wall {wall} and the ceiling {ceiling}.");
                 Check(CavePlanet.Color(position, side, rock) == CavePlanet.Color(position, rock), "A wall is not bare rock.");
             }
-            var ore = CavePlanet.Color(position, up, CavePlanet.Ore)!.Value;
-            var dust = CavePlanet.Color(position, up, CavePlanet.MiddleRock)!.Value;
-            Check((ore & 255) * (dust >> 16 & 255) > 1.25f * (dust & 255) * (ore >> 16 & 255), "Dust hides the ore on a floor.");
-            Check(CavePlanet.Color(position, up, CavePlanet.Coal) == CavePlanet.Color(position, CavePlanet.Coal), "Dust hides the coal on a floor.");
+            foreach (var find in new[] { CavePlanet.Ore, CavePlanet.Coal })
+            {
+                Check(CavePlanet.Color(position, up, find) == CavePlanet.Color(position, find), $"Dust hides material {find} on a floor.");
+                foreach (var rock in rocks)
+                    nearest = Math.Min(nearest, Vector3.Distance(Seen(up, find), Seen(up, rock)));
+            }
 
             // From the floor over the wall to the ceiling in steps of one degree.
             var previous = Green(up, CavePlanet.MiddleRock);
@@ -173,8 +177,27 @@ internal static class CaveExitTests
                 previous = next;
             }
 
+            ground += Linear(CavePlanet.Color(position, up, CavePlanet.ShallowRock)!.Value) / 2000;
+
             float Green(Vector3 normal, ushort material) => CavePlanet.Color(position, normal, material)!.Value >> 8 & 255;
+
+            // The color as the eye tells it apart (CIELAB), in the light of the lamp straight ahead.
+            Vector3 Seen(Vector3 normal, ushort material)
+            {
+                var color = Linear(CavePlanet.Color(position, normal, material)!.Value) * new Vector3(1.60f, 1.52f, 1.39f);
+                var x = Curve(Vector3.Dot(color, new(0.4124f, 0.3576f, 0.1805f)) / 0.9505f);
+                var y = Curve(Vector3.Dot(color, new(0.2126f, 0.7152f, 0.0722f)));
+                var z = Curve(Vector3.Dot(color, new(0.0193f, 0.1192f, 0.9505f)) / 1.089f);
+                return new(116 * y - 16, 500 * (x - y), 200 * (y - z));
+            }
         }
+        Check(nearest > 20, $"Ore or coal is only {nearest:F1} away from the rock of a floor.");
+        // 1.5 is the light of the sun and the sky on level ground, which the globe has in its colors.
+        var globe = Linear(CavePlanet.GlobeColor(CavePlanet.ShallowRock)) / 1.5f;
+        Check(Vector3.Distance(globe, ground) < 0.05f * ground.Length(), $"The globe has the ground {globe}, the cave window {ground}.");
+
+        static Vector3 Linear(uint color) => new Vector3(color & 255, color >> 8 & 255, color >> 16 & 255) / 255;
+        static float Curve(float value) => value > 0.008856f ? MathF.Cbrt(value) : 7.787f * value + 16f / 116;
     }
 
     private static void RoundTrip(CavePlanet planet, double forward, double right)
