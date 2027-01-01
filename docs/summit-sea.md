@@ -48,11 +48,15 @@ The materials 26 and 28 are those of the Ember worlds. The checkpoint uses the l
 
 Spruces grow in cold land and broadleaf trees in savannas and rain forests. In forests, meadows and steppes both occur: trees of one kind stand together, with some of the other between them. A broadleaf tree has the places, sizes, trunk and collision of a spruce, only its crown is round and wider at the top. Like the places of the trees, its choice belongs to the world from its start.
 
+Savannas have acacias with a flat crown. Palms stand between the round trees of a rain forest and make up most trees in the first metres behind a warm beach. Both take the place, the size and the trunk of the broadleaf tree that stood there, so this choice is a picture only and may change.
+
 Between the trees stand patches of ferns, at the edges of groups more bushes, and a few fallen trunks lie along the slope. Ferns and bushes are passable, a trunk stops the player like a rock. They are part of the near placement only and do not stand on the hills.
 
 | Model | Triangles near / far | Drawn up to |
 | --- | ---: | ---: |
-| Broadleaf tree | 414 / 64 | 128 m, on the hills 400 m |
+| Broadleaf tree | 1000 / 96 | 128 m, on the hills 400 m |
+| Acacia | 1000 / 108 | 128 m, on the hills 400 m |
+| Palm | 728 / 100 | 128 m, on the hills 400 m |
 | Patch of ferns | 320 / 48 | 40 m |
 | Bush | 150 / 40 | 80 m |
 | Fallen trunk | 41 / 12 | 96 m |

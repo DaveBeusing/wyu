@@ -109,7 +109,7 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
 
     private static double Smooth(double value) => value * value * (3 - 2 * value);
 
-    private static ulong Mix(ulong value)
+    internal static ulong Mix(ulong value)
     {
         value += 0x9e3779b97f4a7c15UL;
         value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9UL;

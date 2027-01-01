@@ -423,8 +423,9 @@ internal static class SummitSeaTests
             return new(10, .5, snow, zone, weights);
         }
 
-        double Broadleaves(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Broadleaf, 7);
-        double Spruces(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Tree, 7);
+        double Crowns(ClimateZone zone, ReferencePlant plant, double height = 20) => Share(Pure(zone), height, plant, 7);
+        double Broadleaves(ClimateZone zone) => Crowns(zone, ReferencePlant.Broadleaf) + Crowns(zone, ReferencePlant.Acacia) + Crowns(zone, ReferencePlant.Palm);
+        double Spruces(ClimateZone zone) => Share(Pure(zone), 20, ReferencePlant.Tree, 7);
         double Trees(ClimateZone zone) => Spruces(zone) + Broadleaves(zone);
         double Grass(ClimateZone zone) => Share(Pure(zone), 10, ReferencePlant.Grass, 0);
         Check(Trees(ClimateZone.TropicalForest) > .6 && Trees(ClimateZone.TemperateForest) > .6 && Trees(ClimateZone.Taiga) > .5,
@@ -435,6 +436,10 @@ internal static class SummitSeaTests
         double Mix(ClimateZone zone) => 1 / (1 + Spruces(zone) / Broadleaves(zone));
         Check(Mix(ClimateZone.Taiga) < .02 && Mix(ClimateZone.TemperateForest) is > .4 and < .8 && Mix(ClimateZone.TropicalForest) == 1 && Mix(ClimateZone.Savanna) == 1,
             $"Trees ignore the climate: {Mix(ClimateZone.Taiga):F2}, {Mix(ClimateZone.TemperateForest):F2}, {Mix(ClimateZone.TropicalForest):F2}, {Mix(ClimateZone.Savanna):F2}.");
+        Check(Crowns(ClimateZone.Savanna, ReferencePlant.Acacia) > .7 * Trees(ClimateZone.Savanna), "Savannas have no flat trees.");
+        Check(Crowns(ClimateZone.TropicalForest, ReferencePlant.Palm) / Trees(ClimateZone.TropicalForest) is > .1 and < .4 &&
+            Crowns(ClimateZone.TropicalForest, ReferencePlant.Palm, 3) > .6 * Trees(ClimateZone.TropicalForest), "Palms do not stand in rain forests and most of all at their coast.");
+        Check(Crowns(ClimateZone.TemperateForest, ReferencePlant.Acacia) + Crowns(ClimateZone.TemperateForest, ReferencePlant.Palm, 3) == 0 && Crowns(ClimateZone.Meadow, ReferencePlant.Palm, 3) == 0, "Warm trees grow in cool land.");
         foreach (var plant in new[] { ReferencePlant.Fern, ReferencePlant.Bush })
         {
             Check(Share(Pure(ClimateZone.TemperateForest), 10, plant, 0) > .05 && Share(Pure(ClimateZone.TropicalForest), 10, plant, 0) > .05, $"No {plant} grows in a forest.");

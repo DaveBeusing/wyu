@@ -537,7 +537,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     {
         var assets = texturedStones ? StoneAssets.Value : orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
         if (undergrowth)
-            assets = [.. assets, .. ReferenceFoliage.Undergrowth, .. ReferenceFoliage.Cover];
+            assets = [.. assets, .. ReferenceFoliage.Undergrowth, .. ReferenceFoliage.WarmTrees, .. ReferenceFoliage.Cover];
         if (distant)
             assets = WithDistantRange(assets);
         return shadows ? WithShadows(assets) : assets;

@@ -113,8 +113,8 @@ internal sealed partial class ReferenceProps
         var result = (D3D12PropAsset[])assets.Clone();
         result[StoneModelIndex] = Extend(result[StoneModelIndex], (float)DistantStoneRangeMeters + 96);
         result[TreeModelIndex] = Extend(result[TreeModelIndex], (float)DistantTreeRangeMeters + 96);
-        if (result.Length > BroadleafModelIndex)
-            result[BroadleafModelIndex] = Extend(result[BroadleafModelIndex], (float)DistantTreeRangeMeters + 96);
+        for (var model = BroadleafModelIndex; model < result.Length && IsTree(model); model++)
+            result[model] = Extend(result[model], (float)DistantTreeRangeMeters + 96);
         return result;
 
         static D3D12PropAsset Extend(D3D12PropAsset asset, float range) => asset with { Model = asset.Model with { Range = range } };
