@@ -79,7 +79,8 @@ internal static partial class GameHost
         var token = stage.Token;
         Task<bool> watchClose = Task.FromResult(false);
         D3D12Renderer? renderer = null;
-        var measure = measureSunlight || scripted && (BiomeMeasurements.Enabled || SkyMeasurements.Enabled || looseBodies && LooseBodyGate.Enabled);
+        var measure = NativeSummitPerformance.Current is not null || measureSunlight ||
+            scripted && (BiomeMeasurements.Enabled || SkyMeasurements.Enabled || looseBodies && LooseBodyGate.Enabled);
         var measureR09 = scripted && (flightSmoke && saveSmoke == "flight" &&
             Environment.GetEnvironmentVariable("WYU_R09_LATENCY") == "1" || looseBodies && LooseBodyGate.TimesTerrainWork);
         var orbitPressure = measureR09 && R09IndependentTexturePressure.OrbitRequested;
@@ -122,7 +123,7 @@ internal static partial class GameHost
                 _ = VolumeExploration.PrepareFirstStepsAsync(token);
                 AlphaWindow.TryOpen(ref settings);
             }
-            if (constructionContinue || terrainEditFeedback)
+            if (constructionContinue || terrainEditFeedback || NativeSummitPerformance.Current is not null)
             {
                 if (saveRoot is null || constructionContinue && renderHost.ConstructionVisuals is null)
                     throw new InvalidOperationException("The exploration proof requires a fixture and its renderer.");
@@ -344,7 +345,7 @@ internal static partial class GameHost
                     .ConfigureAwait(false);
             else
                 await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token, saveRoot).ConfigureAwait(false);
-            if (Program.NativeSummitProofRoot is not null)
+            if (Program.NativeSummitProofRoot is not null || NativeSummitPerformance.Current is not null)
                 renderHost.EndSession();
             if (scripted)
             {
@@ -419,7 +420,7 @@ internal static partial class GameHost
         if (failure is not null)
             ExceptionDispatchInfo.Throw(failure);
 
-        if (scripted || Program.NativeSummitProofRoot is not null)
+        if (scripted || Program.NativeSummitProofRoot is not null || NativeSummitPerformance.Current is not null)
         {
             DesktopSmoke.VerifyShutdown(renderer!, requireDebugLayer: !measure, requireNvidia: !useWarp, useWarp: useWarp,
                 expectedSessionIdentity: renderHost.RetentionIdentity);

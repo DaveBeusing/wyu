@@ -391,6 +391,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         SkyHandoffDiagnostics.Mark("owner-create-end");
         _orbitalCapture?.FullFrameTiming?.Register(Current);
         SkyMeasurements.Attach(Current);
+        NativeSummitPerformance.Current?.Attach(Current);
         SunlightMeasurements.Attach(Current);
         WarpReadback?.Attach(Current);
         var context = new EngineModuleContext(clock, timing, _runtime.Reporter, _runtime.StopControl);

@@ -22,6 +22,18 @@ if (args is ["--read-mesh-upload-observation", var meshObservationPath])
     return;
 }
 
+if (args is ["--climate-preparation-contract-proof"])
+{
+    ClimatePreparationBenchmark.VerifyOutputContract();
+    return;
+}
+
+if (args is ["--climate-preparation", var climateClient])
+{
+    ClimatePreparationBenchmark.Run(climateClient);
+    return;
+}
+
 if (args is ["--globe-build", var globeClient, ..] && args.Length <= 3)
 {
     GlobeBuildBenchmark.Run(globeClient, args.Length == 3 ? int.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 20);

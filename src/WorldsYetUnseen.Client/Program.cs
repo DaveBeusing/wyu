@@ -15,6 +15,18 @@ internal static class Program
     private static async Task<int> Main(string[] args)
     {
         WindowDpi.UsePhysicalPixels();
+        if (args.Contains("--summit-pass-fixture-settle", StringComparer.Ordinal))
+        {
+            if (args is not ["--summit-pass-fixture-settle", "coast" or "snow", _, _]) return 2;
+            return NativeSummitPerformance.SettleFixture(args[1], args[2], args[3]);
+        }
+        if (args is ["--summit-pass-contract-proof"])
+            return SummitPassMeasurements.VerifyContract();
+        if (args.Contains("--native-summit-performance", StringComparer.Ordinal))
+        {
+            if (args is not ["--native-summit-performance", "coast" or "snow", _, _]) return 2;
+            return await NativeSummitPerformance.RunAsync(args[1], args[2], args[3]).ConfigureAwait(false);
+        }
         if (args is ["--snowfall-proof"])
         {
             GameHost.VerifySnowfall();
