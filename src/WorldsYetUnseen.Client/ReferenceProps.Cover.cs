@@ -240,7 +240,7 @@ internal sealed partial class ReferenceProps
         return reach;
     }
 
-    private static Vector3? Crown(int model) => (ReferencePlant)model switch
+    internal static Vector3? Crown(int model) => (ReferencePlant)model switch
     {
         ReferencePlant.Broadleaf => RoundCrown,
         ReferencePlant.Acacia => FlatCrown,

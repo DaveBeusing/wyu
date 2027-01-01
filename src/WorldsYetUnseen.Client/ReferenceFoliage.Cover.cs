@@ -264,4 +264,7 @@ internal static partial class ReferenceFoliage
 
     // The same for a part of a plant that lets sunlight through.
     private static Corner Green(Vector3 place, Vector3 color) => Tone(place, color) with { Leaf = Leaf };
+
+    // The normal follows the whole crown, not the single leaf. Its length is 1.
+    private static Corner Green(Vector3 place, Vector3 color, Vector3 normal) => Green(place, color) with { Normal = normal };
 }
