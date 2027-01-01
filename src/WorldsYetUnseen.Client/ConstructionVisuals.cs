@@ -72,14 +72,14 @@ internal sealed class ConstructionVisuals
         for (var shape = 0; shape < SolidExtents.Length; shape++)
         {
             var extent = SolidExtents[shape];
-            var mesh = BuildMesh(extent);
+            var mesh = ConstructionModels.Scale(BuildMesh(extent), _colorGain);
             assets[FirstGhostModel + shape] = new(new(FirstModelId + (uint)(PlainExtents.Length + shape), 6, extent.Length() * 1.00001f, 12, 4, 6), mesh, mesh)
                 { Transparent = true };
         }
         for (var piece = 0; piece < CableLengths.Length; piece++)
         {
             var extent = new Vector3(CableLengths[piece] / 2, CableRadius, CableRadius);
-            var mesh = BuildMesh(extent);
+            var mesh = ConstructionModels.Scale(BuildMesh(extent), _colorGain);
             assets[FirstCableModel + piece] = new(new(FirstModelId + (uint)(FirstCableModel - _firstModel + piece), 5,
                 extent.Length() * 1.00001f, 1000, 32, 40), mesh, mesh);
         }
@@ -91,9 +91,9 @@ internal sealed class ConstructionVisuals
         if (LooseBodiesEnabled)
         {
             _looseModel = assets.Length - 1;
-            var mesh = RenderMesh.Create([new(0.18f,0,0),new(-0.18f,0,0),new(0,0.18f,0),new(0,-0.18f,0),new(0,0,0.18f),new(0,0,-0.18f)],
+            var mesh = ConstructionModels.Scale(RenderMesh.Create([new(0.18f,0,0),new(-0.18f,0,0),new(0,0.18f,0),new(0,-0.18f,0),new(0,0,0.18f),new(0,0,-0.18f)],
                 [0,2,4,2,1,4,1,3,4,3,0,4,2,0,5,1,2,5,3,1,5,0,3,5],
-                [0xff99958c,0xff8a8882,0xffaaa69c,0xff7c7b76,0xffb3afa5,0xff77756e]);
+                [0xff99958c,0xff8a8882,0xffaaa69c,0xff7c7b76,0xffb3afa5,0xff77756e]), _colorGain);
             assets[_looseModel] = new(new(FirstModelId + (uint)(_looseModel - _firstModel), 5, 0.181f, 1000, 32, 40), mesh, mesh);
         }
         const int cableInstances = CablePlacements * PowerState.MaximumCables;

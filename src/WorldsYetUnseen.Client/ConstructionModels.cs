@@ -12,9 +12,9 @@ internal static class ConstructionModels
     internal const int BlockTriangles = 60;
     internal const int MaximumNearTriangles = 300;
     internal const int MaximumFarTriangles = 200;
-    /// <summary>Blocks and devices get the ambient light alone. In the cave worlds their colors carry a part of what the lamp or
-    /// the sun adds to the rock, so that they are about as bright as the rock in both. The ambient light is bluish, so red gains most and gray stays gray.</summary>
-    internal static readonly Vector3 CaveGain = new(2.0f, 1.8f, 1.5f);
+    /// <summary>In the cave worlds sun and lamp light blocks and devices like the rock. The rock is darker than the ground of other
+    /// worlds and the light is stronger, so their colors take less of it.</summary>
+    internal static readonly Vector3 CaveGain = new(0.45f);
     // Half the width of the joint between two blocks, and its color relative to the side.
     private const float Joint = 0.012f, JointShade = 0.55f;
     // Up to these distances a block shows its joints and a device its small parts.
@@ -74,7 +74,7 @@ internal static class ConstructionModels
     }
 
     internal static D3D12PropAsset Asset(uint model, in Shape shape, Vector3 gain) =>
-        new(new(model, 5, shape.Extent.Length() * 1.00001f, 1000, DeviceNear, DeviceFar), Brighten(shape.Near, gain), Brighten(shape.Far, gain));
+        new(new(model, 5, shape.Extent.Length() * 1.00001f, 1000, DeviceNear, DeviceFar), Scale(shape.Near, gain), Scale(shape.Far, gain));
 
     internal static D3D12PropAsset BlockAsset(uint model, Vector3 extent, RenderMesh plain) =>
         new(new(model, 5, extent.Length() * 1.00001f, 1000, BlockNear, BlockFar), JointedBlock(extent), plain);
@@ -90,16 +90,8 @@ internal static class ConstructionModels
         return Pack(color * light * gain * new Vector3(1 + warm, 1, 1 - warm));
     }
 
-    internal static RenderMesh Brighten(RenderMesh mesh, Vector3 gain) => gain == Vector3.One ? mesh :
-        RenderMesh.Create(mesh.Positions, mesh.Indices, [.. mesh.Colors.ToArray().Select(color => Pack(Compress(Unpack(color) * gain)))]);
-
-    // Light parts such as the pillow keep their shading instead of turning plain white.
-    private static Vector3 Compress(Vector3 color)
-    {
-        return new(Channel(color.X), Channel(color.Y), Channel(color.Z));
-
-        static float Channel(float value) => value <= 0.6f ? value : 1 - 0.4f * MathF.Exp((0.6f - value) / 0.4f);
-    }
+    internal static RenderMesh Scale(RenderMesh mesh, Vector3 gain) => gain == Vector3.One ? mesh :
+        RenderMesh.Create(mesh.Positions, mesh.Indices, [.. mesh.Colors.ToArray().Select(color => Pack(Unpack(color) * gain))]);
 
     private static Shape BuildShape(ConstructionBlockType type)
     {

@@ -220,7 +220,7 @@ internal static class CaveExitTests
                     Check(color == planet.Surface(place, Vector3.UnitZ, rock) && color == again.Surface(place, Vector3.UnitZ, rock) && color >> 24 == 255,
                         "The color of a place changed.");
                     if (rock is CavePlanet.ShallowRock or CavePlanet.DeepRock)
-                        Check(color == CavePlanet.Color(place, Vector3.UnitZ, rock), "Basalt took the color of ore.");
+                        Check(Between(color, CavePlanet.Color(place, Vector3.UnitZ, rock)!.Value, place), "Basalt took the color of ore.");
                     var warmth = (color & 255) / (float)Math.Max(1, color >> 16 & 255);
                     if (rock == CavePlanet.MiddleRock)
                         reddestSlate = Math.Max(reddestSlate, warmth);
@@ -248,7 +248,42 @@ internal static class CaveExitTests
         Check(coal > 100 && reddestCoal < 1.4f && brightestCoal < 0.45f,
             $"{coal} pieces of coal have up to {reddestCoal:F2} times as much red as blue and {brightestCoal:F2} times the brightness of slate.");
 
+        // Basalt and the slate beside it mix, and nothing else.
+        static bool Between(uint color, uint basalt, PlanetVector place)
+        {
+            var slate = CavePlanet.Color(place, Vector3.UnitZ, CavePlanet.MiddleRock)!.Value;
+            var other = CavePlanet.Color(place, Vector3.UnitZ, basalt == CavePlanet.Color(place, Vector3.UnitZ, CavePlanet.DeepRock) ? CavePlanet.ShallowRock : CavePlanet.DeepRock)!.Value;
+            return Enumerable.Range(0, 3).All(channel =>
+            {
+                int Value(uint from) => (int)(from >> 8 * channel & 255);
+                return Value(color) >= Math.Min(Value(basalt), Math.Min(Value(slate), Value(other))) - 1 &&
+                    Value(color) <= Math.Max(Value(basalt), Math.Max(Value(slate), Value(other))) + 1;
+            });
+        }
+
         static float Step(uint a, uint b) => Math.Abs((int)(a & 255) - (int)(b & 255)) + Math.Abs((int)(a >> 16 & 255) - (int)(b >> 16 & 255));
+    }
+
+    /// <summary>Basalt and slate change over some metres instead of in the steps of the lattice.</summary>
+    internal static void RocksRunIntoEachOther()
+    {
+        var planet = new CavePlanet(Guid.NewGuid(), CavePlanet.Seed, coal: true);
+        var (borders, hard, soft) = (0, 0f, 0f);
+        for (var y = -60; y < 60; y += 3)
+            for (var z = -60; z < 60; z += 3)
+                for (var x = (long)CavePlanet.Radius - 110; x < (long)CavePlanet.Radius - 4; x++)
+                {
+                    var (place, above) = (new PlanetVector(x, y, z), new PlanetVector(x + 1, y, z));
+                    var (rock, other) = (planet.Field.SampleMaterial(new(x, y, z)), planet.Field.SampleMaterial(new(x + 1, y, z)));
+                    if (rock == other || rock is CavePlanet.Ore or CavePlanet.Coal || other is CavePlanet.Ore or CavePlanet.Coal)
+                        continue;
+                    borders++;
+                    hard += Step(CavePlanet.Color(place, Vector3.UnitZ, rock)!.Value, CavePlanet.Color(above, Vector3.UnitZ, other)!.Value);
+                    soft += Step(planet.Surface(place, Vector3.UnitZ, rock)!.Value, planet.Surface(above, Vector3.UnitZ, other)!.Value);
+                }
+        Check(borders > 100 && soft < 0.65f * hard, $"{borders} borders of basalt have steps of {soft / borders:F1} instead of {hard / borders:F1}.");
+
+        static float Step(uint a, uint b) => Enumerable.Range(0, 3).Sum(channel => Math.Abs((int)(a >> 8 * channel & 255) - (int)(b >> 8 * channel & 255)));
     }
 
     private static void RoundTrip(CavePlanet planet, double forward, double right)
