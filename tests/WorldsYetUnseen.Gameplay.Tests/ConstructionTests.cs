@@ -53,6 +53,55 @@ internal static class ConstructionTests
                 Math.Abs(local.Z - restoredLocal.Z) < 1e-10, "The frozen radial frame reconstructs the same grid location.");
     }
 
+    internal static void OverlapMatchesEveryPair()
+    {
+        var types = Enum.GetValues<ConstructionBlockType>();
+        int overlapping = 0, separate = 0;
+        // Near the origin of a planet and at the largest coordinates, where centers round to about a millimetre.
+        foreach (var radius in new[] { 4_096_000L, 1L << 51 })
+        {
+            var random = new Random(11);
+            for (var round = 0; round < 300; round++)
+            {
+                var anchors = new ConstructionAnchor[random.Next(1, 5)];
+                for (var i = 0; i < anchors.Length; i++)
+                    anchors[i] = new((uint)i + 1, radius, random.Next(-3000, 3000), random.Next(-3000, 3000), ConstructionAnchor.CurrentFrameVersion);
+                var blocks = new List<ConstructionBlock>();
+                var overlap = false;
+                // Every other round ends with the first overlap, so it is the only one.
+                for (uint id = 10; !overlap && blocks.Count < 60; id++)
+                {
+                    var anchor = blocks.Count < anchors.Length ? blocks.Count : random.Next(anchors.Length);
+                    var block = new ConstructionBlock(id, (uint)anchor + 1, (short)random.Next(-10, 10), (short)random.Next(-10, 10),
+                        (short)random.Next(-10, 10), types[random.Next(types.Length)], (byte)random.Next(ConstructionOrientation.Count));
+                    if (!block.TryGetGridBounds(out var bounds))
+                        continue;
+                    var box = block.Box(anchors[anchor]);
+                    overlap = blocks.Any(other => other.AnchorId == block.AnchorId
+                        ? other.TryGetGridBounds(out var taken) && bounds.Intersects(taken)
+                        : box.Intersects(other.Box(anchors[other.AnchorId - 1])));
+                    if (overlap && (round % 2 == 0 || blocks.Count < anchors.Length))
+                    {
+                        overlap = false;
+                        if (id < 2000)
+                            continue;
+                        break;
+                    }
+                    blocks.Add(block);
+                }
+                if (blocks.Count < anchors.Length)
+                    continue;
+                Require(new ConstructionState(1, 10_000, [.. anchors], [.. blocks]).IsValid() == !overlap,
+                    "The overlap check agrees with a comparison of every pair.");
+                if (overlap)
+                    overlapping++;
+                else
+                    separate++;
+            }
+        }
+        Require(overlapping > 100 && separate > 100, $"Both results occur often enough ({overlapping}, {separate}).");
+    }
+
     internal static void AtomicOwnershipAndOverlap()
     {
         var tool = EquippedTool();

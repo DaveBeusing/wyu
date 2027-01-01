@@ -99,18 +99,56 @@ public sealed record ConstructionState(ulong Revision, uint NextId, ImmutableArr
                 anchor < 0 || !block.TryGetGridBounds(out var bounds))
                 return false;
             var box = bounds.Box(frames[anchor]);
-            for (var j = 0; j < i; j++)
-            {
-                var other = geometry[j];
-                if (anchor == other.Anchor ? bounds.Intersects(other.Bounds) : box.Intersects(other.Box))
-                    return false;
-            }
-            geometry[i] = new(anchor, bounds, box);
+            geometry[i] = new(anchor, bounds, box, ConstructionMath.Length(box.HalfExtent));
             usedAnchors |= 1UL << anchor;
             previousId = block.Id;
         }
 
-        return usedAnchors == (1UL << Anchors.Length) - 1;
+        return usedAnchors == (1UL << Anchors.Length) - 1 && !HasOverlap(geometry);
+    }
+
+    // Blocks are compared only while their centers lie within both diagonals on the longest axis of the base.
+    // ConstructionBox.Intersects starts with the same limit, so no overlap is lost. On a shared grid an overlap
+    // is at least one cell deep, far more than the rounding of the centers.
+    private static bool HasOverlap(BlockGeometry[] geometry)
+    {
+        if (geometry.Length < 2)
+            return false;
+
+        var minimum = geometry[0].Box.Center;
+        var maximum = minimum;
+        var largest = 0d;
+        foreach (ref readonly var block in geometry.AsSpan())
+        {
+            var center = block.Box.Center;
+            minimum = new(Math.Min(minimum.X, center.X), Math.Min(minimum.Y, center.Y), Math.Min(minimum.Z, center.Z));
+            maximum = new(Math.Max(maximum.X, center.X), Math.Max(maximum.Y, center.Y), Math.Max(maximum.Z, center.Z));
+            largest = Math.Max(largest, block.Radius);
+        }
+        var size = ConstructionMath.Subtract(maximum, minimum);
+        var centers = new double[geometry.Length];
+        for (var i = 0; i < centers.Length; i++)
+        {
+            var center = geometry[i].Box.Center;
+            centers[i] = size.X >= size.Y && size.X >= size.Z ? center.X : size.Y >= size.Z ? center.Y : center.Z;
+        }
+        Array.Sort(centers, geometry);
+
+        for (var i = 0; i < geometry.Length; i++)
+        {
+            ref readonly var block = ref geometry[i];
+            for (var j = i + 1; j < geometry.Length; j++)
+            {
+                var distance = centers[j] - centers[i];
+                if (distance >= block.Radius + largest)
+                    break;
+                ref readonly var other = ref geometry[j];
+                if (distance < block.Radius + other.Radius &&
+                    (block.Anchor == other.Anchor ? block.Bounds.Intersects(other.Bounds) : block.Box.Intersects(other.Box)))
+                    return true;
+            }
+        }
+        return false;
     }
 
     internal bool Intersects(ConstructionAnchor anchor, ConstructionGridBounds bounds)
@@ -180,7 +218,7 @@ public sealed record ConstructionState(ulong Revision, uint NextId, ImmutableArr
         return -1;
     }
 
-    private readonly record struct BlockGeometry(int Anchor, ConstructionGridBounds Bounds, ConstructionBox Box);
+    private readonly record struct BlockGeometry(int Anchor, ConstructionGridBounds Bounds, ConstructionBox Box, double Radius);
 }
 
 /// <summary>A target from the authoritative snapshot or a proposed, not-yet-owned anchor with ID zero.</summary>
