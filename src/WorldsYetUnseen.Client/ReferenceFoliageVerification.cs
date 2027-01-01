@@ -57,6 +57,23 @@ internal static class ReferenceFoliageVerification
                 Require(position.Y is < 0 or > 1.7f || MathF.Sqrt(position.X * position.X + position.Z * position.Z) < 0.25f, "A warm tree has more than its trunk beside a player.");
         }
 
+        foreach (var plant in new Func<int, RenderMesh>[] { ReferenceFoliage.Tree, ReferenceFoliage.Broadleaf, ReferenceFoliage.Acacia, ReferenceFoliage.Palm, ReferenceFoliage.Bush })
+        {
+            var (near, far) = (Seen(plant(0)), Seen(plant(1)));
+            Require(far.Area / near.Area is > 0.88f and < 1.12f && far.Light / near.Light is > 0.88f and < 1.12f,
+                $"A crown jumps in size or light with its detail: {near} and {far}.");
+        }
+
+        // Buildings keep this cylinder free of leaves: height of the middle, half height and radius.
+        foreach (var (model, plant) in new (ReferencePlant, Func<int, RenderMesh>)[] { (ReferencePlant.Broadleaf, ReferenceFoliage.Broadleaf), (ReferencePlant.Acacia, ReferenceFoliage.Acacia) })
+            for (var lod = 0; lod < 2; lod++)
+                foreach (var position in plant(lod).Positions)
+                {
+                    var crown = ReferenceProps.Crown((int)model)!.Value;
+                    Require(position.Y < crown.X - crown.Y || (position.Y < crown.X + crown.Y + 0.05f &&
+                        MathF.Sqrt(position.X * position.X + position.Z * position.Z) < crown.Z + 0.05f), $"{model} has leaves outside of its crown at {position}.");
+                }
+
         // One light per face: from the colors or from the sun of the engine, never both.
         var shades = new HashSet<uint>(ReferenceFoliage.Rock(0).Colors.ToArray()).Count;
         Require(ReferenceSunlight.Props ? shades == 1 : shades > 8, "A plain rock must hold light in its colors only without sunlight on props.");
@@ -82,7 +99,7 @@ internal static class ReferenceFoliageVerification
                 Require(tint >> 24 == 255 && Math.Max(red, Math.Max(green, blue)) is >= 25 and <= 75 && blue < green, "A prop tint is not a natural linear color.");
                 Require(kind is not (2 or 4 or 5 or 7 or 8 or 9) || green > red, "A plant tint is not green.");
             }
-        Console.WriteLine("PASS: plants, fallen trunks and plain stones: triangle counts, model spheres, shared tree outline at both LODs and natural tints.");
+        Console.WriteLine("PASS: plants, fallen trunks and plain stones: triangle counts, model spheres, shared outline, area and light of crowns at both LODs and natural tints.");
     }
 
     /// <summary>The mapped tree uses the maps and the alpha test that the textured world already has.</summary>
@@ -150,6 +167,55 @@ internal static class ReferenceFoliageVerification
             }
         }
         return reach;
+    }
+
+    // Mean area and mean color of what a mesh shows to four sides.
+    private static (float Area, float Light) Seen(RenderMesh mesh)
+    {
+        const int size = 192;
+        var (area, light) = (0, 0f);
+        var reach = 0f;
+        foreach (var position in mesh.Positions)
+            reach = MathF.Max(reach, position.Length());
+        var scale = size / 2 / reach;
+        for (var view = 0; view < 4; view++)
+        {
+            var (sin, cos) = MathF.SinCos(0.4f + view * MathF.PI / 4);
+            var depth = new float[size * size];
+            var shade = new float[size * size];
+            Array.Fill(depth, float.MaxValue);
+            for (var first = 0; first < mesh.Indices.Length; first += 3)
+                Cover(At(mesh.Indices[first]), At(mesh.Indices[first + 1]), At(mesh.Indices[first + 2]));
+            for (var pixel = 0; pixel < depth.Length; pixel++)
+                if (depth[pixel] < float.MaxValue)
+                    (area, light) = (area + 1, light + shade[pixel]);
+
+            // Place on the picture, distance and color.
+            Vector4 At(uint index)
+            {
+                var position = mesh.Positions[(int)index];
+                return new(size / 2 + scale * (position.X * cos + position.Z * sin), size / 2 + scale * position.Y, position.Z * cos - position.X * sin,
+                    mesh.Colors[(int)index] >> 8 & 255);
+            }
+
+            void Cover(Vector4 a, Vector4 b, Vector4 c)
+            {
+                var whole = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+                if (MathF.Abs(whole) < 1e-6f)
+                    return;
+                for (var y = (int)MathF.Max(0, MathF.Min(a.Y, MathF.Min(b.Y, c.Y))); y < MathF.Min(size, MathF.Max(a.Y, MathF.Max(b.Y, c.Y))); y++)
+                    for (var x = (int)MathF.Max(0, MathF.Min(a.X, MathF.Min(b.X, c.X))); x < MathF.Min(size, MathF.Max(a.X, MathF.Max(b.X, c.X))); x++)
+                    {
+                        var (right, up) = (x + 0.5f - a.X, y + 0.5f - a.Y);
+                        var (u, v) = ((right * (c.Y - a.Y) - up * (c.X - a.X)) / whole, ((b.X - a.X) * up - (b.Y - a.Y) * right) / whole);
+                        var point = a + u * (b - a) + v * (c - a);
+                        if (u < 0 || v < 0 || u + v > 1 || point.Z >= depth[y * size + x])
+                            continue;
+                        (depth[y * size + x], shade[y * size + x]) = (point.Z, point.W);
+                    }
+            }
+        }
+        return (area / (4 * scale * scale), light / area);
     }
 
     private static void Require(bool condition, string message)
