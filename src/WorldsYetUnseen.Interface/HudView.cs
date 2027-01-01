@@ -167,53 +167,65 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
         }
     }
 
-    /// <summary>The target hangs below the reticle and the notices stand on the lower edge. When both do not fit, a refusal keeps
-    /// its room first, then the first notice, then the target, then the rest.</summary>
+    /// <summary>The target hangs below the reticle and the notices stand on the lower edge. When not everything fits, the refusal, the
+    /// errors and the target get their shortest form first and then grow in this order. The rest takes what is left.</summary>
     private static void Middle(Pen pen, in HudFrame state, Box room, bool compact)
     {
         var width = room.Width;
-        var stack = new List<Card>();
+        var free = room.Height;
+        var main = new List<Card>();
+        var errors = new List<Card>();
+        var others = new List<Card>();
         if (state.Hold is { IsVisible: true, Value: { } hold })
-            stack.Add(pen.Hold(hold, state.Hold.Opacity));
+            others.Add(pen.Hold(hold, state.Hold.Opacity));
         var notices = state.State.Notices;
         for (var index = 0; index < Math.Min(notices.Count, HudNotices.Shown); index++)
             if ((index == 0 ? state.Notices.First : index == 1 ? state.Notices.Second : state.Notices.Third) is > 0 and var opacity)
-                stack.Add(pen.Notice(notices[index], opacity));
+                (notices[index].Severity == HudSeverity.Error ? errors : others).Add(pen.Notice(notices[index], opacity));
         if (state.Guide is { IsVisible: true, Value: { } guide })
-            stack.Add(new(Icon.Hint, pen.Palette.Muted, guide.Text, null, guide.Text is null ? guide.Actions : default, state.Guide.Opacity));
+            others.Add(new(Icon.Hint, pen.Palette.Muted, guide.Text, null, guide.Text is null ? guide.Actions : default, state.Guide.Opacity));
 
-        Card? top = state.Refusal is { IsVisible: true, Value: { } refusal }
-            ? pen.Notice(refusal, state.Refusal.Opacity) with { Title = compact ? null : state.Target.Value?.Name }
-            : state.Target is { IsVisible: true, Value: { } target }
-                ? new(Icon.None, pen.Palette.Muted, target.Details, null, target.Actions, state.Target.Opacity) { Title = target.Name } : null;
+        if (state.Refusal is { IsVisible: true, Value: { } refusal })
+            main.Add(pen.Notice(refusal, state.Refusal.Opacity) with { Title = compact ? null : state.Target.Value?.Name, Hangs = true });
+        main.AddRange(errors);
+        if (main is not [{ Hangs: true }, ..] && state.Target is { IsVisible: true, Value: { } target })
+            main.Add(new(Icon.None, pen.Palette.Muted, target.Details, null, target.Actions, state.Target.Opacity) { Title = target.Name, Hangs = true });
 
-        var free = room.Height;
-        if (top is { } upper)
-        {
-            var reserved = stack.Count == 0 ? 0 : Math.Min(stack[0].Height(pen, width), upper.Icon == Icon.None ? room.Height * 0.6f : room.Height * 0.28f) + Gap;
-            free -= pen.Draw(upper, room, room.Height - reserved) + Gap;
-        }
         var shown = new List<(Card Card, float Height)>();
-        foreach (var card in stack)
+        foreach (var card in main)
+            Place(card.Shortest);
+        for (var index = 0; index < shown.Count; index++)
         {
-            var height = card.Height(pen, width);
-            if (height > free)
-            {
-                if (shown.Count > 0)
-                    break;
-                height = card.Trim(pen, width, free).Height(pen, width);
-            }
-            if (height > free)
-                break;
-            shown.Add((card, height));
-            free -= height + Gap;
+            var (card, height) = shown[index];
+            card = (card with { Lines = default }).Trim(pen, width, free + height);
+            shown[index] = (card, card.Height(pen, width));
+            free += height - shown[index].Height;
         }
+        foreach (var card in others)
+            if (!Place(card.Trim(pen, width, free)))
+                break;
+
         var bottom = room.Bottom;
         for (var index = shown.Count - 1; index >= 0; index--)
         {
             var (card, height) = shown[index];
-            pen.Draw(card, new(room.Left, bottom - height, room.Right, bottom), height);
+            if (card.Hangs)
+            {
+                pen.Lay(card, room, draw: true);
+                continue;
+            }
+            pen.Lay(card, room with { Top = bottom - height, Bottom = bottom }, draw: true);
             bottom -= height + Gap;
+        }
+
+        bool Place(Card card)
+        {
+            var height = card.Height(pen, width);
+            if (height > free)
+                return false;
+            shown.Add((card, height));
+            free -= height + Gap;
+            return true;
         }
     }
 
@@ -252,8 +264,13 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
     private readonly record struct Card(Icon Icon, Tone Tone, string? Text, string? Step, HudList<HudAction> Actions, float Opacity)
     {
         internal string? Title { get; init; }
+        /// <summary>Stands below the reticle and not on the lower edge.</summary>
+        internal bool Hangs { get; init; }
         /// <summary>Most lines of the text and of the step. Zero sets no limit, and less hides them.</summary>
         internal (int Text, int Step) Lines { get; init; }
+
+        /// <summary>A target keeps its name and keys, everything else the first line of its text.</summary>
+        internal Card Shortest => this with { Lines = Actions.Count > 0 ? (-1, -1) : (1, -1) };
 
         internal float Height(Pen pen, float width) => pen.Lay(this, Box.At(0, 0, width, 0), draw: false).Height;
 
@@ -266,8 +283,7 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
             for (var lines = 12; lines > 0; lines--)
                 if ((card = this with { Lines = (lines, 2) }).Height(pen, width) <= height)
                     return card;
-            return (card = this with { Lines = (-1, 2) }).Step is not null && card.Height(pen, width) <= height ? card
-                : this with { Lines = Actions.Count > 0 || Title is not null ? (-1, -1) : (1, -1) };
+            return Shortest;
         }
     }
 
