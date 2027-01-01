@@ -14,7 +14,7 @@ Summit Sea is the second world without caves: continents, mountain ranges, river
 | Climate and colors | [Climate zones](climate-zones.md) |
 | Save | profile 6 in the `WYUVOL05` manifest, 5 for worlds with smooth mountains. The numbers never change |
 
-The recipe hash is part of the world identity. A test holds the hash of both recipes, because another value would move the ground under existing saves. The profile in the manifest selects the recipe, so an older world keeps its smooth mountains, and its copies and autosaves do too. The menu only creates worlds with the new recipe and shows the same name for both. Except for the channels and ledges the recipes are equal: sea, coasts, plains, climate and ore stay where a seed had them.
+The recipe hash is part of the world identity. A test holds the hash of both recipes, because another value would move the ground under existing saves. The profile in the manifest selects the recipe, so an older world keeps its smooth mountains, and its copies and autosaves do too. The menu only creates worlds with the new recipe and shows the same name for both. The sea, the climate and the ore stay where a seed had them, and coasts and plains almost do. A few lakes differ, because the ground around them does: seed 42 has 223 instead of 221.
 
 ## Start
 
