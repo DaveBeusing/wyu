@@ -84,6 +84,15 @@ public sealed class ReferenceBiomes
     public uint Color(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
         ? climate.Color(position, material, Level(position, normal)) : Color(position, material);
 
+    /// <summary>The same color with the strength of the fine structure in the top byte. Ground without a climate shows all of it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public uint Surface(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
+        ? climate.Surface(position, material, Level(position, normal)) : Color(position, material);
+
+    /// <summary>Like <see cref="Color(PlanetVector, ushort)"/>, for the globe, whose cells are wider than the patches on a shore.</summary>
+    public uint GlobeColor(PlanetVector position, ushort material) => _climate is { } climate
+        ? climate.WideColor(position, material) : Color(position, material);
+
     /// <summary>Mean color of a wide piece of ground, as one vertex of the globe shows it. Its triangles are wider than most slopes,
     /// so the slopes come from the distant height of the generator.</summary>
     /// <param name="width">Edge of the piece in metres.</param>
@@ -97,7 +106,7 @@ public sealed class ReferenceBiomes
         var edge = width < 4 * step ? 1 : 3;
         var length = Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z);
         if (length < planet.Descriptor.RadiusMeters + lowest)
-            return climate.Color(position, material);
+            return climate.WideColor(position, material);
         double x = position.X / length, y = position.Y / length, z = position.Z / length;
         // Two axes along the ground.
         var turn = Math.Abs(z) < .9 ? 1 / Math.Sqrt(x * x + y * y) : 1 / Math.Sqrt(y * y + z * z);
@@ -111,7 +120,7 @@ public sealed class ReferenceBiomes
             var (slopeX, slopeY) = ((Height(right + step, forward) - height) / step, (Height(right, forward + step) - height) / step);
             // The same place at the height of this part, because the climate knows one place much faster than nine.
             var scale = (planet.Descriptor.RadiusMeters + height) / length;
-            var color = climate.Color(new(position.X * scale, position.Y * scale, position.Z * scale), material, 1 / Math.Sqrt(1 + slopeX * slopeX + slopeY * slopeY));
+            var color = climate.WideColor(new(position.X * scale, position.Y * scale, position.Z * scale), material, 1 / Math.Sqrt(1 + slopeX * slopeX + slopeY * slopeY));
             (red, green, blue) = (red + (int)(color & 255), green + (int)(color >> 8 & 255), blue + (int)(color >> 16 & 255));
         }
         var count = edge * edge;

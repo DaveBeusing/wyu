@@ -108,7 +108,7 @@ internal static partial class ReferenceFoliage
     /// <summary>A spruce without texture maps. It has no normals, so light from above is part of the vertex colors.</summary>
     internal static RenderMesh Tree(int lod) => Plain(Spruce(lod, textured: false));
 
-    /// <summary>A rock without texture maps: the Boulder 01 shape with light from above in the vertex colors. Without maps
+    /// <summary>A rock without texture maps: the Boulder 01 shape with light from above in the vertex colors unless the sun lights it. Without maps
     /// the coarse Boulder is enough up close, and far away a wrapped sphere keeps its outline.</summary>
     internal static RenderMesh Rock(int lod)
     {
@@ -160,6 +160,9 @@ internal static partial class ReferenceFoliage
 
     internal static RenderMesh Scree(int lod) => Shaded(ReferenceStones.ScreeMesh(lod));
 
+    /// <summary>Light of a face of a plain stone. The sun of the engine lights the faces itself, so they all get the value of a level top then.</summary>
+    internal static float StoneLight(Vector3 normal, bool sunlit) => sunlit ? 0.92f : 0.62f + 0.30f * normal.Y + 0.08f * normal.X;
+
     private static RenderMesh Shaded(RenderMesh source)
     {
         var corners = new List<Corner>(source.Indices.Length);
@@ -170,7 +173,7 @@ internal static partial class ReferenceFoliage
             var c = source.Positions[(int)source.Indices[first + 2]];
             var normal = Vector3.Normalize(Vector3.Cross(b - a, c - a));
             // One side is lighter as well. Without it a stone looks flat from every direction.
-            var light = 0.62f + 0.30f * normal.Y + 0.08f * normal.X;
+            var light = StoneLight(normal, ReferenceSunlight.Props);
             for (var corner = 0; corner < 3; corner++)
             {
                 var index = (int)source.Indices[first + corner];

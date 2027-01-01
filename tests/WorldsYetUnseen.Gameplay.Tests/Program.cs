@@ -111,6 +111,7 @@ internal static class Program
             (nameof(ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter), ReferenceClimateTests.OrderThreadsAndHistoryDoNotMatter),
             (nameof(ReferenceClimateTests.WarmPlacesDoNotAllocate), ReferenceClimateTests.WarmPlacesDoNotAllocate),
             (nameof(ReferenceClimateTests.SnowRockAndShoresColorTheGround), ReferenceClimateTests.SnowRockAndShoresColorTheGround),
+            (nameof(ReferenceClimateTests.ShoresHaveWetSandDriftLinesAndSeaweed), ReferenceClimateTests.ShoresHaveWetSandDriftLinesAndSeaweed),
             (nameof(ReferenceClimateTests.RainTurnsToSnowInTheCold), ReferenceClimateTests.RainTurnsToSnowInTheCold),
         ];
         (string Name, Action Run)[] connected =
