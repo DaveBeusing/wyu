@@ -57,6 +57,34 @@ internal static class RainTests
             "It rains above the clouds.");
     }
 
+    internal static void GroundSoaksInRainAndDriesSlowly()
+    {
+        Check(ReferenceWetGround.Step(0, 1, 60) is > 0 and < .05f && ReferenceWetGround.Step(0, 1, 60 * 60) == 1, "Full rain soaks the ground at once or never.");
+        Check(ReferenceWetGround.Step(0, .1f, 60_000) == 0, "Drizzle makes puddles.");
+        Check(ReferenceWetGround.Step(1, 0, 120 * 60) is > .49f and < .51f && ReferenceWetGround.Step(1, 0, 241 * 60) == 0, "Ground does not dry within four minutes.");
+
+        var planet = new ReferencePlanet(Id, 351);
+        var weather = new ReferenceWeather(planet);
+        var ground = planet.FindSpawnCandidates().First();
+        // A player who watches a shower and one who lands after it see the same ground.
+        float seen = 0, worst = 0, wettest = 0;
+        for (ulong tick = ReferenceWeather.InitialTick, end = tick + 3600 * 60; tick < end; tick += 15)
+        {
+            if (tick % 3600 == 0 && tick > ReferenceWeather.InitialTick + 300 * 60)
+                worst = Math.Max(worst, Math.Abs(seen - ReferenceWetGround.Evaluate(weather, planet, ground, tick)));
+            seen = ReferenceWetGround.Step(seen, ReferenceWetGround.Rain(weather, planet, ground, tick), 15);
+            wettest = Math.Max(wettest, seen);
+        }
+        Check(wettest > .7f, $"An hour with heavy rain wets the ground only to {wettest}.");
+        Check(worst < .1f, $"A landing changes how wet the ground is by {worst}.");
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        var clock = Stopwatch.StartNew();
+        for (ulong look = 0; look < 200; look++) ReferenceWetGround.Evaluate(weather, planet, ground, ReferenceWeather.InitialTick + look * 977);
+        var each = clock.Elapsed.TotalMicroseconds / 200;
+        Check((allocated = GC.GetAllocatedBytesForCurrentThread() - allocated) == 0, $"Wet ground allocated {allocated} bytes.");
+        Console.WriteLine(FormattableString.Invariant($"Wet ground: landing differs by {worst:F3}, {each:F0} us for the first look"));
+    }
+
     internal static void RoofsCavesAndHolesDecideWhereRainEnds()
     {
         var foot = new PlanetVector(0, 4096, 0);
