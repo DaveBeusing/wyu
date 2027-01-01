@@ -14,16 +14,17 @@ namespace WorldsYetUnseen.Client;
 /// <param name="Surfaces">Stone and bark on stones, trees and fallen trunks. See <see cref="ReferenceSurfaces"/>.</param>
 /// <param name="WetGround">Rain makes the ground dark and shiny, with puddles. It dries after the shower.</param>
 /// <param name="SeabedLight">Waves draw lines of sunlight on shallow ground. They need <see cref="SeaWaves"/>.</param>
+/// <param name="CloudDetail">Folds, leaning walls and shaded bases on clouds in layers.</param>
 internal readonly partial record struct ImageEffects(bool AmbientShade = false, bool PlantLight = false, bool PlantShadows = false,
     bool CloudShadows = false, bool CaveLight = false, bool SeaWaves = false, bool Ground = false, bool SteadyDetail = false,
     bool SoftDetail = false, bool Surfaces = false, bool WetGround = false,
-    bool SeabedLight = false)
+    bool SeabedLight = false, bool CloudDetail = false)
 {
     internal const string Option = "WYU_IMAGE_EFFECTS";
     private static readonly ImageEffects? Chosen = Parse(Environment.GetEnvironmentVariable(Option));
 
-    /// <summary>Every effect except shadows on plants, which cost too much in a dense forest, and wet ground and sunlight on the
-    /// seabed, whose GPU time is not measured yet.</summary>
+    /// <summary>Every effect except shadows on plants, which cost too much in a dense forest, and wet ground, sunlight on the
+    /// seabed and detailed clouds, whose GPU time is not measured yet.</summary>
     internal static ImageEffects High => new(true, true, false, true, true, true, true, true, true, true);
 
     /// <summary>The start option replaces the settings.</summary>
@@ -61,6 +62,7 @@ internal readonly partial record struct ImageEffects(bool AmbientShade = false, 
                 "stoneBark" => effects with { Surfaces = true },
                 "wetGround" => effects with { WetGround = true },
                 "seabedLight" => effects with { SeabedLight = true },
+                "cloudDetail" => effects with { CloudDetail = true },
                 _ => throw new InvalidOperationException($"{Option} must be high, off or names of effects with commas, but holds \"{name}\"."),
             };
         return effects;

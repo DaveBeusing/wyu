@@ -127,6 +127,7 @@ internal sealed class AlphaSettingsStore(string directory)
                     stoneBark = settings.Image.Surfaces,
                     wetGround = settings.Image.WetGround,
                     seabedLight = settings.Image.SeabedLight,
+                    cloudDetail = settings.Image.CloudDetail,
                     brightness = settings.Brightness,
                     autosave = settings.Autosave,
                     keys = settings.KeyMap.Write()
@@ -193,7 +194,7 @@ internal sealed class AlphaSettingsStore(string directory)
             !ReadFlag("groundTextures", out var ground) || !ReadFlag("steadyDetail", out var steady) || !ReadFlag("softDetail", out var soft) ||
             !ReadFlag("stoneBark", out var surfaces) ||
             !ReadFlag("wetGround", out var wetGround) ||
-            !ReadFlag("seabedLight", out var seabed) ||
+            !ReadFlag("seabedLight", out var seabed) || !ReadFlag("cloudDetail", out var cloudDetail) ||
             !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
         var brightness = AlphaSettings.StandardBrightness;
         if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
@@ -202,7 +203,7 @@ internal sealed class AlphaSettingsStore(string directory)
         if (root.TryGetProperty("keys", out var chosen)) keysRejected = !KeyBindings.TryRead(chosen, out keys);
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
             new(night, clouds, fog, hills, rain, propShadows), brightness, autosave, keys, fullScreen, sea,
-            new(shade, plantLight, plantShadows, cloudShadows, caveLight, waves, ground, steady, soft, surfaces, wetGround, seabed));
+            new(shade, plantLight, plantShadows, cloudShadows, caveLight, waves, ground, steady, soft, surfaces, wetGround, seabed, cloudDetail));
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)
