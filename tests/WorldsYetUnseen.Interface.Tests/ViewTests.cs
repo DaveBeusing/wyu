@@ -63,6 +63,13 @@ internal static partial class ViewTests
                 view.Update(state, page);
                 return view;
             });
+        foreach (var (name, state) in MenuSpecimen.States())
+            yield return ($"menu-{name}", page =>
+            {
+                var view = new MenuView(new WideMeasure());
+                view.Update(MenuSpecimen.InView(state, page), page);
+                return view;
+            });
     }
 
     internal static void EveryViewFitsEveryWindow()
