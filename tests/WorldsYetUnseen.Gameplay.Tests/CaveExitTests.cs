@@ -200,6 +200,44 @@ internal static class CaveExitTests
         static float Curve(float value) => value > 0.008856f ? MathF.Cbrt(value) : 7.787f * value + 16f / 116;
     }
 
+    /// <summary>Ore runs out into the slate around it, but a player still tells each piece of it from slate.</summary>
+    internal static void OreRunsIntoTheRockAroundIt()
+    {
+        var planet = new CavePlanet(Guid.NewGuid(), CavePlanet.Seed, coal: true);
+        var again = new CavePlanet(Guid.NewGuid(), CavePlanet.Seed, coal: true);
+        var (borders, hard, soft, pure, weakest) = (0, 0f, 0f, 0, float.MaxValue);
+        for (var y = -40; y < 40; y++)
+            for (var z = -40; z < 40; z++)
+                for (var x = (long)CavePlanet.Radius - 40; x < (long)CavePlanet.Radius - 20; x += 4)
+                {
+                    var (here, next) = (planet.Descriptor.SampleAt(new(x, y, z)), planet.Descriptor.SampleAt(new(x, y + 1, z)));
+                    if (planet.Field.SampleDensity(here.Vertex) >= 0 || planet.Field.SampleDensity(next.Vertex) >= 0)
+                        continue;
+                    var (rock, other) = (planet.Field.SampleMaterial(here.Vertex), planet.Field.SampleMaterial(next.Vertex));
+                    var (place, beside) = (new PlanetVector(x, y, z), new PlanetVector(x, y + 1, z));
+                    var color = planet.Surface(place, Vector3.UnitZ, rock)!.Value;
+                    Check(color == planet.Surface(place, Vector3.UnitZ, rock) && color == again.Surface(place, Vector3.UnitZ, rock) && color >> 24 == 255,
+                        "The color of a place changed.");
+                    if (rock is CavePlanet.ShallowRock or CavePlanet.DeepRock)
+                        Check(color == CavePlanet.Color(place, Vector3.UnitZ, rock), "Basalt took the color of ore.");
+                    if (rock == CavePlanet.Ore)
+                    {
+                        weakest = Math.Min(weakest, (color & 255) / (float)(color >> 16 & 255));
+                        pure += color == CavePlanet.Color(place, Vector3.UnitZ, rock) ? 1 : 0;
+                    }
+                    if ((rock, other) is not ((CavePlanet.Ore, CavePlanet.MiddleRock) or (CavePlanet.MiddleRock, CavePlanet.Ore)))
+                        continue;
+                    borders++;
+                    hard += Step(CavePlanet.Color(place, Vector3.UnitZ, rock)!.Value, CavePlanet.Color(beside, Vector3.UnitZ, other)!.Value);
+                    soft += Step(color, planet.Surface(beside, Vector3.UnitZ, other)!.Value);
+                }
+        Check(borders > 100 && soft < 0.65f * hard, $"{borders} borders of ore have steps of {soft / borders:F1} instead of {hard / borders:F1}.");
+        // Slate has less red than blue.
+        Check(pure > 100 && weakest > 1.25f, $"{pure} pieces of ore have their full color, and the weakest has {weakest:F2} times as much red as blue.");
+
+        static float Step(uint a, uint b) => Math.Abs((int)(a & 255) - (int)(b & 255)) + Math.Abs((int)(a >> 16 & 255) - (int)(b >> 16 & 255));
+    }
+
     private static void RoundTrip(CavePlanet planet, double forward, double right)
     {
         var state = Start(planet);

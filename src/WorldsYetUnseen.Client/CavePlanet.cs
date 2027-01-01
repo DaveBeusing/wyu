@@ -149,26 +149,82 @@ internal sealed class CavePlanet
     /// <summary>Rock color with layers and patches, so that a wall shows its shape and the player's own movement. Pale dust
     /// marks the floor and a dark tone the ceiling, so that a passage shows where it leads.
     /// It reads only its arguments, so every renderer and every reload gets the same color.</summary>
-    internal static uint? Color(PlanetVector position, Vector3 normal, ushort material)
+    internal static uint? Color(PlanetVector position, Vector3 normal, ushort material) => IsDeposit(material)
+        ? Paint(position, normal, MiddleRock, Albedo(material), 1) : Paint(position, normal, material, default, 0);
+
+    /// <summary>The color of the terrain. Slate, ore and coal run into each other over about three metres. With one color per
+    /// material their border would follow the one-metre lattice in steps.</summary>
+    internal uint? Surface(PlanetVector position, Vector3 normal, ushort material)
     {
         // A terrain mesh asks for every corner once per triangle, about six times in short order.
-        var recent = _recent ??= new Known[1 << RecentBits];
+        var memory = _memory;
+        if (memory?.Owner != this)
+            _memory = memory = new(this);
         var hash = BitConverter.DoubleToUInt64Bits(position.X) ^ BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Y), 21) ^
             BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Z), 42);
-        ref var known = ref recent[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> (64 - RecentBits))];
+        ref var known = ref memory.Corners[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> (64 - CornerBits))];
         if (known.Color != 0 && known.Position == position && known.Normal == normal && known.Material == material)
             return known.Color;
-        var color = Paint(position, normal, material);
+        var color = Blend(memory, position, normal, material);
         known = new(position, normal, color, material);
         return color;
     }
 
-    private const int RecentBits = 10;
-    [ThreadStatic] private static Known[]? _recent;
+    private const int CornerBits = 10, CellBits = 11;
+    [ThreadStatic] private static Memory? _memory;
+
+    private sealed class Memory(CavePlanet owner)
+    {
+        internal readonly CavePlanet Owner = owner;
+        internal readonly Known[] Corners = new Known[1 << CornerBits];
+        internal readonly Cell[] Cells = new Cell[1 << CellBits];
+    }
 
     private readonly record struct Known(PlanetVector Position, Vector3 Normal, uint Color, ushort Material);
 
-    private static uint Paint(PlanetVector position, Vector3 normal, ushort material)
+    // A material of zero marks an empty place.
+    private readonly record struct Cell(LatticeCoordinate Place, ushort Material);
+
+    private const float OwnShare = 0.4f, SampleShare = (1 - OwnShare) / 4, SampleReach = 1.3f, SampleDepth = 0.9f;
+
+    private uint Blend(Memory memory, PlanetVector position, Vector3 normal, ushort material)
+    {
+        if (!IsSlateOrDeposit(material) || normal == Vector3.Zero)
+            return Color(position, normal, material)!.Value;
+        // Four places around the corner, inside the rock: the generator has no ore in the air of a cave.
+        var side = Vector3.Normalize(Vector3.Cross(normal, MathF.Abs(normal.X) < 0.7f ? Vector3.UnitX : Vector3.UnitY));
+        var other = Vector3.Cross(normal, side);
+        var (share, sum) = IsDeposit(material) ? (OwnShare, OwnShare * Albedo(material)) : (0, Vector3.Zero);
+        for (var index = 0; index < 4; index++)
+        {
+            var offset = (index < 2 ? side : other) * ((index & 1) == 0 ? SampleReach : -SampleReach) - SampleDepth * normal;
+            var near = Generated(memory, Descriptor.SampleAt(new(position.X + offset.X, position.Y + offset.Y, position.Z + offset.Z)).Vertex);
+            // Dark and brown basalt keep their border.
+            if (!IsSlateOrDeposit(near))
+                near = material;
+            if (!IsDeposit(near))
+                continue;
+            share += SampleShare;
+            sum += SampleShare * Albedo(near);
+        }
+        return share == 0 ? Color(position, normal, material)!.Value : Paint(position, normal, MiddleRock, sum / share, Math.Min(share, 1));
+    }
+
+    // The generated material never changes, so a reload or a neighboring mesh gets the same colors even after digging.
+    private ushort Generated(Memory memory, LatticeCoordinate place)
+    {
+        var hash = unchecked((ulong)place.X * 0x9E3779B97F4A7C15UL ^ (ulong)place.Y * 0xC2B2AE3D27D4EB4FUL ^ (ulong)place.Z * 0x165667B19E3779F9UL);
+        ref var cell = ref memory.Cells[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> (64 - CellBits))];
+        if (cell.Material == 0 || cell.Place != place)
+            cell = new(place, Field.SampleMaterial(place));
+        return cell.Material;
+    }
+
+    private static bool IsDeposit(ushort material) => material is Ore or Coal;
+    private static bool IsSlateOrDeposit(ushort material) => material is MiddleRock or Ore or Coal;
+
+    // The share of a deposit from 0 to 1 covers the rock around it.
+    private static uint Paint(PlanetVector position, Vector3 normal, ushort rock, Vector3 deposit, float share)
     {
         // One noise serves both: it runs for every corner that is packed.
         var patches = Noise(position.X * PatchFrequency, position.Y * PatchFrequency, position.Z * PatchFrequency);
@@ -176,17 +232,14 @@ internal sealed class CavePlanet
         var radius = FlightVector.Length(position);
         var layer = radius * LayerFrequency + 1.5 * patches;
         var shade = 0.70f + 0.36f * patches + 0.24f * Smooth(Math.Abs(layer - 2 * Math.Floor(layer / 2) - 1));
-        var color = Albedo(material) * shade;
+        var color = Vector3.Lerp(Albedo(rock), deposit, share) * shade;
         // 1 on level ground, 0 on a wall and -1 on a ceiling.
         var level = (float)((position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z) / radius);
         if (level < 0)
             return Pack(color * (1 - CeilingShade * Smooth(Math.Min(1, -level / 0.8))));
-        // Ore and coal have no dust, so that a player finds them on the floor too.
-        if (material is Ore or Coal)
-            return Pack(color);
-        // The patches let the edge of the dust climb and fall on the slopes.
-        var dust = DustShare * Smooth(Math.Clamp((level + 0.3 * patches - 0.55) / 0.3, 0, 1));
-        return Pack(Vector3.Lerp(color, DustTone(patches), dust));
+        // Ore and coal have no dust, so that a player finds them on the floor too. The patches let the edge of the dust climb and fall on the slopes.
+        var dust = (1 - share) * DustShare * Smooth(Math.Clamp((level + 0.3 * patches - 0.55) / 0.3, 0, 1));
+        return Pack(color + dust * (DustTone(patches) - Albedo(rock) * shade));
     }
 
     private static Vector3 Albedo(ushort material) => material switch
