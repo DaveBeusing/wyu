@@ -171,6 +171,15 @@ internal sealed partial class VolumeExploration
         while (ReferenceRain.Strength(_opticalWeather!, Descriptor, state.Position, _environmentTick, 0) > 0) _environmentTick += 60;
         Hear(90);
         Check(_rainLevel == 0 && !Loud() && See() is { Strength: 0, GroundWet: > .1f }, $"The ground dries with the last drop ({_groundWet}).");
+        // The player is put somewhere else. The ground there follows from its own weather, not from the shower here.
+        _groundWet = 1;
+        _rainFoot = Scale(_rainFoot, 1.1);
+        ObserveRain(terrain, state.Position);
+        Check(_groundWet == ReferenceWetGround.Evaluate(_opticalWeather!, world, state.Position, _environmentTick), "A jump keeps the wet ground of the old place.");
+        // At the mouth of a cave the land turns wet over two seconds.
+        (_groundLook, _groundOpen, _groundOpenTarget) = (_environmentTick - 2 * GroundLookTicks, 0, 1);
+        FollowOpenGround(state.Position);
+        Check(_groundOpen == GroundOpenStep, $"The land turns wet at once ({_groundOpen}).");
         Check(OpenGround([float.NaN, 9, 12], 2) == 0 && OpenGround(new float[RainShelter.Columns], 2) == 1, "A cave has wet ground.");
         ApplyAudioSettings(plain);
         Check(See() is null, "Wet ground shows without its switch.");

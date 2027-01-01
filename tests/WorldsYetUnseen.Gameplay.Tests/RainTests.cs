@@ -148,6 +148,22 @@ internal static class RainTests
         Console.WriteLine(FormattableString.Invariant($"Rain map: {clock.Elapsed.TotalMicroseconds / 2_000:F1} us per step without the terrain rays"));
     }
 
+    internal static void ALongWalkKeepsTheMapKnown()
+    {
+        var foot = new PlanetVector(0, 4096, 0);
+        // A long walk moves the fixed point of the map. The ground around the player stays known, also below a roof.
+        var walked = Settle(new World { Roof = 140, RoofHeight = 5 }, foot, out var roofed);
+        var tops = new float[RainShelter.Columns];
+        for (var x = 0d; x < 135; x += .07)
+        {
+            walked.Update(new(x, 4096, 0), 1, 16, ref roofed);
+            if (x < 1) continue;
+            walked.ReadTops(tops);
+            Check(tops.Count(float.IsNaN) <= RainShelter.Width * 3, $"The map forgot {tops.Count(float.IsNaN)} columns after {x:F1} m.");
+            Check(walked.TopAbove(new(x, 4096, 0)) is { } carried && Math.Abs(carried - 5) < .2, $"The roof moved to {walked.TopAbove(new(x, 4096, 0))} m after {x:F1} m.");
+        }
+    }
+
     internal static void HeightsForThePictureFollowTheMap()
     {
         var foot = new PlanetVector(0, 4096, 0);
