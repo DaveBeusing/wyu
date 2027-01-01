@@ -98,7 +98,7 @@ The first flight without a delay was the outlier with a gap of 583 ms at takeoff
 
 ## First steps of a world
 
-The first frames after loading run code that nothing has called before. In ten recorded starts on the reference machine, the gap after the first terrain frame was 237 to 406 ms, and 146 to 193 ms with precompiled code. The client therefore compiles the walking loop in the background from the moment its window opens, so this usually happens while the player still chooses a world. `CodePreparation` follows the direct calls, so there is no list of methods to maintain. Proofs, flights and dialogs are left out.
+The first frames after loading run code that nothing has called before. In ten recorded starts on the reference machine, the gap after the first terrain frame was 237 to 406 ms, and 146 to 193 ms with precompiled code. The client therefore compiles the render thread and the walking loop in the background from the moment its window opens, so this usually happens while the player still chooses a world. `CodePreparation` follows the direct calls, so there is no list of methods to maintain. Proofs, flights and dialogs are left out.
 
 `WYU_PREPARE_CODE=off` restores the previous start for comparisons. With `WYU_WP13_MEASURE=on`, `prepare-code` measures the background work and `first-steps` the time from the loaded terrain to the third step, with the methods compiled in it.
 
