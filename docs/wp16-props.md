@@ -39,8 +39,12 @@ places the same props.
 for views without texture maps. Prop IDs, places, scales, model spheres, LOD distances, collision and saves do not change.
 
 - **Grass:** a clump of thin bent blades, dark at the root, some of them dry.
-- **Trees:** a spruce with whorls of single drooping branches around dark jagged skirts. Far away the skirts
-  alone are the crown, as bright as the near crown. The textured world draws the same shapes with the bark and needle maps that it already loads. The tree preview modes keep their own mesh.
+- **Trees:** a spruce with whorls of hanging boughs around dark jagged skirts. Each bough has twigs on both sides. Far away the skirts
+  alone are the crown, with spikes of uneven length and height. The textured world keeps whole branches instead of twigs, with the bark
+  and needle maps that it already loads, because the map draws the needles. The tree preview modes keep their own mesh.
+- **Round crowns:** broadleaf trees and bushes are made of rounded clumps. The leaves lie along the surface of their clump, so the sun
+  lights each clump from one side, and below it is dark. Far away the same clumps are a few large sprays of leaves.
+  `--cooked-static-asset-proof` checks that near and far crowns cover the same area in the same light, within 12 %.
 - **Rocks and scree:** the shapes of the textured stones. Rocks use the coarse Boulder 01 up close and a small sphere wrapped
   around it far away. They have no normals, so light from above is part of the colors.
 - **Colors:** all colors are linear light. The instance tint is the brightest color of a prop, with a small seeded variation.
