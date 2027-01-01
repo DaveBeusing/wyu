@@ -73,6 +73,9 @@ internal sealed partial class VolumeExploration
     // Frozen part of what falls, from 0 to 1. It follows the air and moves as slowly as the strength.
     private float _rainSnow, _rainSnowTarget;
     private float? _rainStrength;
+    // Null while the picture shows no wet ground. The next look then reads the weather of the last minutes.
+    private float? _groundWet;
+    private float _groundOpen;
 
     // The weather clock moves by one with each observed tick. After a flight it has moved on without anyone looking.
     private bool RainIsCurrent => _environmentTick - _rainTick <= 1;
@@ -83,19 +86,22 @@ internal sealed partial class VolumeExploration
     private void ObserveRain(VolumeStreamingCoordinator terrain, PlanetVector foot)
     {
         if (!RainEnabled) return;
-        if (!RainIsCurrent) (_rainStrength, _rainLevel) = (null, 0);
+        if (!RainIsCurrent) (_rainStrength, _rainLevel, _groundWet) = (null, 0, null);
         _rainTick = _environmentTick;
         var first = _rainStrength is null;
         if (first || _tick % RainWeatherTicks == 0)
         {
             _rainStrength = ReferenceRain.Strength(_opticalWeather!, Descriptor, foot, _environmentTick, 0);
             _rainSnowTarget = (float)ReferenceSnowfall.Share(reference!, foot, _environmentTick, _rainStrength.Value);
+            _groundWet = !AudioSettings.Image.Shown.WetGround ? null :
+                _groundWet is { } wet ? ReferenceWetGround.Step(wet, _rainStrength.Value * (1 - _rainSnowTarget), RainWeatherTicks) :
+                ReferenceWetGround.Evaluate(_opticalWeather!, reference!, foot, _environmentTick);
         }
         var gap = _rainStrength!.Value - _rainFall;
         _rainFall = first || Math.Abs(gap) < RainSettled ? _rainStrength.Value : _rainFall + gap * RainEase;
         var change = _rainSnowTarget - _rainSnow;
         _rainSnow = first || Math.Abs(change) < RainSettled ? _rainSnowTarget : _rainSnow + change * RainEase;
-        if (_rainFall > 0) UpdateRainShelter(terrain, foot);
+        if (_rainFall > 0 || _groundWet > 0) UpdateRainShelter(terrain, foot);
         if (_audio is null) return;
         // Snow falls without a sound.
         var target = _rainFall > 0 ? _rainFall * (1 - _rainSnow) * _rainShelter!.Exposure(foot) : 0;
@@ -128,8 +134,9 @@ internal sealed partial class VolumeExploration
     /// <summary>The rain that the player hears, as drops around the camera. Null keeps the picture as it was.</summary>
     private RenderRain? VisibleRain(in VolumeCamera camera, (ulong Tick, double Fraction) clock)
     {
-        // Drops need the clouds that they fall from.
-        if (!RainEnabled || !RainIsCurrent || _rainFall <= 0 || _rainShelter is not { } shelter || camera.Sky?.CloudLighting is not { } light ||
+        var wet = AudioSettings.Image.Shown.WetGround ? _groundWet ?? 0 : 0;
+        // Drops need the clouds that they fall from. Wet ground stays after them.
+        if (!RainEnabled || !RainIsCurrent || _rainFall <= 0 && wet <= 0 || _rainShelter is not { } shelter || camera.Sky?.CloudLighting is not { } light ||
             WaterDepth(camera.Position) > 0 || shelter.Locate(camera.Position) is not { } eye)
             return null;
         const double limit = RenderRain.MaximumEyeMeters;
@@ -142,6 +149,7 @@ internal sealed partial class VolumeExploration
             var (x, y) = shelter.ReadTops(tops);
             (_rainGround, _rainGroundRevision) = (new(x, y, tops), shelter.Revision);
             _snowGroundWaterClear = reference?.Climate is not null && SnowGroundWaterClear(camera.Position, eye, shelter, x, y, tops);
+            _groundOpen = OpenGround(tops, (float)eye.Up);
         }
         return new(_rainFall, ToVector3(shelter.East), ToVector3(shelter.Up), new((float)eye.East, (float)eye.North, (float)eye.Up),
             seconds, DropLight(light), _rainGround)
@@ -149,9 +157,22 @@ internal sealed partial class VolumeExploration
             Snow = _rainSnow,
             GroundSnow = reference?.Climate is not null && _snowGroundWaterClear && _snowGroundDepositsClear &&
                 _snowGroundDepositView == _published && SnowGroundClear(camera.Position, eye, shelter) ? 1 : 0,
+            // Falling snow covers the puddles.
+            GroundWet = wet * (1 - _rainSnow) * _groundOpen,
         };
 
         static Vector3 ToVector3(PlanetVector value) => new((float)value.X, (float)value.Y, (float)value.Z);
+    }
+
+    // The renderer takes all ground beyond the map for open. In a cave every column of the map has a roof, so nothing there is wet.
+    // A camera that leaves the cave sees the ground turn wet with the first open columns.
+    private static float OpenGround(ReadOnlySpan<float> tops, float eye)
+    {
+        var open = 0;
+        foreach (var top in tops)
+            if (top <= eye + 1)
+                open++;
+        return Math.Min(1, open / (float)RainShelter.Width);
     }
 
     private static bool SnowGroundKeepsDepositsBare(VolumeStreamingLease lease)

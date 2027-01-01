@@ -162,6 +162,21 @@ internal sealed partial class VolumeExploration
         Hear(120);
         Check(_rainLevel == 0 && !Loud() && See() is null, "Rain stays after the shower.");
 
+        // Wet ground outlasts the shower in the picture alone. A roof over the whole map keeps it dry.
+        var plain = AudioSettings;
+        ApplyAudioSettings(plain with { Image = plain.Image with { WetGround = true } });
+        _environmentTick = Weather(rain: true);
+        Hear(90);
+        Check(See() is { Strength: > .6f, GroundWet: > 0 }, "Rain leaves the ground dry.");
+        while (ReferenceRain.Strength(_opticalWeather!, Descriptor, state.Position, _environmentTick, 0) > 0) _environmentTick += 60;
+        Hear(90);
+        Check(_rainLevel == 0 && !Loud() && See() is { Strength: 0, GroundWet: > .1f }, $"The ground dries with the last drop ({_groundWet}).");
+        Check(OpenGround([float.NaN, 9, 12], 2) == 0 && OpenGround(new float[RainShelter.Columns], 2) == 1, "A cave has wet ground.");
+        ApplyAudioSettings(plain);
+        Check(See() is null, "Wet ground shows without its switch.");
+        _environmentTick = Weather(rain: false);
+        Hear(120);
+
         // The picture needs no sound device.
         _audio = null;
         _environmentTick = Weather(rain: true);
