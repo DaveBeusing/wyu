@@ -43,6 +43,12 @@ public sealed class ReferenceClimate
     private const double Coldest = -32, Hottest = 32;
     // Part of the ground color that a closed group of trees replaces.
     private const double FloorShare = .85;
+    // Part of the fine structure that shows on sand and on snow. Rock, soil and grass show all of it.
+    private const double SandGrain = .45, SnowGrain = .3;
+    // Metres above the water where no patch of sand reaches and where the last seaweed grows.
+    private const double ShoreTop = 3.05, WeedEnd = -22;
+    // Depth in metres where seaweed starts, and the mean part of the floor that it covers.
+    private const double WeedStart = 1.2, WeedShare = .3;
     // Linear values like the rock of the Ember worlds: rust brown and almost black.
     private const uint OreColor = 0xff0e2048, CoalColor = 0xff060607;
     private const int CellSize = 64, CellSlots = 1024;
@@ -89,10 +95,14 @@ public sealed class ReferenceClimate
         return LakeLevel(Read((int)Math.Floor(position.X * scale), (int)Math.Floor(position.Y * scale), (int)Math.Floor(position.Z * scale)), position, scale);
     }
 
-    /// <summary>Ground color for the terrain vertices, which hold linear values. The height of the position above the sea or its lake
+    /// <summary>The opaque ground color without the strength of the fine structure. See <see cref="Surface"/>.</summary>
+    public uint Color(PlanetVector position, ushort material, double level = 1) => 0xff000000u | Surface(position, material, level);
+
+    /// <summary>Ground color for the terrain vertices, which hold linear values. The top byte is the strength of the fine structure,
+    /// 255 for all of it. The height of the position above the sea or its lake
     /// decides about beach, floor and snow.</summary>
     /// <param name="level">1 on level ground, 0 on a vertical wall. Steep ground shows rock and holds no snow.</param>
-    public uint Color(PlanetVector position, ushort material, double level = 1)
+    public uint Surface(PlanetVector position, ushort material, double level = 1)
     {
         // Ore and coal lie bare wherever they show, also below snow and leaves. A player must find them again.
         if (ReferencePlanet.IsDeposit(material))
@@ -137,12 +147,17 @@ public sealed class ReferenceClimate
         return ref recent.Values[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> 54)];
     }
 
-    private uint Paint(PlanetVector position, ushort material, double level)
+    /// <summary>Color of level ground for a vertex that stands for a much wider piece of ground than one patch on a shore.
+    /// It has the mean of the patches, which would be random spots at such distances.</summary>
+    public uint WideColor(PlanetVector position, ushort material) =>
+        ReferencePlanet.IsDeposit(material) ? Color(position, material) : 0xff000000u | Paint(position, material, 1, wide: true);
+
+    private uint Paint(PlanetVector position, ushort material, double level, bool wide = false)
     {
         ReadPlace(position, out var temperature, out var moisture, out var height, out var water);
         height -= water;
         ref readonly var entry = ref Table[Index(temperature, moisture)];
-        double red = entry.Red, green = entry.Green, blue = entry.Blue;
+        double red = entry.Red, green = entry.Green, blue = entry.Blue, grain = 1;
 
         // Needles, dead leaves and shade under the groups of trees. Beach, rock and snow lie on top of it.
         if (height > .4 && level > .62 && Trees(temperature, moisture) is > 0 and var trees)
@@ -151,27 +166,63 @@ public sealed class ReferenceClimate
             Blend(ref red, ref green, ref blue, 66, 58, 38, shade);
         }
 
-        // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
-        // coasts rise slowly. It darkens with the depth.
-        if (height < 2.6)
-        {
-            var shore = 1 - Smooth((height - .4) / 2.2);
-            var warm = Smooth((temperature + 2) / 10);
-            var light = 1 - .55 * Smooth(-height / 30);
-            Blend(ref red, ref green, ref blue, (128 + 82 * warm) * light, (128 + 62 * warm) * light, (126 + 20 * warm) * light, shore);
-        }
+        if (height < ShoreTop)
+            PaintShore(position, temperature, height, level, wide, ref red, ref green, ref blue, ref grain);
         // Rock shows from a slope of 26 degrees and covers everything from 41 degrees.
         if (level < RockStart)
-            Blend(ref red, ref green, ref blue, 112, 106, 101, Smooth((RockStart - level) / RockRange));
+        {
+            var rock = Smooth((RockStart - level) / RockRange);
+            Blend(ref red, ref green, ref blue, 112, 106, 101, rock);
+            grain += (1 - grain) * rock;
+        }
         // Waves keep the lowest metre almost free of snow.
         if (temperature < SnowStart && height > .4)
         {
             var snow = Snow(temperature) * Smooth((level - .62) / .16) * Smooth((height - .4) / 2.4);
             Blend(ref red, ref green, ref blue, 236, 241, 248, snow);
+            grain += (SnowGrain - grain) * snow;
         }
         if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
             red = Math.Min(255, red + 8);
-        return 0xff000000u | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
+        return (uint)(255 * grain + .5) << 24 | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
+    }
+
+    // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
+    // coasts rise slowly. The patches keep its edges from following one height.
+    private void PaintShore(PlanetVector position, double temperature, double height, double level, bool wide,
+        ref double red, ref double green, ref double blue, ref double grain)
+    {
+        double patches = 0, tufts = 0;
+        if (height > WeedEnd && !wide)
+        {
+            patches = Noise(position.X * (1 / 7d), position.Y * (1 / 7d), position.Z * (1 / 7d), 4);
+            if (height > -WeedStart)
+                tufts = Noise(position.X * (1 / 3.2), position.Y * (1 / 3.2), position.Z * (1 / 3.2), 5);
+        }
+        var shore = 1 - Smooth((height + .6 * patches + .35 * tufts - .9) / 1.3);
+        if (shore <= 0)
+            return;
+        var warm = Smooth((temperature + 2) / 10);
+        // It darkens with the depth. Waves keep a strip above the water wet. In shallow water the sun plays on the sand.
+        var light = 1 - .55 * Smooth(-height / 30) - .24 * Smooth((.55 + .25 * patches - height) / .4) * Smooth((height + 2.5) / 2.5);
+        double r = (128 + 82 * warm) * light, g = (128 + 62 * warm) * light, b = (126 + 20 * warm) * light;
+        if (height > 0)
+        {
+            // What the highest waves left behind lies in pieces along one line. Steep ground does not hold it.
+            var line = Smooth(1 - Math.Abs(height + .3 * patches - .9) / .22) * Smooth((tufts + .1) / .7) * Smooth((level - .83) / .07);
+            Blend(ref r, ref g, ref b, 92, 78, 56, .5 * line);
+        }
+        else if (height is > WeedEnd and < -WeedStart)
+        {
+            // Meadows of seaweed, which need light and a mild sea. They are wider than the triangles of distant ground,
+            // so that they do not turn into random spots there. The small patches only shape their edges.
+            var meadow = wide ? WeedShare
+                : Smooth((Noise(position.X * (1 / 32d), position.Y * (1 / 32d), position.Z * (1 / 32d), 6) + .2 * patches + .05) / .6);
+            var weed = meadow * Smooth((-height - WeedStart) / 1.5) * Smooth((height - WeedEnd) / 8) * (.35 + .65 * warm);
+            Blend(ref r, ref g, ref b, 52, 74, 44, .7 * weed);
+        }
+        Blend(ref red, ref green, ref blue, r, g, b, shore);
+        grain += (SandGrain - grain) * shore;
     }
 
     /// <summary>Air temperature at a time of the day. Dry air changes more between day and night.</summary>

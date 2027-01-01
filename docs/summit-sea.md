@@ -52,7 +52,7 @@ Between the trees stand patches of ferns, at the edges of groups more bushes, an
 
 | Model | Triangles near / far | Drawn up to |
 | --- | ---: | ---: |
-| Broadleaf tree | 414 / 86 | 128 m, on the hills 400 m |
+| Broadleaf tree | 414 / 64 | 128 m, on the hills 400 m |
 | Patch of ferns | 320 / 48 | 40 m |
 | Bush | 150 / 40 | 80 m |
 | Fallen trunk | 41 / 12 | 96 m |

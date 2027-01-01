@@ -80,7 +80,16 @@ public sealed class ReferenceBiomes
     /// <param name="normal">Outward and of any length but zero.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Color(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
+        ? 0xff000000u | climate.SurfaceColor(position, normal, material) : Color(position, material);
+
+    /// <summary>The same color with the strength of the fine structure in the top byte. Ground without a climate shows all of it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public uint Surface(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
         ? climate.SurfaceColor(position, normal, material) : Color(position, material);
+
+    /// <summary>Like <see cref="Color(PlanetVector, ushort)"/>, for the globe, whose cells are wider than the patches on a shore.</summary>
+    public uint GlobeColor(PlanetVector position, ushort material) => _climate is { } climate
+        ? climate.WideColor(position, material) : Color(position, material);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int Index(PlanetVector position) =>
