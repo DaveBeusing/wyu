@@ -19,8 +19,9 @@ internal readonly partial record struct ImageEffects(bool AmbientShade = false, 
     internal const string Option = "WYU_IMAGE_EFFECTS";
     private static readonly ImageEffects? Chosen = Parse(Environment.GetEnvironmentVariable(Option));
 
-    /// <summary>Every effect except shadows on plants, which cost too much in a dense forest.</summary>
-    internal static ImageEffects High => new(true, true, false, true, true, true, true, true, true, true);
+    /// <summary>Every effect except shadows on plants, which cost too much in a dense forest, and sunlight on the seabed, whose cost
+    /// is not measured yet.</summary>
+    internal static ImageEffects High => new(true, true, false, true, true, true, true, true, true);
 
     /// <summary>The start option replaces the settings.</summary>
     internal static bool SetByOption => Chosen.HasValue;
