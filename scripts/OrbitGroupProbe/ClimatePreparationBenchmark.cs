@@ -19,7 +19,7 @@ internal static class ClimatePreparationBenchmark
     private const int WarmupPairs = 2, MeasuredPairs = 250, WarmQueries = 1_000_000;
     private const double Limit = 1.10;
     private const string RuntimeSettings = "System.Runtime.TieredCompilation";
-    private static readonly string[] PaletteFields = ["_climate", "_palette", "_x", "_y", "_z"];
+    private static readonly string[] PaletteFields = ["_climate", "_palette", "_planet", "_x", "_y", "_z"];
     private static readonly string[] EngineNames = ["Groundwork.Audio.dll", "Groundwork.Core.dll", "Groundwork.Diagnostics.dll",
         "Groundwork.Ecs.dll", "Groundwork.Jobs.dll", "Groundwork.Persistence.dll", "Groundwork.Physics.Bepu.dll",
         "Groundwork.Platform.Windows.dll", "Groundwork.Rendering.dll", "Groundwork.Rendering.D3D12.dll",
@@ -100,8 +100,8 @@ internal static class ClimatePreparationBenchmark
             ReferenceEquals(climate.GetValue(on), expectedClimate) && ReferenceEquals(climate.GetValue(off), expectedClimate),
             "The reviewed private climate field schema changed.");
         var fields = biomes.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-        Require(fields.Length == 5 && fields.Select(member => member.Name).Order().SequenceEqual(PaletteFields) && fields.All(member => member.IsInitOnly && !member.IsStatic),
-            "The reviewed five-field immutable palette schema changed.");
+        Require(fields.Length == PaletteFields.Length && fields.Select(member => member.Name).Order().SequenceEqual(PaletteFields) && fields.All(member => member.IsInitOnly && !member.IsStatic),
+            "The reviewed immutable palette schema changed.");
         var originalValues = fields.Select(member => member.GetValue(on)).ToArray();
         var paletteField = fields.Single(member => member.Name == "_palette");
         Require(paletteField.FieldType.IsArray && paletteField.FieldType.GetElementType()!.IsValueType,

@@ -147,10 +147,10 @@ public sealed class ReferenceClimate
         return ref recent.Values[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> 54)];
     }
 
-    /// <summary>Color of level ground for a vertex that stands for a much wider piece of ground than one patch on a shore.
+    /// <summary>Color for a vertex that stands for a much wider piece of ground than one patch on a shore.
     /// It has the mean of the patches, which would be random spots at such distances.</summary>
-    public uint WideColor(PlanetVector position, ushort material) =>
-        ReferencePlanet.IsDeposit(material) ? Color(position, material) : 0xff000000u | Paint(position, material, 1, wide: true);
+    public uint WideColor(PlanetVector position, ushort material, double level = 1) =>
+        ReferencePlanet.IsDeposit(material) ? Color(position, material) : 0xff000000u | Paint(position, material, level, wide: true);
 
     private uint Paint(PlanetVector position, ushort material, double level, bool wide = false)
     {

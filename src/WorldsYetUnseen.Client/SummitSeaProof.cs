@@ -130,6 +130,7 @@ internal static partial class GameHost
         var (plain, mountain) = (Rock(start), Rock(summit));
         if (plain > .25 || mountain is < .1 or > .6 || mountain < plain)
             throw new InvalidOperationException($"Rock covers {plain:P1} of the ground at the start and {mountain:P1} at the summit.");
+        LookFromSpace();
         var watch = Stopwatch.StartNew();
         const int count = 200_000;
         var up = Unit(summit);
@@ -137,6 +138,49 @@ internal static partial class GameHost
             _ = biomes.Color(new(summit.X + index % 400, summit.Y + index / 400, summit.Z), new((float)up.X, (float)up.Y, (float)up.Z + index % 7 * .1f), 1);
         Console.WriteLine(FormattableString.Invariant(
             $"PASS: rock of seed {planet.Descriptor.Seed} on {plain:P1} of the ground at the start and {mountain:P1} at the summit, {watch.Elapsed.TotalNanoseconds / count:0} ns for each new vertex."));
+
+        // Around the summit, the globe has the mean color of the slopes that it is too coarse to show.
+        void LookFromSpace()
+        {
+            const double half = 400;
+            var radius = planet.Descriptor.RadiusMeters;
+            var width = ProceduralGlobe.CellWidth(planet.Descriptor);
+            var axis = Unit(summit);
+            var east = Unit(new(axis.Y, -axis.X, 0));
+            var north = new PlanetVector(axis.Y * east.Z - axis.Z * east.Y, axis.Z * east.X - axis.X * east.Z, axis.X * east.Y - axis.Y * east.X);
+            var hills = PlanetDistantTerrain.Build(planet.Field, VolumeStreamingSelection.Select(planet.Descriptor, summit, east), 800, token);
+            var origin = hills.Mesh.Origin;
+            var (near, globe, plain) = (Vector3.Zero, Vector3.Zero, Vector3.Zero);
+            var all = 0f;
+            foreach (ref readonly var triangle in hills.Mesh.Triangles)
+            {
+                var vertex = triangle.A;
+                var place = new PlanetVector(origin.X + (double)vertex.Position.X, origin.Y + (double)vertex.Position.Y, origin.Z + (double)vertex.Position.Z);
+                if (Math.Abs(Dot(place, east)) > half || Math.Abs(Dot(place, north)) > half)
+                    continue;
+                // The area as seen from above.
+                var area = MathF.Abs(Vector3.Dot(Vector3.Cross(triangle.B.Position - vertex.Position, triangle.C.Position - vertex.Position), ProceduralGlobe.Float(axis)));
+                near += area * Channels(biomes.Color(place, vertex.Normal, vertex.Material));
+                all += area;
+            }
+            const int edge = 8;
+            for (var index = 0; index < edge * edge; index++)
+            {
+                var direction = Unit(Add(Scale(axis, radius), Add(Scale(east, ((index % edge + .5) / edge * 2 - 1) * half),
+                    Scale(north, ((index / edge + .5) / edge * 2 - 1) * half))));
+                var sample = ProceduralGlobe.Sample(planet.Descriptor, planet.SampleDistantLandform, planet.Field.SampleMaterial, direction, biomes, width);
+                globe += Channels(sample.Color) / (edge * edge);
+                plain += Channels(biomes.Color(sample.Position, sample.Material)) / (edge * edge);
+            }
+            near /= all;
+            var (with, without) = (Vector3.Distance(near, globe), Vector3.Distance(near, plain));
+            if (!(with < 12 && with < without))
+                throw new InvalidOperationException($"The globe differs from the ground around the summit by {with:0.0} of 255 steps, {without:0.0} without its slopes.");
+            Console.WriteLine(FormattableString.Invariant(
+                $"PASS: globe of seed {planet.Descriptor.Seed} differs from the ground around the summit by {with:0.0} of 255 steps, {without:0.0} without its slopes."));
+
+            static Vector3 Channels(uint color) => new(color & 255, color >> 8 & 255, color >> 16 & 255);
+        }
 
         // Part of the area within 800 m that is more rock than anything else.
         double Rock(PlanetVector foot)
