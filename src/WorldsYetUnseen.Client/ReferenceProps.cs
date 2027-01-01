@@ -58,7 +58,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     internal int Retired { get; private set; }
     internal D3D12PropStatistics Read() => _stream?.ReadStatistics() ?? default;
     /// <summary>The models as the renderer gets them, alone or beside the building blocks.</summary>
-    internal ReadOnlySpan<D3D12PropAsset> RenderAssets => BlendsModels && Fade.IsEnabled ? _blending ??= WithBlends(_assets) : _assets;
+    internal ReadOnlySpan<D3D12PropAsset> RenderAssets => BlendsModels && Fade.IsEnabled ? _blending ??= WithBlends(_assets, BlendsCover) : _assets;
     internal ReadOnlySpan<PropCellKey> RenderCoverage => _renderCoverage;
     internal ulong RenderSeed => planet.Descriptor.Seed;
     /// <summary>The same terrain revision in the same renderer. Placed props stay visible until their cell is placed again.</summary>
@@ -69,10 +69,13 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     /// <summary>Near and far models blend where they change. Only props that appear softly can.</summary>
     internal bool BlendsModels { get; init; }
 
+    /// <summary>Ground cover blends too. Its thin blades need <see cref="ImageEffects.SteadyDetail"/>: without it the pattern of
+    /// the blend is less steady than the change at once.</summary>
+    internal bool BlendsCover { get; init; }
+
     // The renderer blends at most 256 instances in one frame. ReferenceStonesVerification counts how many the worlds need.
-    // Ground cover stands so dense that its blends would use up that limit.
-    private static D3D12PropAsset[] WithBlends(D3D12PropAsset[] assets) =>
-        [.. assets.Select(static (asset, index) => index >= FirstCoverModel || asset.Transparent ? asset : asset with { BlendsMeshes = true })];
+    private static D3D12PropAsset[] WithBlends(D3D12PropAsset[] assets, bool cover) =>
+        [.. assets.Select((asset, index) => index >= FirstCoverModel && !cover || asset.Transparent ? asset : asset with { BlendsMeshes = true })];
 
     internal void Attach(D3D12Renderer renderer)
     {

@@ -294,6 +294,7 @@ internal static partial class GameHost
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
                     Solid = !scripted && ReferenceProps.SolidUnlessOff,
                     BlendsModels = !scripted && settings.Image.Shown.SoftDetail,
+                    BlendsCover = settings.Image.Shown.SteadyDetail,
                     Cover = Environment.GetEnvironmentVariable("WYU_GROUND_COVER") != "off",
                     Buildings = () => exploration.ReadInventory()?.Construction,
                 };

@@ -64,6 +64,15 @@ internal sealed partial class ReferenceProps
         return result;
     }
 
+    private bool TryCoverPlace(PropCellKey key, uint ordinal, out ulong hash, out PlanetVector surface)
+    {
+        hash = Hash(key, ordinal);
+        var place = (int)ordinal - Candidates;
+        var u = (key.X + (place % CoverColumns + .1 + (hash & 255) / 320d) / CoverColumns) * CellSize;
+        var v = (key.Y + (place / CoverColumns + .1 + (hash >> 8 & 255) / 320d) / CoverRows) * CellSize;
+        return TrySurface(key, u, v, out surface);
+    }
+
     private void SampleCover(VolumeStreamingLease lease, PropCellKey key, List<PropPlacement> placements, List<LatticeCoordinate> supports,
         ref PlanetVector origin, Span<VolumeRayHit> hits)
     {
@@ -72,10 +81,7 @@ internal sealed partial class ReferenceProps
         for (var place = 0; place < ReferenceCover.Places; place++)
         {
             var ordinal = (uint)(Candidates + place);
-            var hash = Hash(key, ordinal);
-            var u = (key.X + (place % CoverColumns + .1 + (hash & 255) / 320d) / CoverColumns) * CellSize;
-            var v = (key.Y + (place / CoverColumns + .1 + (hash >> 8 & 255) / 320d) / CoverRows) * CellSize;
-            if (!TrySurface(key, u, v, out var surface))
+            if (!TryCoverPlace(key, ordinal, out var hash, out var surface))
                 continue;
             var up = Unit(surface);
             // The ray finds the ground, so the quick height is enough.
