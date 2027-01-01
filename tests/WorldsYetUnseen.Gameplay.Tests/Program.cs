@@ -197,6 +197,8 @@ internal static class Program
             (nameof(PackScreenTests.EveryContainerInReachCanBeChosen), PackScreenTests.EveryContainerInReachCanBeChosen),
             (nameof(PackScreenTests.TheMouseSelectsAndMoves), PackScreenTests.TheMouseSelectsAndMoves),
             (nameof(PackScreenTests.ThePresentPanelShowsTheSelection), PackScreenTests.ThePresentPanelShowsTheSelection),
+            (nameof(PackScreenTests.EveryPackFitsEveryWindow), PackScreenTests.EveryPackFitsEveryWindow),
+            (nameof(PackScreenTests.NoOrderOfKeysLosesAThing), PackScreenTests.NoOrderOfKeysLosesAThing),
             (nameof(PackScreenTests.AnUnchangedPackDoesNoWork), PackScreenTests.AnUnchangedPackDoesNoWork),
         ];
         (string Name, Action Run)[] aurora =
