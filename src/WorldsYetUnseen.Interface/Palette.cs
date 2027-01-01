@@ -24,7 +24,17 @@ public sealed class Palette
 
     private Palette(float panel, float menu) => (Panel, Menu) = (InkTone.WithOpacity(panel), InkTone.WithOpacity(menu));
 
-    public static Palette Standard { get; } = new(0.86f, 0.93f);
+    /// <summary>Range of the panel opacity in percent. Below it, text over a bright sky falls under a contrast of 4.5:1.</summary>
+    public const int MinimumOpacity = 86, MaximumOpacity = 100;
+    private const int MenuOpacity = 93;
+
+    private static readonly Palette[] Opacities =
+        [.. Enumerable.Range(MinimumOpacity, MaximumOpacity - MinimumOpacity + 1).Select(panel => new Palette(panel / 100f, Math.Max(panel, MenuOpacity) / 100f))];
+
+    public static Palette Standard { get; } = WithOpacity(MinimumOpacity);
+
+    /// <param name="panel">Opacity of the panels in percent. Menus are never more transparent than in the standard.</param>
+    public static Palette WithOpacity(int panel) => Opacities[Math.Clamp(panel, MinimumOpacity, MaximumOpacity) - MinimumOpacity];
 
     /// <summary>Solid panels. They alone bring every text to a contrast of 7:1.</summary>
     public static Palette HighContrast { get; } = new(1, 1);

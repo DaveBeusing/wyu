@@ -51,8 +51,8 @@ internal static partial class ViewTests
                 view.Update(MenuSpecimen.InView(state, page), page);
                 return view;
             });
-        foreach (var (name, menu, row) in StartSpecimen.Pages())
-            yield return ($"start-{name}", page =>
+        foreach (var (name, menu, row) in StartSpecimen.Pages().Concat(SettingsSpecimen.Pages()))
+            yield return ($"page-{name}", page =>
             {
                 var view = new MenuView(new WideMeasure());
                 view.Update(StartSpecimen.Show(menu, row, page), page);
