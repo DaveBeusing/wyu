@@ -30,6 +30,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static readonly Lazy<D3D12PropAsset[]> StoneAssets = new(() =>
         [Assets.Value[0], ReferenceStones.Boulder, TreeUvMaterials.Enabled ? ReferenceFoliage.TexturedTree : Assets.Value[2], ReferenceStones.ScreeAsset]);
     private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, planet.Climate is not null, shadows);
+    private D3D12PropAsset[]? _blending;
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly ReferenceGroves _groves = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
@@ -56,7 +57,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     internal int Staged { get; private set; }
     internal int Retired { get; private set; }
     internal D3D12PropStatistics Read() => _stream?.ReadStatistics() ?? default;
-    internal ReadOnlySpan<D3D12PropAsset> RenderAssets => _assets;
+    /// <summary>The models as the renderer gets them, alone or beside the building blocks.</summary>
+    internal ReadOnlySpan<D3D12PropAsset> RenderAssets => BlendsModels && Fade.IsEnabled ? _blending ??= WithBlends(_assets) : _assets;
     internal ReadOnlySpan<PropCellKey> RenderCoverage => _renderCoverage;
     internal ulong RenderSeed => planet.Descriptor.Seed;
     /// <summary>The same terrain revision in the same renderer. Placed props stay visible until their cell is placed again.</summary>
@@ -68,13 +70,13 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     internal bool BlendsModels { get; init; }
 
     // Grass stands so dense that its blends would use up the limit of a frame.
-    internal static D3D12PropAsset[] WithBlends(D3D12PropAsset[] assets) =>
+    private static D3D12PropAsset[] WithBlends(D3D12PropAsset[] assets) =>
         [.. assets.Select(static (asset, index) => index == GrassModelIndex || asset.Transparent ? asset : asset with { BlendsMeshes = true })];
 
     internal void Attach(D3D12Renderer renderer)
     {
         var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 2 * _assets.Length),
-            InstancesPerCell, planet.Descriptor.Seed, Recipe, BlendsModels && Fade.IsEnabled ? WithBlends(_assets) : _assets, Fade);
+            InstancesPerCell, planet.Descriptor.Seed, Recipe, RenderAssets, Fade);
         renderer.AttachPropCells(stream);
         UseAttachedStream(stream);
     }

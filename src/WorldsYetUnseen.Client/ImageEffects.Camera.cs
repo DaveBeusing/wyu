@@ -14,7 +14,8 @@ internal readonly partial record struct ImageEffects
     internal VolumeCamera Apply(VolumeCamera camera, bool cave) => camera.Sunlight is null ? camera : camera with
     {
         AmbientOcclusion = AmbientShade ? Shade : null,
-        PropGroundReflectance = PlantLight && camera.PropSunlight ? SoilReflectance : null,
+        // Below the ground no daylight comes back from the floor.
+        PropGroundReflectance = PlantLight && !cave && camera.PropSunlight ? SoilReflectance : null,
         PropReceiveShadows = PlantShadows && camera is { PropSunlight: true, TerrainShadows: true },
         // In a cave the one light is the lamp, which no cloud can shade.
         CloudShadows = CloudShadows && !cave ? new(Strength: 1) : null,
@@ -40,7 +41,7 @@ internal readonly partial record struct ImageEffects
         Require(High.Apply(dark, false) == dark && default(ImageEffects).Apply(day, false) == day && default(ImageEffects).Apply(day, true) == day,
             "Without light or without a choice the picture must stay as it was.");
         Require(High.Apply(day, false) is { AmbientOcclusion: not null, PropGroundReflectance: not null, PropReceiveShadows: true, CloudShadows: not null, TerrainRock: false } &&
-            High.Apply(day, true) is { CloudShadows: null, TerrainRock: true } && High.Apply(night, false) is { PropReceiveShadows: false },
+            High.Apply(day, true) is { CloudShadows: null, PropGroundReflectance: null, TerrainRock: true } && High.Apply(night, false) is { PropReceiveShadows: false },
             "An effect reached the wrong light.");
 
         static void Require(bool condition, string message)
