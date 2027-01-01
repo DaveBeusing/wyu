@@ -146,7 +146,8 @@ internal sealed class WorldConsole(ConsoleCommand[] commands, Func<KeyBindings> 
                     View = CreateView();
                     return true;
                 }
-                if (EditSearch(entry.Control))
+                // A command key such as Ctrl+V types nothing here.
+                if (!control && EditSearch(entry.Control))
                     View = CreateView();
             }
             else if (control && entry.Control is >= InputControl.A and <= InputControl.Z)
@@ -180,6 +181,7 @@ internal sealed class WorldConsole(ConsoleCommand[] commands, Func<KeyBindings> 
         _searchQuery = null;
         _notice = null;
         _pasted.Clear();
+        _scroll = 0;
         IsOpen = false;
         View = null;
     }
