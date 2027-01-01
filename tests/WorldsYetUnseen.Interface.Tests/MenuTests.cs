@@ -372,6 +372,50 @@ internal static class MenuTests
         Check(player.Send(right, right, right, right, right, right).Take() is { Value: 200 }, "The end holds");
     }
 
+    internal static void AKeyEndsAHeldMouseButton()
+    {
+        // The release gets lost behind the request of the shortcut. The slider must not follow the free mouse then.
+        var slider = new MenuSlider("slider", "Size", 100, 0, 200, 10);
+        var player = new Player(new("held", "Held") { Items = [slider], Actions = [new("reset", "Reset") { Shortcut = new(18, "R") }] }, Wide);
+        var row = player.Layout.Item(0);
+        player.Send(player.At(row, 0.7f, Down));
+        player.Send(MenuEvent.Press(MenuKey.Other, 18), player.At(row, 0.7f, Up));
+        Check(player.Take() is { Kind: MenuRequestKind.Activate, Id: "reset" }, "The shortcut works");
+        Check(player.Send(player.At(row, 0.9f, Move)).Take() is null, "The slider is free");
+
+        // The list follows the keys although the button is down, so Enter only uses a visible row.
+        player = new(List(60), Compact);
+        player.Send(player.At(player.Layout.Item(0), 0.5f, Down));
+        for (var step = 0; step < 30; step++)
+            player.Press(MenuKey.Down);
+        Check(player.State.Focus == 30 && player.Layout.First <= 30 && player.Layout.End > 30, "The focus is in view");
+        Check(player.Press(MenuKey.Enter).Take()?.Id == "row30", "Enter uses it");
+    }
+
+    internal static void AShortcutIsNotTypedIntoItsField()
+    {
+        var player = new Player(new("field", "Field") { Items = [new MenuButton("first", "First"), new MenuTextField("name", "Name", "Ab", 24) { Shortcut = new(18, "R") }] }, Wide);
+        player.Send(MenuEvent.Press(MenuKey.Other, 18), Type(new('r')));
+        Check(player.State is { Mode: MenuMode.Edit, Draft: "Ab" }, "The key only opens the field");
+        player.Send(Type(new('c')), Type(new('d')));
+        Check(player.State.Draft == "Abcd", "Fast typing keeps every character");
+    }
+
+    internal static void AQuestionEndsOrStartsAgainWhenItChanges()
+    {
+        var delete = new MenuButton("delete", "Delete") { Question = new("Delete A?", "Delete", "Keep") };
+        foreach (var changed in new MenuControl[] { delete with { Question = null }, delete with { Question = new("Delete B?", "Delete", "Keep") }, new MenuSwitch("delete", "Delete", false) })
+        {
+            var player = new Player(new("ask", "Ask") { Items = [delete] }, Wide);
+            player.Press(MenuKey.Enter, MenuKey.Right);
+            Check(player.State is { Mode: MenuMode.Ask, OnConfirm: true }, "The question is open");
+            player.Page = player.Page with { Items = [changed] };
+            var asks = changed is MenuButton { Question: not null };
+            Check(player.State is { OnConfirm: false } state && state.Mode == (asks ? MenuMode.Ask : MenuMode.Browse), "Nobody has seen the new question");
+            Check(!asks || player.Press(MenuKey.Enter).Take() is null, "It starts on the safe answer");
+        }
+    }
+
     internal static void InvalidPagesAreRefused()
     {
         Refused<ArgumentException>(() => new Menu().Show(new("p", "P") { Items = [new MenuButton("a", "A")], Actions = [new("a", "A")] }, Wide), "Equal ids");
