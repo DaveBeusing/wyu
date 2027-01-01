@@ -99,6 +99,18 @@ internal sealed partial class VolumeExploration
         (_presentedConstruction is not null || !state.Blocks.IsEmpty || requireEmpty) &&
         (!ReferenceEquals(_presentedConstruction, state) || _presentedConstructionTerrain != _published);
 
+    /// <summary>Ends building together with its preview, cable and question.</summary>
+    private void CloseConstruction()
+    {
+        _constructionOpen = false;
+        _cableFrom = 0;
+        _buildPreview = null;
+        _buildRefund = null;
+        _buildQuestion = null;
+        if (overlay is not null)
+            overlay.Reticle = cave is not null;
+    }
+
     private async Task<bool> HandleConstructionAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         PlanetWalkState player, InputSnapshot input, CancellationToken token)
     {
@@ -109,20 +121,15 @@ internal sealed partial class VolumeExploration
 
         if (_constructionOpen && (Pressed(GameKey.Build) || Fixed(InputControl.Escape) && _buildRefund is null))
         {
-            _constructionOpen = false;
-            _cableFrom = 0;
-            _buildPreview = null;
-            _buildRefund = null;
-            _buildQuestion = null;
+            CloseConstruction();
             if (overlay is not null)
-            {
                 overlay.Menu = null;
-                overlay.Reticle = cave is not null;
-            }
             return true;
         }
         if (slot?.ReadOnly != false)
         {
+            // A world can become read-only while a question is open. Nobody could answer it then.
+            CloseConstruction();
             Notice("This world is read-only.", HudTopic.Build, HudSeverity.Warning);
             return true;
         }
