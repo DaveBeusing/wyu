@@ -150,6 +150,7 @@ internal static class OutpostProof
                 }
                 Check(Vector3.Distance(high, extent) < 1e-4f && Vector3.Distance(low, -extent) < 1e-4f, $"{kind} does not fill its box: {low} to {high}.");
             }
+            ConstructionModelProof.CheckFlicker(kind, OutpostModels.Get(found).Near);
             Check(OutpostModels.Get(found).Near.Indices.Length <= 3 * ConstructionModels.MaximumNearTriangles, $"{kind} has too many triangles.");
         }
         // The same turn puts the shape and the box of a part into the same place.

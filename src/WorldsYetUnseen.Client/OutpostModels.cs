@@ -75,16 +75,18 @@ internal static class OutpostModels
         switch (shape)
         {
             case Wall:
-                Add(-h.X, -h.Y, -0.085f, h.X, h.Y, 0.085f, Paint);
-                Both(-h.X, -h.Y, h.X, -1.02f, h.Z, Rust);
-                Both(-h.X, 1.13f, h.X, h.Y, h.Z, Frame);
-                Both(-h.X, -1.02f, -0.44f, 1.13f, 0.115f, Frame);
-                Both(-0.44f, 0.16f, h.X, 0.30f, 0.092f, Faded);
-                Both(-0.44f, -0.30f, h.X, -0.26f, 0.105f, Frame);
+                const float side = 0.497f;
+                // Only the core ends at the sides, so no two colors share a face where the next panel is missing.
+                Add(-h.X, -1.245f, -0.085f, h.X, 1.245f, 0.085f, Paint);
+                Both(-side, -h.Y, side, -1.02f, h.Z, Rust);
+                Both(-side, 1.13f, side, h.Y, h.Z, Frame);
+                Both(-side, -1.02f, -0.44f, 1.13f, 0.115f, Frame);
+                Both(-0.44f, 0.16f, side, 0.30f, 0.092f, Faded);
+                Both(-0.44f, -0.30f, side, -0.26f, 0.105f, Frame);
+                Both(-0.44f, 0.70f, side, 0.715f, 0.088f, Gap, detail: true);
                 Both(-0.30f, -0.90f, -0.27f, -0.38f, 0.098f, Gap, detail: true);
                 Both(0.02f, -0.90f, 0.05f, -0.38f, 0.098f, Gap, detail: true);
                 Both(0.34f, -0.90f, 0.37f, -0.38f, 0.098f, Gap, detail: true);
-                Both(0.10f, 0.55f, 0.40f, 0.90f, 0.10f, Rust, detail: true);
                 Both(-0.38f, 1.04f, -0.34f, 1.08f, 0.10f, Frame, detail: true);
                 Both(0.40f, 1.04f, 0.44f, 1.08f, 0.10f, Frame, detail: true);
                 break;
@@ -99,12 +101,12 @@ internal static class OutpostModels
                 break;
             default:
                 Add(-h.X, -h.Y, -h.Z, h.X, -0.20f, h.Z, Frame);
-                Add(-0.355f, -0.20f, -0.23f, 0.355f, 0.11f, 0.23f, Box);
-                Add(-h.X, 0.11f, -h.Z, h.X, 0.14f, h.Z, Frame);
-                Add(-0.365f, 0.14f, -0.24f, 0.365f, h.Y, 0.24f, Box * 1.25f);
+                Add(-0.355f, -0.21f, -0.23f, 0.355f, 0.115f, 0.23f, Box);
+                Add(-h.X, 0.11f, -0.246f, h.X, 0.14f, 0.246f, Frame);
+                Add(-0.365f, 0.135f, -0.24f, 0.365f, h.Y, 0.24f, Box * 1.25f);
                 foreach (var x in new[] { -h.X, 0.315f })
                     foreach (var z in new[] { -h.Z, 0.19f })
-                        Add(x, -0.20f, z, x + 0.06f, 0.11f, z + 0.06f, Frame);
+                        Add(x, -0.205f, z, x + 0.06f, 0.1125f, z + 0.06f, Frame);
                 Both(-0.05f, 0.04f, 0.05f, 0.19f, h.Z, Faded, detail: true);
                 Both(-0.25f, -0.10f, 0.25f, 0.00f, 0.235f, Paint, detail: true);
                 break;
