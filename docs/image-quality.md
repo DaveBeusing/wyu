@@ -11,7 +11,8 @@ change the picture only: world, collision, saves and sound stay the same.
 | Shadows on plants | Plants and stones stand in the shadow of hills. With *Tree and rock shadows* also in the shadow of each other | at once | `plantShadows` |
 | Cloud shadows | Clouds shade the ground, and the light in the shade turns gray and softer with them. Needs *Clouds Layers* in *Sky and hills* | at once | `cloudShadows` |
 | Cave lamp and rock | The head lamp loses light with the distance. Cave walls show beds, cracks and veins | at once | `caveLight` |
-| Sea waves | Waves with height, and spray where they break at sea, on beaches and on rocks. Without it the sea is a smooth sphere with foam, which costs less | at once | `seaWaves` |
+| Sea waves | Waves with height, and spray where they break at sea, on beaches and on rocks. Without it the sea is a smooth sphere, which costs less | at once | `seaWaves` |
+| Sunlight on the seabed | Waves gather sunlight into moving lines on ground up to 8 m deep. Needs *Sea waves* | at once | `seabedLight` |
 | Ground textures | Real ground instead of a plain color, see [ground textures](wp15-sunlight.md#ground-textures) | in the next world | `groundTextures` |
 | Steady fine detail | Anti-aliasing over several frames, against flicker on thin and distant things | in the next world | `steadyDetail` |
 | Soft detail change | Grass, plants and stones blend between their far and near model. Ground cover and the stones of caves do not | in the next world | `softDetail` |

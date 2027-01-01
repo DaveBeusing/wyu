@@ -195,6 +195,7 @@ internal sealed partial class VolumeExploration
         {
             Lakes = VisibleLakes(reference, camera.Position),
             Shore = AudioSettings.Image.Shown.SeaWaves ? _shore.Around(reference, camera.Position) : null,
+            SeabedLight = AudioSettings.Image.Shown.SeabedLight,
             Sunlight = camera.Sunlight ?? ReferenceSunlight.Apply(camera, clock.Tick, clock.Fraction).Sunlight,
         };
     }

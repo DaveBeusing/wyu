@@ -37,7 +37,7 @@ internal readonly partial record struct ImageEffects
         CloudySkylight.Verify();
         Require(Parse(null) is null && Parse("") is null && Parse("off") == default(ImageEffects) && Parse("high") == High &&
             Parse("seaWaves, ambientShade") == new ImageEffects(AmbientShade: true, SeaWaves: true), "The start option selects other effects.");
-        Require(Parse("ambientShade,plantLight,plantShadows,cloudShadows,caveLight,seaWaves,groundTextures,steadyDetail,softDetail") == High with { PlantShadows = true },
+        Require(Parse("ambientShade,plantLight,plantShadows,cloudShadows,caveLight,seaWaves,groundTextures,steadyDetail,softDetail,seabedLight") == High with { PlantShadows = true },
             "High quality must hold every effect that has a name, except shadows on plants.");
         try
         {
