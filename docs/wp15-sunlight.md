@@ -16,6 +16,15 @@ start to get the previous uniform daylight without shadows. The setting is
 never saved. Measurements with limits from the time before shadows set it to
 `off` themselves.
 
+## Sunlight on plants and rocks
+
+Trees, rocks, grass and other plants show a sunlit and a shaded side. They follow the same sun as the ground, so they
+darken where they turn away from it and at night. `WYU_PROP_SUNLIGHT=off` before the start gives all their sides the
+same light, and `WYU_WP15=off` does it with the terrain. The engine takes the direction of each triangle in the pixel
+shader (`VolumeCamera.PropSunlight`, `docs/architecture/prop-sunlight.md` in Groundwork). Meshes with their own maps already
+followed the sun and do not change. Cave worlds do not use it, because their stones hold the light of the lamp in their
+colors. Plants and rocks still receive no shadows. Frame time and look in the game are NOT RUN.
+
 ## Fine structure
 
 Ground and cave walls have a fine structure of bumps and brighter and darker patches with cells from 67 cm down to
