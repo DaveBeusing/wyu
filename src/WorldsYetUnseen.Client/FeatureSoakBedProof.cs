@@ -118,7 +118,8 @@ internal sealed partial class VolumeExploration
                     if (bed == 0)
                         goto default;
                     await (play == BedPlay.Buried ? BuryAsync() : CloseInAsync()).ConfigureAwait(false);
-                    await RelocateAsync(Center(bed)).ConfigureAwait(false);
+                    // In a deep pit the places around the start of a world can lead to the surface. The ones at a bed stay beside it.
+                    await RelocateAsync(game.FindBedPlaces(World).Concat(ReturnPlaces(Center(bed)))).ConfigureAwait(false);
                     await DismantleAsync(bed).ConfigureAwait(false);
                     break;
                 default:
