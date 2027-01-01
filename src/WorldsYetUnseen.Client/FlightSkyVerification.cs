@@ -16,24 +16,38 @@ internal static class FlightSkyVerification
     private const double DegreesPerTick = 360d / 36_000;
     private static readonly VolumeAuroraOptions Options = new(PreviewClouds: true, PreviewCloudLayers: true, PreviewGroundFog: true);
 
-    private readonly record struct Frame(RenderSky Sky, RenderSunlight Light, Vector4 Background);
+    private readonly record struct Frame(RenderSky Sky, RenderSunlight Light, Vector4 Background, RenderWater? Water);
 
     internal static void Run()
     {
         foreach (var seed in new ulong[] { 42, 20261111 })
-        // Noon and shortly before sunset.
-        foreach (var start in new[] { ReferenceWeather.InitialTick, 17_500UL })
-            Fly(seed, start);
+        {
+            var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), seed);
+            var pad = ProceduralGlobe.Sample(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial,
+                Unit(new(0.02, 1, 0.03)), null).Position;
+            // Noon and shortly before sunset.
+            foreach (var start in new[] { ReferenceWeather.InitialTick, 17_500UL })
+                Fly(planet, pad, new(1, 0, 0), start);
+        }
     }
 
-    private static void Fly(ulong seed, ulong start)
+    /// <summary>The same flight from a beach of Summit Sea, with the water of each picture. It begins below the surface.</summary>
+    internal static void RunSummitSea(ReferencePlanet planet)
     {
-        var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), seed);
+        var (pad, heading) = FindBeach(planet);
+        // Sunrise, noon, and a sunset within the climb.
+        foreach (var start in new[] { FindSun(planet, pad, -.02, rising: true), ReferenceWeather.InitialTick, FindSun(planet, pad, .05, rising: false) })
+            Fly(planet, pad, heading, start);
+    }
+
+    private static void Fly(ReferencePlanet planet, PlanetVector pad, PlanetVector heading, ulong start)
+    {
+        var seed = planet.Descriptor.Seed;
         var weather = new ReferenceWeather(planet);
         var clouds = new ReferenceWeather(planet);
-        var pad = ProceduralGlobe.Sample(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial,
-            Unit(new(0.02, 1, 0.03)), null).Position;
-        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, new(1, 0, 0));
+        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, heading);
+        if (planet.HasSea)
+            Surface();
         var previous = Look(weather, clouds, Raise(pad, 1.65), null, start);
         var tick = start;
         while (flight.Phase != ProceduralFlightPhase.Landed)
@@ -62,12 +76,32 @@ internal static class FlightSkyVerification
         Require(landed == Look(weather, clouds, Raise(pad, 1.65), null, tick) &&
             landed == Look(new(planet), new(planet), Raise(pad, 1.65), null, tick), "Pause or Continue changed the sky.");
 
+        // A swimmer rises at most 2 m in a second. The eye crosses the surface within one picture.
+        void Surface()
+        {
+            const double speed = 2 * StepsPerFrame / 60d;
+            var place = Scale(Unit(pad), planet.Descriptor.RadiusMeters);
+            var depth = -6d;
+            var now = start - 600;
+            var below = Look(weather, clouds, Raise(place, depth), null, now);
+            Require(below == Look(new(planet), new(planet), Raise(place, depth), null, now), "Continue changed the light below the water.");
+            while (now < start)
+            {
+                now += StepsPerFrame;
+                depth = Math.Min(depth + speed, Length(pad) - planet.Descriptor.RadiusMeters + 1.65);
+                var frame = Look(weather, clouds, Raise(place, depth), null, now);
+                RequireSteady(below, frame, StepsPerFrame, $"seed {seed}, start {start}, {depth:0.0} m above the sea");
+                below = frame;
+            }
+        }
+
         Frame Look(ReferenceWeather near, ReferenceWeather slow, PlanetVector eye, PlanetVector? flightPad, ulong now)
         {
             var up = Vector3.Normalize(ProceduralGlobe.Float(eye));
             var forward = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitX));
             var air = near.Evaluate(eye, now);
-            var sky = ReferenceSky.Create(eye, forward, up, ProceduralGlobe.FieldOfView, seed, now, 0, air.FogOpacity);
+            var sky = ReferenceSky.Create(eye, forward, up, ProceduralGlobe.FieldOfView, seed, now, 0, air.FogOpacity,
+                radius: planet.Descriptor.RadiusMeters);
             sky = VolumeAuroraProfile.Apply(VolumeAuroraProfile.SelectBackground(sky, now, 0), seed, now, 0, Options);
             var place = VolumeExploration.WeatherPosition(eye, flightPad);
             Require(VolumeCloudProfile.TryApply(sky, seed, now, 0, (float)ReferenceCloudWeather.EvaluateCloudiness(slow, place, now, 0),
@@ -75,7 +109,9 @@ internal static class FlightSkyVerification
                 VolumeGroundFogProfile.TryApply(sky, place, now, 0, slow, out sky), "The flight has no clouds or fog.");
             var camera = ReferenceSunlight.Apply(new VolumeCamera(default, eye, forward, up, ProceduralGlobe.FieldOfView,
                 0.08f, 210, air.Tint, air.Sky) { Sky = sky }, now, 0);
-            return new(sky, camera.Sunlight!.Value, air.Sky);
+            RenderWater? water = planet.HasSea ? ReferenceWater.Create(planet, eye, sky,
+                (float)ReferenceCloudWeather.EvaluateCloudiness(slow, place, now, 0), now, 0) : null;
+            return new(sky, camera.Sunlight!.Value, air.Sky, water);
         }
     }
 
@@ -90,13 +126,48 @@ internal static class FlightSkyVerification
             Math.Abs(before.Sky.Celestial!.Value.StarRadiance - after.Sky.Celestial!.Value.StarRadiance) < 0.1f,
             $"The light or the stars jumped: {place}.");
         var (a, b) = (before.Sky.CloudLayers!.Value, after.Sky.CloudLayers!.Value);
-        Require(Steady(a.Low, b.Low) && Steady(a.Middle, b.Middle) && Steady(a.High, b.High), $"The clouds jumped: {place}.");
+        // The climb on Summit Sea is twice as high in the same time, so it crosses the regions of the weather twice as fast.
+        var limit = before.Water is null ? 0.05f : 0.1f;
+        Require(Steady(a.Low, b.Low, limit) && Steady(a.Middle, b.Middle, limit) && Steady(a.High, b.High, limit), $"The clouds jumped: {place}.");
         Require(Math.Abs(before.Sky.GroundFog!.Value.Density - after.Sky.GroundFog!.Value.Density) < 0.05f, $"The mist jumped: {place}.");
+        if (before.Water is not { } sea || after.Water is not { } next)
+            return;
+        Require(Vector3.Distance(sea.Zenith, next.Zenith) < 0.06f && Vector3.Distance(sea.Horizon, next.Horizon) < 0.06f &&
+            Vector3.Distance(sea.Deep, next.Deep) < 0.004f && Vector3.Distance(sea.Extinction, next.Extinction) < 0.004f &&
+            ReferenceEquals(sea.Ice, next.Ice), $"The color of the sea jumped: {place}.");
+        Require(Math.Abs(sea.Wind - next.Wind) < 0.015f && Math.Abs(next.Seconds - sea.Seconds - ticks / 60d) < 1e-6,
+            $"The waves jumped: {place}.");
     }
 
     // Visible share of the sky, so a layer that is almost clear may change its other values freely.
-    private static bool Steady(CloudLayer a, CloudLayer b) =>
-        Math.Abs(a.Coverage * Math.Min(1, a.OpticalDepth) - b.Coverage * Math.Min(1, b.OpticalDepth)) < 0.05f;
+    private static bool Steady(CloudLayer a, CloudLayer b, float limit) =>
+        Math.Abs(a.Coverage * Math.Min(1, a.OpticalDepth) - b.Coverage * Math.Min(1, b.OpticalDepth)) < limit;
+
+    // From the start down to the first ground that lies less than a metre above the sea.
+    internal static (PlanetVector Pad, PlanetVector Heading) FindBeach(ReferencePlanet planet)
+    {
+        var start = planet.FindSpawnCandidates().First();
+        var heading = planet.StartHeading(start);
+        for (var distance = 0; distance < 800; distance++)
+        {
+            var place = Scale(Unit(Add(start, Scale(heading, distance))), planet.Descriptor.RadiusMeters);
+            if (planet.GroundHeight(place) is > .3 and < 1 and var height)
+                return (Raise(place, height), heading);
+        }
+        throw new InvalidOperationException($"No beach lies in front of the start of seed {planet.Descriptor.Seed}.");
+    }
+
+    // The first step after the first hour of a day at which the sun passes this height, as a sine.
+    private static ulong FindSun(ReferencePlanet planet, PlanetVector pad, double height, bool rising)
+    {
+        var up = Vector3.Normalize(ProceduralGlobe.Float(pad));
+        double Sun(ulong tick) => Vector3.Dot(up, ReferenceSky.Create(pad, Vector3.Normalize(Vector3.Cross(up, Vector3.UnitX)), up, 1,
+            planet.Descriptor.Seed, tick, 0, 0, radius: planet.Descriptor.RadiusMeters).SunDirection);
+        for (var tick = 3_600UL; tick < 2 * 36_000; tick += 60)
+            if (Sun(tick) < height != Sun(tick + 60) < height && Sun(tick) < Sun(tick + 60) == rising)
+                return tick;
+        throw new InvalidOperationException($"The sun does not pass the beach of seed {planet.Descriptor.Seed}.");
+    }
 
     private static PlanetVector Raise(PlanetVector position, double meters) => Add(position, Scale(Unit(position), meters));
 
