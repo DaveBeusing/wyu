@@ -159,6 +159,18 @@ public sealed class ReferenceClimate
         ref readonly var entry = ref Table[Index(temperature, moisture)];
         double red = entry.Red, green = entry.Green, blue = entry.Blue, grain = 1;
 
+        if (height > .4)
+        {
+            // Places with more and with less water, as wide as a hill and as wide as a house. Dry ones turn to straw and bare earth.
+            var thirst = wide ? 0 : .6 * Noise(position.X * (1 / 61d), position.Y * (1 / 61d), position.Z * (1 / 61d), 7) +
+                .5 * Noise(position.X * (1 / 13d), position.Y * (1 / 13d), position.Z * (1 / 13d), 8);
+            var light = 1 - .16 * thirst;
+            (red, green, blue) = (red * (1 + .05 * thirst) * light, green * (1 - .02 * thirst) * light, blue * light);
+            // Slopes lose their soil long before rock shows.
+            var bare = Smooth((.96 - level + .03 * thirst) / .11) + .5 * Smooth((thirst - .42) / .25) * Smooth((.62 - moisture) / .3);
+            Blend(ref red, ref green, ref blue, 120, 104, 82, .55 * Math.Min(1, bare));
+        }
+
         // Needles, dead leaves and shade under the groups of trees. Beach, rock and snow lie on top of it.
         if (height > .4 && level > .62 && Trees(temperature, moisture) is > 0 and var trees)
         {
@@ -169,10 +181,14 @@ public sealed class ReferenceClimate
         if (height < ShoreTop)
             PaintShore(position, temperature, height, level, wide, ref red, ref green, ref blue, ref grain);
         // Rock shows from a slope of 26 degrees and covers everything from 41 degrees.
-        if (level < RockStart)
+        var edge = level;
+        if (!wide && level is > .6 and < .97)
+            edge += .05 * Noise(position.X * (1 / 11d), position.Y * (1 / 11d), position.Z * (1 / 11d), 9);
+        if (edge < RockStart)
         {
-            var rock = Smooth((RockStart - level) / RockRange);
-            Blend(ref red, ref green, ref blue, 112, 106, 101, rock);
+            var rock = Smooth((RockStart - edge) / RockRange);
+            PaintRock(position, temperature, moisture, height + water, wide, out var r, out var g, out var b);
+            Blend(ref red, ref green, ref blue, r, g, b, rock);
             grain += (1 - grain) * rock;
         }
         // Waves keep the lowest metre almost free of snow.
@@ -184,7 +200,31 @@ public sealed class ReferenceClimate
         }
         if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
             red = Math.Min(255, red + 8);
-        return (uint)(255 * grain + .5) << 24 | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
+        return (uint)(255 * grain + .5) << 24 | Display(red) | Display(green) << 8 | Display(blue) << 16;
+    }
+
+    // Patterns can lighten ice and snow beyond white.
+    private static uint Display(double value) => Linear[Math.Min(255, (int)(value + .5))];
+
+    // Layers of lighter and darker stone that lie almost level, with stains that water has drawn downwards.
+    // Hot dry land has red sandstone, cold land blue-gray stone.
+    private void PaintRock(PlanetVector position, double temperature, double moisture, double height, bool wide,
+        out double red, out double green, out double blue)
+    {
+        var warm = Smooth((temperature - 12) / 12) * Smooth((.62 - moisture) / .3);
+        var cold = Smooth((6 - temperature) / 10);
+        (red, green, blue) = (110 + 38 * warm - 12 * cold, 105 + 3 * warm - 5 * cold, 99 - 21 * warm + 5 * cold);
+        if (wide)
+            return;
+        var fold = Noise(position.X * (1 / 90d), position.Y * (1 / 90d), position.Z * (1 / 90d), 10);
+        // One layer after the other, each with its own tone.
+        var layer = height * (1 / 15d) + 1.4 * fold;
+        var tone = Noise(layer, .5, .5, 13) + .4 * Noise(layer * 2.6, .5, .5, 14);
+        // The same direction from the planet center has the same stain at every height.
+        var scale = _radius / (height + _radius) / 9;
+        var stain = Noise(position.X * scale, position.Y * scale, position.Z * scale, 15);
+        var light = 1 + .34 * tone - .18 * Smooth(stain);
+        (red, green, blue) = (red * light * (1 + .05 * tone), green * light, blue * light * (1 - .05 * tone));
     }
 
     // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
@@ -348,8 +388,8 @@ public sealed class ReferenceClimate
     {
         ReadOnlySpan<(double Red, double Green, double Blue)> colors =
         [
-            (222, 230, 240), (124, 122, 98), (80, 94, 66), (150, 141, 84), (104, 124, 64), (80, 100, 52),
-            (206, 172, 112), (168, 148, 78), (62, 94, 42),
+            (222, 230, 240), (124, 122, 98), (80, 94, 66), (146, 138, 90), (104, 124, 64), (80, 100, 52),
+            (198, 170, 124), (160, 144, 88), (62, 94, 42),
         ];
         var table = new Entry[TemperatureSteps * MoistureSteps];
         Span<double> shares = stackalloc double[Zones];

@@ -88,6 +88,40 @@ internal static class ReferenceGroundMistTests
         }
     }
 
+    internal static void DistanceFogFollowsTheSlowWeather()
+    {
+        foreach (var seed in new ulong[] { 42, 478, 7 })
+        {
+            var planet = new ReferencePlanet(World, seed);
+            var regional = new ReferenceWeather(planet);
+            var visible = new ReferenceWeather(planet);
+            var position = new PlanetVector(16, 4137, 16);
+            Require(ReferenceCloudWeather.EvaluateAtmosphere(visible, position, ReferenceWeather.InitialTick) ==
+                regional.Evaluate(position, ReferenceWeather.InitialTick), "The start weather changed.");
+            float previous = Share(0, 0), fastest = 0, low = 1, high = 0;
+            for (ulong tick = 60; tick <= Day; tick += 60)
+            {
+                var current = Share(tick, 0);
+                fastest = Math.Max(fastest, Math.Abs(current - previous));
+                (low, high, previous) = (Math.Min(low, current), Math.Max(high, current), current);
+                if (tick % 3_000 != 0)
+                    continue;
+                var air = ReferenceCloudWeather.EvaluateAtmosphere(visible, position, tick, .5);
+                var light = regional.Evaluate(position, tick, .5);
+                Require(air.Tint == light.Tint && air.Sky == light.Sky, "The light left the clock of the day.");
+                Require(air == ReferenceCloudWeather.EvaluateAtmosphere(new(planet), position, tick, .5), "Continue changed the fog.");
+                // A camera between two steps can reach the next one.
+                Require(Math.Abs(Share(tick, 1) - Share(tick + 1, 0)) < 1e-6f, "The fog jumped between two steps.");
+            }
+            Require(fastest < .03f, $"Seed {seed}: the fog over ground 400 m away changed by {fastest} within a second.");
+            Require(high - low > .1f, $"Seed {seed}: the day had no fog change.");
+            Console.WriteLine(FormattableString.Invariant($"Distance fog seed {seed}: {low:F2} to {high:F2} at 400 m, at most {fastest:F4} per second."));
+
+            float Share(ulong tick, double fraction) => ReferenceWeatherStatus.FogAmount(
+                ReferenceCloudWeather.EvaluateAtmosphere(visible, position, tick, fraction), 400);
+        }
+    }
+
     internal static void MistChangesWithoutJumps()
     {
         const int stepsPerDegree = 100;
