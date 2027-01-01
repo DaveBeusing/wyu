@@ -3,6 +3,7 @@ using Groundwork.Persistence;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 

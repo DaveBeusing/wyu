@@ -1,5 +1,6 @@
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 

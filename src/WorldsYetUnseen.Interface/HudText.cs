@@ -1,12 +1,12 @@
 using System.Text;
 
-namespace WorldsYetUnseen.Client;
+namespace WorldsYetUnseen.Interface;
 
 /// <summary>Writes a display state as plain text for the present sidebar. Test scripts and players know these words.</summary>
-internal static class HudText
+public static class HudText
 {
     /// <summary>Parts are separated by an empty line. Null means that there is nothing to show.</summary>
-    internal static string? Sidebar(in HudState state)
+    public static string? Sidebar(in HudState state)
     {
         if (state.Hold is { IsExclusive: true } hold)
             return Hold(hold);
@@ -17,7 +17,7 @@ internal static class HudText
     }
 
     /// <summary>Health and body warmth, each only while it is not normal.</summary>
-    internal static string? Life(in HudVitals vitals)
+    public static string? Life(in HudVitals vitals)
     {
         var health = vitals.Health.Level == HudLevel.Normal ? null : FormattableString.Invariant($"Health {vitals.Health.Value}");
         if (vitals.Warmth.Level == HudLevel.Normal)
@@ -34,7 +34,7 @@ internal static class HudText
         return health is null ? warmth : $"{health}\n{warmth}";
     }
 
-    internal static string Place(in HudPlace place) => place switch
+    public static string Place(in HudPlace place) => place switch
     {
         { Meters: null } => $"{place.Name} out of range",
         { Kind: HudPlaceKind.Mark } => FormattableString.Invariant($"Mark {place.Name}\n{place.Meters:0.0} m · {place.Direction ?? "At mark."}"),
@@ -42,7 +42,7 @@ internal static class HudText
     };
 
     /// <summary>A device or a bed with its values and keys.</summary>
-    internal static string Target(HudTarget target)
+    public static string Target(HudTarget target)
     {
         var text = new StringBuilder(target.Name);
         if (target.Details is { } details)

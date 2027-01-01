@@ -5,6 +5,7 @@ using Groundwork.Persistence;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;

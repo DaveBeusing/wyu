@@ -1,4 +1,5 @@
 using Groundwork.Voxels;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;

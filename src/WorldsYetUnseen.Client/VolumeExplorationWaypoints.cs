@@ -1,6 +1,7 @@
 using System.Text;
 using Groundwork.Core;
 using Groundwork.Voxels;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 

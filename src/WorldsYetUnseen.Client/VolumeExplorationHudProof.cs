@@ -2,6 +2,7 @@ using Groundwork.Core;
 using Groundwork.Persistence;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
 
 namespace WorldsYetUnseen.Client;

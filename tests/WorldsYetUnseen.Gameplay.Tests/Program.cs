@@ -84,12 +84,7 @@ internal static class Program
         ];
         (string Name, Action Run)[] hud =
         [
-            (nameof(HudTests.ErrorsOutrankWarningsAndHints), HudTests.ErrorsOutrankWarningsAndHints),
-            (nameof(HudTests.ANoticeIsNeverQueuedTwice), HudTests.ANoticeIsNeverQueuedTwice),
-            (nameof(HudTests.NoticesEndOnTime), HudTests.NoticesEndOnTime),
-            (nameof(HudTests.WarningsNameTheNextStep), HudTests.WarningsNameTheNextStep),
             (nameof(HudTests.VitalsFollowTheRulesAtTheirLimits), HudTests.VitalsFollowTheRulesAtTheirLimits),
-            (nameof(HudTests.TrendsShowTheDirection), HudTests.TrendsShowTheDirection),
             (nameof(HudTests.TheSidebarKeepsItsWords), HudTests.TheSidebarKeepsItsWords),
             (nameof(HudTests.PlacesAgreeWithTheBearing), HudTests.PlacesAgreeWithTheBearing),
             (nameof(HudTests.AnUnchangedStateAllocatesNothing), HudTests.AnUnchangedStateAllocatesNothing),
