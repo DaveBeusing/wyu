@@ -86,6 +86,75 @@ internal sealed partial class VolumeExploration
         }
     }
 
+    /// <summary>Two dug chambers with a narrow passage between them. A search in the first one must reach the second, wherever
+    /// the grid of the blocks lies.</summary>
+    /// <param name="pole">Whether the grid stands like the terrain.</param>
+    /// <param name="wanted">Of 16 places of the grid.</param>
+    internal static async Task<string> VerifyPassageAsync(WorldSafetyPorts world, bool pole, (int X, int Y, int Z) offset, int wanted, CancellationToken token)
+    {
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var up = pole ? new PlanetVector(0, 1, 0) : Unit(FindHighland(planet));
+        var level = Scale(up, planet.Descriptor.RadiusMeters);
+        var surface = Scale(up, planet.Descriptor.RadiusMeters + ReferenceTemperature.Depth(planet, level));
+        var vertex = planet.Descriptor.SampleAt(Subtract(surface, Scale(up, 8))).Vertex;
+        var cell = planet.Descriptor.CellSizeMeters;
+        var first = new PlanetVector(vertex.X * cell, vertex.Y * cell, vertex.Z * cell);
+        var way = new PlanetVector(offset.X * cell, offset.Y * cell, offset.Z * cell);
+        var begin = await exploration.PublishScanTerrainAsync(terrain, surface, token).ConfigureAwait(false);
+        await DigAsync(vertex).ConfigureAwait(false);
+        var alone = Search(default, out _);
+        await DigAsync(new(vertex.X + offset.X, vertex.Y + offset.Y, vertex.Z + offset.Z)).ConfigureAwait(false);
+
+        // The widest ball that gets through.
+        var (narrow, wide) = (0d, 1.5);
+        using (var lease = terrain.TryRead()!)
+            for (var step = 0; step < 10; step++)
+            {
+                var middle = (narrow + wide) / 2;
+                if (lease.Sweep(new VolumeCapsule(first, first, middle), way).Status == VolumeQueryStatus.Clear)
+                    narrow = middle;
+                else
+                    wide = middle;
+            }
+        var (found, slowest) = (0, 0d);
+        for (var place = 0; place < 16; place++)
+        {
+            found += Search(new(place % 4 * .0625, place % 3 * .08, place / 4 * .0625), out var time) > 1.4 * alone ? 1 : 0;
+            slowest = place == 0 ? 0 : Math.Max(slowest, time);
+        }
+        Check(alone is > 6 and < 10 && found >= wanted, $"A passage of {2 * narrow:F1} m is found from {found} of 16 places, pole {pole}.");
+        terrain.Stop();
+        return FormattableString.Invariant($"PASS: a passage of {2 * narrow:F1} m between two dug chambers is found from {found} of 16 places of the grid, at most {slowest:F2} ms for a step.");
+
+        async Task DigAsync(LatticeCoordinate center)
+        {
+            (var changed, begin) = await exploration.EditWithoutRendererAsync(terrain, begin, surface, center, VolumeBrushOperation.Remove, token, halfWidth: 1).ConfigureAwait(false);
+            Check(changed, "A chamber was refused.");
+        }
+
+        // The size of the closed room around the first chamber. The heater stands far above, only for its grid.
+        double Search(PlanetVector move, out double slowest)
+        {
+            Check(ConstructionAnchor.TryCreate(Add(first, move), out var anchor), "The chamber has no grid.");
+            var construction = new ConstructionState(1, ProofHeater + 1, [anchor with { Id = 1 }], [new(ProofHeater, 1, 0, 60, 0, ConstructionBlockType.Heater, 0)]);
+            Check(construction.IsValid(), "The heater is invalid.");
+            using var lease = terrain.TryRead()!;
+            var probe = new RoomProbe(lease, exploration.Descriptor, exploration.WaterDepth);
+            var search = new RoomSearch();
+            slowest = 0;
+            for (var call = 0; call < 100 && !search.IsFinished; call++)
+            {
+                var start = Stopwatch.GetTimestamp();
+                search.Update(Subtract(first, Scale(up, .9)), construction, 1, RoomCellsPerTick, ref probe);
+                slowest = Math.Max(slowest, Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+            }
+            Check(search.Current.Status == RoomStatus.Closed, $"The chambers are {search.Current}.");
+            return search.Current.CubicMeters;
+        }
+    }
+
     /// <summary>Heats a house on real ground through its supply, opens the wall, closes it and digs below it.</summary>
     internal static async Task<string> VerifyHeatedRoomAsync(WorldSafetyPorts world, CancellationToken token)
     {
@@ -138,6 +207,21 @@ internal sealed partial class VolumeExploration
         await StepAsync(120).ConfigureAwait(false);
         Check(exploration._room.Current is { Status: RoomStatus.Closed } pit && pit.CubicMeters > volume + 3, $"The house with a pit is {exploration._room.Current}.");
         var deeper = exploration._room.Current.CubicMeters;
+        // A player cannot close a gap at dug rock where no block fits, so it does not count as air.
+        var (refused, gaps) = (0, 0);
+        using (var lease = terrain.TryRead()!)
+        {
+            var rock = new RoomProbe(lease, exploration.Descriptor, exploration.WaterDepth);
+            foreach (var (x, y, z) in from x in Enumerable.Range(-7, 14) from y in Enumerable.Range(-10, 9) from z in Enumerable.Range(-7, 14) select ((short)x, (short)y, (short)z))
+            {
+                var box = new ConstructionTarget(anchor, x, y, z, ConstructionBlockType.StoneCube, 0).Box;
+                if (ConstructionCollision.ProbeTerrain(lease, box) == VolumeQueryStatus.Clear)
+                    continue;
+                refused++;
+                gaps += rock.Probe(box.Center) == RoomGround.Air ? 1 : 0;
+            }
+        }
+        Check(refused > 1_000 && gaps * 100 < refused, $"{gaps} of {refused} cells where no block fits count as air.");
         for (var side = 0; side < 3 && exploration._room.Current.Status == RoomStatus.Closed; side++)
         {
             await exploration.DigForProofAsync(terrain, Add(player.Position, Add(Scale(anchor.Frame.XAxis, -1.5 - side), Scale(anchor.Frame.YAxis, .5 + side))), token).ConfigureAwait(false);

@@ -11,6 +11,8 @@ internal readonly struct RoomProbe(VolumeStreamingLease terrain, PlanetDescripto
 {
     // Walls stand level and slopes do not. A gap of this height under a wall does not count.
     private const double GapMeters = .25;
+    // From the middle of the smallest block to its corner.
+    private static readonly double BlockReachMeters = Math.Sqrt(3) / 2 * ConstructionGridBounds.CellMeters;
 
     public RoomGround Probe(PlanetVector position)
     {
@@ -20,15 +22,31 @@ internal readonly struct RoomProbe(VolumeStreamingLease terrain, PlanetDescripto
         var (x, y, z) = (position.X / cell, position.Y / cell, position.Z / cell);
         var (lowX, lowY, lowZ) = (Math.Floor(x), Math.Floor(y), Math.Floor(z));
         var (partX, partY, partZ) = (x - lowX, y - lowY, z - lowZ);
-        var sum = 0d;
+        var (sum, slopeX, slopeY, slopeZ) = (0d, 0d, 0d, 0d);
         for (var corner = 0; corner < 8; corner++)
         {
             var (highX, highY, highZ) = (corner & 1, corner >> 1 & 1, corner >> 2);
             if (!terrain.TryReadDensity(new(planet.WorldId, planet.PlanetId, new((int)lowX + highX, (int)lowY + highY, (int)lowZ + highZ)), out var density))
                 return RoomGround.Unknown;
-            sum += density * (highX == 0 ? 1 - partX : partX) * (highY == 0 ? 1 - partY : partY) * (highZ == 0 ? 1 - partZ : partZ);
+            var (weightX, weightY, weightZ) = (highX == 0 ? 1 - partX : partX, highY == 0 ? 1 - partY : partY, highZ == 0 ? 1 - partZ : partZ);
+            sum += density * weightX * weightY * weightZ;
+            slopeX += density * (2 * highX - 1) * weightY * weightZ;
+            slopeY += density * (2 * highY - 1) * weightX * weightZ;
+            slopeZ += density * (2 * highZ - 1) * weightX * weightY;
         }
-        return sum < GapMeters * PlanetDensityField.UnitsPerCell / cell ? RoomGround.Solid : RoomGround.Air;
+        var gap = GapMeters / cell;
+        if (sum < gap * PlanetDensityField.UnitsPerCell)
+            return RoomGround.Solid;
+        // At dug rock the density rises faster than the distance, so a gap too small for any block would stay open. Its slope
+        // finds such cells. It can take the rock for too close, so the collision decides whether a block has room.
+        if (sum * sum >= gap * gap * (slopeX * slopeX + slopeY * slopeY + slopeZ * slopeZ))
+            return RoomGround.Air;
+        return terrain.Sweep(new VolumeCapsule(position, position, BlockReachMeters), default).Status switch
+        {
+            VolumeQueryStatus.Clear => RoomGround.Air,
+            VolumeQueryStatus.CoverageUnavailable => RoomGround.Unknown,
+            _ => RoomGround.Solid,
+        };
     }
 }
 

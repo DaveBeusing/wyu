@@ -181,17 +181,27 @@ public sealed class RoomSearch
         _limit = Math.Min(heaters, MaximumHeaters) * RoomHeat.CubicMetersPerHeater * CellsPerCubicMeter;
         var middle = Cell(Body(foot, BodyHeights[0]));
         _low = (middle.X - Width / 2, middle.Y - Height / 2, middle.Z - Width / 2);
+        // Who dives has no air around the body. Every step asks again, so this comes before the work for a whole window.
+        Span<int> starts = stackalloc int[BodyHeights.Length];
+        var count = 0;
+        foreach (var height in BodyHeights)
+        {
+            var cell = Index(Cell(Body(foot, height)));
+            if (cell < 0)
+                continue;
+            used++;
+            if (probe.Probe(Center(cell)) == RoomGround.Air)
+                starts[count++] = cell;
+        }
+        if (count == 0)
+            return false;
         Array.Clear(_solid);
         Array.Clear(_air);
         foreach (var block in construction.Blocks)
             Fill(construction, block);
-        foreach (var height in BodyHeights)
+        foreach (var cell in starts[..count])
         {
-            var cell = Index(Cell(Body(foot, height)));
-            if (cell < 0 || Has(_solid, cell))
-                continue;
-            used++;
-            if (probe.Probe(Center(cell)) != RoomGround.Air)
+            if (Has(_solid, cell))
                 continue;
             Set(_air, cell);
             _queue[0] = cell;
