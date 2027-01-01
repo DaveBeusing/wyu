@@ -8,7 +8,7 @@ namespace WorldsYetUnseen.Interface.Tests;
 internal static partial class ViewTests
 {
     /// <summary>Wider than both fonts of the design, so a text that fits here also fits in the game.</summary>
-    private sealed class WideMeasure : ITextMeasure
+    internal sealed class WideMeasure : ITextMeasure
     {
         public TextSize Measure(string text, in TextStyle style, float maximumWidth = float.PositiveInfinity)
         {
@@ -49,6 +49,13 @@ internal static partial class ViewTests
             view.Update(new("Anzeigen und Schrift"), page);
             return view;
         });
+        foreach (var (name, state) in CompassTests.Examples())
+            yield return (name, page =>
+            {
+                var view = new CompassView(new WideMeasure());
+                view.Update(state, page);
+                return view;
+            });
     }
 
     internal static void EveryViewFitsEveryWindow()

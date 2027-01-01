@@ -16,5 +16,6 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/SolidProps.cs" Link="SolidProps.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SurfaceSites.cs" Link="SurfaceSites.cs" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
+    <ProjectReference Include="../../src/WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj" />
   </ItemGroup>
 </Project>

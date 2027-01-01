@@ -16,6 +16,14 @@ internal static class Program
             (nameof(ViewTests.ClipsInsideEachOtherKeepTheirCommonPart), ViewTests.ClipsInsideEachOtherKeepTheirCommonPart),
             (nameof(ViewTests.TextBelowTheSmallestSizeIsRefused), ViewTests.TextBelowTheSmallestSizeIsRefused),
             (nameof(ViewTests.EveryIconHasAPathInsideItsField), ViewTests.EveryIconHasAPathInsideItsField),
+            (nameof(CompassTests.DirectionsAreRightInAllQuadrants), CompassTests.DirectionsAreRightInAllQuadrants),
+            (nameof(CompassTests.LettersFadeAtBothPoles), CompassTests.LettersFadeAtBothPoles),
+            (nameof(CompassTests.TargetsWithoutADirectionStayVisible), CompassTests.TargetsWithoutADirectionStayVisible),
+            (nameof(CompassTests.MarkersStackAndWaitAtTheEdges), CompassTests.MarkersStackAndWaitAtTheEdges),
+            (nameof(CompassTests.TheStripFollowsTheView), CompassTests.TheStripFollowsTheView),
+            (nameof(CompassTests.TurningBuildsNoText), CompassTests.TurningBuildsNoText),
+            (nameof(CompassTests.TheTextNamesEveryTarget), CompassTests.TheTextNamesEveryTarget),
+            (nameof(CompassTests.TheStripHidesWithoutATarget), CompassTests.TheStripHidesWithoutATarget),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)
