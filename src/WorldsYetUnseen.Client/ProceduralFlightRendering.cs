@@ -53,6 +53,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 SceneColorOutput = qualifyR09 || _orbitalCapture is not null || WarpReadback is not null
                     ? null : SceneColor,
                 VolumeForegroundOpticalPreview = groundFogPreview,
+                GroundTextures = ReferenceGround.Read(),
                 ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
                 TextureCopyQualification = TexturePressure?.Qualification,

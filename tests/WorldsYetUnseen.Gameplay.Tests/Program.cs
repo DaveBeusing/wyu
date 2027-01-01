@@ -115,6 +115,8 @@ internal static class Program
             (nameof(ReferenceClimateTests.WarmPlacesDoNotAllocate), ReferenceClimateTests.WarmPlacesDoNotAllocate),
             (nameof(ReferenceClimateTests.SnowRockAndShoresColorTheGround), ReferenceClimateTests.SnowRockAndShoresColorTheGround),
             (nameof(ReferenceClimateTests.ShoresHaveWetSandDriftLinesAndSeaweed), ReferenceClimateTests.ShoresHaveWetSandDriftLinesAndSeaweed),
+            (nameof(GroundTextureTests.TexturesRepeatWithoutASeamOrABroadPattern), GroundTextureTests.TexturesRepeatWithoutASeamOrABroadPattern),
+            (nameof(GroundTextureTests.EveryGroundShowsItsKind), GroundTextureTests.EveryGroundShowsItsKind),
             (nameof(ReferenceClimateTests.RainTurnsToSnowInTheCold), ReferenceClimateTests.RainTurnsToSnowInTheCold),
             (nameof(ReferenceClimateSurfaceCacheTests.SurfaceNormalsMatchTheUnchangedLevelFormula), ReferenceClimateSurfaceCacheTests.SurfaceNormalsMatchTheUnchangedLevelFormula),
             (nameof(ReferenceClimateSurfaceCacheTests.ExplicitLevelsInvalidateRememberedNormals), ReferenceClimateSurfaceCacheTests.ExplicitLevelsInvalidateRememberedNormals),

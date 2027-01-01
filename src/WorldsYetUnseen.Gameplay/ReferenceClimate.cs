@@ -52,6 +52,13 @@ public sealed class ReferenceClimate
     // Linear values like the rock of the Ember worlds: rust brown and almost black.
     private const uint OreColor = 0xff0e2048, CoalColor = 0xff060607;
     private const int CellSize = 64, CellSlots = 1024;
+    private const int KindSteps = 16;
+    // Kinds of ground below plants, snow and beach, in the order of the zones. Each row sums to one.
+    private static readonly GroundWeights[] ZoneKinds =
+    [
+        new(snow: 1), new(grass: .5f, gravel: .5f), new(grass: .35f, soil: .65f), new(grass: .7f, soil: .3f), new(grass: 1),
+        new(grass: .55f, soil: .45f), new(sand: 1), new(grass: .65f, soil: .35f), new(grass: .4f, soil: .6f),
+    ];
     private static readonly Entry[] Table = CreateTable();
     // The palette and its blends are display values. The scene lights and fogs linear ones.
     private static readonly byte[] Linear = [.. Enumerable.Range(0, 256).Select(value =>
@@ -62,6 +69,8 @@ public sealed class ReferenceClimate
     private readonly ReferenceGroves _groves;
     private readonly Func<PlanetVector, double>? _inland;
     private readonly Func<PlanetVector, double, PlanetLake[]?>? _lakes;
+    // Top bytes for two kinds of ground and the share of the second one. Null keeps the strength of the fine structure there.
+    private readonly byte[]? _kinds;
     // Immutable cells of pure function values. A lost race only repeats work.
     private readonly Cell?[] _cells = new Cell?[CellSlots];
     [ThreadStatic] private static Recent? _recent;
@@ -78,6 +87,23 @@ public sealed class ReferenceClimate
         _groves = new(seed, radiusMeters);
         _inland = inland;
         _lakes = lakes;
+    }
+
+    private ReferenceClimate(ReferenceClimate other, byte[] kinds)
+    {
+        (_seed, _radius, _groves, _inland, _lakes, _kinds) = (other._seed, other._radius, other._groves, other._inland, other._lakes, kinds);
+    }
+
+    /// <summary>The same climate, whose <see cref="Surface"/> names two kinds of ground in the top byte.</summary>
+    /// <param name="blend">Top byte for two values of <see cref="GroundKind"/> and the share of the second one, from 0 to 1.</param>
+    public ReferenceClimate WithGroundKinds(Func<int, int, float, byte> blend)
+    {
+        ArgumentNullException.ThrowIfNull(blend);
+        var kinds = new byte[GroundTextures.Kinds * GroundTextures.Kinds * (KindSteps + 1)];
+        for (var index = 0; index < kinds.Length; index++)
+            kinds[index] = blend(index / (GroundTextures.Kinds * (KindSteps + 1)), index / (KindSteps + 1) % GroundTextures.Kinds,
+                index % (KindSteps + 1) / (float)KindSteps);
+        return new(this, kinds);
     }
 
     public ClimateSample Evaluate(PlanetVector position)
@@ -106,7 +132,7 @@ public sealed class ReferenceClimate
     {
         // Ore and coal lie bare wherever they show, also below snow and leaves. A player must find them again.
         if (ReferencePlanet.IsDeposit(material))
-            return material == (ushort)ReferenceTerrainMaterial.Coal ? CoalColor : OreColor;
+            return Deposit(material);
         // A terrain mesh asks for every vertex once per triangle, about six times in short order.
         ref var known = ref RecentValue(position);
         if (known.Color != 0 && known.Position == position && known.Material == material && known.Level == level)
@@ -120,7 +146,7 @@ public sealed class ReferenceClimate
     internal uint SurfaceColor(PlanetVector position, Vector3 normal, ushort material)
     {
         if (ReferencePlanet.IsDeposit(material))
-            return material == (ushort)ReferenceTerrainMaterial.Coal ? CoalColor : OreColor;
+            return Deposit(material);
         ref var known = ref RecentValue(position);
         if (known.Color != 0 && known.HasNormal && known.Position == position &&
             known.Material == material && known.Normal == normal)
@@ -134,6 +160,12 @@ public sealed class ReferenceClimate
             ? known.Color : Paint(position, material, level);
         known = new(position, level, color, material, normal, true);
         return color;
+    }
+
+    private uint Deposit(ushort material)
+    {
+        var color = material == (ushort)ReferenceTerrainMaterial.Coal ? CoalColor : OreColor;
+        return _kinds is null ? color : color & 0xffffff | (uint)_kinds[new GroundWeights(rock: 1).Index(KindSteps)] << 24;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -154,26 +186,33 @@ public sealed class ReferenceClimate
 
     private uint Paint(PlanetVector position, ushort material, double level, bool wide = false)
     {
+        // Distant pieces are too wide for a kind. Their top byte is replaced.
+        var kinds = wide ? null : _kinds;
         ReadPlace(position, out var temperature, out var moisture, out var height, out var water);
         height -= water;
         ref readonly var entry = ref Table[Index(temperature, moisture)];
         double red = entry.Red, green = entry.Green, blue = entry.Blue, grain = 1;
+        var weights = kinds is null ? default : entry.Kinds;
 
         // Needles, dead leaves and shade under the groups of trees. Beach, rock and snow lie on top of it.
         if (height > .4 && level > .62 && Trees(temperature, moisture) is > 0 and var trees)
         {
             var shade = FloorShare * Math.Min(1, 2 * trees) * _groves.Density(position, trees);
             Blend(ref red, ref green, ref blue, 66, 58, 38, shade);
+            if (kinds is not null)
+                weights.Cover(GroundKind.Soil, shade);
         }
 
         if (height < ShoreTop)
-            PaintShore(position, temperature, height, level, wide, ref red, ref green, ref blue, ref grain);
+            PaintShore(position, temperature, height, level, wide, kinds is not null, ref red, ref green, ref blue, ref grain, ref weights);
         // Rock shows from a slope of 26 degrees and covers everything from 41 degrees.
         if (level < RockStart)
         {
             var rock = Smooth((RockStart - level) / RockRange);
             Blend(ref red, ref green, ref blue, 112, 106, 101, rock);
             grain += (1 - grain) * rock;
+            if (kinds is not null)
+                weights.Cover(GroundKind.Rock, rock);
         }
         // Waves keep the lowest metre almost free of snow.
         if (temperature < SnowStart && height > .4)
@@ -181,16 +220,19 @@ public sealed class ReferenceClimate
             var snow = Snow(temperature) * Smooth((level - .62) / .16) * Smooth((height - .4) / 2.4);
             Blend(ref red, ref green, ref blue, 236, 241, 248, snow);
             grain += (SnowGrain - grain) * snow;
+            if (kinds is not null)
+                weights.Cover(GroundKind.Snow, snow);
         }
         if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
             red = Math.Min(255, red + 8);
-        return (uint)(255 * grain + .5) << 24 | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
+        var top = kinds is null ? (uint)(255 * grain + .5) : kinds[weights.Index(KindSteps)];
+        return top << 24 | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
     }
 
     // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
     // coasts rise slowly. The patches keep its edges from following one height.
-    private void PaintShore(PlanetVector position, double temperature, double height, double level, bool wide,
-        ref double red, ref double green, ref double blue, ref double grain)
+    private void PaintShore(PlanetVector position, double temperature, double height, double level, bool wide, bool kinds,
+        ref double red, ref double green, ref double blue, ref double grain, ref GroundWeights weights)
     {
         double patches = 0, tufts = 0;
         if (height > WeedEnd && !wide)
@@ -223,6 +265,13 @@ public sealed class ReferenceClimate
         }
         Blend(ref red, ref green, ref blue, r, g, b, shore);
         grain += (SandGrain - grain) * shore;
+        if (kinds)
+        {
+            var sand = shore * warm;
+            if (sand < 1)
+                weights.Cover(GroundKind.Gravel, (shore - sand) / (1 - sand));
+            weights.Cover(GroundKind.Sand, sand);
+        }
     }
 
     /// <summary>Air temperature at a time of the day. Dry air changes more between day and night.</summary>
@@ -381,6 +430,7 @@ public sealed class ReferenceClimate
             var weights = new ClimateWeights();
             int dominant = 0, rest = 255;
             double red = 0, greenChannel = 0, blue = 0;
+            var kinds = new GroundWeights();
             for (var zone = 0; zone < Zones; zone++)
             {
                 if (shares[zone] > shares[dominant])
@@ -390,9 +440,10 @@ public sealed class ReferenceClimate
                 red += shares[zone] * colors[zone].Red;
                 greenChannel += shares[zone] * colors[zone].Green;
                 blue += shares[zone] * colors[zone].Blue;
+                kinds.Add(ZoneKinds[zone], (float)shares[zone]);
             }
             weights[dominant] += (byte)rest;
-            table[t * MoistureSteps + m] = new((ClimateZone)dominant, weights, (float)red, (float)greenChannel, (float)blue, (float)ReferencePlants.TreeShare(weights));
+            table[t * MoistureSteps + m] = new((ClimateZone)dominant, weights, (float)red, (float)greenChannel, (float)blue, (float)ReferencePlants.TreeShare(weights), kinds);
         }
         return table;
 
@@ -454,5 +505,5 @@ public sealed class ReferenceClimate
 
     private sealed record Cell(int X, int Y, int Z, Vector256<float> Temperature, Vector256<float> Moisture, PlanetLake[]? Lakes);
 
-    private readonly record struct Entry(ClimateZone Dominant, ClimateWeights Weights, float Red, float Green, float Blue, float Trees);
+    private readonly record struct Entry(ClimateZone Dominant, ClimateWeights Weights, float Red, float Green, float Blue, float Trees, GroundWeights Kinds);
 }

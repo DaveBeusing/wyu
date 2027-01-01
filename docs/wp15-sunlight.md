@@ -57,6 +57,20 @@ On the reference machine an engine build of 31 December 2026 needed 0.06 ms more
 ground and 0.10 to 0.20 ms more where a cave wall filled it. In the cave the GPU ran at 230 to 1,070 MHz. All with full
 strength at 1920 x 1080. Time and look of this version in the game are NOT RUN.
 
+## Ground textures
+
+`WYU_GROUND_TEXTURES=on` before the start gives the ground of Summit Sea real grass, forest floor, rock, sand, snow and
+gravel in place of the fine structure. It is off by default until GPU time and look are approved. Worlds without a climate
+and caves keep the fine structure. `WYU_TERRAIN_GRAIN=off` and `WYU_WP15=off` remove both.
+
+`GroundTextures` computes six textures of 512 x 512 texels at the start, in parallel to the window. They need no file and
+no license. They hold slope, lightness and height but no color, so the ground keeps the color of its climate and looks the
+same from far away. `ReferenceClimate.WithGroundKinds` names two kinds and their share in the top byte of the ground color:
+the climate zone gives grass, soil, sand or gravel, and the floor of forests, beaches, steep rock and snow cover it with
+the same shares as the colors. The engine draws them (`VolumeCamera.GroundTextures`,
+`docs/architecture/terrain-ground-textures.md` in Groundwork). They take 8.4 MB of GPU memory. Shape, collision and saved
+data stay the same.
+
 ## Windows checks
 
 Set WYU_WP15_PROBE=route and run the Release client with

@@ -297,7 +297,12 @@ internal static partial class GameHost
                 !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
             if (planet is not null && (!scripted || BiomeMeasurements.UseBiomes || propsSmoke))
-                renderHost.SetBiomes(new ReferenceBiomes(planet));
+            {
+                ReferenceGround.Start();
+                var biomes = ReferenceGround.CreateBiomes(planet);
+                renderHost.SetBiomes(biomes);
+                exploration.GroundTextures = biomes.HasGroundKinds;
+            }
             if (slot?.Cave is { } cave)
                 renderHost.SetCaveColors(cave);
             if (measureR09)

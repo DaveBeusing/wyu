@@ -32,10 +32,13 @@ public sealed class ReferenceBiomes
     private readonly double _y;
     private readonly double _z;
 
-    public ReferenceBiomes(ReferencePlanet planet)
+    /// <param name="groundKinds">See <see cref="ReferenceClimate.WithGroundKinds"/>. Null, or a world without a climate, keeps the strength
+    /// of the fine structure in <see cref="Surface"/>.</param>
+    public ReferenceBiomes(ReferencePlanet planet, Func<int, int, float, byte>? groundKinds = null)
     {
         ArgumentNullException.ThrowIfNull(planet);
-        _climate = planet.Climate;
+        _climate = groundKinds is null ? planet.Climate : planet.Climate?.WithGroundKinds(groundKinds);
+        HasGroundKinds = groundKinds is not null && _climate is not null;
         _planet = _climate is null ? null : planet;
         var seed = Mix(planet.Descriptor.Seed);
         var angle = (seed & 0xffff) * (Math.Tau / 65536);
@@ -44,6 +47,9 @@ public sealed class ReferenceBiomes
         _y = ((int)((seed >> 16) & 0xff) - 128) / 512.0 * scale;
         _z = Math.Sin(angle) * scale;
     }
+
+    /// <summary>The top byte of <see cref="Surface"/> names kinds of ground instead of the strength of the fine structure.</summary>
+    public bool HasGroundKinds { get; }
 
     public ReferenceBiomeBlend Evaluate(PlanetVector position) =>
         _climate is { } climate ? Join(climate.Evaluate(position)) : _palette[Index(position)].Blend;
