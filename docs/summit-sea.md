@@ -78,11 +78,44 @@ The cover is a picture only. It has no collision, no shadow and no part in a sav
 | Forest floor | 390 / 108 |
 | Pebbles | 170 / 39 |
 
-Props and buildings share one stream of at most 48 models. Summit Sea uses all of them together with the loose bodies, so another model has to replace one. `--cooked-static-asset-proof` builds the stream of every world.
+Props and buildings share one stream of at most 64 models. With the small things below, Summit Sea and a normal game of Far Horizon use 59 of them together with the loose bodies. `--cooked-static-asset-proof` builds the stream of every world.
 
 The near meshes end at 10 to 13 m. At the tested starts and lake shores 410 to 790 patches stand in reach, all around the player. Placing every prop of a new window takes 25 to 51 ms on a worker thread.
 
 Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea or a lake stay bare, and nothing grows below it. The other models are those of Far Horizon.
+
+### Small things on the ground
+
+Six more places on the same 64 m² hold what lies and grows between the patches. `ReferenceDetail` chooses it from the same values as the cover.
+
+| Land | Small things |
+| --- | --- |
+| Ice, tundra | stones with lichen, cushions of moss |
+| Taiga | young spruces, fallen branches, moss, mushrooms in closed groups |
+| Steppe, savanna | dry shrubs, tall herbs, stones |
+| Meadow | tall herbs with white heads, young trees |
+| Forest | fallen branches, young broadleaf trees, mushrooms, moss |
+| Desert | stones, dry shrubs, agaves |
+| Rain forest | large leaves, branches, young trees |
+| Beach of the sea | seaweed with shells up to 0.9 m, driftwood up to 1.5 m |
+
+Young trees prefer the edge of a group and stand upright, everything else follows the slope. Sun and salt bleach branches, and the color of the ground tints stones. Like the cover it is a picture only, within the same 42 m. Tall herbs, dry shrubs and agaves end at 30 m, because their thin parts flicker in the distance. Blocks, digging, the landing pad and `WYU_GROUND_COVER=off` remove it in the same way.
+
+| Model | Triangles near / far |
+| --- | ---: |
+| Branches | 134 / 16 |
+| Stones | 348 / 48 |
+| Young spruces | 292 / 44 |
+| Young broadleaf trees | 198 / 42 |
+| Mushrooms | 338 / 36 |
+| Tall herbs | 243 / 81 |
+| Dry shrub | 308 / 50 |
+| Agave | 104 / 52 |
+| Moss | 312 / 52 |
+| Large leaves | 204 / 60 |
+| Seaweed | 448 / 61 |
+
+At the tested places 125 to 360 of them are in reach. They add at most 18,000 far triangles to the cover. Placing every prop of a new window took 32 to 53 ms in single runs on a shared Linux machine, and the last block of the largest base 0.2 to 0.8 ms. GPU time and the look in the game are NOT RUN.
 
 ## Flight
 
