@@ -34,6 +34,13 @@ internal static class Program
             (nameof(MenuTests.AnUnchangedPageGivesTheSameState), MenuTests.AnUnchangedPageGivesTheSameState),
             (nameof(MenuTests.FastSteppingCountsEveryPress), MenuTests.FastSteppingCountsEveryPress),
             (nameof(MenuTests.InvalidPagesAreRefused), MenuTests.InvalidPagesAreRefused),
+            (nameof(StartTests.ContinueComesFirstWhenThereIsASave), StartTests.ContinueComesFirstWhenThereIsASave),
+            (nameof(StartTests.ActionsBelongToTheSelectedWorld), StartTests.ActionsBelongToTheSelectedWorld),
+            (nameof(StartTests.WithoutAWorldTheActionsSayWhy), StartTests.WithoutAWorldTheActionsSayWhy),
+            (nameof(StartTests.EveryWorldSaysWhatIsWrong), StartTests.EveryWorldSaysWhatIsWrong),
+            (nameof(StartTests.NewWorldsRefuseWrongSeedsAndNames), StartTests.NewWorldsRefuseWrongSeedsAndNames),
+            (nameof(StartTests.LoadingInventsNoProgress), StartTests.LoadingInventsNoProgress),
+            (nameof(StartTests.NoExplanationIsCutOff), StartTests.NoExplanationIsCutOff),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)

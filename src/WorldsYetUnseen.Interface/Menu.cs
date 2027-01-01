@@ -21,6 +21,11 @@ public sealed record MenuState(MenuPage Page)
     /// <summary>True when the focus of a question is on the answer that cannot be undone.</summary>
     public bool OnConfirm { get; init; }
 
+    /// <summary>Place of the selected item, which stays while the focus is on a tab or an action, or -1 without items.</summary>
+    public int Row { get; init; } = -1;
+
+    /// <summary>The item that the actions of the page belong to.</summary>
+    public MenuControl? Selected => Row < 0 ? null : Page.Items[Row];
     public MenuControl? Focused => Focus < 0 ? null : Menu.Controls(Page, Region)[Focus];
 }
 
@@ -91,12 +96,20 @@ public sealed class Menu
         var state = new MenuState(page)
         {
             Mode = _mode, Region = place.Region, Focus = Controls(page, place.Region).Count == 0 ? -1 : place.Indices[(int)place.Region],
-            Asking = asking, First = place.First, Draft = _draft, Caret = _caret, OnConfirm = _onConfirm,
+            Row = page.Items.Count == 0 ? -1 : place.Indices[(int)MenuRegion.Items], Asking = asking, First = place.First, Draft = _draft, Caret = _caret, OnConfirm = _onConfirm,
         };
         if (_pointer is { } pointer)
             state = state with { Hover = new MenuLayout(page, room, place.First).Find(pointer.X / room.Scale, pointer.Y / room.Scale, _mode == MenuMode.Ask) };
         (_seen, _changed, _room) = (true, null, room);
         return _state = state.Equals(_state) ? _state : state;
+    }
+
+    /// <summary>Moves the focus to an item of the page that was shown last, such as a new entry. Does nothing without it.</summary>
+    public void Select(string item)
+    {
+        for (var index = 0; _state is not null && _mode == MenuMode.Browse && index < Page.Items.Count; index++)
+            if (Page.Items[index].Id == item)
+                Focus(MenuRegion.Items, index);
     }
 
     /// <param name="events">What happened since the last call, in order.</param>
@@ -211,7 +224,8 @@ public sealed class Menu
     {
         if (entry.Key == MenuKey.Escape)
         {
-            requests.Add(new(MenuRequestKind.Close, Page.Id));
+            if (Page.Back.Length > 0)
+                requests.Add(new(MenuRequestKind.Close, Page.Id));
             return;
         }
         // Enter and the arrow keys always work the menu. Every other key may belong to an action of the page.
