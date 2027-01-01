@@ -2,8 +2,6 @@ using System.Globalization;
 
 namespace WorldsYetUnseen.Interface;
 
-public enum HudMode : byte { Contextual, Always, Minimal }
-
 /// <summary>Every setting except the keys. Volumes, sizes and opacities are percent.</summary>
 public sealed record SettingsValues
 {
@@ -145,7 +143,7 @@ public static class SettingsPages
     private static string Explain(HudMode mode) => mode switch
     {
         HudMode.Always => "All instruments stay visible.",
-        HudMode.Minimal => "Only the reticle and warnings.",
+        HudMode.Essential => "Only the reticle and warnings.",
         _ => "Instruments appear while they matter.",
     };
 
