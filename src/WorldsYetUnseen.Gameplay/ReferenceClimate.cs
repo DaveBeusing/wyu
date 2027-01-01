@@ -52,7 +52,6 @@ public sealed class ReferenceClimate
     // Linear values like the rock of the Ember worlds: rust brown and almost black.
     private const uint OreColor = 0xff0e2048, CoalColor = 0xff060607;
     private const int CellSize = 64, CellSlots = 1024;
-    private const int KindSteps = 16;
     // Kinds of ground below plants, snow and beach, in the order of the zones. Each row sums to one.
     private static readonly GroundWeights[] ZoneKinds =
     [
@@ -99,11 +98,7 @@ public sealed class ReferenceClimate
     public ReferenceClimate WithGroundKinds(Func<int, int, float, byte> blend)
     {
         ArgumentNullException.ThrowIfNull(blend);
-        var kinds = new byte[GroundTextures.Kinds * GroundTextures.Kinds * (KindSteps + 1)];
-        for (var index = 0; index < kinds.Length; index++)
-            kinds[index] = blend(index / (GroundTextures.Kinds * (KindSteps + 1)), index / (KindSteps + 1) % GroundTextures.Kinds,
-                index % (KindSteps + 1) / (float)KindSteps);
-        return new(this, kinds);
+        return new(this, GroundWeights.CreateTable(blend));
     }
 
     public ClimateSample Evaluate(PlanetVector position)
@@ -165,7 +160,7 @@ public sealed class ReferenceClimate
     private uint Deposit(ushort material)
     {
         var color = material == (ushort)ReferenceTerrainMaterial.Coal ? CoalColor : OreColor;
-        return _kinds is null ? color : color & 0xffffff | (uint)_kinds[new GroundWeights(rock: 1).Index(KindSteps)] << 24;
+        return _kinds is null ? color : color & 0xffffff | (uint)_kinds[new GroundWeights(rock: 1).Index()] << 24;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -208,7 +203,7 @@ public sealed class ReferenceClimate
         // Rock shows from a slope of 26 degrees and covers everything from 41 degrees.
         if (level < RockStart)
         {
-            var rock = Smooth((RockStart - level) / RockRange);
+            var rock = BareRock(level);
             Blend(ref red, ref green, ref blue, 112, 106, 101, rock);
             grain += (1 - grain) * rock;
             if (kinds is not null)
@@ -225,7 +220,7 @@ public sealed class ReferenceClimate
         }
         if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
             red = Math.Min(255, red + 8);
-        var top = kinds is null ? (uint)(255 * grain + .5) : kinds[weights.Index(KindSteps)];
+        var top = kinds is null ? (uint)(255 * grain + .5) : kinds[weights.Index()];
         return top << 24 | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
     }
 
@@ -288,6 +283,9 @@ public sealed class ReferenceClimate
 
     /// <summary>Part of the precipitation that falls as snow: none from 3 °C, all of it from -2 °C.</summary>
     public static double SnowShare(double airTemperature) => 1 - Smooth((airTemperature + 2) / 5);
+
+    /// <summary>Part of bare rock on ground of this level, see <see cref="Surface"/>.</summary>
+    internal static double BareRock(double level) => Smooth((RockStart - level) / RockRange);
 
     private static double Snow(double temperature) => Smooth((SnowStart - temperature) / SnowRange);
 

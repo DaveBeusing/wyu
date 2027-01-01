@@ -9,6 +9,7 @@ public enum GroundKind : byte { Grass, Soil, Rock, Sand, Snow, Gravel }
 [InlineArray(GroundTextures.Kinds)]
 internal struct GroundWeights
 {
+    private const int Steps = 16;
     private float _first;
 
     internal GroundWeights(float grass = 0, float soil = 0, float rock = 0, float sand = 0, float snow = 0, float gravel = 0)
@@ -35,8 +36,18 @@ internal struct GroundWeights
         this[(int)kind] += (float)share;
     }
 
-    /// <summary>Row of the two largest parts and of the share of the second one in a table of first, second and steps + 1 shares.</summary>
-    internal readonly int Index(int steps)
+    /// <summary>Top bytes of a ground color for every pair of kinds and every step of their share. See <see cref="Index"/>.</summary>
+    internal static byte[] CreateTable(Func<int, int, float, byte> blend)
+    {
+        var table = new byte[GroundTextures.Kinds * GroundTextures.Kinds * (Steps + 1)];
+        for (var index = 0; index < table.Length; index++)
+            table[index] = blend(index / (GroundTextures.Kinds * (Steps + 1)), index / (Steps + 1) % GroundTextures.Kinds,
+                index % (Steps + 1) / (float)Steps);
+        return table;
+    }
+
+    /// <summary>Place of the two largest parts and of the share of the second one in the table.</summary>
+    internal readonly int Index()
     {
         int first = 0, second = 1;
         if (this[1] > this[0])
@@ -47,6 +58,6 @@ internal struct GroundWeights
             else if (this[kind] > this[second])
                 second = kind;
         var share = this[second] / (this[first] + this[second]);
-        return (first * GroundTextures.Kinds + second) * (steps + 1) + (int)(share * steps + .5f);
+        return (first * GroundTextures.Kinds + second) * (Steps + 1) + (int)(share * Steps + .5f);
     }
 }

@@ -694,6 +694,7 @@ See [terrain edits and checkpoints](wp11-volume-save.md#autosave).
 | Distant hills | Off, On | `--preview-distant-terrain` |
 | Tree and rock shadows | Off, On | `--preview-prop-shadows` |
 | Rain | Off, On | `--preview-rain` (needs `--preview-cloud-layers`) |
+| Ground textures | Off, On | `WYU_GROUND_TEXTURES=on` (without stars, see [ground textures](wp15-sunlight.md#ground-textures)) |
 
 Any effect also shows the stars. The effects need a Far Horizon world (**New Far
 Horizon World** in the world selector) and start when you next open one, because

@@ -1,3 +1,4 @@
+using System.Numerics;
 using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Gameplay.Tests;
@@ -63,6 +64,20 @@ internal static class GroundTextureTests
         }
         Require(wrong == 0, $"{wrong} places in a desert or a meadow have the wrong ground.");
         Require(found.Count == GroundTextures.Kinds - 1 && !found.Contains(GroundKind.Rock), $"Level ground shows {string.Join(", ", found)}.");
+
+        // Far Horizon has no climate, and its color must stay as it is.
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42);
+        var (flat, biomes) = (new ReferenceBiomes(planet), new ReferenceBiomes(planet, (first, second, share) => (byte)(share < .5f ? first : second)));
+        for (var index = 0; index < 20_000; index++)
+        {
+            double z = 1 - (2 * index + 1) / 20_000d, angle = index * 2.399963, side = Math.Sqrt(1 - z * z);
+            PlanetVector place = new(Radius * z, Radius * side * Math.Cos(angle), Radius * side * Math.Sin(angle));
+            Vector3 up = new((float)z, (float)(side * Math.Cos(angle)), (float)(side * Math.Sin(angle))), wall = Vector3.Cross(up, Vector3.UnitX);
+            var color = biomes.Surface(place, up, 1);
+            Require((color & 0xffffff) == (flat.Color(place, 1) & 0xffffff) && flat.Surface(place, up, 1) >> 24 == 255, "The kinds changed Far Horizon.");
+            Require(biomes.Evaluate(place) is not { Meadow: > 200 } || color >> 24 == (int)GroundKind.Grass, "A meadow shows no grass.");
+            Require(biomes.Surface(place, wall, 1) >> 24 == (int)GroundKind.Rock, "A wall of Far Horizon shows no rock.");
+        }
 
         // Neighbours share their kinds, so a triangle never blends across unrelated ones.
         var strength = plain.WithGroundKinds((first, second, share) => (byte)(200 * (first == (int)GroundKind.Sand ? 1 - share : second == (int)GroundKind.Sand ? share : 0)));

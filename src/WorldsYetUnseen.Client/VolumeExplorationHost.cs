@@ -214,6 +214,9 @@ internal static partial class GameHost
                 mouse = new PrototypeMouseLook(window, settings);
             var retrySmoke = scripted ? Environment.GetEnvironmentVariable("WYU_HOST_RETRY_SMOKE") : null;
             var orbitDemo = slot?.OrbitDemo ?? orbitSmoke;
+            renderHost.GroundTextures = planet is not null && !orbitDemo && ReferenceGround.IsShown(settings.Ground);
+            if (renderHost.GroundTextures)
+                ReferenceGround.Start();
             string? orbitMaterialFallbackNotice = null;
             var treeMaterialsAdmitted = false;
             if ((orbitDemo && OrbitDemoPreset.PbrEnabled) || worldTreeMaterials)
@@ -298,8 +301,7 @@ internal static partial class GameHost
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
             if (planet is not null && (!scripted || BiomeMeasurements.UseBiomes || propsSmoke))
             {
-                ReferenceGround.Start();
-                var biomes = ReferenceGround.CreateBiomes(planet);
+                var biomes = ReferenceGround.CreateBiomes(planet, renderHost.GroundTextures);
                 renderHost.SetBiomes(biomes);
                 exploration.GroundTextures = biomes.HasGroundKinds;
             }

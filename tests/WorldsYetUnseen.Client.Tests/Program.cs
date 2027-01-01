@@ -10,7 +10,7 @@ internal static class Program
     private static readonly string[] AudioFields = ["masterVolume", "effectsVolume", "environmentVolume"];
     private static readonly string[] InvalidAudioVolumes = ["-0.1", "1.1", "1e100", "null", "true", "\"0.5\""];
     private static readonly string[] InvalidPictureFields = ["\"nightSky\":\"Moon\"", "\"nightSky\":\"1\"", "\"nightSky\":1", "\"clouds\":\"low\"", "\"clouds\":\"Low, High\"", "\"clouds\":null", "\"groundFog\":\"true\"", "\"distantHills\":0", "\"rain\":\"On\"", "\"propShadows\":1",
-        "\"brightness\":49", "\"brightness\":201", "\"brightness\":100.5", "\"brightness\":\"100\"", "\"brightness\":null", "\"autosave\":1", "\"autosave\":\"false\"", "\"autosave\":null"];
+        "\"brightness\":49", "\"brightness\":201", "\"brightness\":100.5", "\"brightness\":\"100\"", "\"brightness\":null", "\"autosave\":1", "\"autosave\":\"false\"", "\"autosave\":null", "\"groundTextures\":1"];
     private static readonly string[] InvalidAudioMutes = ["null", "0", "\"true\""];
 
     private static int Main()

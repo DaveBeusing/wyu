@@ -5,28 +5,25 @@ using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>Real ground instead of a plain color: grass, soil, rock, sand, snow and gravel on worlds with a climate.</summary>
+/// <summary>Real ground instead of a plain color: grass, soil, rock, sand, snow and gravel on planets.</summary>
 internal static class ReferenceGround
 {
-    /// <summary>Only WYU_GROUND_TEXTURES=on turns it on, because its GPU time and its look in the game are not approved.
-    /// It takes the place of the fine structure and needs it to be on.</summary>
-    internal static bool Requested { get; } = ReferenceSunlight.Grain && IsRequested(Environment.GetEnvironmentVariable("WYU_GROUND_TEXTURES"));
+    /// <summary>The setting of the player, which is off at first because GPU time and look in the game are not approved.
+    /// WYU_GROUND_TEXTURES=on or off replaces it. The textures take the place of the fine structure and need it to be on.</summary>
+    internal static bool IsShown(bool setting) =>
+        ReferenceSunlight.Grain && Choose(setting, Environment.GetEnvironmentVariable("WYU_GROUND_TEXTURES"));
 
-    internal static bool IsRequested(string? mode) => mode == "on";
+    internal static bool Choose(bool setting, string? mode) => mode switch { "on" => true, "off" => false, _ => setting };
 
     private static readonly Lazy<Task<GroundTextureSet>> Creation = new(() => Task.Run(Create));
 
     /// <summary>Starts to compute the textures, which takes less time than the window needs to open.</summary>
-    internal static void Start()
-    {
-        if (Requested)
-            _ = Creation.Value;
-    }
+    internal static void Start() => _ = Creation.Value;
 
-    /// <summary>The textures for a new device, or null. Waits for them when they are not ready.</summary>
-    internal static GroundTextureSet? Read() => Requested ? Creation.Value.GetAwaiter().GetResult() : null;
+    /// <summary>The textures for a new device. Waits for them when they are not ready.</summary>
+    internal static GroundTextureSet Read() => Creation.Value.GetAwaiter().GetResult();
 
-    internal static ReferenceBiomes CreateBiomes(ReferencePlanet planet) => new(planet, Requested ? GroundTextureSet.Blend : null);
+    internal static ReferenceBiomes CreateBiomes(ReferencePlanet planet, bool textures) => new(planet, textures ? GroundTextureSet.Blend : null);
 
     private static GroundTextureSet Create()
     {
@@ -55,7 +52,8 @@ internal static class ReferenceGround
 
     internal static void Verify()
     {
-        Require(!IsRequested(null) && !IsRequested("1") && IsRequested("on"), "Ground textures must stay an explicit startup selection.");
+        Require(!AlphaSettings.Defaults.Ground && !Choose(false, null) && Choose(true, null) && Choose(false, "on") && !Choose(true, "off"),
+            "Ground textures must stay a choice of the player.");
         Require(GroundTextures.Kinds == GroundTextureSet.Count && GroundTextures.PeriodMeters == GroundTextureSet.PeriodMeters,
             "Game and engine count different kinds of ground.");
         // The set itself refuses textures that would change the color of distant ground.
@@ -72,8 +70,6 @@ internal static class ReferenceGround
             (kinds.Share < .5f ? kinds.First : kinds.Second) == (int)GroundKind.Rock, "A wall did not show rock.");
         Require((wall & 0xffffff) == (plain.Surface(place, Vector3.UnitX, (ushort)ReferenceTerrainMaterial.Basalt) & 0xffffff),
             "The kinds of ground changed its color.");
-        Require(!new ReferenceBiomes(new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42), GroundTextureSet.Blend).HasGroundKinds,
-            "A world without a climate must keep its fine structure.");
         Console.WriteLine("PASS: six ground textures, their kinds on a wall and the unchanged ground color.");
 
         static void Require(bool condition, string message)

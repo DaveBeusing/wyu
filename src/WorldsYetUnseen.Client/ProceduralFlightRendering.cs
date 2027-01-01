@@ -53,7 +53,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 SceneColorOutput = qualifyR09 || _orbitalCapture is not null || WarpReadback is not null
                     ? null : SceneColor,
                 VolumeForegroundOpticalPreview = groundFogPreview,
-                GroundTextures = ReferenceGround.Read(),
+                GroundTextures = GroundTextures ? ReferenceGround.Read() : null,
                 ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
                 TextureCopyQualification = TexturePressure?.Qualification,
@@ -67,6 +67,9 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         }
     }
     internal D3D12Renderer? Current { get; private set; }
+
+    /// <summary>Real ground on planets. The device reads it once, when it is created.</summary>
+    internal bool GroundTextures { get; set; }
 
     /// <summary>The device reads this once, when it is created.</summary>
     internal D3D12SceneColorOutput? SceneColor { get; set; } = ReferenceSceneColor.Requested;

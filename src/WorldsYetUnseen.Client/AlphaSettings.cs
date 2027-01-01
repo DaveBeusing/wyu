@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Client;
 internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bool InvertVertical,
     float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false,
     SkyEffects Sky = default, int Brightness = AlphaSettings.StandardBrightness, bool Autosave = true,
-    KeyBindings? Keys = null, bool FullScreen = false, bool Sea = true)
+    KeyBindings? Keys = null, bool FullScreen = false, bool Sea = true, bool Ground = false)
 {
     /// <summary>Percent of the authored exposure. The range keeps nights darker than days and highlights readable.</summary>
     internal const int StandardBrightness = 100;
@@ -115,6 +115,7 @@ internal sealed class AlphaSettingsStore(string directory)
                     rain = settings.Sky.Rain,
                     propShadows = settings.Sky.PropShadows,
                     sea = settings.Sea,
+                    groundTextures = settings.Ground,
                     brightness = settings.Brightness,
                     autosave = settings.Autosave,
                     keys = settings.KeyMap.Write()
@@ -176,6 +177,7 @@ internal sealed class AlphaSettingsStore(string directory)
         if (!ReadFlag("muted", out var muted) || !ReadFlag("groundFog", out var fog) || !ReadFlag("distantHills", out var hills) ||
             !ReadFlag("rain", out var rain) || !ReadFlag("propShadows", out var propShadows) || !ReadFlag("fullScreen", out var fullScreen) ||
             !ReadFlag("autosave", out var autosave, missing: true) || !ReadFlag("sea", out var sea, missing: true) ||
+            !ReadFlag("groundTextures", out var ground) ||
             !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
         var brightness = AlphaSettings.StandardBrightness;
         if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
@@ -183,7 +185,7 @@ internal sealed class AlphaSettingsStore(string directory)
         // Unusable keys must not cost the player the other settings.
         if (root.TryGetProperty("keys", out var chosen)) keysRejected = !KeyBindings.TryRead(chosen, out keys);
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
-            new(night, clouds, fog, hills, rain, propShadows), brightness, autosave, keys, fullScreen, sea);
+            new(night, clouds, fog, hills, rain, propShadows), brightness, autosave, keys, fullScreen, sea, ground);
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)

@@ -28,17 +28,20 @@ public sealed class ReferenceBiomes
     private readonly ReferenceClimate? _climate;
     private readonly ReferencePlanet? _planet;
     private readonly ColorEntry[] _palette = Palette;
+    // Top bytes for the kinds of ground in a world without a climate.
+    private readonly byte[]? _kinds;
     private readonly double _x;
     private readonly double _y;
     private readonly double _z;
 
-    /// <param name="groundKinds">See <see cref="ReferenceClimate.WithGroundKinds"/>. Null, or a world without a climate, keeps the strength
-    /// of the fine structure in <see cref="Surface"/>.</param>
+    /// <param name="groundKinds">See <see cref="ReferenceClimate.WithGroundKinds"/>. Null keeps the strength of the fine structure
+    /// in <see cref="Surface"/>.</param>
     public ReferenceBiomes(ReferencePlanet planet, Func<int, int, float, byte>? groundKinds = null)
     {
         ArgumentNullException.ThrowIfNull(planet);
         _climate = groundKinds is null ? planet.Climate : planet.Climate?.WithGroundKinds(groundKinds);
-        HasGroundKinds = groundKinds is not null && _climate is not null;
+        _kinds = groundKinds is null || _climate is not null ? null : GroundWeights.CreateTable(groundKinds);
+        HasGroundKinds = groundKinds is not null;
         _planet = _climate is null ? null : planet;
         var seed = Mix(planet.Descriptor.Seed);
         var angle = (seed & 0xffff) * (Math.Tau / 65536);
@@ -93,7 +96,24 @@ public sealed class ReferenceBiomes
     /// <summary>The same color with the strength of the fine structure in the top byte. Ground without a climate shows all of it.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Surface(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
-        ? climate.SurfaceColor(position, normal, material) : Color(position, material);
+        ? climate.SurfaceColor(position, normal, material)
+        : _kinds is { } kinds ? Color(position, material) & 0xffffff | (uint)kinds[Kinds(position, normal, material)] << 24 : Color(position, material);
+
+    // The color of these worlds knows no slope. A wall still shows rock and no grass.
+    private int Kinds(PlanetVector position, Vector3 normal, ushort material)
+    {
+        var blend = _palette[Index(position)].Blend;
+        var weights = new GroundWeights(grass: (blend.Meadow + .65f * blend.Steppe) / 255, soil: .35f * blend.Steppe / 255,
+            rock: .5f * blend.Highland / 255, gravel: .5f * blend.Highland / 255);
+        if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
+            weights.Cover(GroundKind.Gravel, .6);
+        else if (ReferencePlanet.IsDeposit(material))
+            weights.Cover(GroundKind.Rock, 1);
+        var along = position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z;
+        var square = (position.X * position.X + position.Y * position.Y + position.Z * position.Z) * normal.LengthSquared();
+        weights.Cover(GroundKind.Rock, ReferenceClimate.BareRock(square > 0 ? Math.Max(0, along / Math.Sqrt(square)) : 1));
+        return weights.Index();
+    }
 
     /// <summary>Like <see cref="Color(PlanetVector, ushort)"/>, for the globe, whose cells are wider than the patches on a shore.</summary>
     public uint GlobeColor(PlanetVector position, ushort material) => _climate is { } climate
