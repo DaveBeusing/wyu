@@ -10,7 +10,7 @@ internal sealed record WorldCatalogueMetadata(Guid Slot, ulong? Seed, VolumeWorl
 
 internal sealed partial class VolumeWorldSlot
 {
-    internal const int MaximumCatalogueManifestReadBytes = ManifestBytes + 1;
+    internal const int MaximumCatalogueManifestReadBytes = OutpostManifestBytes + 1;
     private static readonly Guid CatalogueComparisonNonce = new("5891340a-5a9c-48af-a72f-9f4f4ed93842");
 
     // Inspection is lazy and projects values only. It never calls Load/OpenWriter,
@@ -68,11 +68,11 @@ internal sealed partial class VolumeWorldSlot
                 if (read == 0) break;
                 count += read;
             }
-            if (count is not (LegacyManifestBytes or ManifestBytes))
+            if (count is not (LegacyManifestBytes or ManifestBytes or OutpostManifestBytes))
                 return Unavailable("World metadata format is unsupported or incomplete.", VolumeSlotStatus.Incompatible);
             var actual = bytes[..count];
             var lineage = new Guid(actual.Slice(16, 16));
-            if (lineage == Guid.Empty || !TryReadProfile(actual, id, out var decodedProfile, out var worldIdentity))
+            if (lineage == Guid.Empty || !TryReadProfile(actual, id, out var decodedProfile, out var worldIdentity, out var outposts))
                 return Unavailable("World metadata format is unsupported or incomplete.", VolumeSlotStatus.Incompatible);
             var decodedSeed = BinaryPrimitives.ReadUInt64LittleEndian(actual[8..]);
             if (decodedProfile == WorldProfile.Cave && decodedSeed != CavePlanet.Seed)
@@ -80,7 +80,7 @@ internal sealed partial class VolumeWorldSlot
             seed = decodedSeed;
             profile = decodedProfile;
 
-            described = Describe(directory.Root, id, lineage, worldIdentity, decodedSeed, decodedProfile);
+            described = Describe(directory.Root, id, lineage, worldIdentity, decodedSeed, decodedProfile, outposts);
             var planet = described.Cave?.Descriptor ?? described.Planet!.Descriptor;
             // VerifyCommitted compares a constructor-valid expectation with stored
             // members. The expectation is not saved or adopted. Mismatch carries

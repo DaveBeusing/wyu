@@ -128,7 +128,7 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
             if (index < 0)
                 continue;
             var key = (GameKey)index;
-            if (entry.Value.ValueKind != JsonValueKind.String || !TryReadControl(entry.Value.GetString(), out var control))
+            if (!TryReadControl(AlphaSettingsStore.ReadText(entry.Value), out var control))
                 return false;
             // An action that now also works in a list loses an earlier arrow key, but costs no other key.
             if (IsArrow(control) && Refuse(key, control) is not null)

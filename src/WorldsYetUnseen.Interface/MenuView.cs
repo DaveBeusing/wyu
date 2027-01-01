@@ -20,11 +20,8 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
         using var clip = sketch.Clip(layout.Panel);
 
         Middle(sketch, layout.Heading, menu.Title, TextStyle.Heading with { MaximumLines = 1 }, palette.Paper);
-        var way = Math.Min(sketch.Measure(menu.Back, Small).Width + 1, layout.Back.Width - CapWidth(sketch, "Esc") - Metrics.Step * 3);
-        Middle(sketch, layout.Back with { Left = layout.Back.Right - Metrics.Step - way, Right = layout.Back.Right - Metrics.Step }, menu.Back, Small, palette.Paper);
-        Cap(sketch, layout.Back with { Left = layout.Back.Right - Metrics.Step * 2 - way - CapWidth(sketch, "Esc") }, "Esc", palette.Muted);
-        if (state.Hover.Spot == MenuSpot.Back)
-            sketch.Outline(layout.Back, palette.Paper, corner: Metrics.Corner);
+        if (menu.Back.Length > 0)
+            Back(state, layout.Back, palette, sketch);
 
         for (var index = 0; index < menu.Tabs.Count; index++)
             Tab(state, layout.Tab(index), menu.Tabs[index], index, palette, sketch);
@@ -51,6 +48,15 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
         Hints(state, layout.Hints, palette, sketch);
     }
 
+    private static void Back(MenuState state, Box box, Palette palette, Sketch sketch)
+    {
+        var way = Math.Min(sketch.Measure(state.Page.Back, Small).Width + 1, box.Width - CapWidth(sketch, "Esc") - Metrics.Step * 3);
+        Middle(sketch, box with { Left = box.Right - Metrics.Step - way, Right = box.Right - Metrics.Step }, state.Page.Back, Small, palette.Paper);
+        Cap(sketch, box with { Left = box.Right - Metrics.Step * 2 - way - CapWidth(sketch, "Esc") }, "Esc", palette.Muted);
+        if (state.Hover.Spot == MenuSpot.Back)
+            sketch.Outline(box, palette.Paper, corner: Metrics.Corner);
+    }
+
     private static void Tab(MenuState state, Box box, MenuTab tab, int index, Palette palette, Sketch sketch)
     {
         var focused = state.Region == MenuRegion.Tabs && state.Focus == index;
@@ -71,6 +77,9 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
     {
         var focused = state.Region == region && state.Focus == target.Index && state.Mode != MenuMode.Ask;
         var tone = Frame(state, box, focused, target, control.Unavailable is not null, palette, sketch);
+        // The actions belong to this item, so it stays marked while one of them has the focus.
+        if (region == MenuRegion.Items && state.Region == MenuRegion.Actions && state.Row == target.Index)
+            sketch.Fill(new(box.Left + 4, box.Top + 8, box.Left + 8, box.Bottom - 8), palette.Signal);
         var left = box.Left + 16;
         if (Sign(control) is var icon and not Icon.None)
         {
@@ -155,7 +164,7 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
                 if (asking)
                     Typing(state, box.Inset(4), palette, sketch);
                 else
-                    Middle(sketch, box with { Left = box.Left + 8, Right = box.Right - 8 }, field.Text, One, tone);
+                    Middle(sketch, box with { Left = box.Left + 8, Right = box.Right - 8 }, Text(field), One, field.Text.Length == 0 && !focused ? palette.Muted : tone);
                 break;
             case MenuKeyField field:
                 Field(box, asking, tone, palette, sketch);
@@ -171,6 +180,8 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             sketch.Outline(box, asking ? palette.Paper : tone, corner: Metrics.Corner);
         }
     }
+
+    private static string Text(MenuTextField field) => field.Text.Length == 0 ? field.Placeholder : field.Text;
 
     // Long texts lose their beginning, so the place of the next character stays in view.
     private static void Typing(MenuState state, Box box, Palette palette, Sketch sketch)
@@ -193,24 +204,33 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
 
     private static void Details(MenuState state, Box box, bool compact, Palette palette, Sketch sketch)
     {
-        if (state.Focused is not { } control)
-            return;
-        var (text, icon, tone) = Notice(control, palette);
-        var lines = Math.Max(1, (int)(box.Height / (TextStyle.Secondary.Size * 1.3f)));
+        var control = Explained(state);
+        var line = TextStyle.Secondary.Size * 1.3f;
         var top = box.Top;
-        if (text is not null)
+        // What is wrong with the row comes first, because a message can also be about something else.
+        if (control?.Error is { } error)
+            Explain(error, Icon.Error, palette.Danger, compact ? 1 : 5);
+        else if (control?.Unavailable is { } reason)
+            Explain(reason, Icon.Locked, palette.Muted, compact ? 1 : 5);
+        if (state.Page.Notice.Length > 0)
+            Explain(state.Page.Notice, Icon.Hint, palette.Paper, 5);
+        var rest = (int)((box.Bottom - top) / line);
+        if (rest > 0 && control is not null)
+            sketch.Write(box with { Top = top }, compact ? control.Detail.Replace("\n", " · ", StringComparison.Ordinal) : control.Detail, TextStyle.Secondary with { MaximumLines = rest }, palette.Paper);
+
+        void Explain(string text, Icon icon, Tone tone, int most)
         {
+            var room = (int)((box.Bottom - top) / line);
+            if (room < 1)
+                return;
             sketch.Draw(icon, box.Left, top, tone);
-            var left = box.Left + 32;
-            top += sketch.Write(box with { Left = left }, text, TextStyle.Secondary with { MaximumLines = compact ? 1 : Math.Min(3, lines) }, tone).Height + 4;
+            top += sketch.Write(box with { Left = box.Left + 32, Top = top }, text, TextStyle.Secondary with { MaximumLines = Math.Min(most, room) }, tone).Height + (compact ? 0 : 4);
         }
-        var rest = (int)((box.Bottom - top) / (TextStyle.Secondary.Size * 1.3f));
-        if (rest > 0)
-            sketch.Write(box with { Top = top }, control.Detail, TextStyle.Secondary with { MaximumLines = rest }, palette.Paper);
     }
 
-    private static (string? Text, Icon Icon, Tone Tone) Notice(MenuControl control, Palette palette) =>
-        control.Error is not null ? (control.Error, Icon.Error, palette.Danger) : (control.Unavailable, Icon.Locked, palette.Muted);
+    // An action without an own explanation leaves that of its item in view.
+    private static MenuControl? Explained(MenuState state) => state.Focused is { Detail: "", Unavailable: null, Error: null } && state.Region == MenuRegion.Actions
+        ? state.Selected : state.Focused;
 
     private static void Hints(MenuState state, Box box, Palette palette, Sketch sketch)
     {
@@ -327,10 +347,13 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             text.Append('\n');
             if (state.Region == MenuRegion.Items)
                 text.Append(CultureInfo.InvariantCulture, $"{state.Focus + 1} of {page.Items.Count}\n");
-            if (focused.Detail.Length > 0)
-                text.Append(focused.Detail).Append('\n');
+            if (Explained(state) is { Detail.Length: > 0 } explained)
+                text.Append(explained.Detail).Append('\n');
         }
-        text.Append("Esc ").Append(state.Mode is MenuMode.Edit or MenuMode.Listen ? "Cancel" : page.Back).Append('\n');
+        if (page.Notice.Length > 0)
+            text.Append('\n').Append(page.Notice).Append('\n');
+        if (state.Mode is MenuMode.Edit or MenuMode.Listen || page.Back.Length > 0)
+            text.Append("Esc ").Append(state.Mode is MenuMode.Edit or MenuMode.Listen ? "Cancel" : page.Back).Append('\n');
 
         void Region(MenuRegion region)
         {
@@ -364,7 +387,7 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             MenuSwitch { On: var on } => on ? "On" : "Off",
             MenuSlider slider => slider.Text,
             MenuChoice choice => choice.Index >= 0 && choice.Index < choice.Options.Count ? choice.Options[choice.Index] : "",
-            MenuTextField field => field.Text,
+            MenuTextField field => Text(field),
             MenuKeyField field => field.Key,
             _ => "",
         };

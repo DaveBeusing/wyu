@@ -22,6 +22,16 @@ internal static class Program
             (nameof(ConstructionTests.AtomicOwnershipAndOverlap), ConstructionTests.AtomicOwnershipAndOverlap),
             (nameof(ConstructionTests.RecordLimitsAndRestoreValidation), ConstructionTests.RecordLimitsAndRestoreValidation),
         ];
+        (string Name, Action Run)[] outposts =
+        [
+            (nameof(OutpostTests.TenThousandSeedsStandAndCanBeWalked), OutpostTests.TenThousandSeedsStandAndCanBeWalked),
+            (nameof(OutpostTests.BrokenOutpostsAreNoticed), OutpostTests.BrokenOutpostsAreNoticed),
+            (nameof(OutpostTests.EveryDirectionFindsTheSameOutposts), OutpostTests.EveryDirectionFindsTheSameOutposts),
+            (nameof(OutpostTests.PlansStayTheSameUnderTheirVersion), OutpostTests.PlansStayTheSameUnderTheirVersion),
+            (nameof(OutpostTests.AskingForTheGroundAllocatesNothing), OutpostTests.AskingForTheGroundAllocatesNothing),
+            (nameof(OutpostTests.PartsAndCratesGiveTheirItemsOnce), OutpostTests.PartsAndCratesGiveTheirItemsOnce),
+            (nameof(OutpostTests.APlayerWalksIntoEveryRoom), OutpostTests.APlayerWalksIntoEveryRoom),
+        ];
         (string Name, Action Run)[] power =
         [
             (nameof(BaseTests.EveryBlockHasItsSizeAndCost), BaseTests.EveryBlockHasItsSizeAndCost),
@@ -186,6 +196,14 @@ internal static class Program
             (nameof(CompassBearingTests.CompassAgreesWithTheBearingInWords), CompassBearingTests.CompassAgreesWithTheBearingInWords),
             (nameof(CompassBearingTests.TheSunRisesInTheEast), CompassBearingTests.TheSunRisesInTheEast),
         ];
+        (string Name, Action Run)[] console =
+        [
+            (nameof(WorldConsoleTests.KeysEditCompleteAndRecall), WorldConsoleTests.KeysEditCompleteAndRecall),
+            (nameof(WorldConsoleTests.SelectionsAreCopiedCutAndReplaced), WorldConsoleTests.SelectionsAreCopiedCutAndReplaced),
+            (nameof(WorldConsoleTests.PastedLinesWaitForEnter), WorldConsoleTests.PastedLinesWaitForEnter),
+            (nameof(WorldConsoleTests.UnsuitableTextIsRefusedWhole), WorldConsoleTests.UnsuitableTextIsRefusedWhole),
+            (nameof(WorldConsoleTests.PagesScrollWithinTheText), WorldConsoleTests.PagesScrollWithinTheText),
+        ];
         (string Name, Action Run)[] aurora =
         [
             (nameof(AuroraScheduleTests.CadenceAndStrength), AuroraScheduleTests.CadenceAndStrength),
@@ -216,8 +234,10 @@ internal static class Program
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
             args.Contains("--compass-only", StringComparer.Ordinal) ? compass :
+            args.Contains("--console-only", StringComparer.Ordinal) ? console :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
+            args.Contains("--outposts-only", StringComparer.Ordinal) ? outposts :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
             args.Contains("--swimming-only", StringComparer.Ordinal) ? swimming :
             args.Contains("--summit-sea-only", StringComparer.Ordinal) ? summitSea :
@@ -245,6 +265,7 @@ internal static class Program
             .. climate,
             .. twilight,
             .. compass,
+            .. console,
             .. aurora,
             .. clouds,
             .. audio,
@@ -255,6 +276,7 @@ internal static class Program
             .. viewpoints,
             .. inventory,
             .. construction,
+            .. outposts,
             .. power,
             .. swimming,
             .. summitSea,
