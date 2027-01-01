@@ -86,3 +86,12 @@ test('a malformed or conflicting title is retained separately and cannot be igno
   assert.equal(result.sources[1].label, 'accessibility.tree');
   assert.equal(result.sources[2].label, 'accessibility.document_text');
 });
+
+// ConsoleTests.TheTextKeepsTheFormOfThePresentPanel checks that the new console writes these lines.
+test('the text of the drawn console reads like the one of the panel', () => {
+  const published = text => `WYU world console | ${text.replaceAll('\n', ' | ')}`;
+  const open = published('> status\nSeed 12\n> audio mu▏');
+  assert.equal(consolePromptEquals(observe(open), 'audio mu'), true);
+  // While the player searches, no prompt is ready for input.
+  assert.equal(observe(published('History search: mu▏ | Match: audio mute')).inputEligible, false);
+});

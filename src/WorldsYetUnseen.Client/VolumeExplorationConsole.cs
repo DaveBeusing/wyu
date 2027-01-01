@@ -24,7 +24,7 @@ internal sealed partial class VolumeExploration
     private readonly record struct PresentationPreset(float FieldOfView, bool? Fog, ulong? Time);
 
     private WorldConsole CreateConsole(Func<PlanetVector> position, ConsoleFrameProfile profile, Func<string, bool> copyText,
-        Func<string?> readPresetText, Func<string> inspectAim, Func<string> streamStatus, Func<string> streamWhy, ConsoleTelemetry telemetry,
+        Func<string?> readPresetText, Func<int, string?> readClipboard, Func<string> inspectAim, Func<string> streamStatus, Func<string> streamWhy, ConsoleTelemetry telemetry,
         ConsolePinnedPresets? pinnedStore, Func<PlanetVector> forward, Func<PlanetVector, string> inspectAt, Func<string, string> exportInspection,
         Func<string, bool, string> setSpectate)
     {
@@ -128,7 +128,7 @@ internal sealed partial class VolumeExploration
                 CompleteValue = marks.CompleteTeleport,
             });
         }
-        return new(commands.ToArray(), () => Keys);
+        return new(commands.ToArray(), () => Keys, readClipboard, copyText);
 
         bool Measuring() => profile.IsActive || telemetry.IsActive;
 
