@@ -24,6 +24,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private const double MinimumSlope = 0.75;
     internal const int RenderCellCapacity = CellCount;
     internal const int RenderInstancesPerCell = Candidates;
+    private static readonly Lazy<D3D12PropAsset> Spruce = new(static () => new(new(3, 3, 4.5f, 128, 22, 28), ReferenceFoliage.Tree(0), ReferenceFoliage.Tree(1)));
     private static readonly Lazy<D3D12PropAsset[]> Assets = new(CreateAssets);
     private static readonly Lazy<D3D12PropAsset[]> OrbitAssets = new(() => CreateOrbitAssets(false));
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
@@ -32,7 +33,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, plants || planet.Climate is not null, shadows);
     private D3D12PropAsset[]? _rendered;
     internal static ReadOnlySpan<D3D12PropAsset> PlainStones => new[] { Assets.Value[StoneModelIndex], Assets.Value[3] };
-    internal static D3D12PropAsset PlainTree => Assets.Value[2];
+    internal static D3D12PropAsset PlainTree => Spruce.Value;
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly ReferenceGroves _groves = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
@@ -589,7 +590,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     [
         new(new(1, 1, 0.65f, 32, 10, 14), ReferenceFoliage.Grass(0), ReferenceFoliage.Grass(1)),
         new(new(2, 2, 1.35f, 128, 18, 23), ReferenceFoliage.Rock(0), ReferenceFoliage.Rock(1)),
-        TreeUvMaterials.Enabled ? TreeUvMaterials.Asset() : new(new(3, 3, 4.5f, 128, 22, 28), ReferenceFoliage.Tree(0), ReferenceFoliage.Tree(1)),
+        TreeUvMaterials.Enabled ? TreeUvMaterials.Asset() : Spruce.Value,
         new(new(4, 4, 0.9f, 128, 17, 22), ReferenceFoliage.Scree(0), ReferenceFoliage.Scree(1)),
     ];
 
