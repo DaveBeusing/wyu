@@ -33,6 +33,7 @@ The following names work in `WYU_IMAGE_EFFECTS` only, until their GPU time and l
 | `autoExposure` | The picture follows the brightness like an eye. Strong light glows, and skies show no bands |
 | `bouncedLight` | Light from the ground around, and darker caves and gorges |
 | `rockWalls` | Ribs, ledges and broken faces on the distant walls of mountains |
+| `leafOutlines` | Near spruces and broadleaf trees show single leaves and needles, and the light runs softly around their crowns. Needs `stoneBark`, in the next world |
 | `hiddenProps` | Plants and stones behind hills are not drawn. The picture stays the same |
 
 ## Wet ground

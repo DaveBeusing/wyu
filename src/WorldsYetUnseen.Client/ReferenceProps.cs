@@ -71,10 +71,12 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
 
     /// <summary>Stones and wood show a texture of their own. It needs a device with the textures of <see cref="ReferenceGround"/>.</summary>
     internal bool ShowsSurfaces { get; init; }
+    /// <summary>Leaves and needles have their outline. Needs <see cref="ShowsSurfaces"/>.</summary>
+    internal bool ShowsLeaves { get; init; }
 
     private D3D12PropAsset[] SelectRendered()
     {
-        var assets = ShowsSurfaces ? ReferenceSurfaces.Apply(_assets) : _assets;
+        var assets = ShowsSurfaces ? ReferenceSurfaces.Apply(_assets, ShowsLeaves) : _assets;
         return BlendsModels && Fade.IsEnabled ? WithBlends(assets, BlendsCover) : assets;
     }
 

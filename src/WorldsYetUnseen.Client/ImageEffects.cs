@@ -17,11 +17,14 @@ namespace WorldsYetUnseen.Client;
 /// <param name="Exposure">The picture follows the brightness like an eye, with glow and without bands. Start option only.</param>
 /// <param name="BouncedLight">Light from the ground around and darker caves. Start option only.</param>
 /// <param name="Cliffs">Ribs, ledges and broken faces on distant walls. Start option only.</param>
+/// <param name="Leaves">Near trees show single leaves and needles, and crowns get soft light. Needs <see cref="Surfaces"/>.
+/// Start option only.</param>
 /// <param name="HiddenProps">Does not draw plants and stones behind hills. The picture stays the same. Start option only.</param>
 internal readonly partial record struct ImageEffects(bool AmbientShade = false, bool PlantLight = false, bool PlantShadows = false,
     bool CloudShadows = false, bool CaveLight = false, bool SeaWaves = false, bool Ground = false, bool SteadyDetail = false,
     bool SoftDetail = false, bool Surfaces = false, bool WetGround = false,
-    bool SeabedLight = false, bool Exposure = false, bool BouncedLight = false, bool Cliffs = false, bool HiddenProps = false)
+    bool SeabedLight = false, bool Exposure = false, bool BouncedLight = false, bool Cliffs = false, bool HiddenProps = false,
+    bool Leaves = false)
 {
     internal const string Option = "WYU_IMAGE_EFFECTS";
     private static readonly ImageEffects? Chosen = Parse(Environment.GetEnvironmentVariable(Option));
@@ -37,7 +40,7 @@ internal readonly partial record struct ImageEffects(bool AmbientShade = false, 
 
     /// <summary>The effects that the renderer and the models take once, when a world opens.</summary>
     internal ImageEffects AtOpening => new(Ground: Ground, SteadyDetail: SteadyDetail, SoftDetail: SoftDetail, Surfaces: Surfaces,
-        BouncedLight: BouncedLight, HiddenProps: HiddenProps);
+        BouncedLight: BouncedLight, HiddenProps: HiddenProps, Leaves: Leaves);
 
     internal string Quality => this == default ? "Standard" : this == High ? "High" : "Custom";
 
@@ -70,6 +73,7 @@ internal readonly partial record struct ImageEffects(bool AmbientShade = false, 
                 "bouncedLight" => effects with { BouncedLight = true },
                 "rockWalls" => effects with { Cliffs = true },
                 "hiddenProps" => effects with { HiddenProps = true },
+                "leafOutlines" => effects with { Leaves = true },
                 _ => throw new InvalidOperationException($"{Option} must be high, off or names of effects with commas, but holds \"{name}\"."),
             };
         return effects;

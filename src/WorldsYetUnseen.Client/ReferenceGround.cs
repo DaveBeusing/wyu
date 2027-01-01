@@ -29,8 +29,8 @@ internal static class ReferenceGround
     private static GroundTextureSet Create()
     {
         var grounds = GroundTextures.Create();
-        return new([.. grounds.Append(GroundTextures.CreateBark()).Select(ground => new Groundwork.Rendering.Textures.GroundTexture(Cook(ground.Pixels), ground.Tone, ground.Slope,
-            ground.Structure, ground.Repeats, ground.Larger))]);
+        return new([.. grounds.Append(GroundTextures.CreateBark()).Append(GroundTextures.CreateLeaves()).Select((ground, index) => new Groundwork.Rendering.Textures.GroundTexture(Cook(ground.Pixels), ground.Tone, ground.Slope,
+            ground.Structure, ground.Repeats, ground.Larger) { Cutout = index == ReferenceSurfaces.Leaves })]);
     }
 
     private static CookedTexture Cook(byte[] pixels)
@@ -59,7 +59,7 @@ internal static class ReferenceGround
             "Game and engine count different kinds of ground.");
         // The set itself refuses textures that would change the color of distant ground.
         var set = Create();
-        Require(set.Textures.Length == ReferenceSurfaces.Bark + 1, "Bark must follow the kinds of ground.");
+        Require(set.Textures.Length == ReferenceSurfaces.Leaves + 1 && set.Textures[ReferenceSurfaces.Leaves].Cutout, "Bark and leaves must follow the kinds of ground.");
         var texture = set.Textures[(int)GroundKind.Rock].Texture;
         Require(texture.Payload[..4].SequenceEqual(GroundTextures.Create(GroundKind.Rock).Pixels.AsSpan(0, 4)), "Cooking changed the order of the channels.");
 

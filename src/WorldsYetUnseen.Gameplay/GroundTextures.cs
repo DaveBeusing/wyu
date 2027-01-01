@@ -15,7 +15,7 @@ public sealed record GroundTexture(byte[] Pixels, Vector3 Tone, float Slope, flo
 /// Textures for the six kinds of ground. They come from arithmetic alone, so they need no file and no license, and every start
 /// gives the same ones. They hold no color: the ground keeps that of its climate. Each texture continues at its own edges.
 /// </summary>
-public static class GroundTextures
+public static partial class GroundTextures
 {
     public const int Kinds = 6;
     public const int Size = 512;

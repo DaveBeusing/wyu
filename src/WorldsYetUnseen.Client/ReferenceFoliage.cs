@@ -116,10 +116,10 @@ internal static partial class ReferenceFoliage
 
     /// <summary>The models with wood and the corners of both of their meshes. Wood has normals and coordinates for bark: one repeat around
     /// a trunk and one for each metre along it.</summary>
-    internal static (D3D12PropAsset Asset, Func<int, List<Corner>> Corners)[] Wood(D3D12PropAsset spruce) =>
+    internal static (D3D12PropAsset Asset, Func<int, List<Corner>> Corners, bool Outlines)[] Wood(D3D12PropAsset spruce) =>
     [
-        (spruce, static lod => Spruce(lod, textured: false)), (Undergrowth[2], LogCorners), (Undergrowth[3], BroadleafCorners),
-        (WarmTrees[0], AcaciaCorners), (WarmTrees[1], PalmCorners),
+        (spruce, static lod => Spruce(lod, textured: false), true), (Undergrowth[2], LogCorners, false), (Undergrowth[3], BroadleafCorners, true),
+        (WarmTrees[0], AcaciaCorners, false), (WarmTrees[1], PalmCorners, false),
     ];
 
     /// <summary>A rock without texture maps: the Boulder 01 shape with light from above in the vertex colors unless the sun lights it. Without maps
@@ -257,7 +257,7 @@ internal static partial class ReferenceFoliage
                 var hem = CrownHeight(share) - reach * 0.12f;
                 var peak = skirt == count - 1 ? TreeTop : CrownHeight((skirt + 1.5f) / count);
                 var apex = new Corner(new(0, peak, 0), Vector3.UnitY, needles * (near ? 0.16f : 0.26f * tone),
-                    SolidNeedles - new Vector2(0, SolidNeedlesExtent), Needles);
+                    textured ? SolidNeedles - new Vector2(0, SolidNeedlesExtent) : default, Needles);
                 for (var side = 0; side < 2 * spikes; side++)
                 {
                     var (left, right) = (At(side), At(side + 1));
@@ -277,7 +277,7 @@ internal static partial class ReferenceFoliage
                     var height = hem + (spike ? uneven ? reach * 0.34f * (Random(seed + 65) - 0.6f) : 0 : reach * 0.16f);
                     var color = near ? spike ? 0.26f : 0.16f : spike ? 0.70f + 0.18f * Random(seed + 1) : 0.44f;
                     return new(new(cos * radius, height, sin * radius), Vector3.Normalize(new(cos, 0.7f, sin)), needles * (color * tone),
-                        SolidNeedles + new Vector2((side & 1) == 0 ? -SolidNeedlesExtent : SolidNeedlesExtent, SolidNeedlesExtent), Needles);
+                        textured ? SolidNeedles + new Vector2((side & 1) == 0 ? -SolidNeedlesExtent : SolidNeedlesExtent, SolidNeedlesExtent) : default, Needles);
                 }
             }
         }
@@ -304,7 +304,8 @@ internal static partial class ReferenceFoliage
             {
                 // What starts at the trunk is broad at its foot, because thin feet flicker while the player walks. Twigs on both sides mirror each other.
                 var spread = aside * (broad * width);
-                corners.AddRange([At(Along(from) - spread, inside * 0.75f), At(Along(to) + spread, inside), At(tip, outside)]);
+                corners.AddRange([At(Along(from) - spread, inside * 0.75f) with { Uv = TwigOutline.Left }, At(Along(to) + spread, inside) with { Uv = TwigOutline.Right },
+                    At(tip, outside) with { Uv = TwigOutline.Tip }]);
             }
 
             Corner At(Vector3 place, float tone) => Green(place, new(shade * tone), Vector3.Normalize(outward + 0.8f * Vector3.UnitY)) with { Leaf = Needles };

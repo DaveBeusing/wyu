@@ -64,7 +64,8 @@ internal readonly partial record struct ImageEffects
         Require(all.Apply(day, false) is { AmbientOcclusion: not null, PropGroundReflectance: not null, PropReceiveShadows: true, CloudShadows: not null, PropSurfaces: true, TerrainRock: false } &&
             all.Apply(day, true) is { CloudShadows: null, PropGroundReflectance: null, PropSurfaces: true, TerrainRock: true } && all.Apply(night, false) is { PropReceiveShadows: false },
             "An effect reached the wrong light.");
-        Require(Parse("autoExposure,bouncedLight,rockWalls,hiddenProps") is { } trials && trials.AtOpening == new ImageEffects(BouncedLight: true, HiddenProps: true) &&
+        Require(Parse("autoExposure,bouncedLight,rockWalls,hiddenProps,leafOutlines") is { } trials &&
+            trials.AtOpening == new ImageEffects(BouncedLight: true, HiddenProps: true, Leaves: true) &&
             trials.Apply(day, false, 4000, 2) is { Image: { AutoExposure.Seconds: 2, Dither: true }, BouncedLight: not null, TerrainCliffRadiusMeters: 4000 } &&
             trials.Apply(day, true, 4000, 2) is { Image: not null, BouncedLight: not null, TerrainCliffRadiusMeters: 0 } &&
             trials.Apply(day, false, 1e6f) is { TerrainCliffRadiusMeters: 0 } && trials.Apply(dark, false, 4000) == dark, "An effect of the start option reached the wrong view.");

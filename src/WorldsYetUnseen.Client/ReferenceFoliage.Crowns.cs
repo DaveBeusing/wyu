@@ -1,5 +1,6 @@
 using System.Numerics;
 using Groundwork.Rendering;
+using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
@@ -16,6 +17,9 @@ internal static partial class ReferenceFoliage
         // The direction away from the surface, so that light runs around the whole clump.
         internal Vector3 Normal(Vector3 place) => Vector3.Normalize((place - Middle) / (Radius * Radius));
     }
+
+    // Each leaf and each twig hangs at the middle between its two feet.
+    private static readonly (Vector2 Left, Vector2 Right, Vector2 Tip) LeafOutline = GroundTextures.Outline(needles: false), TwigOutline = GroundTextures.Outline(needles: true);
 
     /// <summary>Covers clumps with leaves. Leaves inside of another clump would never be seen and are left out.</summary>
     private static void Leaves(List<Corner> corners, ReadOnlySpan<Clump> clumps, int count, float size, uint seeds, Func<Vector3, float, float> light)
@@ -46,10 +50,10 @@ internal static partial class ReferenceFoliage
             across = Vector3.Normalize(across + normal * (0.5f * (Random(seed + 5) - 0.5f)));
             var length = size * (0.7f + 0.6f * Random(seed + 6));
             var tone = light(place, normal.Y) * (0.90f + 0.20f * Random(seed + 7));
-            corners.AddRange([At(place - across * (0.62f * length) - along * (0.6f * length), 0.84f),
-                At(place + across * (0.62f * length) - along * (0.6f * length), 0.84f), At(place + along * length, 1)]);
+            corners.AddRange([At(place - across * (0.62f * length) - along * (0.6f * length), 0.84f, LeafOutline.Left),
+                At(place + across * (0.62f * length) - along * (0.6f * length), 0.84f, LeafOutline.Right), At(place + along * length, 1, LeafOutline.Tip)]);
 
-            Corner At(Vector3 corner, float share) => Green(corner, new(tone * share), clump.Normal(corner));
+            Corner At(Vector3 corner, float share, Vector2 uv) => Green(corner, new(tone * share), clump.Normal(corner)) with { Uv = uv };
         }
 
         static float Share(float value) => value - MathF.Floor(value);

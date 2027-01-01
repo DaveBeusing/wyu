@@ -74,6 +74,14 @@ the meshes and colors, `--tree-cutout-material-contract-proof` checks the mapped
 - **Needs:** sunlight on props and a Groundwork package with prop surfaces. Orbit Demo and scripted runs keep plain props.
 
 `ReferenceSurfaces.Verify` checks that the shape stays the same, that normals point outward and that no texture is stretched over a whole model.
+### Leaves
+
+`leafOutlines` in `WYU_IMAGE_EFFECTS` adds an eighth generated texture to spruces and broadleaf trees: a sprig of nine leaves beside a
+twig of needles. Every near leaf triangle shows one of them whole and hangs at the middle of its foot, so its gaps show the crown
+behind. The small copies of the texture have no gaps, so distant leaves stay whole. Far models keep whole leaves. Crowns take their light
+from normals that lead out of the crown instead of the plane of each leaf. The near sunlight shadow has the same gaps. The proposed
+limit is 0.3 ms at 1920 x 1080, measured with `stoneBark` and with both.
+
 GPU time and native pictures are NOT RUN. The limit for the whole effect is 0.3 ms at 1920 x 1080, measured as the high settings with
 and without `stoneBark` from the same view.
 
