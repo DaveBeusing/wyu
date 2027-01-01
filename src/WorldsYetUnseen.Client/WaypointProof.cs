@@ -189,7 +189,7 @@ internal sealed partial class VolumeExploration
         await exploration.PublishScanTerrainAsync(terrain, player.Position, token).ConfigureAwait(false);
         exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         await exploration.ProveWaypointKeysAsync(terrain, player, token).ConfigureAwait(false);
-        exploration._waypointsOpen = true;
+        exploration._waypoints.Open();
         terrain.Stop();
         Check(exploration.HoldClosedTerrain(terrain) && !exploration.PanelOpen, "Closed terrain left the list open.");
         return true;
@@ -202,9 +202,9 @@ internal sealed partial class VolumeExploration
         var items = ReadInventory()!.Items;
         Check(!await PressAsync(InputControl.N).ConfigureAwait(false), "A closed list took a key.");
         await PressAsync(InputControl.M).ConfigureAwait(false);
-        Check(PanelOpen && WaypointMenu(player).Contains("> Home beacon · 0 m", StringComparison.Ordinal), $"The list is wrong: {WaypointMenu(player)}");
+        Check(PanelOpen && Panel().Contains("> Home beacon · 0 m", StringComparison.Ordinal), $"The list is wrong: {Panel()}");
         await PressAsync(InputControl.X).ConfigureAwait(false);
-        Check(_waypointFeedback == "The home beacon cannot be renamed or deleted.", "The home beacon was deleted.");
+        Check(_waypoints.Notice == "The home beacon cannot be renamed or deleted.", "The home beacon was deleted.");
 
         // Accept the suggested name, then cancel one.
         await PressAsync(InputControl.N).ConfigureAwait(false);
@@ -220,7 +220,8 @@ internal sealed partial class VolumeExploration
         for (var index = 0; index < "Waypoint 1".Length; index++)
             await PressAsync(InputControl.Backspace).ConfigureAwait(false);
         await PressAsync(InputControl.Enter).ConfigureAwait(false);
-        Check(_waypointFeedback == WaypointResultText(WaypointChangeStatus.InvalidName) && State().Items[0].Name == "Waypoint 1", "An empty name was accepted.");
+        Check(Panel().Contains(WaypointCommand.Result(WaypointChangeStatus.InvalidName), StringComparison.Ordinal) && State().Items[0].Name == "Waypoint 1", "An empty name was accepted.");
+        await PressAsync(InputControl.Escape).ConfigureAwait(false);
         await PressAsync(InputControl.R).ConfigureAwait(false);
         await PressAsync(InputControl.M).ConfigureAwait(false);
         await PressAsync(InputControl.N).ConfigureAwait(false);
@@ -238,12 +239,16 @@ internal sealed partial class VolumeExploration
             await PressAsync(InputControl.Enter).ConfigureAwait(false);
         }
         await PressAsync(InputControl.N).ConfigureAwait(false);
-        Check(_waypointName is null && _waypointFeedback == WaypointResultText(WaypointChangeStatus.Full), "A full list asked for a name.");
-        for (var index = 0; index < 20; index++)
-            await PressAsync(InputControl.Down).ConfigureAwait(false);
-        var menu = WaypointMenu(player);
+        Check(!_waypoints.IsTyping && _waypoints.Notice == WaypointCommand.Result(WaypointChangeStatus.Full), "A full list asked for a name.");
+        await PressAsync(InputControl.End).ConfigureAwait(false);
+        var menu = Panel();
         Check(menu.Contains($"> {State().Items[^1].Name} · 0 m · shown", StringComparison.Ordinal) && menu.Split('\n').Length < 20, $"The end of the list is wrong: {menu}");
         await PressAsync(InputControl.X).ConfigureAwait(false);
+        await PressAsync(InputControl.Enter).ConfigureAwait(false);
+        Check(State().Items.Length == WaypointState.Maximum, "A deletion does not start on the safe answer.");
+        await PressAsync(InputControl.X).ConfigureAwait(false);
+        await PressAsync(InputControl.Right).ConfigureAwait(false);
+        await PressAsync(InputControl.Enter).ConfigureAwait(false);
         Check(State().Items.Length == WaypointState.Maximum - 1 && State().Target is null, "The waypoint was not deleted.");
         await PressAsync(InputControl.Escape).ConfigureAwait(false);
         Check(!PanelOpen && ReferenceEquals(items, ReadInventory()!.Items), "The list stayed open or changed the inventory.");
@@ -251,6 +256,7 @@ internal sealed partial class VolumeExploration
             await ProveNextAutosaveAsync(terrain, token).ConfigureAwait(false);
         return (saved, State());
 
+        string Panel() => _waypointsShown.Text;
         WaypointState State() => ReadInventory()!.Waypoints;
 
         Task<bool> PressAsync(InputControl control) => HandleWaypointsAsync(terrain, player, new InputSnapshot(++sequence,

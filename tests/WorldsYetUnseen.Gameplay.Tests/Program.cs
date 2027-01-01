@@ -199,6 +199,16 @@ internal static class Program
             (nameof(PackScreenTests.ThePresentPanelShowsTheSelection), PackScreenTests.ThePresentPanelShowsTheSelection),
             (nameof(PackScreenTests.AnUnchangedPackDoesNoWork), PackScreenTests.AnUnchangedPackDoesNoWork),
         ];
+        (string Name, Action Run)[] work =
+        [
+            (nameof(WorkScreenTests.OrdersAreMadeTakenAndCanceled), WorkScreenTests.OrdersAreMadeTakenAndCanceled),
+            (nameof(WorkScreenTests.ModulesAreFittedAndRemoved), WorkScreenTests.ModulesAreFittedAndRemoved),
+            (nameof(WorkScreenTests.AFullBenchAndAShortageSayWhatHelps), WorkScreenTests.AFullBenchAndAShortageSayWhatHelps),
+            (nameof(WorkScreenTests.WaypointsAreNamedFollowedAndDeleted), WorkScreenTests.WaypointsAreNamedFollowedAndDeleted),
+            (nameof(WorkScreenTests.WaypointsNameEveryRefusal), WorkScreenTests.WaypointsNameEveryRefusal),
+            (nameof(WorkScreenTests.TheMouseWorksBothScreens), WorkScreenTests.TheMouseWorksBothScreens),
+            (nameof(WorkScreenTests.UnchangedScreensDoNoWork), WorkScreenTests.UnchangedScreensDoNoWork),
+        ];
         (string Name, Action Run)[] aurora =
         [
             (nameof(AuroraScheduleTests.CadenceAndStrength), AuroraScheduleTests.CadenceAndStrength),
@@ -230,6 +240,7 @@ internal static class Program
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
             args.Contains("--console-only", StringComparer.Ordinal) ? console :
             args.Contains("--pack-only", StringComparer.Ordinal) ? pack :
+            args.Contains("--work-only", StringComparer.Ordinal) ? work :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
@@ -259,7 +270,7 @@ internal static class Program
             .. climate,
             .. twilight,
             .. console,
-            .. pack,
+            .. pack, .. work,
             .. aurora,
             .. clouds,
             .. audio,

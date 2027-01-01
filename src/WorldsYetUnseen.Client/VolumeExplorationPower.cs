@@ -89,58 +89,10 @@ internal sealed partial class VolumeExploration
             OpenWorkbench(device.Id);
             return true;
         }
-        var (change, message) = UsePowerDevice(current, device, take);
-        var done = change is { } applied && await CommitStateAsync(terrain, current,
-            current with { Power = applied.Power, Items = applied.Inventory, OreApproval = null }, token).ConfigureAwait(false);
-        if (change is not null && !done)
-            message = "The change was held. Nothing changed. Try again.";
+        var (change, planned) = DeviceWork.Use(current.Power, current.Items, device, take);
+        var (done, message) = await CommitDeviceAsync(terrain, current, change, planned, token).ConfigureAwait(false);
         Notice(message, HudTopic.Device, done ? HudSeverity.Hint : HudSeverity.Warning);
         return true;
-    }
-
-    /// <summary>Moves as much as fits. Without a change the message names the reason.</summary>
-    internal static (PowerChange? Change, string Message) UsePowerDevice(CaveInventory current, PowerDevice device, bool take)
-    {
-        if (device.Kind == PowerDeviceKind.Workbench)
-            return device.Output == 0 ? (null, "Nothing is finished yet.") :
-                TakeFrom(current, device, PowerOperations.OutputOf(device)!.Value, device.Output);
-        if (device.Kind == PowerDeviceKind.Heater)
-            return PowerOperations.Switch(current.Power, device.Id, out var switched) == PowerChangeStatus.Applied
-                ? (new(PowerChangeStatus.Applied, switched, current.Items), $"Heater {(device.Input == 0 ? "off" : "on")}.") : (null, "The heater cannot be switched now.");
-        if (device.Kind is not (PowerDeviceKind.FuelGenerator or PowerDeviceKind.Smelter))
-            return (null, $"The {DeviceName(device.Kind)} holds no items.");
-        var input = device.Kind == PowerDeviceKind.Smelter ? InventoryItem.Ore : InventoryItem.Coal;
-        var item = take && device.Output != 0 ? InventoryItem.Metal : input;
-        var name = item.ToString().ToLowerInvariant();
-        if (!take)
-        {
-            var filled = PowerOperations.Fill(current.Power, current.Items, device.Id, int.MaxValue);
-            if (filled.Status == PowerChangeStatus.Applied)
-                return (filled, $"Added {current.Items.Count(item) - filled.Inventory.Count(item)} {name}.");
-            return (null, filled.Status == PowerChangeStatus.NothingFits
-                ? current.Items.Count(item) == 0 ? $"You carry no {name}." : $"The {DeviceName(device.Kind)} is full."
-                : "The device cannot be filled now.");
-        }
-        var available = item == InventoryItem.Metal ? device.Output : device.Input;
-        if (available == 0)
-            return (null, $"The {DeviceName(device.Kind)} is empty.");
-        return TakeFrom(current, device, item, available);
-    }
-
-    private static (PowerChange? Change, string Message) TakeFrom(CaveInventory current, PowerDevice device, InventoryItem item, int available)
-    {
-        var name = LowerName(item);
-        // Take what fits without an overload.
-        for (int quantity = available; quantity > 0; quantity--)
-        {
-            var taken = PowerOperations.Take(current.Power, current.Items, device.Id, item, quantity);
-            if (taken.Status == PowerChangeStatus.Applied)
-                return (taken, $"Took {quantity} {name}.{(quantity < available ? $" {available - quantity} stay, your load is full." : "")}");
-            if (taken.Status is not (PowerChangeStatus.OverloadConfirmation or PowerChangeStatus.CapacityExceeded or
-                PowerChangeStatus.SaveBudget))
-                return (null, "Nothing can be taken now.");
-        }
-        return (null, "Your load is full. Make room first.");
     }
 
     private PowerDevice? AimPowerDevice(VolumeStreamingCoordinator terrain, PlanetWalkState player, CaveInventory current)
@@ -181,21 +133,21 @@ internal sealed partial class VolumeExploration
         {
             case PowerDeviceKind.FuelGenerator:
                 text.Append(FormattableString.Invariant(
-                    $"Supplies {Kilowatts(flow.Watts)} of {Kilowatts(PowerRules.GeneratorWatts)} kW\nCoal {device.Input}/{PowerRules.CoalCapacity} · {KilowattHours(device.Energy + (long)device.Input * PowerRules.CoalEnergy)} kWh left\n"));
+                    $"Supplies {DeviceWork.Kilowatts(flow.Watts)} of {DeviceWork.Kilowatts(PowerRules.GeneratorWatts)} kW\nCoal {device.Input}/{PowerRules.CoalCapacity} · {DeviceWork.KilowattHours(device.Energy + (long)device.Input * PowerRules.CoalEnergy)} kWh left\n"));
                 break;
             case PowerDeviceKind.Battery:
-                text.Append(FormattableString.Invariant($"{KilowattHours(device.Energy)}/{KilowattHours(PowerRules.BatteryCapacity)} kWh · "))
-                    .Append(flow.Watts == 0 ? "idle" : FormattableString.Invariant($"{(flow.Watts > 0 ? "supplies" : "charges with")} {Kilowatts(Math.Abs(flow.Watts))} kW")).Append('\n');
+                text.Append(FormattableString.Invariant($"{DeviceWork.KilowattHours(device.Energy)}/{DeviceWork.KilowattHours(PowerRules.BatteryCapacity)} kWh · "))
+                    .Append(flow.Watts == 0 ? "idle" : FormattableString.Invariant($"{(flow.Watts > 0 ? "supplies" : "charges with")} {DeviceWork.Kilowatts(Math.Abs(flow.Watts))} kW")).Append('\n');
                 break;
             case PowerDeviceKind.Smelter:
                 text.Append(FormattableString.Invariant(
-                    $"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.SmelterWatts)} kW\nOre {device.Input}/{PowerRules.OreCapacity} · metal {device.Output}/{PowerRules.MetalCapacity} · next {100L * device.Energy / PowerRules.MetalEnergy} %\n"));
+                    $"Uses {DeviceWork.Kilowatts(-flow.Watts)} of {DeviceWork.Kilowatts(PowerRules.SmelterWatts)} kW\nOre {device.Input}/{PowerRules.OreCapacity} · metal {device.Output}/{PowerRules.MetalCapacity} · next {100L * device.Energy / PowerRules.MetalEnergy} %\n"));
                 break;
             case PowerDeviceKind.Workbench:
-                text.Append(FormattableString.Invariant($"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.WorkbenchWatts)} kW\n{DescribeOrder(device)}\n"));
+                text.Append(FormattableString.Invariant($"Uses {DeviceWork.Kilowatts(-flow.Watts)} of {DeviceWork.Kilowatts(PowerRules.WorkbenchWatts)} kW\n{DeviceWork.DescribeOrder(device)}\n"));
                 break;
             case PowerDeviceKind.Heater:
-                text.Append(device.Input != 0 ? "Off" : FormattableString.Invariant($"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.HeaterWatts)} kW"))
+                text.Append(device.Input != 0 ? "Off" : FormattableString.Invariant($"Uses {DeviceWork.Kilowatts(-flow.Watts)} of {DeviceWork.Kilowatts(PowerRules.HeaterWatts)} kW"))
                     .Append(FormattableString.Invariant($"\nHeat {Math.Floor(100 * RoomHeat.Level(device)):0} %\n{(room is null ? "" : $"{room}\n")}"));
                 break;
         }
@@ -203,13 +155,13 @@ internal sealed partial class VolumeExploration
             text.Append(FormattableString.Invariant($"Not connected. Press {keys.Name(GameKey.Build)}, then {keys.Name(GameKey.Cable)} to lay a cable."));
         else
         {
-            text.Append(FormattableString.Invariant($"\nNetwork: {Kilowatts(network.Generation)} kW made · {Kilowatts(network.Supplied)} kW used"));
+            text.Append(FormattableString.Invariant($"\nNetwork: {DeviceWork.Kilowatts(network.Generation)} kW made · {DeviceWork.Kilowatts(network.Supplied)} kW used"));
             if (network.Capacity != 0)
-                text.Append(FormattableString.Invariant($"\nStored {KilowattHours(network.Stored)}/{KilowattHours(network.Capacity)} kWh"));
+                text.Append(FormattableString.Invariant($"\nStored {DeviceWork.KilowattHours(network.Stored)}/{DeviceWork.KilowattHours(network.Capacity)} kWh"));
             if (network.IsShort)
-                text.Append(FormattableString.Invariant($"\nPOWER SHORTAGE: {Kilowatts(network.Demand - network.Supplied)} kW missing"));
+                text.Append(FormattableString.Invariant($"\nPOWER SHORTAGE: {DeviceWork.Kilowatts(network.Demand - network.Supplied)} kW missing"));
         }
-        var name = DeviceName(device.Kind);
+        var name = DeviceWork.Name(device.Kind);
         return new(HudTargetKind.Device, $"{char.ToUpperInvariant(name[0])}{name.AsSpan(1)}", device.Kind switch
         {
             PowerDeviceKind.FuelGenerator => [Use("add coal"), Take("take coal")],
@@ -221,8 +173,6 @@ internal sealed partial class VolumeExploration
 
         HudAction Use(string label) => new(HudActionKind.Use, keys.Name(GameKey.UseDevice), label);
         HudAction Take(string label) => new(HudActionKind.Take, $"{keys.Name(GameKey.Second)}+{keys.Name(GameKey.UseDevice)}", label);
-        static string Kilowatts(int watts) => (watts / 1000d).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-        static string KilowattHours(long energy) => ((double)energy / PowerRules.KilowattHour).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     /// <summary>The first C marks a device, the second one lays or removes the cable between both.</summary>
@@ -272,24 +222,10 @@ internal sealed partial class VolumeExploration
     }
 
     private static string DeviceName(CaveInventory current, uint id) =>
-        current.Power.TryGetDevice(id, out var device) ? DeviceName(device.Kind) : "device";
-
-    private static string DeviceName(PowerDeviceKind kind) => kind switch
-    {
-        PowerDeviceKind.FuelGenerator => "coal generator",
-        PowerDeviceKind.Battery => "battery",
-        PowerDeviceKind.Smelter => "smelter",
-        PowerDeviceKind.Workbench => "workbench",
-        PowerDeviceKind.Heater => "heater",
-        _ => "junction"
-    };
-
-    private static string ItemName(InventoryItem item) => PackText.Name(item);
-
-    private static string LowerName(InventoryItem item) => ItemName(item).ToLowerInvariant();
+        current.Power.TryGetDevice(id, out var device) ? DeviceWork.Name(device.Kind) : "device";
 
     private static string BlockName(ConstructionBlockType type) =>
-        ConstructionBlocks.TryGet(type, out var block) && block.Device is { } device ? DeviceName(device) :
+        ConstructionBlocks.TryGet(type, out var block) && block.Device is { } device ? DeviceWork.Name(device) :
             type is ConstructionBlockType.Long or ConstructionBlockType.StoneLong ? "long block" : type == ConstructionBlockType.Bed ? "bed" : "cube";
 
     private static string BlockCost(ConstructionBlockType type) => ConstructionBlocks.TryGet(type, out var block)

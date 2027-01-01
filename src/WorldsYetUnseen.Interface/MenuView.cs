@@ -71,7 +71,15 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
         var width = Math.Min(sketch.Measure(heading.Title, Key).Width + 1, box.Width);
         Middle(sketch, box with { Right = box.Left + width }, heading.Title, Key, open ? palette.Paper : palette.Muted);
         if (box.Width - width > 60 && heading.Note.Length > 0)
-            Middle(sketch, box with { Left = box.Left + width + Metrics.Step * 2 }, heading.Note, Small with { Alignment = TextAlignment.Right }, palette.Muted);
+        {
+            var note = box with { Left = box.Left + width + Metrics.Step * 2 };
+            if (heading.IsWarning)
+            {
+                note = note with { Left = Math.Max(note.Left + 32, note.Right - sketch.Measure(heading.Note, Small).Width - 1) };
+                sketch.Draw(Icon.Warning, note.Left - 32, box.Top + 2, palette.Signal);
+            }
+            Middle(sketch, note, heading.Note, Small with { Alignment = TextAlignment.Right }, heading.IsWarning ? palette.Paper : palette.Muted);
+        }
         if (open)
             sketch.Fill(new(box.Left, box.Bottom - 2, box.Right, box.Bottom), palette.Muted);
         else if (state.Hover.Spot == MenuSpot.Heading)
@@ -115,10 +123,12 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             else
                 sketch.Outline(bar with { Left = from, Right = to }, palette.Paper);
         }
+        if (gauge.IsProgress)
+            return;
         // A dark edge keeps the mark of 100 % visible on every filling.
         sketch.Fill(new(At(1) - 3, bar.Top, At(1) + 3, bar.Bottom), palette.Ink);
         sketch.Fill(new(At(1) - 1, bar.Top - 4, At(1) + 1, bar.Bottom + 2), palette.Signal);
-        float At(float value) => bar.Left + bar.Width * Math.Clamp(value / MenuGauge.End, 0, 1);
+        float At(float value) => bar.Left + bar.Width * Math.Clamp(gauge.IsProgress ? value : value / MenuGauge.End, 0, 1);
     }
 
     private static void Back(MenuState state, Box box, Palette palette, Sketch sketch)

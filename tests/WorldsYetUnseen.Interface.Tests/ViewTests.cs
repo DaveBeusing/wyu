@@ -63,8 +63,10 @@ internal static partial class ViewTests
                 view.Update(state, page);
                 return view;
             });
-        foreach (var (name, show) in Gameplay.Tests.PackExample.All())
-            yield return ($"pack-{name}", page =>
+        foreach (var (name, show) in Gameplay.Tests.PackExample.All().Select(static example => ($"pack-{example.Name}", example.Show))
+            .Concat(Gameplay.Tests.WorkbenchExample.All().Select(static example => ($"workbench-{example.Name}", example.Show)))
+            .Concat(Gameplay.Tests.WaypointExample.All().Select(static example => ($"waypoints-{example.Name}", example.Show))))
+            yield return (name, page =>
             {
                 var view = new MenuView(new WideMeasure());
                 view.Update(show(page), page);

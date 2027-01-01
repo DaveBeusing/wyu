@@ -156,6 +156,13 @@ public sealed class Menu
             }
     }
 
+    /// <summary>Opens a text field of the page that was shown last, when the page is there only to ask for this text. Show the page again after it.</summary>
+    public void Type(string item)
+    {
+        if (_state is not null && _mode == MenuMode.Browse && Find(Page, item) is MenuTextField { Unavailable: null } field)
+            Use(field, []);
+    }
+
     /// <param name="events">What happened since the last call, in order.</param>
     /// <param name="interrupted">True when events were lost or the window lost the focus. Then nothing of it counts.</param>
     public IReadOnlyList<MenuRequest> Handle(ReadOnlySpan<MenuEvent> events, bool interrupted = false)

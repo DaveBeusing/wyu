@@ -80,7 +80,11 @@ public sealed record MenuTextField(string Id, string Label, string Text, int Max
 public sealed record MenuKeyField(string Id, string Label, string Key) : MenuControl(Id, Label);
 
 /// <summary>A heading with a short note on the right.</summary>
-public sealed record MenuHeading(string Title, string Note = "");
+public sealed record MenuHeading(string Title, string Note = "")
+{
+    /// <summary>The note needs attention, such as a shortage.</summary>
+    public bool IsWarning { get; init; }
+}
 
 /// <summary>A second list next to the items. In the compact layout only the list in use shows.</summary>
 public sealed record MenuList(MenuHeading Heading)
@@ -89,12 +93,15 @@ public sealed record MenuList(MenuHeading Heading)
     public string Empty { get; init; } = "";
 }
 
-/// <summary>A bar that ends at 120 % of its limit.</summary>
+/// <summary>A bar for something with a limit. It ends at 120 % and marks 100 %, so the player sees when it is too much.</summary>
 /// <param name="Value">Part of the limit, 1 for 100 %.</param>
 /// <param name="Planned">The same after the selected action.</param>
 public sealed record MenuGauge(string Label, string Text, float Value, float Planned)
 {
     public const float End = 1.2f;
+
+    /// <summary>For something that cannot be more than complete, such as a piece in work. The bar ends at 100 % without a mark.</summary>
+    public bool IsProgress { get; init; }
 }
 
 /// <summary>Everything on one page of a menu. The host builds it from its own state.</summary>

@@ -411,8 +411,8 @@ internal sealed partial class VolumeExploration
         SuspendAudio();
         _testMenu = _constructionOpen = false;
         _pack.Close();
-        CloseWaypoints();
-        _workbench = 0;
+        _waypoints.Close();
+        _workbench.Close();
         Notice(TerrainClosedNotice, HudTopic.Terrain, HudSeverity.Error);
         return true;
     }

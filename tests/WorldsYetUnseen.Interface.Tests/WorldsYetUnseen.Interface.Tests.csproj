@@ -10,13 +10,21 @@
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The pack is drawn from the same page that the game shows. -->
+    <!-- The screens are drawn from the same pages that the game shows. -->
     <Compile Include="../../src/WorldsYetUnseen.Client/FlightVector.cs" Link="FlightVector.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyBindings.cs" Link="KeyBindings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyInput.cs" Link="KeyInput.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/MenuKeys.cs" Link="MenuKeys.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/DeviceWork.cs" Link="DeviceWork.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PackScreen.cs" Link="PackScreen.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/PlanetBearing.cs" Link="PlanetBearing.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WaypointScreen.cs" Link="WaypointScreen.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WaypointState.cs" Link="WaypointState.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WorkbenchScreen.cs" Link="WorkbenchScreen.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WorldConsole.cs" Link="WorldConsole.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WorldNameRules.cs" Link="WorldNameRules.cs" />
     <Compile Include="../WorldsYetUnseen.Gameplay.Tests/PackExamples.cs" Link="PackExamples.cs" />
+    <Compile Include="../WorldsYetUnseen.Gameplay.Tests/WorkExamples.cs" Link="WorkExamples.cs" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj" />
   </ItemGroup>
