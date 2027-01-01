@@ -18,8 +18,8 @@ internal sealed partial class VolumeExploration
         /// <summary>Dies at the next places in turn, each time with everything, and takes it all back.</summary>
         private async Task PlayDeathCourseAsync()
         {
-            // The base stands higher than the beach, so that pits stay dry.
-            var home = planet is { HasSea: true } ? ledger.Camp : _player.Position;
+            // The base stands higher than the beach, so that pits stay dry. A bed can stand elsewhere.
+            var home = game.HasOre ? ledger.Camp : _player.Position;
             var places = planet is { HasSea: true } ? 6 : 4;
             for (var death = 0; death < GameHost.SoakCourse; death++)
             {

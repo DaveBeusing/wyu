@@ -182,7 +182,7 @@ internal sealed partial class VolumeExploration
             await DieAsync().ConfigureAwait(false);
             ledger.ExtraDeaths++;
             var bundle = World.Life.FindBundle(World.Items)!;
-            await RelocateAsync(null).ConfigureAwait(false);
+            await WakeAsync().ConfigureAwait(false);
             Check(await game.ReviveAsync(terrain, token).ConfigureAwait(false), "The player did not recover.");
             await GoToCampAsync().ConfigureAwait(false);
             var chest = World.Items.Containers.First(static owner => owner.Kind == InventoryContainerKind.Chest && !owner.Stacks.IsEmpty);
