@@ -11,6 +11,11 @@ internal static class Program
             File.WriteAllText(recipe, Previews.Recipe());
             return 0;
         }
+        if (args is ["--measure"])
+        {
+            ComposerTests.Measure();
+            return 0;
+        }
         (string Name, Action Run)[] tests =
         [
             (nameof(PageTests.ScaleFollowsDisplayWindowAndPlayer), PageTests.ScaleFollowsDisplayWindowAndPlayer),
@@ -52,6 +57,8 @@ internal static class Program
             (nameof(Previews.TheAtlasHasTheIconsOfTheCode), Previews.TheAtlasHasTheIconsOfTheCode),
             (nameof(Previews.TextKeepsItsLinesAtEveryScale), Previews.TextKeepsItsLinesAtEveryScale),
             (nameof(Previews.PicturesAreFixedAndUseEveryGlyph), Previews.PicturesAreFixedAndUseEveryGlyph),
+            (nameof(ComposerTests.OnlyVisiblePartsAreDrawn), ComposerTests.OnlyVisiblePartsAreDrawn),
+            (nameof(ComposerTests.LongTextFitsBelowTheCompass), ComposerTests.LongTextFitsBelowTheCompass),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)

@@ -49,13 +49,22 @@ internal sealed class InterfaceComposer
             Add(_console, console, page);
         else
         {
-            Add(_compass, content.Compass, page);
+            // On a small page the diagnostics need the place of the compass.
+            var compass = content.Compass;
+            if (content.Performance is { } facts && compass.IsVisible)
+            {
+                _performance.Update(facts, page);
+                var common = _performance.Marks[0].Box.Intersect(CompassView.Area(page));
+                if (common is { Width: > 0, Height: > 0 })
+                    compass = default;
+            }
+            Add(_compass, compass, page);
             Add(_instruments, content.Instruments, page);
             Add(_reticle, content.Reticle, page);
             if (content.Performance is { } performance)
                 Add(_performance, performance, page);
             if (content.Sidebar is { Length: > 0 } text)
-                Add(_sidebar, new(text, content.Compass.IsVisible), page);
+                Add(_sidebar, new(text, compass.IsVisible), page);
         }
         List = count == 0 ? null : _drawing.CreateList();
         (_content, _page) = (content, page);

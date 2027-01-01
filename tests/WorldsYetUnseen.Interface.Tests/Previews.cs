@@ -26,6 +26,17 @@ internal static class Previews
             File.WriteAllBytes(Path.Combine(directory, name), EncodePng(Render(drawing, entry, width, height, player, contrast), width, height));
             Console.WriteLine(Path.Combine(directory, name));
         }
+        // All parts together, as the game shows them.
+        var composer = new InterfaceComposer(ReadArt());
+        foreach (var (name, content) in ComposerTests.Examples())
+        foreach (var (width, height, player, contrast) in Pages.Where(page => !page.HighContrast))
+        {
+            var pixels = Scene(width, height);
+            composer.Compose(content, InterfacePage.Fit(width, height, 1, player, contrast));
+            if (composer.List is { } list)
+                InterfaceRasterizer.Draw(list, pixels, width, height);
+            File.WriteAllBytes(Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $"game-{name}-{width}x{height}-{player * 100:F0}.png")), EncodePng(pixels, width, height));
+        }
         return 0;
     }
 
@@ -107,11 +118,18 @@ internal static class Previews
 
     private static string ArtPath => Path.Combine(AppContext.BaseDirectory, "interface.gwui");
 
-    private static InterfaceArt ReadArt() => InterfaceArt.Read(File.ReadAllBytes(ArtPath));
+    internal static InterfaceArt ReadArt() => InterfaceArt.Read(File.ReadAllBytes(ArtPath));
 
     private static byte[] Render(InterfaceDrawing drawing, ViewCatalogue.Entry entry, int width, int height, float player, bool contrast)
     {
         var page = InterfacePage.Fit(width, height, 1, player, contrast);
+        var pixels = Scene(width, height);
+        InterfaceRasterizer.Draw(drawing.CreateList(entry.Show(drawing, page).Marks, page.Scale), pixels, width, height);
+        return pixels;
+    }
+
+    private static byte[] Scene(int width, int height)
+    {
         var pixels = new byte[width * height * 4];
         // Bright sky above dark ground stands for the hardest scenes.
         for (var y = 0; y < height; y++)
@@ -121,7 +139,6 @@ internal static class Previews
             pixels.AsSpan((y * width + x) * 4, 3).Fill(shade);
             pixels[(y * width + x) * 4 + 3] = 255;
         }
-        InterfaceRasterizer.Draw(drawing.CreateList(entry.Show(drawing, page).Marks, page.Scale), pixels, width, height);
         return pixels;
     }
 

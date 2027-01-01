@@ -56,6 +56,12 @@ internal static partial class ViewTests
             view.Update(example.State, page);
             return view;
         })),
+        new("sidebar", (measure, page) =>
+        {
+            var view = new SidebarView(measure);
+            view.Update(new("Paused | > Resume | Settings | Save | Save and leave\n\nUp / Down / Enter", BelowCompass: true), page);
+            return view;
+        }),
         .. CompassTests.Examples().Select(example => new ViewCatalogue.Entry(example.Name, (measure, page) =>
         {
             var view = new CompassView(measure);
