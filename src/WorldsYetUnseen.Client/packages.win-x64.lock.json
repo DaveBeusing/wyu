@@ -135,6 +135,9 @@
         "dependencies": {
           "Groundwork.Voxels": "[0.1.0-dev.53176899773.1, 0.1.0-dev.53176899773.1]"
         }
+      },
+      "worldsyetunseen.interface": {
+        "type": "Project"
       }
     },
     "net10.0-windows7.0/win-x64": {}
