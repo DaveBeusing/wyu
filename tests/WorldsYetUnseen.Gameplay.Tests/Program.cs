@@ -123,6 +123,7 @@ internal static class Program
             (nameof(CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole), CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole),
             (nameof(CaveMouthTests.DrawnSeedsHaveAWayIn), CaveMouthTests.DrawnSeedsHaveAWayIn),
             (nameof(CaveExitTests.RockColorsShowMaterialAndShape), CaveExitTests.RockColorsShowMaterialAndShape),
+            (nameof(CaveExitTests.CaveFloorsAndCeilingsDiffer), CaveExitTests.CaveFloorsAndCeilingsDiffer),
             (nameof(CaveExitTests.OpenPitsKeepTheDaylight), CaveExitTests.OpenPitsKeepTheDaylight),
             (nameof(CaveExitTests.SurfaceIsNotUnderground), CaveExitTests.SurfaceIsNotUnderground),
             (nameof(CaveExitTests.DeepShaftLeadsBackToTheSurface), CaveExitTests.DeepShaftLeadsBackToTheSurface),
