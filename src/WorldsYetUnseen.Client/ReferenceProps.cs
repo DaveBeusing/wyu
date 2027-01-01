@@ -81,6 +81,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         _reveal = null;
         Supersede();
         _supports.Clear();
+        _soft.Clear();
         _observedBoulders?.Clear();
         ForgetShown();
         _distantStaged.Clear();
@@ -154,15 +155,19 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         _supports.Clear();
         foreach (var (key, supports) in next)
             _supports.Add(key, supports);
+        foreach (var key in _soft.Keys)
+            if (!next.ContainsKey(key))
+                _soft.Remove(key);
         _previous = publication;
         _selection = selection;
-        _pending = new(terrain, stream, publication, wanted, PlacementGateForSmoke, token);
+        _pending = new(terrain, stream, publication, wanted, CoveredCells(coverage, position), PlacementGateForSmoke, token);
         Pump();
     }
 
     internal void Pump()
     {
         PumpPlacement();
+        MakeRoom();
         StageDistant();
         if (_distantAdditions.Count == 0)
             _leavingNear.Clear();
@@ -191,7 +196,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         _pending = null;
         var requests = new List<PropCellRequest>(work.Cells.Count);
         foreach (var key in work.Cells)
-            if (work.Stream.TryRequest(key, Candidates, out var request) == PropCellResult.Accepted)
+            if (work.Stream.TryRequest(key, CellPlaces, out var request) == PropCellResult.Accepted)
                 requests.Add(request);
         if (requests.Count == 0)
             return;
@@ -210,7 +215,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                     finally { timing?.GateFinished(); }
                 }
                 timing?.SampleStarted();
-                try { return Sample(work.Terrain, work.Publication, requests, cancel.Token); }
+                try { return Sample(work.Terrain, work.Publication, requests, work.Covered, cancel.Token); }
                 finally { timing?.SampleFinished(); }
             }
             catch (OperationCanceledException) when (cancel.IsCancellationRequested)
@@ -239,6 +244,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 run.Work.Stream != _stream || sample.Count == 0)
                 return;
             _revealNear = sample.Count;
+            if (_soft.Count == 0)
+                ReadBuildings();
             var due = _reveal is { } reveal
                 ? Math.Min(sample.Count, reveal.Due(sample.Count + _distantRevealed + _distantAdditions.Count))
                 : sample.Count;
@@ -246,7 +253,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             {
                 var cell = sample[run.Handled++];
                 var fadeIn = FadesInNear(cell.Request.Cell);
-                if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), cell.Placements, fadeIn)
+                if (run.Work.Stream.TryStage(cell.Request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), WithoutBuilt(cell), fadeIn)
                     != PropCellResult.Accepted)
                     continue;
                 ShowNear(cell.Request.Cell, cell.Placements.Length != 0);
@@ -255,6 +262,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                     continue;
                 QualificationRecord(cell);
                 _supports[cell.Request.Cell] = cell.Supports;
+                if (planet.Climate is not null)
+                    _soft[cell.Request.Cell] = cell;
                 if (_observedBoulders is { } observed)
                     foreach (var placement in cell.Placements)
                         if (_assets[placement.ModelIndex].Model.Model == OrbitDemoPreset.BoulderModel)
@@ -336,7 +345,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         previous.RequiresFineCoverage == next.RequiresFineCoverage && previous.Requests.SequenceEqual(next.Requests);
 
     private sealed record PlacementWork(VolumeStreamingCoordinator Terrain, D3D12PropCells Stream,
-        VolumePublicationInfo Publication, List<PropCellKey> Cells, Task? Gate, CancellationToken Token);
+        VolumePublicationInfo Publication, List<PropCellKey> Cells, HashSet<PropCellKey>? Covered, Task? Gate, CancellationToken Token);
     private sealed record PlacementRun(PlacementWork Work, List<PropCellRequest> Requests,
         CancellationTokenSource Cancel, Task<List<Cell>> Result, PlacementTiming? Timing)
     {
@@ -362,7 +371,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     }
 
     private List<Cell> Sample(VolumeStreamingCoordinator terrain, VolumePublicationInfo publication,
-        List<PropCellRequest> requests, CancellationToken token)
+        List<PropCellRequest> requests, HashSet<PropCellKey>? covered, CancellationToken token)
     {
         using var lease = terrain.TryRead();
         if (lease is null || lease.Info != publication)
@@ -388,8 +397,13 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                     continue;
                 if (placements.Count == 0)
                     origin = foot;
-                placements.Add(Place(ordinal, kind, size, hash, up, foot, origin, ground));
+                var prop = Place(ordinal, kind, size, hash, up, foot, origin, ground);
+                // Between the cover a clump in the old fixed green would stand out.
+                placements.Add(kind == GrassModelIndex && covered is not null
+                    ? prop with { Tint = CoverTint(ReferenceCoverKind.TallGrass, planet.Climate!.Evaluate(foot), foot, ground, hash) } : prop);
             }
+            if (covered?.Contains(key) == true)
+                SampleCover(lease, key, placements, supports, ref origin, hits);
             result.Add(new(request, origin, placements.ToArray(), supports.ToArray()));
         }
         return result;
@@ -424,11 +438,18 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     /// <summary>The place of one candidate on the sphere. A candidate outside its own planet face does not exist.</summary>
     private bool TryCandidate(PropCellKey key, uint ordinal, out ulong hash, out PlanetVector surface)
     {
-        hash = Mix(planet.Descriptor.Seed ^ Mix((ulong)key.X) ^ Mix((ulong)key.Y + 31) ^
-            Mix((ulong)key.Z + 67) ^ Mix(ordinal + 101));
-        surface = default;
+        hash = Hash(key, ordinal);
         var u = key.X * CellSize + ((ordinal % 4) + 0.15 + (hash & 255) / 366d) * (CellSize / 4d);
         var v = key.Y * CellSize + ((ordinal / 4) + 0.15 + ((hash >> 8) & 255) / 366d) * (CellSize / 2d);
+        return TrySurface(key, u, v, out surface);
+    }
+
+    private ulong Hash(PropCellKey key, uint ordinal) => Mix(planet.Descriptor.Seed ^ Mix((ulong)key.X) ^ Mix((ulong)key.Y + 31) ^
+        Mix((ulong)key.Z + 67) ^ Mix(ordinal + 101));
+
+    private bool TrySurface(PropCellKey key, double u, double v, out PlanetVector surface)
+    {
+        surface = default;
         var radius = planet.Descriptor.RadiusMeters;
         var normal = radius * radius - u * u - v * v;
         if (normal <= 0)
@@ -475,8 +496,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
             tint = ReferenceStones.Tint(hash);
         }
-        // A fallen trunk lies along the slope.
-        else if (kind == (int)ReferencePlant.DeadWood)
+        // A fallen trunk and the ground cover lie along the slope.
+        else if (kind == (int)ReferencePlant.DeadWood || kind >= FirstCoverModel)
             rotation = ReferenceStones.Tilt(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z))) * spin;
         return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
     }
@@ -516,15 +537,15 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     {
         var assets = texturedStones ? StoneAssets.Value : orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
         if (undergrowth)
-            assets = [.. assets, .. ReferenceFoliage.Undergrowth];
+            assets = [.. assets, .. ReferenceFoliage.Undergrowth, .. ReferenceFoliage.Cover];
         if (distant)
             assets = WithDistantRange(assets);
         return shadows ? WithShadows(assets) : assets;
     }
 
-    // Grass casts none: its blades are thinner than a texel of the shadow maps.
+    // Grass and ground cover cast none: their blades are thinner than a texel of the shadow maps.
     private static D3D12PropAsset[] WithShadows(D3D12PropAsset[] assets) =>
-        [.. assets.Select(static (asset, index) => index == GrassModelIndex ? asset : asset with { CastsShadow = true })];
+        [.. assets.Select(static (asset, index) => index == GrassModelIndex || index >= FirstCoverModel ? asset : asset with { CastsShadow = true })];
 
     private static D3D12PropAsset[] CreateAssets() =>
     [

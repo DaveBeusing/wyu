@@ -342,6 +342,64 @@ internal static class SummitSeaTests
         Check(white == 0, $"{white} lakes have snow on their bed.");
     }
 
+    internal static void GroundCoverFollowsTheClimate()
+    {
+        var cover = new ReferenceCover(42, 8192);
+        static ClimateSample Mixed(ClimateZone zone, ClimateZone other = default, byte part = 0, double snow = 0)
+        {
+            var weights = new ClimateWeights();
+            weights[(int)other] = part;
+            weights[(int)zone] = (byte)(255 - part);
+            return new(10, .5, snow, zone, weights);
+        }
+
+        // The same places for every climate, all over the planet.
+        double[] Shares(ClimateSample climate, double height = 10, bool lake = false, double level = 1)
+        {
+            var random = new Random(11);
+            var shares = new double[(int)ReferenceCoverKind.None + 1];
+            for (var index = 0; index < 4000; index++)
+            {
+                var up = Along(default, new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5), 1);
+                up = Along(default, up, 1 / Length(up));
+                shares[(int)cover.Choose(climate, up, height, lake, level, unchecked((ulong)random.NextInt64(long.MinValue, long.MaxValue)))] += 1 / 4000d;
+            }
+            return shares;
+        }
+        static double Of(double[] shares, params ReadOnlySpan<ReferenceCoverKind> kinds)
+        {
+            var sum = 0d;
+            foreach (var kind in kinds)
+                sum += shares[(int)kind];
+            return sum;
+        }
+
+        var meadow = Shares(Mixed(ClimateZone.Meadow));
+        Check(Of(meadow, ReferenceCoverKind.None) < .1 && Of(meadow, ReferenceCoverKind.Turf) > .5 &&
+            Of(meadow, ReferenceCoverKind.Flowers) > .05 && Of(meadow, ReferenceCoverKind.Bellflowers) > .05, "A meadow is not a closed cover with flowers.");
+        Check(Of(Shares(Mixed(ClimateZone.Savanna)), ReferenceCoverKind.TallGrass) > .4 && Of(Shares(Mixed(ClimateZone.Steppe)), ReferenceCoverKind.TallGrass) > .3, "Dry grassland has no tall grass.");
+        Check(Of(Shares(Mixed(ClimateZone.TropicalForest)), ReferenceCoverKind.ForestFloor) > .5, "The rain forest has no forest floor.");
+        Check(Of(Shares(Mixed(ClimateZone.Tundra)), ReferenceCoverKind.Heath) > .3, "Tundra has no heath.");
+        var desert = Shares(Mixed(ClimateZone.Desert));
+        Check(Of(desert, ReferenceCoverKind.None) > .35 && Of(desert, ReferenceCoverKind.Pebbles) > .35 && Of(desert, ReferenceCoverKind.Turf, ReferenceCoverKind.Flowers, ReferenceCoverKind.ForestFloor) == 0,
+            "A desert is green.");
+        Check(Of(Shares(Mixed(ClimateZone.Ice)), ReferenceCoverKind.None) > .9, "Plants grow on the ice.");
+
+        // A border has both covers, each thinner than in its own land.
+        var (border, savanna) = (Shares(Mixed(ClimateZone.Meadow, ClimateZone.Savanna, 127)), Shares(Mixed(ClimateZone.Savanna)));
+        foreach (var kind in new[] { ReferenceCoverKind.Turf, ReferenceCoverKind.TallGrass, ReferenceCoverKind.Pebbles })
+            Check(Of(border, kind) > Math.Min(Of(meadow, kind), Of(savanna, kind)) && Of(border, kind) < Math.Max(Of(meadow, kind), Of(savanna, kind)), $"{kind} does not blend at the border of two climates.");
+
+        var snow = Shares(Mixed(ClimateZone.Meadow, snow: 1));
+        Check(Of(snow, ReferenceCoverKind.None) > .95, "Grass stands on closed snow.");
+        Check(Of(Shares(Mixed(ClimateZone.Meadow), level: .7), ReferenceCoverKind.None) > .9999, "Cover grows on steep rock.");
+        Check(Of(Shares(Mixed(ClimateZone.Meadow), height: -.1), ReferenceCoverKind.None) > .9999, "Cover grows in the sea.");
+        var beach = Shares(Mixed(ClimateZone.Meadow), height: .6);
+        Check(Of(beach, ReferenceCoverKind.Pebbles) is > .1 and < .25 && Of(beach, ReferenceCoverKind.Pebbles, ReferenceCoverKind.None) > .9999, "A beach has more than pebbles.");
+        Check(Of(Shares(Mixed(ClimateZone.Meadow), height: 0, lake: true), ReferenceCoverKind.Reeds) is > .1 and < .75, "No reeds grow in groups at a lake.");
+        Check(Of(Shares(Mixed(ClimateZone.Meadow), height: -.5, lake: true), ReferenceCoverKind.None) > .9999, "Reeds grow in deep water.");
+    }
+
     internal static void PlantsFollowTheClimate()
     {
         var random = new Random(7);

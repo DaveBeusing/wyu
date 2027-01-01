@@ -57,6 +57,26 @@ Between the trees stand patches of ferns, at the edges of groups more bushes, an
 | Bush | 150 / 40 | 80 m |
 | Fallen trunk | 41 / 12 | 96 m |
 
+### Ground cover
+
+Patches of low growth fill the ground between these plants within 42 m of the player. `ReferenceCover` chooses one of eight kinds for each of twelve places on 64 m², from the climate, the water, the slope and the groups of trees. Borders of two climates mix their covers. Flowers stand in drifts, tall grass marks savannas and steppes, heath cold land, low leaves the floor of a forest, pebbles deserts and beaches, reeds some of the lake shores. Snow, steep rock and the landing pad stay free.
+
+Grass takes most of its color from the ground below it, and so do the older clumps of grass. Gaps and blades thinner than a pixel then keep the color of the meadow.
+
+The cover is a picture only. It has no collision, no shadow and no part in a save, so its rule may change later. It uses the places after the other plants of a cell, which therefore stay where they were. Building blocks hide grass, ferns and cover within about one metre, and these come back when the block is gone. `WYU_GROUND_COVER=off` leaves the cover out.
+
+| Patch, 3.4 m wide | Triangles near / far |
+| --- | ---: |
+| Turf | 1200 / 150 |
+| Tall grass | 920 / 146 |
+| Yellow and white flowers, bellflowers | 932 / 136 |
+| Heath | 896 / 168 |
+| Forest floor | 390 / 108 |
+| Pebbles | 170 / 39 |
+| Reeds | 188 / 48 |
+
+The near meshes end at 10 to 13 m. At the tested starts and lake shores 420 to 790 patches stand in reach, all around the player. Placing every prop of a new window takes 25 to 51 ms on a worker thread.
+
 Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea or a lake stay bare, and nothing grows below it. The other models are those of Far Horizon.
 
 ## Flight

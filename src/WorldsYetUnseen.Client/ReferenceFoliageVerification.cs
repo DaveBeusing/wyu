@@ -1,6 +1,7 @@
 using System.Numerics;
 using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
+using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
@@ -19,6 +20,23 @@ internal static class ReferenceFoliageVerification
             VerifyMesh(() => ReferenceFoliage.Bush(lod), lod == 0 ? ReferenceFoliage.BushNearTriangles : ReferenceFoliage.BushFarTriangles, 0.95f);
             VerifyMesh(() => ReferenceFoliage.Log(lod), lod == 0 ? ReferenceFoliage.LogNearTriangles : ReferenceFoliage.LogFarTriangles, 1.35f);
             VerifyMesh(() => ReferenceFoliage.Broadleaf(lod), lod == 0 ? ReferenceFoliage.BroadleafNearTriangles : ReferenceFoliage.BroadleafFarTriangles, 4.5f);
+        }
+        foreach (var (kind, near, far) in new (ReferenceCoverKind, int, int)[]
+        {
+            (ReferenceCoverKind.Turf, 1200, 150), (ReferenceCoverKind.TallGrass, 920, 146), (ReferenceCoverKind.Flowers, 932, 136), (ReferenceCoverKind.Bellflowers, 932, 136),
+            (ReferenceCoverKind.Heath, 896, 168), (ReferenceCoverKind.ForestFloor, 390, 108), (ReferenceCoverKind.Pebbles, 170, 39), (ReferenceCoverKind.Reeds, 188, 48),
+        })
+        {
+            var asset = ReferenceFoliage.Cover[(int)kind];
+            VerifyMesh(() => ReferenceFoliage.CoverMesh(kind, 0), near, asset.Model.Radius);
+            VerifyMesh(() => ReferenceFoliage.CoverMesh(kind, 1), far, asset.Model.Radius);
+            var (detailed, coarse) = (ReferenceFoliage.Bounds(asset.Near.Positions), ReferenceFoliage.Bounds(asset.Far.Positions));
+            // Single blades lean over the rim, so it may differ by a blade. The height may not.
+            var jump = Vector3.Max(Vector3.Abs(detailed.Low - coarse.Low), Vector3.Abs(detailed.High - coarse.High));
+            Require(MathF.Max(jump.X, jump.Z) < 0.3f && jump.Y < 0.1f, $"{kind} change their size with their detail: {detailed} and {coarse}.");
+            // Brighter than the tint can hold would be cut off and lose its color.
+            var climate = new ClimateSample(10, .5, 0, ClimateZone.Meadow, default);
+            Require((ReferenceFoliage.CoverTint(kind, climate, 0xff808080u, ulong.MaxValue) & 0xffffff) != 0xffffff, "A cover tint is cut off.");
         }
         foreach (var tree in new Func<int, RenderMesh>[] { ReferenceFoliage.Tree, ReferenceFoliage.Broadleaf })
         {
