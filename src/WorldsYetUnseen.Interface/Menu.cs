@@ -114,7 +114,10 @@ public sealed class Menu
     {
         for (var index = 0; _state is not null && _mode == MenuMode.Browse && index < Page.Items.Count; index++)
             if (Page.Items[index].Id == item)
+            {
+                (_pressed, _sliding) = (default, false);
                 Focus(MenuRegion.Items, index);
+            }
     }
 
     /// <param name="events">What happened since the last call, in order.</param>
