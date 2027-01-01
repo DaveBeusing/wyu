@@ -19,6 +19,8 @@ internal sealed partial class VolumeExploration : IDisposable
     {
         if (!value.IsValid) throw new ArgumentOutOfRangeException(nameof(value));
         AudioSettings = value;
+        if (overlay is not null)
+            overlay.Look = value.Look;
         _audio?.SetLevels(value.MasterVolume, value.EffectsVolume, value.EnvironmentVolume, value.Muted);
     }
     internal void StartAudioPreview(AlphaSettings value)

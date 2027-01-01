@@ -363,9 +363,13 @@ internal static partial class GameHost
         var caption = mode == HostMode.Prototype ? new PrototypeCaption() : null;
         using var mouseLook = mode == HostMode.Prototype && input is IHostWindowStateSource windowState
             ? new PrototypeMouseLook(windowState, settings) : null;
+        if (overlay is not null)
+            overlay.Look = settings.Look;
         var menu = prototypeSave is null ? null : new PrototypeMenu(prototypeSave, new SettingsTarget(() => settings, applied =>
         {
             settings = applied;
+            if (overlay is not null)
+                overlay.Look = applied.Look;
             if (mouseLook is not null)
                 mouseLook.Settings = applied;
         }, settingsStore is null ? null : settingsStore.Publish));

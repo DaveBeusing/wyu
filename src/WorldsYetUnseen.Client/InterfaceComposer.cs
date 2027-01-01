@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>Everything that the interface shows in one frame. Null and default parts are not visible.</summary>
 internal readonly record struct InterfaceContent(string? Sidebar = null, PerformanceState? Performance = null, ConsoleState? Console = null,
-    bool Reticle = false, InstrumentState Instruments = default, CompassState Compass = default);
+    bool Reticle = false, InstrumentState Instruments = default, CompassState Compass = default, MenuState? Menu = null);
 
 /// <summary>Draws all visible views into one list for the engine. Without a change it does no work. One instance belongs to one thread at a time.</summary>
 internal sealed class InterfaceComposer
@@ -17,6 +17,7 @@ internal sealed class InterfaceComposer
     private readonly PerformanceView _performance;
     private readonly SidebarView _sidebar;
     private readonly ConsoleView _console;
+    private readonly MenuView _menu;
     private InterfaceContent _content;
     private InterfacePage _page;
 
@@ -29,6 +30,7 @@ internal sealed class InterfaceComposer
         _performance = new(_drawing);
         _sidebar = new(_drawing);
         _console = new(_drawing);
+        _menu = new(_drawing);
     }
 
     /// <summary>The last picture, or null while nothing is visible.</summary>
@@ -47,6 +49,9 @@ internal sealed class InterfaceComposer
         // The console covers the page and takes all keys, so nothing else stays beside it.
         if (content.Console is { } console)
             Add(_console, console, page);
+        // A menu stops the game, and its page needs the place of everything else.
+        else if (content.Menu is { } menu)
+            Add(_menu, menu, page);
         else
         {
             // On a small page the diagnostics need the place of the compass.

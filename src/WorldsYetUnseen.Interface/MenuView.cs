@@ -324,10 +324,24 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
         sketch.Write(box with { Top = box.Top + (box.Height - height) / 2 }, text, style, tone);
     }
 
+    /// <summary>The text of <see cref="InterfaceView{TState}.Mirror"/> without a drawing, for a host that draws on another thread.</summary>
+    public static string Read(MenuState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var text = new StringBuilder();
+        Tell(state, text);
+        return text.ToString().TrimEnd();
+    }
+
     protected override void Describe(MenuState state, StringBuilder text)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(text);
+        Tell(state, text);
+    }
+
+    private static void Tell(MenuState state, StringBuilder text)
+    {
         var page = state.Page;
         text.Append(page.Title).Append('\n');
         if (state is { Mode: MenuMode.Ask, Asking: MenuButton { Question: { } question } })

@@ -50,6 +50,10 @@ public sealed record SettingsState(SettingsValues Saved, SettingsValues Draft)
     /// <summary>Two actions that share a key, in the words of the host, or null. Such keys cannot be saved.</summary>
     public string? KeyConflict { get; init; }
     public string Notice { get; init; } = "";
+    /// <summary>What the sky of the running world shows now, or nothing.</summary>
+    public string SkyNow { get; init; } = "";
+    /// <summary>False while nothing in the game follows the HUD mode and the reduced motion. Their rows are left out then.</summary>
+    public bool HasHud { get; init; } = true;
 
     public bool Edited => KeysEdited || !Draft.Equals(Saved);
 }
@@ -85,18 +89,19 @@ public static class SettingsPages
     private static ValueList<MenuControl> Items(SettingsState state)
     {
         var draft = state.Draft;
+        var skyLater = state.SkyNow.Length > 0 ? $"{SkyLater}\nNow: {state.SkyNow}" : SkyLater;
         return state.Tab switch
         {
             Interface =>
             [
                 Percent(nameof(draft.Size), "Size", draft.Size, 100, 200, 25, $"Makes all text and icons larger. A small window limits it.\n{Now}"),
-                new MenuChoice(nameof(draft.Hud), "HUD", ["When needed", "Always", "Warnings only"], (int)draft.Hud) { Detail = $"{Explain(draft.Hud)}\n{Now}" },
+                .. state.HasHud ? [new MenuChoice(nameof(draft.Hud), "HUD", ["When needed", "Always", "Warnings only"], (int)draft.Hud) { Detail = $"{Explain(draft.Hud)}\n{Now}" }] : Array.Empty<MenuControl>(),
                 Switch(nameof(draft.HighContrast), "High contrast", draft.HighContrast, $"Solid panels behind every text.\n{Now}"),
                 Percent(nameof(draft.Opacity), "Panel opacity", draft.Opacity, Palette.MinimumOpacity, Palette.MaximumOpacity, 2, $"How much of the world shines through the panels.\n{Now}") with
                 {
                     Unavailable = draft.HighContrast ? "High contrast keeps the panels solid." : null,
                 },
-                Switch(nameof(draft.ReducedMotion), "Reduced motion", draft.ReducedMotion, $"Panels appear and leave without a transition.\n{Now}"),
+                .. state.HasHud ? [Switch(nameof(draft.ReducedMotion), "Reduced motion", draft.ReducedMotion, $"Panels appear and leave without a transition.\n{Now}")] : Array.Empty<MenuControl>(),
             ],
             Sound =>
             [
@@ -117,13 +122,13 @@ public static class SettingsPages
             World =>
             [
                 Switch(nameof(draft.Autosave), "Autosave", draft.Autosave, "Saves the world from time to time, apart from your own save."),
-                Choice(nameof(draft.NightSky), "Night sky", state.NightSkies, draft.NightSky, SkyLater),
-                Choice(nameof(draft.Clouds), "Clouds", state.CloudKinds, draft.Clouds, SkyLater),
+                Choice(nameof(draft.NightSky), "Night sky", state.NightSkies, draft.NightSky, skyLater),
+                Choice(nameof(draft.Clouds), "Clouds", state.CloudKinds, draft.Clouds, skyLater),
                 Switch(nameof(draft.Rain), "Rain", draft.Rain,
-                    draft.Rain && draft.Clouds != state.CloudKinds.Count - 1 ? $"Falls only with the clouds \"{state.CloudKinds[^1]}\".\n{SkyLater}" : SkyLater),
-                Switch(nameof(draft.GroundFog), "Ground fog", draft.GroundFog, SkyLater),
-                Switch(nameof(draft.DistantHills), "Distant hills", draft.DistantHills, SkyLater),
-                Switch(nameof(draft.PropShadows), "Tree and rock shadows", draft.PropShadows, SkyLater),
+                    draft.Rain && draft.Clouds != state.CloudKinds.Count - 1 ? $"Falls only with the clouds \"{state.CloudKinds[^1]}\".\n{skyLater}" : skyLater),
+                Switch(nameof(draft.GroundFog), "Ground fog", draft.GroundFog, skyLater),
+                Switch(nameof(draft.DistantHills), "Distant hills", draft.DistantHills, skyLater),
+                Switch(nameof(draft.PropShadows), "Tree and rock shadows", draft.PropShadows, skyLater),
                 Switch(nameof(draft.Sea), "Sea", draft.Sea, $"The sea of Summit Sea worlds.\n{Now}"),
             ],
             _ =>

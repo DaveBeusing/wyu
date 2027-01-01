@@ -16,6 +16,7 @@ internal static class ComposerTests
         yield return ("walking", walking);
         yield return ("diagnostics", walking with { Performance = new("Seed 42 / gen 7\n96 regions / LOD 1/2 40/56\nFrame 9.1 ms / Ready\nX 1.0 Y 2.0 Z 3.0 / origin 4") });
         yield return ("menu", walking with { Sidebar = "Paused\n\n> Resume\n  Controls\n  Save\n  Save and leave\n\nUp / Down / Enter\nEsc to resume" });
+        yield return ("paused", walking with { Menu = new Menu().Show(PausePages.PausePage(new() { LastSave = "2027-01-01 20:15", Unsaved = "12 minutes of play" }), Page) });
         yield return ("loading", new("Loading planet terrain\n\nFar Horizon\nSeed 42\nGenerator 7\n\nWaiting for safe collision and presentation"));
         yield return ("orbit", new(Instruments: new FlightReadings(FlightLeg.Orbit, 161.2, 42.4)));
     }
@@ -37,6 +38,14 @@ internal static class ComposerTests
         var console = composer.List!.Count;
         composer.Compose(new(Console: new("", 0, 0, ["Ready"])), Page);
         Check(composer.List!.Count == console, "Something stays beside the console");
+        // So does a page of a menu. Under the console it waits.
+        var paused = new Menu().Show(PausePages.PausePage(new()), Page);
+        composer.Compose(all with { Menu = paused }, Page);
+        var menu = composer.List!.Count;
+        composer.Compose(new(Menu: paused), Page);
+        Check(composer.List!.Count == menu && menu != count, "Something stays beside the menu");
+        composer.Compose(all with { Menu = paused, Console = new("", 0, 0, ["Ready"]) }, Page);
+        Check(composer.List!.Count == console, "The menu covers the console");
         composer.Compose(all, Page);
         Check(composer.List!.Count == count, "The interface is incomplete after the console");
         // Diagnostics cover the place of the compass only on a small page.

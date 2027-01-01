@@ -1,5 +1,6 @@
 using Groundwork.Core;
 using Groundwork.Voxels;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 
@@ -12,15 +13,13 @@ internal sealed partial class VolumeExploration
         await ReportAutosaveAsync().ConfigureAwait(false);
         if (acceptsInput)
         {
-            var hasUnsavedProgress = save is not null || slot?.HasPendingWrite == true ||
-                slot?.Checkpoint?.Tick != _tick;
-            var action = session.Menu.Handle(input, hasUnsavedProgress, save is not null, session.LeaveAfterSave);
+            var action = session.Screens is { } screens ? HandlePauseScreens(screens, session.Input, input)
+                : session.Menu.Handle(input, save is not null || HasUnsavedProgress, save is not null, session.LeaveAfterSave);
             switch (action)
             {
                 case SessionMenuAction.Resume:
                     session.Status = null;
-                    if (overlay is not null)
-                        overlay.Menu = null;
+                    CloseSessionMenu(session);
                     return false;
                 case SessionMenuAction.Save:
                 case SessionMenuAction.SaveAndLeave:
@@ -35,11 +34,18 @@ internal sealed partial class VolumeExploration
                     session.Save = RequestManualSaveAsync(terrain, token);
                     break;
                 case SessionMenuAction.Leave:
+                    if (session.Screens is not null)
+                        CloseSessionMenu(session);
                     return true;
                 case SessionMenuAction.CancelPendingLeave:
                     session.LeaveAfterSave = false;
                     break;
             }
+        }
+        else
+        {
+            // The release of a held button may never arrive.
+            session.Screens?.Handle([], interrupted: true);
         }
 
         if (save is { IsCompleted: true })
@@ -52,9 +58,17 @@ internal sealed partial class VolumeExploration
             var leave = session.LeaveAfterSave && completion.CanLeave;
             session.LeaveAfterSave = false;
             if (leave)
+            {
+                if (session.Screens is not null)
+                    CloseSessionMenu(session);
                 return true;
+            }
         }
-        if (overlay is not null && session.Menu.IsOpen)
+        if (session.Screens is { IsOpen: true } pages)
+        {
+            ShowPauseScreens(pages, session);
+        }
+        else if (overlay is not null && session.Menu.IsOpen)
         {
             var status = session.Save is not null
                 ? session.LeaveAfterSave
@@ -70,9 +84,71 @@ internal sealed partial class VolumeExploration
         return false;
     }
 
-    private ExplorationSessionMenu OpenSessionMenu(Func<string> controls, CancellationToken token) =>
-        new(new SessionMenu(new SettingsTarget(() => AudioSettings, ApplySettings,
-            AudioSettingsStore is { } store ? store.Publish : null, skyStatus: ReadSkyEffectsStatus), controls), token);
+    private bool HasUnsavedProgress => slot?.HasPendingWrite == true || slot?.Checkpoint?.Tick != _tick;
+
+    private static SessionMenuAction HandlePauseScreens(PauseScreens screens, MenuEvents events, InputSnapshot input)
+    {
+        // The press that opens the menu does nothing else there.
+        var read = events.Read(input);
+        if (screens.IsOpen)
+            return screens.Handle(read, MenuEvents.IsInterrupted(input));
+        if (PrototypeMenu.Pressed(input, InputControl.Escape))
+            screens.Open();
+        return SessionMenuAction.None;
+    }
+
+    private void ShowPauseScreens(PauseScreens screens, ExplorationSessionMenu session)
+    {
+        var drawn = overlay!.Interface!;
+        drawn.Look = screens.Look;
+        var page = screens.Show(ReadPauseState(session), drawn.Page);
+        if (ReferenceEquals(page, session.Shown))
+            return;
+        session.Shown = page;
+        // The text stays readable for scripts, and it is what the player sees if the interface cannot be drawn.
+        overlay.Mirror = MenuView.Read(page);
+        drawn.SetMenu(page);
+        drawn.Publish();
+    }
+
+    private void CloseSessionMenu(ExplorationSessionMenu session)
+    {
+        session.Shown = null;
+        if (overlay is null)
+            return;
+        overlay.Menu = null;
+        if (overlay.Interface is not { } drawn)
+            return;
+        drawn.Look = AudioSettings.Look;
+        drawn.SetMenu(null);
+        drawn.Publish();
+    }
+
+    private PauseState ReadPauseState(ExplorationSessionMenu session)
+    {
+        var checkpoint = slot?.Checkpoint;
+        // The time of a save is read from its file, so it is not asked for in every frame.
+        if (checkpoint is not null && session.Saved?.Generation != checkpoint.Generation)
+            session.Saved = (checkpoint.Generation, SaveTime.OfVolume(slot!.Root, slot.Id, checkpoint.Generation) is { } time ? SaveTime.Format(time) : "");
+        return new()
+        {
+            LastSave = checkpoint is null ? "Never saved" : session.Saved?.Time ?? "",
+            Unsaved = slot?.HasPendingWrite == true ? "the last save is not confirmed" : !HasUnsavedProgress ? ""
+                : checkpoint is null || checkpoint.Tick > _tick ? "everything in this world" : PauseScreens.DescribePlay(_tick - checkpoint.Tick),
+            Saving = session.Save is null ? PauseSaving.No : session.LeaveAfterSave ? PauseSaving.Leave : PauseSaving.Stay,
+            CannotSave = slot is null ? "There is no save slot for this session." : slot.ReadOnly ? "This recovered world is read-only."
+                : SessionSaveHoldNotice(SessionSaveHoldReason()),
+            Notice = session.Status ?? (slot?.HasPendingWrite == true ? "The last save is uncertain. Save checks it."
+                : AudioSettings.Autosave ? _autosaveStatus ?? "" : ""),
+        };
+    }
+
+    private ExplorationSessionMenu OpenSessionMenu(Func<string> controls, CancellationToken token)
+    {
+        var target = new SettingsTarget(() => AudioSettings, ApplySettings,
+            AudioSettingsStore is { } store ? store.Publish : null, skyStatus: ReadSkyEffectsStatus);
+        return new(new SessionMenu(target, controls), overlay?.Interface is null ? null : new PauseScreens(target, KeyInput.Name), token);
+    }
 
     private void ApplySettings(AlphaSettings value)
     {
@@ -116,9 +192,15 @@ internal sealed partial class VolumeExploration
 
     private enum SessionSaveHold { None, CaveClimb, ConstructionPresentation }
 
-    private sealed class ExplorationSessionMenu(SessionMenu menu, CancellationToken token) : IAsyncDisposable
+    private sealed class ExplorationSessionMenu(SessionMenu menu, PauseScreens? screens, CancellationToken token) : IAsyncDisposable
     {
         internal SessionMenu Menu { get; } = menu;
+        /// <summary>The pages of the new interface, or null while the game shows <see cref="Menu"/>.</summary>
+        internal PauseScreens? Screens { get; } = screens;
+        internal bool IsOpen => Screens?.IsOpen ?? Menu.IsOpen;
+        internal MenuEvents Input { get; } = new();
+        internal MenuState? Shown { get; set; }
+        internal (ulong Generation, string Time)? Saved { get; set; }
         internal Task<ManualSaveCompletion>? Save { get; set; }
         internal bool LeaveAfterSave { get; set; }
         internal string Command { get; set; } = "Save";

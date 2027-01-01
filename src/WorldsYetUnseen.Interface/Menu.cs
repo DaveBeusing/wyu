@@ -68,6 +68,9 @@ public sealed class Menu
     /// <summary>True while typed characters are wanted.</summary>
     public bool WantsText => _mode == MenuMode.Edit;
 
+    /// <summary>True while the mouse holds a slider. Its row must not move then, so a change of the size has to wait.</summary>
+    public bool IsSliding => _sliding;
+
     /// <summary>Sets the page that the next input belongs to. An equal page gives the same state again.</summary>
     /// <exception cref="ArgumentException">Two controls share an id, or the page has too many actions.</exception>
     public MenuState Show(MenuPage page, in InterfacePage room)

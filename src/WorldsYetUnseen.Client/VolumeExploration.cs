@@ -370,10 +370,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var windowState = window.Read();
             var focused = windowState.Focused && !input.TransitionLoss;
             // Build mode keeps walking, so it keeps its sound. Only its refund question holds the world.
-            if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || Keys.Pressed(input, GameKey.Flight)) PauseAudio();
+            if (!focused || session.IsOpen || _testMenu || PanelOpen || Keys.Pressed(input, GameKey.Flight)) PauseAudio();
             else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
                 Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave)) SuspendAudio();
-            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits, overlay.ConsoleRoom) == true;
+            var consoleInput = !session.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits, overlay.ConsoleRoom) == true;
             if (consoleInput)
             {
                 PauseAudio();
@@ -389,7 +389,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 else
                     comparisonView ??= (state, _environmentTick);
             }
-            if (freeTestWorld && !session.Menu.IsOpen && !IsSpectating && !PanelOpen && !_constructionOpen &&
+            if (freeTestWorld && !session.IsOpen && !IsSpectating && !PanelOpen && !_constructionOpen &&
                 Keys.Pressed(input, GameKey.TestActions))
             {
                 SuspendAudio();
@@ -404,7 +404,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 StopSpectating();
                 input = input with { Events = [], HeldControls = [] };
             }
-            var sessionMenu = session.Menu.IsOpen || (!scripted && focused && !consoleInput && !stopSpectate &&
+            var sessionMenu = session.IsOpen || (!scripted && focused && !consoleInput && !stopSpectate &&
                 !_testMenu && !PanelOpen && !_constructionOpen && PrototypeMenu.Pressed(input, InputControl.Escape));
             if (!sessionMenu && Keys.Pressed(input, GameKey.Diagnostics))
                 _debug = !_debug;
