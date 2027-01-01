@@ -571,10 +571,8 @@ internal sealed partial class VolumeExploration
         var biome = cave is null ? new ReferenceBiomes(planet).Describe(position) : "n/a";
         var altitude = FlightVector.Length(position) - Descriptor.RadiusMeters;
         var eye = WalkingEye(position);
-        var regionalWeather = _weather?.Evaluate(eye, _environmentTick,
-            sunDirection: orbitDemo ? OrbitDemoPreset.SunDirection(_environmentTick, 0) : null);
-        var fog = regionalWeather is { } weather
-            ? FormattableString.Invariant($"{weather.FogOpacity:P0}")
+        var fog = _weather is { } weather
+            ? FormattableString.Invariant($"{ReferenceCloudWeather.EvaluateAtmosphere(weather, eye, _environmentTick).FogOpacity:P0}")
             : "n/a";
         var mode = _weather is null ? "n/a" : FogMode;
         return FormattableString.Invariant($"Biome {biome}\nAltitude {altitude:0.#} m\nRegional fog {fog}\nFog mode {mode}");

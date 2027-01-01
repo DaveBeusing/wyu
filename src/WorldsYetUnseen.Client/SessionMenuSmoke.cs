@@ -337,14 +337,17 @@ internal static class SessionMenuSmoke
             // These three reach only a new renderer.
             string Named(int row, string state) => $"{rows[row]} {state}{(row > 5 ? " (next world)" : "")}";
             RequireCaption(menu, ["> Quality Standard", .. Enumerable.Range(0, rows.Length).Select(row => Named(row, "Off"))]);
-            // Each row switches one effect, and together they are High.
+            // Each row switches one effect. Shadows on plants do not belong to High.
             for (var row = 0; row < rows.Length; row++)
             {
                 Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
                 Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
-                RequireCaption(menu, row == 3 ? "> Cloud shadows On (needs Clouds Layers)" : $"> {Named(row, "On")}", row == rows.Length - 1 ? "Quality High" : "Quality Custom");
+                RequireCaption(menu, row == 3 ? "> Cloud shadows On (needs Clouds Layers)" : $"> {Named(row, "On")}", "Quality Custom");
             }
-            Select(menu, InputControl.Up, rows.Length);
+            Select(menu, InputControl.Up, rows.Length - 3);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
+            RequireCaption(menu, "> Shadows on plants Off", "Quality High");
+            Select(menu, InputControl.Up, 3);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
             RequireCaption(menu, "> Quality Standard", "Sea waves Off");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));

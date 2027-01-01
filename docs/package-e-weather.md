@@ -5,6 +5,12 @@ Far Horizon advances its clock at accepted walking and flight steps. A day is
 determine tint and sky color. Fog fades between 32 and 72 metres above the
 reference radius. The orbital renderer uses the same daylight and sky.
 
+The visible distance fog and the haze of the sky follow the density below on a
+clock that runs 60 times slower, like the clouds and the ground fog. A change
+takes a minute instead of a second. On the regional clock, the fog over ground
+400 m away changed by up to 70% within a second, and the distance pulsed.
+Both clocks agree at the initial tick.
+
 The stateless `wyu.far-horizon.daylight.v1` presentation profile adds warm dawn
 and dusk, neutral daylight and a darker cool night. Its elevation curves are
 shared by fallback tint/fog and optional WP15 direct/ambient sunlight. The

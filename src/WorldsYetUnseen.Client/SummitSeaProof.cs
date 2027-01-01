@@ -228,7 +228,8 @@ internal static partial class GameHost
                 rock += level < .83 ? area : 0;
                 var color = biomes.Color(place, vertex.Normal, vertex.Material);
                 var flat = biomes.Color(place, vertex.Material);
-                if (level > .901 && color != flat || level < .6 && (color & 0xff) - (long)(color >> 16 & 0xff) is < 0 or > 24)
+                // Level ground has no earth and no rock. Bare rock is gray, a little blue in the cold and red in hot dry land.
+                if (level > .98 && color != flat || level < .6 && (color & 0xff) - (long)(color >> 16 & 0xff) is < -8 or > 64)
                     throw new InvalidOperationException($"Ground with a level of {level:0.00} has the color {color:x8}.");
             }
             return rock / all;

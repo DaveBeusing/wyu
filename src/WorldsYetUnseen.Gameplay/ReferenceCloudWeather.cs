@@ -23,7 +23,7 @@ public static class ReferenceCloudWeather
     public const ulong AdvectionPeriodTicks = 4096 * 60;
     // Tick/fraction remain exact; the seconds convenience value loses sub-tick precision at very large clocks.
 
-    /// <summary>The regional weather picks a new target every 60 ticks. Clouds and ground fog follow it this many
+    /// <summary>The regional weather picks a new target every 60 ticks. Clouds, ground fog and distance fog follow it this many
     /// times slower, so a formation takes a minute to change instead of a second.</summary>
     public const ulong WeatherSlowdown = 60;
 
@@ -35,9 +35,25 @@ public static class ReferenceCloudWeather
     {
         ArgumentNullException.ThrowIfNull(weather);
         if (!double.IsFinite(fraction) || fraction is < 0 or >= 1) throw new ArgumentOutOfRangeException(nameof(fraction));
+        var (slowTick, slowFraction) = SlowClock(tick, fraction);
+        return weather.EvaluateCloudiness(position, slowTick, slowFraction);
+    }
+
+    /// <summary>Light and distance fog that the player sees. The light follows the clock, and the fog follows the same slow
+    /// weather as the clouds. On the regional clock, the fog over distant ground changed by up to 70% within a second.</summary>
+    public static ReferenceAtmosphere EvaluateAtmosphere(ReferenceWeather weather, PlanetVector position, ulong tick,
+        double fraction = 0, Vector3? sunDirection = null)
+    {
+        ArgumentNullException.ThrowIfNull(weather);
+        var (slowTick, slowFraction) = SlowClock(tick, fraction);
+        return weather.Evaluate(position, tick, fraction, sunDirection, slowTick, slowFraction);
+    }
+
+    private static (ulong Tick, double Fraction) SlowClock(ulong tick, double fraction)
+    {
         const ulong offset = ReferenceWeather.InitialTick - ReferenceWeather.InitialTick / WeatherSlowdown;
         // The largest fraction can round up to one, which the regional clock rejects.
-        return weather.EvaluateCloudiness(position, tick / WeatherSlowdown + offset,
+        return (tick / WeatherSlowdown + offset,
             Math.Min((tick % WeatherSlowdown + fraction) / WeatherSlowdown, Math.BitDecrement(1d)));
     }
 

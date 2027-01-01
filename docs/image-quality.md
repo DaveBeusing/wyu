@@ -1,7 +1,7 @@
 # Image quality
 
 *Settings, Image quality* switches the newest picture effects one by one. All are off by default until their GPU time and
-look in the game are approved. **Quality** selects all of them (High) or none (Standard), and shows Custom for a mixture. The effects
+look in the game are approved. **Quality** selects all of them except *Shadows on plants* (High) or none (Standard), and shows Custom for a mixture. The effects
 change the picture only: world, collision, saves and sound stay the same.
 
 | Setting | Effect | Shows | Name in `WYU_IMAGE_EFFECTS` |
@@ -31,7 +31,7 @@ own light.
 
 ## Cost
 
-GPU time and look in the game are NOT RUN. Two checks give the cost of all effects together:
+*Shadows on plants* is not part of High, because finding the plants that cast shadows takes too long in a dense forest. Two checks give the cost of all effects together:
 
 - `dotnet run --project scripts/PlayCheck` with the run `image` takes one picture of the open valley with Standard and one with High,
   and compares the pictures per second. The screen limits that rate, so a pass shows only that High stays fluid.
