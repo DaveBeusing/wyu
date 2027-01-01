@@ -69,6 +69,8 @@ internal static class NativeOrbitFalseRejectionOracle
     internal const string ReviewedTerrainBuildOrdinaryRenderer = "0.1.0+376242bc3114511d55a70f1328cbb999f780d5b3";
     // Exact successor: water, clouds, shadows, props and a held image changed; orbital terrain draws the same bytes.
     internal const string ReviewedSteadyImageOrdinaryRenderer = "0.1.0+fb2bfa4db6ef3bbc569c4da7c52f4edd84835920";
+    // Up to 64 prop models and a faster shadow caster table; see docs/qualification/native-orbit-renderer-3b08-2027-01-01.md.
+    internal const string ReviewedPropModelOrdinaryRenderer = "0.1.0+3b08b3b483dea206667b654fb1532f34736ecfaf";
 
     // Classify once from the actual assembly identity (or the provenance-bound inventory).
     // Legacy eligibility is deliberately unchanged; the reviewed successor is path-restricted.
@@ -98,6 +100,7 @@ internal static class NativeOrbitFalseRejectionOracle
         string.Equals(renderer, ReviewedGroundSnowOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedTerrainBuildOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedSteadyImageOrdinaryRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, ReviewedPropModelOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedNaturalCloudOrdinaryRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain : NativeOrbitVertexTransformProfile.Unsupported;
 
