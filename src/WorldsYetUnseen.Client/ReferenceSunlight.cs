@@ -28,7 +28,8 @@ internal static class ReferenceSunlight
     {
         var up = Vector3.Normalize(ProceduralGlobe.Float(position));
         var light = sun.Ambient + Math.Max(0, Vector3.Dot(up, sun.Direction)) * sun.Direct;
-        return new(light, 1);
+        // A tint ends at one. One scale for all channels keeps the color of the light.
+        return new(light / Math.Max(1, Math.Max(light.X, Math.Max(light.Y, light.Z))), 1);
     }
 
     /// <summary>Gives the globe the light of the near ground, with the shade of the clouds if that has it.</summary>
@@ -104,5 +105,16 @@ internal static class ReferenceSunlight
             OverGlobe(globe, near with { CloudShadows = null }).CloudShadows is not null || OverGlobe(globe, globe) != globe ||
             OverGlobe(globe, near with { Sunlight = sun with { Direction = -Vector3.UnitY } }).CloudShadows!.Value.SunlightInColor != Vector3.Zero)
             throw new InvalidOperationException("Clouds must take only the sunlight from the globe.");
+        // The renderer refuses a globe tint above one. That ended the flight when the sun was high.
+        for (var step = -100; step <= 100; step++)
+        {
+            var elevation = step / 100f;
+            var (direct, ambient) = SunlightColor.Evaluate(elevation);
+            var light = new RenderSunlight(new(MathF.Sqrt(1 - elevation * elevation), elevation, 0), direct, ambient);
+            // White clouds add up to the light of a clear sky again.
+            var cloudy = globe with { Position = new(0, 4200, 0), Sunlight = light with { Ambient = ambient * 2 }, CloudShadows = new(Strength: 1) };
+            if (!ProceduralGlobe.Frame(1, OverGlobe(globe with { Position = cloudy.Position }, cloudy)).IsValid)
+                throw new InvalidOperationException($"The renderer refuses the globe under a sun at {elevation}.");
+        }
     }
 }
