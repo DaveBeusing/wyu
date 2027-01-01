@@ -333,20 +333,23 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "> Image quality Standard");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             string[] rows = ["Shade in corners", "Light on plants", "Shadows on plants", "Cloud shadows", "Cave lamp and rock", "Sea waves",
-                "Wet ground", "Ground textures", "Steady fine detail", "Soft detail change", "Stone and bark"];
+                "Sunlight on the seabed", "Wet ground", "Ground textures", "Steady fine detail", "Soft detail change", "Stone and bark"];
             // These four reach only a new renderer.
-            string Named(int row, string state) => $"{rows[row]} {state}{(row > 6 ? " (next world)" : "")}";
+            string Named(int row, string state) => $"{rows[row]} {state}{(row > 7 ? " (next world)" : "")}";
             RequireCaption(menu, ["> Quality Standard", .. Enumerable.Range(0, rows.Length).Select(row => Named(row, "Off"))]);
-            // Each row switches one effect. Shadows on plants and wet ground do not belong to High.
+            // Each row switches one effect. Shadows on plants, sunlight on the seabed and wet ground do not belong to High.
             for (var row = 0; row < rows.Length; row++)
             {
                 Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
                 Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
-                RequireCaption(menu, row == 3 ? "> Cloud shadows On (needs Clouds Layers)" : row == 6 ? "> Wet ground On (needs Rain)" : $"> {Named(row, "On")}", "Quality Custom");
+                RequireCaption(menu, row == 3 ? "> Cloud shadows On (needs Clouds Layers)" : row == 7 ? "> Wet ground On (needs Rain)" : $"> {Named(row, "On")}", "Quality Custom");
             }
             Select(menu, InputControl.Up, 4);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
             RequireCaption(menu, "> Wet ground Off", "Quality Custom");
+            Select(menu, InputControl.Up, 1);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
+            RequireCaption(menu, "> Sunlight on the seabed Off", "Quality Custom");
             Select(menu, InputControl.Up, 4);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
             RequireCaption(menu, "> Shadows on plants Off", "Quality High");

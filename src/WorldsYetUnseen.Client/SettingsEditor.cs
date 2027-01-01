@@ -74,7 +74,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
     private const int CancelRow = 13;
     private const int ResetRow = 14;
     private const int SkyBackRow = 7;
-    private const int ImageBackRow = 12;
+    private const int ImageBackRow = 13;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
@@ -269,11 +269,12 @@ internal sealed class SettingsEditor(SettingsTarget target)
                     4 => image with { CloudShadows = !image.CloudShadows },
                     5 => image with { CaveLight = !image.CaveLight },
                     6 => image with { SeaWaves = !image.SeaWaves },
-                    7 => image with { WetGround = !image.WetGround },
-                    8 => image with { Ground = !image.Ground },
-                    9 => image with { SteadyDetail = !image.SteadyDetail },
-                    10 => image with { SoftDetail = !image.SoftDetail },
-                    11 => image with { Surfaces = !image.Surfaces },
+                    7 => image with { SeabedLight = !image.SeabedLight },
+                    8 => image with { WetGround = !image.WetGround },
+                    9 => image with { Ground = !image.Ground },
+                    10 => image with { SteadyDetail = !image.SteadyDetail },
+                    11 => image with { SoftDetail = !image.SoftDetail },
+                    12 => image with { Surfaces = !image.Surfaces },
                     _ => image,
                 },
             };
@@ -290,6 +291,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
             $"Shadows on plants {Name(image.PlantShadows)}",
             $"Cloud shadows {(image.CloudShadows && _draft.Sky.Clouds != CloudEffect.Layers ? "On (needs Clouds Layers)" : Name(image.CloudShadows))}",
             $"Cave lamp and rock {Name(image.CaveLight)}", $"Sea waves {Name(image.SeaWaves)}",
+            $"Sunlight on the seabed {(image.SeabedLight && !image.SeaWaves ? "On (needs Sea waves)" : Name(image.SeabedLight))}",
             $"Wet ground {(image.WetGround && !_draft.Sky.RainFalls ? "On (needs Rain)" : Name(image.WetGround))}",
             $"Ground textures {Name(image.Ground)} (next world)", $"Steady fine detail {Name(image.SteadyDetail)} (next world)",
             $"Soft detail change {Name(image.SoftDetail)} (next world)", $"Stone and bark {Name(image.Surfaces)} (next world)", "Back",

@@ -38,9 +38,9 @@ internal readonly partial record struct ImageEffects
         CloudySkylight.Verify();
         Require(Parse(null) is null && Parse("") is null && Parse("off") == default(ImageEffects) && Parse("high") == High &&
             Parse("seaWaves, ambientShade") == new ImageEffects(AmbientShade: true, SeaWaves: true), "The start option selects other effects.");
-        Require(Parse("ambientShade,plantLight,plantShadows,cloudShadows,caveLight,seaWaves,groundTextures,steadyDetail,softDetail,stoneBark,wetGround") ==
-            High with { PlantShadows = true, WetGround = true },
-            "High quality must hold every effect that has a name, except shadows on plants and wet ground.");
+        Require(Parse("ambientShade,plantLight,plantShadows,cloudShadows,caveLight,seaWaves,groundTextures,steadyDetail,softDetail,stoneBark,wetGround,seabedLight") ==
+            High with { PlantShadows = true, WetGround = true, SeabedLight = true },
+            "High quality must hold every effect that has a name, except shadows on plants, wet ground and sunlight on the seabed.");
         try
         {
             _ = Parse("seawaves");
@@ -48,7 +48,7 @@ internal readonly partial record struct ImageEffects
         }
         catch (InvalidOperationException error) when (error.Message.StartsWith(Option, StringComparison.Ordinal)) { }
 
-        var all = High with { PlantShadows = true };
+        var all = High with { PlantShadows = true, SeabedLight = true };
         var dark = new VolumeCamera(default, new(0, 4100, 0), Vector3.UnitX, Vector3.UnitY, 1, 0.08f, 100, Vector4.One, Vector4.One);
         var day = dark with { Sunlight = new(Vector3.UnitY, new(0.6f), new(0.3f)), TerrainShadows = true, PropSunlight = true, TerrainGrain = true };
         var night = day with { TerrainShadows = false };
