@@ -44,7 +44,7 @@ internal static partial class ReferenceFoliage
     // Leaves let sunlight through: 0 is wood or stone, 1 a thin leaf. The opacity of an opaque vertex color tells the engine.
     private const float Leaf = 1, Needles = 0.5f;
 
-    private readonly record struct Corner(Vector3 Position, Vector3 Normal, Vector3 Color, Vector2 Uv, float Leaf = 0);
+    internal readonly record struct Corner(Vector3 Position, Vector3 Normal, Vector3 Color, Vector2 Uv, float Leaf = 0);
 
     private static readonly Lazy<D3D12PropAsset> LazyTexturedTree = new(CreateTexturedTree);
 
@@ -113,6 +113,14 @@ internal static partial class ReferenceFoliage
 
     /// <summary>A spruce without texture maps. It has no normals, so light from above is part of the vertex colors.</summary>
     internal static RenderMesh Tree(int lod) => Plain(Spruce(lod, textured: false));
+
+    /// <summary>The models with wood and the corners of both of their meshes. Wood has normals and coordinates for bark: one repeat around
+    /// a trunk and one for each metre along it.</summary>
+    internal static (D3D12PropAsset Asset, Func<int, List<Corner>> Corners)[] Wood(D3D12PropAsset spruce) =>
+    [
+        (spruce, static lod => Spruce(lod, textured: false)), (Undergrowth[2], LogCorners), (Undergrowth[3], BroadleafCorners),
+        (WarmTrees[0], AcaciaCorners), (WarmTrees[1], PalmCorners),
+    ];
 
     /// <summary>A rock without texture maps: the Boulder 01 shape with light from above in the vertex colors unless the sun lights it. Without maps
     /// the coarse Boulder is enough up close, and far away a wrapped sphere keeps its outline.</summary>
@@ -228,7 +236,7 @@ internal static partial class ReferenceFoliage
                 var (sin, cos) = MathF.SinCos(around * MathF.Tau);
                 var color = (textured ? Vector3.One : Bark) * (0.70f + 0.18f * cos - (height > 1 ? 0.35f : 0));
                 return new(new(cos * radius, height, sin * radius), new(cos, 0, sin), color,
-                    new(0.0625f + 0.375f * around, 0.9375f - 0.875f * (height + Root) / (2.6f + Root)));
+                    textured ? new(0.0625f + 0.375f * around, 0.9375f - 0.875f * (height + Root) / (2.6f + Root)) : new(around, height));
             }
         }
 
@@ -377,7 +385,7 @@ internal static partial class ReferenceFoliage
         return (RenderMesh.Create(positions, indices, colors), attributes);
     }
 
-    private static uint Pack(Vector3 color, float leaf = 0) => Channel(1 - leaf) << 24 | Channel(color.Z) << 16 | Channel(color.Y) << 8 | Channel(color.X);
+    internal static uint Pack(Vector3 color, float leaf = 0) => Channel(1 - leaf) << 24 | Channel(color.Z) << 16 | Channel(color.Y) << 8 | Channel(color.X);
 
     private static uint Channel(float value) => (uint)MathF.Round(Math.Clamp(value, 0, 1) * 255);
 

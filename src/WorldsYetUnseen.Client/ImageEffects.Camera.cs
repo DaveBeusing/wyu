@@ -25,6 +25,7 @@ internal readonly partial record struct ImageEffects
             PropGroundReflectance = PlantLight && !cave && camera.PropSunlight ? SoilReflectance : null,
             PropReceiveShadows = PlantShadows && camera is { PropSunlight: true, TerrainShadows: true },
             CloudShadows = CloudShadows && !cave ? new(Strength: 1) : null,
+            PropSurfaces = Surfaces && !cave && camera.PropSunlight,
             TerrainRock = CaveLight && cave && camera.TerrainGrain,
             Sunlight = light,
             // Ice takes its light from here. In flight the water is there before the effects.
@@ -37,7 +38,7 @@ internal readonly partial record struct ImageEffects
         CloudySkylight.Verify();
         Require(Parse(null) is null && Parse("") is null && Parse("off") == default(ImageEffects) && Parse("high") == High &&
             Parse("seaWaves, ambientShade") == new ImageEffects(AmbientShade: true, SeaWaves: true), "The start option selects other effects.");
-        Require(Parse("ambientShade,plantLight,plantShadows,cloudShadows,caveLight,seaWaves,groundTextures,steadyDetail,softDetail") == High with { PlantShadows = true },
+        Require(Parse("ambientShade,plantLight,plantShadows,cloudShadows,caveLight,seaWaves,groundTextures,steadyDetail,softDetail,stoneBark") == High with { PlantShadows = true },
             "High quality must hold every effect that has a name, except shadows on plants.");
         try
         {
@@ -52,8 +53,8 @@ internal readonly partial record struct ImageEffects
         var night = day with { TerrainShadows = false };
         Require(all.Apply(dark, false) == dark && default(ImageEffects).Apply(day, false) == day && default(ImageEffects).Apply(day, true) == day,
             "Without light or without a choice the picture must stay as it was.");
-        Require(all.Apply(day, false) is { AmbientOcclusion: not null, PropGroundReflectance: not null, PropReceiveShadows: true, CloudShadows: not null, TerrainRock: false } &&
-            all.Apply(day, true) is { CloudShadows: null, PropGroundReflectance: null, TerrainRock: true } && all.Apply(night, false) is { PropReceiveShadows: false },
+        Require(all.Apply(day, false) is { AmbientOcclusion: not null, PropGroundReflectance: not null, PropReceiveShadows: true, CloudShadows: not null, PropSurfaces: true, TerrainRock: false } &&
+            all.Apply(day, true) is { CloudShadows: null, PropGroundReflectance: null, PropSurfaces: false, TerrainRock: true } && all.Apply(night, false) is { PropReceiveShadows: false },
             "An effect reached the wrong light.");
         var sea = day with { Water = default(RenderWater) };
         Require(High.Apply(sea, false) is { Water: { Sunlight: { } onIce }, Sunlight: { } onLand } && onIce == onLand, "Ice and land got different light.");

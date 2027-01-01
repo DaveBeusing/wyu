@@ -124,6 +124,7 @@ internal sealed class AlphaSettingsStore(string directory)
                     groundTextures = settings.Image.Ground,
                     steadyDetail = settings.Image.SteadyDetail,
                     softDetail = settings.Image.SoftDetail,
+                    stoneBark = settings.Image.Surfaces,
                     brightness = settings.Brightness,
                     autosave = settings.Autosave,
                     keys = settings.KeyMap.Write()
@@ -188,6 +189,7 @@ internal sealed class AlphaSettingsStore(string directory)
             !ReadFlag("ambientShade", out var shade) || !ReadFlag("plantLight", out var plantLight) || !ReadFlag("plantShadows", out var plantShadows) ||
             !ReadFlag("cloudShadows", out var cloudShadows) || !ReadFlag("caveLight", out var caveLight) || !ReadFlag("seaWaves", out var waves) ||
             !ReadFlag("groundTextures", out var ground) || !ReadFlag("steadyDetail", out var steady) || !ReadFlag("softDetail", out var soft) ||
+            !ReadFlag("stoneBark", out var surfaces) ||
             !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
         var brightness = AlphaSettings.StandardBrightness;
         if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
@@ -196,7 +198,7 @@ internal sealed class AlphaSettingsStore(string directory)
         if (root.TryGetProperty("keys", out var chosen)) keysRejected = !KeyBindings.TryRead(chosen, out keys);
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
             new(night, clouds, fog, hills, rain, propShadows), brightness, autosave, keys, fullScreen, sea,
-            new(shade, plantLight, plantShadows, cloudShadows, caveLight, waves, ground, steady, soft));
+            new(shade, plantLight, plantShadows, cloudShadows, caveLight, waves, ground, steady, soft, surfaces));
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)

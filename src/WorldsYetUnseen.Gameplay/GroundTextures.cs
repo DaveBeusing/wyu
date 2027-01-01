@@ -41,6 +41,28 @@ public static class GroundTextures
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
+    /// <summary>Bark for trunks. It is no kind of ground. One metre along the trunk is one repeat, and the cracks follow it.</summary>
+    public static GroundTexture CreateBark()
+    {
+        const float texel = 1f / Size;
+        float[] long0 = Noise(61, 4, 3, .55f), across = Noise(62, 5, 3, .55f), fine = Noise(63, 48, 3, .6f), stain = Noise(64, 4, 3, .5f);
+        float[] height = new float[Texels], light = new float[Texels];
+        for (var y = 0; y < Size; y++)
+        for (var x = 0; x < Size; x++)
+        {
+            var at = y * Size + x;
+            // The same noise read faster around the trunk gives long plates. Its zero lines are the cracks between them.
+            var plate = MathF.Abs(long0[At(4 * x, y)] + .10f * fine[at]);
+            var split = MathF.Abs(across[At(2 * x + 90, 3 * y)] + .10f * fine[at]);
+            var crack = 1 - Smooth(5.5f * plate);
+            var gap = (1 - Smooth(8 * split)) * .6f;
+            var fiber = fine[At(3 * x, y)];
+            height[at] = -.012f * crack - .006f * gap + .005f * plate + .0012f * fiber;
+            light[at] = .30f * stain[at] + .30f * fiber + .35f * plate - .55f * crack - .25f * gap;
+        }
+        return Finish(height, light, texel, new(.60f, .56f, .52f), 2.2f, 0, cavity: 7, 3);
+    }
+
     // Heights are in metres, lightness is relative.
     private static GroundTexture Grass()
     {

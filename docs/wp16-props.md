@@ -56,6 +56,21 @@ for views without texture maps. Prop IDs, places, scales, model spheres, LOD dis
 The number of models and draws stays the same. GPU time and native pictures are NOT RUN. `--cooked-static-asset-proof` checks
 the meshes and colors, `--tree-cutout-material-contract-proof` checks the mapped tree.
 
+## Stone and bark
+
+*Settings, Image quality, Stone and bark* gives plain rocks, scree, trunks and branches a texture. It uses the texture set of the
+[ground](wp15-sunlight.md#ground-textures): the rock layer for stones, and a seventh generated texture for bark. Nothing is downloaded.
+
+- **Shape:** positions, triangles, colors, model spheres, LOD distances, shadows, collision and saves do not change.
+- **Edges:** normals are smoothed, so light runs across the edges of a stone and around a trunk. The outline keeps its corners.
+- **Placement:** stones use a box projection, so a texture can change direction at an edge. Bark runs along the trunk or branch.
+- **Mixed models:** the alpha of the vertex color marks wood. Leaves in the same model stay as they were.
+- **Needs:** sunlight on props and a Groundwork package with prop surfaces. Orbit Demo and scripted runs keep plain props.
+
+`ReferenceSurfaces.Verify` checks that the shape stays the same, that normals point outward and that no texture is stretched over a whole model.
+GPU time and native pictures are NOT RUN. The limit for the whole effect is 0.3 ms at 1920 x 1080, measured as the high settings with
+and without `stoneBark` from the same view.
+
 ## Plants of each biome
 
 A normal game grows all plants of [Summit Sea](summit-sea.md#ground-cover) in Far Horizon too. Scripted runs, scene proofs and the Orbit Demo

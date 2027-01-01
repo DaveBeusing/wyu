@@ -74,7 +74,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
     private const int CancelRow = 13;
     private const int ResetRow = 14;
     private const int SkyBackRow = 7;
-    private const int ImageBackRow = 10;
+    private const int ImageBackRow = 11;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
@@ -272,6 +272,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
                     7 => image with { Ground = !image.Ground },
                     8 => image with { SteadyDetail = !image.SteadyDetail },
                     9 => image with { SoftDetail = !image.SoftDetail },
+                    10 => image with { Surfaces = !image.Surfaces },
                     _ => image,
                 },
             };
@@ -289,7 +290,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
             $"Cloud shadows {(image.CloudShadows && _draft.Sky.Clouds != CloudEffect.Layers ? "On (needs Clouds Layers)" : Name(image.CloudShadows))}",
             $"Cave lamp and rock {Name(image.CaveLight)}", $"Sea waves {Name(image.SeaWaves)}",
             $"Ground textures {Name(image.Ground)} (next world)", $"Steady fine detail {Name(image.SteadyDetail)} (next world)",
-            $"Soft detail change {Name(image.SoftDetail)} (next world)", "Back",
+            $"Soft detail change {Name(image.SoftDetail)} (next world)", $"Stone and bark {Name(image.Surfaces)} (next world)", "Back",
         ];
         labels[_imageSelection] = "> " + labels[_imageSelection];
         return $"Image quality (preview) | {string.Join(" | ", labels)} | " +

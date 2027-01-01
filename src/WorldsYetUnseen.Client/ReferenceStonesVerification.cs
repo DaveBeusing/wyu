@@ -78,6 +78,12 @@ internal static class ReferenceStonesVerification
                 for (var model = 0; model < models; model++)
                     Require(steady.RenderAssets[model] == casting[model] with { BlendsMeshes = true }, "With steady detail the ground cover must blend too.");
                 _ = new ConstructionVisuals().CreateStream(steady);
+                // Stone and bark add normals and texture places to the same meshes. All of it must fit in one stream.
+                var surfaces = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true, plants: models == all)
+                    { BlendsModels = true, BlendsCover = true, ShowsSurfaces = true, Fade = ReferenceProps.GameFade };
+                Require(surfaces.RenderAssets.Length == models && surfaces.RenderAssets.ToArray().Any(asset => asset.Surface is not null),
+                    "Stone and bark must keep the models of a world.");
+                _ = new ConstructionVisuals { CraftEnabled = true, LooseBodiesEnabled = true }.CreateStream(surfaces);
                 // The game draws them on one stream with the building blocks. Without soft appearance there is nothing to blend.
                 _ = new ConstructionVisuals().CreateStream(soft);
                 var hard = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true, plants: models == all) { BlendsModels = true };

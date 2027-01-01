@@ -33,7 +33,9 @@ internal static partial class ReferenceFoliage
     ];
 
     /// <summary>A forked trunk below a wide flat crown, as it stands in savannas.</summary>
-    internal static RenderMesh Acacia(int lod)
+    internal static RenderMesh Acacia(int lod) => Plain(AcaciaCorners(lod));
+
+    private static List<Corner> AcaciaCorners(int lod)
     {
         var near = lod == 0;
         var corners = new List<Corner>();
@@ -68,11 +70,13 @@ internal static partial class ReferenceFoliage
             var tilt = new Vector3(Random(seed + 3) - 0.5f, 2.2f, Random(seed + 4) - 0.5f) + outward * 0.7f;
             Blade(corners, place, tilt, seed + 5, near ? 0.140f : 0.50f, (above ? 0.70f + 0.30f * (1 - share) : 0.34f) * (0.82f + 0.18f * Random(seed + 2)));
         }
-        return Plain(corners);
+        return corners;
     }
 
     /// <summary>A slender ringed trunk with a crown of hanging fronds.</summary>
-    internal static RenderMesh Palm(int lod)
+    internal static RenderMesh Palm(int lod) => Plain(PalmCorners(lod));
+
+    private static List<Corner> PalmCorners(int lod)
     {
         var near = lod == 0;
         var corners = new List<Corner>();
@@ -122,7 +126,7 @@ internal static partial class ReferenceFoliage
             Vector3 Rib(float share) => crown + outward * (length * (share - 0.10f * share * share)) +
                 Vector3.UnitY * (length * (rise * share - (0.55f + 0.45f * age) * share * share));
         }
-        return Plain(corners);
+        return corners;
     }
 
     // Color of bark over the color of leaves, like the other trees.
@@ -141,7 +145,9 @@ internal static partial class ReferenceFoliage
         {
             var (sin, cos) = MathF.SinCos(side % sides * MathF.Tau / sides);
             var out0 = right * cos + ahead * sin;
-            return Tone(middle + out0 * radius, bark * (0.72f + 0.16f * out0.X + 0.10f * out0.Y - dark));
+            // Less than one repeat around a limb leaves one seam, which keeps the cracks as wide as on the trunk.
+            return Tone(middle + out0 * radius, bark * (0.72f + 0.16f * out0.X + 0.10f * out0.Y - dark)) with
+                { Normal = out0, Uv = new((thick > 0.1f ? 1 : 0.4f) * side / sides, Vector3.Dot(middle, axis)) };
         }
     }
 

@@ -116,7 +116,9 @@ internal static partial class ReferenceFoliage
     private static readonly uint[] OctahedronTriangles = [0, 2, 4, 4, 2, 1, 1, 2, 5, 5, 2, 0, 0, 4, 3, 4, 1, 3, 1, 5, 3, 5, 0, 3];
 
     /// <summary>A tree with a round crown of leaves around a dark inside. Far away fewer and larger leaves keep the outline.</summary>
-    internal static RenderMesh Broadleaf(int lod)
+    internal static RenderMesh Broadleaf(int lod) => Plain(BroadleafCorners(lod));
+
+    private static List<Corner> BroadleafCorners(int lod)
     {
         var near = lod == 0;
         var middle = new Vector3(0, 2.6f, 0);
@@ -156,12 +158,12 @@ internal static partial class ReferenceFoliage
             corners.AddRange([new(place - across * size - along * (0.6f * size), default, light * 0.7f, default, Leaf),
                 new(place + across * size - along * (0.6f * size), default, light * 0.7f, default, Leaf), new(place + along * (1.3f * size), default, light, default, Leaf)]);
         }
-        return Plain(corners);
+        return corners;
 
         Corner Wood(int side, float height, float radius)
         {
             var (sin, cos) = MathF.SinCos(side % sides * MathF.Tau / sides);
-            return new(new(cos * radius, height, sin * radius), default, Bark * (0.70f + 0.18f * cos - (height > 1 ? 0.35f : 0)), default);
+            return new(new(cos * radius, height, sin * radius), new(cos, 0, sin), Bark * (0.70f + 0.18f * cos - (height > 1 ? 0.35f : 0)), new((float)side / sides, height));
         }
 
         // Dark below and between the round parts.
@@ -185,7 +187,9 @@ internal static partial class ReferenceFoliage
     }
 
     /// <summary>A broken trunk along the X axis with moss on top. It lies partly in the ground.</summary>
-    internal static RenderMesh Log(int lod)
+    internal static RenderMesh Log(int lod) => Plain(LogCorners(lod));
+
+    private static List<Corner> LogCorners(int lod)
     {
         var near = lod == 0;
         var sides = near ? 9 : 4;
@@ -196,9 +200,9 @@ internal static partial class ReferenceFoliage
             corners.AddRange([thick0, thin0, thick1, thick1, thin0, thin1]);
             // Pale wood where the trunk broke.
             var pale = new Vector3(1, 0.86f, 0.66f);
-            corners.AddRange([thick0 with { Color = pale * 0.8f }, thick1 with { Color = pale * 0.8f }, new(new(-LogReach + 0.05f, LogRadius * 0.45f, 0), default, pale * 0.55f, default)]);
+            corners.AddRange([thick0 with { Color = pale * 0.8f, Normal = default }, thick1 with { Color = pale * 0.8f, Normal = default }, new(new(-LogReach + 0.05f, LogRadius * 0.45f, 0), default, pale * 0.55f, default)]);
             if (near)
-                corners.AddRange([thin1 with { Color = pale * 0.7f }, thin0 with { Color = pale * 0.7f }, new(new(LogReach - 0.05f, LogRadius * 0.45f, 0), default, pale * 0.5f, default)]);
+                corners.AddRange([thin1 with { Color = pale * 0.7f, Normal = default }, thin0 with { Color = pale * 0.7f, Normal = default }, new(new(LogReach - 0.05f, LogRadius * 0.45f, 0), default, pale * 0.5f, default)]);
         }
         // Stumps of branches.
         for (var stump = 0; near && stump < 5; stump++)
@@ -211,10 +215,11 @@ internal static partial class ReferenceFoliage
             corners.AddRange([new(foot - Vector3.UnitX * 0.035f, default, Vector3.One * 0.4f, default), new(foot + Vector3.UnitX * 0.035f, default, Vector3.One * 0.4f, default),
                 new(tip, default, Vector3.One * 0.75f, default)]);
         }
-        return Plain(corners);
+        return corners;
 
         Corner At(int side, int end)
         {
+            var around = (float)side / sides;
             side %= sides;
             var (sin, cos) = MathF.SinCos((side + 0.5f) * MathF.Tau / sides);
             var jagged = 0.10f * Random((uint)(side + 40_100 + 50 * end));
@@ -222,7 +227,8 @@ internal static partial class ReferenceFoliage
             var color = Vector3.One * (0.42f + 0.30f * sin + 0.05f * cos);
             if (sin > 0.5f)
                 color = Vector3.Lerp(color, Moss * 0.85f, 0.75f);
-            return new(new(end * (LogReach - jagged), LogRadius * 0.45f + radius * sin, radius * cos), default, color, default);
+            var x = end * (LogReach - jagged);
+            return new(new(x, LogRadius * 0.45f + radius * sin, radius * cos), new(0, sin, cos), color, new(around, x));
         }
     }
 }

@@ -5,7 +5,8 @@ using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>Real ground instead of a plain color: grass, soil, rock, sand, snow and gravel on planets.</summary>
+/// <summary>Real ground instead of a plain color: grass, soil, rock, sand, snow and gravel on planets. The set also holds bark for
+/// <see cref="ReferenceSurfaces"/>.</summary>
 internal static class ReferenceGround
 {
     /// <summary>The setting of the player, which is off at first because GPU time and look in the game are not approved.
@@ -28,7 +29,7 @@ internal static class ReferenceGround
     private static GroundTextureSet Create()
     {
         var grounds = GroundTextures.Create();
-        return new([.. grounds.Select(ground => new Groundwork.Rendering.Textures.GroundTexture(Cook(ground.Pixels), ground.Tone, ground.Slope,
+        return new([.. grounds.Append(GroundTextures.CreateBark()).Select(ground => new Groundwork.Rendering.Textures.GroundTexture(Cook(ground.Pixels), ground.Tone, ground.Slope,
             ground.Structure, ground.Repeats, ground.Larger))]);
     }
 
@@ -58,6 +59,7 @@ internal static class ReferenceGround
             "Game and engine count different kinds of ground.");
         // The set itself refuses textures that would change the color of distant ground.
         var set = Create();
+        Require(set.Textures.Length == ReferenceSurfaces.Bark + 1, "Bark must follow the kinds of ground.");
         var texture = set.Textures[(int)GroundKind.Rock].Texture;
         Require(texture.Payload[..4].SequenceEqual(GroundTextures.Create(GroundKind.Rock).Pixels.AsSpan(0, 4)), "Cooking changed the order of the channels.");
 

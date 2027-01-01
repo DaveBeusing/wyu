@@ -13,6 +13,7 @@ change the picture only: world, collision, saves and sound stay the same.
 | Cave lamp and rock | The head lamp loses light with the distance. Cave walls show beds, cracks and veins | at once | `caveLight` |
 | Sea waves | Waves with height, and spray where they break at sea, on beaches and on rocks. Without it the sea is a smooth sphere with foam, which costs less | at once | `seaWaves` |
 | Ground textures | Real ground instead of a plain color, see [ground textures](wp15-sunlight.md#ground-textures) | in the next world | `groundTextures` |
+| Stone and bark | Rocks, trunks and branches show stone and bark with rounded edges, see [stone and bark](wp16-props.md#stone-and-bark). Leaves and cave stones stay plain | in the next world | `stoneBark` |
 | Steady fine detail | Anti-aliasing over several frames, against flicker on thin and distant things | in the next world | `steadyDetail` |
 | Soft detail change | Grass, plants and stones blend between their far and near model. Ground cover only does with *Steady fine detail*, because the pattern of the blend would flicker on its thin blades. The stones of caves do not | in the next world | `softDetail` |
 
@@ -21,7 +22,7 @@ of a new world.
 
 `WYU_IMAGE_EFFECTS` before the start replaces these settings for every world: `high`, `off`, or names with commas, such as
 `ambientShade,seaWaves`. `WYU_GROUND_TEXTURES` still decides about ground textures after it. The effects build on the sunlight, so
-`WYU_WP15=off` removes all but the sea waves and the last two. They need the scene color output.
+`WYU_WP15=off` removes all but the sea waves, *Steady fine detail* and *Soft detail change*. They need the scene color output.
 
 ## Leaves
 

@@ -26,6 +26,7 @@ public static class TreeCutoutMaterialProof
         ReferenceSceneColor.Verify();
         ReferenceSunlight.Verify();
         ReferenceGround.Verify();
+        ReferenceSurfaces.Verify();
         CaveLight.Verify();
         VolumeExploration.VerifyPresentationTimeContract();
         var baseline = OrbitTerrainMaterials.LoadWithPropMaterials(true);

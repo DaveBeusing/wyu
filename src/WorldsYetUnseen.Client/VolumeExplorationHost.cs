@@ -215,7 +215,9 @@ internal static partial class GameHost
             var retrySmoke = scripted ? Environment.GetEnvironmentVariable("WYU_HOST_RETRY_SMOKE") : null;
             var orbitDemo = slot?.OrbitDemo ?? orbitSmoke;
             renderHost.GroundTextures = (planet is not null || slot?.Cave is not null) && !orbitDemo && ReferenceGround.IsShown(settings.Image.Shown.Ground);
-            if (renderHost.GroundTextures)
+            // Stones and wood use the same set, also over plain ground.
+            renderHost.PropSurfaces = planet is not null && !scripted && !orbitDemo && settings.Image.Shown.Surfaces && ReferenceSunlight.Props;
+            if (renderHost.GroundTextures || renderHost.PropSurfaces)
                 ReferenceGround.Start();
             string? orbitMaterialFallbackNotice = null;
             var treeMaterialsAdmitted = false;
@@ -294,6 +296,7 @@ internal static partial class GameHost
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
                     Solid = !scripted && ReferenceProps.SolidUnlessOff,
                     BlendsModels = !scripted && settings.Image.Shown.SoftDetail,
+                    ShowsSurfaces = renderHost.PropSurfaces,
                     BlendsCover = settings.Image.Shown.SteadyDetail,
                     Cover = Environment.GetEnvironmentVariable("WYU_GROUND_COVER") != "off",
                     Buildings = () => exploration.ReadInventory()?.Construction,
