@@ -43,17 +43,24 @@ internal static partial class ViewTests
     /// <summary>Every view of the game with a typical state. Add new views here.</summary>
     private static IEnumerable<(string Name, Func<InterfacePage, IInterfaceView> Show)> Views()
     {
+        foreach (var (name, state) in CompassTests.Examples())
+            yield return (name, page =>
+            {
+                var view = new CompassView(new WideMeasure());
+                view.Update(state, page);
+                return view;
+            });
         yield return ("specimen", page =>
         {
             var view = new SpecimenView(new WideMeasure());
             view.Update(new("Anzeigen und Schrift"), page);
             return view;
         });
-        foreach (var (name, state) in CompassTests.Examples())
-            yield return (name, page =>
+        foreach (var (name, state) in MenuSpecimen.States())
+            yield return ($"menu-{name}", page =>
             {
-                var view = new CompassView(new WideMeasure());
-                view.Update(state, page);
+                var view = new MenuView(new WideMeasure());
+                view.Update(MenuSpecimen.InView(state, page), page);
                 return view;
             });
     }
