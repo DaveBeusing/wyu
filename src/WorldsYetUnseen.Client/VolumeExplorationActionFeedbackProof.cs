@@ -117,6 +117,7 @@ internal sealed partial class VolumeExploration
         GameHost.VerifyPowerSupply();
         GameHost.VerifyDeathAndReturn();
         GameHost.VerifyBed();
+        GameHost.VerifyHud();
         Console.WriteLine($"PASS: {cases} typed save feedback cases; null checkpoints never confirm or leave; retry guidance is bounded and status-specific.");
         Console.WriteLine("PASS: authoritative edit admission/query reasons and nonconfirming outcomes never report edit success or ore acquisition.");
         Console.WriteLine("PASS: session settings reach window, file and running game together or not at all; Controls lists the session keys.");
@@ -196,9 +197,9 @@ internal sealed partial class VolumeExploration
         // The live single-slot notice path must coalesce an identical active reason
         // without extending its display expiry or creating deferred notifications.
         Notice("Save feedback proof notice.");
-        var expiry = _noticeUntil;
+        var expiry = _notices.Latest(Environment.TickCount64)?.Until;
         Notice(string.Concat("Save feedback proof ", "notice."));
-        if (_noticeUntil != expiry || CurrentNotice != "Save feedback proof notice.")
+        if (_notices.Latest(Environment.TickCount64)?.Until != expiry || CurrentNotice != "Save feedback proof notice.")
             throw new InvalidOperationException("Repeated identical notices extended the active notice lifetime.");
         Console.WriteLine("PASS: old pending save confirmation cannot leave; later fresh save can leave; repeated notices keep one original expiry.");
     }

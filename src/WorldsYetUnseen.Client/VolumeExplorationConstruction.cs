@@ -4,6 +4,7 @@ using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -52,7 +53,7 @@ internal sealed partial class VolumeExploration
         if (ConstructionRenderer is not { } visuals)
         {
             if (overlay is not null)
-                overlay.Menu = "Movement held\nThis world requires static construction support.";
+                ShowHold(new(HudHoldKind.Construction, "Movement held", "This world requires static construction support."));
             return true;
         }
 
@@ -89,7 +90,7 @@ internal sealed partial class VolumeExploration
         else
             _constructionFrame = 0;
         if (overlay is not null)
-            overlay.Menu = "Movement held\nPresenting the confirmed construction revision…";
+            ShowHold(new(HudHoldKind.Construction, "Movement held", "Presenting the confirmed construction revision…"));
         return true;
     }
 
@@ -121,12 +122,12 @@ internal sealed partial class VolumeExploration
         }
         if (slot?.ReadOnly != false)
         {
-            Notice("This world is read-only.");
+            Notice("This world is read-only.", HudTopic.Build, HudSeverity.Warning);
             return true;
         }
         if (ConstructionRenderer is not { } visuals)
         {
-            Notice("Building is unavailable in this session.");
+            Notice("Building is unavailable in this session.", HudTopic.Build, HudSeverity.Warning);
             return true;
         }
 
@@ -138,7 +139,7 @@ internal sealed partial class VolumeExploration
             if (Fixed(InputControl.Escape))
             {
                 _buildRefund = null;
-                Notice("Dismantle canceled.");
+                Notice("Dismantle canceled.", HudTopic.Build);
             }
             else if (Fixed(InputControl.Enter))
             {
@@ -170,7 +171,7 @@ internal sealed partial class VolumeExploration
                 place.Base.Construction.Revision, shown))
                 await CommitConstructionAsync(terrain, place with { Input = input.LastSequence }, token).ConfigureAwait(false);
             else
-                Notice(preview.Ready ? "Waiting for the shown preview. Confirm again after it appears." : preview.Reason);
+                Notice(preview.Ready ? "Waiting for the shown preview. Confirm again after it appears." : preview.Reason, HudTopic.Build, HudSeverity.Warning);
             return true;
         }
 
@@ -196,7 +197,7 @@ internal sealed partial class VolumeExploration
                     _ => null,
                 };
                 if (Pressed(GameKey.Dismantle) && hit is not { BlockId: > 0 })
-                    Notice(targetHold ?? "Aim at a visible block within 4 m to dismantle it.");
+                    Notice(targetHold ?? "Aim at a visible block within 4 m to dismantle it.", HudTopic.Build, HudSeverity.Warning);
                 if (Pressed(GameKey.Dismantle) && hit is { BlockId: > 0 } removal)
                 {
                     var command = new BuildCommand(_buildSession, input.LastSequence, current, lease.Info, null, removal.BlockId, false);
@@ -329,7 +330,7 @@ internal sealed partial class VolumeExploration
         var begin = await BeginAsync(token).ConfigureAwait(false);
         terrain.BeginTick(begin);
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
-        string? reason = "Placement changed. Confirm the refreshed preview.";
+        string? reason = "Placement changed. Confirm the refreshed preview.", step = null;
         if ((slot?.ReadOnly == false || UnsavedPlanet || UnsavedCave is not null) && ReferenceEquals(ReadInventory(), command.Base) &&
             _ports.Committed.Read().Root is VolumeWorldRoot { Player: { } player })
         {
@@ -365,19 +366,19 @@ internal sealed partial class VolumeExploration
                     }
                     _buildPreview = null;
                     Notice(BedNotice(command.Base, next) ?? (command.Target is not null ? "Block committed." : command.CableFrom == 0 ? "Block dismantled. Materials returned." :
-                        plan.Power.Cables.Length > command.Base.Power.Cables.Length ? "Cable connected." : "Cable removed. Ore returned."));
+                        plan.Power.Cables.Length > command.Base.Power.Cables.Length ? "Cable connected." : "Cable removed. Ore returned."), HudTopic.Build);
                     _cableFrom = 0;
                 }
                 else
-                    Notice("Construction commit held. Nothing changed.");
+                    Notice("Construction commit held. Nothing changed.", HudTopic.Build, HudSeverity.Warning, HudNotices.NoStep);
                 return;
             }
             if (change is { } rejected)
-                reason = BuildResult(rejected.Status);
+                (reason, step) = (BuildResult(rejected.Status), rejected.Status == ConstructionStatus.CapacityExceeded ? HudNotices.NoStep : null);
         }
         Finish(cut);
         _buildPreview = null;
-        Notice(reason ?? "Placement is waiting for confirmed terrain.");
+        Notice(reason ?? "Placement is waiting for confirmed terrain.", HudTopic.Build, HudSeverity.Warning, step);
     }
 
     private uint CurrentDismantleTarget(VolumeStreamingCoordinator terrain, VolumeStreamingLease lease,
