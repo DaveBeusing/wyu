@@ -94,6 +94,10 @@ internal static class VolumeTreeMaterialProof
         Require(day == ReferenceSunlight.Apply(camera, 9000, 0), "Tree preview forked the existing lighting implementation.");
         Require(ReferenceSunlight.Apply(camera, 9000, 0, propShadows: true) == day with { PropShadows = true } &&
             ReferenceSunlight.Apply(nightCamera, 9000, 0, propShadows: true) == night, "Prop shadows must follow direct sunlight and change no other input.");
+        Require(day.PropSunlight == ReferenceSunlight.Props && night.PropSunlight == ReferenceSunlight.Props,
+            "Plants and rocks must follow the sun by day and stay in the ambient light at night.");
+        Require(day.TerrainGrain == ReferenceSunlight.Grain && night.TerrainGrain == ReferenceSunlight.Grain,
+            "The ground must keep its fine structure by day and night.");
     }
 
     private static void Require(bool condition, string message)

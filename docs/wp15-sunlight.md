@@ -16,14 +16,45 @@ start to get the previous uniform daylight without shadows. The setting is
 never saved. Measurements with limits from the time before shadows set it to
 `off` themselves.
 
-Trees, rocks and scree cast shadows on the ground and on each other when **Tree and rock shadows** under **Settings >
-Sky and hills** is on, or with `--preview-prop-shadows`. It is off by default. In Summit Sea ferns, bushes and fallen
-trunks cast shadows too. Grass, blocks, loose rocks and the stones in caves cast none. The shadows use the two
-existing cascades, so they reach as far as the terrain shadows and vanish with them at night and with `WYU_WP15=off`.
-The meshes keep their darkened foot in both states. The limits of the engine and its measurements are in
-`docs/wp15-cascades.md` of Groundwork (DaveBeusing/Groundwork#113). Frame time in the game on the reference machine is
-NOT RUN. `WYU_WP16_DRAW_PEAK=1` also prints the most props and draws in the shadow maps, and `--scene-view
+Trees, rocks and scree cast shadows on the ground when **Tree and rock shadows** under **Settings > Sky and hills** is
+on, or with `--preview-prop-shadows`. It is off by default. In Summit Sea ferns, bushes and fallen trunks cast shadows
+too. Grass, blocks, loose rocks and the stones in caves cast none, and no plant or rock receives a shadow. The shadows
+use the two existing cascades, so they reach as far as the terrain shadows and vanish with them at night and with
+`WYU_WP15=off`. The meshes keep their darkened foot in both states. The limits of the engine and its measurements are
+in `docs/wp15-cascades.md` of Groundwork (DaveBeusing/Groundwork#113). Frame time in the game on the reference machine
+is NOT RUN. `WYU_WP16_DRAW_PEAK=1` also prints the most props and draws in the shadow maps, and `--scene-view
 open-valley-shadows` shows the same picture as `open-valley` with these shadows.
+
+## Sunlight on plants and rocks
+
+`WYU_PROP_SUNLIGHT=on` before the start gives trees, rocks, grass and other plants a sunlit and a shaded side. They
+follow the same sun as the ground, so they darken where they turn away from it and at night. It is off by default until
+its look in the game is approved, and `WYU_WP15=off` removes it with the light of the terrain. The engine takes the
+direction of each triangle in the pixel shader (`VolumeCamera.PropSunlight`, `docs/architecture/prop-sunlight.md` in
+Groundwork). Meshes with their own maps already followed the sun and do not change. Cave worlds do not use it, because
+their stones hold the light of the lamp in their colors. Plants and rocks receive no shadows.
+
+It makes them darker by day. Computed from the meshes for the sun at 10, 30 and 60 degrees and the eye all around,
+without hidden faces or fog, plants and trunks keep 39 to 73 % of their mean brightness and rocks and scree 72 to 79 %.
+Rocks and scree normally hold light from above in their colors. With this option they do not, because they would get it
+twice and keep only 56 to 65 %. Frame time and look in the game are NOT RUN.
+
+## Fine structure
+
+Ground and cave walls have a fine structure of bumps and brighter and darker patches with cells from 67 cm down to
+1 cm. It is on wherever the sunlight or the light of a cave applies. `WYU_TERRAIN_GRAIN=off` before the start leaves
+both smooth, and `WYU_WP15=off` removes it with the light. The engine draws it in the pixel shader
+(`VolumeCamera.TerrainGrain`, `docs/architecture/terrain-grain.md` in Groundwork). It fades out with distance and
+changes no shape, collision or saved data.
+
+The top byte of the ground color is its strength. Rock, soil, grass, the floor of forests and cave walls show all of
+it. In Summit Sea sand shows 45 % and snow 30 %, because the same bumps look dirty on bright ground. The strength
+blends with the same shares as the colors, see `ReferenceClimate.Surface`. `Color` stays opaque, and the globe uses
+only that one.
+
+On the reference machine an engine build of 31 December 2026 needed 0.06 ms more GPU time for each picture of open
+ground and 0.10 to 0.20 ms more where a cave wall filled it. In the cave the GPU ran at 230 to 1,070 MHz. All with full
+strength at 1920 x 1080. Time and look of this version in the game are NOT RUN.
 
 ## Windows checks
 

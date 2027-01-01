@@ -83,8 +83,8 @@ public sealed class RoomSearch
     private const double HeaterReachMeters = 45;
     // Air touches a heater when the middle of a cell lies this close. Half a cell is the distance through a face.
     private const double TouchMeters = .15;
-    // The body stands free around these heights. The first is the usual one.
-    private static readonly double[] BodyHeights = [.9, 1.4, .4];
+    // The body stands free around these heights. The first is the usual one, the last the head of a swimmer.
+    private static readonly double[] BodyHeights = [.9, 1.4, .4, 1.65];
 
     // Both hold one bit for each cell around the start.
     private readonly ulong[] _solid = new ulong[Width * Width * Height / 64];
