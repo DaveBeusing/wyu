@@ -407,7 +407,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             }
             if (covered?.Contains(key) == true)
                 SampleCover(lease, key, placements, supports, ref origin, hits);
-            result.Add(new(request, origin, placements.ToArray(), supports.ToArray()));
+            result.Add(new(request, origin, placements.ToArray(), supports.ToArray(), plants && planet.Climate is null));
         }
         return result;
     }
@@ -495,10 +495,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         var tilt = ReferenceStones.Tilt(normalVector);
         var spin = Spin(hash);
         var delta = Subtract(foot, origin);
-        // The Orbit Demo boulder keeps its single color, because its mesh holds no light.
-        var tint = orbitBoulder && kind == 1 ? 0xff8d8e99u : ReferenceFoliage.Tint(kind, hash);
-        tint = PropUvMaterials.InstanceTint(_assets[kind], tint);
-        tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
+        var tint = PlantTint(kind, hash);
         var rotation = tilt * spin;
         var offset = Vector3.Zero;
         if (texturedStones && kind is (1 or 3))
@@ -510,6 +507,13 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         else if (kind == (int)ReferencePlant.DeadWood || kind >= FirstCoverModel)
             rotation = ReferenceStones.Tilt(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z))) * spin;
         return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
+    }
+
+    private uint PlantTint(int kind, ulong hash)
+    {
+        // The Orbit Demo boulder keeps its single color, because its mesh holds no light.
+        var tint = orbitBoulder && kind == 1 ? 0xff8d8e99u : ReferenceFoliage.Tint(kind, hash);
+        return TreeUvMaterials.InstanceTint(_assets[kind], PropUvMaterials.InstanceTint(_assets[kind], tint));
     }
 
     private static Quaternion Spin(ulong hash) =>
@@ -593,8 +597,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return RenderMesh.Create(vertices, indices);
     }
 
-    private sealed record Cell(PropCellRequest Request, PlanetVector Origin, PropPlacement[] Placements, LatticeCoordinate[] Supports)
+    private sealed record Cell(PropCellRequest Request, PlanetVector Origin, PropPlacement[] Placements, LatticeCoordinate[] Supports, bool Crowns)
     {
-        internal double SoftReach { get; } = ReferenceProps.SoftReach(Placements);
+        internal double SoftReach { get; } = ReferenceProps.SoftReach(Placements, Crowns);
     }
 }

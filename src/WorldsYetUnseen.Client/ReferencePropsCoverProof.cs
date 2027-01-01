@@ -115,6 +115,32 @@ internal sealed partial class VolumeExploration
             Check(cleared.Count == before.Count && before.All(pair => cleared.TryGetValue(pair.Key, out var prop) && prop == pair.Value),
                 "The plants do not come back when the block is gone.");
 
+            // A block in a wide crown gives a saved world its spruce back.
+            var crowns = 0;
+            foreach (var tree in planet.Climate is null ? before.Values.Where(prop => prop.Model >= ReferenceProps.BroadleafModelIndex &&
+                ReferenceProps.IsTree(prop.Model) && Length(Subtract(prop.Position, position)) < 30).Take(8) : [])
+            {
+                var side = Unit(Subtract(East, Scale(Unit(tree.Position), Dot(East, Unit(tree.Position)))));
+                var height = (tree.Model == (int)ReferencePlant.Acacia ? 4.1 : 2.6) * tree.Placement.Scale;
+                foreach (var (away, other) in new[] { (.7, true), (5.5, false) })
+                {
+                    Check(ConstructionAnchor.TryCreate(Add(tree.Position, Add(Scale(Unit(tree.Position), height), Scale(side, away))), out var block), "The crown is no place for a block.");
+                    buildings = new(1, 3, [block with { Id = 1 }], [new(2, 1, 0, 0, 0, ConstructionBlockType.Cube, 0)]);
+                    props.Pump();
+                    props.VerifyBuilt();
+                    screen.Present(position);
+                    var now = screen.ReadAll()[(tree.Id.Cell, tree.Id.Ordinal)];
+                    Check(now.Position == tree.Position && now.Placement.Scale == tree.Placement.Scale && now.Placement.Orientation == tree.Placement.Orientation &&
+                        now.Model == (other ? ReferenceProps.TreeModelIndex : tree.Model), $"A block {away} m from a trunk shows {(ReferencePlant)now.Model}.");
+                }
+                crowns++;
+            }
+            Check(planet.Climate is not null || crowns > 0 || new ReferenceBiomes(planet).Evaluate(position).Dominant == ReferenceBiome.Highland, "No crown was compared.");
+            buildings = ConstructionState.Empty;
+            props.Pump();
+            screen.Present(position);
+            Check(screen.ReadAll().All(pair => before[pair.Key] == pair.Value), "A crown does not come back when the block is gone.");
+
             // One more block beside the largest base costs the frame as little as beside a small one.
             var slab = Enumerable.Range(0, ConstructionState.MaximumBlocks).Select(static index =>
                 new ConstructionBlock((uint)index + 2, 1, (short)(index % 48), 0, (short)(index / 48), ConstructionBlockType.Cube, 0)).ToArray();
@@ -127,6 +153,7 @@ internal sealed partial class VolumeExploration
             props.Pump();
             var beside = Stopwatch.GetElapsedTime(pump);
             props.VerifyBuilt();
+            var window = props.MeasureBuilt();
             Check(screen.Staged <= 9, $"One block beside a large base replaced {screen.Staged} cells.");
             screen.Present(position);
             buildings = null;
@@ -155,7 +182,7 @@ internal sealed partial class VolumeExploration
             props.VerifyCover(dug);
             return $"PASS: ground cover seed {planet.Descriptor.Seed}: {result}, placed with all props in {elapsed.TotalMilliseconds:F0} ms. " +
                 $"A block hid {gone.Length} plants in {replaced} cells, and they came back. " +
-                $"The last block of the largest base took {beside.TotalMilliseconds:F2} ms. No renderer.";
+                $"{crowns} crowns gave way to a block. The last block of the largest base took {beside.TotalMilliseconds:F2} ms, all cells of a window beside it {window:F2} ms. No renderer.";
         }
         finally { await props.StopAsync().ConfigureAwait(false); }
     }
@@ -197,12 +224,21 @@ internal sealed partial class ReferenceProps
         PlaceDistant(selection, token).Cells.SelectMany(static cell => cell.Placements.Select(prop => new PlacedProp(new(0, Recipe, cell.Key, prop.Ordinal),
             prop.ModelIndex, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), prop)));
 
+    /// <summary>Milliseconds to compare every cell with the base, as a new terrain window does. The median of nine.</summary>
+    internal double MeasureBuilt() => Enumerable.Range(0, 9).Select(_ =>
+    {
+        var started = Stopwatch.GetTimestamp();
+        foreach (var cell in _soft.Values)
+            WithoutBuilt(cell);
+        return Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    }).Order().ElementAt(4);
+
     /// <summary>The quick search beside a base hides the same plants as a test of every plant against every block.</summary>
     internal void VerifyBuilt()
     {
         Check(_rebuilt.Count == 0, "A cell beside a block waits for its plants.");
         foreach (var (key, cell) in _soft)
-            Check(WithoutBuilt(cell).SequenceEqual(cell.Placements.Where(prop => _coverBoxes.All(box => IsFree(cell, prop, box)))), $"{key} shows the wrong plants beside a base.");
+            Check(WithoutBuilt(cell).SequenceEqual(BesideBoxes(cell, _coverBoxes)), $"{key} shows the wrong plants beside a base.");
         Check((Buildings()?.BuildBoxes() ?? []).SequenceEqual(_coverBoxes), "The kept boxes are not those of the blocks.");
     }
 }

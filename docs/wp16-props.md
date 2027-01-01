@@ -68,7 +68,7 @@ keep the four old models, so their draws and hashes stay comparable.
 | Highland | none | heath, turf, pebbles, some flowers |
 
 - **Saved worlds:** every tree and rock keeps its place, size, rotation and collision, and no new one appears. A tree only changes its crown.
-  Round crowns and those of acacias are wider than a spruce, so a crown can reach into a tall building that stands close to the trunk.
+  Round crowns and those of acacias are wider than a spruce. Where a building block reaches into such a crown, the spruce stays.
 - **Undergrowth:** ferns and bushes stand only where a clump of grass stood. They stop nobody. Building blocks hide them like grass and cover.
 - **Rule:** Far Horizon has no climate. `ReferenceBiomes.Climate` gives each biome the zones that suit its ground, and `ReferencePlants.Dress`
   and `ReferenceCover` choose from them. All of it is a picture only and may change.
