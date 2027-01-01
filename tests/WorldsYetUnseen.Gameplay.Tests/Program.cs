@@ -18,6 +18,7 @@ internal static class Program
         (string Name, Action Run)[] construction =
         [
             (nameof(ConstructionTests.GridAndOrientations), ConstructionTests.GridAndOrientations),
+            (nameof(ConstructionTests.OverlapMatchesEveryPair), ConstructionTests.OverlapMatchesEveryPair),
             (nameof(ConstructionTests.AtomicOwnershipAndOverlap), ConstructionTests.AtomicOwnershipAndOverlap),
             (nameof(ConstructionTests.RecordLimitsAndRestoreValidation), ConstructionTests.RecordLimitsAndRestoreValidation),
         ];
