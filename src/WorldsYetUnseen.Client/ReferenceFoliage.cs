@@ -244,11 +244,11 @@ internal static partial class ReferenceFoliage
         // Jagged cones on top of each other. Up close they are the dark inside behind the branches, far away the whole crown.
         void Skirts()
         {
-            var (count, spikes, wide) = near ? (6, 5, textured ? 0.50f : 0.62f) : (7, 6, textured ? 1.04f : 1.02f);
+            var (count, spikes, wide) = near ? (6, 5, textured ? 0.50f : 0.62f) : (7, 6, textured ? 1.04f : 1.08f);
             var uneven = !near && !textured;
             // A plain far crown has to look grown without branches, so its spikes differ in length and height.
             // Sun and needle map change the branches more than the skirts. This keeps the crown as bright when its detail changes.
-            var tone = near ? 1 : textured ? 0.72f : 1.04f;
+            var tone = near ? 1 : textured ? 0.72f : 1.13f;
             for (var skirt = 0; skirt < count; skirt++)
             {
                 var share = (skirt + 0.05f) / count;
@@ -295,15 +295,15 @@ internal static partial class ReferenceFoliage
             var foot = CrownHeight(share) + reach * 0.34f;
             var width = reach * 2.6f / branches;
             Twig(0.05f, 0.30f, Along(1), 0.52f, 1);
-            Twig(0.15f, 0.48f, Along(0.62f) + Side(-1), 0.62f, 0.90f);
-            Twig(0.15f, 0.48f, Along(0.62f) + Side(1), 0.62f, 0.90f);
+            Twig(0.08f, 0.65f, Along(0.62f) + Side(-1), 0.62f, 0.90f);
+            Twig(0.08f, 0.65f, Along(0.62f) + Side(1), 0.62f, 0.90f);
             var hand = (branches + (int)(angle * 7) & 1) * 2 - 1;
             Twig(0.48f, 0.72f, Along(0.90f) + 0.62f * Side(hand), 0.75f, 0.96f);
 
             void Twig(float from, float to, Vector3 tip, float inside, float outside)
             {
-                // The bough itself is as wide as a twig is long at its foot.
-                var spread = from < 0.1f ? aside * (0.34f * width) : Vector3.Zero;
+                // What starts at the trunk is broad at its foot. Thin feet flicker while the player walks.
+                var spread = from < 0.1f ? aside * (0.60f * width) : Vector3.Zero;
                 corners.AddRange([At(Along(from) - spread, inside * 0.75f), At(Along(to) + spread, inside), At(tip, outside)]);
             }
 

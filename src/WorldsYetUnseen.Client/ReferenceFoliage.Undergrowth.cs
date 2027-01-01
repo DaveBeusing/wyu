@@ -84,7 +84,7 @@ internal static partial class ReferenceFoliage
         if (near)
             Shells(corners, BushClumps, 40, 0.86f, 0.7f, Light);
         else
-            Sprays(corners, BushClumps, 1.13f, 33_000, Light);
+            Sprays(corners, BushClumps, 1.08f, 33_300, Light);
         Leaves(corners, BushClumps, (near ? BushNearTriangles : BushFarTriangles) - corners.Count / 3, near ? 0.125f : 0.22f, 30_000, Light);
         return Plain(corners);
 
