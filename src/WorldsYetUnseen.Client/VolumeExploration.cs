@@ -1271,7 +1271,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather, weatherPosition, cloudTick, cloudFraction),
                     _opticalWeather.EvaluateCloudBiome(weatherPosition),
                     volumeAurora, out var cloudSky))
-                sky = orbitDemo ? cloudSky : AudioSettings.Image.Shown.Apply(cloudSky);
+                sky = cloudSky;
             if (volumeAurora.PreviewGroundFog && _opticalWeather is not null &&
                 VolumeGroundFogProfile.TryApply(sky, weatherPosition, actualClock.Item1, actualClock.Item2, _opticalWeather,
                     out var fogSky, fogOverride: _testFog, orbitDemo))

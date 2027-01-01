@@ -74,7 +74,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
     private const int CancelRow = 13;
     private const int ResetRow = 14;
     private const int SkyBackRow = 7;
-    private const int ImageBackRow = 14;
+    private const int ImageBackRow = 13;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
@@ -271,11 +271,10 @@ internal sealed class SettingsEditor(SettingsTarget target)
                     6 => image with { SeaWaves = !image.SeaWaves },
                     7 => image with { SeabedLight = !image.SeabedLight },
                     8 => image with { WetGround = !image.WetGround },
-                    9 => image with { CloudDetail = !image.CloudDetail },
-                    10 => image with { Ground = !image.Ground },
-                    11 => image with { SteadyDetail = !image.SteadyDetail },
-                    12 => image with { SoftDetail = !image.SoftDetail },
-                    13 => image with { Surfaces = !image.Surfaces },
+                    9 => image with { Ground = !image.Ground },
+                    10 => image with { SteadyDetail = !image.SteadyDetail },
+                    11 => image with { SoftDetail = !image.SoftDetail },
+                    12 => image with { Surfaces = !image.Surfaces },
                     _ => image,
                 },
             };
@@ -294,7 +293,6 @@ internal sealed class SettingsEditor(SettingsTarget target)
             $"Cave lamp and rock {Name(image.CaveLight)}", $"Sea waves {Name(image.SeaWaves)}",
             $"Sunlight on the seabed {(image.SeabedLight && !image.SeaWaves ? "On (needs Sea waves)" : Name(image.SeabedLight))}",
             $"Wet ground {(image.WetGround && !_draft.Sky.RainFalls ? "On (needs Rain)" : Name(image.WetGround))}",
-            $"Detailed clouds {(image.CloudDetail && _draft.Sky.Clouds != CloudEffect.Layers ? "On (needs Clouds Layers)" : Name(image.CloudDetail))}",
             $"Ground textures {Name(image.Ground)} (next world)", $"Steady fine detail {Name(image.SteadyDetail)} (next world)",
             $"Soft detail change {Name(image.SoftDetail)} (next world)", $"Stone and bark {Name(image.Surfaces)} (next world)", "Back",
         ];

@@ -10,10 +10,6 @@ internal readonly partial record struct ImageEffects
     private static readonly Vector3 SoilReflectance = new(0.20f, 0.18f, 0.12f);
     private static readonly RenderAmbientOcclusion Shade = new(RadiusMeters: 1.5f, Strength: 1);
 
-    /// <summary>Folds change the shape of the clouds and not their place, size or weather.</summary>
-    internal RenderSky Apply(RenderSky sky) =>
-        CloudDetail && sky.CloudLayers is { } layers ? sky with { CloudLayers = layers with { Detail = 1 } } : sky;
-
     /// <summary>Adds the effects that one camera selects. They build on the sunlight or the lamp and do nothing without it.</summary>
     internal VolumeCamera Apply(VolumeCamera camera, bool cave)
     {
@@ -42,9 +38,9 @@ internal readonly partial record struct ImageEffects
         CloudySkylight.Verify();
         Require(Parse(null) is null && Parse("") is null && Parse("off") == default(ImageEffects) && Parse("high") == High &&
             Parse("seaWaves, ambientShade") == new ImageEffects(AmbientShade: true, SeaWaves: true), "The start option selects other effects.");
-        Require(Parse("ambientShade,plantLight,plantShadows,cloudShadows,caveLight,seaWaves,groundTextures,steadyDetail,softDetail,stoneBark,wetGround,seabedLight,cloudDetail") ==
-            High with { PlantShadows = true, WetGround = true, SeabedLight = true, CloudDetail = true },
-            "High quality must hold every effect that has a name, except shadows on plants, wet ground, sunlight on the seabed and detailed clouds.");
+        Require(Parse("ambientShade,plantLight,plantShadows,cloudShadows,caveLight,seaWaves,groundTextures,steadyDetail,softDetail,stoneBark,wetGround,seabedLight") ==
+            High with { PlantShadows = true, WetGround = true, SeabedLight = true },
+            "High quality must hold every effect that has a name, except shadows on plants, wet ground and sunlight on the seabed.");
         try
         {
             _ = Parse("seawaves");
@@ -61,10 +57,6 @@ internal readonly partial record struct ImageEffects
         Require(all.Apply(day, false) is { AmbientOcclusion: not null, PropGroundReflectance: not null, PropReceiveShadows: true, CloudShadows: not null, PropSurfaces: true, TerrainRock: false } &&
             all.Apply(day, true) is { CloudShadows: null, PropGroundReflectance: null, PropSurfaces: true, TerrainRock: true } && all.Apply(night, false) is { PropReceiveShadows: false },
             "An effect reached the wrong light.");
-        var layered = default(RenderSky) with { CloudLayers = new(7, Vector3.UnitX, default, default, default) };
-        var detailed = new ImageEffects(CloudDetail: true);
-        Require(detailed.Apply(layered).CloudLayers == layered.CloudLayers!.Value with { Detail = 1 } && High.Apply(layered) == layered &&
-            detailed.Apply(default(RenderSky)) == default(RenderSky), "Only the chosen effect may shape clouds, and only clouds in layers.");
         var sea = day with { Water = default(RenderWater) };
         Require(High.Apply(sea, false) is { Water: { Sunlight: { } onIce }, Sunlight: { } onLand } && onIce == onLand, "Ice and land got different light.");
 

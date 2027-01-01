@@ -1,7 +1,7 @@
 # Image quality
 
 *Settings, Image quality* switches the newest picture effects one by one. All are off by default until their GPU time and
-look in the game are approved. **Quality** selects all of them except *Shadows on plants*, *Wet ground*, *Sunlight on the seabed* and *Detailed clouds* (High) or none (Standard), and shows Custom for a mixture. The effects
+look in the game are approved. **Quality** selects all of them except *Shadows on plants*, *Wet ground* and *Sunlight on the seabed* (High) or none (Standard), and shows Custom for a mixture. The effects
 change the picture only: world, collision, saves and sound stay the same.
 
 | Setting | Effect | Shows | Name in `WYU_IMAGE_EFFECTS` |
@@ -14,7 +14,6 @@ change the picture only: world, collision, saves and sound stay the same.
 | Sea waves | Waves with height, and spray where they break at sea, on beaches and on rocks. Without it the sea is a smooth sphere, which costs less | at once | `seaWaves` |
 | Sunlight on the seabed | Waves gather sunlight into moving lines on ground up to 8 m deep. Needs *Sea waves* | at once | `seabedLight` |
 | Wet ground | Rain makes open ground dark and shiny, with puddles in the hollows of flat ground. Full rain takes 40 seconds to soak it, and it dries within four minutes. Snow does not wet it. Needs *Rain* in *Sky and hills* | at once | `wetGround` |
-| Detailed clouds | Folds, leaning walls and shaded undersides instead of smooth shapes. Needs *Clouds Layers* in *Sky and hills* | at once | `cloudDetail` |
 | Ground textures | Real ground instead of a plain color, see [ground textures](wp15-sunlight.md#ground-textures) | in the next world | `groundTextures` |
 | Stone and bark | Rocks, trunks and branches show stone and bark with rounded edges, see [stone and bark](wp16-props.md#stone-and-bark). Stones and dripstones in caves too. Leaves stay plain | in the next world | `stoneBark` |
 | Steady fine detail | Anti-aliasing over several frames, against flicker on thin and distant things | in the next world | `steadyDetail` |
@@ -43,7 +42,7 @@ own light.
 ## Cost
 
 *Wet ground* is not part of High until its GPU time is measured. The proposed limit is 0.1 ms in the terrain pass.
-*Sunlight on the seabed* and *Detailed clouds* join High once their GPU time is measured. The limit for the clouds is 0.3 ms.
+*Sunlight on the seabed* joins High once its GPU time is measured.
 
 *Shadows on plants* is not part of High, because finding the plants that cast shadows takes too long in a dense forest. Two checks give the cost of all effects together:
 
