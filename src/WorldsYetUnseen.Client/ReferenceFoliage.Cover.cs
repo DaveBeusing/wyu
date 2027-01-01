@@ -25,21 +25,20 @@ internal static partial class ReferenceFoliage
     // These keys follow those of the undergrowth.
     private const uint FirstCoverKey = 1005;
     private static readonly Lazy<D3D12PropAsset[]> LazyCover = new(() =>
-        [.. Enumerable.Range(0, (int)ReferenceCoverKind.None).Select(static kind => Patch((ReferenceCoverKind)kind))]);
+        [.. Enumerable.Range(0, (int)ReferenceCoverKind.Reeds).Select(static kind => Patch((ReferenceCoverKind)kind))]);
 
-    /// <summary>The models of the ground cover, in the order of <see cref="ReferenceCoverKind"/>.</summary>
+    /// <summary>The models of the ground cover, in the order of <see cref="ReferenceCoverKind"/>. All models of a world and of
+    /// the buildings share the 48 places of one stream.</summary>
     internal static D3D12PropAsset[] Cover => LazyCover.Value;
 
     internal static RenderMesh CoverMesh(ReferenceCoverKind kind, int lod) => kind switch
     {
         ReferenceCoverKind.Turf => Turf(lod),
         ReferenceCoverKind.TallGrass => TallGrass(lod),
-        ReferenceCoverKind.Flowers => Flowers(lod, false),
-        ReferenceCoverKind.Bellflowers => Flowers(lod, true),
+        ReferenceCoverKind.Flowers => Flowers(lod),
         ReferenceCoverKind.Heath => Heath(lod),
         ReferenceCoverKind.ForestFloor => ForestFloor(lod),
         ReferenceCoverKind.Pebbles => Pebbles(lod),
-        ReferenceCoverKind.Reeds => Reeds(lod),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -68,7 +67,7 @@ internal static partial class ReferenceFoliage
         return Pack(kind switch
         {
             // Petals keep their own color, so the mesh holds that of the leaves.
-            ReferenceCoverKind.Flowers or ReferenceCoverKind.Bellflowers or ReferenceCoverKind.Heath => new Vector3(0.30f) * light,
+            ReferenceCoverKind.Flowers or ReferenceCoverKind.Heath => new Vector3(0.30f) * light,
             ReferenceCoverKind.ForestFloor => Vector3.Lerp(grass, new(0.150f, 0.120f, 0.055f), 0.35f * dry) * light,
             ReferenceCoverKind.Reeds => Vector3.Lerp(new(0.150f, 0.190f, 0.065f), new(0.240f, 0.200f, 0.090f), dry) * light,
             _ => Vector3.Lerp(grass, new Vector3(ground & 255, ground >> 8 & 255, ground >> 16 & 255) / 255, 0.7f) *
@@ -105,19 +104,21 @@ internal static partial class ReferenceFoliage
         return Plain(corners);
     }
 
-    private static RenderMesh Flowers(int lod, bool blue)
+    private static RenderMesh Flowers(int lod)
     {
         var near = lod == 0;
         var corners = new List<Corner>();
-        Blades(corners, near ? 480 : 110, blue ? 72_000u : 68_000u, near ? 0.0065f : 0.030f, 0.13f, 0.20f, near, FlowerLeaf);
+        Blades(corners, near ? 480 : 110, 68_000, near ? 0.0065f : 0.030f, 0.13f, 0.20f, near, FlowerLeaf);
         var count = near ? 44 : 26;
         for (var stem = 0; stem < count; stem++)
         {
-            var seed = (uint)(stem * 8 + (blue ? 76_000 : 75_000));
+            var seed = (uint)(stem * 8 + 75_000);
             var foot = CoverPlace(stem, count, seed);
             var height = 0.22f + 0.20f * Random(seed + 2);
             var head = foot + Around(Random(seed + 3)) * 0.06f + Vector3.UnitY * height;
             var hue = Random(seed + 4);
+            // A third are bellflowers.
+            var blue = Random(seed + 8 * 1024) < 0.34f;
             var petal = blue ? Vector3.Lerp(new(0.42f, 0.30f, 1), new(0.85f, 0.40f, 0.95f), hue)
                 : hue < 0.55f ? new Vector3(1, 0.78f, 0.10f) : new Vector3(1, 0.97f, 0.90f);
             var size = (near ? 0.034f : 0.060f) * (0.8f + 0.5f * Random(seed + 5));
@@ -219,36 +220,15 @@ internal static partial class ReferenceFoliage
         return Plain(corners);
     }
 
-    /// <summary>Stalks at the edge of a lake, some with a brown head.</summary>
-    private static RenderMesh Reeds(int lod)
-    {
-        var near = lod == 0;
-        var count = near ? 96 : 36;
-        var corners = new List<Corner>();
-        Blades(corners, count, 98_000, near ? 0.009f : 0.026f, 0.85f, 0.75f, near, Vector3.One, 0.45f);
-        for (var stem = 0; stem < (near ? 14 : 6); stem++)
-        {
-            var seed = (uint)(stem * 8 + 99_000);
-            var foot = CoverPlace(stem, 14, seed);
-            var height = 1.15f + 0.45f * Random(seed + 2);
-            var aside = Around(Random(seed + 3)) * (near ? 0.022f : 0.034f);
-            Vector3 low = foot + Vector3.UnitY * height, high = low + Vector3.UnitY * 0.17f;
-            var (stalk, brown) = (new Vector3(0.8f, 0.85f, 0.7f), new Vector3(0.62f, 0.30f, 0.30f));
-            corners.AddRange([Tone(foot - Vector3.UnitY * 0.3f, stalk * 0.3f), Tone(low - aside * 0.3f, stalk * 0.8f), Tone(low + aside * 0.3f, stalk * 0.8f),
-                Tone(low - aside, brown * 0.8f), Tone(high, brown), Tone(low + aside, brown * 0.8f)]);
-        }
-        return Plain(corners);
-    }
-
     // Blades with their own lean. Up close every third has a bend, the others are single triangles.
-    private static void Blades(List<Corner> corners, int count, uint first, float width, float low, float range, bool bent, Vector3 color, float slant = 1)
+    private static void Blades(List<Corner> corners, int count, uint first, float width, float low, float range, bool bent, Vector3 color)
     {
         for (var blade = 0; blade < count; blade++)
         {
             var seed = first + (uint)blade * 8;
             var foot = CoverPlace(blade, count, seed);
             var height = low + range * Random(seed + 2);
-            var lean = Around(Random(seed + 3)) * (slant * height * (0.12f + 0.42f * Random(seed + 4)));
+            var lean = Around(Random(seed + 3)) * (height * (0.12f + 0.42f * Random(seed + 4)));
             var side = Around(Random(seed + 5)) * (width * (0.75f + 0.5f * Random(seed + 6)));
             var own = color * (Random(seed + 7) < 0.16f ? DryBlade : new Vector3(0.90f, 0.95f, 0.84f) * (0.74f + 0.3f * Random(seed + 6)));
             var root = foot - Vector3.UnitY * 0.06f;

@@ -376,7 +376,7 @@ internal static class SummitSeaTests
 
         var meadow = Shares(Mixed(ClimateZone.Meadow));
         Check(Of(meadow, ReferenceCoverKind.None) < .1 && Of(meadow, ReferenceCoverKind.Turf) > .5 &&
-            Of(meadow, ReferenceCoverKind.Flowers) > .05 && Of(meadow, ReferenceCoverKind.Bellflowers) > .05, "A meadow is not a closed cover with flowers.");
+            Of(meadow, ReferenceCoverKind.Flowers) > .05, "A meadow is not a closed cover with flowers.");
         Check(Of(Shares(Mixed(ClimateZone.Savanna)), ReferenceCoverKind.TallGrass) > .4 && Of(Shares(Mixed(ClimateZone.Steppe)), ReferenceCoverKind.TallGrass) > .3, "Dry grassland has no tall grass.");
         Check(Of(Shares(Mixed(ClimateZone.TropicalForest)), ReferenceCoverKind.ForestFloor) > .5, "The rain forest has no forest floor.");
         Check(Of(Shares(Mixed(ClimateZone.Tundra)), ReferenceCoverKind.Heath) > .3, "Tundra has no heath.");

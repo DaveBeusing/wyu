@@ -63,23 +63,24 @@ Between the trees stand patches of ferns, at the edges of groups more bushes, an
 
 ### Ground cover
 
-Patches of low growth fill the ground between these plants within 42 m of the player. `ReferenceCover` chooses one of eight kinds for each of twelve places on 64 m², from the climate, the water, the slope and the groups of trees. Borders of two climates mix their covers. Flowers stand in drifts, tall grass marks savannas and steppes, heath cold land, low leaves the floor of a forest, pebbles deserts and beaches, reeds some of the lake shores. Snow, steep rock and the landing pad stay free.
+Patches of low growth fill the ground between these plants within 42 m of the player. `ReferenceCover` chooses one of seven kinds for each of twelve places on 64 m², from the climate, the water, the slope and the groups of trees. Borders of two climates mix their covers. Flowers stand in drifts, tall grass marks savannas and steppes, heath cold land, low leaves the floor of a forest, pebbles deserts and beaches, reeds some of the lake shores. Snow, steep rock and the landing pad stay free.
 
 Grass takes most of its color from the ground below it, and so do the older clumps of grass. Gaps and blades thinner than a pixel then keep the color of the meadow.
 
-The cover is a picture only. It has no collision, no shadow and no part in a save, so its rule may change later. It uses the places after the other plants of a cell, which therefore stay where they were. Building blocks hide grass, ferns and cover within about one metre, and these come back when the block is gone. `WYU_GROUND_COVER=off` leaves the cover out.
+The cover is a picture only. It has no collision, no shadow and no part in a save, so its rule may change later. It uses the places after the other plants of a cell, which therefore stay where they were. Building blocks hide grass, ferns and cover within about one metre, and these come back when the block is gone. Only changed blocks are compared, so the last block of the largest base takes 0.10 to 0.15 ms of the frame. No cover stands on ground that was dug or filled by more than 0.6 m. `WYU_GROUND_COVER=off` leaves the cover out.
 
 | Patch, 3.4 m wide | Triangles near / far |
 | --- | ---: |
 | Turf | 1200 / 150 |
-| Tall grass | 920 / 146 |
-| Yellow and white flowers, bellflowers | 932 / 136 |
+| Tall grass, and reeds in 1.6 times the size | 920 / 146 |
+| Yellow, white and blue flowers | 932 / 136 |
 | Heath | 896 / 168 |
 | Forest floor | 390 / 108 |
 | Pebbles | 170 / 39 |
-| Reeds | 188 / 48 |
 
-The near meshes end at 10 to 13 m. At the tested starts and lake shores 420 to 790 patches stand in reach, all around the player. Placing every prop of a new window takes 25 to 51 ms on a worker thread.
+Props and buildings share one stream of at most 48 models. Summit Sea uses all of them together with the loose bodies, so another model has to replace one. `--cooked-static-asset-proof` builds the stream of every world.
+
+The near meshes end at 10 to 13 m. At the tested starts and lake shores 410 to 790 patches stand in reach, all around the player. Placing every prop of a new window takes 25 to 51 ms on a worker thread.
 
 Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above the sea or a lake stay bare, and nothing grows below it. The other models are those of Far Horizon.
 

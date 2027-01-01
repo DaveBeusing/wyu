@@ -82,6 +82,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         Supersede();
         _supports.Clear();
         _soft.Clear();
+        _rebuilt.Clear();
         _observedBoulders?.Clear();
         ForgetShown();
         _distantStaged.Clear();
@@ -244,8 +245,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 run.Work.Stream != _stream || sample.Count == 0)
                 return;
             _revealNear = sample.Count;
-            if (_soft.Count == 0)
-                ReadBuildings();
+            ReadBuildings();
             var due = _reveal is { } reveal
                 ? Math.Min(sample.Count, reveal.Due(sample.Count + _distantRevealed + _distantAdditions.Count))
                 : sample.Count;
@@ -263,7 +263,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 QualificationRecord(cell);
                 _supports[cell.Request.Cell] = cell.Supports;
                 if (planet.Climate is not null)
+                {
                     _soft[cell.Request.Cell] = cell;
+                    _rebuilt.Remove(cell.Request.Cell);
+                }
                 if (_observedBoulders is { } observed)
                     foreach (var placement in cell.Placements)
                         if (_assets[placement.ModelIndex].Model.Model == OrbitDemoPreset.BoulderModel)
@@ -583,5 +586,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return RenderMesh.Create(vertices, indices);
     }
 
-    private sealed record Cell(PropCellRequest Request, PlanetVector Origin, PropPlacement[] Placements, LatticeCoordinate[] Supports);
+    private sealed record Cell(PropCellRequest Request, PlanetVector Origin, PropPlacement[] Placements, LatticeCoordinate[] Supports)
+    {
+        internal double SoftReach { get; } = ReferenceProps.SoftReach(Placements);
+    }
 }

@@ -25,8 +25,8 @@ internal static class ReferenceFoliageVerification
         }
         foreach (var (kind, near, far) in new (ReferenceCoverKind, int, int)[]
         {
-            (ReferenceCoverKind.Turf, 1200, 150), (ReferenceCoverKind.TallGrass, 920, 146), (ReferenceCoverKind.Flowers, 932, 136), (ReferenceCoverKind.Bellflowers, 932, 136),
-            (ReferenceCoverKind.Heath, 896, 168), (ReferenceCoverKind.ForestFloor, 390, 108), (ReferenceCoverKind.Pebbles, 170, 39), (ReferenceCoverKind.Reeds, 188, 48),
+            (ReferenceCoverKind.Turf, 1200, 150), (ReferenceCoverKind.TallGrass, 920, 146), (ReferenceCoverKind.Flowers, 932, 136),
+            (ReferenceCoverKind.Heath, 896, 168), (ReferenceCoverKind.ForestFloor, 390, 108), (ReferenceCoverKind.Pebbles, 170, 39),
         })
         {
             var asset = ReferenceFoliage.Cover[(int)kind];

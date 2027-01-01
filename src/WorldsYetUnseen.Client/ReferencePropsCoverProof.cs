@@ -59,9 +59,48 @@ internal sealed partial class VolumeExploration
             var cleared = screen.ReadAll();
             Check(cleared.Count == before.Count && before.All(pair => cleared.TryGetValue(pair.Key, out var prop) && prop == pair.Value),
                 "The plants do not come back when the block is gone.");
+
+            // One more block beside the largest base costs the frame as little as beside a small one.
+            var slab = Enumerable.Range(0, ConstructionState.MaximumBlocks).Select(static index =>
+                new ConstructionBlock((uint)index + 2, 1, (short)(index % 48), 0, (short)(index / 48), ConstructionBlockType.Cube, 0)).ToArray();
+            buildings = new(2, (uint)slab.Length + 2, [anchor with { Id = 1 }], [.. slab[..^1]]);
+            props.Pump();
+            screen.Present(position);
+            buildings = new(3, (uint)slab.Length + 2, [anchor with { Id = 1 }], [.. slab]);
+            screen.Restart();
+            var pump = Stopwatch.GetTimestamp();
+            props.Pump();
+            var beside = Stopwatch.GetElapsedTime(pump);
+            props.VerifyBuilt();
+            Check(screen.Staged <= 9, $"One block beside a large base replaced {screen.Staged} cells.");
+            screen.Present(position);
+            buildings = null;
+            props.Pump();
+            props.VerifyBuilt();
+            screen.Present(position);
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+
+            // No plants in a fresh pit.
+            var begin = await exploration.BeginAsync(token).ConfigureAwait(false);
+            _ = terrain.BeginTick(begin);
+            _ = await exploration.ExecuteLocalEditCpuStep(terrain, reuse: true, begin, position, planet.Descriptor.SampleAt(patch.Position).Vertex,
+                VolumeBrushOperation.Remove, false, Add(patch.Position, Scale(Unit(patch.Position), 6)),
+                Add(patch.Position, Scale(Unit(patch.Position), -10)), token).ConfigureAwait(false);
+            exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+            props.Refresh(terrain, exploration._published, selection, position, null, token);
+            while (props.PlacementActive || props.DistantStagingPending)
+            {
+                await Task.Delay(1, token).ConfigureAwait(false);
+                props.Pump();
+                screen.Present(position);
+            }
+            var dug = screen.ReadAll();
+            Check(!dug.Values.Any(prop => prop.Model >= ReferenceProps.FirstCoverModel && Length(Subtract(prop.Position, patch.Position)) < .9),
+                "Plants stand in a fresh pit.");
+            props.VerifyCover(dug);
             return $"PASS: ground cover seed {planet.Descriptor.Seed}: {result}, placed with all props in {elapsed.TotalMilliseconds:F0} ms. " +
-                $"A block hid {gone.Length} plants in {replaced} cells, and they came back. No renderer.";
+                $"A block hid {gone.Length} plants in {replaced} cells, and they came back. " +
+                $"The last block of the largest base took {beside.TotalMilliseconds:F2} ms. No renderer.";
         }
         finally { await props.StopAsync().ConfigureAwait(false); }
     }
@@ -78,11 +117,15 @@ internal sealed partial class ReferenceProps
         foreach (var prop in shown.Values.Where(static prop => prop.Model >= FirstCoverModel))
         {
             var kind = (ReferenceCoverKind)(prop.Model - FirstCoverModel);
+            if (kind == ReferenceCoverKind.TallGrass && prop.Placement.Scale > ReedSize * .8f - .001f)
+                kind = ReferenceCoverKind.Reeds;
             kinds[(int)kind]++;
             triangles += _assets[prop.Model].Far.Indices.Length / 3;
             var up = Unit(prop.Position);
             var height = Length(prop.Position) - planet.Descriptor.RadiusMeters - climate.WaterLevel(up);
             Check(height > (kind == ReferenceCoverKind.Reeds ? -.4 : .1), $"{kind} grow in the water, {height:F2} m.");
+            Check(Math.Abs(Length(prop.Position) - planet.Descriptor.RadiusMeters - ExpectedElevation(prop.Position)) < CoverDugMeters + .2,
+                $"{kind} grow on dug ground.");
             Check(!ClearsLandingPad(prop.Position), $"{kind} grow on the landing pad.");
             Check(_assets[prop.Model].Model.Range == ReferenceFoliage.CoverRange, "A cover model has another range.");
         }
@@ -91,5 +134,14 @@ internal sealed partial class ReferenceProps
         Check(_soft.Values.All(cell => cell.Placements.Length <= CellPlaces), "A cell holds more props than places.");
         return $"{kinds.Sum()} patches in reach ({string.Join(", ", kinds.Select(static (count, kind) => (count, kind)).Where(static pair => pair.count > 0)
             .Select(static pair => $"{pair.count} {(ReferenceCoverKind)pair.kind}"))}), {triangles} far triangles, {covered} covered cells";
+    }
+
+    /// <summary>The quick search beside a base hides the same plants as a test of every plant against every block.</summary>
+    internal void VerifyBuilt()
+    {
+        Check(_rebuilt.Count == 0, "A cell beside a block waits for its plants.");
+        foreach (var (key, cell) in _soft)
+            Check(WithoutBuilt(cell).SequenceEqual(cell.Placements.Where(prop => _coverBoxes.All(box => IsFree(cell, prop, box)))), $"{key} shows the wrong plants beside a base.");
+        Check((Buildings()?.BuildBoxes() ?? []).SequenceEqual(_coverBoxes), "The kept boxes are not those of the blocks.");
     }
 }

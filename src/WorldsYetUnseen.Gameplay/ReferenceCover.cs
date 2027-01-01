@@ -2,8 +2,9 @@ using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Gameplay;
 
-/// <summary>A patch of low growth about three metres wide. The numbers are the order of the models.</summary>
-public enum ReferenceCoverKind { Turf, TallGrass, Flowers, Bellflowers, Heath, ForestFloor, Pebbles, Reeds, None }
+/// <summary>A patch of low growth about three metres wide. The numbers are the order of the models. Reeds are tall grass in a
+/// larger size and have no model of their own.</summary>
+public enum ReferenceCoverKind { Turf, TallGrass, Flowers, Heath, ForestFloor, Pebbles, Reeds, None }
 
 /// <summary>What covers the ground between the plants of <see cref="ReferencePlants"/>. It is a picture only: it has no
 /// collision and no part in a save, so its rule may change.</summary>
@@ -23,9 +24,9 @@ public sealed class ReferenceCover(ulong seed, double radius)
     private static ReadOnlySpan<double> ForestFloor => [0, 0, .35, 0, .10, .80, 0, .06, 1];
     private static ReadOnlySpan<double> Pebbles => [.06, .30, .08, .18, .02, .03, .45, .12, 0];
 
-    // Flowers stand in drifts about as wide as the groups of trees, and the two kinds do not share them.
+    // Flowers stand in drifts about as wide as the groups of trees.
     private readonly ReferenceGroves _trees = new(seed, radius);
-    private readonly ReferenceGroves _yellow = new(seed ^ 0x79656c6cUL, radius), _blue = new(seed ^ 0x626c7565UL, radius);
+    private readonly ReferenceGroves _drifts = new(seed ^ 0x79656c6cUL, radius);
 
     /// <param name="up">Direction from the planet center.</param>
     /// <param name="height">Metres above the sea or the lake at this place.</param>
@@ -39,7 +40,7 @@ public sealed class ReferenceCover(ulong seed, double radius)
             return ReferenceCoverKind.None;
         if (height < BeachMeters)
         {
-            if (lake && height is > ReedDepth and < ReedHeight && climate.Temperature > 3 && _yellow.Density(up, .6) > .3)
+            if (lake && height is > ReedDepth and < ReedHeight && climate.Temperature > 3 && _drifts.Density(up, .6) > .3)
                 return chance < .75 ? ReferenceCoverKind.Reeds : ReferenceCoverKind.None;
             return height > .15 && chance < .16 ? ReferenceCoverKind.Pebbles : ReferenceCoverKind.None;
         }
@@ -50,9 +51,7 @@ public sealed class ReferenceCover(ulong seed, double radius)
         shares.Clear();
         shares[(int)ReferenceCoverKind.Turf] = green * (1 - .6 * closed) * Share(climate.Weights, Turf);
         shares[(int)ReferenceCoverKind.TallGrass] = green * (1 - .8 * closed) * Share(climate.Weights, TallGrass);
-        var flowers = green * (1 - .8 * closed) * Share(climate.Weights, Flowers);
-        shares[(int)ReferenceCoverKind.Flowers] = flowers * _yellow.Density(up, .55);
-        shares[(int)ReferenceCoverKind.Bellflowers] = flowers * _blue.Density(up, .55);
+        shares[(int)ReferenceCoverKind.Flowers] = green * (1 - .8 * closed) * Share(climate.Weights, Flowers) * _drifts.Density(up, .75);
         // Low shrubs look out of thin snow.
         shares[(int)ReferenceCoverKind.Heath] = Math.Min(1, 1.6 * green) * Share(climate.Weights, Heath);
         shares[(int)ReferenceCoverKind.ForestFloor] = green * (.25 + .75 * closed) * Share(climate.Weights, ForestFloor);

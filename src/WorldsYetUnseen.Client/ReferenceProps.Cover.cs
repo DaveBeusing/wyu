@@ -16,12 +16,20 @@ internal sealed partial class ReferenceProps
     internal const int CoverCellCapacity = 220;
     // Half the width of a patch. Its blades may touch a wall but not grow through a floor.
     private const double CoverBuildingMeters = 1.1;
+    // Reeds against tall grass.
+    private const float ReedSize = 1.6f;
+    // Cover stays away where the ground is this far from the generated one, as in a fresh pit.
+    private const double CoverDugMeters = .6;
     internal static readonly int FirstCoverModel = (int)ReferencePlant.None;
 
     private readonly ReferenceCover _cover = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
     // Complete samples of the cells that carry cover, so that a removed block brings it back.
     private readonly Dictionary<PropCellKey, Cell> _soft = [];
-    private ConstructionState? _coverBuildings;
+    // The cells whose plants changed with the buildings and are not drawn that way yet.
+    private readonly HashSet<PropCellKey> _rebuilt = [];
+    private readonly List<ConstructionBox> _nearBoxes = [];
+    private ConstructionState _coverBuildings = ConstructionState.Empty;
+    // In the order of the blocks.
     private ConstructionBox[] _coverBoxes = [];
 
     /// <summary>Whether worlds with a climate grow ground cover.</summary>
@@ -65,19 +73,25 @@ internal sealed partial class ReferenceProps
             if (ray.Status != VolumeQueryStatus.Contact || ClearsLandingPad(hits[0].Position))
                 continue;
             var (foot, ground) = (hits[0].Position, hits[0].Normal);
+            // The quick height is close enough for nearly all places. Only the others pay for the exact one.
+            var found = Length(foot) - radius;
+            if (Math.Abs(found - elevation) > CoverDugMeters / 2 && Math.Abs(found - ExpectedElevation(surface)) > CoverDugMeters)
+                continue;
             var water = climate.WaterLevel(up);
             var sample = climate.Evaluate(foot);
-            var kind = _cover.Choose(sample, up, Length(foot) - radius - water, water > 0, Dot(up, ground), hash);
+            var kind = _cover.Choose(sample, up, found - water, water > 0, Dot(up, ground), hash);
             if (kind == ReferenceCoverKind.None)
                 continue;
             if (placements.Count == 0)
                 origin = foot;
             supports.Add(planet.Descriptor.SampleAt(foot).Vertex);
-            // A patch lies on the slope. Reeds stand upright in the water.
-            placements.Add(Place(ordinal, FirstCoverModel + (int)kind, .8f + (hash >> 16 & 255) / 640f, hash, up, foot, origin,
-                kind == ReferenceCoverKind.Reeds ? up : ground) with { Tint = CoverTint(kind, sample, foot, ground, hash) });
+            var size = .8f + (hash >> 16 & 255) / 640f;
+            placements.Add(Place(ordinal, CoverModel(kind), kind == ReferenceCoverKind.Reeds ? size * ReedSize : size, hash, up, foot, origin, ground) with { Tint = CoverTint(kind, sample, foot, ground, hash) });
         }
     }
+
+    private static int CoverModel(ReferenceCoverKind kind) =>
+        FirstCoverModel + (int)(kind == ReferenceCoverKind.Reeds ? ReferenceCoverKind.TallGrass : kind);
 
     private uint CoverTint(ReferenceCoverKind kind, in ClimateSample climate, PlanetVector foot, PlanetVector normal, ulong hash) =>
         ReferenceFoliage.CoverTint(kind, climate, _biomes.Color(foot, ProceduralGlobe.Float(normal), (ushort)ReferenceTerrainMaterial.Basalt), hash);
@@ -85,64 +99,108 @@ internal sealed partial class ReferenceProps
     // A new block hides the soft plants around it, a removed block brings them back.
     private void MakeRoom()
     {
+        ReadBuildings();
         // A running placement holds the requests of its cells. Its result comes first.
-        if (_soft.Count == 0 || PlacementActive || _stream is not { } stream)
+        if (_rebuilt.Count == 0 || PlacementActive || _stream is not { } stream)
             return;
-        var before = _coverBoxes;
-        if (!ReadBuildings())
-            return;
-        var refused = false;
-        foreach (var (key, cell) in _soft)
+        foreach (var key in _rebuilt)
         {
-            if (!cell.Placements.Any(prop => IsFree(cell, prop, before) != IsFree(cell, prop, _coverBoxes)))
-                continue;
-            var left = WithoutBuilt(cell);
-            if (stream.TryRequest(key, Math.Max(1, left.Length), out var request) != PropCellResult.Accepted)
+            // A refused cell stays for the next frame.
+            if (_soft.TryGetValue(key, out var cell))
             {
-                refused = true;
-                continue;
-            }
-            if (stream.TryStage(request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), left, false) == PropCellResult.Accepted)
+                var left = WithoutBuilt(cell);
+                if (stream.TryRequest(key, Math.Max(1, left.Length), out var request) != PropCellResult.Accepted)
+                    continue;
+                if (stream.TryStage(request, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), left, false) != PropCellResult.Accepted)
+                {
+                    stream.CompleteWorker(request);
+                    continue;
+                }
                 StagedForProof?.Invoke(request, false);
-            else
-            {
-                stream.CompleteWorker(request);
-                refused = true;
             }
+            _rebuilt.Remove(key);
         }
-        // The next frame compares with the same boxes again.
-        if (refused)
-            (_coverBoxes, _coverBuildings) = (before, ConstructionState.Empty with { });
     }
 
-    private bool ReadBuildings()
+    // Keeps the boxes of unchanged blocks and marks the cells beside the others.
+    private void ReadBuildings()
     {
-        var buildings = Buildings();
-        if (ReferenceEquals(buildings, _coverBuildings))
-            return false;
-        _coverBuildings = buildings;
-        _coverBoxes = buildings is null ? [] : [.. buildings.BuildBoxes()];
-        return true;
+        var next = Buildings() ?? ConstructionState.Empty;
+        if (planet.Climate is null || ReferenceEquals(next, _coverBuildings))
+            return;
+        var (before, boxes) = (_coverBuildings, new ConstructionBox[next.Blocks.Length]);
+        // Both lists are sorted by ID.
+        var old = 0;
+        for (var index = 0; index < boxes.Length; index++)
+        {
+            var block = next.Blocks[index];
+            while (old < before.Blocks.Length && before.Blocks[old].Id < block.Id)
+                MarkRebuilt(_coverBoxes[old++]);
+            if (old < before.Blocks.Length && before.Blocks[old] == block && SameAnchor(before, next, block.AnchorId))
+            {
+                boxes[index] = _coverBoxes[old++];
+                continue;
+            }
+            if (old < before.Blocks.Length && before.Blocks[old].Id == block.Id)
+                MarkRebuilt(_coverBoxes[old++]);
+            MarkRebuilt(boxes[index] = next.TryGetAnchor(block.AnchorId, out var anchor) ? block.Box(anchor)
+                : throw new InvalidOperationException("A block has no anchor."));
+        }
+        while (old < before.Blocks.Length)
+            MarkRebuilt(_coverBoxes[old++]);
+        (_coverBuildings, _coverBoxes) = (next, boxes);
+
+        static bool SameAnchor(ConstructionState before, ConstructionState next, uint id) =>
+            before.Anchors == next.Anchors || before.TryGetAnchor(id, out var old) && next.TryGetAnchor(id, out var anchor) && old == anchor;
     }
 
-    private PropPlacement[] WithoutBuilt(Cell cell) => _coverBoxes.Length == 0 || planet.Climate is null ? cell.Placements
-        : [.. cell.Placements.Where(prop => IsFree(cell, prop, _coverBoxes))];
+    private void MarkRebuilt(ConstructionBox box)
+    {
+        foreach (var (key, cell) in _soft)
+            if (IsNear(cell, box) && !_rebuilt.Contains(key) && cell.Placements.Any(prop => !IsFree(cell, prop, box)))
+                _rebuilt.Add(key);
+    }
+
+    private PropPlacement[] WithoutBuilt(Cell cell)
+    {
+        // Most blocks of a large base are far from a cell.
+        _nearBoxes.Clear();
+        if (cell.SoftReach >= 0)
+            foreach (var box in _coverBoxes)
+                if (IsNear(cell, box))
+                    _nearBoxes.Add(box);
+        return _nearBoxes.Count == 0 ? cell.Placements
+            : [.. cell.Placements.Where(prop => _nearBoxes.TrueForAll(box => IsFree(cell, prop, box)))];
+    }
+
+    // False only if the box cannot hide a plant of this cell.
+    private static bool IsNear(Cell cell, in ConstructionBox box)
+    {
+        var away = Subtract(cell.Origin, box.Center);
+        var reach = cell.SoftReach + 2 * CoverBuildingMeters + box.HalfExtent.X + box.HalfExtent.Y + box.HalfExtent.Z;
+        return cell.SoftReach >= 0 && Dot(away, away) < reach * reach;
+    }
+
+    // Distance of the farthest soft plant from the origin of its cell, or -1 without one.
+    private static double SoftReach(PropPlacement[] placements)
+    {
+        var reach = -1f;
+        foreach (var prop in placements)
+            if (IsSoft(prop.ModelIndex))
+                reach = MathF.Max(reach, prop.Translation.Length());
+        return reach;
+    }
 
     internal static bool IsSoft(int model) => model is GrassModelIndex or (int)ReferencePlant.Fern || model >= FirstCoverModel;
 
-    private static bool IsFree(Cell cell, in PropPlacement prop, ReadOnlySpan<ConstructionBox> buildings)
+    private static bool IsFree(Cell cell, in PropPlacement prop, in ConstructionBox box)
     {
         if (!IsSoft(prop.ModelIndex))
             return true;
         var foot = Add(cell.Origin, new(prop.Translation.X, prop.Translation.Y, prop.Translation.Z));
-        foreach (var box in buildings)
-        {
-            var away = Subtract(foot, box.Center);
-            if (Math.Abs(Dot(away, box.XAxis)) < box.HalfExtent.X + CoverBuildingMeters &&
-                Math.Abs(Dot(away, box.YAxis)) < box.HalfExtent.Y + CoverBuildingMeters &&
-                Math.Abs(Dot(away, box.ZAxis)) < box.HalfExtent.Z + CoverBuildingMeters)
-                return false;
-        }
-        return true;
+        var away = Subtract(foot, box.Center);
+        return Math.Abs(Dot(away, box.XAxis)) >= box.HalfExtent.X + CoverBuildingMeters ||
+            Math.Abs(Dot(away, box.YAxis)) >= box.HalfExtent.Y + CoverBuildingMeters ||
+            Math.Abs(Dot(away, box.ZAxis)) >= box.HalfExtent.Z + CoverBuildingMeters;
     }
 }

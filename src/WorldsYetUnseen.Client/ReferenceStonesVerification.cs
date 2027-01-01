@@ -60,6 +60,9 @@ internal static class ReferenceStonesVerification
                 var ordinary = new ReferenceProps(world, texturedStones: true, distant: distant).RenderAssets;
                 var casting = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true).RenderAssets;
                 Require(ordinary.Length == models && casting.Length == models, "The shadow setting must keep the models of a world.");
+                // The stream refuses more models than it can draw. It needs no graphics device.
+                _ = new ConstructionVisuals { CraftEnabled = true, LooseBodiesEnabled = true }.CreateStream(new(world, texturedStones: true, distant: distant)
+                    { Fade = ReferenceProps.GameFade });
                 for (var model = 0; model < models; model++)
                     Require(!ordinary[model].CastsShadow && casting[model] == ordinary[model] with { CastsShadow = model != 0 && model < ReferenceProps.FirstCoverModel },
                         "The shadow setting must mark all props but grass and ground cover and change nothing else.");
