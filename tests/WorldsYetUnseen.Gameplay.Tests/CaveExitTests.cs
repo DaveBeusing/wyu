@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Client;
 using static WorldsYetUnseen.Client.FlightVector;
@@ -139,6 +140,40 @@ internal static class CaveExitTests
         {
             var color = CavePlanet.Color(position, material)!.Value;
             return (color & 255) / (float)Math.Max(1, color >> 16 & 255);
+        }
+    }
+
+    /// <summary>A player sees at once where a passage has its floor and its ceiling, whatever rock it leads through.</summary>
+    internal static void CaveFloorsAndCeilingsDiffer()
+    {
+        ushort[] rocks = [CavePlanet.ShallowRock, CavePlanet.MiddleRock, CavePlanet.DeepRock];
+        for (var step = 0; step < 2000; step++)
+        {
+            var position = new PlanetVector(4060 + step * 0.02, 30 - step * 0.03, step * 0.05);
+            var up = Vector3.Normalize(new((float)position.X, (float)position.Y, (float)position.Z));
+            var side = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitZ));
+            foreach (var rock in rocks)
+            {
+                var (floor, wall, ceiling) = (Green(up, rock), Green(side, rock), Green(-up, rock));
+                Check(floor > 1.15f * wall && wall > 1.5f * ceiling, $"Rock {rock} has the floor {floor}, the wall {wall} and the ceiling {ceiling}.");
+                Check(CavePlanet.Color(position, side, rock) == CavePlanet.Color(position, rock), "A wall is not bare rock.");
+            }
+            var ore = CavePlanet.Color(position, up, CavePlanet.Ore)!.Value;
+            var dust = CavePlanet.Color(position, up, CavePlanet.MiddleRock)!.Value;
+            Check((ore & 255) * (dust >> 16 & 255) > 1.25f * (dust & 255) * (ore >> 16 & 255), "Dust hides the ore on a floor.");
+            Check(CavePlanet.Color(position, up, CavePlanet.Coal) == CavePlanet.Color(position, CavePlanet.Coal), "Dust hides the coal on a floor.");
+
+            // From the floor over the wall to the ceiling in steps of one degree.
+            var previous = Green(up, CavePlanet.MiddleRock);
+            for (var degree = 1; degree <= 180 && step % 20 == 0; degree++)
+            {
+                var (sine, cosine) = MathF.SinCos(degree * MathF.PI / 180);
+                var next = Green(up * cosine + side * sine, CavePlanet.MiddleRock);
+                Check(Math.Abs(next - previous) <= 4, $"The color jumps from {previous} to {next} at {degree} degrees.");
+                previous = next;
+            }
+
+            float Green(Vector3 normal, ushort material) => CavePlanet.Color(position, normal, material)!.Value >> 8 & 255;
         }
     }
 

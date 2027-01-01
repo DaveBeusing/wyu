@@ -122,11 +122,14 @@ internal sealed class CavePlanet
     internal static bool SupportsMaterial(ushort material) => material is ShallowRock or MiddleRock or DeepRock or Ore or Coal;
 
     // Linear RGB albedo in 1/255. The scene color output encodes it for the display.
-    private static readonly Vector3 ShallowAlbedo = new(65, 46, 31);
-    private static readonly Vector3 SlateAlbedo = new(35, 43, 52);
+    private static readonly Vector3 ShallowAlbedo = new(56, 45, 36);
+    private static readonly Vector3 SlateAlbedo = new(39, 42, 45);
     private static readonly Vector3 DeepAlbedo = new(38, 30, 34);
-    private static readonly Vector3 OreAlbedo = new(72, 32, 14);
+    private static readonly Vector3 OreAlbedo = new(54, 26, 13);
     private static readonly Vector3 CoalAlbedo = new(7, 6, 6);
+    // Clay and dust that settled on level rock. A ceiling stays bare and dark.
+    private static readonly Vector3 DustAlbedo = new(84, 71, 54);
+    private const float DustShare = 0.9f, OreDustShare = 0.35f, CeilingShade = 0.5f;
 
     private const double PatchFrequency = 1 / 3.1;
     private const double LayerFrequency = 1 / 2.6;
@@ -136,35 +139,51 @@ internal sealed class CavePlanet
     /// <summary>The plain color of one rock on the globe, whose corners lie too far apart for layers and patches.</summary>
     internal static uint GlobeColor(ushort material) => Pack(Albedo(material) * GlobeGain);
 
-    /// <summary>Rock color with layers and patches, so that a wall shows its shape and the player's own movement.
-    /// It reads only the position and the material, so every renderer and every reload gets the same color.</summary>
-    internal static uint? Color(PlanetVector position, ushort material)
+    /// <summary>The color of bare rock, as a wall shows it.</summary>
+    internal static uint? Color(PlanetVector position, ushort material) => Color(position, Vector3.Zero, material);
+
+    /// <summary>Rock color with layers and patches, so that a wall shows its shape and the player's own movement. Pale dust
+    /// marks the floor and a dark tone the ceiling, so that a passage shows where it leads.
+    /// It reads only its arguments, so every renderer and every reload gets the same color.</summary>
+    internal static uint? Color(PlanetVector position, Vector3 normal, ushort material)
     {
         // A terrain mesh asks for every corner once per triangle, about six times in short order.
         var recent = _recent ??= new Known[1 << RecentBits];
         var hash = BitConverter.DoubleToUInt64Bits(position.X) ^ BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Y), 21) ^
             BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Z), 42);
         ref var known = ref recent[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> (64 - RecentBits))];
-        if (known.Color != 0 && known.Position == position && known.Material == material)
+        if (known.Color != 0 && known.Position == position && known.Normal == normal && known.Material == material)
             return known.Color;
-        var color = Paint(position, material);
-        known = new(position, color, material);
+        var color = Paint(position, normal, material);
+        known = new(position, normal, color, material);
         return color;
     }
 
     private const int RecentBits = 10;
     [ThreadStatic] private static Known[]? _recent;
 
-    private readonly record struct Known(PlanetVector Position, uint Color, ushort Material);
+    private readonly record struct Known(PlanetVector Position, Vector3 Normal, uint Color, ushort Material);
 
-    private static uint Paint(PlanetVector position, ushort material)
+    private static uint Paint(PlanetVector position, Vector3 normal, ushort material)
     {
         // One noise serves both: it runs for every corner that is packed.
         var patches = Noise(position.X * PatchFrequency, position.Y * PatchFrequency, position.Z * PatchFrequency);
         // Layers follow the radius. The noise bends them by up to four metres.
-        var layer = FlightVector.Length(position) * LayerFrequency + 1.5 * patches;
+        var radius = FlightVector.Length(position);
+        var layer = radius * LayerFrequency + 1.5 * patches;
         var shade = 0.70f + 0.36f * patches + 0.24f * Smooth(Math.Abs(layer - 2 * Math.Floor(layer / 2) - 1));
-        return Pack(Albedo(material) * shade);
+        var color = Albedo(material) * shade;
+        // Coal keeps its color everywhere, or nobody would find it.
+        if (material == Coal)
+            return Pack(color);
+        // 1 on level ground, 0 on a wall and -1 on a ceiling.
+        var level = (float)((position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z) / radius);
+        if (level < 0)
+            return Pack(color * (1 - CeilingShade * Smooth(Math.Min(1, -level / 0.8))));
+        // The patches let the edge of the dust climb and fall on the slopes.
+        // Ore shows through it, so that a player finds it on the floor too.
+        var dust = (material == Ore ? OreDustShare : DustShare) * Smooth(Math.Clamp((level + 0.3 * patches - 0.55) / 0.3, 0, 1));
+        return Pack(Vector3.Lerp(color, DustAlbedo * (0.8f + 0.3f * patches), dust));
     }
 
     private static Vector3 Albedo(ushort material) => material switch

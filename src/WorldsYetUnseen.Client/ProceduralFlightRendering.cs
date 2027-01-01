@@ -189,7 +189,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
 
     internal void SetCaveColors()
     {
-        _colorEvaluator = static (position, _, material) => CavePlanet.Color(position, material);
+        _colorEvaluator = static (position, normal, material) => CavePlanet.Color(position, normal, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
     }
