@@ -87,6 +87,10 @@ public sealed class ReferenceBiomes
     public uint Surface(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
         ? climate.Surface(position, material, Level(position, normal)) : Color(position, material);
 
+    /// <summary>Like <see cref="Color(PlanetVector, ushort)"/>, for the globe, whose cells are wider than the patches on a shore.</summary>
+    public uint GlobeColor(PlanetVector position, ushort material) => _climate is { } climate
+        ? climate.WideColor(position, material) : Color(position, material);
+
     private static double Level(PlanetVector position, Vector3 normal)
     {
         var along = position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z;
