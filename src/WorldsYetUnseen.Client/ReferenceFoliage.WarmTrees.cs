@@ -8,7 +8,7 @@ namespace WorldsYetUnseen.Client;
 internal static partial class ReferenceFoliage
 {
     internal const int AcaciaNearTriangles = 1000, AcaciaFarTriangles = 108;
-    internal const int PalmNearTriangles = 728, PalmFarTriangles = 100;
+    internal const int PalmNearTriangles = 728, PalmFarTriangles = 96;
     internal const float AcaciaReach = 5.6f, PalmReach = 7.2f;
     private static readonly Vector3 AcaciaColor = new(0.150f, 0.165f, 0.055f);
     private static readonly Vector3 PalmColor = new(0.115f, 0.180f, 0.045f);
@@ -50,8 +50,13 @@ internal static partial class ReferenceFoliage
                 Limb(corners, bend, end, 0.055f, 0.02f, 4, 0.3f, AcaciaBark);
             }
             else
-                corners.AddRange([Tone(fork, AcaciaBark * 0.35f), Tone(end, AcaciaBark * 0.3f), Tone(fork + 0.12f * Vector3.UnitY, AcaciaBark * 0.4f)]);
+                corners.AddRange([Tone(fork - 0.10f * Vector3.UnitY, AcaciaBark * 0.35f), Tone(end, AcaciaBark * 0.3f), Tone(fork + 0.10f * Vector3.UnitY, AcaciaBark * 0.4f)]);
         }
+
+        // Far away a ragged dome closes each pad.
+        for (var pad = 0; !near && pad < AcaciaPads.Length; pad++)
+            for (var side = 0; side < 8; side++)
+                corners.AddRange([Rim(pad, side), Tone(new(AcaciaPads[pad].X, AcaciaPads[pad].Y + 0.34f * AcaciaPads[pad].W, AcaciaPads[pad].Z), new(0.58f)), Rim(pad, side + 1)]);
 
         var wood = corners.Count / 3;
         var leaves = (near ? AcaciaNearTriangles : AcaciaFarTriangles) - wood;
@@ -66,9 +71,17 @@ internal static partial class ReferenceFoliage
             var rise = above ? 0.34f * (1 - share) + 0.05f : -0.10f * Random(seed + 1);
             var place = new Vector3(pad.X, pad.Y + rise * pad.W, pad.Z) + outward * (pad.W * (0.92f + 0.16f * Random(seed + 2)));
             var tilt = new Vector3(Random(seed + 3) - 0.5f, 2.2f, Random(seed + 4) - 0.5f) + outward * 0.7f;
-            Leaf(corners, place, tilt, seed + 5, near ? 0.140f : 0.50f, (above ? 0.70f + 0.30f * (1 - share) : 0.34f) * (0.82f + 0.18f * Random(seed + 2)));
+            Leaf(corners, place, tilt, seed + 5, near ? 0.140f : 0.40f, (near ? 1 : 0.86f) * (above ? 0.70f + 0.30f * (1 - share) : 0.34f) * (0.82f + 0.18f * Random(seed + 2)));
         }
         return Plain(corners);
+
+        static Corner Rim(int pad, int side)
+        {
+            var seed = (uint)(pad * 32 + side % 8 * 2 + 125_000);
+            var middle = AcaciaPads[pad];
+            var place = new Vector3(middle.X, middle.Y - 0.02f - 0.10f * Random(seed), middle.Z) + Around((side % 8 + 0.6f * Random(seed + 1)) / 8) * (middle.W * (0.72f + 0.34f * Random(seed)));
+            return Tone(place, new(0.36f));
+        }
     }
 
     /// <summary>A slender ringed trunk with a crown of hanging fronds.</summary>
@@ -85,7 +98,7 @@ internal static partial class ReferenceFoliage
             else if (part % 2 == 0)
                 Limb(corners, spine[part], spine[part + 2], width[part], width[part + 2], 3, 0.06f * part, PalmBark);
         var crown = spine[^1];
-        var (fronds, steps) = near ? (17, 10) : (11, 3);
+        var (fronds, steps) = near ? (17, 10) : (14, 0);
         for (var frond = 0; frond < fronds; frond++)
         {
             var seed = (uint)(frond * 64 + 130_000);
@@ -101,22 +114,26 @@ internal static partial class ReferenceFoliage
                 var (from, to) = (Rib((float)step / steps), Rib((step + 1f) / steps));
                 var along = (step + 0.5f) / steps;
                 // Leaflets are longest before the middle and fold down on both sides.
-                var wide = (near ? 0.62f : 0.50f) * MathF.Sin(MathF.PI * (0.12f + 0.80f * along)) * (0.9f + 0.2f * Random(seed + 8 + (uint)step));
+                var wide = 0.62f * MathF.Sin(MathF.PI * (0.12f + 0.80f * along)) * (0.9f + 0.2f * Random(seed + 8 + (uint)step));
                 var light = tone * (0.50f + 0.40f * along);
                 foreach (var side in (ReadOnlySpan<int>)[-1, 1])
                 {
-                    var tip = Vector3.Lerp(from, to, near ? 1.5f : 0.8f) + aside * (side * wide) - Vector3.UnitY * (wide * 0.55f);
-                    if (near)
-                    {
-                        // Two narrow leaflets for each step, so light falls between them.
-                        var middle = Vector3.Lerp(from, to, 0.5f);
-                        corners.AddRange([Tone(from, light * 0.55f), Tone(Vector3.Lerp(from, to, 0.34f), light * 0.55f), Tone(tip - (to - from) * 0.5f, light),
-                            Tone(middle, light * 0.55f), Tone(Vector3.Lerp(from, to, 0.84f), light * 0.55f), Tone(tip, light * 0.94f)]);
-                    }
-                    else
-                        corners.AddRange([Tone(from, light * 0.6f), Tone(to, light * 0.7f), Tone(tip, light * 0.9f),
-                            .. step == 0 ? [Tone(from, light * 0.5f), Tone(tip, light * 0.8f), Tone(from - Vector3.UnitY * 0.1f, light * 0.4f)] : Array.Empty<Corner>()]);
+                    var tip = Vector3.Lerp(from, to, 1.5f) + aside * (side * wide) - Vector3.UnitY * (wide * 0.55f);
+                    // Two narrow leaflets for each step, so light falls between them.
+                    var middle = Vector3.Lerp(from, to, 0.5f);
+                    corners.AddRange([Tone(from, light * 0.55f), Tone(Vector3.Lerp(from, to, 0.34f), light * 0.55f), Tone(tip - (to - from) * 0.5f, light),
+                        Tone(middle, light * 0.55f), Tone(Vector3.Lerp(from, to, 0.84f), light * 0.55f), Tone(tip, light * 0.94f)]);
                 }
+            }
+
+            // Far away one folded blade has the outline of all leaflets.
+            for (var side = -1; !near && side <= 1; side += 2)
+            {
+                Corner foot = Tone(crown, tone * 0.24f), rib = Tone(Rib(0.5f), tone * 0.42f), end = Tone(Rib(1), tone * 0.66f);
+                Corner low = Edge(0.30f, 0.33f, 0.46f), high = Edge(0.78f, 0.29f, 0.60f);
+                corners.AddRange([foot, rib, low, rib, high, low, rib, end, high]);
+
+                Corner Edge(float share, float wide, float light) => Tone(Rib(share) + aside * (side * wide) - Vector3.UnitY * (wide * 0.55f), tone * light);
             }
 
             Vector3 Rib(float share) => crown + outward * (length * (share - 0.10f * share * share)) +
