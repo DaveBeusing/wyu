@@ -41,13 +41,22 @@ HUD setting: **contextual** (standard), **always on**, **reticle and warnings on
 
 Menus share one frame: tabs at the top, lists on the left, details and actions on the right, keys at the place where they work. The world stays visible and darkened behind them. Whether it pauses follows the rules of today.
 
+All menus use the same controls and the same behavior, `Menu` in the Interface project:
+
+- There is one focus for arrow keys, Tab and mouse. It is a filled row with a bar, so it does not depend on the color. Each page keeps its focus while another page lies on top.
+- The pointer only outlines what it is over. A press moves the focus.
+- An entry that cannot be used stays in the list with a lock, can take the focus and says why.
+- The wheel moves the list, and the selected row stays in view.
+- What cannot be undone asks first, and the question starts on the safe answer.
+- Enter and mouse presses only count for what has already been drawn. Escape goes one step back.
+
 ## Colors
 
 Contrast on the panel, in front of a black and in front of a white scene:
 
 | Name | Value | Use | Black | White |
 | --- | --- | --- | ---: | ---: |
-| Ink | `#0E1416` | Panels at 86 %, menus at 93 % | | |
+| Ink | `#0E1416` | Panels at 86 %, menus at 93 %, up to 100 % in the settings | | |
 | Paper | `#ECE6D8` | Text, icons, lines | 14.9 or more | 10.0 |
 | Muted | `#B4BBB6` | Secondary text, unavailable entries | 9.5 or more | 6.3 |
 | Signal | `#F2A33A` | Focus, chosen target, warning | 8.9 or more | 6.0 |
