@@ -66,8 +66,9 @@ Supported test profiles include Ember Seams, Ember Ridges, Ember Caves and Far H
 
 Local `settings.json` accepts at most **64 KiB of UTF-8 bytes**, including whitespace,
 and JSON depth **16**. Reads stop after one overflow-detection byte before parsing;
-short reads and a growing file cannot bypass the bound. Invalid, oversized,
-incompatible or unreadable settings use safe defaults with a recovery notice.
+short reads and a growing file cannot bypass the bound. An invalid value costs only
+its own setting, or all keys when it is a key. Oversized, incompatible or unreadable
+files use safe defaults. Both show a recovery notice.
 Loading never changes the original file.
 
 Saving flushes a same-directory temporary file and atomically replaces an existing
