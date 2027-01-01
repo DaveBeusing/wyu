@@ -193,18 +193,18 @@ internal sealed partial class ReferenceProps
     /// <summary>Every patch in reach of the eye stands where its plants can grow.</summary>
     internal string VerifyCover(Dictionary<(PropCellKey, uint), PlacedProp> shown)
     {
-        var kinds = new int[(int)ReferenceCoverKind.None];
+        var kinds = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var triangles = 0;
         foreach (var prop in shown.Values.Where(static prop => prop.Model >= FirstCoverModel))
         {
-            var kind = (ReferenceCoverKind)(prop.Model - FirstCoverModel);
-            if (kind == ReferenceCoverKind.TallGrass && prop.Placement.Scale > ReedSize * .8f - .001f)
-                kind = ReferenceCoverKind.Reeds;
-            kinds[(int)kind]++;
+            var reeds = prop.Model == CoverModel(ReferenceCoverKind.Reeds) && prop.Placement.Scale > ReedSize * .8f - .001f;
+            var kind = prop.Model >= FirstDetailModel ? ((ReferenceDetailKind)(prop.Model - FirstDetailModel)).ToString()
+                : (reeds ? ReferenceCoverKind.Reeds : (ReferenceCoverKind)(prop.Model - FirstCoverModel)).ToString();
+            kinds[kind] = kinds.GetValueOrDefault(kind) + 1;
             triangles += _assets[prop.Model].Far.Indices.Length / 3;
             var up = Unit(prop.Position);
             var height = Length(prop.Position) - planet.Descriptor.RadiusMeters - (planet.Climate?.WaterLevel(up) ?? 0);
-            Check(planet.Climate is null || height > (kind == ReferenceCoverKind.Reeds ? -.4 : .1), $"{kind} grow in the water, {height:F2} m.");
+            Check(planet.Climate is null || height > (reeds ? -.4 : .1), $"{kind} grow in the water, {height:F2} m.");
             Check(Math.Abs(Length(prop.Position) - planet.Descriptor.RadiusMeters - ExpectedElevation(prop.Position)) < CoverDugMeters + .01,
                 $"{kind} grow on dug ground.");
             Check(!ClearsLandingPad(prop.Position), $"{kind} grow on the landing pad.");
@@ -213,8 +213,8 @@ internal sealed partial class ReferenceProps
         var covered = _soft.Values.Count(static cell => cell.Placements.Any(static prop => prop.ModelIndex >= FirstCoverModel));
         Check(covered < CoverCellCapacity, "The ground cover reaches its limit of cells and ends in view.");
         Check(_soft.Values.All(cell => cell.Placements.Length <= CellPlaces), "A cell holds more props than places.");
-        return $"{kinds.Sum()} patches in reach ({string.Join(", ", kinds.Select(static (count, kind) => (count, kind)).Where(static pair => pair.count > 0)
-            .Select(static pair => $"{pair.count} {(ReferenceCoverKind)pair.kind}"))}), {triangles} far triangles, {covered} covered cells";
+        Check(shown.Values.Any(static prop => prop.Model >= FirstDetailModel), "No small thing lies between the cover.");
+        return $"{kinds.Values.Sum()} patches and small things in reach ({string.Join(", ", kinds.Select(static pair => $"{pair.Value} {pair.Key}"))}), {triangles} far triangles, {covered} covered cells";
     }
 
     internal IEnumerable<ConstructionBox?> SolidForProof => _solid.OrderBy(static pair => pair.Key.Cell.X).ThenBy(static pair => pair.Key.Cell.Y)

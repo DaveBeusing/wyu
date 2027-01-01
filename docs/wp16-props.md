@@ -72,8 +72,10 @@ keep the four old models, so their draws and hashes stay comparable.
 - **Undergrowth:** ferns and bushes stand only where a clump of grass stood. They stop nobody. Building blocks hide them like grass and cover.
 - **Rule:** Far Horizon has no climate. `ReferenceBiomes.Climate` gives each biome the zones that suit its ground, and `ReferencePlants.Dress`
   and `ReferenceCover` choose from them. All of it is a picture only and may change.
-- **Limits:** the 16 plant models, the building parts and a loose body fill the 48 models of one stream.
-- **Cost:** `WYU_GROUND_COVER=off` leaves the cover out. GPU time and the look in the game are NOT RUN.
+- **Small things:** [those of Summit Sea](summit-sea.md#small-things-on-the-ground) lie between the cover here too, except what only the sea leaves behind.
+- **Distant crowns:** trees on the hills do not know the buildings outside the terrain window.
+- **Limits:** the 27 models of plants and small things, the building parts and a loose body take 59 of the 64 models of one stream.
+- **Cost:** `WYU_GROUND_COVER=off` leaves the cover and the small things out. GPU time and the look in the game are NOT RUN.
 
 `--world-catalogue-proof` compares old and new plants in all three biomes of two seeds.
 

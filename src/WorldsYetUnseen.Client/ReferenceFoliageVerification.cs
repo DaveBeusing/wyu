@@ -40,6 +40,25 @@ internal static class ReferenceFoliageVerification
             var climate = new ClimateSample(10, .5, 0, ClimateZone.Meadow, default);
             Require((ReferenceFoliage.CoverTint(kind, climate, new(.5f), ulong.MaxValue) & 0xffffff) != 0xffffff, "A cover tint is cut off.");
         }
+        foreach (var (kind, near, far) in new (ReferenceDetailKind, int, int)[]
+        {
+            (ReferenceDetailKind.Branches, 134, 16), (ReferenceDetailKind.Stones, 348, 48), (ReferenceDetailKind.YoungSpruce, 292, 44), (ReferenceDetailKind.YoungBroadleaf, 198, 42),
+            (ReferenceDetailKind.Mushrooms, 338, 36), (ReferenceDetailKind.TallHerbs, 243, 81), (ReferenceDetailKind.DryShrub, 308, 50), (ReferenceDetailKind.Agave, 104, 52),
+            (ReferenceDetailKind.Moss, 312, 52), (ReferenceDetailKind.LargeLeaves, 204, 60), (ReferenceDetailKind.Seaweed, 448, 61),
+        })
+        {
+            var asset = ReferenceFoliage.Detail[(int)kind];
+            VerifyMesh(() => ReferenceFoliage.DetailMesh(kind, 0), near, asset.Model.Radius);
+            VerifyMesh(() => ReferenceFoliage.DetailMesh(kind, 1), far, asset.Model.Radius);
+            // A building block clears what stands within this distance of it.
+            Require(asset.Model.Radius < 1.6f, $"{kind} are too large to pass for a small thing.");
+            var (detailed, coarse) = (ReferenceFoliage.Bounds(asset.Near.Positions), ReferenceFoliage.Bounds(asset.Far.Positions));
+            var jump = Vector3.Max(Vector3.Abs(detailed.Low - coarse.Low), Vector3.Abs(detailed.High - coarse.High));
+            Require(MathF.Max(jump.X, jump.Z) < 0.2f && jump.Y < 0.12f, $"{kind} change their size with their detail: {detailed} and {coarse}.");
+            var climate = new ClimateSample(10, .5, 0, ClimateZone.Meadow, default);
+            foreach (var beach in new[] { false, true })
+                Require((ReferenceFoliage.DetailTint(kind, climate, Vector3.One, beach, ulong.MaxValue) & 0xffffff) is not (0xffffff or 0), "A detail tint is cut off.");
+        }
         foreach (var tree in new Func<int, RenderMesh>[] { ReferenceFoliage.Tree, ReferenceFoliage.Broadleaf })
         {
             var (near, far) = (Outline(tree(0)), Outline(tree(1)));
