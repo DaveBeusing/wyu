@@ -339,6 +339,29 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
         void ReportProfile(string? result) => ReportConsole("profile", result);
 
+        // Loads and shows the terrain around the player once the render origin is too far behind.
+        async ValueTask<bool> ChangeOriginAsync()
+        {
+            var origin = terrain.View.Frame;
+            if (!origin.TryRebase(state.Position, out var rebased))
+                return false;
+            SuspendAudio();
+            if (profile?.IsComparing == true)
+                ReportProfile(profile.Interrupt("Profile render origin changed."));
+            var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
+                ? Stopwatch.GetTimestamp() : 0;
+            var holdStarted = BiomeMeasurements.Start();
+            var walkWindow = TakeWalkSelection(origin.Revision, state.Position) ??
+                SelectTerrain(state.Position, state.Heading);
+            using (var prebuilt = await TakeWalkTerrainAsync(walkWindow).ConfigureAwait(false))
+                await LoadAsync(terrain, renderHost.Active, state.Position, state.Heading, rebased, token,
+                    reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt,
+                    predicted: walkWindow).ConfigureAwait(false);
+            BiomeMeasurements.Write("walk-hold", holdStarted);
+            OrbitPbrMeasurements.WriteCrossing(steps, _published.Generation, crossingStarted);
+            return true;
+        }
+
         while (await cadence.WaitForNextTickAsync(token).ConfigureAwait(false))
         {
             using var audioIteration = _audioEvidence?.MeasureIteration();
@@ -496,26 +519,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 await VerifyWindowHoldAsync(renderer, token).ConfigureAwait(false);
                 exercisedWindow = true;
             }
-            var next = terrain.View.Frame;
-            if (next.TryRebase(state.Position, out var rebased))
-            {
-                SuspendAudio();
-                if (profile?.IsComparing == true)
-                    ReportProfile(profile.Interrupt("Profile render origin changed."));
-                var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
-                    ? Stopwatch.GetTimestamp() : 0;
-                var holdStarted = BiomeMeasurements.Start();
-                var walkWindow = TakeWalkSelection(next.Revision, state.Position) ??
-                    SelectTerrain(state.Position, state.Heading);
-                using (var prebuilt = await TakeWalkTerrainAsync(walkWindow).ConfigureAwait(false))
-                    await LoadAsync(terrain, renderer, state.Position, state.Heading, rebased, token,
-                        reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt,
-                        predicted: walkWindow).ConfigureAwait(false);
-                BiomeMeasurements.Write("walk-hold", holdStarted);
-                OrbitPbrMeasurements.WriteCrossing(steps, _published.Generation, crossingStarted);
-                // A new tick must capture focus, surface and keys after the potentially long load.
+            // A new tick must capture focus, surface and keys after the potentially long load.
+            if (await ChangeOriginAsync().ConfigureAwait(false))
                 continue;
-            }
             var saveRequested = Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave);
             if (!scripted && _caveExitWaypoint >= 0 && !loadHeld && !_constructionOpen && Keys.Pressed(input, GameKey.Scan))
                 Notice(ScanClimbNotice);
@@ -634,6 +640,12 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 if (scripted) throw new InvalidOperationException($"Scripted movement held at step {steps} ({status}).");
             }
 
+            // The first image of the new origin shows this step, so the player loses none. The scripted route and
+            // R09 keep their measured order, and a dead player returns to the start instead.
+            if (!scripted && !MeasureR09 && prepared is not null && outcome.Status == BarrierStatus.Committed &&
+                ReadInventory()?.Life.State.IsDead != true && await ChangeOriginAsync().ConfigureAwait(false))
+                continue;
+
             // The scripted look sweep changes the camera independently of the fixed traversal input.
             if (scripted)
                 _yaw = steps is >= 60 and <= 80 ? (steps - 60) * (MathF.Tau / 20) : 0;
@@ -679,7 +691,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     OrbitPbrMeasurements.WriteFrame("surface", steps, frame, _published.Generation,
                         presentStarted, orbitReceipt, renderer);
             }
-            if (steps == FirstMeasuredSteps && firstSteps.Started != 0)
+            if (steps >= FirstMeasuredSteps && firstSteps.Started != 0)
             {
                 BiomeMeasurements.WriteStop("first-steps", firstSteps);
                 firstSteps = default;

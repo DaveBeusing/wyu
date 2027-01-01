@@ -20,6 +20,8 @@ takeoff keeps the image too. The first load of a world, a landing, a distant des
 every load of an R09 session present a neutral mask instead. Movement
 reopens at a later BeginTick after D3D12 acknowledges the matching frame.
 Camera frames use the same view and origin as the committed terrain.
+The load follows the step that crosses the distance, and its first image shows
+that step. The scripted route and R09 sessions load at the next tick instead.
 
 The render origin moves after 12 m. From 8 m on, the client builds the terrain
 for the expected crossing in the background while the player keeps walking,
