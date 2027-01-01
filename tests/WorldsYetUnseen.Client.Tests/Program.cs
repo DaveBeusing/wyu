@@ -25,6 +25,8 @@ internal static class Program
             (nameof(AudioEvidenceTests.StoppedEvidenceSeparatesIntentTimingAndAdmissions), AudioEvidenceTests.StoppedEvidenceSeparatesIntentTimingAndAdmissions),
             (nameof(AudioEvidenceTests.FixedBoundsAndEmptySamplesRemainExplicit), AudioEvidenceTests.FixedBoundsAndEmptySamplesRemainExplicit),
             (nameof(AudioEvidenceTests.UnstoppedOutputAndExistingReportCannotBecomeSuccess), AudioEvidenceTests.UnstoppedOutputAndExistingReportCannotBecomeSuccess),
+            (nameof(TerrainImageHoldTests.WalkingAndDiggingKeepTheImage), TerrainImageHoldTests.WalkingAndDiggingKeepTheImage),
+            (nameof(TerrainImageHoldTests.OtherPlacesNeedTheMask), TerrainImageHoldTests.OtherPlacesNeedTheMask),
             (nameof(DisplayScaleTests.WindowSizesKeepTheirShapeAtCommonScales), DisplayScaleTests.WindowSizesKeepTheirShapeAtCommonScales),
             (nameof(DisplayScaleTests.UnitsNeverExceedTheWindow), DisplayScaleTests.UnitsNeverExceedTheWindow),
             (nameof(DisplayScaleTests.MouseTurnsTheViewEquallyFar), DisplayScaleTests.MouseTurnsTheViewEquallyFar),

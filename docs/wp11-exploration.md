@@ -14,8 +14,10 @@ are development diagnostics. Production budgets remain open.
 
 The host streams a four-brick-wide window, checks the spawn against its
 committed collision, then uses Groundwork's fixed 60 Hz movement step.
-On a rebase it closes movement, presents a neutral mask, builds one bounded
-terrain candidate, and publishes its prepared geometry through Core. Movement
+On a rebase it closes movement, keeps the last image in the window, builds one
+bounded terrain candidate, and publishes its prepared geometry through Core. A
+takeoff keeps the image too. The first load of a world, a landing, a distant destination and
+every load of an R09 session present a neutral mask instead. Movement
 reopens at a later BeginTick after D3D12 acknowledges the matching frame.
 Camera frames use the same view and origin as the committed terrain.
 
@@ -29,7 +31,7 @@ right after the last crossing. A crossing that comes before the build of the
 same window has finished waits for the rest of it instead of starting again.
 Falls do not count towards the three predictions per origin.
 The load at the crossing then takes over matching bricks and meshes, so the
-neutral mask no longer covers their generation. A missing or
+held image no longer covers their generation. A missing or
 outdated build only costs time: the load selects, admits and publishes its own
 terrain as before. R09 measurements and sessions with loose rocks never build
 ahead. Distant hills with their trees and rocks are built at the same time if
