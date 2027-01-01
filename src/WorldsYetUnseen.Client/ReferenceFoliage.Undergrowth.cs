@@ -80,48 +80,39 @@ internal static partial class ReferenceFoliage
     internal static RenderMesh Bush(int lod)
     {
         var near = lod == 0;
-        var leaves = near ? BushNearTriangles : BushFarTriangles;
         var corners = new List<Corner>();
-        for (var leaf = 0; leaf < leaves; leaf++)
-        {
-            var seed = (uint)(leaf * 8 + 30_000);
-            // Even heights and the golden angle spread the leaves over the dome.
-            var height = (leaf + 0.5f) / leaves;
-            var ring = MathF.Sqrt(1 - height * height);
-            var angle = leaf * 2.39996f;
-            var outward = new Vector3(ring * MathF.Cos(angle), height, ring * MathF.Sin(angle));
-            // Three humps instead of a ball.
-            var depth = (0.62f + 0.38f * Random(seed)) * (0.88f + 0.12f * MathF.Cos(3 * angle));
-            var place = outward * new Vector3(0.60f, 0.62f, 0.60f) * depth + Vector3.UnitY * 0.02f;
-            var across = Vector3.Normalize(Vector3.Cross(outward, new(Random(seed + 1) - 0.5f, 0.3f + Random(seed + 2), Random(seed + 3) - 0.5f)));
-            var along = Vector3.Normalize(Vector3.Cross(across, outward) + outward * 0.7f);
-            var size = (near ? 0.105f : 0.20f) * (0.8f + 0.4f * Random(seed + 4));
-            var light = Vector3.One * Math.Clamp((0.30f + 0.62f * place.Y / 0.6f) * (0.45f + 0.65f * depth) + 0.14f * Random(seed + 5), 0.12f, 1);
-            corners.AddRange([new(place - across * size - along * (0.5f * size), default, light * 0.65f, default, Leaf),
-                new(place + across * size - along * (0.5f * size), default, light * 0.65f, default, Leaf), new(place + along * (1.3f * size), default, light, default, Leaf)]);
-        }
+        if (near)
+            Shells(corners, BushClumps, 40, 0.86f, 0.7f, Light);
+        else
+            Sprays(corners, BushClumps, 1.08f, 33_300, Light);
+        Leaves(corners, BushClumps, (near ? BushNearTriangles : BushFarTriangles) - corners.Count / 3, near ? 0.125f : 0.22f, 30_000, Light);
         return Plain(corners);
+
+        static float Light(Vector3 place, float up) => (0.72f + 0.28f * up) * Math.Clamp(0.36f + 1.05f * place.Y, 0.2f, 1);
     }
 
-    // Middle and radius of the round parts of a crown. Together they are as wide and as high as a spruce.
-    private static readonly Vector4[] CrownParts =
+    private static readonly Clump[] BushClumps =
     [
-        new(0, 2.60f, 0, 0.72f), new(0.12f, 3.62f, 0.05f, 0.52f), new(-0.42f, 3.22f, -0.38f, 0.54f), new(0.62f, 3.02f, -0.36f, 0.50f),
-        new(0.30f, 3.00f, 0.66f, 0.52f), new(-0.72f, 2.70f, 0.34f, 0.54f), new(0.86f, 2.28f, 0.26f, 0.48f), new(0.10f, 2.18f, -0.84f, 0.50f),
-        new(-0.70f, 2.08f, -0.46f, 0.48f), new(-0.22f, 2.05f, 0.80f, 0.48f),
+        new(new(0.02f, 0.26f, 0), new(0.36f, 0.34f, 0.36f)), new(new(0.27f, 0.20f, 0.14f), new(0.29f, 0.24f, 0.29f)),
+        new(new(-0.26f, 0.22f, 0.16f), new(0.29f, 0.26f, 0.29f)), new(new(-0.04f, 0.19f, -0.29f), new(0.30f, 0.24f, 0.28f)),
     ];
 
-    // The leaves hide the inside of a far crown almost completely, so the smallest closed shape is enough.
-    private static readonly Vector3[] Octahedron = [Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ];
-    private static readonly uint[] OctahedronTriangles = [0, 2, 4, 4, 2, 1, 1, 2, 5, 5, 2, 0, 0, 4, 3, 4, 1, 3, 1, 5, 3, 5, 0, 3];
+    // The round parts of a crown. Together they are as wide and as high as a spruce.
+    private static readonly Clump[] BroadleafClumps =
+    [
+        new(new(0.05f, 2.75f, 0), new(0.74f, 0.70f, 0.74f)), new(new(0.10f, 3.66f, 0.05f), new(0.56f, 0.46f, 0.56f)),
+        new(new(-0.48f, 3.24f, -0.40f), new(0.56f, 0.46f, 0.56f)), new(new(0.62f, 3.10f, -0.40f), new(0.54f, 0.44f, 0.54f)),
+        new(new(0.30f, 3.06f, 0.68f), new(0.56f, 0.44f, 0.56f)), new(new(-0.76f, 2.72f, 0.36f), new(0.56f, 0.42f, 0.56f)),
+        new(new(0.84f, 2.36f, 0.28f), new(0.54f, 0.40f, 0.54f)), new(new(0.12f, 2.28f, -0.86f), new(0.54f, 0.42f, 0.54f)),
+        new(new(-0.74f, 2.12f, -0.48f), new(0.52f, 0.40f, 0.52f)), new(new(-0.24f, 2.06f, 0.82f), new(0.52f, 0.40f, 0.52f)),
+    ];
 
-    /// <summary>A tree with a round crown of leaves around a dark inside. Far away fewer and larger leaves keep the outline.</summary>
+    /// <summary>A tree whose limbs carry round clumps of leaves. Far away fewer and larger leaves cover the same clumps.</summary>
     internal static RenderMesh Broadleaf(int lod) => Plain(BroadleafCorners(lod));
 
     private static List<Corner> BroadleafCorners(int lod)
     {
         var near = lod == 0;
-        var middle = new Vector3(0, 2.6f, 0);
         var corners = new List<Corner>();
         var sides = near ? 7 : 3;
         for (var side = 0; side < sides; side++)
@@ -129,34 +120,18 @@ internal static partial class ReferenceFoliage
             Corner foot0 = Wood(side, -Root, 0.19f), foot1 = Wood(side + 1, -Root, 0.19f), top0 = Wood(side, 2, 0.11f), top1 = Wood(side + 1, 2, 0.11f);
             corners.AddRange([foot0, top0, foot1, foot1, top0, top1]);
         }
-
-        var (points, triangles) = near ? ReferenceStones.Icosphere(1) : (Octahedron, OctahedronTriangles);
-        var shell = new Corner[points.Length];
-        for (var index = 0; index < points.Length; index++)
+        if (near)
         {
-            var reach = Reach(points[index]) * (near ? 0.86f : 1);
-            var place = middle + points[index] * reach;
-            shell[index] = new(place, default, Vector3.One * 0.6f * Light(place, reach), default, Leaf);
+            // The lowest clumps hang free, so their limbs are seen from below.
+            foreach (var clump in BroadleafClumps.AsSpan(5))
+                Limb(corners, new(0, 1.55f, 0), clump.Middle, 0.06f, 0.03f, 3, 0.35f, Bark);
+            Shells(corners, BroadleafClumps, 110, 0.84f, 0.7f, Light);
+            Leaves(corners, BroadleafClumps, BroadleafNearTriangles - corners.Count / 3, 0.15f, 51_000, Light);
         }
-        foreach (var index in triangles)
-            corners.Add(shell[index]);
-
-        var leaves = near ? BroadleafNearTriangles - 80 - 14 : BroadleafFarTriangles - 8 - 6;
-        for (var leaf = 0; leaf < leaves; leaf++)
+        else
         {
-            var seed = (uint)(leaf * 8 + 51_000);
-            // Even heights and the golden angle spread the leaves over the crown.
-            var height = 1 - 2 * (leaf + 0.5f) / leaves;
-            var ring = MathF.Sqrt(1 - height * height);
-            var outward = new Vector3(ring * MathF.Cos(leaf * 2.39996f), height, ring * MathF.Sin(leaf * 2.39996f));
-            var reach = Reach(outward) * ((near ? 0.80f : 0.78f) + 0.26f * Random(seed));
-            var place = middle + outward * reach;
-            var across = Vector3.Normalize(Vector3.Cross(outward, new(Random(seed + 1) - 0.5f, Random(seed + 2) - 0.5f, Random(seed + 3) - 0.5f)));
-            var along = Vector3.Normalize(Vector3.Cross(across, outward) + outward * (0.2f + 0.8f * Random(seed + 6)));
-            var size = (near ? 0.100f : 0.320f) * (0.7f + 0.6f * Random(seed + 4));
-            var light = Vector3.One * Math.Clamp(Light(place, reach) + 0.20f * (Random(seed + 5) - 0.5f), 0.12f, 1);
-            corners.AddRange([new(place - across * size - along * (0.6f * size), default, light * 0.7f, default, Leaf),
-                new(place + across * size - along * (0.6f * size), default, light * 0.7f, default, Leaf), new(place + along * (1.3f * size), default, light, default, Leaf)]);
+            Sprays(corners, BroadleafClumps, 1.20f, 54_000, Light);
+            Leaves(corners, BroadleafClumps.AsSpan(1), BroadleafFarTriangles - corners.Count / 3, 0.30f, 53_000, Light);
         }
         return corners;
 
@@ -166,24 +141,9 @@ internal static partial class ReferenceFoliage
             return new(new(cos * radius, height, sin * radius), new(cos, 0, sin), Bark * (0.70f + 0.18f * cos - (height > 1 ? 0.35f : 0)), new((float)side / sides, height));
         }
 
-        // Dark below and between the round parts.
-        static float Light(Vector3 place, float reach) =>
-            Math.Clamp((0.42f + 0.50f * (place.Y - 1.6f) / 2.4f) * (0.95f * reach - 0.05f), 0.12f, 1);
-
-        // The outermost surface of all parts, seen from the middle of the crown.
-        float Reach(Vector3 direction)
-        {
-            var reach = 0f;
-            foreach (var part in CrownParts)
-            {
-                var offset = new Vector3(part.X, part.Y, part.Z) - middle;
-                var along = Vector3.Dot(offset, direction);
-                var room = part.W * part.W - offset.LengthSquared() + along * along;
-                if (room > 0)
-                    reach = MathF.Max(reach, along + MathF.Sqrt(room));
-            }
-            return reach;
-        }
+        // Dark below each clump and towards the middle and the foot of the crown.
+        static float Light(Vector3 place, float up) => (0.66f + 0.30f * up) *
+            Math.Clamp(0.30f + 0.28f * (place.Y - 1.6f) + 0.30f * MathF.Sqrt(place.X * place.X + place.Z * place.Z), 0.25f, 1);
     }
 
     /// <summary>A broken trunk along the X axis with moss on top. It lies partly in the ground.</summary>

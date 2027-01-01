@@ -87,7 +87,7 @@ public static class ReferencePlants
 
     private static double Share(in ClimateSample climate, ReadOnlySpan<double> chances) => Share(climate.Weights, chances);
 
-    private static double Share(in ClimateWeights weights, ReadOnlySpan<double> chances)
+    internal static double Share(in ClimateWeights weights, ReadOnlySpan<double> chances)
     {
         var sum = 0d;
         for (var zone = 0; zone < chances.Length; zone++)

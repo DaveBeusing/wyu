@@ -39,8 +39,12 @@ places the same props.
 for views without texture maps. Prop IDs, places, scales, model spheres, LOD distances, collision and saves do not change.
 
 - **Grass:** a clump of thin bent blades, dark at the root, some of them dry.
-- **Trees:** a spruce with whorls of single drooping branches around dark jagged skirts. Far away the skirts
-  alone are the crown, as bright as the near crown. The textured world draws the same shapes with the bark and needle maps that it already loads. The tree preview modes keep their own mesh.
+- **Trees:** a spruce with whorls of hanging boughs around dark jagged skirts. Each bough has twigs on both sides. Far away the skirts
+  alone are the crown, with spikes of uneven length and height. The textured world keeps whole branches instead of twigs, with the bark
+  and needle maps that it already loads, because the map draws the needles. The tree preview modes keep their own mesh.
+- **Round crowns:** broadleaf trees and bushes are made of rounded clumps. The leaves lie along the surface of their clump, so the sun
+  lights each clump from one side, and below it is dark. Far away the same clumps are a few large sprays of leaves.
+  `--cooked-static-asset-proof` checks that near and far crowns cover the same area in the same light, within 12 %.
 - **Rocks and scree:** the shapes of the textured stones. Rocks use the coarse Boulder 01 up close and a small sphere wrapped
   around it far away. They have no normals, so light from above is part of the colors.
 - **Colors:** all colors are linear light. The instance tint is the brightest color of a prop, with a small seeded variation.
@@ -89,8 +93,10 @@ keep the four old models, so their draws and hashes stay comparable.
 - **Undergrowth:** ferns and bushes stand only where a clump of grass stood. They stop nobody. Building blocks hide them like grass and cover.
 - **Rule:** Far Horizon has no climate. `ReferenceBiomes.Climate` gives each biome the zones that suit its ground, and `ReferencePlants.Dress`
   and `ReferenceCover` choose from them. All of it is a picture only and may change.
-- **Limits:** the 16 plant models, the building parts and a loose body fill the 48 models of one stream.
-- **Cost:** `WYU_GROUND_COVER=off` leaves the cover out. GPU time and the look in the game are NOT RUN.
+- **Small things:** [those of Summit Sea](summit-sea.md#small-things-on-the-ground) lie between the cover here too, except what only the sea leaves behind.
+- **Distant crowns:** trees on the hills do not know the buildings outside the terrain window.
+- **Limits:** the 27 models of plants and small things, the building parts and a loose body take 59 of the 64 models of one stream.
+- **Cost:** `WYU_GROUND_COVER=off` leaves the cover and the small things out. GPU time and the look in the game are NOT RUN.
 
 `--world-catalogue-proof` compares old and new plants in all three biomes of two seeds.
 

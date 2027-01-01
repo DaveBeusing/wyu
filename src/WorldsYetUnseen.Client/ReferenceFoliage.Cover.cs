@@ -28,7 +28,7 @@ internal static partial class ReferenceFoliage
         [.. Enumerable.Range(0, (int)ReferenceCoverKind.Reeds).Select(static kind => Patch((ReferenceCoverKind)kind))]);
 
     /// <summary>The models of the ground cover, in the order of <see cref="ReferenceCoverKind"/>. All models of a world and of
-    /// the buildings share the 48 places of one stream.</summary>
+    /// the buildings share the 64 places of one stream.</summary>
     internal static D3D12PropAsset[] Cover => LazyCover.Value;
 
     internal static RenderMesh CoverMesh(ReferenceCoverKind kind, int lod) => kind switch
@@ -264,4 +264,7 @@ internal static partial class ReferenceFoliage
 
     // The same for a part of a plant that lets sunlight through.
     private static Corner Green(Vector3 place, Vector3 color) => Tone(place, color) with { Leaf = Leaf };
+
+    // The normal follows the whole crown, not the single leaf. Its length is 1.
+    private static Corner Green(Vector3 place, Vector3 color, Vector3 normal) => Green(place, color) with { Normal = normal };
 }

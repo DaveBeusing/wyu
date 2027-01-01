@@ -165,7 +165,7 @@ internal sealed partial class VolumeExploration
             _snowGroundWaterClear = reference?.Climate is not null && SnowGroundWaterClear(camera.Position, eye, shelter, x, y, tops);
         }
         return new(_rainFall, ToVector3(shelter.East), ToVector3(shelter.Up), new((float)eye.East, (float)eye.North, (float)eye.Up),
-            seconds, DropLight(light), _rainGround)
+            seconds, Vector3.Lerp(DropLight(light), FlakeLight(camera, DropLight(light)), _rainSnow), _rainGround)
         {
             Snow = _rainSnow,
             GroundSnow = reference?.Climate is not null && _snowGroundWaterClear && _snowGroundDepositsClear &&
@@ -254,4 +254,15 @@ internal sealed partial class VolumeExploration
     /// <summary>A drop gathers the light of the sky and the clouds around it. A quarter of the sunlight that enters the
     /// clouds is close to the brightness of a rain deck from below, by day and at night.</summary>
     internal static Vector3 DropLight(CloudIllumination light) => (.25f * light.SunRadiance + light.SkyRadiance) / (4 * MathF.PI);
+
+    /// <summary>A flake is as white as fresh snow, so it takes at least the light that level ground takes. The ground gets
+    /// more light at night than the clouds do. With the light of a drop, flakes would look black in front of it.</summary>
+    internal static Vector3 FlakeLight(in VolumeCamera camera, Vector3 drop)
+    {
+        var up = Vector3.Normalize(ProceduralGlobe.Float(camera.Position));
+        var ground = camera.Sunlight is { } sun
+            ? sun.Ambient + Math.Max(0, Vector3.Dot(up, sun.Direction)) * sun.Direct
+            : new(camera.Tint.X, camera.Tint.Y, camera.Tint.Z);
+        return Vector3.Max(drop, ground);
+    }
 }
