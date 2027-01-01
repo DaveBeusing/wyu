@@ -16,6 +16,23 @@ start to get the previous uniform daylight without shadows. The setting is
 never saved. Measurements with limits from the time before shadows set it to
 `off` themselves.
 
+## Fine structure
+
+Ground and cave walls have a fine structure of bumps and brighter and darker patches with cells from 67 cm down to
+1 cm. It is on wherever the sunlight or the light of a cave applies. `WYU_TERRAIN_GRAIN=off` before the start leaves
+both smooth, and `WYU_WP15=off` removes it with the light. The engine draws it in the pixel shader
+(`VolumeCamera.TerrainGrain`, `docs/architecture/terrain-grain.md` in Groundwork). It fades out with distance and
+changes no shape, collision or saved data.
+
+The top byte of the ground color is its strength. Rock, soil, grass, the floor of forests and cave walls show all of
+it. In Summit Sea sand shows 45 % and snow 30 %, because the same bumps look dirty on bright ground. The strength
+blends with the same shares as the colors, see `ReferenceClimate.Surface`. `Color` stays opaque, and the globe uses
+only that one.
+
+On the reference machine an engine build of 31 December 2026 needed 0.06 ms more GPU time for each picture of open
+ground and 0.10 to 0.20 ms more where a cave wall filled it. In the cave the GPU ran at 230 to 1,070 MHz. All with full
+strength at 1920 x 1080. Time and look of this version in the game are NOT RUN.
+
 ## Windows checks
 
 Set WYU_WP15_PROBE=route and run the Release client with

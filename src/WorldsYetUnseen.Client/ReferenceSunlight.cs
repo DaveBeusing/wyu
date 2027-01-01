@@ -11,6 +11,9 @@ internal static class ReferenceSunlight
     // On by default. WYU_WP15=off keeps the previous uniform daylight without terrain shadows.
     internal static bool Enabled { get; } = IsEnabled(Environment.GetEnvironmentVariable("WYU_WP15"));
 
+    /// <summary>Fine structure on the ground and on cave walls. It needs the sunlight. WYU_TERRAIN_GRAIN=off leaves both smooth.</summary>
+    internal static bool Grain { get; } = Enabled && IsEnabled(Environment.GetEnvironmentVariable("WYU_TERRAIN_GRAIN"));
+
     private static bool IsEnabled(string? mode) => mode != "off";
 
     // The legacy globe has vertex colors but no normals. Approximate its tint using the local radial normal.
@@ -47,6 +50,7 @@ internal static class ReferenceSunlight
             Tint = Vector4.One,
             Sunlight = sunlight,
             TerrainShadows = sunlight.Direct.X > 0,
+            TerrainGrain = Grain,
         };
     }
 

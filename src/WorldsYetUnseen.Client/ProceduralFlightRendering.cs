@@ -178,7 +178,10 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal void SetBiomes(ReferenceBiomes biomes)
     {
         Biomes = biomes;
-        _colorEvaluator = [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, normal, material) => biomes.Color(position, normal, material);
+        // Only frames with fine structure read its strength from the top byte. All others need opaque colors.
+        _colorEvaluator = ReferenceSunlight.Grain
+            ? [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, normal, material) => biomes.Surface(position, normal, material)
+            : [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, normal, material) => biomes.Color(position, normal, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
         RuntimeHelpers.PrepareDelegate(_colorEvaluator);

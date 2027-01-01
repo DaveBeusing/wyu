@@ -82,6 +82,11 @@ public sealed class ReferenceBiomes
     public uint Color(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
         ? climate.Color(position, material, Level(position, normal)) : Color(position, material);
 
+    /// <summary>The same color with the strength of the fine structure in the top byte. Ground without a climate shows all of it.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public uint Surface(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
+        ? climate.Surface(position, material, Level(position, normal)) : Color(position, material);
+
     private static double Level(PlanetVector position, Vector3 normal)
     {
         var along = position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z;

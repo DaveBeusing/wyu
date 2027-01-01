@@ -38,6 +38,7 @@ internal static class CaveLight
                 lamp > 0 ? lamp * LampDirect : sun * SunDirect, Vector3.Lerp(SunAmbient, LampAmbient, inside)),
             // The lamp sits at the eye, so nothing the player sees lies in its shadow.
             TerrainShadows = sun > 0,
+            TerrainGrain = ReferenceSunlight.Grain,
             ClearColor = Vector4.Lerp(camera.ClearColor, new(Darkness, 1), Fade(depth, SkyFade, SkyEnd)),
             Fog = inside > 0 ? new(Darkness, LampNear, LampReach, inside * MaximumHaze) : null,
         };
@@ -80,6 +81,7 @@ internal static class CaveLight
             var lamp = before.Sunlight!.Value;
             Require(!before.TerrainShadows && Vector3.Distance(lamp.Direction, -forward) < 1e-5f && lamp.Direct.X > 3 * lamp.Ambient.X && before.Fog is not null,
                 "Deep in a cave the lamp must follow the view and outshine the ambient light.");
+            Require(before.TerrainGrain == ReferenceSunlight.Grain, "Cave walls must keep their fine structure in the light of the lamp.");
         }
 
         static void Require(bool condition, string message)
