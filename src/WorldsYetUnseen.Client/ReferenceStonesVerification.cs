@@ -69,18 +69,19 @@ internal static class ReferenceStonesVerification
                 for (var model = 0; model < models; model++)
                     Require(!ordinary[model].CastsShadow && casting[model] == ordinary[model] with { CastsShadow = model != 0 && model < ReferenceProps.FirstCoverModel },
                         "The shadow setting must mark all props but grass and ground cover and change nothing else.");
-                var soft = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true) { BlendsModels = true, Fade = ReferenceProps.GameFade };
+                var soft = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true, plants: models == all) { BlendsModels = true, Fade = ReferenceProps.GameFade };
                 for (var model = 0; model < models; model++)
                     Require(soft.RenderAssets[model] == casting[model] with { BlendsMeshes = model < ReferenceProps.FirstCoverModel },
                         "The soft detail setting must mark all props but ground cover and change nothing else.");
                 // The game draws them on one stream with the building blocks. Without soft appearance there is nothing to blend.
                 _ = new ConstructionVisuals().CreateStream(soft);
-                var hard = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true) { BlendsModels = true };
+                var hard = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true, plants: models == all) { BlendsModels = true };
                 Require(hard.RenderAssets.SequenceEqual(casting), "Props that appear at once must not blend.");
                 _ = new ConstructionVisuals().CreateStream(hard);
             }
         // Ground cover stands so dense that it stays out. Other props beyond the candidates of the lattice need their own count here before they may blend.
-        var blends = Math.Max(ReferenceProps.MostBlends(planet, 4), ReferenceProps.MostBlends(green, ReferenceProps.FirstCoverModel + ReferenceFoliage.Cover.Length));
+        var blends = Math.Max(ReferenceProps.MostBlends(planet, 4),
+            Math.Max(ReferenceProps.MostBlends(planet, all, plants: true), ReferenceProps.MostBlends(green, all)));
         Require(blends is > 0 and <= 128, $"Up to {blends} props blend at once. The renderer allows 256 in a frame, and a blend costs two draws.");
         Console.WriteLine($"PASS: textured stones: outward scree at both LODs, smooth and hard edges, ground alignment, tint range, shadow casters and at most {blends} blends at once.");
     }
@@ -153,10 +154,10 @@ internal sealed partial class ReferenceProps
     }
 
     /// <summary>The most props that change between their models around one viewer, over many places on land.</summary>
-    internal static int MostBlends(ReferencePlanet planet, int models)
+    internal static int MostBlends(ReferencePlanet planet, int models, bool plants = false)
     {
         const int places = 64;
-        var props = new ReferenceProps(planet) { BlendsModels = true, Fade = GameFade };
+        var props = new ReferenceProps(planet, plants: plants) { BlendsModels = true, Fade = GameFade };
         var assets = props.RenderAssets.ToArray();
         if (assets.Length != models)
             throw new InvalidOperationException("The count of blends does not know every model of the world.");
@@ -198,7 +199,7 @@ internal sealed partial class ReferenceProps
         var foot = Scale(up, planet.Descriptor.RadiusMeters + elevation);
         var kind = planet.Climate is { } climate
             ? (int)ReferencePlants.Choose(climate.Evaluate(foot), _groves, up, elevation - climate.WaterLevel(up), ordinal, hash, out _)
-            : Kind(ordinal, _biomes.Evaluate(foot).Dominant);
+            : Dress(Kind(ordinal, _biomes.Evaluate(foot).Dominant), up, hash);
         return kind < assets.Length && assets[kind].BlendsMeshes &&
             Length(Subtract(foot, eye)) is var distance && distance > assets[kind].Model.NearEnter && distance < assets[kind].Model.NearExit;
     }
