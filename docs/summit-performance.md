@@ -1,7 +1,9 @@
 # Bounded Summit Sea performance observations
 
-These explicit diagnostics retain the original engine cohort `0.1.0-dev.53053929751.1`.
-They do not change normal play, world recipes, saves, resource budgets or existing
+The GPU pass diagnostic admits only the engine cohort `0.1.0-dev.53127076611.1`. Results
+from the earlier cohort `0.1.0-dev.53053929751.1` belong to those binaries: the water
+shader has changed since then, so water and snow need a new measurement.
+These diagnostics do not change normal play, world recipes, saves, resource budgets or existing
 Sky/Orbit admission. Coordinate an exclusive quiet reference-machine window first.
 Use the reviewed SDK `10.0.403`, a clean committed build and new evidence directories.
 
