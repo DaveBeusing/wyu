@@ -183,7 +183,7 @@ These values are a start for play tests. Hunger, injuries, first aid, radiation,
 - **Air temperature:** middle value plus swing times the height of the sun, minus 0.1 °C for each metre of altitude, minus up to 4 °C in rain. Meadow 16 ± 6 °C, steppe 23 ± 12 °C, highland 5 ± 7 °C. The cave worlds have 14 °C on the surface, because their clock stands still. From 2.5 m below the ground it is always 12 °C. A dry highland night without a coat leaves a third of the health at 14 m and is deadly from about 28 m upwards.
 - **Coat:** a worn coat adds 10 °C, in the cold and in the heat.
 - **Heater:** a warm heater brings 100 m³ of closed room to 20 °C, and the air within 2 m outdoors up to 10 °C higher. The rules are in [Energy Systems](Energy_Systems.md).
-- **Death:** everything carried and worn stays in one bundle at the place of death. The player returns to the start of the world until capsules and chosen places exist. The rules also apply in existing worlds.
+- **Death:** everything carried and worn stays in one bundle at the place of death. The player returns to the bed that was placed or used last, or to the start of the world without one. A bed costs 20 stone, so every world can have one. Rescue capsules come later. The rules also apply in existing worlds.
 
 ## UX principle
 - Do not make players guess why crafting, building, machines or other actions fail: show explicit actionable reasons such as missing material, missing power, invalid connection. Mystery belongs to world exploration, not opaque interface failures.

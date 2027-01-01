@@ -9,7 +9,8 @@ public readonly record struct ConstructionBlock(uint Id, uint AnchorId, short X,
     public bool TryGetGridBounds(out ConstructionGridBounds bounds)
     {
         bounds = default;
-        if (Orientation >= ConstructionOrientation.Count || !ConstructionBlocks.TryGet(Type, out var definition))
+        if (Orientation >= ConstructionOrientation.Count || !ConstructionBlocks.TryGet(Type, out var definition) ||
+            definition.StaysLevel && !ConstructionOrientation.IsLevel(Orientation))
             return false;
 
         // Every block type pivots on the origin corner. A disk orientation is a signed permutation,

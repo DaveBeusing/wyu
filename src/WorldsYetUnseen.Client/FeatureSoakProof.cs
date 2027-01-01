@@ -279,7 +279,7 @@ internal sealed partial class VolumeExploration
             volumeAurora: planet is { HasSea: true } ? new(PreviewClouds: true, PreviewCloudLayers: true, PreviewRain: true) : null)
         {
             UnsavedCave = slot is null && coal ? new(identity, CavePlanet.Seed, coal: true) : null,
-            UnsavedSurface = slot is null && !coal
+            UnsavedPlanet = slot is null && !coal
         };
         exploration._tick = resume?.Tick ?? 0;
         using var terrain = exploration.CreateTerrain(resume);
@@ -854,7 +854,7 @@ internal sealed partial class VolumeExploration
         {
             await game.DropWalkTerrainAsync().ConfigureAwait(false);
             await game.OpenMovementAsync(terrain, token).ConfigureAwait(false);
-            _player = await game.ReturnForProofAsync(terrain, _player, token, place).ConfigureAwait(false);
+            _player = await game.ReturnForProofAsync(terrain, _player, token, place is { } target ? ReturnPlaces(target) : null).ConfigureAwait(false);
             await game.OpenMovementAsync(terrain, token).ConfigureAwait(false);
             // The next window comes from the place of the player, like after a walk.
             await LoadAsync(VolumeWorkClass.Movement, terrain.View.Frame, terrain.View.RendererEpoch, _player.Position).ConfigureAwait(false);

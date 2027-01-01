@@ -4,8 +4,9 @@ namespace WorldsYetUnseen.Gameplay;
 
 /// <param name="Device">Power device that a block of this type carries, or null.</param>
 /// <param name="SizeX">Length in grid cells of 25 cm before rotation.</param>
+/// <param name="StaysLevel">Turns only around the vertical axis.</param>
 public readonly record struct ConstructionBlockDefinition(PowerDeviceKind? Device, byte SizeX, byte SizeY, byte SizeZ,
-    ImmutableArray<InventoryAmount> Cost);
+    ImmutableArray<InventoryAmount> Cost, bool StaysLevel = false);
 
 /// <summary>Size and cost of every block type. Placed blocks depend on the sizes, so a type never changes its size.</summary>
 public static class ConstructionBlocks
@@ -24,6 +25,8 @@ public static class ConstructionBlocks
         [new(InventoryItem.Ore, 8), new(InventoryItem.Stone, 20)]);
     private static readonly ConstructionBlockDefinition Heater = new(PowerDeviceKind.Heater, 2, 3, 2,
         [new(InventoryItem.Ore, 6), new(InventoryItem.Metal, 4)]);
+    // Stone lies in every world, also in those without ore.
+    private static readonly ConstructionBlockDefinition Bed = new(null, 8, 2, 4, [new(InventoryItem.Stone, 20)], StaysLevel: true);
 
     public static bool TryGet(ConstructionBlockType type, out ConstructionBlockDefinition definition)
     {
@@ -39,6 +42,7 @@ public static class ConstructionBlocks
             ConstructionBlockType.StoneLong => StoneLong,
             ConstructionBlockType.Workbench => Workbench,
             ConstructionBlockType.Heater => Heater,
+            ConstructionBlockType.Bed => Bed,
             _ => default
         };
         return definition.SizeX != 0;

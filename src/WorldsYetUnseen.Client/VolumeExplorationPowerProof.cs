@@ -140,7 +140,7 @@ internal sealed partial class VolumeExploration
         await ProveWorkbenchAsync().ConfigureAwait(false);
         await ProveHeaterAsync().ConfigureAwait(false);
         _pitch = 1.5f;
-        Check(await UsePressAsync(take: false).ConfigureAwait(false) == "Aim at a device within 4 m to use it.", "A device out of view was used.");
+        Check(await UsePressAsync(take: false).ConfigureAwait(false) == "Aim at a device or a bed within 4 m to use it.", "A device out of view was used.");
 
         async Task ProveHeaterAsync()
         {

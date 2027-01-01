@@ -156,8 +156,11 @@ internal sealed partial class VolumeExploration
         if (chosen >= 0) _buildType = BuildTypes[chosen];
         if (Pressed(GameKey.Snap)) _constructionSnap = !_constructionSnap;
         if (Pressed(GameKey.NewGrid)) { _buildAnchorId = 0; _forceNewAnchor = true; }
+        var level = ConstructionBlocks.TryGet(_buildType, out var type) && type.StaysLevel;
+        if (level && !ConstructionOrientation.IsLevel(_buildOrientation))
+            _buildOrientation = 0;
         if (Pressed(GameKey.Turn))
-            _buildOrientation = Keys.Held(input, GameKey.Second)
+            _buildOrientation = !level && Keys.Held(input, GameKey.Second)
                 ? ConstructionOrientation.RotateAroundX(_buildOrientation) : ConstructionOrientation.RotateAroundY(_buildOrientation);
 
         // Apply only the candidate the previous frame actually displayed. Changed controls need a new preview.
@@ -234,7 +237,7 @@ internal sealed partial class VolumeExploration
 
         _buildPanel = $"Build · {BlockName(_buildType)} · {BlockCost(_buildType)} · Snap {(_constructionSnap ? "on" : "off")}\n" +
             $"{_buildPreview?.Reason}{(_cableFrom == 0 ? "" : $"\nCable from the {DeviceName(current, _cableFrom)}. Aim at the other device and press {Keys.Name(GameKey.Cable)}.")}\n\n" +
-            $"{Keys.Name(GameKey.Block1)} cube · {Keys.Name(GameKey.Block2)} long · {Keys.Name(GameKey.Block3)} generator\n{Keys.Name(GameKey.Block4)} battery · {Keys.Name(GameKey.Block5)} smelter · {Keys.Name(GameKey.Block6)} junction · {Keys.Name(GameKey.Block7)} workbench · {Keys.Name(GameKey.Block8)} heater\n" +
+            $"{Keys.Name(GameKey.Block1)} cube · {Keys.Name(GameKey.Block2)} long · {Keys.Name(GameKey.Block3)} generator\n{Keys.Name(GameKey.Block4)} battery · {Keys.Name(GameKey.Block5)} smelter · {Keys.Name(GameKey.Block6)} junction · {Keys.Name(GameKey.Block7)} workbench · {Keys.Name(GameKey.Block8)} heater · {Keys.Name(GameKey.Block9)} bed\n" +
             $"{Keys.Name(GameKey.Cable)} cable · {Keys.Name(GameKey.Turn)}/{Keys.Name(GameKey.Second)}+{Keys.Name(GameKey.Turn)} turn · {Keys.Name(GameKey.Snap)} snap · {Keys.Name(GameKey.NewGrid)} new grid\n" +
             $"{Keys.Name(GameKey.Place)} place · {Keys.Name(GameKey.Dismantle)} dismantle · {Keys.Name(GameKey.Build)}/Esc close" +
             (CurrentNotice is { } feedback ? $"\n\n{feedback}" : "");
@@ -327,7 +330,7 @@ internal sealed partial class VolumeExploration
         terrain.BeginTick(begin);
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
         string? reason = "Placement changed. Confirm the refreshed preview.";
-        if ((slot?.ReadOnly == false || UnsavedCave is not null || UnsavedSurface) && ReferenceEquals(ReadInventory(), command.Base) &&
+        if ((slot?.ReadOnly == false || UnsavedPlanet || UnsavedCave is not null) && ReferenceEquals(ReadInventory(), command.Base) &&
             _ports.Committed.Read().Root is VolumeWorldRoot { Player: { } player })
         {
             BaseChange? change;
@@ -348,6 +351,8 @@ internal sealed partial class VolumeExploration
                 if (!ReferenceEquals(plan.Construction, command.Base.Construction))
                     collision = new(plan.Construction);
                 var next = command.Base with { Items = plan.Inventory, Construction = plan.Construction, Power = plan.Power, OreApproval = null };
+                if (command.Target is { Type: ConstructionBlockType.Bed })
+                    next = next with { Life = next.Life with { Bed = plan.Construction.Blocks[^1].Id } };
                 if (CommitInventoryRoot(cut, command.Base, next, token))
                 {
                     ObserveConstructionAudio(command);
@@ -359,8 +364,8 @@ internal sealed partial class VolumeExploration
                         _forceNewAnchor = false;
                     }
                     _buildPreview = null;
-                    Notice(command.Target is not null ? "Block committed." : command.CableFrom == 0 ? "Block dismantled. Materials returned." :
-                        plan.Power.Cables.Length > command.Base.Power.Cables.Length ? "Cable connected." : "Cable removed. Ore returned.");
+                    Notice(BedNotice(command.Base, next) ?? (command.Target is not null ? "Block committed." : command.CableFrom == 0 ? "Block dismantled. Materials returned." :
+                        plan.Power.Cables.Length > command.Base.Power.Cables.Length ? "Cable connected." : "Cable removed. Ore returned."));
                     _cableFrom = 0;
                 }
                 else
