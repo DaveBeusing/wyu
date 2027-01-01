@@ -138,6 +138,21 @@ internal sealed partial class VolumeExploration
         await StepAsync(120).ConfigureAwait(false);
         Check(exploration._room.Current is { Status: RoomStatus.Closed } pit && pit.CubicMeters > volume + 3, $"The house with a pit is {exploration._room.Current}.");
         var deeper = exploration._room.Current.CubicMeters;
+        // A player cannot close a gap at dug rock where no block fits, so it does not count as air.
+        var (refused, gaps) = (0, 0);
+        using (var lease = terrain.TryRead()!)
+        {
+            var rock = new RoomProbe(lease, exploration.Descriptor, exploration.WaterDepth);
+            foreach (var (x, y, z) in from x in Enumerable.Range(-7, 14) from y in Enumerable.Range(-10, 9) from z in Enumerable.Range(-7, 14) select ((short)x, (short)y, (short)z))
+            {
+                var box = new ConstructionTarget(anchor, x, y, z, ConstructionBlockType.StoneCube, 0).Box;
+                if (ConstructionCollision.ProbeTerrain(lease, box) == VolumeQueryStatus.Clear)
+                    continue;
+                refused++;
+                gaps += rock.Probe(box.Center) == RoomGround.Air ? 1 : 0;
+            }
+        }
+        Check(refused > 1_000 && gaps * 100 < refused, $"{gaps} of {refused} cells where no block fits count as air.");
         for (var side = 0; side < 3 && exploration._room.Current.Status == RoomStatus.Closed; side++)
         {
             await exploration.DigForProofAsync(terrain, Add(player.Position, Add(Scale(anchor.Frame.XAxis, -1.5 - side), Scale(anchor.Frame.YAxis, .5 + side))), token).ConfigureAwait(false);
