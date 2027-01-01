@@ -11,7 +11,7 @@ internal static partial class ReferenceFoliage
     private const int FernPlants = 4;
     internal const int BushNearTriangles = 150, BushFarTriangles = 40;
     internal const int LogNearTriangles = 41, LogFarTriangles = 12;
-    internal const int BroadleafNearTriangles = 414, BroadleafFarTriangles = 86;
+    internal const int BroadleafNearTriangles = 414, BroadleafFarTriangles = 64;
     // Half length and radius of a fallen trunk. Its collision box uses them too.
     internal const float LogReach = 1.2f, LogRadius = 0.17f;
     private static readonly Vector3 FernColor = new(0.105f, 0.175f, 0.050f);
@@ -111,6 +111,10 @@ internal static partial class ReferenceFoliage
         new(-0.70f, 2.08f, -0.46f, 0.48f), new(-0.22f, 2.05f, 0.80f, 0.48f),
     ];
 
+    // The leaves hide the inside of a far crown almost completely, so the smallest closed shape is enough.
+    private static readonly Vector3[] Octahedron = [Vector3.UnitX, -Vector3.UnitX, Vector3.UnitY, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ];
+    private static readonly uint[] OctahedronTriangles = [0, 2, 4, 4, 2, 1, 1, 2, 5, 5, 2, 0, 0, 4, 3, 4, 1, 3, 1, 5, 3, 5, 0, 3];
+
     /// <summary>A tree with a round crown of leaves around a dark inside. Far away fewer and larger leaves keep the outline.</summary>
     internal static RenderMesh Broadleaf(int lod)
     {
@@ -124,18 +128,18 @@ internal static partial class ReferenceFoliage
             corners.AddRange([foot0, top0, foot1, foot1, top0, top1]);
         }
 
-        var (points, triangles) = ReferenceStones.Icosphere(near ? 1 : 0);
+        var (points, triangles) = near ? ReferenceStones.Icosphere(1) : (Octahedron, OctahedronTriangles);
         var shell = new Corner[points.Length];
         for (var index = 0; index < points.Length; index++)
         {
-            var reach = Reach(points[index]) * (near ? 0.86f : 0.92f);
+            var reach = Reach(points[index]) * (near ? 0.86f : 1);
             var place = middle + points[index] * reach;
             shell[index] = new(place, default, Vector3.One * 0.6f * Light(place, reach), default);
         }
         foreach (var index in triangles)
             corners.Add(shell[index]);
 
-        var leaves = near ? BroadleafNearTriangles - 80 - 14 : BroadleafFarTriangles - 20 - 6;
+        var leaves = near ? BroadleafNearTriangles - 80 - 14 : BroadleafFarTriangles - 8 - 6;
         for (var leaf = 0; leaf < leaves; leaf++)
         {
             var seed = (uint)(leaf * 8 + 51_000);
@@ -147,7 +151,7 @@ internal static partial class ReferenceFoliage
             var place = middle + outward * reach;
             var across = Vector3.Normalize(Vector3.Cross(outward, new(Random(seed + 1) - 0.5f, Random(seed + 2) - 0.5f, Random(seed + 3) - 0.5f)));
             var along = Vector3.Normalize(Vector3.Cross(across, outward) + outward * (0.2f + 0.8f * Random(seed + 6)));
-            var size = (near ? 0.165f : 0.36f) * (0.7f + 0.6f * Random(seed + 4));
+            var size = (near ? 0.165f : 0.385f) * (0.7f + 0.6f * Random(seed + 4));
             var light = Vector3.One * Math.Clamp(Light(place, reach) + 0.20f * (Random(seed + 5) - 0.5f), 0.12f, 1);
             corners.AddRange([new(place - across * size - along * (0.6f * size), default, light * 0.7f, default),
                 new(place + across * size - along * (0.6f * size), default, light * 0.7f, default), new(place + along * (1.3f * size), default, light, default)]);
