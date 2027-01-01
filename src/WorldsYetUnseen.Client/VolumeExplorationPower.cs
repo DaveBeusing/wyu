@@ -15,7 +15,7 @@ internal sealed partial class VolumeExploration
     [
         ConstructionBlockType.StoneCube, ConstructionBlockType.StoneLong, ConstructionBlockType.FuelGenerator,
         ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction, ConstructionBlockType.Workbench,
-        ConstructionBlockType.Heater
+        ConstructionBlockType.Heater, ConstructionBlockType.Bed
     ];
     private int _powerSteps;
     private bool _powerShort;
@@ -70,9 +70,11 @@ internal sealed partial class VolumeExploration
     {
         if (!Keys.Pressed(input, GameKey.UseDevice))
             return false;
+        if (await HandleBedAsync(terrain, player, token).ConfigureAwait(false))
+            return true;
         if (ReadInventory() is not { } current || AimPowerDevice(terrain, player, current) is not { } device)
         {
-            Notice("Aim at a device within 4 m to use it.");
+            Notice("Aim at a device or a bed within 4 m to use it.");
             return true;
         }
         if (slot?.ReadOnly == true)
@@ -155,7 +157,7 @@ internal sealed partial class VolumeExploration
         {
             _nextPowerHint = now + 200;
             _powerHint = ReadInventory() is { } current && AimPowerDevice(terrain, player, current) is { } device
-                ? DescribePowerDevice(current.Power, device, Keys, device.Kind == PowerDeviceKind.Heater ? DescribeRoom(device.Id) : null) : null;
+                ? DescribePowerDevice(current.Power, device, Keys, device.Kind == PowerDeviceKind.Heater ? DescribeRoom(device.Id) : null) : DescribeBed(terrain, player);
         }
         return _powerHint is null ? null : JoinSidebar(_powerHint, CurrentNotice);
     }
@@ -284,7 +286,7 @@ internal sealed partial class VolumeExploration
 
     private static string BlockName(ConstructionBlockType type) =>
         ConstructionBlocks.TryGet(type, out var block) && block.Device is { } device ? DeviceName(device) :
-            type is ConstructionBlockType.Long or ConstructionBlockType.StoneLong ? "long block" : "cube";
+            type is ConstructionBlockType.Long or ConstructionBlockType.StoneLong ? "long block" : type == ConstructionBlockType.Bed ? "bed" : "cube";
 
     private static string BlockCost(ConstructionBlockType type) => ConstructionBlocks.TryGet(type, out var block)
         ? string.Join(" + ", block.Cost.Select(static cost => FormattableString.Invariant($"{cost.Quantity} {cost.Item.ToString().ToLowerInvariant()}"))) : "";

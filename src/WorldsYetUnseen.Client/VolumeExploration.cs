@@ -65,6 +65,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     /// <summary>A cave world without a save slot, for checks that run without Windows storage.</summary>
     private CavePlanet? UnsavedCave { get; init; }
+    /// <summary>Proofs build on the planet without a save.</summary>
+    private bool UnsavedPlanet { get; init; }
     private CavePlanet? cave => slot?.Cave ?? UnsavedCave;
     private bool Connected => cave?.Connected == true;
     private bool HasOre => cave is not null || planet.HasDeposits;

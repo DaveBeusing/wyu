@@ -295,24 +295,32 @@ yet. They would then reject the save as damaged instead of unsupported.
 
 ## Health, death and the last bundle
 
-A player who is hurt, or whose last bundle still lies somewhere, is saved as `WYUGAME6`. Its
+A player who is hurt, who chose a bed, or whose last bundle still lies somewhere, is saved as `WYUGAME6`. Its
 `WYUVOL08` section has a 12-byte header and 16 bytes: version, health, body warmth, seconds
-until recovery, steps of the running second and the ID of the bundle. Behind it stands the
+until recovery, steps of the running second and the ID of the bundle. With a chosen bed the section
+has version 2 and 20 bytes, and the block ID of the bed stands at its end. Without one it stays
+version 1 byte for byte. Behind it stands the
 unchanged section that the same world has without it, `WYUVOL03` to `WYUVOL07`. Values outside
-the rules, and a bundle that is not in the inventory section, reject the save.
+the rules, a bundle that is not in the inventory section, and a bed that is not among the blocks,
+reject the save.
 
-A healthy player without a bundle adds nothing: the writer keeps the earlier encoding byte for
-byte, and older saves load with full health. Older clients reject `WYUGAME6` as unsupported and
-leave the files unchanged.
+A healthy player without a bundle and a bed adds nothing: the writer keeps the earlier encoding byte for
+byte, and older saves load with full health. Older clients reject `WYUGAME6`, version 2
+and the block type 11 of the bed, and leave the files unchanged.
 
 A death is one change of the world state: health 0, the bundle with everything carried and worn,
 and the last step of the fall. A save holds all of it or nothing. Health stays 0 until the player
-stands at the start again. A game that ends in between finishes the way back on **Continue** and
+stands at the bed or at the start again. A game that ends in between finishes the way back on **Continue** and
 never drops anything a second time. The bundle uses the space that the inventory section
 always keeps free for it. If there is no level spot in sight within 2 m of the place of death, it takes
 the place of the body and sinks up to 2 m onto the ground or onto blocks, so a narrow pit holds it as
 well. In the air or in deep water it lies where the player last stood. If there is no ground
 either, the player keeps everything.
+
+The bed that was placed or used last is the place to return to. The player wakes on it or beside it,
+never behind a wall of blocks. If the bed is dismantled, if blocks, terrain or water fill every place, or if its
+terrain does not load in three attempts, the way leads to the start. Dismantling the chosen bed does
+not choose an earlier one.
 
 The start can be dug away or built over. The player then stands at the nearest free place within
 8 m to the side and 12 m up or down. If there is none, the player recovers where the fall ended.

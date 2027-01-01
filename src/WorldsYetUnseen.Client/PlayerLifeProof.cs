@@ -81,7 +81,8 @@ internal static class PlayerLifeProof
         Damage(bytes => bytes[other + 10] = 1, SaveGameValidation.Malformed, "a used reserved field");
         Damage(bytes => WriteUInt16LittleEndian(bytes.AsSpan(other + 8), ushort.MaxValue), SaveGameValidation.Malformed, "a section longer than the save");
         Damage(bytes => WriteUInt16LittleEndian(bytes.AsSpan(other + 8), 0), null, "an empty section");
-        Damage(bytes => bytes[state] = 2, SaveGameValidation.Unsupported, "a future version");
+        Damage(bytes => bytes[state] = 2, SaveGameValidation.Malformed, "a bed without its number");
+        Damage(bytes => bytes[state] = 3, SaveGameValidation.Unsupported, "a future version");
         Damage(bytes => WriteUInt16LittleEndian(bytes.AsSpan(state + 2), SurvivalState.FullHealth + 1), SaveGameValidation.Malformed, "too much health");
         Damage(bytes => WriteInt16LittleEndian(bytes.AsSpan(state + 4), -SurvivalState.WarmthLimit - 1), SaveGameValidation.Malformed, "too little warmth");
         Damage(bytes => bytes[state + 6] = SurvivalState.RecoveryDelaySeconds + 1, SaveGameValidation.Malformed, "too long a rest");
@@ -94,7 +95,7 @@ internal static class PlayerLifeProof
         }, SaveGameValidation.Malformed, "nothing to say");
         for (var length = 0; length < save.Length; length++)
             Check(Decode(save[..length], out _, out _) != SaveGameValidation.Valid, $"A save of {length} bytes loaded.");
-        Check(LifeCheckpoint.Write(new(new(10_001, 0, 0, 0), 0), dropped, new byte[LifeCheckpoint.Bytes]) == -1, "Invalid health was saved.");
+        Check(LifeCheckpoint.Write(new(new(10_001, 0, 0, 0), 0), dropped, building, new byte[LifeCheckpoint.Bytes]) == -1, "Invalid health was saved.");
         Console.WriteLine("PASS: health and the last bundle add 28 bytes to every save format; a healthy player adds none; damaged sections are rejected.");
 
         void Damage(Action<byte[]> change, SaveGameValidation? expected, string what)
@@ -579,10 +580,11 @@ internal sealed partial class VolumeExploration
     }
 
     /// <summary>The way back with the game's own search for a place, but without a renderer.</summary>
-    private async Task<PlanetWalkState> ReturnForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, CancellationToken token)
+    private async Task<PlanetWalkState> ReturnForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, CancellationToken token,
+        IEnumerable<PlanetVector>? to = null)
     {
         var root = (VolumeWorldRoot)_ports.Committed.Read().Root;
-        var places = ReturnPlaces(FindHome()!.Value);
+        var places = to ?? ReturnPlaces(FindHome()!.Value);
         var first = places.First();
         var selection = SelectTerrain(first, LevelHeading(player.Heading, Unit(first)));
         // Near the start the player keeps the render origin, like in the game.

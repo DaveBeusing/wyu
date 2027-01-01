@@ -19,6 +19,7 @@ internal sealed partial class VolumeExploration
     private double? _airTemperature;
     private ReferenceBiomes? _airBiomes;
     private int _returnAttempts;
+    private int _bedAttempts;
     private PlanetVector? _lastStand;
 
     /// <summary>What one planned step does to the player. The caller publishes the result together with the step, so a
@@ -156,31 +157,50 @@ internal sealed partial class VolumeExploration
     private bool IsOpen(VolumeStreamingLease lease, PlanetVector foot) =>
         lease.TryReadDensity(Descriptor.SampleAt(Add(foot, Scale(Unit(foot), InventoryEyeHeight))), out var density) && density >= 0;
 
-    /// <summary>Brings a dead player back to the start of the world. Health 0 stays in the world state until the player
-    /// stands there, so a game that ends in between resumes here. What was carried has left the player before.</summary>
+    /// <summary>Brings a dead player back to the chosen bed, or else to the start of the world. Health 0
+    /// stays in the world state until the player stands there, so a game that ends in between resumes here. What was carried has left the player before.</summary>
     private async Task<PlanetWalkState> ReturnToStartAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         PlanetWalkState state, CancellationToken token)
     {
         SuspendAudio();
         ClosePanels();
-        var home = FindHome();
-        if (home is { } start)
+        var (places, toBed) = NextReturn();
+        var arrived = false;
+        if (places is not null)
         {
             await OpenMovementAsync(terrain, token).ConfigureAwait(false);
-            var (pose, _, outcome) = await RelocateAsync(terrain, renderer, state, ReturnPlaces(start), token).ConfigureAwait(false);
-            if (pose is null && ++_returnAttempts < ReturnAttempts)
+            var (pose, status, outcome) = await RelocateAsync(terrain, renderer, state, places, token).ConfigureAwait(false);
+            arrived = pose is not null;
+            diagnostics?.Write("return", FormattableString.Invariant(
+                $"outcome={outcome} status={status} attempts={(toBed ? _bedAttempts : _returnAttempts)} bed={toBed} arrived={arrived}"));
+            if (!arrived && RetryReturn(toBed, status))
                 return state;
-            diagnostics?.Write("return", FormattableString.Invariant($"outcome={outcome} attempts={_returnAttempts} home={pose is not null}"));
-            if (pose is { } stand)
-                state = stand;
-            else
-                home = null;
+            state = pose ?? state;
         }
         if (await ReviveAsync(terrain, token).ConfigureAwait(false))
-            Notice($"You died. {(home is null ? "The start cannot be reached, so you recover where you fell."
+            Notice($"You died. {(!arrived ? "The start cannot be reached, so you recover where you fell." : toBed ? "You are back at your bed."
                 : "You are back at the start of this world.")}{(ReadInventory() is { } current && current.Life.FindBundle(current.Items) is not null
                 ? "\nYour things lie in a bundle. The display shows the way." : "")}");
         return state;
+    }
+
+    /// <summary>Where the next attempt leads: to the chosen bed until it is given up, then to the start of the world.</summary>
+    private (IEnumerable<PlanetVector>? Places, bool ToBed) NextReturn()
+    {
+        if (_bedAttempts < ReturnAttempts && ReadInventory() is { } current && FindBedPlaces(current) is { Length: > 0 } bed)
+            return (bed, true);
+        return (FindHome() is { } start ? ReturnPlaces(start) : null, false);
+    }
+
+    /// <summary>Counts an attempt that failed. Returns false when the player recovers where the fall ended.</summary>
+    private bool RetryReturn(bool toBed, VolumeRelocationStatus status)
+    {
+        if (!toBed)
+            return ++_returnAttempts < ReturnAttempts;
+        // A place that is filled by now stays so. Anything else can pass.
+        _bedAttempts = status is VolumeRelocationStatus.Obstructed or VolumeRelocationStatus.Unsupported or VolumeRelocationStatus.InvalidDestination
+            ? ReturnAttempts : _bedAttempts + 1;
+        return true;
     }
 
     /// <summary>New terrain holds the player until the next tick. A continued world has not run one yet.</summary>
@@ -196,7 +216,7 @@ internal sealed partial class VolumeExploration
             dead with { Life = dead.Life with { State = SurvivalState.Healthy } }, token).ConfigureAwait(false))
             return false;
         _lifeSteps = 0;
-        _returnAttempts = 0;
+        _returnAttempts = _bedAttempts = 0;
         _lastStand = null;
         _breath = default;
         _footing = false;

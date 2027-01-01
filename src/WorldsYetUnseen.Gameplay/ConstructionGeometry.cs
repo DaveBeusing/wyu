@@ -17,7 +17,8 @@ public enum ConstructionBlockType : byte
     StoneCube = 7,
     StoneLong = 8,
     Workbench = 9,
-    Heater = 10
+    Heater = 10,
+    Bed = 11
 }
 
 public readonly record struct ConstructionAnchor(uint Id, long XMillimeters, long YMillimeters, long ZMillimeters,
@@ -97,6 +98,9 @@ public static class ConstructionOrientation
     private static readonly Axes[] Orientations = BuildOrientations();
     private static readonly byte[] AroundY = RotationTable(static p => new(p.Z, p.Y, -p.X));
     private static readonly byte[] AroundX = RotationTable(static p => new(p.X, -p.Z, p.Y));
+
+    /// <summary>Whether the block still stands on its bottom or top side.</summary>
+    public static bool IsLevel(byte orientation) => orientation < Count && Orientations[orientation].Y.Y != 0;
 
     public static byte RotateAroundY(byte orientation) => AroundY[orientation];
 

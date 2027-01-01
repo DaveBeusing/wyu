@@ -233,7 +233,7 @@ internal static class InventoryCheckpoint
         var inventoryStatus = ReadInventory(bytes.Slice(HeaderBytes, inventoryLength), out inventory);
         if (inventoryStatus == SaveGameValidation.Valid && lifeEnvelope)
         {
-            inventoryStatus = LifeCheckpoint.Read(lifeSection, inventory!, out life);
+            inventoryStatus = LifeCheckpoint.Read(lifeSection, inventory!, buildings!, out life);
             if (inventoryStatus != SaveGameValidation.Valid)
                 inventory = null;
         }
@@ -278,7 +278,7 @@ internal static class InventoryCheckpoint
         => Write(inventory, construction, landing, player, terrainRevision, environmentTick, craft, looseSection,
             waypoints, power, PlayerLife.New, destination);
 
-    /// <summary>Without waypoints, a power supply, damage or a bundle the result is byte for byte the format before they existed.</summary>
+    /// <summary>Without waypoints, a power supply, damage, a bundle or a chosen bed the result is byte for byte the format before they existed.</summary>
     internal static int Write(InventoryState inventory, ConstructionState construction, ProceduralLanding? landing,
         PlanetWalkState? player, ulong terrainRevision, ulong environmentTick, ModularCraftState? craft,
         ReadOnlySpan<byte> looseSection, WaypointState waypoints, PowerState power, PlayerLife life,
@@ -294,9 +294,9 @@ internal static class InventoryCheckpoint
             return -1;
         var inventoryEnd = HeaderBytes + inventoryLength;
         var constructionEnd = inventoryEnd + constructionLength;
-        Span<byte> section = stackalloc byte[LifeHeaderBytes + LifeCheckpoint.Bytes + PowerHeaderBytes + PowerCheckpoint.BytesLimit + WaypointHeaderBytes + WaypointState.BytesLimit +
+        Span<byte> section = stackalloc byte[LifeHeaderBytes + LifeCheckpoint.BytesWithBed + PowerHeaderBytes + PowerCheckpoint.BytesLimit + WaypointHeaderBytes + WaypointState.BytesLimit +
             14 + EnvironmentWithLandingBytes + CraftCheckpoint.Bytes + LooseBodyCheckpoint.Limit];
-        var lifeLength = LifeCheckpoint.Write(life, inventory, section[LifeHeaderBytes..]);
+        var lifeLength = LifeCheckpoint.Write(life, inventory, construction, section[LifeHeaderBytes..]);
         if (lifeLength < 0)
             return -1;
         var wrapped = 0;

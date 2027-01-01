@@ -20,7 +20,8 @@ internal static class BaseTests
             (ConstructionBlockType.StoneCube, new(0.125, 0.125, 0.125), 0, 0, 1),
             (ConstructionBlockType.StoneLong, new(0.25, 0.125, 0.125), 0, 0, 2),
             (ConstructionBlockType.Workbench, new(0.5, 0.5, 0.375), 8, 0, 20),
-            (ConstructionBlockType.Heater, new(0.25, 0.375, 0.25), 6, 4, 0)
+            (ConstructionBlockType.Heater, new(0.25, 0.375, 0.25), 6, 4, 0),
+            (ConstructionBlockType.Bed, new(1, 0.25, 0.5), 0, 0, 20)
         ];
         Require(expected.Select(static row => row.Type).SequenceEqual(Enum.GetValues<ConstructionBlockType>()), "Every type is covered.");
         foreach (var (type, half, ore, metal, stone) in expected)
@@ -28,7 +29,13 @@ internal static class BaseTests
             for (byte orientation = 0; orientation < ConstructionOrientation.Count; orientation++)
             {
                 var target = new ConstructionTarget(Draft, -4, 3, 2, type, orientation);
-                Require(target.TryGetGridBounds(out var bounds), "Every block turns in all directions.");
+                var turns = target.TryGetGridBounds(out var bounds);
+                Require(turns == (type != ConstructionBlockType.Bed || ConstructionOrientation.IsLevel(orientation)), "Every block turns in all directions, and a bed stays level.");
+                if (!turns)
+                {
+                    Require(BaseOperations.Place(ConstructionState.Empty, PowerState.Empty, Stock(ore, metal, stone: stone), target).Status == ConstructionStatus.Invalid, "A bed stands on its end.");
+                    continue;
+                }
                 double[] turned = [bounds.MaxX - bounds.MinX, bounds.MaxY - bounds.MinY, bounds.MaxZ - bounds.MinZ];
                 Require(turned.Order().SequenceEqual(new[] { half.X * 8, half.Y * 8, half.Z * 8 }.Order()), "Turning keeps the size.");
             }

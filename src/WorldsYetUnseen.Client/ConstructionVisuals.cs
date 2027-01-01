@@ -348,7 +348,11 @@ internal sealed class ConstructionVisuals
             for (byte orientation = 0; orientation < ConstructionOrientation.Count; orientation++)
             {
                 if (!new ConstructionBlock(0, 0, 0, 0, 0, type, orientation).TryGetGridBounds(out var bounds))
+                {
+                    if (ConstructionBlocks.TryGet(type, out var definition) && definition.StaysLevel)
+                        continue;
                     throw new InvalidOperationException("A block type has no size.");
+                }
                 var extent = new Vector3(bounds.MaxX - bounds.MinX, bounds.MaxY - bounds.MinY, bounds.MaxZ - bounds.MinZ) *
                     (float)(ConstructionGridBounds.CellMeters / 2);
                 if (!extents.Contains(extent))
@@ -370,6 +374,7 @@ internal sealed class ConstructionVisuals
         ConstructionBlockType.Junction => 0xffe0b878,
         ConstructionBlockType.Workbench => 0xff70d8e8,
         ConstructionBlockType.Heater => 0xff5a78f8,
+        ConstructionBlockType.Bed => 0xffd8a078,
         _ => uint.MaxValue
     };
 

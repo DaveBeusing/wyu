@@ -48,7 +48,7 @@ var skyEffects = "Sky and hills (preview)\nNight sky Stars (shown with other eff
     "Chosen: stars, cloud layers, ground fog, distant hills, rain. Clouds, aurora and fog are not drawn: " + new string('W', 40) + "\n" +
     "Select Apply in Settings. Changes show when you next open a Far Horizon or Summit Sea world\nUp/Down select; Left/Right edit; Esc back";
 var keys = "Keys\nPage 3/8: Building\nPlace: E\nDismantle: X\n> Cable: C (also Second function, dive (hold))\nTurn: R\nSnap: Tab\nNew grid: N\nCube: 1\nLong block: 2\n" +
-    "Generator: 3\nBattery: 4\nSmelter: 5\nJunction: 6\nWorkbench: 7\nHeater: 8\nStandard keys for this page\nBack\nLeft/Right page; Up/Down select; Enter change; Esc back";
+    "Generator: 3\nBattery: 4\nSmelter: 5\nJunction: 6\nWorkbench: 7\nHeater: 8\nBed: 9\nStandard keys for this page\nBack\nLeft/Right page; Up/Down select; Enter change; Esc back";
 var workbench = "Workbench\nChest: 7 finished · 1 to do · next 100 %\nNot connected to a generator or battery\n\n> Chest · 10 s\n" +
     "    4 metal · you carry 1000, 4 missing\n    5 stone · you carry 1000, 5 missing\n  Scanner module · 20 s\n    6 metal · you carry 1000, 6 missing\n    4 coal · you carry 1000, 4 missing\n\nScanner reaches 10 m · E remove the module\n\nUp/Down select · Enter make one\n" +
     "T take finished · X cancel, material returns\nU/Esc close\n\nThe workbench holds up to 8 pieces. Take the finished ones first.";
