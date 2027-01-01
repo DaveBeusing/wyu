@@ -242,7 +242,7 @@ internal sealed class CavePlacement(CavePlanet cave)
             _ => Narrow(hit.Normal),
         };
         var spin = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (hash >> 16 & 255) * (MathF.Tau / 256));
-        return new(kind, hit.Position, ReferenceStones.Tilt(axis) * spin, scale, Tint(hit, hash));
+        return new(kind, hit.Position, ReferenceStones.Tilt(axis) * spin, scale, Tint(hit, hash, kind));
     }
 
     /// <summary>Solid rock below and air above, as in the generated world. Dug and filled ground fails.</summary>
@@ -280,16 +280,15 @@ internal sealed class CavePlacement(CavePlanet cave)
     private static float Wetness(PlanetVector place) =>
         (float)Math.Clamp((CavePlanet.Noise(place.X / 9, place.Y / 9, place.Z / 9) - 0.38) * 3.2, 0, 0.9);
 
-    // Props get the ambient light alone. The tint carries what lamp and sun add on a wall seen at a common angle.
-    private static readonly Vector3 Light = new(3.6f, 3.2f, 2.6f);
-
-    private static uint Tint(in VolumeRayHit hit, ulong hash)
+    // Loose stones and dripstones cannot be mined, so they never look like ore or coal. Lime makes dripstones paler than the
+    // rock, and a ceiling is dark, so what hangs there is darker than what stands on the floor.
+    private static uint Tint(in VolumeRayHit hit, ulong hash, int kind)
     {
-        var rock = CavePlanet.Color(hit.Position, hit.Material) ?? uint.MaxValue;
-        var shade = 0.92f + 0.24f * ((hash >> 24 & 255) / 255f);
-        return 0xff000000u | Channel(rock, Light.X) | Channel(rock >> 8, Light.Y) << 8 | Channel(rock >> 16, Light.Z) << 16;
+        var rock = CavePlanet.StoneColor(hit.Position, hit.Material, lime: kind is CaveStones.Dripstone or CaveStones.Stalagmite);
+        var shade = (kind switch { CaveStones.Dripstone => 0.6f, CaveStones.Stalagmite => 0.72f, _ => 0.92f }) + 0.24f * ((hash >> 24 & 255) / 255f);
+        return 0xff000000u | Channel(rock) | Channel(rock >> 8) << 8 | Channel(rock >> 16) << 16;
 
-        uint Channel(uint value, float light) => (uint)Math.Clamp((value & 255) * light * shade + 0.5f, 0, 255);
+        uint Channel(uint value) => (uint)Math.Clamp((value & 255) * shade + 0.5f, 0, 255);
     }
 
     private PlanetVector? Candidate(long x, long y, long face, uint ordinal, out ulong hash)

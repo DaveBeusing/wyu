@@ -158,11 +158,11 @@ internal static class CaveStones
             }
         }
 
-        // Props without maps get no direct light, so the mesh holds the shading.
+        // The light comes from sun and lamp. The mesh holds only what the sky or the ceiling would add.
         private void Add(Vector3 position, Vector3 normal, float open)
         {
             _positions.Add(position);
-            var light = open * (0.78f + 0.20f * normal.Y + 0.16f * normal.X + 0.12f * normal.Z);
+            var light = open * (0.90f + 0.10f * normal.Y);
             _colors.Add(0xff000000u | (uint)MathF.Round(Math.Clamp(light, 0, 1) * 255) * 0x010101u);
         }
 
