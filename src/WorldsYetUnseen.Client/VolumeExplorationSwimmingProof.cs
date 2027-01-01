@@ -24,7 +24,7 @@ internal sealed partial class VolumeExploration
     /// Each takes one window.</summary>
     internal static async Task<string> VerifySwimmingAsync(WorldSafetyPorts world, ulong seed, bool lake, bool landing, CancellationToken token)
     {
-        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.SummitSea);
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.ErodedSummitSea);
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, freeTestWorld: true);
         using var terrain = exploration.CreateTerrain(restore: false);
         var (level, name) = (0d, "the sea");

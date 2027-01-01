@@ -6,15 +6,15 @@ Summit Sea is the second world without caves: continents, mountain ranges, river
 
 | Part | Value |
 | --- | --- |
-| Recipe | `wyu.summit-sea.v1` on generator 6 of the engine, the ground of generator 5 with ore and coal in it, planet ID `7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27` |
+| Recipe | `wyu.summit-sea.v2` for new worlds, `wyu.summit-sea.v1` for older ones, both on generator 6 of the engine, the ground of generator 5 with ore and coal in it, planet ID `7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27` |
 | Size | radius 8192 m, twice that of Far Horizon |
 | Sea | about half of the planet, up to 60 m deep, its level is the reference radius |
-| Mountains | up to about 150 m above the sea, away from the coasts. The ridges stand 300 m apart, which gives peaks instead of wide hills |
+| Mountains | up to about 150 m above the sea, away from the coasts. The ridges stand 300 m apart, which gives peaks instead of wide hills. In new worlds channels up to 20 m deep run down the slopes, with ribs between them, and layers of rock form ledges every 16 m |
 | Lakes | round, about 110 m wide and up to 14 m deep, each with a level of its own between 6 and about 110 m above the sea |
 | Climate and colors | [Climate zones](climate-zones.md) |
-| Save | profile 5 in the `WYUVOL05` manifest. The number never changes |
+| Save | profile 6 in the `WYUVOL05` manifest, 5 for worlds with smooth mountains. The numbers never change |
 
-The recipe hash is part of the world identity. A test holds it, because another value would move the ground under existing saves.
+The recipe hash is part of the world identity. A test holds the hash of both recipes, because another value would move the ground under existing saves. The profile in the manifest selects the recipe, so an older world keeps its smooth mountains, and its copies and autosaves do too. The menu only creates worlds with the new recipe and shows the same name for both. Except for the channels and ledges the recipes are equal: sea, coasts, plains, climate and ore stay where a seed had them.
 
 ## Start
 
@@ -26,7 +26,7 @@ The seed alone decides the start. The search visits about 16,000 places in a sca
 - within 300 m of ember ore and of coal, with a dry way to both. The search follows it on the rough ground in steps of 10 m, up to 450 m away;
 - within 400 m of the open sea and 1.2 km of mountains. Next come other places at the sea, then all others. If the sea has none, or no place has ore and coal, the search goes on with eight times as many places.
 
-The first look leads to the water, or east if none is near. Of 3,256 seeds 34 have no such view, and all can walk to ore and coal. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes mostly 0.05 s, at most about 0.5 s. It runs once for each opened world, beside the graphics start, and its result is kept. A loaded world searches again for its home beacon, so the rules above must not change after the release. A test holds the starts of nine seeds.
+The first look leads to the water, or east if none is near. Of 3,256 seeds 34 have no such view, and all can walk to ore and coal. `TryConfirmSpawn` then checks the published collision like on Far Horizon, but along the local vertical. The search takes mostly 0.05 s, at most about 0.5 s. It runs once for each opened world, beside the graphics start, and its result is kept. A loaded world searches again for its home beacon, so the rules above must not change after the release. A test holds the starts of nine seeds for both recipes. Eight of them are the same places in both, and one lies 8 cm lower in the new one, because the channels begin in the hills below the mountains.
 
 ## Ore and coal
 
@@ -86,7 +86,7 @@ Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above
 
 ## Flight
 
-Flights count their clearance from the ground instead of the reference radius, because mountains are higher than the whole take-off of Far Horizon. The orbit is 320 m high and passes at least 200 m above every mountain on the tested seeds. The craft cannot stand in water. The air is twice as high and half as dense, which gives the same sky on the larger planet.
+Flights count their clearance from the ground instead of the reference radius, because mountains are higher than the whole take-off of Far Horizon. The orbit is 320 m high and passes at least 189 m above every mountain on the tested seeds. The craft cannot stand in water. The air is twice as high and half as dense, which gives the same sky on the larger planet.
 
 The ground gives way to the globe 72 m above the pad. Three things keep this change steady:
 

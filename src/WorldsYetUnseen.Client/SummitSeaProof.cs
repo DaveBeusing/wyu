@@ -17,7 +17,7 @@ internal static partial class GameHost
         var world = new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678");
         foreach (var seed in new[] { 42UL, 20261110UL })
         {
-            var planet = new ReferencePlanet(world, seed, ReferenceWorld.SummitSea);
+            var planet = new ReferencePlanet(world, seed, ReferenceWorld.ErodedSummitSea);
             var start = planet.PredictSpawn() ?? throw new InvalidOperationException("Summit Sea has no start.");
             Fly(planet, start);
             LookUp(planet, start);

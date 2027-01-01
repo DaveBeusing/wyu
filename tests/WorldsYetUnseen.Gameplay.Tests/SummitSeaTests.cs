@@ -16,6 +16,9 @@ internal static class SummitSeaTests
         Check(planet.Descriptor.PlanetId != far.Descriptor.PlanetId && planet.HasSea && !far.HasSea && far.Climate is null,
             "The two worlds share an identity.");
         Check(planet.Descriptor.ParameterSha256 == "873e8cb449ac1288d383ec109faf5fe0a1d18afa498328f335801ff3ee92d4fa", $"The ground of saved worlds changed: {planet.Descriptor.ParameterSha256}.");
+        var eroded = new ReferencePlanet(World, 42, ReferenceWorld.ErodedSummitSea);
+        Check(eroded.Descriptor.PlanetId == planet.Descriptor.PlanetId && eroded.HasSea && eroded.Name == planet.Name, "New worlds are not Summit Sea.");
+        Check(eroded.Descriptor.ParameterSha256 == "f419c0a1c112fd0092ad933815e951d571a1021ddac39c650c34b54e666c4a7e", $"The ground of saved worlds with eroded mountains changed: {eroded.Descriptor.ParameterSha256}.");
     }
 
     // The home beacon of a loaded world comes from its seed again. A different search would move it away from where the player began.
@@ -41,6 +44,10 @@ internal static class SummitSeaTests
         {
             var found = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea).PredictSpawn()!.Value;
             Check(Length(Along(found, start, -1)) < .01, $"The start of saved worlds with seed {seed} moved to {found}.");
+            // The channels begin in the hills below the mountains, and one of these places lies there.
+            var (lower, eroded) = (seed == 0 ? new PlanetVector(-4226.642, 6422.375, -2879.012) : start,
+                new ReferencePlanet(World, seed, ReferenceWorld.ErodedSummitSea).PredictSpawn()!.Value);
+            Check(Length(Along(eroded, lower, -1)) < .01, $"The start of saved worlds with eroded mountains and seed {seed} moved to {eroded}.");
         }
     }
 
@@ -52,7 +59,7 @@ internal static class SummitSeaTests
         {
             // Small numbers and scattered ones, as players type them and as the menu draws them.
             var seed = index % 2 == 0 ? (ulong)index : unchecked((ulong)index * 0x9E3779B97F4A7C15UL);
-            var planet = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+            var planet = new ReferencePlanet(World, seed, ReferenceWorld.ErodedSummitSea);
             var search = Stopwatch.StartNew();
             Check(planet.PredictSpawn() is not null, $"Seed {seed} has no start.");
             var spent = search.Elapsed.TotalMilliseconds;
@@ -147,7 +154,7 @@ internal static class SummitSeaTests
 
     internal static void NearFarAndOrbitAgree()
     {
-        var planet = new ReferencePlanet(World, 42, ReferenceWorld.SummitSea);
+        var planet = new ReferencePlanet(World, 42, ReferenceWorld.ErodedSummitSea);
         var biomes = new ReferenceBiomes(planet);
         int sea = 0, snow = 0, mountains = 0;
         var worst = 0d;
@@ -183,7 +190,7 @@ internal static class SummitSeaTests
     {
         foreach (var seed in new ulong[] { 42, 20261110 })
         {
-            var planet = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+            var planet = new ReferencePlanet(World, seed, ReferenceWorld.ErodedSummitSea);
             var radius = planet.Descriptor.RadiusMeters;
             const int samples = 4000;
             int coasts = 0, sea = 0, white = 0, moved = 0, zones = 0;
@@ -220,7 +227,7 @@ internal static class SummitSeaTests
         const int samples = 6000;
         foreach (var seed in new ulong[] { 42, 20261110 })
         {
-            var planet = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+            var planet = new ReferencePlanet(World, seed, ReferenceWorld.ErodedSummitSea);
             var places = Enumerable.Range(0, samples).Select(index =>
             {
                 var place = Scattered(index, samples, planet.Descriptor.RadiusMeters);
@@ -229,7 +236,7 @@ internal static class SummitSeaTests
             var first = new ReferenceBiomes(planet);
             var expected = places.Select(place => Look(planet, first, place)).ToArray();
 
-            var second = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+            var second = new ReferencePlanet(World, seed, ReferenceWorld.ErodedSummitSea);
             var biomes = new ReferenceBiomes(second);
             var found = new PlaceLook[samples];
             Parallel.For(0, samples, index => found[samples - 1 - index] = Look(second, biomes, places[samples - 1 - index]));
@@ -281,7 +288,15 @@ internal static class SummitSeaTests
 
     internal static void LakesHoldWaterAboveTheSea()
     {
-        var planet = new ReferencePlanet(World, 42, ReferenceWorld.SummitSea);
+        LakesHoldWaterAboveTheSea(ReferenceWorld.SummitSea);
+        LakesHoldWaterAboveTheSea(ReferenceWorld.ErodedSummitSea);
+    }
+
+    private static void LakesHoldWaterAboveTheSea(ReferenceWorld world)
+    {
+        // Close enough to find a narrow way out. Steps of 15 degrees miss some on a few lakes of both worlds.
+        const int sides = 96;
+        var planet = new ReferencePlanet(World, 42, world);
         var radius = planet.Descriptor.RadiusMeters;
         Check(new ReferencePlanet(World, 42).WaterLevel(new(0, 4096, 0)) is null, "Far Horizon has water.");
         var lakes = new HashSet<PlanetLake>();
@@ -294,7 +309,7 @@ internal static class SummitSeaTests
             foreach (var lake in found.AsSpan(0, planet.FindLakes(place, 1200, found)))
                 lakes.Add(lake);
         }
-        var fewest = 24;
+        var fewest = sides;
         double lowestBank = 99, farBank = 99, deepest = 0, highest = 0;
         var white = 0;
         foreach (var lake in lakes)
@@ -312,9 +327,9 @@ internal static class SummitSeaTests
             white += (floor & 0xff) > 170 ? 1 : 0;
             Check(!ReferenceSnowfall.Covers(planet, Along(default, axis, radius + bed)), "Snow covers the bed of a lake.");
             var exits = 0;
-            for (var turn = 0; turn < 24; turn++)
+            for (var turn = 0; turn < sides; turn++)
             {
-                var (sine, cosine) = Math.SinCos(turn * Math.Tau / 24);
+                var (sine, cosine) = Math.SinCos(turn * Math.Tau / sides);
                 PlanetVector At(double distance) => Along(Along(middle, side, cosine * distance), other, sine * distance);
                 Check(planet.WaterLevel(At(lake.RadiusCells - 1)) == lake.LevelCells && planet.WaterLevel(At(lake.RadiusCells + 1)) != lake.LevelCells,
                     "The water does not end at the radius of the lake.");
@@ -334,10 +349,11 @@ internal static class SummitSeaTests
             fewest = Math.Min(fewest, exits);
         }
         Console.WriteLine(FormattableString.Invariant(
-            $"{lakes.Count} lakes up to {highest:0} m above the sea and {deepest:0} m deep, banks at least {lowestBank:0.0} m high, {farBank:0.0} m from afar, {fewest} of 24 sides lead out"));
+            $"{world}: {lakes.Count} lakes up to {highest:0} m above the sea and {deepest:0} m deep, banks at least {lowestBank:0.0} m high, {farBank:0.0} m from afar, {fewest} of {sides} sides lead out"));
         Check(lakes.Count > 60 && highest > 40, "The mountains have no lakes.");
         Check(lowestBank > 2, "The water of a lake ends in the air.");
-        Check(fewest >= 2, "A swimmer cannot leave a lake.");
+        // About 13 m of the shore.
+        Check(fewest >= 4, "A swimmer cannot leave a lake.");
         Check(farBank > 0, "From afar the water of a lake ends in the air.");
         Check(white == 0, $"{white} lakes have snow on their bed.");
     }

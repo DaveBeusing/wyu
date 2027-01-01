@@ -6,11 +6,12 @@ namespace WorldsYetUnseen.Gameplay;
 public sealed partial class ReferencePlanet
 {
     public const string SummitSeaRecipeId = "wyu.summit-sea.v1";
+    public const string ErodedSummitSeaRecipeId = "wyu.summit-sea.v2";
     public const string SummitSeaName = "Summit Sea";
     public const int SummitSeaRadiusMeters = 8192;
     public static Guid SummitSeaId { get; } = new("7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27");
 
-    private static readonly PlanetLandscapeRecipe Landscape = new(new()
+    private static readonly PlanetLandscapeShape Smooth = new()
     {
         ContinentScaleCells = 6144,
         RangeScaleCells = 3072,
@@ -29,10 +30,16 @@ public sealed partial class ReferencePlanet
         LakeScaleCells = 448,
         LakeWidthCells = 112,
         LakeDepthCells = 14,
-    }, 48, (ushort)ReferenceTerrainMaterial.Basalt, (ushort)ReferenceTerrainMaterial.OchreStone);
+    };
+
+    // Saved worlds keep the recipe they began with. Each of them has its own hash and is never changed.
+    private static readonly PlanetDepositRecipe SmoothGround = AddDeposits(Smooth);
+    // Deeper channels would take the distant ground further from the real one, because the ridges stand close together.
+    private static readonly PlanetDepositRecipe ErodedGround = AddDeposits(Smooth with { GullyDepthCells = 20, LedgeHeightCells = 16 });
 
     // Ore belongs to the mountains and coal to the plains, so a base needs both kinds of land. Beaches have neither.
-    private static readonly PlanetDepositRecipe Ground = new(Landscape,
+    private static PlanetDepositRecipe AddDeposits(PlanetLandscapeShape shape) => new(
+        new(shape, 48, (ushort)ReferenceTerrainMaterial.Basalt, (ushort)ReferenceTerrainMaterial.OchreStone),
         new()
         {
             Material = (ushort)ReferenceTerrainMaterial.EmberOre,
@@ -77,7 +84,7 @@ public sealed partial class ReferencePlanet
     public ReferenceWorld World { get; }
     public string Name => HasSea ? SummitSeaName : DisplayName;
     /// <summary>The sea lies at the reference radius. Far Horizon has none, its valleys below that radius are dry.</summary>
-    public bool HasSea => World == ReferenceWorld.SummitSea;
+    public bool HasSea => World is ReferenceWorld.SummitSea or ReferenceWorld.ErodedSummitSea;
     /// <summary>Height of the water at a place in metres above the reference radius: that of a mountain lake, or 0 for the sea.
     /// Water fills every place below it. Null for a world without water.</summary>
     public double? WaterLevel(PlanetVector place) => HasSea ? Climate!.WaterLevel(place) : null;

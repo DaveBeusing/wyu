@@ -14,7 +14,7 @@ internal static partial class GameHost
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         foreach (var seed in new ulong[] { 42, 20261110 })
         {
-            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.SummitSea);
+            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.ErodedSummitSea);
             var beaches = VolumeExploration.FindBeaches(planet);
             Check(beaches.Count > 100, $"Seed {seed} has only {beaches.Count} places at the sea.");
             var steepest = beaches.MaxBy(static shore => shore.Steepest);

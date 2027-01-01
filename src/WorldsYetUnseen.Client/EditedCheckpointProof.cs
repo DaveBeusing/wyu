@@ -16,7 +16,8 @@ internal static partial class GameHost
     {
         // Seed 42 has no coal in the collision window of the start of Ember Seams. On Summit Sea a coal deposit lies beside the start of seed 66.
         foreach (var (profile, seed) in new[] { (VolumeWorldSlot.WorldProfile.Reference, 42UL), (VolumeWorldSlot.WorldProfile.Connected, 42UL),
-            (VolumeWorldSlot.WorldProfile.Seamed, 20261111UL), (VolumeWorldSlot.WorldProfile.SummitSea, 66UL) })
+            (VolumeWorldSlot.WorldProfile.Seamed, 20261111UL), (VolumeWorldSlot.WorldProfile.SummitSea, 66UL),
+            (VolumeWorldSlot.WorldProfile.ErodedSummitSea, 66UL) })
         {
             var root = Path.Combine(fixtureRoot, "edited-continue", profile.ToString(), "v2");
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
