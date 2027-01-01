@@ -161,6 +161,48 @@ internal static class ReferenceClimateTests
         static uint Green(uint color) => color >> 8 & 255;
     }
 
+    internal static void SlopesShowEarthAndLayersOfRock()
+    {
+        var climate = new ReferenceClimate(42, Radius);
+        int dry = 0, cold = 0, earth = 0, places = 0;
+        double warmRed = 0, coldRed = 0, range = 0, jump = 0;
+        for (var index = 0; index < 400; index++)
+        {
+            // From the equator to the pole.
+            double angle = index / 400d * Math.PI / 2, turn = index * 2.399963;
+            PlanetVector At(double height) => new((Radius + height) * Math.Sin(angle), (Radius + height) * Math.Cos(angle) * Math.Cos(turn),
+                (Radius + height) * Math.Cos(angle) * Math.Sin(turn));
+            var sample = climate.Evaluate(At(40));
+            var wall = climate.Color(At(40), 1, .4);
+            var redness = (double)(wall & 255) / (wall >> 16 & 255);
+            if (sample.Temperature > 20 && sample.Moisture < .4)
+                (dry, warmRed) = (dry + 1, warmRed + redness);
+            if (sample.Temperature < 2)
+                (cold, coldRed) = (cold + 1, coldRed + redness);
+            if (sample.Snow == 0)
+            {
+                places++;
+                // A slope of 23 degrees has less green than level ground. It is no rock yet.
+                uint level = climate.Color(At(40), 1), slope = climate.Color(At(40), 1, .92);
+                earth += (slope >> 8 & 255) * (level & 255) < (level >> 8 & 255) * (slope & 255) ? 1 : 0;
+            }
+            // Layers change the light of a wall with the height, without an edge between two vertices.
+            double low = 255, high = 0, last = double.NaN;
+            for (var height = 20d; height < 100; height++)
+            {
+                var light = (double)(climate.Color(At(height), 1, .4) >> 8 & 255);
+                (low, high) = (Math.Min(low, light), Math.Max(high, light));
+                jump = double.IsNaN(last) ? jump : Math.Max(jump, Math.Abs(light - last));
+                last = light;
+            }
+            range += high / low / 400;
+        }
+        Console.WriteLine($"{dry} dry places {warmRed / dry:F2}, {cold} cold places {coldRed / cold:F2}, earth on {earth} of {places}, layers {range:F2}, step {jump}");
+        Require(dry > 5 && cold > 20 && warmRed / dry > 1.5 && coldRed / cold < 1.25, "Rock has the same color in hot and in cold land.");
+        Require(earth > .6 * places, "Slopes keep their grass.");
+        Require(range > 1.25 && jump < 24, "Walls have no layers, or hard edges between them.");
+    }
+
     internal static void ShoresHaveWetSandDriftLinesAndSeaweed()
     {
         var climate = new ReferenceClimate(42, Radius);
