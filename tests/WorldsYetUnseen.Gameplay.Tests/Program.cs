@@ -220,6 +220,7 @@ internal static class Program
             (nameof(ReferenceBiomeTests.TwoSeedParity), ReferenceBiomeTests.TwoSeedParity),
             (nameof(ReferenceBiomeSurfaceTests.NearFieldAndOrbitalSurfacesShareBiomes), ReferenceBiomeSurfaceTests.NearFieldAndOrbitalSurfacesShareBiomes),
             (nameof(ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes), ReferenceBiomeSurfaceTests.RenderOriginCameraAndOrderCannotChangeBiomes),
+            (nameof(ReferenceBiomeSurfaceTests.PlantsOfFarHorizonFollowItsBiomes), ReferenceBiomeSurfaceTests.PlantsOfFarHorizonFollowItsBiomes),
             (nameof(ReferenceBiomeSurfaceTests.FarHorizonKeepsItsLook), ReferenceBiomeSurfaceTests.FarHorizonKeepsItsLook),
             (nameof(ReferenceWeatherTests.TransitionsAndBudget), ReferenceWeatherTests.TransitionsAndBudget),
             (nameof(ReferenceWeatherStatusTests.DenseFogHidesTheTerrainEdge), ReferenceWeatherStatusTests.DenseFogHidesTheTerrainEdge),

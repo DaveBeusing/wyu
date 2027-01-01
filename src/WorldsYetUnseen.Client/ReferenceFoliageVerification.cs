@@ -38,7 +38,7 @@ internal static class ReferenceFoliageVerification
             Require(MathF.Max(jump.X, jump.Z) < 0.3f && jump.Y < 0.1f, $"{kind} change their size with their detail: {detailed} and {coarse}.");
             // Brighter than the tint can hold would be cut off and lose its color.
             var climate = new ClimateSample(10, .5, 0, ClimateZone.Meadow, default);
-            Require((ReferenceFoliage.CoverTint(kind, climate, 0xff808080u, ulong.MaxValue) & 0xffffff) != 0xffffff, "A cover tint is cut off.");
+            Require((ReferenceFoliage.CoverTint(kind, climate, new(.5f), ulong.MaxValue) & 0xffffff) != 0xffffff, "A cover tint is cut off.");
         }
         (Func<int, RenderMesh> Mesh, bool Wood, byte? Leaf)[] plants =
         [

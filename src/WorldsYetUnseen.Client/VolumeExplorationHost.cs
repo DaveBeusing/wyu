@@ -289,7 +289,7 @@ internal static partial class GameHost
             if (planet is not null && (propsSmoke || !scripted && Environment.GetEnvironmentVariable("WYU_WP16") != "off"))
                 exploration.Props = renderHost.Props = new ReferenceProps(planet,
                     orbitDemo && OrbitDemoPreset.BoulderEnabled, observeBoulder: orbitPressure, texturedStones: worldTreeMaterials,
-                    distant: volumeAurora?.PreviewDistantTerrain == true, shadows: volumeAurora?.PreviewPropShadows == true)
+                    distant: volumeAurora?.PreviewDistantTerrain == true, shadows: volumeAurora?.PreviewPropShadows == true, plants: !scripted && !orbitDemo)
                 {
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
                     Solid = !scripted && ReferenceProps.SolidUnlessOff,

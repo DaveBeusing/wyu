@@ -53,9 +53,14 @@ internal static partial class ReferenceFoliage
         return new(new(FirstCoverKey + (uint)kind, 1, reach * 1.0001f, CoverRange, 10, 13), near, far);
     }
 
+    /// <summary>Part of the color of grass that comes from the ground.</summary>
+    internal const float GroundShare = 0.7f;
+
+    internal static Vector3 Read(uint color) => new Vector3(color & 255, color >> 8 & 255, color >> 16 & 255) / 255;
+
     /// <summary>Color of one patch. Grass takes most of it from the ground below. Gaps between the blades and blades thinner
     /// than a pixel then keep the color of the meadow, near and far.</summary>
-    internal static uint CoverTint(ReferenceCoverKind kind, in ClimateSample climate, uint ground, ulong hash)
+    internal static uint CoverTint(ReferenceCoverKind kind, in ClimateSample climate, Vector3 ground, ulong hash, float share = GroundShare)
     {
         var light = 0.84f + 0.16f * ((hash >> 24 & 255) / 255f);
         if (kind == ReferenceCoverKind.Pebbles)
@@ -70,7 +75,7 @@ internal static partial class ReferenceFoliage
             ReferenceCoverKind.Flowers or ReferenceCoverKind.Heath => new Vector3(0.30f) * light,
             ReferenceCoverKind.ForestFloor => Vector3.Lerp(grass, new(0.150f, 0.120f, 0.055f), 0.35f * dry) * light,
             ReferenceCoverKind.Reeds => Vector3.Lerp(new(0.150f, 0.190f, 0.065f), new(0.240f, 0.200f, 0.090f), dry) * light,
-            _ => Vector3.Lerp(grass, new Vector3(ground & 255, ground >> 8 & 255, ground >> 16 & 255) / 255, 0.7f) *
+            _ => Vector3.Lerp(grass, ground, share) *
                 (1.30f * light) * Vector3.Lerp(new(0.94f, 1.02f, 1), new(1.10f, 0.96f, 0.86f), dry),
         });
     }

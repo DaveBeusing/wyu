@@ -21,7 +21,14 @@ internal static partial class GameHost
         {
             using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed);
-            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.ProveDistantProps(world, planet, slanted, cancel.Token)));
+            foreach (var plants in new[] { false, true })
+                Console.WriteLine(RunEditProofWorld(world => VolumeExploration.ProveDistantProps(world, planet, slanted, cancel.Token, plants)));
+            // One place in each biome.
+            foreach (var place in VolumeExploration.FindBiomes(planet))
+            {
+                Console.WriteLine(RunEditProofWorld(world => VolumeExploration.ProveKeptPlants(world, planet, place, cancel.Token)));
+                Console.WriteLine(RunEditProofWorld(world => VolumeExploration.ProveGroundCover(world, planet, place, cancel.Token)));
+            }
         }
     }
 }
@@ -29,7 +36,7 @@ internal static partial class GameHost
 internal sealed partial class VolumeExploration
 {
     internal static async Task<string> ProveDistantProps(WorldSafetyPorts world, ReferencePlanet planet, bool slanted,
-        CancellationToken token)
+        CancellationToken token, bool plants = false)
     {
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
         using var terrain = exploration.CreateTerrain();
@@ -38,7 +45,7 @@ internal sealed partial class VolumeExploration
         var selection = exploration.SelectTerrain(position, East);
         _ = await exploration.PublishPropProofTerrain(terrain, planet, position, selection, 1, token).ConfigureAwait(false);
 
-        var props = ReferenceProps.ForProof(planet, distant: true);
+        var props = ReferenceProps.ForProof(planet, distant: true, plants: plants);
         try
         {
             var screen = new ReferenceProps.DistantScreen(props);
@@ -78,9 +85,9 @@ internal sealed partial class VolumeExploration
             var plan = props.VerifyDistantPlan(selection, second, token);
             screen.VerifyKept(first, second);
             Check(screen.Faded > 0, "New hills did not fade in after the window moved.");
-            await ReferenceProps.VerifyDistantRevealAsync(planet, terrain, exploration._published, selection, position, second, token).ConfigureAwait(false);
+            await ReferenceProps.VerifyDistantRevealAsync(planet, terrain, exploration._published, selection, position, second, plants, token).ConfigureAwait(false);
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-            return $"PASS: distant props seed {planet.Descriptor.Seed}: {plan}. {added} cells staged at first, " +
+            return $"PASS: distant props seed {planet.Descriptor.Seed}{(plants ? " with all plants" : "")}: {plan}. {added} cells staged at first, " +
                 $"{screen.Staged} after the window moved, no shared prop disappeared or faded in again, {screen.Faded} new cells faded in. A landing shows near ground and hills outwards in 12 waves. No renderer.";
 
             async Task<Dictionary<(PropCellKey, uint), ReferenceProps.PlacedProp>> ShowAsync()
@@ -200,10 +207,10 @@ internal sealed partial class ReferenceProps
     /// <summary>A landing shows near ground first, then the hills outwards, and ends with the direct placement.</summary>
     internal static async Task VerifyDistantRevealAsync(ReferencePlanet planet, VolumeStreamingCoordinator terrain,
         VolumePublicationInfo publication, VolumeStreamingSelection selection, PlanetVector position,
-        Dictionary<(PropCellKey, uint), PlacedProp> direct, CancellationToken token)
+        Dictionary<(PropCellKey, uint), PlacedProp> direct, bool plants, CancellationToken token)
     {
         var clock = new ProofClock();
-        var props = ForProof(planet, clock, distant: true);
+        var props = ForProof(planet, clock, distant: true, plants: plants);
         try
         {
             var screen = new DistantScreen(props);

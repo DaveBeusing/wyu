@@ -11,6 +11,8 @@ public static class ReferencePlants
 {
     /// <summary>Waves and salt keep this much of the shore bare, in metres above the sea or a lake.</summary>
     public const double ShoreMeters = 1.6;
+    /// <summary>A height above the water at which no shore is near.</summary>
+    public const double InlandMeters = 100;
     private const uint GrassPlaces = 5, BoulderPlace = 5;
 
     // Chances in the order of the zones: ice, tundra, taiga, steppe, meadow, forest, desert, savanna, rain forest.
@@ -46,6 +48,20 @@ public static class ReferencePlants
             return chance < Share(climate, Stones) ? ReferencePlant.Boulder : ReferencePlant.None;
         // Scree lies where the climate allows few trees. A clearing in a forest stays green.
         return chance < .5 * Share(climate, Stones) * (1 - TreeShare(climate.Weights)) ? ReferencePlant.Scree : ReferencePlant.None;
+    }
+
+    /// <summary>The plant that is drawn for a tree or a clump of grass of Far Horizon. This world placed its trees and rocks before
+    /// it had more kinds, and saved worlds have bases between them. So a tree only changes its crown and keeps place, size and
+    /// trunk, and only grass, which stops nobody, becomes undergrowth. It is a picture only and may change.</summary>
+    /// <param name="climate">See <see cref="ReferenceBiomes.Climate"/>.</param>
+    public static ReferencePlant Dress(ReferencePlant plant, in ClimateSample climate, in ReferenceGroves groves, PlanetVector up, ulong hash)
+    {
+        if (plant == ReferencePlant.Tree)
+            return groves.IsBroadleaf(up, Share(climate, Broadleaves), hash) ? Crown(climate, InlandMeters, hash) : ReferencePlant.Tree;
+        if (plant != ReferencePlant.Grass)
+            return plant;
+        var below = groves.Undergrowth(up, Share(climate, Undergrowth), hash, treePlace: false);
+        return below == ReferencePlant.None ? ReferencePlant.Grass : below;
     }
 
     /// <summary>All kinds of trees. They share places, sizes and trunks.</summary>

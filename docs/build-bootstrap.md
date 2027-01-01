@@ -1,5 +1,25 @@
 # WYU Windows alpha build and verification
-The current consumer uses twelve exact original packages at `0.1.0-dev.53127076611.1`,
+The current consumer uses twelve exact original packages at `0.1.0-dev.53152335545.1`,
+source `fb2bfa4db6ef3bbc569c4da7c52f4edd84835920`, from successful regular
+[master-push producer 53152335545, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53152335545/attempts/1).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53152335545.1-immutable-complete)
+contains twelve unchanged packages, the original manifest, exact-source LICENSE and archive record.
+Manifest SHA-256: `076CE4BF6E727AECB58AE2AD6AB18A3925A03C9B563A23FE2E850232D831465B`;
+archive record: `A2F93E04B44439533BA230EF5AA7FDE27232DDC16B5185B8F5352AE5AFC8C37A`;
+original artifact ZIP: `2CE0981362FABA2573B37B86E6DDF8D6673E5668E1CA6A5A35B59F857E80A82B`.
+All fifteen published assets were freshly downloaded and matched the reviewed inventory.
+The LICENSE digest remains `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7`.
+
+This handoff carries Groundwork #551, #559, #574, #575, #576 and #578: shadow edges stay
+steady while the sun moves, dry beaches stay above the water around the near window, the
+renderer can hold the last terrain image across a view change, and water under closed ice,
+reduced clouds and prop staging cost less. Packaging grants no installed, owner visual,
+performance or default qualification. The [Summit performance diagnostics](summit-performance.md)
+admit this package; results from the preceding one do not carry over.
+
+## Previous landscape mesh handoff
+
+The preceding consumer used twelve exact original packages at `0.1.0-dev.53127076611.1`,
 source `376242bc3114511d55a70f1328cbb999f780d5b3`, from successful regular
 [master-push producer 53127076611, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53127076611/attempts/1).
 Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53127076611.1-immutable-complete)
@@ -13,12 +33,11 @@ The LICENSE digest remains `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B
 This handoff carries Groundwork #567, #568, #570, #572 and #573: landscape meshes need
 fewer field evaluations, water glint stays finite in twilight and a scene with a projection
 that is not finite is rejected. Packaging grants no installed, owner visual, performance or
-default qualification. The [Summit performance diagnostics](summit-performance.md) admit this
-package; results from the preceding one do not carry over.
+default qualification. The Summit performance diagnostics admitted this package then.
 
-## Previous ground snow handoff
+## Earlier ground snow handoff
 
-The preceding consumer used twelve exact original packages at `0.1.0-dev.53053929751.1`,
+The consumer before it used twelve exact original packages at `0.1.0-dev.53053929751.1`,
 source `1b8e5d280ef539e640aa29643f022ab0851e7ccf`, from successful regular
 [master-push producer 53053929751, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53053929751/attempts/1).
 Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53053929751.1-immutable-complete)
