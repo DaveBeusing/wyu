@@ -32,6 +32,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         new("brightness", 22, static checks => checks.Brightness()),
         new("ground", 22, static checks => checks.Ground()),
         new("shadows", 22, static checks => checks.PropShadows()),
+        new("image", 50, static checks => checks.ImageQuality()),
         new("solid", 24, static checks => checks.SolidTrees()),
         new("ridge-layers", 13, static checks => checks.Viewpoint("ridge-layers", measure: false)),
         new("autosave", 340, static checks => checks.AutosaveAfterLanding(), OnRequest: true),
@@ -42,8 +43,8 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     private const string FullResolution = "DisplayScale", Autosave = "AutosavePrompt", CoalWorlds = "HasCoal";
     private const string DistantProps = "DistantInstanceCapacity";
     private const string FadeOption = "WYU_WP16_FADE", DrawPeakOption = "WYU_WP16_DRAW_PEAK";
-    private const string GravelOption = "WYU_GRAVEL_GROUND", ShadowOption = "--preview-prop-shadows", ShadowRow = "Tree and rock shadows";
-    private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
+    private const string GravelOption = "WYU_GRAVEL_GROUND", ShadowOption = "--preview-prop-shadows", ImageOption = "WYU_IMAGE_EFFECTS", ShadowRow = "Tree and rock shadows";
+    private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2, MinimumImageChange = 1;
     // The engine drops the fade above 2,048 fading runs. Every run is one draw, so this keeps a margin.
     private const double MaximumFadeDraws = 1500;
     // Text panels cover the left side, at 150 % display scale up to 56 % of the width. Pictures are measured to the right of them.
@@ -342,12 +343,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             Check($"Frame rate with trees on distant hills at {view}", 349, Invariant($"at least {MinimumFps:0} pictures per second over 5 s"), () =>
             {
                 RequireFeature(contains(DistantProps), "This build has no trees on distant hills.");
-                game.Press(Key.F3);
-                game.Until(() => game.Console.Length != 0, "the console");
-                game.Type("profile 5");
-                game.Press(Key.Enter);
-                game.Until(() => MenuText.ObservedFps(game.Console) is not null, "a measurement", 12);
-                var fps = MenuText.ObservedFps(game.Console)!.Value;
+                var fps = FrameRate(game);
                 Require(fps >= MinimumFps, Invariant($"{fps:F1} pictures per second"));
                 return Invariant($"{fps:F1} pictures per second");
             });
@@ -954,6 +950,56 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             Require(props is > 0, "none");
             return Invariant($"at most {props:0} in one frame");
         });
+    }
+
+    private void ImageQuality()
+    {
+        const string changed = "High image quality changes the picture", fast = "Frame rate with high image quality";
+        var change = Invariant($"the picture changes by at least {MinimumImageChange:0} of 255");
+        var rate = Invariant($"at least {MinimumFps:0} pictures per second over 5 s");
+        if (!contains(ImageOption))
+        {
+            Check(changed, 67, change, () => throw new FeatureMissingException("This build has no image quality."));
+            return;
+        }
+        // Here trees and rocks cast shadows on each other. The view has no cloud layers, cave or sea, so those effects do not count.
+        var (standard, before) = Measure("off", "image-standard", "Image quality Standard");
+        var (high, after) = Measure("high", "image-high", "The same place with Image quality High");
+        Check(changed, 67, change, () =>
+        {
+            var seen = standard.Difference(high, View);
+            Require(seen >= MinimumImageChange, Invariant($"change {seen:F1}"));
+            return Invariant($"change {seen:F1}");
+        });
+        Check(fast, 67, rate, () =>
+        {
+            var seen = Invariant($"{after:F1} pictures per second, {before:F1} with Standard");
+            Require(after >= MinimumFps, seen);
+            return seen;
+        });
+
+        (Picture Picture, double Fps) Measure(string effects, string name, string shows)
+        {
+            using var game = start(["--scene-view", "open-valley-shadows"], new() { [ImageOption] = effects });
+            game.UntilText("F3 console", 60);
+            var picture = game.CaptureView();
+            report.AddPicture(name, shows, picture);
+            var fps = FrameRate(game);
+            game.Press(Key.F3);
+            game.Until(() => game.Console.Length == 0, "the closed console");
+            game.Close();
+            return (picture, fps);
+        }
+    }
+
+    private static double FrameRate(IGame game)
+    {
+        game.Press(Key.F3);
+        game.Until(() => game.Console.Length != 0, "the console");
+        game.Type("profile 5");
+        game.Press(Key.Enter);
+        game.Until(() => MenuText.ObservedFps(game.Console) is not null, "a measurement", 12);
+        return MenuText.ObservedFps(game.Console)!.Value;
     }
 
     // Backwards from this view the way leads into a prop after about 9 m. A solid one pushes the player a metre aside.

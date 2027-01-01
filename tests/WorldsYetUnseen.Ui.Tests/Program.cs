@@ -40,19 +40,22 @@ var terminal = "WYU paused\n> Resume\nSave\nSettings\nControls\nLeave\nSave and 
     "Saving is unavailable. You can leave without saving.";
 var longReason = "Save failed. The checkpoint could not be confirmed at " + new string('W', 160) +
     ". The previous checkpoint was kept. Return to the menu and check storage access.\nEsc returns to the menu.";
-var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\nBrightness 100% (set by start option)\nAutosave On\nSky and hills Off\nKeys Standard\n" +
+var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\nEffects 100%\n> Environment 100%\nMute Off\nBrightness 100% (set by start option)\nAutosave On\nSky and hills Off\nImage quality Standard\nKeys Standard\n" +
     "Apply\nCancel\nReset\nSave failed; previous window size could not be restored";
 var controls = "Controls\nWASD move · Mouse look\nE remove terrain · Q add terrain\n1/2 fill material\nI inventory · B build\n" +
     "F6 flight\nF5 save · F10 save and leave\nF2 test actions · F1 diagnostics · F3 console\nEsc back";
 var skyEffects = "Sky and hills (preview)\nNight sky Stars (shown with other effects)\n> Clouds Layers\nGround fog On\nDistant hills On\nTree and rock shadows On\nRain On\nSea On (Summit Sea, at once)\nBack\n" +
     "Chosen: stars, cloud layers, ground fog, distant hills, tree and rock shadows, rain. Clouds, aurora and fog are not drawn: " + new string('W', 40) + "\n" +
     "Select Apply in Settings. Changes show when you next open a Far Horizon or Summit Sea world\nUp/Down select; Left/Right edit; Esc back";
+var image = "Image quality (preview)\nQuality Custom\nShade in corners On\nLight on plants Off\nShadows on plants Off\n> Cloud shadows On (needs Clouds Layers)\nCave lamp and rock On\nSea waves On\n" +
+    "Ground textures On (next world)\nSteady fine detail On (next world)\nSoft detail change On (next world)\nBack\nA start option sets these effects, so changes do not show now\n" +
+    "Effects cost graphics time that is not measured yet. Select Apply in Settings. Rows with \"next world\" change when you next open a world\nUp/Down select; Left/Right edit; Esc back";
 var keys = "Keys\nPage 3/8: Building\nPlace: E\nDismantle: X\n> Cable: C (also Second function, dive (hold))\nTurn: R\nSnap: Tab\nNew grid: N\nCube: 1\nLong block: 2\n" +
     "Generator: 3\nBattery: 4\nSmelter: 5\nJunction: 6\nWorkbench: 7\nHeater: 8\nBed: 9\nStandard keys for this page\nBack\nLeft/Right page; Up/Down select; Enter change; Esc back";
 var workbench = "Workbench\nChest: 7 finished · 1 to do · next 100 %\nNot connected to a generator or battery\n\n> Chest · 10 s\n" +
     "    4 metal · you carry 1000, 4 missing\n    5 stone · you carry 1000, 5 missing\n  Scanner module · 20 s\n    6 metal · you carry 1000, 6 missing\n    4 coal · you carry 1000, 4 missing\n\nScanner reaches 10 m · E remove the module\n\nUp/Down select · Enter make one\n" +
     "T take finished · X cancel, material returns\nU/Esc close\n\nThe workbench holds up to 8 pieces. Take the finished ones first.";
-var samples = new[] { catalogue, terminal, settings, keys, workbench, skyEffects, controls, longReason, "Terrain edit held. Wait for coverage, then try again." };
+var samples = new[] { catalogue, terminal, settings, keys, workbench, skyEffects, image, controls, longReason, "Terrain edit held. Wait for coverage, then try again." };
 var cases = 0;
 var oldOverflow = 0;
 foreach (var scale in new[] { 100, 125, 150, 200 })

@@ -116,7 +116,7 @@ internal static partial class GameHost
                 throw new InvalidOperationException("The renderer probe requires a 1920x1080 client area.");
             watchClose = WatchWindowCloseAsync(window, stage);
             var settings = settingsDirectory is null ? AlphaSettings.Defaults : new AlphaSettingsStore(settingsDirectory).Load().Value;
-            renderHost.SceneColor = ReferenceSceneColor.ForBrightness(settings.Brightness);
+            renderHost.SceneColor = ReferenceSceneColor.ForSettings(settings);
             if (!scripted)
             {
                 overlay = new AlphaOverlay(activateOwner: true);
@@ -214,7 +214,7 @@ internal static partial class GameHost
                 mouse = new PrototypeMouseLook(window, settings);
             var retrySmoke = scripted ? Environment.GetEnvironmentVariable("WYU_HOST_RETRY_SMOKE") : null;
             var orbitDemo = slot?.OrbitDemo ?? orbitSmoke;
-            renderHost.GroundTextures = planet is not null && !orbitDemo && ReferenceGround.IsShown(settings.Ground);
+            renderHost.GroundTextures = planet is not null && !orbitDemo && ReferenceGround.IsShown(settings.Image.Shown.Ground);
             if (renderHost.GroundTextures)
                 ReferenceGround.Start();
             string? orbitMaterialFallbackNotice = null;
@@ -293,6 +293,7 @@ internal static partial class GameHost
                 {
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
                     Solid = !scripted && ReferenceProps.SolidUnlessOff,
+                    BlendsModels = !scripted && settings.Image.Shown.SoftDetail,
                 };
             if (!scripted && slot?.Cave is { } stoneCave && renderHost.ConstructionVisuals is not null && CaveProps.EnabledUnlessOff)
                 exploration.CaveProps = renderHost.CaveProps = new(stoneCave) { Buildings = () => exploration.ReadInventory()?.Construction };

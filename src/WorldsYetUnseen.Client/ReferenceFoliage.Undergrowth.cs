@@ -67,8 +67,8 @@ internal static partial class ReferenceFoliage
                 {
                     var tip = Vector3.Lerp(a, b, 0.8f) + aside * (side * width) - Vector3.UnitY * (0.25f * width);
                     // Dark in the middle of the plant and along the stem.
-                    corners.AddRange([new(a, default, green * (0.20f + 0.40f * from), default), new(tip, default, green * (0.55f + 0.45f * along), default),
-                        new(b, default, green * (0.28f + 0.47f * to), default)]);
+                    corners.AddRange([new(a, default, green * (0.20f + 0.40f * from), default, Leaf), new(tip, default, green * (0.55f + 0.45f * along), default, Leaf),
+                        new(b, default, green * (0.28f + 0.47f * to), default, Leaf)]);
                 }
             }
 
@@ -97,8 +97,8 @@ internal static partial class ReferenceFoliage
             var along = Vector3.Normalize(Vector3.Cross(across, outward) + outward * 0.7f);
             var size = (near ? 0.105f : 0.20f) * (0.8f + 0.4f * Random(seed + 4));
             var light = Vector3.One * Math.Clamp((0.30f + 0.62f * place.Y / 0.6f) * (0.45f + 0.65f * depth) + 0.14f * Random(seed + 5), 0.12f, 1);
-            corners.AddRange([new(place - across * size - along * (0.5f * size), default, light * 0.65f, default),
-                new(place + across * size - along * (0.5f * size), default, light * 0.65f, default), new(place + along * (1.3f * size), default, light, default)]);
+            corners.AddRange([new(place - across * size - along * (0.5f * size), default, light * 0.65f, default, Leaf),
+                new(place + across * size - along * (0.5f * size), default, light * 0.65f, default, Leaf), new(place + along * (1.3f * size), default, light, default, Leaf)]);
         }
         return Plain(corners);
     }
@@ -134,7 +134,7 @@ internal static partial class ReferenceFoliage
         {
             var reach = Reach(points[index]) * (near ? 0.86f : 1);
             var place = middle + points[index] * reach;
-            shell[index] = new(place, default, Vector3.One * 0.6f * Light(place, reach), default);
+            shell[index] = new(place, default, Vector3.One * 0.6f * Light(place, reach), default, Leaf);
         }
         foreach (var index in triangles)
             corners.Add(shell[index]);
@@ -153,8 +153,8 @@ internal static partial class ReferenceFoliage
             var along = Vector3.Normalize(Vector3.Cross(across, outward) + outward * (0.2f + 0.8f * Random(seed + 6)));
             var size = (near ? 0.165f : 0.385f) * (0.7f + 0.6f * Random(seed + 4));
             var light = Vector3.One * Math.Clamp(Light(place, reach) + 0.20f * (Random(seed + 5) - 0.5f), 0.12f, 1);
-            corners.AddRange([new(place - across * size - along * (0.6f * size), default, light * 0.7f, default),
-                new(place + across * size - along * (0.6f * size), default, light * 0.7f, default), new(place + along * (1.3f * size), default, light, default)]);
+            corners.AddRange([new(place - across * size - along * (0.6f * size), default, light * 0.7f, default, Leaf),
+                new(place + across * size - along * (0.6f * size), default, light * 0.7f, default, Leaf), new(place + along * (1.3f * size), default, light, default, Leaf)]);
         }
         return Plain(corners);
 

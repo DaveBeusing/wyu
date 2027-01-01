@@ -1221,7 +1221,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     }
 
     private VolumeCamera ApplySunlight(VolumeCamera camera, ulong tick, double fraction) =>
-        cave is not null && ReferenceSunlight.Enabled ? CaveLight.Apply(camera, _caveSky.LightDepth(cave.Depth(camera.Position))) :
+        orbitDemo ? LightGround(camera, tick, fraction) : AudioSettings.Image.Shown.Apply(LightGround(camera, tick, fraction), cave is not null);
+
+    private VolumeCamera LightGround(VolumeCamera camera, ulong tick, double fraction) =>
+        cave is not null && ReferenceSunlight.Enabled
+            ? CaveLight.Apply(camera, _caveSky.LightDepth(cave.Depth(camera.Position)), AudioSettings.Image.Shown.CaveLight) :
         _weather is null ? camera : ReferenceSunlight.Enabled
             ? ReferenceSunlight.Apply(camera, tick, fraction, orbitDemo, propShadows: volumeAurora?.PreviewPropShadows == true) with { GroundTextures = GroundTextures }
             : orbitDemo ? camera : VolumeTreeMaterialPreview.ApplyLighting(camera, tick, fraction, volumeAurora);

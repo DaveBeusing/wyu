@@ -23,6 +23,7 @@ internal static class SessionMenuSmoke
         VerifyControls();
         VerifyKeys();
         VerifySkyEffects();
+        VerifyImageEffects();
         VerifySkyEffectsMode();
         VerifyGlobeSky();
         VerifyAutosavePrompt();
@@ -92,7 +93,7 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "> Autosave On");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
             RequireCaption(menu, "> Autosave Off");
-            Select(menu, InputControl.Down, 3);
+            Select(menu, InputControl.Down, 4);
             RequireCaption(menu, "> Apply");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             var expected = new AlphaSettings(2, 125, false, 0.5f, Muted: true, Autosave: false);
@@ -122,7 +123,7 @@ internal static class SessionMenuSmoke
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
         RequireCaption(menu, "> Window 1280x720");
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
-        Select(menu, InputControl.Down, 11);
+        Select(menu, InputControl.Down, 12);
         accepts = false;
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
         RequireCaption(menu, "Window Full screen", "> Apply", "Full screen rejected; previous settings kept");
@@ -144,7 +145,7 @@ internal static class SessionMenuSmoke
         OpenSettings(menu = new SessionMenu(new SettingsTarget(() => live, settings => live = settings, null,
             static size => size.Width != 1600, layout => { applied.Add(layout); return true; }), Controls));
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
-        Select(menu, InputControl.Down, 11);
+        Select(menu, InputControl.Down, 12);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
         if (live != saved || !applied.SequenceEqual([saved.Window]))
             throw new InvalidOperationException("Full screen cannot be chosen again after it was refused.");
@@ -168,7 +169,7 @@ internal static class SessionMenuSmoke
         // A rejected Apply keeps the draft open and names the reason.
         var menu = new SessionMenu(target, Controls);
         OpenSettings(menu);
-        Select(menu, InputControl.Down, 11);
+        Select(menu, InputControl.Down, 12);
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
         RequireCaption(menu, "> Apply", "Settings could not be saved");
 
@@ -198,7 +199,7 @@ internal static class SessionMenuSmoke
         var menu = new SessionMenu(new SettingsTarget(() => live, applied => live = applied, null, static _ => true, static _ => true),
             () => $"{live.KeyMap.MoveNames()} move, {live.KeyMap.Name(GameKey.Dig)} dig");
         OpenSettings(menu);
-        Select(menu, InputControl.Down, 10);
+        Select(menu, InputControl.Down, 11);
         RequireCaption(menu, "> Keys Standard");
         Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
         RequireCaption(menu, "> Page 1/8: Movement", "Forward: W", "Second function, dive (hold): Shift");
@@ -266,7 +267,7 @@ internal static class SessionMenuSmoke
             RequireCaption(menu, "Sky and hills Off");
             Select(menu, InputControl.Down, 9);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-            RequireCaption(menu, "> Night sky Off", "Clouds Off", "Ground fog Off", "Distant hills Off", "Tree and rock shadows Off", "Rain Off", "Sea On (Summit Sea, at once)", "Ground textures Off", "Active now: none");
+            RequireCaption(menu, "> Night sky Off", "Clouds Off", "Ground fog Off", "Distant hills Off", "Tree and rock shadows Off", "Rain Off", "Sea On (Summit Sea, at once)", "Active now: none");
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
             Select(menu, InputControl.Right, 5);
             RequireCaption(menu, "Night sky Stars (shown with other effects)", "> Clouds Layers");
@@ -284,17 +285,14 @@ internal static class SessionMenuSmoke
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
             RequireCaption(menu, "> Sea Off (Summit Sea, at once)");
-            Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
-            Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
-            RequireCaption(menu, "> Ground textures On");
             // Escape keeps the draft and returns to the settings.
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
             RequireCaption(menu, "> Sky and hills On");
             if (live != AlphaSettings.Defaults || Directory.Exists(directory))
                 throw new InvalidOperationException("Sky effects must wait for Apply.");
-            Select(menu, InputControl.Down, 2);
+            Select(menu, InputControl.Down, 3);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
-            var expected = AlphaSettings.Defaults with { Sky = new(Clouds: CloudEffect.High, DistantHills: true, Rain: true, PropShadows: true), Sea = false, Ground = true };
+            var expected = AlphaSettings.Defaults with { Sky = new(Clouds: CloudEffect.High, DistantHills: true, Rain: true, PropShadows: true), Sea = false };
             if (live != expected || store.Load() != (expected, null))
                 throw new InvalidOperationException("Applied sky effects must reach the session and the settings file.");
             RequireCaption(menu, "Settings saved. Sky and hills change when you next open a Far Horizon or Summit Sea world");
@@ -307,11 +305,73 @@ internal static class SessionMenuSmoke
             Select(menu, InputControl.Right, 20);
             RequireCaption(menu, $"> Brightness 200%{note}");
             Select(menu, InputControl.Left, 7);
-            Select(menu, InputControl.Down, 4);
+            Select(menu, InputControl.Down, 5);
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             if (live != expected with { Brightness = 130 } || store.Load() != (live, null))
                 throw new InvalidOperationException("Applied brightness must reach the session and the settings file.");
             RequireCaption(menu, "Settings saved. Brightness changes when you next open a world");
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static void VerifyImageEffects()
+    {
+        ImageEffects.Verify();
+        var live = AlphaSettings.Defaults;
+        var directory = Path.Combine(Path.GetTempPath(), $"wyu-image-settings-{Guid.NewGuid():N}");
+        var store = new AlphaSettingsStore(directory);
+        try
+        {
+            var menu = new SessionMenu(new SettingsTarget(() => live, applied => live = applied, store.Publish,
+                static _ => true, static _ => true), Controls);
+            OpenSettings(menu);
+            Select(menu, InputControl.Down, 10);
+            RequireCaption(menu, "> Image quality Standard");
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            string[] rows = ["Shade in corners", "Light on plants", "Shadows on plants", "Cloud shadows", "Cave lamp and rock", "Sea waves",
+                "Ground textures", "Steady fine detail", "Soft detail change"];
+            // These three reach only a new renderer.
+            string Named(int row, string state) => $"{rows[row]} {state}{(row > 5 ? " (next world)" : "")}";
+            RequireCaption(menu, ["> Quality Standard", .. Enumerable.Range(0, rows.Length).Select(row => Named(row, "Off"))]);
+            // Each row switches one effect, and together they are High.
+            for (var row = 0; row < rows.Length; row++)
+            {
+                Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
+                Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
+                RequireCaption(menu, row == 3 ? "> Cloud shadows On (needs Clouds Layers)" : $"> {Named(row, "On")}", row == rows.Length - 1 ? "Quality High" : "Quality Custom");
+            }
+            Select(menu, InputControl.Up, rows.Length);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
+            RequireCaption(menu, "> Quality Standard", "Sea waves Off");
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Right));
+            RequireCaption(menu, "> Quality High");
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
+            RequireCaption(menu, "> Image quality High");
+            if (live != AlphaSettings.Defaults)
+                throw new InvalidOperationException("Image effects must wait for Apply.");
+            Select(menu, InputControl.Down, 2);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            if (live != AlphaSettings.Defaults with { Image = ImageEffects.High } || store.Load() != (live, null))
+                throw new InvalidOperationException("Applied image effects must reach the session and the settings file.");
+            RequireCaption(menu, "Settings saved. Ground and detail change when you next open a world");
+
+            // One effect that shows at once needs no new world.
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            Select(menu, InputControl.Down, 10);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Down));
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Left));
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Escape));
+            Select(menu, InputControl.Down, 2);
+            Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
+            if (live.Image != ImageEffects.High with { AmbientShade = false } || store.Load() != (live, null))
+                throw new InvalidOperationException("One image effect must be able to leave the others on.");
+            if (menu.Caption(null).Contains("next open", StringComparison.Ordinal))
+                throw new InvalidOperationException("An effect that shows at once asked for a new world.");
         }
         finally
         {

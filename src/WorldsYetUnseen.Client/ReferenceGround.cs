@@ -52,7 +52,7 @@ internal static class ReferenceGround
 
     internal static void Verify()
     {
-        Require(!AlphaSettings.Defaults.Ground && !Choose(false, null) && Choose(true, null) && Choose(false, "on") && !Choose(true, "off"),
+        Require(!AlphaSettings.Defaults.Image.Ground && !Choose(false, null) && Choose(true, null) && Choose(false, "on") && !Choose(true, "off"),
             "Ground textures must stay a choice of the player.");
         Require(GroundTextures.Kinds == GroundTextureSet.Count && GroundTextures.PeriodMeters == GroundTextureSet.PeriodMeters,
             "Game and engine count different kinds of ground.");

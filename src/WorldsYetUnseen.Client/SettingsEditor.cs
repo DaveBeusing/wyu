@@ -19,12 +19,20 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
 
     internal AlphaSettings Current => read();
     private bool _skyChanged;
+    private bool _imageChanged;
     private bool _brightnessChanged;
 
     // The renderer reads these settings at startup, so a running world keeps its own.
     internal string AppliedNotice => publish is null ? "Settings applied to this session only" :
-        _brightnessChanged ? $"Settings saved. Brightness{(_skyChanged ? ", sky and hills change" : " changes")} when you next open a world" :
-        _skyChanged ? "Settings saved. Sky and hills change when you next open a Far Horizon or Summit Sea world" : "Settings saved";
+        (_brightnessChanged, _imageChanged, _skyChanged) switch
+        {
+            (false, false, false) => "Settings saved",
+            (false, false, true) => "Settings saved. Sky and hills change when you next open a Far Horizon or Summit Sea world",
+            (true, false, false) => "Settings saved. Brightness changes when you next open a world",
+            (true, false, true) => "Settings saved. Brightness, sky and hills change when you next open a world",
+            (false, true, false) => "Settings saved. Ground and detail change when you next open a world",
+            _ => "Settings saved. Some changes show when you next open a world",
+        };
     internal string? SkyStatus => skyStatus?.Invoke();
     internal bool Fits((int Width, int Height) size) => (fits ?? AlphaWindowSize.Fits)(size);
 
@@ -47,7 +55,8 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
                 ? "Save failed; previous window could not be restored" : "Settings could not be saved";
             return false;
         }
-        _skyChanged = draft.Sky != previous.Sky || draft.Ground != previous.Ground;
+        _skyChanged = draft.Sky != previous.Sky;
+        _imageChanged = draft.Image.AtOpening != previous.Image.AtOpening;
         _brightnessChanged = draft.Brightness != previous.Brightness;
         accept(draft);
         error = null;
@@ -59,15 +68,19 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
 internal sealed class SettingsEditor(SettingsTarget target)
 {
     private const int SkyRow = 9;
-    private const int KeysRow = 10;
-    private const int ApplyRow = 11;
-    private const int CancelRow = 12;
-    private const int ResetRow = 13;
-    private const int SkyBackRow = 8;
+    private const int ImageRow = 10;
+    private const int KeysRow = 11;
+    private const int ApplyRow = 12;
+    private const int CancelRow = 13;
+    private const int ResetRow = 14;
+    private const int SkyBackRow = 7;
+    private const int ImageBackRow = 10;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
     private int _skySelection;
+    private bool _imageOpen;
+    private int _imageSelection;
     private KeyEditor? _keys;
     private string? _error;
 
@@ -82,6 +95,8 @@ internal sealed class SettingsEditor(SettingsTarget target)
                 return keys.Caption;
             if (_skyOpen)
                 return SkyCaption();
+            if (_imageOpen)
+                return ImageCaption();
             var (width, height) = _draft.Size;
             string[] labels =
             [
@@ -91,6 +106,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
                 $"Brightness {_draft.Brightness}%{(ReferenceSceneColor.BrightnessNote is { } note ? $" ({note})" : "")}",
                 $"Autosave {(_draft.Autosave ? "On" : "Off")}",
                 $"Sky and hills {(_draft.Sky.Any ? "On" : "Off")}",
+                $"Image quality {_draft.Image.Quality}",
                 $"Keys {(_draft.Keys is null ? "Standard" : "Changed")}",
                 "Apply", "Cancel", "Reset"
             ];
@@ -115,6 +131,11 @@ internal sealed class SettingsEditor(SettingsTarget target)
         if (_skyOpen)
         {
             HandleSky(input);
+            return true;
+        }
+        if (_imageOpen)
+        {
+            HandleImage(input);
             return true;
         }
         if (Pressed(input, InputControl.Escape))
@@ -146,6 +167,10 @@ internal sealed class SettingsEditor(SettingsTarget target)
             case SkyRow:
                 _skyOpen = true;
                 _skySelection = 0;
+                return true;
+            case ImageRow:
+                _imageOpen = true;
+                _imageSelection = 0;
                 return true;
             case KeysRow:
                 _keys = new KeyEditor(_draft.KeyMap);
@@ -180,8 +205,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
         var direction = Pressed(input, InputControl.Left) ? -1 : Pressed(input, InputControl.Right) ? 1 : 0;
         var sky = _draft.Sky;
         if (direction != 0)
-            _draft = _skySelection == 6 ? _draft with { Sea = !_draft.Sea } :
-                _skySelection == 7 ? _draft with { Ground = !_draft.Ground } : _draft with
+            _draft = _skySelection == 6 ? _draft with { Sea = !_draft.Sea } : _draft with
             {
                 Sky = _skySelection switch
                 {
@@ -213,12 +237,67 @@ internal sealed class SettingsEditor(SettingsTarget target)
             $"Distant hills {(sky.DistantHills ? "On" : "Off")}",
             $"Tree and rock shadows {(sky.PropShadows ? "On" : "Off")}",
             $"Rain {(!sky.Rain ? "Off" : sky.RainFalls ? "On" : "On (needs Clouds Layers)")}",
-            $"Sea {(_draft.Sea ? "On" : "Off")} (Summit Sea, at once)", $"Ground textures {(_draft.Ground ? "On" : "Off")}", "Back",
+            $"Sea {(_draft.Sea ? "On" : "Off")} (Summit Sea, at once)", "Back",
         ];
         labels[_skySelection] = "> " + labels[_skySelection];
         var status = target.SkyStatus is { } text ? $"{text} | " : "";
         return $"Sky and hills (preview) | {string.Join(" | ", labels)} | {status}" +
             "Select Apply in Settings. Changes show when you next open a Far Horizon or Summit Sea world | Up/Down select; Left/Right edit; Esc back";
+    }
+
+    // The first row switches all effects. The next ones show at once, which makes them easy to compare in a running world.
+    private void HandleImage(InputSnapshot input)
+    {
+        if (Pressed(input, InputControl.Escape))
+        {
+            _imageOpen = false;
+            return;
+        }
+        if (TryNavigate(input, ref _imageSelection, ImageBackRow + 1))
+            return;
+        var direction = Pressed(input, InputControl.Left) ? -1 : Pressed(input, InputControl.Right) ? 1 : 0;
+        var image = _draft.Image;
+        if (direction != 0)
+            _draft = _draft with
+            {
+                Image = _imageSelection switch
+                {
+                    0 => direction < 0 ? default : ImageEffects.High,
+                    1 => image with { AmbientShade = !image.AmbientShade },
+                    2 => image with { PlantLight = !image.PlantLight },
+                    3 => image with { PlantShadows = !image.PlantShadows },
+                    4 => image with { CloudShadows = !image.CloudShadows },
+                    5 => image with { CaveLight = !image.CaveLight },
+                    6 => image with { SeaWaves = !image.SeaWaves },
+                    7 => image with { Ground = !image.Ground },
+                    8 => image with { SteadyDetail = !image.SteadyDetail },
+                    9 => image with { SoftDetail = !image.SoftDetail },
+                    _ => image,
+                },
+            };
+        else if (_imageSelection == ImageBackRow && ConfirmPressed(input))
+            _imageOpen = false;
+    }
+
+    private string ImageCaption()
+    {
+        var image = _draft.Image;
+        string[] labels =
+        [
+            $"Quality {image.Quality}", $"Shade in corners {Name(image.AmbientShade)}", $"Light on plants {Name(image.PlantLight)}",
+            $"Shadows on plants {Name(image.PlantShadows)}",
+            $"Cloud shadows {(image.CloudShadows && _draft.Sky.Clouds != CloudEffect.Layers ? "On (needs Clouds Layers)" : Name(image.CloudShadows))}",
+            $"Cave lamp and rock {Name(image.CaveLight)}", $"Sea waves {Name(image.SeaWaves)}",
+            $"Ground textures {Name(image.Ground)} (next world)", $"Steady fine detail {Name(image.SteadyDetail)} (next world)",
+            $"Soft detail change {Name(image.SoftDetail)} (next world)", "Back",
+        ];
+        labels[_imageSelection] = "> " + labels[_imageSelection];
+        return $"Image quality (preview) | {string.Join(" | ", labels)} | " +
+            (ImageEffects.SetByOption ? "A start option sets these effects, so changes do not show now | " : "") +
+            "Effects cost graphics time that is not measured yet. Select Apply in Settings. Rows with \"next world\" change when you next open a world | " +
+            "Up/Down select; Left/Right edit; Esc back";
+
+        static string Name(bool on) => on ? "On" : "Off";
     }
 
     private static float Step(float volume, int direction) => Math.Clamp(volume + direction * 0.1f, 0, 1);

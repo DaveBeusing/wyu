@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Client;
 internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bool InvertVertical,
     float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false,
     SkyEffects Sky = default, int Brightness = AlphaSettings.StandardBrightness, bool Autosave = true,
-    KeyBindings? Keys = null, bool FullScreen = false, bool Sea = true, bool Ground = false)
+    KeyBindings? Keys = null, bool FullScreen = false, bool Sea = true, ImageEffects Image = default)
 {
     /// <summary>Percent of the authored exposure. The range keeps nights darker than days and highlights readable.</summary>
     internal const int StandardBrightness = 100;
@@ -115,7 +115,15 @@ internal sealed class AlphaSettingsStore(string directory)
                     rain = settings.Sky.Rain,
                     propShadows = settings.Sky.PropShadows,
                     sea = settings.Sea,
-                    groundTextures = settings.Ground,
+                    ambientShade = settings.Image.AmbientShade,
+                    plantLight = settings.Image.PlantLight,
+                    plantShadows = settings.Image.PlantShadows,
+                    cloudShadows = settings.Image.CloudShadows,
+                    caveLight = settings.Image.CaveLight,
+                    seaWaves = settings.Image.SeaWaves,
+                    groundTextures = settings.Image.Ground,
+                    steadyDetail = settings.Image.SteadyDetail,
+                    softDetail = settings.Image.SoftDetail,
                     brightness = settings.Brightness,
                     autosave = settings.Autosave,
                     keys = settings.KeyMap.Write()
@@ -177,7 +185,9 @@ internal sealed class AlphaSettingsStore(string directory)
         if (!ReadFlag("muted", out var muted) || !ReadFlag("groundFog", out var fog) || !ReadFlag("distantHills", out var hills) ||
             !ReadFlag("rain", out var rain) || !ReadFlag("propShadows", out var propShadows) || !ReadFlag("fullScreen", out var fullScreen) ||
             !ReadFlag("autosave", out var autosave, missing: true) || !ReadFlag("sea", out var sea, missing: true) ||
-            !ReadFlag("groundTextures", out var ground) ||
+            !ReadFlag("ambientShade", out var shade) || !ReadFlag("plantLight", out var plantLight) || !ReadFlag("plantShadows", out var plantShadows) ||
+            !ReadFlag("cloudShadows", out var cloudShadows) || !ReadFlag("caveLight", out var caveLight) || !ReadFlag("seaWaves", out var waves) ||
+            !ReadFlag("groundTextures", out var ground) || !ReadFlag("steadyDetail", out var steady) || !ReadFlag("softDetail", out var soft) ||
             !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
         var brightness = AlphaSettings.StandardBrightness;
         if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
@@ -185,7 +195,8 @@ internal sealed class AlphaSettingsStore(string directory)
         // Unusable keys must not cost the player the other settings.
         if (root.TryGetProperty("keys", out var chosen)) keysRejected = !KeyBindings.TryRead(chosen, out keys);
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
-            new(night, clouds, fog, hills, rain, propShadows), brightness, autosave, keys, fullScreen, sea, ground);
+            new(night, clouds, fog, hills, rain, propShadows), brightness, autosave, keys, fullScreen, sea,
+            new(shade, plantLight, plantShadows, cloudShadows, caveLight, waves, ground, steady, soft));
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)

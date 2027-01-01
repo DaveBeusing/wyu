@@ -17,8 +17,13 @@ internal static class ReferenceSceneColor
 
     internal static D3D12SceneColorOutput? Requested => Selected.Value;
 
-    /// <summary>The output for a brightness from the settings, in percent. An exposure from the start options stays in use.</summary>
-    internal static D3D12SceneColorOutput? ForBrightness(int brightness) => ForBrightness(Requested, ExplicitExposure, brightness);
+    /// <summary>The output for the settings. An exposure from the start options stays in use.</summary>
+    internal static D3D12SceneColorOutput? ForSettings(in AlphaSettings settings) =>
+        WithSteadyDetail(ForBrightness(Requested, ExplicitExposure, settings.Brightness), settings.Image.Shown.SteadyDetail);
+
+    // The edge filter stays on for frames without a last image.
+    internal static D3D12SceneColorOutput? WithSteadyDetail(D3D12SceneColorOutput? output, bool steady) =>
+        output is null ? null : output with { TemporalAntialiasing = steady };
 
     internal static D3D12SceneColorOutput? ForBrightness(D3D12SceneColorOutput? output, bool explicitExposure, int brightness) =>
         output is { } selected && !explicitExposure ? selected with { Exposure = brightness / 100f } : output;
@@ -86,6 +91,8 @@ internal static class ReferenceSceneColor
             "Brightness must scale the exposure only and keep the standard picture at 100 percent.");
         Require(ForBrightness(Output(0.8f), true, 200) == Output(0.8f) &&
             ForBrightness(null, false, 200) is null, "Brightness replaced a start option or enabled scene color.");
+        Require(WithSteadyDetail(standard, false) == standard && WithSteadyDetail(null, true) is null &&
+            WithSteadyDetail(standard, true) == standard with { TemporalAntialiasing = true }, "Steady detail must change nothing else.");
         foreach (var request in new[] { "on", "off", "2", "true", " 1", "0 " })
         {
             try { _ = Parse(request, null); }

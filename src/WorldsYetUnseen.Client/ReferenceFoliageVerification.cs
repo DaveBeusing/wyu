@@ -44,6 +44,16 @@ internal static class ReferenceFoliageVerification
                 "Undergrowth changes its size with its detail.");
         }
 
+        foreach (var (mesh, wood, leaf) in new (Func<int, RenderMesh> Mesh, bool Wood, byte? Leaf)[] { (ReferenceFoliage.Grass, false, 0), (ReferenceFoliage.Fern, false, 0),
+            (ReferenceFoliage.Bush, false, 0), (ReferenceFoliage.Broadleaf, true, 0), (ReferenceFoliage.Tree, true, 128), (ReferenceFoliage.Log, true, null),
+            (ReferenceFoliage.Rock, true, null), (ReferenceFoliage.Scree, true, null) })
+            for (var lod = 0; lod < 2; lod++)
+            {
+                var opacities = mesh(lod).Colors.ToArray().Select(static color => (byte)(color >> 24)).ToHashSet();
+                HashSet<byte> expected = [.. wood ? new byte[] { 255 } : [], .. leaf is { } own ? new[] { own } : []];
+                Require(opacities.SetEquals(expected), "Only leaves may let sunlight through.");
+            }
+
         for (var kind = 0; kind < 8; kind++)
             for (ulong hash = 0; hash < 1UL << 48; hash += 0x0011_1f35_7531UL)
             {

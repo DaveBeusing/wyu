@@ -69,7 +69,7 @@ strength at 1920 x 1080. Time and look of this version in the game are NOT RUN.
 
 ## Ground textures
 
-*Settings, Sky and hills, Ground textures* gives the ground of Far Horizon and Summit Sea real grass, forest floor, rock, sand, snow and
+*Settings, Image quality, Ground textures* gives the ground of Far Horizon and Summit Sea real grass, forest floor, rock, sand, snow and
 gravel in place of the fine structure, from the next time a world opens. It is off by default until GPU time and look are
 approved. `WYU_GROUND_TEXTURES=on` or `off` before the start replaces the setting. Caves keep the fine structure. `WYU_TERRAIN_GRAIN=off` and `WYU_WP15=off` remove both.
 

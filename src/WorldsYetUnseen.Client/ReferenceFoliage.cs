@@ -40,7 +40,10 @@ internal static partial class ReferenceFoliage
     internal static readonly Vector2 SolidNeedles = new(77.0f / 128, 68.0f / 128);
     internal const float SolidNeedlesExtent = 2.5f / 128;
 
-    private readonly record struct Corner(Vector3 Position, Vector3 Normal, Vector3 Color, Vector2 Uv);
+    // Leaves let sunlight through: 0 is wood or stone, 1 a thin leaf. The opacity of an opaque vertex color tells the engine.
+    private const float Leaf = 1, Needles = 0.5f;
+
+    private readonly record struct Corner(Vector3 Position, Vector3 Normal, Vector3 Color, Vector2 Uv, float Leaf = 0);
 
     private static readonly Lazy<D3D12PropAsset> LazyTexturedTree = new(CreateTexturedTree);
 
@@ -102,7 +105,7 @@ internal static partial class ReferenceFoliage
         return Plain(corners);
 
         void Blade(Vector3 a, Vector3 b, Vector3 c, Vector3 colorA, Vector3 colorB, Vector3 colorC) =>
-            corners.AddRange([new(a, default, colorA, default), new(b, default, colorB, default), new(c, default, colorC, default)]);
+            corners.AddRange([new(a, default, colorA, default, Leaf), new(b, default, colorB, default, Leaf), new(c, default, colorC, default, Leaf)]);
     }
 
     /// <summary>A spruce without texture maps. It has no normals, so light from above is part of the vertex colors.</summary>
@@ -240,7 +243,7 @@ internal static partial class ReferenceFoliage
                 var hem = CrownHeight(share) - reach * 0.12f;
                 var peak = skirt == count - 1 ? TreeTop : CrownHeight((skirt + 1.5f) / count);
                 var apex = new Corner(new(0, peak, 0), Vector3.UnitY, needles * (near ? 0.16f : 0.26f * tone),
-                    SolidNeedles - new Vector2(0, SolidNeedlesExtent));
+                    SolidNeedles - new Vector2(0, SolidNeedlesExtent), Needles);
                 for (var side = 0; side < 2 * spikes; side++)
                 {
                     var (left, right) = (At(side), At(side + 1));
@@ -260,7 +263,7 @@ internal static partial class ReferenceFoliage
                     var height = hem + (spike ? 0 : reach * 0.16f);
                     var color = near ? spike ? 0.26f : 0.16f : spike ? 0.70f + 0.18f * Random(seed + 1) : 0.44f;
                     return new(new(cos * radius, height, sin * radius), Vector3.Normalize(new(cos, 0.7f, sin)), needles * (color * tone),
-                        SolidNeedles + new Vector2((side & 1) == 0 ? -SolidNeedlesExtent : SolidNeedlesExtent, SolidNeedlesExtent));
+                        SolidNeedles + new Vector2((side & 1) == 0 ? -SolidNeedlesExtent : SolidNeedlesExtent, SolidNeedlesExtent), Needles);
                 }
             }
         }
@@ -287,9 +290,9 @@ internal static partial class ReferenceFoliage
             var right = ridge + aside * width - drop;
             var top = needles * shade;
             var up = Vector3.Normalize(outward * 0.7f + Vector3.UnitY);
-            Corner innerTop = new(root, up, top * inside, new(0.75f, 0.9375f)), outerTop = new(tip, up, top, new(0.75f, 0.0625f));
-            Corner leftTop = new(left, Vector3.Normalize(up - aside * 0.5f), top * edge, new(0.5625f, 0.45f));
-            Corner rightTop = new(right, Vector3.Normalize(up + aside * 0.5f), top * edge, new(0.9375f, 0.45f));
+            Corner innerTop = new(root, up, top * inside, new(0.75f, 0.9375f), Needles), outerTop = new(tip, up, top, new(0.75f, 0.0625f), Needles);
+            Corner leftTop = new(left, Vector3.Normalize(up - aside * 0.5f), top * edge, new(0.5625f, 0.45f), Needles);
+            Corner rightTop = new(right, Vector3.Normalize(up + aside * 0.5f), top * edge, new(0.9375f, 0.45f), Needles);
             corners.AddRange([innerTop, outerTop, leftTop, innerTop, rightTop, outerTop]);
             var inner = innerTop with { Position = root - Vector3.UnitY * (reach * 0.32f) };
             corners.AddRange([Below(inner), Below(leftTop), Below(outerTop), Below(inner), Below(outerTop), Below(rightTop)]);
@@ -311,7 +314,7 @@ internal static partial class ReferenceFoliage
         var indices = new uint[corners.Count];
         for (var index = 0; index < indices.Length; index++)
         {
-            var key = (corners[index].Position, Pack(corners[index].Color));
+            var key = (corners[index].Position, Pack(corners[index].Color, corners[index].Leaf));
             if (!known.TryGetValue(key, out var vertex))
             {
                 known.Add(key, vertex = (uint)positions.Count);
@@ -371,7 +374,7 @@ internal static partial class ReferenceFoliage
         return (RenderMesh.Create(positions, indices, colors), attributes);
     }
 
-    private static uint Pack(Vector3 color) => 0xff000000u | Channel(color.Z) << 16 | Channel(color.Y) << 8 | Channel(color.X);
+    private static uint Pack(Vector3 color, float leaf = 0) => Channel(1 - leaf) << 24 | Channel(color.Z) << 16 | Channel(color.Y) << 8 | Channel(color.X);
 
     private static uint Channel(float value) => (uint)MathF.Round(Math.Clamp(value, 0, 1) * 255);
 

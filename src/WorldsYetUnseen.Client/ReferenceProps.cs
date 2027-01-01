@@ -64,10 +64,17 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         _previous.TerrainRevision == publication.TerrainRevision && _previous.View.RendererEpoch == publication.View.RendererEpoch;
     internal bool HasPublished(VolumePublicationInfo publication) => _previous == publication;
 
+    /// <summary>Near and far models blend where they change. Only props that appear softly can.</summary>
+    internal bool BlendsModels { get; init; }
+
+    // Grass stands so dense that its blends would use up the limit of a frame.
+    internal static D3D12PropAsset[] WithBlends(D3D12PropAsset[] assets) =>
+        [.. assets.Select(static (asset, index) => index == GrassModelIndex || asset.Transparent ? asset : asset with { BlendsMeshes = true })];
+
     internal void Attach(D3D12Renderer renderer)
     {
         var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 2 * _assets.Length),
-            InstancesPerCell, planet.Descriptor.Seed, Recipe, _assets, Fade);
+            InstancesPerCell, planet.Descriptor.Seed, Recipe, BlendsModels && Fade.IsEnabled ? WithBlends(_assets) : _assets, Fade);
         renderer.AttachPropCells(stream);
         UseAttachedStream(stream);
     }

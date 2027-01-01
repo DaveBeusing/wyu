@@ -694,7 +694,6 @@ See [terrain edits and checkpoints](wp11-volume-save.md#autosave).
 | Distant hills | Off, On | `--preview-distant-terrain` |
 | Tree and rock shadows | Off, On | `--preview-prop-shadows` |
 | Rain | Off, On | `--preview-rain` (needs `--preview-cloud-layers`) |
-| Ground textures | Off, On | `WYU_GROUND_TEXTURES=on` (without stars, see [ground textures](wp15-sunlight.md#ground-textures)) |
 
 Any effect also shows the stars. The effects need a Far Horizon world (**New Far
 Horizon World** in the world selector) and start when you next open one, because
@@ -702,6 +701,8 @@ the renderer selects them at startup. Other world types open unchanged. In a
 running world the page shows what is active, or why the effects are not drawn.
 They change only what you see and hear: the world clock, weather, saves and collision rules
 stay the same. Start options take precedence over the saved choice.
+
+**Image quality** switches the newest picture effects one by one or together, see [image quality](image-quality.md).
 
 Settings live in `%LOCALAPPDATA%\WorldsYetUnseen\Alpha\settings.json`.
 An invalid file is kept when the client starts with defaults. Applying

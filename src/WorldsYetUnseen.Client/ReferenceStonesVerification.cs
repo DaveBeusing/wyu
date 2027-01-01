@@ -63,6 +63,9 @@ internal static class ReferenceStonesVerification
                 for (var model = 0; model < models; model++)
                     Require(!ordinary[model].CastsShadow && casting[model] == ordinary[model] with { CastsShadow = model != 0 },
                         "The shadow setting must mark all props but grass and change nothing else.");
+                var blending = ReferenceProps.WithBlends([.. casting]);
+                for (var model = 0; model < models; model++)
+                    Require(blending[model] == casting[model] with { BlendsMeshes = model != 0 }, "The soft detail setting must mark all props but grass and change nothing else.");
             }
         Console.WriteLine("PASS: textured stones: outward scree at both LODs, smooth and hard edges, ground alignment, tint range and shadow casters.");
     }
