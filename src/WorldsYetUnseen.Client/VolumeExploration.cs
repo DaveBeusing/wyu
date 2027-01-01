@@ -337,6 +337,29 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
         void ReportProfile(string? result) => ReportConsole("profile", result);
 
+        // Loads and shows the terrain around the player once the render origin is too far behind.
+        async ValueTask<bool> ChangeOriginAsync()
+        {
+            var origin = terrain.View.Frame;
+            if (!origin.TryRebase(state.Position, out var rebased))
+                return false;
+            SuspendAudio();
+            if (profile?.IsComparing == true)
+                ReportProfile(profile.Interrupt("Profile render origin changed."));
+            var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
+                ? Stopwatch.GetTimestamp() : 0;
+            var holdStarted = BiomeMeasurements.Start();
+            var walkWindow = TakeWalkSelection(origin.Revision, state.Position) ??
+                SelectTerrain(state.Position, state.Heading);
+            using (var prebuilt = await TakeWalkTerrainAsync(walkWindow).ConfigureAwait(false))
+                await LoadAsync(terrain, renderHost.Active, state.Position, state.Heading, rebased, token,
+                    reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt,
+                    predicted: walkWindow).ConfigureAwait(false);
+            BiomeMeasurements.Write("walk-hold", holdStarted);
+            OrbitPbrMeasurements.WriteCrossing(steps, _published.Generation, crossingStarted);
+            return true;
+        }
+
         while (await cadence.WaitForNextTickAsync(token).ConfigureAwait(false))
         {
             using var audioIteration = _audioEvidence?.MeasureIteration();
@@ -494,26 +517,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 await VerifyWindowHoldAsync(renderer, token).ConfigureAwait(false);
                 exercisedWindow = true;
             }
-            var next = terrain.View.Frame;
-            if (next.TryRebase(state.Position, out var rebased))
-            {
-                SuspendAudio();
-                if (profile?.IsComparing == true)
-                    ReportProfile(profile.Interrupt("Profile render origin changed."));
-                var crossingStarted = scripted && orbitDemo && OrbitPbrMeasurements.Enabled
-                    ? Stopwatch.GetTimestamp() : 0;
-                var holdStarted = BiomeMeasurements.Start();
-                var walkWindow = TakeWalkSelection(next.Revision, state.Position) ??
-                    SelectTerrain(state.Position, state.Heading);
-                using (var prebuilt = await TakeWalkTerrainAsync(walkWindow).ConfigureAwait(false))
-                    await LoadAsync(terrain, renderer, state.Position, state.Heading, rebased, token,
-                        reusePublishedRebase: ReferenceDaylight.PreviewEnabled, prebuilt: prebuilt,
-                        predicted: walkWindow).ConfigureAwait(false);
-                BiomeMeasurements.Write("walk-hold", holdStarted);
-                OrbitPbrMeasurements.WriteCrossing(steps, _published.Generation, crossingStarted);
-                // A new tick must capture focus, surface and keys after the potentially long load.
+            // A new tick must capture focus, surface and keys after the potentially long load.
+            if (await ChangeOriginAsync().ConfigureAwait(false))
                 continue;
-            }
             var saveRequested = Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave);
             if (!scripted && _caveExitWaypoint >= 0 && !loadHeld && !_constructionOpen && Keys.Pressed(input, GameKey.Scan))
                 Notice(ScanClimbNotice);
@@ -632,6 +638,12 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 if (scripted) throw new InvalidOperationException($"Scripted movement held at step {steps} ({status}).");
             }
 
+            // The first image of the new origin shows this step, so the player loses none. The scripted route and
+            // R09 keep their measured order, and a dead player returns to the start instead.
+            if (!scripted && !MeasureR09 && prepared is not null && outcome.Status == BarrierStatus.Committed &&
+                ReadInventory()?.Life.State.IsDead != true && await ChangeOriginAsync().ConfigureAwait(false))
+                continue;
+
             // The scripted look sweep changes the camera independently of the fixed traversal input.
             if (scripted)
                 _yaw = steps is >= 60 and <= 80 ? (steps - 60) * (MathF.Tau / 20) : 0;
@@ -677,7 +689,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     OrbitPbrMeasurements.WriteFrame("surface", steps, frame, _published.Generation,
                         presentStarted, orbitReceipt, renderer);
             }
-            if (steps == FirstMeasuredSteps && firstSteps.Started != 0)
+            if (steps >= FirstMeasuredSteps && firstSteps.Started != 0)
             {
                 BiomeMeasurements.WriteStop("first-steps", firstSteps);
                 firstSteps = default;
@@ -779,6 +791,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             R09RenderHost?.TexturePressure is { } texturePressure
             ? await texturePressure.BeginAsync(renderer, terrain.WorldIdentity, retained!.Info, token).ConfigureAwait(false)
             : null;
+        var priorOrigin = terrain.View.Frame.Origin;
         VolumeViewIdentity view;
         if (returnTerrain is { } preparedReturn)
         {
@@ -809,9 +822,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var camera = flightCamera is { } craft
             ? ApplyFlightSunlight(FlightCamera(view, craft, heading, presentationTick), presentationTick, 0)
             : Camera(view, position, heading);
-        if (overlay is not null)
+        var holdsImage = TerrainImageHold.Allows(rendererReady is not null, MeasureR09 || timing is not null, relocation is not null,
+            Length(Subtract(position, priorOrigin)), PlanetLocalFrame.RebaseDistanceMeters) && renderer.TryHoldTerrainImage(view, mask);
+        if (overlay is not null && !holdsImage)
             overlay.Menu = ActiveCaveClimbHint ?? $"Loading planet terrain\n\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation";
-        if (rendererReady is null)
+        if (rendererReady is null && !holdsImage)
         {
             SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
             var masked = renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky);
@@ -854,7 +869,6 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             : pressure.RunProtectedAsync(work, timing!, terrain, selection, revision, token, earlyPrebuild, independentCopy));
         if (edit is not null)
             _editStageForProof?.Invoke(TerrainEditStage.Generating);
-        var holdsOrbitalImage = false;
         if (rendererReady is not null)
         {
             try
@@ -865,8 +879,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 if (timing is not null && handoffStarted != 0)
                     timing.RecoveryMask = (mask, Stopwatch.GetTimestamp());
                 // The globe stays in the window until the ground replaces it. The timed R09 routes measure the mask.
-                holdsOrbitalImage = timing is null && renderer.TryHoldOrbitalImage(view, mask);
-                if (!holdsOrbitalImage)
+                holdsImage = timing is null && renderer.TryHoldOrbitalImage(view, mask);
+                if (!holdsImage)
                 {
                     SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
                     RequireFrame(renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky));
@@ -886,7 +900,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.WorkRejected;
             throw WorldFailure("Terrain generation did not complete.");
         }
-        if (!holdsOrbitalImage)
+        if (!holdsImage)
             await WaitForPresentationAsync(renderer, mask,
                 pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
                     new(timing.Path, "mask", terrain, view, work.Generation, mask), token: token).ConfigureAwait(false);
