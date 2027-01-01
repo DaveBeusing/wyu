@@ -12,7 +12,7 @@ internal static class InstrumentReadingTests
         foreach (var orientation in new PlanetFlightOrientation[] { PlanetFlightOrientation.Identity, new(0, 0, half, half), new(half, 0, 0, half), new(0.5, 0.5, 0.5, 0.5) })
         {
             var start = ModularCraftFixture.Create(new(0, 0, 17), orientation);
-            Check(Turn(ModularCraftCommand.YawRight) is { Yaw: > 1 } yaw && Math.Abs(yaw.Pitch) < yaw.Yaw / 2, "Yaw");
+            Check(Turn(ModularCraftCommand.YawRight) is { Yaw: > 1, Thrust: CraftThrust.Yaw } yaw && Math.Abs(yaw.Pitch) < yaw.Yaw / 2, "Yaw");
             Check(Turn(ModularCraftCommand.YawLeft).Yaw < -1 && Turn(ModularCraftCommand.PitchUp).Pitch > 1 && Turn(ModularCraftCommand.PitchDown).Pitch < -1, "Pitch");
             Check(Turn(ModularCraftCommand.RollRight).Roll > 1 && Turn(ModularCraftCommand.RollLeft).Roll < -1, "Roll");
             var forward = Turn(ModularCraftCommand.Forward);

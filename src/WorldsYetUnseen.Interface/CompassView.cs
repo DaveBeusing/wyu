@@ -7,6 +7,8 @@ namespace WorldsYetUnseen.Interface;
 public sealed class CompassView(ITextMeasure measure) : InterfaceView<CompassState>(measure)
 {
     private const double Span = 120, LetterStep = 45, TickStep = 15;
+    /// <summary>A target straight behind keeps its edge until it is this far past the middle.</summary>
+    private const double BehindHold = 8;
     private const float WideWidth = 720, CompactWidth = 560, LettersHeight = 34, RowHeight = 30, Gap = 4, FadeWidth = 48, TickHeight = 6;
     private static readonly string[] Letters = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
     private static readonly TextStyle LetterStyle = TextStyle.Label with { Alignment = TextAlignment.Center };
@@ -48,10 +50,10 @@ public sealed class CompassView(ITextMeasure measure) : InterfaceView<CompassSta
         var strip = Box.At((page.Width - width) / 2, page.Margin, width, LettersHeight);
         _count = 0;
         // The chosen target comes first and keeps the upper row.
-        Place(state.Waypoint, Icon.Waypoint, palette.Signal, palette.Muted, strip, sketch);
-        Place(state.Bundle, Icon.Bundle, palette.Paper, palette.Muted, strip, sketch);
-        Place(state.Home, Icon.Home, palette.Paper, palette.Muted, strip, sketch);
-        Place(state.Mark, Icon.Hint, palette.Paper, palette.Muted, strip, sketch);
+        Place(0, state.Waypoint, Icon.Waypoint, palette.Signal, palette.Muted, strip, sketch);
+        Place(1, state.Bundle, Icon.Bundle, palette.Paper, palette.Muted, strip, sketch);
+        Place(2, state.Home, Icon.Home, palette.Paper, palette.Muted, strip, sketch);
+        Place(3, state.Mark, Icon.Hint, palette.Paper, palette.Muted, strip, sketch);
 
         var rows = 0;
         foreach (ref readonly var placed in _placed.AsSpan(0, _count))
@@ -97,18 +99,24 @@ public sealed class CompassView(ITextMeasure measure) : InterfaceView<CompassSta
         }
     }
 
-    private void Place(in CompassMarker? found, Icon icon, Tone tone, Tone muted, Box strip, Sketch sketch)
+    private void Place(int slot, in CompassMarker? found, Icon icon, Tone tone, Tone muted, Box strip, Sketch sketch)
     {
         if (found is not { } marker)
+        {
+            _labels[slot] = default;
             return;
+        }
         // A target outside of the strip waits at the nearer edge.
         var side = marker.Degrees is { } degrees && Math.Abs(degrees) > Span / 2 ? Math.Sign(degrees) : 0;
-        var text = TextOf(_count, marker, side);
+        if (side != 0 && _labels[slot].Side == -side && Math.Abs(marker.Degrees!.Value) > 180 - BehindHold)
+            side = -side;
+        var text = TextOf(slot, marker, side);
         var width = MathF.Ceiling(sketch.Measure(text, TextStyle.Number).Width) + 1;
         var room = Metrics.Icon + Gap + width;
         float least = strip.Left + Gap, most = strip.Right - Gap;
         // The icon stands at the bearing and the text beside it, on the side with more room.
-        var x = side != 0 ? side < 0 ? least + Metrics.Icon / 2 : most - Metrics.Icon / 2
+        // Out of range no bearing is known, so the marker stays away from the middle, which means straight ahead.
+        var x = marker.Meters is null ? least + Metrics.Icon / 2 : side != 0 ? side < 0 ? least + Metrics.Icon / 2 : most - Metrics.Icon / 2
             : Math.Clamp(Position(marker.Degrees ?? 0, strip), least + Metrics.Icon / 2, most - Metrics.Icon / 2);
         var textFirst = x - Metrics.Icon / 2 + room > most;
         var left = textFirst ? x + Metrics.Icon / 2 - room : x - Metrics.Icon / 2;

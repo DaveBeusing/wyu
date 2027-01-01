@@ -81,7 +81,7 @@ public sealed class InstrumentView(ITextMeasure measure) : InterfaceView<Instrum
         var (mode, modeTone) = craft switch
         {
             { Mode: CraftMode.Paused } => ("PAUSED", palette.Paper),
-            { Mode: CraftMode.Held } => ("HELD", palette.Paper),
+            { Mode: CraftMode.Held } => (craft.Reason is { } reason ? $"HELD  {reason}" : "HELD", palette.Paper),
             { Charge: CraftCharge.Low } => ("LOW CHARGE", tone),
             { Charge: CraftCharge.Empty } => ("NOT ENOUGH CHARGE", tone),
             _ => ("MANUAL", palette.Muted),
@@ -89,10 +89,12 @@ public sealed class InstrumentView(ITextMeasure measure) : InterfaceView<Instrum
         Right(inside, mode, modeTone, sketch);
 
         var y = inside.Top + LabelHeight + RowGap;
+        var thrust = craft.Thrust;
+        bool Works(CraftThrust jets) => (thrust & jets) != 0;
         Read(Cell(inside, 0, 5, y), "SPEED m/s", Speed(craft.Speed), palette.Paper, palette, sketch);
-        Read(Cell(inside, 1, 5, y), "YAW °/s", Turn(ref _yaw, craft.Yaw, "→ ", "← "), palette.Paper, palette, sketch);
-        Read(Cell(inside, 2, 5, y), "PITCH °/s", Turn(ref _pitch, craft.Pitch, "↑ ", "↓ "), palette.Paper, palette, sketch);
-        Read(Cell(inside, 3, 5, y), "ROLL °/s", Turn(ref _roll, craft.Roll, "→ ", "← "), palette.Paper, palette, sketch);
+        Read(Cell(inside, 1, 5, y), "YAW °/s", Turn(ref _yaw, craft.Yaw, "→ ", "← "), palette.Paper, palette, sketch, Works(CraftThrust.Yaw));
+        Read(Cell(inside, 2, 5, y), "PITCH °/s", Turn(ref _pitch, craft.Pitch, "↑ ", "↓ "), palette.Paper, palette, sketch, Works(CraftThrust.Pitch));
+        Read(Cell(inside, 3, 5, y), "ROLL °/s", Turn(ref _roll, craft.Roll, "→ ", "← "), palette.Paper, palette, sketch, Works(CraftThrust.Roll));
         // Rounded down, so a full number is never promised too early.
         var charge = Cell(inside, 4, 5, y);
         sketch.Draw(icon, charge.Right - Metrics.Icon, charge.Top, tone);
@@ -102,7 +104,7 @@ public sealed class InstrumentView(ITextMeasure measure) : InterfaceView<Instrum
         for (var index = 0; index < Drives.Length; index++)
         {
             var cell = Cell(inside, index, Drives.Length, y) with { Bottom = y + LabelHeight };
-            var works = (craft.Thrust & Drives[index].Thrust) != 0;
+            var works = Works(Drives[index].Thrust);
             if (works)
                 sketch.Fill(cell, palette.Paper, Metrics.Corner);
             else
@@ -117,9 +119,12 @@ public sealed class InstrumentView(ITextMeasure measure) : InterfaceView<Instrum
         return new(inside.Left + index * step, top, inside.Left + (index + 1) * step - Metrics.Step, inside.Bottom);
     }
 
-    private static void Read(Box cell, string name, string value, Tone tone, Palette palette, Sketch sketch)
+    private static void Read(Box cell, string name, string value, Tone tone, Palette palette, Sketch sketch, bool works = false)
     {
-        sketch.Write(cell, name, TextStyle.Label, palette.Muted);
+        // A working jet looks like a working drive.
+        if (works)
+            sketch.Fill(new(cell.Left - 4, cell.Top, cell.Right, cell.Top + LabelHeight), palette.Paper, Metrics.Corner);
+        sketch.Write(cell, name, TextStyle.Label, works ? palette.Ink : palette.Muted);
         sketch.Write(cell with { Top = cell.Top + LabelHeight }, value, Value, tone);
     }
 
@@ -130,23 +135,24 @@ public sealed class InstrumentView(ITextMeasure measure) : InterfaceView<Instrum
     }
 
     private static void Right(Box inside, string text, Tone tone, Sketch sketch) =>
-        sketch.Write(inside with { Left = inside.Left + inside.Width / 2 }, text, TextStyle.Label with { Alignment = TextAlignment.Right }, tone);
+        sketch.Write(inside with { Left = inside.Left + inside.Width / 2 }, text, TextStyle.Label with { Alignment = TextAlignment.Right, MaximumLines = 1 }, tone);
 
-    private static string Meters(ref SteadyNumber number, double meters) => Math.Abs(meters) switch
+    private static string Meters(ref SteadyNumber number, double meters) => number.Scale(Math.Abs(meters), 10, 1000) switch
     {
-        < 10 => string.Create(CultureInfo.InvariantCulture, $"{number.Read(meters, 0.1):0.0;-0.0;0.0} m"),
-        < 1000 => string.Create(CultureInfo.InvariantCulture, $"{number.Read(meters, 1):0;-0;0} m"),
+        0 => string.Create(CultureInfo.InvariantCulture, $"{number.Read(meters, 0.1):0.0;-0.0;0.0} m"),
+        1 => string.Create(CultureInfo.InvariantCulture, $"{number.Read(meters, 1):0;-0;0} m"),
         _ => string.Create(CultureInfo.InvariantCulture, $"{number.Read(meters / 1000, 0.01):0.00;-0.00;0.00} km"),
     };
 
-    private string Speed(double speed) => speed < 10
+    private string Speed(double speed) => _speed.Scale(speed, 10) == 0
         ? string.Create(CultureInfo.InvariantCulture, $"{_speed.Read(speed, 0.1):0.0}") : string.Create(CultureInfo.InvariantCulture, $"{_speed.Read(speed, 1):0}");
 
     // The arrow names the direction and the number only the size.
     private static string Turn(ref SteadyNumber number, double degrees, string positive, string negative)
     {
-        var shown = number.Read(degrees, Math.Abs(degrees) < 10 ? 0.1 : 1);
-        var size = Math.Abs(shown).ToString(Math.Abs(degrees) < 10 ? "0.0" : "0", CultureInfo.InvariantCulture);
+        var fine = number.Scale(Math.Abs(degrees), 10) == 0;
+        var shown = number.Read(degrees, fine ? 0.1 : 1);
+        var size = Math.Abs(shown).ToString(fine ? "0.0" : "0", CultureInfo.InvariantCulture);
         return shown > 0 ? positive + size : shown < 0 ? negative + size : size;
     }
 
@@ -158,6 +164,16 @@ public struct SteadyNumber
 {
     private const double Hold = 0.7;
     private double _index, _step;
+    private int _scale;
+
+    /// <summary>Chooses between fine, coarse and very coarse steps. Back to a finer one it goes only clearly below the limit.</summary>
+    public int Scale(double size, double coarse, double veryCoarse = double.PositiveInfinity)
+    {
+        const double back = 0.95;
+        _scale = size >= veryCoarse || _scale == 2 && size >= veryCoarse * back ? 2
+            : size >= coarse || _scale > 0 && size >= coarse * back ? 1 : 0;
+        return _scale;
+    }
 
     public double Read(double value, double step)
     {

@@ -33,6 +33,9 @@ internal static class CraftInstruments
         if (command.HasFlag(ModularCraftCommand.Right)) thrust |= CraftThrust.Right;
         if (command.HasFlag(ModularCraftCommand.Up)) thrust |= CraftThrust.Up;
         if (command.HasFlag(ModularCraftCommand.Down)) thrust |= CraftThrust.Down;
+        if ((command & (ModularCraftCommand.YawLeft | ModularCraftCommand.YawRight)) != 0) thrust |= CraftThrust.Yaw;
+        if ((command & (ModularCraftCommand.PitchUp | ModularCraftCommand.PitchDown)) != 0) thrust |= CraftThrust.Pitch;
+        if ((command & (ModularCraftCommand.RollLeft | ModularCraftCommand.RollRight)) != 0) thrust |= CraftThrust.Roll;
         return thrust;
     }
 
