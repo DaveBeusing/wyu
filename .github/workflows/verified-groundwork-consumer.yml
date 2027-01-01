@@ -47,7 +47,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot determine affected paths.' }
           $pin = @(git diff --unified=0 $env:BASE_SHA HEAD -- .github/workflows/verified-groundwork-consumer.yml)
           if ($LASTEXITCODE -ne 0) { throw 'Cannot determine whether the engine pin changed.' }
-          $affected = ($paths -match '^(src/|tests/WorldsYetUnseen\.(Gameplay|Client)\.Tests/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
+          $affected = ($paths -match '^(src/|tests/WorldsYetUnseen\.(Gameplay|Client|Interface)\.Tests/|Directory\.(Build\..+|Packages\.props)$|global\.json$|NuGet\.Config$|WorldsYetUnseen\.slnx$)') -or
             ($pin -match '^[+-]\s+GROUNDWORK_[A-Z0-9_]+:') -or
             ($paths -match '^(\.github/workflows/verified-groundwork-consumer\.yml$|scripts/Verify-Bootstrap\.ps1$|scripts/(Test-WorldInspector|Confirm-CraftProofProvenance|Confirm-BepuDependencies|Test-VerifiedGroundworkConsumer|Test-ActionFeedback|Measure-LooseRockFrameGate|Measure-PropSelection|Build-OfflineInstaller)\.ps1$)')
           # Narrow only known editorial or isolated test-source changes. Preserve
@@ -117,6 +117,14 @@ jobs:
         run: |
           dotnet run --project tests/WorldsYetUnseen.Client.Tests -c Release -p:RestoreLockedMode=true
           if ($LASTEXITCODE -ne 0) { throw 'Settings robustness verification failed.' }
+
+      - name: Verify interface layout, contrast and text
+        # The complete verified bootstrap already executes these tests on dispatch.
+        if: github.event_name == 'pull_request' && steps.scope.outputs.consumer == 'true'
+        run: |
+          dotnet run --project tests/WorldsYetUnseen.Interface.Tests -c Release -p:RestoreLockedMode=true
+          if ($LASTEXITCODE -ne 0) { throw 'Interface verification failed.' }
+
       - name: Validate Groundwork CI run identity
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: |
