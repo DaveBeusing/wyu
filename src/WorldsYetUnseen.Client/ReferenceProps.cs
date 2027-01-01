@@ -9,7 +9,7 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>Versioned Far Horizon placement in a planet-centred lattice.</summary>
 internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false, bool texturedStones = false,
-    bool distant = false, bool shadows = false)
+    bool distant = false, bool shadows = false, bool plants = false)
 {
     static ReferenceProps() { }
     private const uint Recipe = 1;
@@ -29,7 +29,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
     private static readonly Lazy<D3D12PropAsset[]> StoneAssets = new(() =>
         [Assets.Value[0], ReferenceStones.Boulder, TreeUvMaterials.Enabled ? ReferenceFoliage.TexturedTree : Assets.Value[2], ReferenceStones.ScreeAsset]);
-    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, planet.Climate is not null, shadows);
+    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, plants || planet.Climate is not null, shadows);
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly ReferenceGroves _groves = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
@@ -262,7 +262,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                     continue;
                 QualificationRecord(cell);
                 _supports[cell.Request.Cell] = cell.Supports;
-                if (planet.Climate is not null)
+                if (GrowsCover)
                 {
                     _soft[cell.Request.Cell] = cell;
                     _rebuilt.Remove(cell.Request.Cell);
@@ -403,7 +403,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 var prop = Place(ordinal, kind, size, hash, up, foot, origin, ground);
                 // Between the cover a clump in the old fixed green would stand out.
                 placements.Add(kind == GrassModelIndex && covered is not null
-                    ? prop with { Tint = CoverTint(ReferenceCoverKind.TallGrass, planet.Climate!.Evaluate(foot), foot, ground, hash) } : prop);
+                    ? prop with { Tint = CoverTint(ReferenceCoverKind.TallGrass, _biomes.Climate(foot), foot, ground, hash) } : prop);
             }
             if (covered?.Contains(key) == true)
                 SampleCover(lease, key, placements, supports, ref origin, hits);
@@ -435,8 +435,15 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         }
         var biome = _biomes.Evaluate(foot).Dominant;
         kind = Kind(ordinal, biome);
-        return kind != 0 || biome != ReferenceBiome.Highland || (hash & 1) != 0;
+        if (kind == GrassModelIndex && biome == ReferenceBiome.Highland && (hash & 1) == 0)
+            return false;
+        kind = Dress(kind, up, hash);
+        return true;
     }
+
+    // The place on the reference radius decides, so a tree is the same on the hills and in the window.
+    private int Dress(int kind, PlanetVector up, ulong hash) => !plants || planet.Climate is not null ? kind
+        : (int)ReferencePlants.Dress((ReferencePlant)kind, _biomes.Climate(Scale(up, planet.Descriptor.RadiusMeters)), _groves, up, hash);
 
     /// <summary>The place of one candidate on the sphere. A candidate outside its own planet face does not exist.</summary>
     private bool TryCandidate(PropCellKey key, uint ordinal, out ulong hash, out PlanetVector surface)

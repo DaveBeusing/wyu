@@ -243,7 +243,7 @@ internal sealed partial class ReferenceProps
                 if (Dot(up, normal) < MinimumSlope || ClearsLandingPad(foot))
                     continue;
                 if (planet.Climate is null)
-                    kind = Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant);
+                    kind = Dress(Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant), up, hash);
                 if (kind != StoneModelIndex && !IsTree(kind))
                     continue;
                 var owner = DistantGroup(key);

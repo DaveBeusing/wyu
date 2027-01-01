@@ -5,7 +5,7 @@ using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
 
-// Low growth between the plants near the player, for worlds with a climate. It takes the ordinals after the candidates
+// Low growth between the plants near the player. It takes the ordinals after the candidates
 // of a cell, so places, collision and hills of the other props stay as they are.
 internal sealed partial class ReferenceProps
 {
@@ -20,6 +20,7 @@ internal sealed partial class ReferenceProps
     private const float ReedSize = 1.6f;
     // Cover stays away where the ground is this far from the generated one, as in a fresh pit.
     private const double CoverDugMeters = .6;
+    private const float PaleGroundShare = .45f;
     internal static readonly int FirstCoverModel = (int)ReferencePlant.None;
 
     private readonly ReferenceCover _cover = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
@@ -32,17 +33,20 @@ internal sealed partial class ReferenceProps
     // In the order of the blocks.
     private ConstructionBox[] _coverBoxes = [];
 
-    /// <summary>Whether worlds with a climate grow ground cover.</summary>
+    // Scripted runs of Far Horizon keep its four old models, so their draws and hashes stay comparable.
+    private bool GrowsCover => plants || planet.Climate is not null;
+
+    /// <summary>Whether worlds with these plants grow ground cover.</summary>
     internal bool Cover { get; init; } = true;
     /// <summary>The buildings that keep soft plants away.</summary>
     internal Func<ConstructionState?> Buildings { get; init; } = static () => null;
 
-    private int CellPlaces => planet.Climate is null ? Candidates : Candidates + ReferenceCover.Places;
-    private int CoverCapacity => planet.Climate is null ? 0 : CoverCellCapacity * ReferenceCover.Places;
+    private int CellPlaces => GrowsCover ? Candidates + ReferenceCover.Places : Candidates;
+    private int CoverCapacity => GrowsCover ? CoverCellCapacity * ReferenceCover.Places : 0;
 
     private HashSet<PropCellKey>? CoveredCells(ReadOnlySpan<PropCellKey> coverage, PlanetVector position)
     {
-        if (planet.Climate is null || !Cover)
+        if (!GrowsCover || !Cover)
             return null;
         var here = Scale(Unit(position), planet.Descriptor.RadiusMeters);
         var result = new HashSet<PropCellKey>();
@@ -56,7 +60,7 @@ internal sealed partial class ReferenceProps
     private void SampleCover(VolumeStreamingLease lease, PropCellKey key, List<PropPlacement> placements, List<LatticeCoordinate> supports,
         ref PlanetVector origin, Span<VolumeRayHit> hits)
     {
-        var climate = planet.Climate!;
+        var climate = planet.Climate;
         var radius = planet.Descriptor.RadiusMeters;
         for (var place = 0; place < ReferenceCover.Places; place++)
         {
@@ -68,18 +72,18 @@ internal sealed partial class ReferenceProps
                 continue;
             var up = Unit(surface);
             // The ray finds the ground, so the quick height is enough.
-            var elevation = planet.DistantHeight(surface);
+            var elevation = climate is null ? ExpectedElevation(surface) : planet.DistantHeight(surface);
             var ray = lease.Raycast(Scale(up, radius + elevation + SampleReach), Scale(up, radius + elevation - SampleReach), hits);
             if (ray.Status != VolumeQueryStatus.Contact || ClearsLandingPad(hits[0].Position))
                 continue;
             var (foot, ground) = (hits[0].Position, hits[0].Normal);
             // The quick height is close enough for nearly all places. Only the others pay for the exact one.
             var found = Length(foot) - radius;
-            if (Math.Abs(found - elevation) > CoverDugMeters / 2 && Math.Abs(found - ExpectedElevation(surface)) > CoverDugMeters)
+            if (Math.Abs(found - elevation) > CoverDugMeters / 2 && Math.Abs(found - ExpectedElevation(foot)) > CoverDugMeters)
                 continue;
-            var water = climate.WaterLevel(up);
-            var sample = climate.Evaluate(foot);
-            var kind = _cover.Choose(sample, up, found - water, water > 0, Dot(up, ground), hash);
+            var water = climate?.WaterLevel(up) ?? found - ReferencePlants.InlandMeters;
+            var sample = _biomes.Climate(foot);
+            var kind = _cover.Choose(sample, up, found - water, climate is not null && water > 0, Dot(up, ground), hash);
             if (kind == ReferenceCoverKind.None)
                 continue;
             if (placements.Count == 0)
@@ -93,8 +97,14 @@ internal sealed partial class ReferenceProps
     private static int CoverModel(ReferenceCoverKind kind) =>
         FirstCoverModel + (int)(kind == ReferenceCoverKind.Reeds ? ReferenceCoverKind.TallGrass : kind);
 
-    private uint CoverTint(ReferenceCoverKind kind, in ClimateSample climate, PlanetVector foot, PlanetVector normal, ulong hash) =>
-        ReferenceFoliage.CoverTint(kind, climate, _biomes.Color(foot, ProceduralGlobe.Float(normal), (ushort)ReferenceTerrainMaterial.Basalt), hash);
+    private uint CoverTint(ReferenceCoverKind kind, in ClimateSample climate, PlanetVector foot, PlanetVector normal, ulong hash)
+    {
+        var ground = ReferenceFoliage.Read(_biomes.Color(foot, ProceduralGlobe.Float(normal), (ushort)ReferenceTerrainMaterial.Basalt));
+        // With texture maps the ground is darker than its biome color. That of Far Horizon is pale, and grass as pale looks like frost.
+        if (texturedStones)
+            ground *= OrbitTerrainMaterials.RockColor;
+        return ReferenceFoliage.CoverTint(kind, climate, ground, hash, planet.Climate is null ? PaleGroundShare : ReferenceFoliage.GroundShare);
+    }
 
     // A new block hides the soft plants around it, a removed block brings them back.
     private void MakeRoom()
@@ -126,7 +136,7 @@ internal sealed partial class ReferenceProps
     private void ReadBuildings()
     {
         var next = Buildings() ?? ConstructionState.Empty;
-        if (planet.Climate is null || ReferenceEquals(next, _coverBuildings))
+        if (!GrowsCover || ReferenceEquals(next, _coverBuildings))
             return;
         var (before, boxes) = (_coverBuildings, new ConstructionBox[next.Blocks.Length]);
         // Both lists are sorted by ID.
@@ -191,7 +201,7 @@ internal sealed partial class ReferenceProps
         return reach;
     }
 
-    internal static bool IsSoft(int model) => model is GrassModelIndex or (int)ReferencePlant.Fern || model >= FirstCoverModel;
+    internal static bool IsSoft(int model) => model is GrassModelIndex or (int)ReferencePlant.Fern or (int)ReferencePlant.Bush || model >= FirstCoverModel;
 
     private static bool IsFree(Cell cell, in PropPlacement prop, in ConstructionBox box)
     {

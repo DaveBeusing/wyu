@@ -67,7 +67,7 @@ Patches of low growth fill the ground between these plants within 42 m of the pl
 
 Grass takes most of its color from the ground below it, and so do the older clumps of grass. Gaps and blades thinner than a pixel then keep the color of the meadow.
 
-The cover is a picture only. It has no collision, no shadow and no part in a save, so its rule may change later. It uses the places after the other plants of a cell, which therefore stay where they were. Building blocks hide grass, ferns and cover within about one metre, and these come back when the block is gone. Only changed blocks are compared, so the last block of the largest base takes 0.10 to 0.15 ms of the frame. No cover stands on ground that was dug or filled by more than 0.6 m. `WYU_GROUND_COVER=off` leaves the cover out.
+The cover is a picture only. It has no collision, no shadow and no part in a save, so its rule may change later. It uses the places after the other plants of a cell, which therefore stay where they were. Building blocks hide grass, ferns, bushes and cover within about one metre, and these come back when the block is gone. Only changed blocks are compared, so the last block of the largest base takes 0.10 to 0.15 ms of the frame. No cover stands on ground that was dug or filled by more than 0.6 m. `WYU_GROUND_COVER=off` leaves the cover out.
 
 | Patch, 3.4 m wide | Triangles near / far |
 | --- | ---: |

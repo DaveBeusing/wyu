@@ -12,6 +12,61 @@ namespace WorldsYetUnseen.Client;
 // Ground cover on real terrain, with the real samplers and prop admission but without a renderer.
 internal sealed partial class VolumeExploration
 {
+    internal static PlanetVector[] FindBiomes(ReferencePlanet planet)
+    {
+        var biomes = new ReferenceBiomes(planet);
+        var radius = planet.Descriptor.RadiusMeters;
+        return [.. Enum.GetValues<ReferenceBiome>().Select(biome => Enumerable.Range(0, 4096).Select(static index => index * Math.Tau / 4096)
+            .Select(angle => Scale(Unit(new(Math.Cos(angle), .31 * Math.Sin(angle), Math.Sin(angle))), radius))
+            .First(place => biomes.Evaluate(place) is var blend && blend.Dominant == biome && blend is { Meadow: 255 } or { Steppe: 255 } or { Highland: 255 }))
+            .Select(place => Scale(Unit(place), radius + planet.GroundHeight(place)))];
+    }
+
+    /// <summary>More kinds of plants leave every rock, every trunk and its collision in Far Horizon where saved worlds have them.</summary>
+    internal static async Task<string> ProveKeptPlants(WorldSafetyPorts world, ReferencePlanet planet, PlanetVector position, CancellationToken token)
+    {
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain();
+        var selection = exploration.SelectTerrain(position, East);
+        _ = await exploration.PublishPropProofTerrain(terrain, planet, position, selection, 1, token).ConfigureAwait(false);
+        var views = new ReferenceProps.PlacedProp[2][];
+        var solid = new int[2];
+        ReferenceProps[] both = [ReferenceProps.ForProof(planet, distant: true, solid: true), ReferenceProps.ForProof(planet, distant: true, solid: true, plants: true)];
+        for (var index = 0; index < both.Length; index++)
+        {
+            var props = both[index];
+            await props.PrepareDistant(selection, token).ConfigureAwait(false);
+            var placed = await props.PlaceForProofAsync(terrain, exploration._published, selection, position, null, token).ConfigureAwait(false);
+            views[index] = [.. ReferenceProps.Read(placed.Receipts.Values), .. props.ReadHills(selection, token)];
+            await props.StopAsync().ConfigureAwait(false);
+        }
+        var known = views[1].ToDictionary(static prop => prop.Id);
+        var (crowns, undergrowth) = (0, 0);
+        foreach (var old in views[0])
+        {
+            Check(known.Remove(old.Id, out var now), "A plant or rock of a saved world is gone.");
+            // The place of a cell is that of its first prop, which the cover does not change.
+            Check(now.Origin == old.Origin && now.Placement.Translation == old.Placement.Translation && now.Placement.Scale == old.Placement.Scale &&
+                now.Placement.Orientation == old.Placement.Orientation, "A plant or rock of a saved world moved.");
+            var tree = ReferenceProps.IsTree(old.Model);
+            Check(now.Model == old.Model || tree && ReferenceProps.IsTree(now.Model) ||
+                old.Model == (int)ReferencePlant.Grass && (ReferencePlant)now.Model is ReferencePlant.Fern or ReferencePlant.Bush,
+                $"{(ReferencePlant)old.Model} became {(ReferencePlant)now.Model}.");
+            if (now.Model != old.Model)
+                _ = tree ? crowns++ : undergrowth++;
+            if (Length(Subtract(old.Position, position)) > 24 || !tree && old.Model != (int)ReferencePlant.Boulder)
+                continue;
+            for (var index = 0; index < both.Length; index++)
+                solid[index] += both[index].FindSolid(terrain, exploration._published, old.Position) is null ? 0 : 1;
+            Check(both[0].SolidForProof.SequenceEqual(both[1].SolidForProof), "A trunk or rock has another collision.");
+        }
+        Check(known.Values.All(static prop => prop.Model >= ReferenceProps.FirstCoverModel), "Something besides ground cover is new.");
+        Check(solid[0] > 0 && solid[0] == solid[1], "No trunk or rock was compared.");
+        exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
+        return $"PASS: {new ReferenceBiomes(planet).Describe(position)} of Far Horizon seed {planet.Descriptor.Seed}: {views[0].Length} plants and rocks kept place, size and " +
+            $"collision, {crowns} trees have another crown, {undergrowth} clumps of grass are ferns or bushes, {known.Count} patches of cover are new.";
+    }
+
     internal static async Task<string> ProveGroundCover(WorldSafetyPorts world, ReferencePlanet planet, PlanetVector position, CancellationToken token)
     {
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
@@ -19,7 +74,7 @@ internal sealed partial class VolumeExploration
         var selection = exploration.SelectTerrain(position, East);
         _ = await exploration.PublishPropProofTerrain(terrain, planet, position, selection, 1, token).ConfigureAwait(false);
         ConstructionState? buildings = null;
-        var props = ReferenceProps.ForProof(planet, distant: true, buildings: () => buildings);
+        var props = ReferenceProps.ForProof(planet, distant: true, buildings: () => buildings, plants: true);
         try
         {
             var screen = new ReferenceProps.DistantScreen(props);
@@ -111,7 +166,6 @@ internal sealed partial class ReferenceProps
     /// <summary>Every patch in reach of the eye stands where its plants can grow.</summary>
     internal string VerifyCover(Dictionary<(PropCellKey, uint), PlacedProp> shown)
     {
-        var climate = planet.Climate ?? throw new InvalidOperationException("A world without a climate has no ground cover.");
         var kinds = new int[(int)ReferenceCoverKind.None];
         var triangles = 0;
         foreach (var prop in shown.Values.Where(static prop => prop.Model >= FirstCoverModel))
@@ -122,9 +176,9 @@ internal sealed partial class ReferenceProps
             kinds[(int)kind]++;
             triangles += _assets[prop.Model].Far.Indices.Length / 3;
             var up = Unit(prop.Position);
-            var height = Length(prop.Position) - planet.Descriptor.RadiusMeters - climate.WaterLevel(up);
-            Check(height > (kind == ReferenceCoverKind.Reeds ? -.4 : .1), $"{kind} grow in the water, {height:F2} m.");
-            Check(Math.Abs(Length(prop.Position) - planet.Descriptor.RadiusMeters - ExpectedElevation(prop.Position)) < CoverDugMeters + .2,
+            var height = Length(prop.Position) - planet.Descriptor.RadiusMeters - (planet.Climate?.WaterLevel(up) ?? 0);
+            Check(planet.Climate is null || height > (kind == ReferenceCoverKind.Reeds ? -.4 : .1), $"{kind} grow in the water, {height:F2} m.");
+            Check(Math.Abs(Length(prop.Position) - planet.Descriptor.RadiusMeters - ExpectedElevation(prop.Position)) < CoverDugMeters + .01,
                 $"{kind} grow on dug ground.");
             Check(!ClearsLandingPad(prop.Position), $"{kind} grow on the landing pad.");
             Check(_assets[prop.Model].Model.Range == ReferenceFoliage.CoverRange, "A cover model has another range.");
@@ -135,6 +189,13 @@ internal sealed partial class ReferenceProps
         return $"{kinds.Sum()} patches in reach ({string.Join(", ", kinds.Select(static (count, kind) => (count, kind)).Where(static pair => pair.count > 0)
             .Select(static pair => $"{pair.count} {(ReferenceCoverKind)pair.kind}"))}), {triangles} far triangles, {covered} covered cells";
     }
+
+    internal IEnumerable<ConstructionBox?> SolidForProof => _solid.OrderBy(static pair => pair.Key.Cell.X).ThenBy(static pair => pair.Key.Cell.Y)
+        .ThenBy(static pair => pair.Key.Cell.Z).ThenBy(static pair => pair.Key.Ordinal).Select(static pair => pair.Value);
+
+    internal IEnumerable<PlacedProp> ReadHills(VolumeStreamingSelection selection, CancellationToken token) =>
+        PlaceDistant(selection, token).Cells.SelectMany(static cell => cell.Placements.Select(prop => new PlacedProp(new(0, Recipe, cell.Key, prop.Ordinal),
+            prop.ModelIndex, new(cell.Origin.X, cell.Origin.Y, cell.Origin.Z), prop)));
 
     /// <summary>The quick search beside a base hides the same plants as a test of every plant against every block.</summary>
     internal void VerifyBuilt()

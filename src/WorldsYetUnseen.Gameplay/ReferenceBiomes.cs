@@ -48,6 +48,23 @@ public sealed class ReferenceBiomes
     public ReferenceBiomeBlend Evaluate(PlanetVector position) =>
         _climate is { } climate ? Join(climate.Evaluate(position)) : _palette[Index(position)].Blend;
 
+    /// <summary>The climate that the plants of a place follow. Far Horizon has none. There each biome stands for zones that suit its ground.</summary>
+    public ClimateSample Climate(PlanetVector position)
+    {
+        if (_climate is { } climate)
+            return climate.Evaluate(position);
+        var blend = Evaluate(position);
+        var weights = new ClimateWeights();
+        // A meadow of Far Horizon is open woodland, its steppe is ochre and has scattered trees, its highland is cold and has none.
+        weights[(int)ClimateZone.TemperateForest] = (byte)(blend.Meadow / 2);
+        weights[(int)ClimateZone.Meadow] = (byte)(blend.Meadow - blend.Meadow / 2);
+        weights[(int)ClimateZone.Steppe] = (byte)(blend.Steppe / 4);
+        weights[(int)ClimateZone.Savanna] = (byte)(blend.Steppe - blend.Steppe / 4);
+        weights[(int)ClimateZone.Tundra] = blend.Highland;
+        return new((12 * blend.Meadow + 19 * blend.Steppe + 2 * blend.Highland) / 255d, (.55 * blend.Meadow + .3 * blend.Steppe + .4 * blend.Highland) / 255, 0,
+            blend.Dominant switch { ReferenceBiome.Meadow => ClimateZone.Meadow, ReferenceBiome.Steppe => ClimateZone.Savanna, _ => ClimateZone.Tundra }, weights);
+    }
+
     /// <summary>Name of the ground at one place, as the console and the inspector show it.</summary>
     public string Describe(PlanetVector position) => _climate is { } climate
         ? climate.Evaluate(position).Dominant.ToString() : Evaluate(position).Dominant.ToString();

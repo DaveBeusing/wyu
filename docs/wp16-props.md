@@ -56,6 +56,27 @@ for views without texture maps. Prop IDs, places, scales, model spheres, LOD dis
 The number of models and draws stays the same. GPU time and native pictures are NOT RUN. `--cooked-static-asset-proof` checks
 the meshes and colors, `--tree-cutout-material-contract-proof` checks the mapped tree.
 
+## Plants of each biome
+
+A normal game grows all plants of [Summit Sea](summit-sea.md#ground-cover) in Far Horizon too. Scripted runs, scene proofs and the Orbit Demo
+keep the four old models, so their draws and hashes stay comparable.
+
+| Biome | Trees | Ground |
+| --- | --- | --- |
+| Meadow | spruces and round trees in groups | turf, low leaves and ferns under groups, bushes, some flowers |
+| Steppe | acacias, some round trees | tall dry grass, turf, pebbles |
+| Highland | none | heath, turf, pebbles, some flowers |
+
+- **Saved worlds:** every tree and rock keeps its place, size, rotation and collision, and no new one appears. A tree only changes its crown.
+  Round crowns and those of acacias are wider than a spruce, so a crown can reach into a tall building that stands close to the trunk.
+- **Undergrowth:** ferns and bushes stand only where a clump of grass stood. They stop nobody. Building blocks hide them like grass and cover.
+- **Rule:** Far Horizon has no climate. `ReferenceBiomes.Climate` gives each biome the zones that suit its ground, and `ReferencePlants.Dress`
+  and `ReferenceCover` choose from them. All of it is a picture only and may change.
+- **Limits:** the 16 plant models, the building parts and a loose body fill the 48 models of one stream.
+- **Cost:** `WYU_GROUND_COVER=off` leaves the cover out. GPU time and the look in the game are NOT RUN.
+
+`--world-catalogue-proof` compares old and new plants in all three biomes of two seeds.
+
 ## Solid trees and rocks
 
 Tree trunks and rocks stop the player in Far Horizon. Grass, scree and tree crowns stay passable. Set `WYU_SOLID_PROPS=off` before
