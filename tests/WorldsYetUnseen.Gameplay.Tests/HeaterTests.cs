@@ -206,6 +206,25 @@ internal static class HeaterTests
             search.Update(At(0, 0, 0), hall.State, 1, 512, ref air);
         Require(GC.GetAllocatedBytesForCurrentThread() == allocated, "A finished search allocates.");
         Console.WriteLine(FormattableString.Invariant($"Room search: {calls} calls of 512 cells, slowest {most * 1000d / Stopwatch.Frequency:F2} ms with {hall.State.Blocks.Length} blocks"));
+
+        // A diver asks with every step and has no air around the body, so the answer must come without the work of a search.
+        var (start, dive) = (long.MaxValue, long.MaxValue);
+        var water = new Ground { Height = double.PositiveInfinity };
+        for (var call = 0; call < 200; call++)
+        {
+            start = Math.Min(start, Measure(new(), 1, ref air));
+            dive = Math.Min(dive, Measure(search, 2, ref water));
+        }
+        Require(search.Current == Room.Unknown && !search.IsFinished && water.Calls == 200 * 4, $"A diver is in a room, or looked at {water.Calls} cells.");
+        Require(dive < start / 4, $"A step of a diver takes {dive} ticks and the start of a search {start}.");
+        Console.WriteLine(FormattableString.Invariant($"Room search: {dive * 1e6 / Stopwatch.Frequency:F1} µs for a step under water, {start * 1e6 / Stopwatch.Frequency:F1} µs to start a search"));
+
+        long Measure(RoomSearch measured, ulong version, ref Ground ground)
+        {
+            var clock = Stopwatch.GetTimestamp();
+            measured.Update(At(0, 0, 0), hall.State, version, 1, ref ground);
+            return Stopwatch.GetTimestamp() - clock;
+        }
     }
 
     private struct Ground() : IRoomProbe
