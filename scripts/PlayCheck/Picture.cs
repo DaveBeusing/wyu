@@ -58,6 +58,25 @@ internal sealed class Picture
         return sum / (double)count;
     }
 
+    /// <summary>Share of pixels that are darker here by at least <paramref name="levels"/> of 255, minus the share that is
+    /// brighter by as much. Drifting fog and flicker change both and cancel out. A shadow only darkens.</summary>
+    internal double Darkened(Picture before, Region region, double levels)
+    {
+        if (before.Width != Width || before.Height != Height)
+            throw new ArgumentException("Only pictures of the same size can be compared.", nameof(before));
+        long balance = 0, count = 0;
+        var (left, top, right, bottom) = Bounds(region);
+        for (var y = top; y < bottom; y++)
+            for (var x = left; x < right; x++)
+            {
+                var index = (y * Width + x) * 4;
+                var change = before.Luminance(index) - Luminance(index);
+                balance += change >= levels ? 1 : change <= -levels ? -1 : 0;
+                count++;
+            }
+        return balance / (double)count;
+    }
+
     /// <summary>The largest difference in any band of a tenth of the height. The horizon moves with the slope of the ground.</summary>
     internal double LargestBandDifference(Picture other, double left, double right) =>
         Enumerable.Range(0, 19).Max(step => Difference(other, new(left, step / 20d, right, step / 20d + .1)));

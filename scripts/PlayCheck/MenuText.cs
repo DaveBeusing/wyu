@@ -63,12 +63,16 @@ internal static partial class MenuText
             ? (ore, metal, progress) : null;
 
     /// <summary>The most prop draws that the last started game wrote to its log, or null.</summary>
-    internal static double? PeakPropDraws(string log)
+    internal static double? PeakPropDraws(string log) => LastPeak(log, "WP16 most prop draws so far: ");
+
+    /// <summary>The most shadow-casting props of one frame that the last started game wrote to its log, or null.</summary>
+    internal static double? PeakPropShadows(string log) => LastPeak(log, "WP16 most prop shadows so far: ");
+
+    private static double? LastPeak(string log, string peak)
     {
-        const string Peak = "WP16 most prop draws so far: ";
         var start = log.LastIndexOf(" start --", StringComparison.Ordinal);
-        var last = log.LastIndexOf(Peak, StringComparison.Ordinal);
-        return last > start ? NumberAfter(log[last..], Peak) : null;
+        var last = log.LastIndexOf(peak, StringComparison.Ordinal);
+        return last > start ? NumberAfter(log[last..], peak) : null;
     }
 
     private static double Number(Match match, int group) => double.Parse(match.Groups[group].Value, CultureInfo.InvariantCulture);

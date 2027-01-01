@@ -58,6 +58,9 @@ internal static class PlayCheckTests
         Require(new Picture(2, 20, row20).LargestBandDifference(new Picture(2, 20, new byte[160]), 0, 1) == 20,
             "The strongest band must decide.");
 
+        Require(black.Darkened(picture, Whole, 15) == .5 && picture.Darkened(black, Whole, 15) == -.5 && black.Darkened(picture, Whole, 25) == 0,
+            "Only darker pixels count as shadow, and brighter ones against it.");
+
         using var stream = new MemoryStream();
         picture.WritePng(stream);
         var file = stream.ToArray();
@@ -95,6 +98,8 @@ internal static class PlayCheckTests
             "12:00:02.000 WP16 most prop draws so far: 310 for 900 props, landing=False.\n12:00:09.000 bye\n";
         Require(MenuText.PeakPropDraws(Log) == 310 && MenuText.PeakPropDraws(Log + "12:01:00 start --scene-view b\n") is null,
             "Only the last value of the last game counts.");
+        Require(MenuText.PeakPropShadows(Log) is null && MenuText.PeakPropShadows(Log + "12:00:10.000 WP16 most prop shadows so far: 412 in 6 draws.\n") == 412,
+            "Prop shadows must be read beside the draws.");
     }
 
     internal static void AimFindsAThingBesideTheFirstView()

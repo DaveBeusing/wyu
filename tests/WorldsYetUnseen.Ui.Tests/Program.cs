@@ -44,8 +44,8 @@ var settings = "Settings\nWindow 1600x900\nMouse 300%\nInvert Off\nMaster 100%\n
     "Apply\nCancel\nReset\nSave failed; previous window size could not be restored";
 var controls = "Controls\nWASD move · Mouse look\nE remove terrain · Q add terrain\n1/2 fill material\nI inventory · B build\n" +
     "F6 flight\nF5 save · F10 save and leave\nF2 test actions · F1 diagnostics · F3 console\nEsc back";
-var skyEffects = "Sky and hills (preview)\nNight sky Stars (shown with other effects)\n> Clouds Layers\nGround fog On\nDistant hills On\nRain On\nSea On (Summit Sea, at once)\nBack\n" +
-    "Chosen: stars, cloud layers, ground fog, distant hills, rain. Clouds, aurora and fog are not drawn: " + new string('W', 40) + "\n" +
+var skyEffects = "Sky and hills (preview)\nNight sky Stars (shown with other effects)\n> Clouds Layers\nGround fog On\nDistant hills On\nTree and rock shadows On\nRain On\nSea On (Summit Sea, at once)\nBack\n" +
+    "Chosen: stars, cloud layers, ground fog, distant hills, tree and rock shadows, rain. Clouds, aurora and fog are not drawn: " + new string('W', 40) + "\n" +
     "Select Apply in Settings. Changes show when you next open a Far Horizon or Summit Sea world\nUp/Down select; Left/Right edit; Esc back";
 var keys = "Keys\nPage 3/8: Building\nPlace: E\nDismantle: X\n> Cable: C (also Second function, dive (hold))\nTurn: R\nSnap: Tab\nNew grid: N\nCube: 1\nLong block: 2\n" +
     "Generator: 3\nBattery: 4\nSmelter: 5\nJunction: 6\nWorkbench: 7\nHeater: 8\nStandard keys for this page\nBack\nLeft/Right page; Up/Down select; Enter change; Esc back";

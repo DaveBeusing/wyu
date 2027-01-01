@@ -6,7 +6,7 @@ internal enum CloudEffect { Off, Low, High, Layers }
 
 /// <summary>The sky and terrain effects a player saved. All are off by default. They change the picture and the sound only.</summary>
 internal readonly record struct SkyEffects(NightSkyEffect NightSky = NightSkyEffect.Off, CloudEffect Clouds = CloudEffect.Off,
-    bool GroundFog = false, bool DistantHills = false, bool Rain = false)
+    bool GroundFog = false, bool DistantHills = false, bool Rain = false, bool PropShadows = false)
 {
     /// <summary>Rain alone shows nothing, because it falls from the cloud layers.</summary>
     internal bool Any => this with { Rain = false } != default;
@@ -18,6 +18,15 @@ internal readonly record struct SkyEffects(NightSkyEffect NightSky = NightSkyEff
     {
         NightSky = Any && NightSky == NightSkyEffect.Off ? NightSkyEffect.Stars : NightSky,
         Rain = RainFalls,
+    };
+
+    /// <summary>The effects that stay without the sky, or null without one.</summary>
+    internal string? DescribeGround() => (DistantHills, PropShadows) switch
+    {
+        (true, true) => "distant hills, tree and rock shadows",
+        (true, false) => "distant hills",
+        (false, true) => "tree and rock shadows",
+        _ => null,
     };
 
     internal string Describe()
@@ -34,7 +43,7 @@ internal readonly record struct SkyEffects(NightSkyEffect NightSky = NightSkyEff
                 _ => null,
             },
             shown.GroundFog ? "ground fog" : null,
-            shown.DistantHills ? "distant hills" : null,
+            shown.DescribeGround(),
             shown.Rain ? "rain" : null,
         ];
         return shown.Any ? string.Join(", ", names.Where(static name => name is not null)) : "none";

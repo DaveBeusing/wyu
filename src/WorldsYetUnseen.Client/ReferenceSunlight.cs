@@ -28,7 +28,8 @@ internal static class ReferenceSunlight
         return new(light, 1);
     }
 
-    internal static VolumeCamera Apply(VolumeCamera camera, ulong tick, double fraction, bool orbitDemo = false)
+    internal static VolumeCamera Apply(VolumeCamera camera, ulong tick, double fraction, bool orbitDemo = false,
+        bool propShadows = false)
     {
         var sun = camera.Sky?.SunDirection ??
             (orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : ReferenceWeather.SunDirection(tick, fraction));
@@ -54,6 +55,7 @@ internal static class ReferenceSunlight
             Tint = Vector4.One,
             Sunlight = sunlight,
             TerrainShadows = sunlight.Direct.X > 0,
+            PropShadows = propShadows && sunlight.Direct.X > 0,
             PropSunlight = Props,
             TerrainGrain = Grain,
         };

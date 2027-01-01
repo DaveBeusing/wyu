@@ -9,7 +9,7 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>Versioned Far Horizon placement in a planet-centred lattice.</summary>
 internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitBoulder = false, bool observeBoulder = false, bool texturedStones = false,
-    bool distant = false)
+    bool distant = false, bool shadows = false)
 {
     static ReferenceProps() { }
     private const uint Recipe = 1;
@@ -17,6 +17,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private const int Radius = 12;
     private const int CellCount = 128;
     private const int Candidates = 8;
+    private const int GrassModelIndex = 0;
     private const int StoneModelIndex = 1;
     // The sampling ray reaches this far above and below the expected ground.
     private const double SampleReach = 7;
@@ -28,7 +29,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
     private static readonly Lazy<D3D12PropAsset[]> StoneAssets = new(() =>
         [Assets.Value[0], ReferenceStones.Boulder, TreeUvMaterials.Enabled ? ReferenceFoliage.TexturedTree : Assets.Value[2], ReferenceStones.ScreeAsset]);
-    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, planet.Climate is not null);
+    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, planet.Climate is not null, shadows);
     private readonly ReferenceBiomes _biomes = new(planet);
     private readonly ReferenceGroves _groves = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
@@ -511,13 +512,19 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return value ^ (value >> 31);
     }
 
-    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant, bool undergrowth)
+    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant, bool undergrowth, bool shadows)
     {
         var assets = texturedStones ? StoneAssets.Value : orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
         if (undergrowth)
             assets = [.. assets, .. ReferenceFoliage.Undergrowth];
-        return distant ? WithDistantRange(assets) : assets;
+        if (distant)
+            assets = WithDistantRange(assets);
+        return shadows ? WithShadows(assets) : assets;
     }
+
+    // Grass casts none: its blades are thinner than a texel of the shadow maps.
+    private static D3D12PropAsset[] WithShadows(D3D12PropAsset[] assets) =>
+        [.. assets.Select(static (asset, index) => index == GrassModelIndex ? asset : asset with { CastsShadow = true })];
 
     private static D3D12PropAsset[] CreateAssets() =>
     [

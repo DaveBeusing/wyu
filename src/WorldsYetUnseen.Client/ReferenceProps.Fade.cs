@@ -18,7 +18,7 @@ internal sealed partial class ReferenceProps
     private readonly HashSet<PropCellKey> _nearShown = [];
     // Hill groups that take over props of near cells which the window has just left.
     private readonly HashSet<PropCellKey> _leavingNear = [];
-    private int _peakDraws;
+    private int _peakDraws, _peakShadowInstances;
 
     private void ForgetShown()
     {
@@ -75,6 +75,11 @@ internal sealed partial class ReferenceProps
         if (!ReportsPeakDraws)
             return;
         var frame = Read();
+        if (frame.ShadowInstances > _peakShadowInstances)
+        {
+            _peakShadowInstances = frame.ShadowInstances;
+            Console.WriteLine($"WP16 most prop shadows so far: {frame.ShadowInstances} in {frame.ShadowDraws} draws.");
+        }
         if (frame.Draws <= _peakDraws)
             return;
         _peakDraws = frame.Draws;

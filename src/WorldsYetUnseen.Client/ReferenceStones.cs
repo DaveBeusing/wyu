@@ -74,7 +74,7 @@ internal static class ReferenceStones
                 var local = Vector3.Transform(chipped * new Vector3(stone.Width, stone.Height, stone.Depth), turn);
                 var position = local + new Vector3(stone.X, 0.45f * stone.Height, stone.Z);
                 positions.Add(position);
-                // Props cast no shadow. Darkening the foot keeps the stones from appearing to float.
+                // Props cast no shadow by default. Darkening the foot keeps the stones from appearing to float.
                 var open = Math.Clamp((position.Y - Sink) / (0.7f * stone.Height), 0, 1);
                 colors.Add(Gray(shade * (0.55f + 0.45f * open)));
             }

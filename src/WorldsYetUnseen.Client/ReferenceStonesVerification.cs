@@ -52,7 +52,19 @@ internal static class ReferenceStonesVerification
             Require(tint >> 24 == 255 && (tint & 255) is >= 180 and <= 255 && (tint >> 8 & 255) is >= 200 and <= 242 &&
                 (tint >> 16 & 255) is >= 180 and <= 255, "A stone tint leaves its narrow range.");
         }
-        Console.WriteLine("PASS: textured stones: outward scree at both LODs, smooth and hard edges, ground alignment and tint range.");
+        var planet = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42);
+        var green = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42, ReferenceWorld.SummitSea);
+        foreach (var (world, models) in new[] { (planet, 4), (green, (int)ReferencePlant.None) })
+            foreach (var distant in new[] { false, true })
+            {
+                var ordinary = new ReferenceProps(world, texturedStones: true, distant: distant).RenderAssets;
+                var casting = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true).RenderAssets;
+                Require(ordinary.Length == models && casting.Length == models, "The shadow setting must keep the models of a world.");
+                for (var model = 0; model < models; model++)
+                    Require(!ordinary[model].CastsShadow && casting[model] == ordinary[model] with { CastsShadow = model != 0 },
+                        "The shadow setting must mark all props but grass and change nothing else.");
+            }
+        Console.WriteLine("PASS: textured stones: outward scree at both LODs, smooth and hard edges, ground alignment, tint range and shadow casters.");
     }
 
     /// <summary>The textured world may change how a stone looks and lies, never which prop stands where.</summary>

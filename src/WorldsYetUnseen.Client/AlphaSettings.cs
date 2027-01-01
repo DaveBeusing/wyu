@@ -113,6 +113,7 @@ internal sealed class AlphaSettingsStore(string directory)
                     groundFog = settings.Sky.GroundFog,
                     distantHills = settings.Sky.DistantHills,
                     rain = settings.Sky.Rain,
+                    propShadows = settings.Sky.PropShadows,
                     sea = settings.Sea,
                     brightness = settings.Brightness,
                     autosave = settings.Autosave,
@@ -173,7 +174,7 @@ internal sealed class AlphaSettingsStore(string directory)
             !ReadVolume("environmentVolume", out var environment)) return null;
         // Files from before these settings existed keep the window, effects off, and autosave and the sea on.
         if (!ReadFlag("muted", out var muted) || !ReadFlag("groundFog", out var fog) || !ReadFlag("distantHills", out var hills) ||
-            !ReadFlag("rain", out var rain) || !ReadFlag("fullScreen", out var fullScreen) ||
+            !ReadFlag("rain", out var rain) || !ReadFlag("propShadows", out var propShadows) || !ReadFlag("fullScreen", out var fullScreen) ||
             !ReadFlag("autosave", out var autosave, missing: true) || !ReadFlag("sea", out var sea, missing: true) ||
             !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
         var brightness = AlphaSettings.StandardBrightness;
@@ -182,7 +183,7 @@ internal sealed class AlphaSettingsStore(string directory)
         // Unusable keys must not cost the player the other settings.
         if (root.TryGetProperty("keys", out var chosen)) keysRejected = !KeyBindings.TryRead(chosen, out keys);
         var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
-            new(night, clouds, fog, hills, rain), brightness, autosave, keys, fullScreen, sea);
+            new(night, clouds, fog, hills, rain, propShadows), brightness, autosave, keys, fullScreen, sea);
         return settings.IsValid ? settings : null;
 
         bool ReadVolume(string name, out float value)

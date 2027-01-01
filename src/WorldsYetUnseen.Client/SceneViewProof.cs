@@ -32,6 +32,10 @@ internal static class SceneViewProof
         var (valley, ridges) = (SceneView.Find("open-valley")!, SceneView.Find("ridge-layers")!);
         Require(valley.Seed == ridges.Seed && valley.Tick == ridges.Tick && valley.Options.SequenceEqual(ridges.Options) &&
             VolumeAuroraOptions.Parse(valley.Arguments[1..]).PreviewDistantTerrain, "The ridge views must share one world, time and distant terrain.");
+        var shadowed = SceneView.Find("open-valley-shadows")!;
+        Require(shadowed with { Name = valley.Name, Shows = valley.Shows, Options = valley.Options } == valley &&
+            VolumeAuroraOptions.Parse(shadowed.Arguments[1..]) == VolumeAuroraOptions.Parse(valley.Arguments[1..]) with { PreviewPropShadows = true },
+            "The shadow view may differ from open-valley only by the shadows.");
         foreach (var name in new[] { "open-valley", "ridge-layers" })
             Require(Elevation(Sample(name)) is > .1f and < .3f && Sample(name).GroundFog!.Value.Density <= .3f,
                 $"{name} needs a low sun and little mist over the valley: {Sample(name).GroundFog!.Value.Density}.");
