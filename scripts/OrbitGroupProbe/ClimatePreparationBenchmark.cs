@@ -42,9 +42,10 @@ internal static class ClimatePreparationBenchmark
         int Meshes, int Triangles, string TerrainInputSha256, ResourceData Credits, long PackingBytes, long NativeLimit,
         SettlementData Settlement);
 
-    internal static void Run(string clientPath)
+    internal static void Run(string clientPath, bool diagnostic = false)
     {
         VerifyOutputContract(writeMessage: false);
+        if (diagnostic) ClimatePreparationDiagnostics.RequireRunningAttachEnvironment();
         if (!OperatingSystem.IsWindows()) throw new InvalidOperationException("Use the Windows reference workstation.");
         var path = Path.GetFullPath(clientPath);
         var directory = Path.GetDirectoryName(path)!;
@@ -105,14 +106,16 @@ internal static class ClimatePreparationBenchmark
         using var cancel = new CancellationTokenSource(TimeSpan.FromMinutes(8));
         Console.WriteLine(Header(position, descriptor.RadiusMeters, SdkVersion(),
             Identity(typeof(ClimatePreparationBenchmark).Assembly.Location), Identity(path), Identity(gameplay.Location), EngineIdentities(directory)));
+        using var diagnostics = diagnostic ? new ClimatePreparationDiagnostics() : null;
+        diagnostics?.WaitForCollector();
         var samples = new List<(Observation Off, Observation On)>();
         string? geometry = null;
         for (var pair = -WarmupPairs; pair < MeasuredPairs; pair++)
         {
             cancel.Token.ThrowIfCancellationRequested();
             var onFirst = (pair & 1) != 0;
-            var first = Measure(onFirst);
-            var second = Measure(!onFirst);
+            var first = Measure(onFirst, pair);
+            var second = Measure(!onFirst, pair);
             var plain = onFirst ? second : first;
             var colored = onFirst ? first : second;
             Require(plain.GeometrySha256 == colored.GeometrySha256 && plain.ColorsSha256 != colored.ColorsSha256,
@@ -128,17 +131,23 @@ internal static class ClimatePreparationBenchmark
         }
         var queryBytes = WarmQueryBytes(onColor, position);
         VerifyPalette();
-        var result = Result(samples, queryBytes, geometry!);
-        Console.WriteLine(result.Json);
-        if (!result.Passed) Environment.ExitCode = 1;
-
-        Observation Measure(bool enabled)
+        if (diagnostic)
+            Console.WriteLine(DiagnosticResult(samples, queryBytes, geometry!));
+        else
         {
-            Func<WorldSafetyPorts, Task<Observation>> run = world => Task.FromResult(Prepare(world, enabled));
+            var result = Result(samples, queryBytes, geometry!);
+            Console.WriteLine(result.Json);
+            if (!result.Passed) Environment.ExitCode = 1;
+        }
+
+        Observation Measure(bool enabled, int pair)
+        {
+            var windowId = (pair + WarmupPairs) * 2 + (enabled ? 1 : 0);
+            Func<WorldSafetyPorts, Task<Observation>> run = world => Task.FromResult(Prepare(world, enabled, windowId));
             return (Observation)fixture.Invoke(null, [run, 0UL, null])!;
         }
 
-        Observation Prepare(WorldSafetyPorts world, bool enabled)
+        Observation Prepare(WorldSafetyPorts world, bool enabled, int windowId)
         {
             cancel.Token.ThrowIfCancellationRequested();
             using var exploration = (IDisposable)Activator.CreateInstance(explorationType, Any, null,
@@ -179,6 +188,8 @@ internal static class ClimatePreparationBenchmark
             var end = Stopwatch.GetTimestamp();
             var allocated = GC.GetTotalAllocatedBytes(precise: true) - bytes;
             var collections = GC.CollectionCount(0) - gen0;
+            diagnostics?.WindowStart(windowId, start, executed);
+            diagnostics?.WindowEnd(windowId, packingStart, end);
             Require(!rejected && region is not null, "Production renderer packing refused.");
             var digest = Digest(region!);
             var triangles = 0;
@@ -287,6 +298,24 @@ internal static class ClimatePreparationBenchmark
         return (json, passed);
     }
 
+    private static string DiagnosticResult(List<(Observation Off, Observation On)> samples, long queryBytes, string geometry)
+    {
+        Require(samples.Count == MeasuredPairs && queryBytes >= 0 && Hash(geometry), "Invalid diagnostic result count, allocations or geometry.");
+        foreach (var sample in samples)
+        {
+            Require(sample.Off.GeometrySha256 == geometry && sample.On.GeometrySha256 == geometry, "Diagnostic geometry differs between pairs.");
+            _ = Pair(0, false, sample.Off, sample.On);
+        }
+        return JsonSerializer.Serialize(new { kind = "diagnostic-result", status = "DIAGNOSTIC_ONLY",
+            scope = "Profiled phase correlation only; no gate or qualification decision",
+            pairs = samples.Count, expectedWindows = (WarmupPairs + MeasuredPairs) * 2,
+            offP95Ms = Percentile(samples.Select(sample => sample.Off.PreparationMs), .95),
+            onP95Ms = Percentile(samples.Select(sample => sample.On.PreparationMs), .95),
+            offPackP95Ms = Percentile(samples.Select(sample => sample.Off.PackMs), .95),
+            onPackP95Ms = Percentile(samples.Select(sample => sample.On.PackMs), .95),
+            warmQueries = WarmQueries, warmQueryAllocatedBytes = queryBytes, geometrySha256 = geometry });
+    }
+
     private static bool Hash(string value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigit);
     private static void Validate(Observation value)
     {
@@ -327,6 +356,11 @@ internal static class ClimatePreparationBenchmark
             0, off.GeometrySha256).Json);
         Require(noGo.RootElement.GetProperty("status").GetString() == "NO_GO", "Exceeded time budget was accepted.");
         Require(!Result(samples, 1, off.GeometrySha256).Passed, "Warm query allocation was accepted.");
+        using var diagnosticOutput = JsonDocument.Parse(DiagnosticResult(samples, 1, off.GeometrySha256));
+        Require(diagnosticOutput.RootElement.GetProperty("kind").GetString() == "diagnostic-result" &&
+            diagnosticOutput.RootElement.GetProperty("status").GetString() == "DIAGNOSTIC_ONLY" &&
+            !diagnosticOutput.RootElement.GetRawText().Contains("PASSED", StringComparison.Ordinal) &&
+            !diagnosticOutput.RootElement.GetRawText().Contains("NO_GO", StringComparison.Ordinal), "Diagnostic output leaked a gate decision.");
         Reject(() => Pair(20, false, off, on));
         Reject(() => Pair(0, false, off with { Meshes = -1 }, on));
         Reject(() => Pair(0, false, off with { Credits = resources with { LeaseSlots = -1 } }, on));

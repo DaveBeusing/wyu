@@ -28,6 +28,12 @@ if (args is ["--climate-preparation-contract-proof"])
     return;
 }
 
+if (args is ["--climate-preparation-events", var eventClient])
+{
+    ClimatePreparationBenchmark.Run(eventClient, diagnostic: true);
+    return;
+}
+
 if (args is ["--climate-preparation", var climateClient])
 {
     ClimatePreparationBenchmark.Run(climateClient);

@@ -78,6 +78,14 @@ the terrain worker, mesh, packing and native limits remain unchanged. No normal 
 quantized and no climate recipe, palette or material rule changes. Cache work counts
 are diagnostic evidence; they do not replace the unchanged preparation-time gate.
 
+For runtime-event attribution, `--climate-preparation-events <client.dll>` is a separate
+non-qualifying mode. After checking SDK and binary identities it waits at most ten seconds
+for the `WorldsYetUnseen-ClimatePreparation` collector. Two events per arm report the
+existing Execute/Pack QPC windows after their timers and allocation counters have ended.
+Decode those payload timestamps against the recorded clock, not the later event emission
+times. The result is always `DIAGNOSTIC_ONLY`; missing markers, loss or an incompatible
+timebase invalidate correlation. This mode cannot overturn an unprofiled NO-GO.
+
 For the unchanged Alpha installer and its mandatory fresh-profile lifecycle, see
 [build instructions](build-bootstrap.md#offline-alpha-installer-rehearsal).
 Source or pass observations do not replace that lifecycle.
