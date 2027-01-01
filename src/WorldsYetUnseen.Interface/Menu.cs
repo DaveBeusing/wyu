@@ -46,6 +46,8 @@ public sealed class Menu
     private bool _onConfirm;
     // False after every change until the page shows again. Enter must not confirm what nobody has seen.
     private bool _seen;
+    // The press that opens a text field may also bring its character. Only what comes after the next page is meant for the text.
+    private bool _typing;
     private (string Id, int Value)? _changed;
 
     /// <summary>Where the focus is on one page. It stays while other pages lie on top.</summary>
@@ -83,11 +85,14 @@ public sealed class Menu
             : new MenuLayout(page, room, Math.Clamp(layout.First, selected - layout.Rows + 1, selected)).First;
 
         var asking = _asking is null ? null : Find(page, _asking);
-        if (_mode != MenuMode.Browse && asking is not { Unavailable: null })
+        if (_mode != MenuMode.Browse && !(asking is { Unavailable: null } && Answers(asking)))
         {
             Browse();
             asking = null;
         }
+        // Another question was not read yet, so it starts on the safe answer again.
+        if (asking is MenuButton now && _state?.Asking is MenuButton before && now.Question != before.Question)
+            _onConfirm = false;
         var state = new MenuState(page)
         {
             Mode = _mode, Region = place.Region, Focus = Controls(page, place.Region).Count == 0 ? -1 : place.Indices[(int)place.Region],
@@ -95,7 +100,7 @@ public sealed class Menu
         };
         if (_pointer is { } pointer)
             state = state with { Hover = new MenuLayout(page, room, place.First).Find(pointer.X / room.Scale, pointer.Y / room.Scale, _mode == MenuMode.Ask) };
-        (_seen, _changed, _room) = (true, null, room);
+        (_seen, _typing, _changed, _room) = (true, _mode == MenuMode.Edit, null, room);
         return _state = state.Equals(_state) ? _state : state;
     }
 
@@ -116,7 +121,11 @@ public sealed class Menu
             Step(entry, requests);
             // Later input was meant for a page that the host may replace now.
             if (requests.Count > 0 && requests[^1].Kind != MenuRequestKind.Change)
+            {
+                // The release may be in the part that is dropped.
+                (_pressed, _sliding) = (default, false);
                 break;
+            }
         }
         return requests;
     }
@@ -180,6 +189,13 @@ public sealed class Menu
             place.Ids[(int)region] = controls[index].Id;
     }
 
+    private bool Answers(MenuControl control) => _mode switch
+    {
+        MenuMode.Ask => control is MenuButton { Question: not null },
+        MenuMode.Edit => control is MenuTextField,
+        _ => control is MenuKeyField,
+    };
+
     private void Browse() => (_mode, _asking, _draft, _caret, _onConfirm, _seen) = (MenuMode.Browse, null, "", 0, false, false);
 
     private void Step(in MenuEvent entry, List<MenuRequest> requests)
@@ -196,6 +212,8 @@ public sealed class Menu
                 Insert(entry.Character);
                 break;
             case MenuEventKind.Key:
+                // A held button would keep the list in place and go on with a slider behind the back of the keys.
+                (_pressed, _sliding) = (default, false);
                 switch (_mode)
                 {
                     case MenuMode.Edit: EditKey(entry.Key, requests); break;
@@ -360,7 +378,7 @@ public sealed class Menu
                 break;
         }
 
-        void Ask(MenuMode mode, MenuControl about) => (_mode, _asking, _onConfirm, _seen) = (mode, about.Id, false, false);
+        void Ask(MenuMode mode, MenuControl about) => (_mode, _asking, _onConfirm, _seen, _typing) = (mode, about.Id, false, false, false);
     }
 
     private void Turn(MenuControl control, int direction, List<MenuRequest> requests)
@@ -454,7 +472,7 @@ public sealed class Menu
 
     private void Insert(Rune character)
     {
-        if (Find(Page, _asking!) is not MenuTextField field || Rune.IsControl(character) ||
+        if (!_typing || Find(Page, _asking!) is not MenuTextField field || Rune.IsControl(character) ||
             _draft.Length + character.Utf16SequenceLength > field.MaximumLength || field.Accepts?.Invoke(character) == false)
             return;
         (_draft, _caret, _seen) = (_draft.Insert(_caret, character.ToString()), _caret + character.Utf16SequenceLength, false);
