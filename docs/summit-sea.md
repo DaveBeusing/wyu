@@ -120,6 +120,7 @@ The player [wades, swims and dives](swimming.md).
 - **Change:** the picture follows the air within about a second, as the strength of the rain does.
 - **Sound:** snow falls without a sound, and sleet is quieter than rain. Steps on snow are muffled.
 - **Shelter:** snow uses the map of the rain, so roofs keep it out in the same way.
+- **Flakes:** a flake takes at least the light of level white ground, so it stays visible in front of snow by day and at night. Rain keeps the light of the clouds.
 - **Ground:** snowfall brightens upward-facing terrain near the measured top of the existing 24 m shelter map. The eased strength and frozen share of the shower control the blend; it fades at the map edge and leaves distant and orbital climate colors unchanged. Unknown ground stays unchanged. Construction intersecting the local map conservatively disables the effect for that map, including its outdoor ground, so even low roofs cannot brighten terrain below them. Buildings outside the map do not disable it. The effect also stays off near water and while the resident terrain mesh contains ore or coal, preserving shallow floors and the deliberately bare deposit colors. These exclusions cover dry ground nearby as well. Natural overhangs rely on the measured-top height mask; this is not a per-pixel exposure test. The effect adds no accumulation, terrain edits or checkpoint data. Warm rain and worlds without a climate do not enable it.
 
 ## Checks

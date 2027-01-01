@@ -40,6 +40,13 @@ internal sealed partial class VolumeExploration
         Check(snow is { Snow: 1, Strength: > .6f, GroundSnow: 1 } && quiet == 0 && audio.StatisticsProof().StartedVoices == 0,
             $"The cold shower is no silent snow: {snow?.Snow}, sound {quiet}.");
         Check(ReferenceSnowfall.Covers(planet, cold), "The cold ground has no snow for the steps.");
+        for (ulong tick = 0; tick < 36_000; tick += 3_000)
+        {
+            var (flake, _, ground) = Lights(cold, tick);
+            Check(flake.X >= ground.X && flake.Y >= ground.Y && flake.Z >= ground.Z,
+                $"Flakes look dark in front of the white ground at tick {tick} ({flake}, ground {ground}).");
+        }
+
         Check(ConstructionAnchor.TryCreate(cold, out var anchor), "The snow fixture has no construction frame.");
         anchor = anchor with { Id = 1 };
         var roof = new ConstructionBlock(2, 1, 0, 1, 0, ConstructionBlockType.StoneCube, 0);
@@ -68,6 +75,8 @@ internal sealed partial class VolumeExploration
         exploration._environmentTick = rainTick;
         exploration.ObserveRain(terrain, warm);
         Check(exploration is { _rainSnow: 0, _rainFall: > .6f } && !ReferenceSnowfall.Covers(planet, warm), "The warm shower is no rain.");
+        var (wet, air, _) = Lights(warm, rainTick);
+        Check(wet == air, "The light of the snow changed the rain.");
         exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         return FormattableString.Invariant(
             $"snowfall on Summit Sea at {planet.Climate!.Evaluate(cold).Temperature:0.0} °C, silent, strength {snow!.Value.Strength:0.00}. Rain at {planet.Climate.Evaluate(warm).Temperature:0.0} °C.");
@@ -85,6 +94,16 @@ internal sealed partial class VolumeExploration
 
         Groundwork.Rendering.RenderRain? SnowPicture() =>
             exploration.Camera(terrain.View, cold, planet.StartHeading(cold), (snowTick, 0)).Rain;
+
+        // The light of the picture, of the air around it and of level white ground.
+        (Vector3 Drop, Vector3 Air, Vector3 Ground) Lights(PlanetVector foot, ulong tick)
+        {
+            var camera = exploration.Camera(terrain.View, foot, planet.StartHeading(foot), (tick, 0));
+            var sun = camera.Sunlight!.Value;
+            var up = Vector3.Normalize(ProceduralGlobe.Float(camera.Position));
+            return (camera.Rain!.Value.Light, DropLight(camera.Sky!.Value.CloudLighting!.Value),
+                new Vector3(.82f, .88f, .94f) * (sun.Ambient + Math.Max(0, Vector3.Dot(up, sun.Direction)) * sun.Direct));
+        }
 
         (PlanetVector Foot, ulong Tick) Shower(bool frozen)
         {
