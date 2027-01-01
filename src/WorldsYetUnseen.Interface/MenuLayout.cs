@@ -13,12 +13,14 @@ public readonly struct MenuLayout
     private const float MaximumWidth = 1360, MaximumHeight = 880, Gap = Metrics.Step, Row = 44, Pitch = Row + 4, Title = 40, Footer = 28;
     private const int CompactActions = 4;
     private readonly int _tabs, _items, _actions, _across;
+    private readonly bool _back;
     private readonly Box _tabLine, _actionArea;
 
     public MenuLayout(MenuPage page, in InterfacePage room, int first)
     {
         ArgumentNullException.ThrowIfNull(page);
         (_tabs, _items, _actions) = (page.Tabs.Count, page.Items.Count, page.Actions.Count);
+        _back = page.Back.Length > 0;
         var content = room.Content;
         var (width, height) = (Math.Min(content.Width, MaximumWidth), Math.Min(content.Height, MaximumHeight));
         Panel = Box.At(content.Left + (content.Width - width) / 2, content.Top + (content.Height - height) / 2, width, height);
@@ -36,7 +38,7 @@ public readonly struct MenuLayout
             _across = Math.Clamp(_actions, 2, CompactActions);
             var lines = (_actions + _across - 1) / _across;
             _actionArea = new(body.Left, body.Bottom - lines * Pitch, body.Right, body.Bottom);
-            Details = new(body.Left, _actionArea.Top - 56, body.Right, _actionArea.Top - Gap);
+            Details = new(body.Left, _actionArea.Top - 60, body.Right, _actionArea.Top - Gap);
             List = body with { Bottom = Details.Top - Gap };
         }
         else
@@ -110,7 +112,7 @@ public readonly struct MenuLayout
     {
         if (question)
             return Holds(Confirm, x, y) ? new(MenuSpot.Confirm) : Holds(Cancel, x, y) ? new(MenuSpot.Cancel) : default;
-        if (Holds(Back, x, y))
+        if (_back && Holds(Back, x, y))
             return new(MenuSpot.Back);
         for (var index = 0; index < _tabs; index++)
             if (Holds(Tab(index), x, y))

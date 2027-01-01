@@ -7,7 +7,8 @@ namespace WorldsYetUnseen.Interface;
 /// <param name="Height">Height of the window in units.</param>
 /// <param name="Scale">Pixels for one unit.</param>
 /// <param name="HighContrast">Solid panels from the settings.</param>
-public readonly record struct InterfacePage(float Width, float Height, float Scale, bool HighContrast = false)
+/// <param name="Opacity">Opacity of the panels in percent, from the settings.</param>
+public readonly record struct InterfacePage(float Width, float Height, float Scale, bool HighContrast = false, int Opacity = Palette.MinimumOpacity)
 {
     public const float MinimumWidth = 960, MinimumHeight = 540;
     private const float WideWidth = 1280, WideHeight = 720, StandardLines = 1080;
@@ -18,7 +19,7 @@ public readonly record struct InterfacePage(float Width, float Height, float Sca
     /// <summary>Free space between the content and the edge of the window.</summary>
     public float Margin => IsCompact ? Metrics.CompactMargin : Metrics.WideMargin;
 
-    public Palette Palette => HighContrast ? Palette.HighContrast : Palette.Standard;
+    public Palette Palette => HighContrast ? Palette.HighContrast : Palette.WithOpacity(Opacity);
 
     /// <summary>Everything inside the margin.</summary>
     public Box Content => new Box(0, 0, Width, Height).Inset(Margin);
@@ -28,7 +29,9 @@ public readonly record struct InterfacePage(float Width, float Height, float Sca
     /// <param name="displayScale">Windows scaling, 1 for 100 %.</param>
     /// <param name="playerScale">Size from the settings, 1 to 2.</param>
     /// <param name="highContrast">Solid panels from the settings.</param>
-    public static InterfacePage Fit(int width, int height, float displayScale = 1, float playerScale = 1, bool highContrast = false)
+    /// <param name="opacity">Opacity of the panels in percent, from the settings.</param>
+    public static InterfacePage Fit(int width, int height, float displayScale = 1, float playerScale = 1, bool highContrast = false,
+        int opacity = Palette.MinimumOpacity)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
@@ -37,7 +40,7 @@ public readonly record struct InterfacePage(float Width, float Height, float Sca
         var wanted = Math.Max(displayScale, height / StandardLines) * Math.Clamp(playerScale, 1, 2);
         // A screen keeps its smallest room before the text gets its full size.
         var scale = Math.Min(wanted, Math.Min(width / MinimumWidth, height / MinimumHeight));
-        return new(width / scale, height / scale, scale, highContrast);
+        return new(width / scale, height / scale, scale, highContrast, opacity);
     }
 }
 

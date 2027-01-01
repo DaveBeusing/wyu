@@ -46,6 +46,34 @@ internal static class MenuKeysTests
         MenuPage Page() => new("keys", "Keys") { Items = [new MenuKeyField(nameof(GameKey.Diagnostics), KeyBindings.Label(GameKey.Diagnostics), keys[GameKey.Diagnostics].ToString()) { Error = error }] };
     }
 
+    internal static void KeysPageShowsEveryActionAndConflict()
+    {
+        // Two actions may share a key where they never meet. The page must follow the rules, not the names.
+        var keys = KeyBindings.Standard;
+        var shown = 0;
+        for (var group = 0; group < KeyBindings.Pages.Length; group++)
+        {
+            var page = Page(keys, group);
+            shown += page.Items.OfType<MenuKeyField>().Count();
+            Check(page.Items.All(item => item.Error is null) && page.Actions.All(action => action.Unavailable is not null), $"{KeyBindings.Pages[group]} is standard");
+        }
+        Check(shown == Enum.GetValues<GameKey>().Length, $"{shown} actions have a row");
+
+        keys = keys.With(GameKey.Fill, InputControl.F);
+        var world = Page(keys, Array.IndexOf(KeyBindings.Pages, "World"));
+        Check(world.Items.Where(item => item.Error is not null).Select(item => item.Id).SequenceEqual([nameof(GameKey.Fill), nameof(GameKey.Scan)]), "Both sides of a conflict say so");
+        Check(world.Actions.All(action => action.Id == KeysPages.StandardKey || action.Unavailable is null), "The group and all keys can be reset");
+        Check(Page(keys, 0).Actions[1].Unavailable is not null, "Another group is still standard");
+
+        static MenuPage Page(KeyBindings keys, int group) => KeysPages.KeysPage(new([.. KeyBindings.Pages], group,
+        [
+            .. KeyBindings.OnPage(KeyBindings.Pages[group]).Select(key => new KeyEntry(key.ToString(), KeyBindings.Label(key), keys[key].ToString(), KeyBindings.Standard[key].ToString())
+            {
+                Conflict = keys.FindConflict(key) is { } other ? KeyBindings.Label(other) : "",
+            }),
+        ]) { Changed = !keys.Equals(KeyBindings.Standard) });
+    }
+
     private static MenuShortcut Shortcut(KeyBindings keys, GameKey key) => new((int)keys[key], keys[key].ToString());
 
     private static MenuEvent Press(InputControl control) => MenuEvent.Press(control switch

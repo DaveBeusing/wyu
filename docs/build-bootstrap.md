@@ -742,8 +742,8 @@ They change only what you see and hear: the world clock, weather, saves and coll
 stay the same. Start options take precedence over the saved choice.
 
 Settings live in `%LOCALAPPDATA%\WorldsYetUnseen\Alpha\settings.json`.
-An invalid file is kept when the client starts with defaults. Applying
-settings saves the rejected file beside the new one for diagnosis.
+An invalid value only loses its own setting. A file that cannot be read
+is kept when the client starts with defaults. Applying settings saves the rejected file beside the new one for diagnosis.
 Run `scripts/Test-AlphaFirstRun.ps1 -Client <path-to-client-exe>` from an
 interactive Windows desktop to exercise the menu with isolated data.
 
