@@ -23,6 +23,9 @@ internal sealed class OrbitTerrainMaterials
 
     private const string OrbitAssets = "WorldsYetUnseen.Client.Assets.OrbitDemo.";
     private const string GravelAssets = "WorldsYetUnseen.Client.Assets.GravelGround.";
+    /// <summary>Mean color of the rock maps, which cover most of the ground.</summary>
+    internal static readonly Vector3 RockColor = new(0.33f, 0.25f, 0.17f);
+
     private const string ManifestName = "manifest.json";
     private const int MapsPerMaterial = 3;
     internal static readonly int MapCount = 2 * MapsPerMaterial + (PropUvMaterials.Enabled ? MapsPerMaterial : 0) + (TreeUvMaterials.Enabled ? MapsPerMaterial : 0);
@@ -67,7 +70,7 @@ internal sealed class OrbitTerrainMaterials
         var targets = new D3D12TextureTarget[2 * MapsPerMaterial + (propMaterials ? MapsPerMaterial : 0) + (treeMaterials ? MapsPerMaterial : 0)];
         var maps = new CookedTexture[targets.Length];
         var scratch = new byte[MaximumCookedBytes];
-        var rock = LoadMaterial(ReferenceTerrainMaterial.Basalt, "rock_01", new(0.33f, 0.25f, 0.17f), 0);
+        var rock = LoadMaterial(ReferenceTerrainMaterial.Basalt, "rock_01", RockColor, 0);
         if (gravelManifest is not null)
             (assets, entries) = (GravelAssets, ReadEntries(gravelManifest));
         var scree = gravel

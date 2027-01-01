@@ -54,14 +54,15 @@ internal static class ReferenceStonesVerification
         }
         var planet = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42);
         var green = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42, ReferenceWorld.SummitSea);
-        foreach (var (world, models) in new[] { (planet, 4), (green, ReferenceProps.FirstCoverModel + ReferenceFoliage.Cover.Length) })
+        var all = ReferenceProps.FirstCoverModel + ReferenceFoliage.Cover.Length;
+        foreach (var (world, models) in new[] { (planet, 4), (planet, all), (green, all) })
             foreach (var distant in new[] { false, true })
             {
-                var ordinary = new ReferenceProps(world, texturedStones: true, distant: distant).RenderAssets;
-                var casting = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true).RenderAssets;
+                var ordinary = new ReferenceProps(world, texturedStones: true, distant: distant, plants: models == all).RenderAssets;
+                var casting = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true, plants: models == all).RenderAssets;
                 Require(ordinary.Length == models && casting.Length == models, "The shadow setting must keep the models of a world.");
                 // The stream refuses more models than it can draw. It needs no graphics device.
-                _ = new ConstructionVisuals { CraftEnabled = true, LooseBodiesEnabled = true }.CreateStream(new(world, texturedStones: true, distant: distant)
+                _ = new ConstructionVisuals { CraftEnabled = true, LooseBodiesEnabled = true }.CreateStream(new(world, texturedStones: true, distant: distant, plants: models == all)
                     { Fade = ReferenceProps.GameFade });
                 for (var model = 0; model < models; model++)
                     Require(!ordinary[model].CastsShadow && casting[model] == ordinary[model] with { CastsShadow = model != 0 && model < ReferenceProps.FirstCoverModel },

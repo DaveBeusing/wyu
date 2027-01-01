@@ -46,7 +46,7 @@ colors then get no light of the time of day. On by default since 1 January 2027,
 world after playing. `WYU_PROP_SUNLIGHT=off` before the start turns it off, and `WYU_WP15=off` removes it with the
 light of the terrain. The engine takes the direction of each triangle in the pixel shader (`VolumeCamera.PropSunlight`,
 `docs/architecture/prop-sunlight.md` in Groundwork). Meshes with their own maps already followed the sun and do not
-change. Cave worlds do not use it, because their stones hold the light of the lamp in their colors. Plants and rocks
+change. Cave worlds always use it for the sun and the lamp. Plants and rocks
 receive no shadows. Rocks and scree normally hold light from above in their colors. With this option they do not,
 because they would get it twice. On the reference machine it added no measurable GPU time on 1 January 2027.
 
