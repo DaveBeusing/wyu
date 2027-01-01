@@ -15,8 +15,8 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/OrbitGroupPartition.cs" Link="OrbitGroupPartition.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/NativeOrbitFalseRejectionOracle.cs" Link="NativeOrbitFalseRejectionOracle.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/NativeOrbitFrameJson.cs" Link="NativeOrbitFrameJson.cs" />
-    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.53176899773.1]" />
-    <PackageReference Include="Groundwork.Rendering.D3D12" Version="[0.1.0-dev.53176899773.1]" />
-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.53176899773.1]" />
+    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.53213892804.1]" />
+    <PackageReference Include="Groundwork.Rendering.D3D12" Version="[0.1.0-dev.53213892804.1]" />
+    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.53213892804.1]" />
   </ItemGroup>
 </Project>
