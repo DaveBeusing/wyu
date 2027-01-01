@@ -43,7 +43,12 @@ internal sealed partial class VolumeExploration
         var successor = exploration.Camera(terrain.View, state.Position, state.Heading, (ReferenceWeather.InitialTick + 1, 0));
         Check(endpoint.Water is not null && endpoint.Water == successor.Water,
             "Water rejected the interpolation endpoint or changed across its canonical successor.");
+        exploration.ApplyAudioSettings(exploration.AudioSettings with { Sea = false });
+        Check(exploration.Camera(terrain.View, state.Position, state.Heading, (ReferenceWeather.InitialTick, 1)).Water is null && exploration.WaterDepth(state.Position) < 0 &&
+            exploration.WaterDepth(Scale(up, planet.Descriptor.RadiusMeters + level - 1)) > .9, "The setting does not hide the water, or it drains it.");
+        exploration.ApplyAudioSettings(exploration.AudioSettings with { Sea = true });
         exploration._footing = false;
+        string? reason = null;
         var deepest = 0d;
         for (var step = 0; step < 600; step++)
         {
@@ -54,7 +59,11 @@ internal sealed partial class VolumeExploration
         Check(Math.Abs(rest - ReferenceSwimming.FloatMeters) < .02 && deepest > ReferenceSwimming.FloatMeters && exploration._breath.Used == 0,
             $"The swimmer rests {rest:0.00} m deep after {deepest:0.00} m.");
         if (!landing)
+        {
             VerifyLife();
+            VerifyPicturesAndContinue();
+            VerifyBuilding();
+        }
 
         var steps = 0;
         if (landing)
@@ -96,6 +105,51 @@ internal sealed partial class VolumeExploration
             Check(draft is not null, $"A step in the water has no answer ({status}) at {exploration.WaterDepth(state.Position):0.00} m.");
             state = draft!.Result.State;
             exploration.ObserveSwimming(draft.Result);
+        }
+
+        // A slow computer draws one picture for a step, a fast one several. A continued game knows neither footing nor used air.
+        void VerifyPicturesAndContinue()
+        {
+            var (begin, footing, breath) = (state, exploration._footing, exploration._breath);
+            PlanetWalkState[] Play(int pictures, int restart)
+            {
+                (state, exploration._footing, exploration._breath) = (begin, footing, breath);
+                var path = new PlanetWalkState[360];
+                for (var step = 0; step < path.Length; step++)
+                {
+                    if (step == restart)
+                        (exploration._footing, exploration._breath) = (false, default);
+                    // Dive, swim ahead below the surface and rise.
+                    Move(step is > 60 and < 300 ? 1 : 0, step < 90 ? -1 : step < 240 ? 0 : 1);
+                    path[step] = state;
+                    for (var picture = 0; picture < pictures; picture++)
+                        _ = exploration.Camera(terrain.View, state.Position, state.Heading, (ReferenceWeather.InitialTick + (ulong)step, (picture + 1d) / pictures));
+                }
+                return path;
+            }
+            var path = Play(0, -1);
+            Check(path.SequenceEqual(Play(1, -1)) && path.SequenceEqual(Play(4, -1)), "The number of pictures changed the way through the water.");
+            Check(path.Any(pose => exploration.IsUnderWater(pose.Position)), "The swimmer did not dive.");
+            foreach (var restart in new[] { 45, 150, 270 })
+                Check(path.SequenceEqual(Play(0, restart)), $"After a restart in step {restart} the swimmer takes another way.");
+            (state, exploration._footing, exploration._breath) = (begin, footing, breath);
+        }
+
+        void VerifyBuilding()
+        {
+            var inventory = exploration.ReadInventory()!;
+            var items = InventoryOperations.Acquire(inventory.Items, [new(InventoryItem.Ore, 8), new(InventoryItem.Stone, 8)]).State;
+            foreach (var tool in new ushort[] { 1, 2, 3 })
+                items = InventoryOperations.Equip(items, tool).State;
+            inventory = inventory with { Items = items };
+            var diver = state with { Position = Scale(up, planet.Descriptor.RadiusMeters + level - 2) };
+            Check(ConstructionAnchor.TryCreate(Add(diver.Position, Scale(heading, 2.5)), out var anchor), "The water has no grid.");
+            using var lease = terrain.TryRead() ?? throw new InvalidOperationException("The ground below the water cannot be read.");
+            BaseChange? Plan(PlanetVector body) => PlanConstruction(lease, inventory, diver with { Position = body },
+                new(exploration._buildSession, 1, inventory, exploration._published, new(anchor, 0, 0, 0, ConstructionBlockType.Cube, 0), 0, false), out reason);
+            var built = Plan(diver.Position);
+            Check(built?.Status == ConstructionStatus.Applied && reason is null, $"A diver cannot build: {built?.Status} {reason}");
+            Check(Plan(anchor.Position) is null && reason is not null, "A diver gets no reason for a refused block.");
         }
 
         void VerifyLife()
