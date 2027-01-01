@@ -32,6 +32,9 @@ internal static class GroundTextureTests
             var broad = BroadContrast(pixels);
             Require(broad < .06, $"{name} keeps broad light and dark areas: {broad:F3}.");
         }
+        // Even ripples showed as stripes on the sea floor: the slope matched itself to 18 % some ripples further.
+        var sand = StrongestRepeat(textures[(int)GroundKind.Sand].Pixels);
+        Require(sand < .10, $"The ripples in the sand repeat like stripes: {sand:F3}.");
         Rejects(() => GroundTextures.Create((GroundKind)GroundTextures.Kinds));
     }
 
@@ -117,6 +120,24 @@ internal static class GroundTextureTests
         for (var x = 0; x < Size; x++)
             means[y / block * 8 + x / block] += (pixels[(y * Size + x) * 4 + 2] - 128) / 127d / (block * block);
         return Math.Sqrt(means.Average(value => value * value));
+    }
+
+    /// <summary>Largest match of the slope along y with itself 8 pixels to half a texture further.</summary>
+    private static double StrongestRepeat(byte[] pixels)
+    {
+        double strongest = 0, all = 0;
+        for (var shift = 0; shift <= Size / 2; shift += shift == 0 ? 8 : 1)
+        {
+            long sum = 0;
+            for (var y = 0; y < Size; y++)
+            for (var x = 0; x < Size; x += 4)
+                sum += (pixels[(y * Size + x) * 4 + 1] - 128) * (pixels[((y + shift) % Size * Size + x) * 4 + 1] - 128);
+            if (shift == 0)
+                all = sum;
+            else
+                strongest = Math.Max(strongest, sum / all);
+        }
+        return strongest;
     }
 
     private static void Rejects(Action action)

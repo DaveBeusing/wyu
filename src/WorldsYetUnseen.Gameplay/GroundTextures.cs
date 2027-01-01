@@ -161,28 +161,38 @@ public static class GroundTextures
 
     private static GroundTexture Sand()
     {
-        const float texel = 2f / Size;
-        float[] bend = Noise(31, 3, 3, .4f), fine = Noise(32, 170, 2, .7f), lumps = Noise(33, 20, 3, .5f);
+        const float texel = 4f / Size;
+        float[] bend = Noise(31, 4, 3, .4f), fine = Noise(32, 170, 2, .7f), lumps = Noise(33, 14, 4, .55f), turn = Noise(34, 4, 2, .5f),
+            calm = Noise(35, 5, 2, .5f);
         float[] height = new float[Texels], light = new float[Texels];
         for (var y = 0; y < Size; y++)
         for (var x = 0; x < Size; x++)
         {
             var at = y * Size + x;
-            // Ripples of 12 cm with a gentle and a steep side. Whole numbers along both edges keep them closed.
-            var phase = 16f * y / Size + 3f * x / Size + .8f * bend[at];
-            phase -= MathF.Floor(phase);
-            var wave = phase < .68f ? Smooth(phase / .68f) : 1 - Smooth((phase - .68f) / .32f);
-            var strength = .65f + .5f * lumps[at];
-            height[at] = .0065f * strength * wave + .0025f * lumps[at] + .0006f * fine[at];
-            light[at] = .30f * strength * (wave - .5f) + .32f * fine[at] + .08f * lumps[at];
+            float u = x / (float)Size, v = y / (float)Size;
+            // Two sets of ripples of 16 to 20 cm. Where one gives way to the other they fork and end, as real ones do.
+            // Whole numbers along both edges keep them closed.
+            var share = Smooth(.5f + 2.2f * turn[at]);
+            var wave = Ripple(24 * v + 4 * u + 1.5f * bend[at]) * (1 - share) + Ripple(19 * v - 7 * u - 1.3f * bend[at] + .15f * lumps[at]) * share;
+            // The ripples are faint and fade out in places. Even ripples everywhere look like a weave from a distance.
+            var strength = (.12f + .60f * Smooth(.5f + .9f * calm[at])) * (.8f + .35f * lumps[at]);
+            height[at] = .0075f * strength * wave + .0045f * lumps[at] + .0011f * fine[at];
+            light[at] = .16f * strength * (wave - .5f) + .32f * fine[at] + .12f * lumps[at];
         }
         var random = new Random(0x5A4D);
-        for (var shell = 0; shell < 260; shell++)
+        for (var shell = 0; shell < 520; shell++)
         {
-            float x = Next(random) * Size, y = Next(random) * Size, size = .9f + 1.6f * Next(random) * Next(random);
-            Stamp(height, light, x, y, size, height[At((int)x, (int)y)] + .002f, .002f * size, Next(random) < .5f ? 1f : -.8f);
+            float x = Next(random) * Size, y = Next(random) * Size, size = .7f + 1.1f * Next(random) * Next(random);
+            Stamp(height, light, x, y, size, height[At((int)x, (int)y)] + .003f, .004f * size, Next(random) < .5f ? 1f : -.8f);
         }
-        return Finish(height, light, texel, new(.40f, .42f, .46f), 1, .55f, cavity: 7, 7);
+        return Finish(height, light, texel, new(.40f, .42f, .46f), 1, .55f, cavity: 5, 5);
+
+        // A gentle and a steep side.
+        static float Ripple(float phase)
+        {
+            phase = Fraction(phase);
+            return phase < .68f ? Smooth(phase / .68f) : 1 - Smooth((phase - .68f) / .32f);
+        }
     }
 
     private static GroundTexture Snow()
