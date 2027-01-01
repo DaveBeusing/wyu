@@ -45,6 +45,8 @@ public sealed class ReferenceClimate
     private const double FloorShare = .85;
     // Part of the fine structure that shows on sand and on snow. Rock, soil and grass show all of it.
     private const double SandGrain = .45, SnowGrain = .3;
+    // Metres above the water where no patch of sand reaches and where the last seaweed grows.
+    private const double ShoreTop = 3.05, WeedEnd = -22;
     // Linear values like the rock of the Ember worlds: rust brown and almost black.
     private const uint OreColor = 0xff0e2048, CoalColor = 0xff060607;
     private const int CellSize = 64, CellSlots = 1024;
@@ -131,16 +133,8 @@ public sealed class ReferenceClimate
             Blend(ref red, ref green, ref blue, 66, 58, 38, shade);
         }
 
-        // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
-        // coasts rise slowly. It darkens with the depth.
-        if (height < 2.6)
-        {
-            var shore = 1 - Smooth((height - .4) / 2.2);
-            var warm = Smooth((temperature + 2) / 10);
-            var light = 1 - .55 * Smooth(-height / 30);
-            Blend(ref red, ref green, ref blue, (128 + 82 * warm) * light, (128 + 62 * warm) * light, (126 + 20 * warm) * light, shore);
-            grain += (SandGrain - grain) * shore;
-        }
+        if (height < ShoreTop)
+            PaintShore(position, temperature, height, level, ref red, ref green, ref blue, ref grain);
         // Rock shows from a slope of 26 degrees and covers everything from 41 degrees.
         if (level < RockStart)
         {
@@ -158,6 +152,40 @@ public sealed class ReferenceClimate
         if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
             red = Math.Min(255, red + 8);
         return (uint)(255 * grain + .5) << 24 | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
+    }
+
+    // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
+    // coasts rise slowly. The patches keep its edges from following one height.
+    private void PaintShore(PlanetVector position, double temperature, double height, double level,
+        ref double red, ref double green, ref double blue, ref double grain)
+    {
+        double patches = 0, tufts = 0;
+        if (height > WeedEnd)
+        {
+            patches = Noise(position.X * (1 / 7d), position.Y * (1 / 7d), position.Z * (1 / 7d), 4);
+            tufts = Noise(position.X * (1 / 3.2), position.Y * (1 / 3.2), position.Z * (1 / 3.2), 5);
+        }
+        var shore = 1 - Smooth((height + .6 * patches + .35 * tufts - .9) / 1.3);
+        if (shore <= 0)
+            return;
+        var warm = Smooth((temperature + 2) / 10);
+        // It darkens with the depth. Waves keep a strip above the water wet. In shallow water the sun plays on the sand.
+        var light = 1 - .55 * Smooth(-height / 30) - .24 * Smooth((.55 + .25 * patches - height) / .4) * Smooth((height + 2.5) / 2.5);
+        double r = (128 + 82 * warm) * light, g = (128 + 62 * warm) * light, b = (126 + 20 * warm) * light;
+        if (height > 0)
+        {
+            // What the highest waves left behind lies in pieces along one line. Steep ground does not hold it.
+            var line = Smooth(1 - Math.Abs(height + .3 * patches - .9) / .22) * Smooth((tufts + .1) / .7) * Smooth((level - .83) / .07);
+            Blend(ref r, ref g, ref b, 92, 78, 56, .5 * line);
+        }
+        else if (height > WeedEnd)
+        {
+            // Meadows of seaweed, which need light and a mild sea.
+            var weed = Smooth((patches + .25 * tufts + .05) / .6) * Smooth((-height - 1.2) / 1.5) * Smooth((height - WeedEnd) / 8) * (.35 + .65 * warm);
+            Blend(ref r, ref g, ref b, 52, 74, 44, .7 * weed);
+        }
+        Blend(ref red, ref green, ref blue, r, g, b, shore);
+        grain += (SandGrain - grain) * shore;
     }
 
     /// <summary>Air temperature at a time of the day. Dry air changes more between day and night.</summary>

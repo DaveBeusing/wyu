@@ -70,9 +70,9 @@ internal static class ReferenceClimateTests
         {
             var angle = walk * .7;
             var previous = Place(0);
-            for (var step = 1; step < 400; step++)
+            for (var step = 1; step < 500; step++)
             {
-                // A quarter of a metre per step, with a slope of 45 degrees.
+                // A quarter of a metre per step, with a slope of 45 degrees. A shore is never that steep without turning to rock.
                 var next = Place(step);
                 var a = climate.Color(previous, 1);
                 var b = climate.Color(next, 1);
@@ -87,7 +87,8 @@ internal static class ReferenceClimateTests
             PlanetVector Place(int step)
             {
                 var latitude = -80 + walk * 2.7 + step * .25 / Radius * 180 / Math.PI;
-                return At(latitude, angle, Math.Tau, -4 + step * .25);
+                // From -4 m, one in five up to 4 m.
+                return At(latitude, angle, Math.Tau, step <= 160 ? -4 + step * .05 : 4 + (step - 160) * .25);
             }
         }
     }
@@ -139,7 +140,7 @@ internal static class ReferenceClimateTests
         Require(Green(climate.Color(pole, 1)) > 215, "Level ground at the pole was not white.");
         Require(Green(climate.Color(pole, 1, .3)) < 60, "A wall held snow.");
         Require(climate.Color(new(0, Radius + 20, 0), (ushort)ReferenceTerrainMaterial.OchreStone) != climate.Color(new(0, Radius + 20, 0), 1), "Ochre had no tint.");
-        var beach = climate.Color(new(0, Radius + .2, 0), 1);
+        var beach = climate.Color(new(0, Radius + 1, 0), 1);
         var deep = climate.Color(new(0, Radius - 40, 0), 1);
         Require(new[] { pole, new(0, Radius + .2, 0), new(0, Radius + 20, 0) }.All(place => climate.Color(place, 1) >> 24 == 255 &&
             climate.Color(place, 1) == (0xff000000u | climate.Surface(place, 1))), "The strength of the fine structure leaked into the ground color.");
@@ -158,6 +159,37 @@ internal static class ReferenceClimateTests
         Rejects(() => _ = new ReferenceClimate(1, double.NaN));
 
         static uint Green(uint color) => color >> 8 & 255;
+    }
+
+    internal static void ShoresHaveWetSandDriftLinesAndSeaweed()
+    {
+        var climate = new ReferenceClimate(42, Radius);
+        double wet = 0, dry = 0, lowest = double.MaxValue, highest = 0;
+        int drift = 0, weed = 0, inland = 0, places = 0;
+        for (var index = 0; index < 4_000; index++)
+        {
+            // A warm coast of 400 m. Every height of one place has the same patches.
+            var angle = index * .1 / Radius;
+            PlanetVector At(double height) => new((Radius + height) * Math.Sin(angle), (Radius + height) * Math.Cos(angle), 0);
+            uint Red(double height) => climate.Color(At(height), 1) & 255;
+            uint Green(double height) => climate.Color(At(height), 1) >> 8 & 255;
+            places++;
+            wet += Red(.1);
+            dry += Red(1.15);
+            // The sand ends where it stops to be smooth.
+            var end = 0d;
+            for (var height = .5; height < 3.2; height += .1)
+                if (climate.Surface(At(height), 1) >> 24 > 185) { end = height; break; }
+            (lowest, highest) = (Math.Min(lowest, end), Math.Max(highest, end));
+            drift += Red(.9) < .75 * Red(1.3) ? 1 : 0;
+            weed += Green(-6) > 1.1 * Red(-6) ? 1 : 0;
+            inland += climate.Surface(At(3.1), 1) >> 24 == 255 ? 1 : 0;
+            Require(Green(-40) < Red(-40), "Seaweed grows without light.");
+        }
+        Require(wet < .75 * dry, $"Wet sand is not darker: {wet / places:F0} and {dry / places:F0}.");
+        Require(lowest is > .5 and < 1.4 && highest is > 1.7 and < 3, $"The edge of the beach follows one height: {lowest:F1} to {highest:F1} m.");
+        Require(drift > places / 50 && drift < places / 2 && weed > places / 10 && weed < places / 2, $"{drift} drift lines and {weed} seaweed in {places} places.");
+        Require(inland == places, "Sand lies above the beach.");
     }
 
     internal static void ForestsShadeTheirFloor()
