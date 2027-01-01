@@ -63,7 +63,8 @@ internal sealed partial class VolumeExploration
     {
         if (!Keys.Pressed(input, GameKey.UseDevice))
             return false;
-        if (await HandleBedAsync(terrain, player, token).ConfigureAwait(false))
+        if (await HandleBedAsync(terrain, player, token).ConfigureAwait(false) ||
+            await HandleOutpostAsync(terrain, player, token).ConfigureAwait(false))
             return true;
         if (ReadInventory() is not { } current || AimPowerDevice(terrain, player, current) is not { } device)
         {
@@ -104,7 +105,7 @@ internal sealed partial class VolumeExploration
             return _usableTarget;
         _nextPowerHint = now + 200;
         if (ReadInventory() is not { } current || AimPowerDevice(terrain, player, current) is not { } device)
-            return _usableTarget = FindBedTarget(terrain, player);
+            return _usableTarget = FindBedTarget(terrain, player) ?? FindOutpostTarget(terrain, player);
         var room = device.Kind == PowerDeviceKind.Heater ? DescribeRoom(device.Id) : null;
         var key = (current.Power, device.Id, Keys, room);
         return _usableTarget = _deviceMemo.TryGet(key, out var known) ? known : _deviceMemo.Set(key, DeviceTarget.Read(current.Power, device, Keys, room));
@@ -134,7 +135,8 @@ internal sealed partial class VolumeExploration
         return null;
     }
 
-    private static BaseChange? PlanCable(VolumeStreamingLease lease, CaveInventory current, BuildCommand command, out string? hold)
+    private static BaseChange? PlanCable(VolumeStreamingLease lease, CaveInventory current, BuildCommand command,
+        OutpostScene? outposts, out string? hold)
     {
         hold = null;
         var (from, to) = (command.CableFrom, command.CableTo);
@@ -145,7 +147,7 @@ internal sealed partial class VolumeExploration
             return laid;
         if (!BaseOperations.TryGetCenter(current.Construction, from, out var start) || !BaseOperations.TryGetCenter(current.Construction, to, out var end))
             return null;
-        if (!new ConstructionCollision(current.Construction).IsFree(start, end, from, to))
+        if (!new ConstructionCollision(current.Construction, outposts?.Boxes()).IsFree(start, end, from, to))
         {
             hold = "Another block is in the way of the cable. Use a junction to lead it around.";
             return null;

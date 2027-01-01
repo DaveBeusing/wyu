@@ -17,6 +17,7 @@ internal sealed partial class VolumeExploration
     private readonly Guid _buildSession = Guid.NewGuid();
     private ConstructionState? _collisionState;
     private ConstructionCollision? _collision;
+    private OutpostScene? _collisionOutposts;
     private ConstructionState? _presentedConstruction;
     private VolumePublicationInfo _presentedConstructionTerrain;
     private ulong _constructionFrame;
@@ -37,10 +38,11 @@ internal sealed partial class VolumeExploration
 
     private ConstructionCollision Collision(ConstructionState state)
     {
-        if (!ReferenceEquals(_collisionState, state))
+        var outposts = CurrentOutposts();
+        if (!ReferenceEquals(_collisionState, state) || !ReferenceEquals(_collisionOutposts, outposts))
         {
-            _collision = new ConstructionCollision(state);
-            _collisionState = state;
+            _collision = new ConstructionCollision(state, outposts?.Boxes());
+            (_collisionState, _collisionOutposts) = (state, outposts);
         }
         return _collision!;
     }
@@ -78,7 +80,7 @@ internal sealed partial class VolumeExploration
         Props?.Pump();
         CaveProps?.Pump();
         Drain(terrain);
-        visuals.Update(terrain.WorldIdentity, _published, state, power: ReadInventory()?.Power);
+        visuals.Update(terrain.WorldIdentity, _published, state, power: ReadInventory()?.Power, outposts: CurrentOutposts());
         var frame = ++_sequence;
         var result = dropSubmissionForProof ? RenderSubmissionResult.Accepted :
             renderer.TrySubmitVolumeCamera(_published.Generation, frame, Camera(terrain.View, player.Position, player.Heading));
@@ -211,7 +213,7 @@ internal sealed partial class VolumeExploration
                 if (Pressed(GameKey.Dismantle) && hit is { BlockId: > 0 } removal)
                 {
                     var command = new BuildCommand(_buildSession, input.LastSequence, current, lease.Info, null, removal.BlockId, false);
-                    var plan = BaseOperations.Remove(current.Construction, current.Power, current.Items, removal.BlockId);
+                    var plan = PlanRemoval(current, removal.BlockId, CurrentOutposts());
                     if (plan is { Status: ConstructionStatus.OverloadConfirmation, ProjectedLoad: { } projected })
                     {
                         _buildRefund = command;
@@ -297,7 +299,7 @@ internal sealed partial class VolumeExploration
         }
 
         var command = new BuildCommand(_buildSession, 0, current, lease.Info, target, 0, false);
-        var plan = PlanConstruction(lease, current, player, command, out var hold);
+        var plan = PlanConstruction(lease, current, player, command, out var hold, CurrentOutposts());
         return new(command, target.Box, plan?.Status == ConstructionStatus.Applied, hold ?? BuildResult(plan!.Value.Status));
     }
 
@@ -355,31 +357,27 @@ internal sealed partial class VolumeExploration
                 if (lease is not null && lease.Info == command.Terrain && lease.Info == _published)
                 {
                     if (command.Target is not null || CurrentDismantleTarget(terrain, lease, command.Base.Construction, player) == command.AimedId)
-                        change = PlanConstruction(lease, command.Base, player, command, out reason);
+                        change = PlanConstruction(lease, command.Base, player, command, out reason, CurrentOutposts());
                     else
                         reason = "The block is out of reach or no longer in view. Aim and try again.";
                 }
             }
             if (change is { Status: ConstructionStatus.Applied } plan)
             {
-                var collision = Collision(command.Base.Construction);
-                if (!ReferenceEquals(plan.Construction, command.Base.Construction))
-                    collision = new(plan.Construction);
-                var next = command.Base with { Items = plan.Inventory, Construction = plan.Construction, Power = plan.Power, OreApproval = null };
+                var next = command.Base with { Items = plan.Inventory, Construction = plan.Construction, Power = plan.Power, OreApproval = null,
+                    Outposts = plan.Outposts ?? command.Base.Outposts };
                 if (command.Target is { Type: ConstructionBlockType.Bed })
                     next = next with { Life = next.Life with { Bed = plan.Construction.Blocks[^1].Id } };
                 if (CommitInventoryRoot(cut, command.Base, next, token))
                 {
                     ObserveConstructionAudio(command);
-                    _collision = collision;
-                    _collisionState = plan.Construction;
                     if (command.Target is not null)
                     {
                         _buildAnchorId = plan.Construction.Blocks[^1].AnchorId;
                         _forceNewAnchor = false;
                     }
                     _buildPreview = null;
-                    Notice(BedNotice(command.Base, next) ?? (command.Target is not null ? "Block committed." : command.CableFrom == 0 ? "Block dismantled. Materials returned." :
+                    Notice(plan.Outposts is not null ? "Taken apart. You keep the materials." : BedNotice(command.Base, next) ?? (command.Target is not null ? "Block committed." : command.CableFrom == 0 ? "Block dismantled. Materials returned." :
                         plan.Power.Cables.Length > command.Base.Power.Cables.Length ? "Cable connected." : "Cable removed. Ore returned."), HudTopic.Build);
                     _cableFrom = 0;
                 }
@@ -404,13 +402,13 @@ internal sealed partial class VolumeExploration
     }
 
     private static BaseChange? PlanConstruction(VolumeStreamingLease lease, CaveInventory current, PlanetWalkState player,
-        BuildCommand command, out string? hold)
+        BuildCommand command, out string? hold, OutpostScene? outposts = null)
     {
         hold = null;
         if (command.CableFrom != 0)
-            return PlanCable(lease, current, command, out hold);
+            return PlanCable(lease, current, command, outposts, out hold);
         if (command.Target is not { } target)
-            return BaseOperations.Remove(current.Construction, current.Power, current.Items, command.RemoveId, command.AllowOverload);
+            return PlanRemoval(current, command.RemoveId, outposts, command.AllowOverload);
         var staged = BaseOperations.Place(current.Construction, current.Power, current.Items, target);
         if (staged.Status != ConstructionStatus.Applied)
             return staged;
@@ -424,6 +422,11 @@ internal sealed partial class VolumeExploration
         if (ConstructionCollision.Intersects(box, ConstructionCollision.Body(player)))
         {
             hold = "Clear the player from the block footprint.";
+            return null;
+        }
+        if (outposts?.Intersects(box) == true)
+        {
+            hold = "A part of the old outpost is in the way.";
             return null;
         }
         foreach (var owner in current.Items.Containers)

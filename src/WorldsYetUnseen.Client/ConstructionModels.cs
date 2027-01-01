@@ -42,7 +42,7 @@ internal static class ConstructionModels
         ConstructionBlockType.Workbench, ConstructionBlockType.Heater, ConstructionBlockType.Bed,
     ];
 
-    private readonly record struct Part(Vector3 Low, Vector3 High, Vector3 Color, bool Detail);
+    internal readonly record struct Part(Vector3 Low, Vector3 High, Vector3 Color, bool Detail);
 
     /// <summary>The shape of one type before it is turned.</summary>
     internal readonly record struct Shape(ConstructionBlockType Type, Vector3 Extent, RenderMesh Near, RenderMesh Far);
@@ -72,6 +72,9 @@ internal static class ConstructionModels
         }
         throw new ArgumentException("No device has this size.", nameof(extent));
     }
+
+    /// <summary>The shape of a device or a bed that stands as it was made.</summary>
+    internal static int FindUpright(ConstructionBlockType type) => Array.IndexOf(Types, type);
 
     internal static D3D12PropAsset Asset(uint model, in Shape shape, Vector3 gain) =>
         new(new(model, 5, shape.Extent.Length() * 1.00001f, 1000, DeviceNear, DeviceFar), Scale(shape.Near, gain), Scale(shape.Far, gain));
@@ -213,7 +216,7 @@ internal static class ConstructionModels
         }
     }
 
-    private static RenderMesh Build(IEnumerable<Part> parts)
+    internal static RenderMesh Build(IEnumerable<Part> parts)
     {
         var template = ConstructionVisuals.BuildMesh(new(0.125f));
         var positions = new List<Vector3>();
@@ -282,7 +285,7 @@ internal static class ConstructionModels
 
     internal static Vector3 Unpack(uint color) => new Vector3(color & 255, color >> 8 & 255, color >> 16 & 255) / 255;
 
-    private static uint Pack(Vector3 color) => 0xff000000u | Channel(color.X) | Channel(color.Y) << 8 | Channel(color.Z) << 16;
+    internal static uint Pack(Vector3 color) => 0xff000000u | Channel(color.X) | Channel(color.Y) << 8 | Channel(color.Z) << 16;
 
     private static uint Channel(float value) => (uint)(Math.Clamp(value, 0, 1) * 255 + 0.5f);
 }
