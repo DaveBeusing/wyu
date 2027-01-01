@@ -291,7 +291,7 @@ internal static partial class ReferenceFoliage
 
             void Twig(float from, float to, Vector3 tip, float inside, float outside)
             {
-                // The bough itself is as wide as a twig is long at its foot.
+                // What starts at the trunk is broad at its foot. Thin feet flicker while the player walks.
                 var spread = from < 0.1f ? aside * (0.60f * width) : Vector3.Zero;
                 corners.AddRange([Tone(Along(from) - spread, new(shade * inside * 0.75f)), Tone(Along(to) + spread, new(shade * inside)), Tone(tip, new(shade * outside))]);
             }
