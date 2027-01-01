@@ -24,6 +24,8 @@ internal static class CaveLight
     private static readonly Vector3 SunAmbient = new(0.52f, 0.57f, 0.66f);
     private static readonly Vector3 LampDirect = new(1.30f, 1.19f, 1.00f);
     private static readonly Vector3 LampAmbient = new(0.30f, 0.33f, 0.39f);
+    // Between sun and lamp no direction lights the walls, so the ambient light carries what they give a wall at a common angle.
+    private static readonly Vector3 BetweenAmbient = new(0.60f, 0.56f, 0.49f);
     private static readonly Vector3 Darkness = new(0.004f, 0.005f, 0.008f);
 
     internal static VolumeCamera Apply(VolumeCamera camera, double depth)
@@ -35,11 +37,12 @@ internal static class CaveLight
         return camera with
         {
             Sunlight = new(lamp > 0 ? -Vector3.Normalize(camera.Forward) : SunDirection(up),
-                lamp > 0 ? lamp * LampDirect : sun * SunDirect, Vector3.Lerp(SunAmbient, LampAmbient, inside)),
+                lamp > 0 ? lamp * LampDirect : sun * SunDirect,
+                Vector3.Lerp(SunAmbient, LampAmbient, inside) + (1 - Math.Max(sun, lamp)) * BetweenAmbient),
             // The lamp sits at the eye, so nothing the player sees lies in its shadow.
             TerrainShadows = sun > 0,
-            // The stones hold the light of the lamp in their colors, so they must not get it a second time.
-            PropSunlight = false,
+            // Stones and buildings follow the same light as the rock, or they would glow in front of a dark wall.
+            PropSunlight = true,
             TerrainGrain = ReferenceSunlight.Grain,
             ClearColor = Vector4.Lerp(camera.ClearColor, new(Darkness, 1), Fade(depth, SkyFade, SkyEnd)),
             Fog = inside > 0 ? new(Darkness, LampNear, LampReach, inside * MaximumHaze) : null,
@@ -69,23 +72,28 @@ internal static class CaveLight
             var before = Apply(camera, -20);
             Require(before is { TerrainShadows: true, Fog: null } && before.ClearColor == camera.ClearColor &&
                 Vector3.Dot(before.Sunlight!.Value.Direction, up) > 0.7f, "The surface of a cave world needs sun, shadows and a clear view.");
+            var (sunLight, lampLight) = (before.Sunlight!.Value, Apply(camera, 40).Sunlight!.Value);
             for (var step = 1; step <= 1200; step++)
             {
                 var after = Apply(camera, -20 + step * 0.05);
                 var (old, now) = (before.Sunlight!.Value, after.Sunlight!.Value);
                 // The light may only turn round while it is dark, or every wall would change at once.
                 Require(old.Direction == now.Direction || old.Direct.X < 0.1f && now.Direct.X < 0.1f, "The sun turned into the lamp while it shone.");
-                Require(Vector3.Distance(old.Direct, now.Direct) < 0.25f && Vector3.Distance(old.Ambient, now.Ambient) < 0.05f &&
+                Require(Vector3.Distance(old.Direct, now.Direct) < 0.25f && Vector3.Distance(old.Ambient, now.Ambient) < 0.1f &&
                     Vector4.Distance(before.ClearColor, after.ClearColor) < 0.05f &&
                     Math.Abs((before.Fog?.MaxOpacity ?? 0) - (after.Fog?.MaxOpacity ?? 0)) < 0.05f, "The light of the cave jumped between two steps.");
+                Require(Wall(now) > 0.75f * Wall(lampLight) && Wall(now) < 1.1f * Wall(sunLight), "A wall got darker or brighter between sun and lamp.");
                 before = after;
             }
             var lamp = before.Sunlight!.Value;
             Require(!before.TerrainShadows && Vector3.Distance(lamp.Direction, -forward) < 1e-5f && lamp.Direct.X > 3 * lamp.Ambient.X && before.Fog is not null,
                 "Deep in a cave the lamp must follow the view and outshine the ambient light.");
-            Require(!before.PropSunlight, "Cave stones must not get the light of the lamp twice.");
+            Require(before.PropSunlight, "Cave stones must follow the lamp like the walls.");
             Require(before.TerrainGrain == ReferenceSunlight.Grain, "Cave walls must keep their fine structure in the light of the lamp.");
         }
+
+        // The light of a wall at a common angle.
+        static float Wall(RenderSunlight light) => light.Ambient.Y + 0.5f * light.Direct.Y;
 
         static void Require(bool condition, string message)
         {

@@ -31,8 +31,8 @@ open-valley-shadows` shows the same picture as `open-valley` with these shadows.
 follow the same sun as the ground, so they darken where they turn away from it and at night. It is off by default until
 its look in the game is approved, and `WYU_WP15=off` removes it with the light of the terrain. The engine takes the
 direction of each triangle in the pixel shader (`VolumeCamera.PropSunlight`, `docs/architecture/prop-sunlight.md` in
-Groundwork). Meshes with their own maps already followed the sun and do not change. Cave worlds do not use it, because
-their stones hold the light of the lamp in their colors. Plants and rocks receive no shadows.
+Groundwork). Meshes with their own maps already followed the sun and do not change. Cave worlds always use it
+for the sun and the lamp. Plants and rocks receive no shadows.
 
 It makes them darker by day. Computed from the meshes for the sun at 10, 30 and 60 degrees and the eye all around,
 without hidden faces or fog, plants and trunks keep 39 to 73 % of their mean brightness and rocks and scree 72 to 79 %.
