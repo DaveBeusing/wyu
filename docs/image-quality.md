@@ -9,7 +9,7 @@ change the picture only: world, collision, saves and sound stay the same.
 | Shade in corners | Less light from the sky in corners, gaps and at the foot of plants | at once | `ambientShade` |
 | Light on plants | Light from sky and ground on plants and stones, and sunlight through leaves. Not in cave worlds | at once | `plantLight` |
 | Shadows on plants | Plants and stones stand in the shadow of hills. With *Tree and rock shadows* also in the shadow of each other | at once | `plantShadows` |
-| Cloud shadows | Clouds shade the ground. Needs *Clouds Layers* in *Sky and hills*. A flight over the globe shows none | at once | `cloudShadows` |
+| Cloud shadows | Clouds shade the ground, and the light in the shade turns gray and softer with them. Needs *Clouds Layers* in *Sky and hills*. A flight over the globe shows none | at once | `cloudShadows` |
 | Cave lamp and rock | The head lamp loses light with the distance. Cave walls show beds, cracks and veins | at once | `caveLight` |
 | Sea waves | Waves with height. Without it the sea is a smooth sphere with foam, which costs less | at once | `seaWaves` |
 | Ground textures | Real ground instead of a plain color, see [ground textures](wp15-sunlight.md#ground-textures) | in the next world | `groundTextures` |

@@ -11,7 +11,7 @@ internal readonly partial record struct ImageEffects
     private static readonly RenderAmbientOcclusion Shade = new(RadiusMeters: 1.5f, Strength: 1);
 
     /// <summary>Adds the effects that one camera selects. They build on the sunlight or the lamp and do nothing without it.</summary>
-    internal VolumeCamera Apply(VolumeCamera camera, bool cave) => camera.Sunlight is null ? camera : camera with
+    internal VolumeCamera Apply(VolumeCamera camera, bool cave) => camera.Sunlight is not { } light ? camera : camera with
     {
         AmbientOcclusion = AmbientShade ? Shade : null,
         // Below the ground no daylight comes back from the floor.
@@ -19,11 +19,13 @@ internal readonly partial record struct ImageEffects
         PropReceiveShadows = PlantShadows && camera is { PropSunlight: true, TerrainShadows: true },
         // In a cave the one light is the lamp, which no cloud can shade.
         CloudShadows = CloudShadows && !cave ? new(Strength: 1) : null,
+        Sunlight = CloudShadows && !cave && camera.Sky is { } sky ? CloudySkylight.Apply(light, sky) : light,
         TerrainRock = CaveLight && cave && camera.TerrainGrain,
     };
 
     internal static void Verify()
     {
+        CloudySkylight.Verify();
         Require(Parse(null) is null && Parse("") is null && Parse("off") == default(ImageEffects) && Parse("high") == High &&
             Parse("seaWaves, ambientShade") == new ImageEffects(AmbientShade: true, SeaWaves: true), "The start option selects other effects.");
         Require(Parse("ambientShade,plantLight,plantShadows,cloudShadows,caveLight,seaWaves,groundTextures,steadyDetail,softDetail") == High,
