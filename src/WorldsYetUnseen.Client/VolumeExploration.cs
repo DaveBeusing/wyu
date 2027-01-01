@@ -810,7 +810,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var camera = flightCamera is { } craft
             ? ApplyFlightSunlight(FlightCamera(view, craft, heading, presentationTick), presentationTick, 0)
             : Camera(view, position, heading);
-        var holdsImage = TerrainImageHold.Allows(rendererReady is not null, timing is not null, relocation is not null,
+        var holdsImage = TerrainImageHold.Allows(rendererReady is not null, MeasureR09 || timing is not null, relocation is not null,
             Length(Subtract(position, priorOrigin)), PlanetLocalFrame.RebaseDistanceMeters) && renderer.TryHoldTerrainImage(view, mask);
         if (overlay is not null && !holdsImage)
             overlay.Menu = ActiveCaveClimbHint ?? $"Loading planet terrain\n\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation";

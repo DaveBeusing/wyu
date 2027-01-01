@@ -16,7 +16,8 @@ The host streams a four-brick-wide window, checks the spawn against its
 committed collision, then uses Groundwork's fixed 60 Hz movement step.
 On a rebase it closes movement, keeps the last image in the window, builds one
 bounded terrain candidate, and publishes its prepared geometry through Core. A
-start, a distant destination and the R09 routes present a neutral mask instead. Movement
+takeoff keeps the image too. The first load of a world, a landing, a distant destination and
+every load of an R09 session present a neutral mask instead. Movement
 reopens at a later BeginTick after D3D12 acknowledges the matching frame.
 Camera frames use the same view and origin as the committed terrain.
 
