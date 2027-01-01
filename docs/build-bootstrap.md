@@ -1,5 +1,24 @@
 # WYU Windows alpha build and verification
-The current consumer uses twelve exact original packages at `0.1.0-dev.53053929751.1`,
+The current consumer uses twelve exact original packages at `0.1.0-dev.53127076611.1`,
+source `376242bc3114511d55a70f1328cbb999f780d5b3`, from successful regular
+[master-push producer 53127076611, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53127076611/attempts/1).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53127076611.1-immutable-complete)
+contains twelve unchanged packages, the original manifest, exact-source LICENSE and archive record.
+Manifest SHA-256: `502CB7E28F0412DC27218D2F593AB4E3D0BA2168ACA6196E3938404E9E6030B8`;
+archive record: `5F379B08F5E0267713714CB07BE51A2C6C582E9D2B528565C249A0CD6197A88C`;
+original artifact ZIP: `CA15031E736ADED5F4CCA18DA26996CB0A5351B73951BE4BDF029A49EB5CE0E6`.
+All fifteen published assets were freshly downloaded and matched the reviewed inventory.
+The LICENSE digest remains `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7`.
+
+This handoff carries Groundwork #567, #568, #570, #572 and #573: landscape meshes need
+fewer field evaluations, water glint stays finite in twilight and a scene with a projection
+that is not finite is rejected. Packaging grants no installed, owner visual, performance or
+default qualification. The [Summit performance diagnostics](summit-performance.md) keep their
+original engine cohort `0.1.0-dev.53053929751.1` and refuse this package.
+
+## Previous ground snow handoff
+
+The preceding consumer used twelve exact original packages at `0.1.0-dev.53053929751.1`,
 source `1b8e5d280ef539e640aa29643f022ab0851e7ccf`, from successful regular
 [master-push producer 53053929751, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53053929751/attempts/1).
 Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53053929751.1-immutable-complete)
@@ -17,9 +36,9 @@ CPU validation and cooker fixes through source `1b8e5d28`. Packaging grants no i
 owner visual, performance or default qualification. See [Summit Sea](summit-sea.md#integration-boundary)
 and the bounded [native diagnostic](native-summit-proof.md) for the applicable scope.
 
-## Previous Summit Sea handoff
+## Earlier Summit Sea handoff
 
-The preceding consumer used twelve exact original packages at `0.1.0-dev.52953065095.1`,
+The consumer before it used twelve exact original packages at `0.1.0-dev.52953065095.1`,
 source `acfa69c4254aa12c0c902f5dfb6ab9694657e8a0`, from successful regular
 [master-push producer 52953065095, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/52953065095/attempts/1).
 Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.52953065095.1-immutable-complete)
