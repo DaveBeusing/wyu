@@ -189,6 +189,14 @@ internal static class Program
             (nameof(CompassBearingTests.CompassAgreesWithTheBearingInWords), CompassBearingTests.CompassAgreesWithTheBearingInWords),
             (nameof(CompassBearingTests.TheSunRisesInTheEast), CompassBearingTests.TheSunRisesInTheEast),
         ];
+        (string Name, Action Run)[] console =
+        [
+            (nameof(WorldConsoleTests.KeysEditCompleteAndRecall), WorldConsoleTests.KeysEditCompleteAndRecall),
+            (nameof(WorldConsoleTests.SelectionsAreCopiedCutAndReplaced), WorldConsoleTests.SelectionsAreCopiedCutAndReplaced),
+            (nameof(WorldConsoleTests.PastedLinesWaitForEnter), WorldConsoleTests.PastedLinesWaitForEnter),
+            (nameof(WorldConsoleTests.UnsuitableTextIsRefusedWhole), WorldConsoleTests.UnsuitableTextIsRefusedWhole),
+            (nameof(WorldConsoleTests.PagesScrollWithinTheText), WorldConsoleTests.PagesScrollWithinTheText),
+        ];
         (string Name, Action Run)[] aurora =
         [
             (nameof(AuroraScheduleTests.CadenceAndStrength), AuroraScheduleTests.CadenceAndStrength),
@@ -219,6 +227,7 @@ internal static class Program
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
             args.Contains("--compass-only", StringComparer.Ordinal) ? compass :
+            args.Contains("--console-only", StringComparer.Ordinal) ? console :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
@@ -248,6 +257,7 @@ internal static class Program
             .. climate,
             .. twilight,
             .. compass,
+            .. console,
             .. aurora,
             .. clouds,
             .. audio,

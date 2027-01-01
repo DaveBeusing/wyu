@@ -54,9 +54,11 @@ internal sealed partial class AlphaOverlay
         }
     }
 
-    internal string? ReadPresetText()
+    internal string? ReadPresetText() => ReadText(80);
+
+    /// <summary>Text of the clipboard, or null without one, when it is longer than the limit, or without the focus.</summary>
+    internal string? ReadText(int limit)
     {
-        const int Limit = 80;
         if (GetForegroundWindow() != _owner || OpenClipboard(_owner) == 0)
             return null;
 
@@ -65,7 +67,7 @@ internal sealed partial class AlphaOverlay
             var memory = GetClipboardData(UnicodeText);
             if (memory == 0)
                 return null;
-            var count = (int)Math.Min(GlobalSize(memory) / sizeof(char), (nuint)(Limit + 1));
+            var count = (int)Math.Min(GlobalSize(memory) / sizeof(char), (nuint)(limit + 1));
             var address = GlobalLock(memory);
             if (address == 0)
                 return null;

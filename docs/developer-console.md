@@ -8,7 +8,8 @@ In the world console, type a command and press **Enter**. **Tab** completes
 commands and supported values, **Up/Down** recalls earlier input, and **Esc**
 returns control to the game. **Ctrl+R** searches earlier commands. Press it
 again for an older match, **Enter** to edit the match, or **Esc** to return to
-your draft. Type **help** for the commands available in the
+your draft. **Page Up** and **Page Down** scroll through help and earlier output.
+Type **help** for the commands available in the
 current world. **help <command>** shows usage, an example and the current value
 where available. **help 2** opens the second command page. **status** shows the world, seed, generator, position and
 presentation settings. **reset** restores the default field of view, live time
@@ -20,6 +21,17 @@ local elevation depends on your position. This is a lighting preview, not a
 guarantee of a visible sunset from every location.
 Use **time live** to return to the world clock. Console overrides apply during
 the current exploration session and are left out of the save.
+
+Hold **Shift** with **Left/Right**, **Home** or **End** to select text in the input.
+**Ctrl+A** selects all of it, **Ctrl+C** copies, **Ctrl+X** cuts and **Ctrl+V** pastes.
+Without a selection, **Ctrl+C** copies the last result, or the help page while it is open.
+Pasted text with several lines never runs on its own. The first line is ready in the input, and
+each **Enter** runs one line and brings the next one. **Esc** drops the rest. A paste holds up to
+32 lines of 80 characters.
+
+F1 also shows the time that the interface itself takes for one update, as average and
+worst value of the last second. Until the interface is drawn in the frame of the game
+(#496), this is the time of the thread that draws the panels.
 
 Use **render** to see which rendering features are active. **render sky off**
 skips the sky pass, **render sky on** enables it, and **render sky auto**
