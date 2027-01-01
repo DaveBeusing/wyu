@@ -62,13 +62,24 @@ negative controls without preparing a world or collecting performance samples. I
 runs before every benchmark invocation. Resource projections are primitive DTOs so their
 computed domain properties cannot introduce recursive JSON.
 
-Two warm-up pairs precede 20 alternating measured pairs. The declared batch must keep
+Two warm-up pairs precede 250 alternating measured pairs. The declared batch must keep
 identical geometry, normals, materials and admission limits. Terrain execution retains
 its four-worker cap; renderer packing retains its separate existing parallel policy.
 Report complete preparation and packing separately. The existing gate is at most
 +10% nearest-rank p95 preparation time; the warm query separately requires zero bytes
 on the calling thread. Allocated mesh/packing arrays are not a zero-allocation claim.
-Twenty pairs establish only this bounded batch result, not a general tail guarantee.
+The pairs establish only this bounded batch result, not a general tail guarantee.
+
+The probe starts with the compilation settings of the client and refuses to run if they
+differ. Until 1 January 2027 it had none of them, so a batch ran partly unoptimized code
+that the game does not run after its first terrain. It also measured only 20 pairs. Their
+p95 is the second slowest sample: in the container, two arms with the same colors differ
+by more than 10 % in about every tenth run of that length. The results up to then (+100 %,
++24 % and +17 %) therefore belong to that method and are not comparable with later ones.
+
+Each result also compares the legacy arm of the even pairs with that of the odd pairs.
+They have the same colors. If their p95 differs by more than the limit, the machine was
+too busy and the result is `INCONCLUSIVE`, which does not pass the gate.
 
 Validate each completed pair before starting the next one, but buffer the observations
 and emit pair JSON after the timed series. This defers repeated pair serialization

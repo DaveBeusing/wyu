@@ -14,7 +14,11 @@ using Groundwork.Voxels;
 internal static class ClimatePreparationBenchmark
 {
     private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-    private const int WarmupPairs = 2, MeasuredPairs = 20, WarmQueries = 1_000_000;
+    // With 20 pairs the p95 is the second slowest sample, and two arms with the same colors differ by more than the limit in
+    // about every tenth run. 250 pairs keep that below one run in a hundred.
+    private const int WarmupPairs = 2, MeasuredPairs = 250, WarmQueries = 1_000_000;
+    private const double Limit = 1.10;
+    private const string RuntimeSettings = "System.Runtime.TieredCompilation";
     private static readonly string[] PaletteFields = ["_climate", "_palette", "_x", "_y", "_z"];
     private static readonly string[] EngineNames = ["Groundwork.Audio.dll", "Groundwork.Core.dll", "Groundwork.Diagnostics.dll",
         "Groundwork.Ecs.dll", "Groundwork.Jobs.dll", "Groundwork.Persistence.dll", "Groundwork.Physics.Bepu.dll",
@@ -74,6 +78,7 @@ internal static class ClimatePreparationBenchmark
         if (!OperatingSystem.IsWindows()) throw new InvalidOperationException("Use the Windows reference workstation.");
         var path = Path.GetFullPath(clientPath);
         var directory = Path.GetDirectoryName(path)!;
+        VerifyRuntimeSettings(path);
         var client = Assembly.LoadFrom(path);
         var gameplay = Assembly.LoadFrom(Path.Combine(directory, "WorldsYetUnseen.Gameplay.dll"));
         var planetType = gameplay.GetType("WorldsYetUnseen.Gameplay.ReferencePlanet", true)!;
@@ -269,6 +274,16 @@ internal static class ClimatePreparationBenchmark
         }
     }
 
+    // The runtime reads these settings from the started program, which is this one and not the client.
+    private static void VerifyRuntimeSettings(string clientPath)
+    {
+        using var config = JsonDocument.Parse(File.ReadAllBytes(Path.ChangeExtension(clientPath, ".runtimeconfig.json")));
+        var settings = config.RootElement.GetProperty("runtimeOptions").GetProperty("configProperties").EnumerateObject()
+            .Where(setting => setting.Name.StartsWith(RuntimeSettings, StringComparison.Ordinal)).ToArray();
+        Require(settings.Length > 0 && settings.All(setting => string.Equals(AppContext.GetData(setting.Name) as string,
+            setting.Value.ToString(), StringComparison.OrdinalIgnoreCase)), "The compilation settings of the client and the probe differ.");
+    }
+
     private static string Header(PlanetVector position, double radiusMeters, string sdk, object probe,
         object client, object gameplay, object[] engines)
     {
@@ -315,15 +330,20 @@ internal static class ClimatePreparationBenchmark
         var onP95 = Percentile(samples.Select(sample => sample.On.PreparationMs), .95);
         Require(double.IsFinite(offP95) && offP95 > 0 && double.IsFinite(onP95) && onP95 > 0,
             "Invalid preparation percentile denominator or treatment.");
-        var passed = onP95 <= offP95 * 1.10 && queryBytes == 0;
-        var json = JsonSerializer.Serialize(new { kind = "result", status = passed ? "PASSED" : "NO_GO",
+        // Both halves have the same colors. If they differ by more than the limit, the machine was too busy for a decision.
+        double even = Half(0), odd = Half(1);
+        var steady = Math.Max(even, odd) <= Math.Min(even, odd) * Limit;
+        var passed = steady && onP95 <= offP95 * Limit && queryBytes == 0;
+        var json = JsonSerializer.Serialize(new { kind = "result", status = passed ? "PASSED" : steady || queryBytes != 0 ? "NO_GO" : "INCONCLUSIVE",
             scope = "seed42 warm CPU terrain preparation only; no native, installed, globe or frame-time qualification",
             pairs = samples.Count, offP95Ms = offP95, onP95Ms = onP95, limitPercent = 10,
-            deltaPercent = 100 * (onP95 / offP95 - 1),
+            deltaPercent = 100 * (onP95 / offP95 - 1), controlDeltaPercent = 100 * (even / odd - 1),
             offPackP95Ms = Percentile(samples.Select(sample => sample.Off.PackMs), .95),
             onPackP95Ms = Percentile(samples.Select(sample => sample.On.PackMs), .95),
             warmQueries = WarmQueries, warmQueryAllocatedBytes = queryBytes, geometrySha256 = geometry });
         return (json, passed);
+
+        double Half(int first) => Percentile(samples.Where((_, index) => (index & 1) == first).Select(sample => sample.Off.PreparationMs), .95);
     }
 
     private static string DiagnosticResult(List<(Observation Off, Observation On)> samples, long queryBytes, string geometry)
@@ -385,6 +405,9 @@ internal static class ClimatePreparationBenchmark
             0, off.GeometrySha256).Json);
         Require(noGo.RootElement.GetProperty("status").GetString() == "NO_GO", "Exceeded time budget was accepted.");
         Require(!Result(samples, 1, off.GeometrySha256).Passed, "Warm query allocation was accepted.");
+        using var busy = JsonDocument.Parse(Result(samples.Select((sample, index) =>
+            (sample.Off with { PreparationMs = (index & 1) == 0 ? 100 : 111 }, sample.On)).ToList(), 0, off.GeometrySha256).Json);
+        Require(busy.RootElement.GetProperty("status").GetString() == "INCONCLUSIVE", "A decision was made although equal colors differ by more than the limit.");
         using var diagnosticOutput = JsonDocument.Parse(DiagnosticResult(samples, 1, off.GeometrySha256));
         Require(diagnosticOutput.RootElement.GetProperty("kind").GetString() == "diagnostic-result" &&
             diagnosticOutput.RootElement.GetProperty("status").GetString() == "DIAGNOSTIC_ONLY" &&
@@ -426,7 +449,7 @@ internal static class ClimatePreparationBenchmark
             Reject(() => interrupted.Add(-WarmupPairs + 1, true, off with { GeometrySha256 = new string('E', 64) },
                 on with { GeometrySha256 = new string('E', 64) }));
         }
-        Reject(() => ValidatePair(20, off, on));
+        Reject(() => ValidatePair(MeasuredPairs, off, on));
         Reject(() => ValidatePair(0, off with { Meshes = -1 }, on));
         Reject(() => ValidatePair(0, off with { Credits = resources with { LeaseSlots = -1 } }, on));
         Reject(() => ValidatePair(0, off with { Settlement = settled with { Readers = 1 } }, on));
