@@ -9,6 +9,7 @@ internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bo
 {
     /// <summary>Percent of the authored exposure. The range keeps nights darker than days and highlights readable.</summary>
     internal const int StandardBrightness = 100;
+    internal const int MinimumSensitivity = 25, MaximumSensitivity = 300;
     internal const int MinimumBrightness = 50;
     internal const int MaximumBrightness = 200;
     private static readonly (int Width, int Height)[] Sizes = [(960, 540), (1280, 720), (1600, 900)];
@@ -18,7 +19,7 @@ internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bo
     internal static int SizeCount => Sizes.Length;
     internal (int Width, int Height) Size => Sizes[SizeIndex];
     internal WindowLayout Window => new(Size, FullScreen);
-    internal bool IsValid => SizeIndex >= 0 && SizeIndex < SizeCount && Sensitivity is >= 25 and <= 300 &&
+    internal bool IsValid => SizeIndex >= 0 && SizeIndex < SizeCount && Sensitivity is >= MinimumSensitivity and <= MaximumSensitivity &&
         ValidVolume(MasterVolume) && ValidVolume(EffectsVolume) && ValidVolume(EnvironmentVolume) && Sky.IsValid &&
         Brightness is >= MinimumBrightness and <= MaximumBrightness && KeyMap.FindConflict() is null;
     private static bool ValidVolume(float value) => float.IsFinite(value) && value is >= 0 and <= 1;
@@ -68,9 +69,9 @@ internal sealed class AlphaSettingsStore(string directory)
             int start = count >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf ? 3 : 0;
             using var document = JsonDocument.Parse(bytes.AsMemory(start, count - start),
                 new JsonDocumentOptions { MaxDepth = MaximumJsonDepth });
-            var settings = Read(document.RootElement, out var keysRejected);
+            var settings = Read(document.RootElement, out var notice);
             return settings is { } valid ?
-                (valid, keysRejected ? "Invalid keys; using standard keys. Original preserved." : null) :
+                (valid, notice) :
                 (AlphaSettings.Defaults, "Invalid or incompatible settings; using defaults. Original preserved.");
         }
         catch (JsonException)
@@ -161,64 +162,72 @@ internal sealed class AlphaSettingsStore(string directory)
         }
     }
 
-    private static AlphaSettings? Read(JsonElement root, out bool keysRejected)
+    // One bad value costs only its own setting. Null means that the file as a whole cannot be understood.
+    private static AlphaSettings? Read(JsonElement root, out string? notice)
     {
-        keysRejected = false;
-        if (root.ValueKind != JsonValueKind.Object || !ReadInt("version", out var version) || version != 1 ||
-            !ReadInt("sizeIndex", out var size) || !ReadInt("sensitivity", out var sensitivity) ||
-            !root.TryGetProperty("invertVertical", out var invert) ||
-            invert.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        notice = null;
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("version", out var version) ||
+            version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number) || number != 1)
             return null;
 
-        if (!ReadVolume("masterVolume", out var master) || !ReadVolume("effectsVolume", out var effects) ||
-            !ReadVolume("environmentVolume", out var environment)) return null;
-        // Files from before these settings existed keep the window, effects off, and autosave and the sea on.
-        if (!ReadFlag("muted", out var muted) || !ReadFlag("groundFog", out var fog) || !ReadFlag("distantHills", out var hills) ||
-            !ReadFlag("rain", out var rain) || !ReadFlag("propShadows", out var propShadows) || !ReadFlag("fullScreen", out var fullScreen) ||
-            !ReadFlag("autosave", out var autosave, missing: true) || !ReadFlag("sea", out var sea, missing: true) ||
-            !ReadName<NightSkyEffect>("nightSky", out var night) || !ReadName<CloudEffect>("clouds", out var clouds)) return null;
-        var brightness = AlphaSettings.StandardBrightness;
-        if (root.TryGetProperty("brightness", out _) && !ReadInt("brightness", out brightness)) return null;
-        KeyBindings? keys = null;
-        // Unusable keys must not cost the player the other settings.
-        if (root.TryGetProperty("keys", out var chosen)) keysRejected = !KeyBindings.TryRead(chosen, out keys);
-        var settings = new AlphaSettings(size, sensitivity, invert.GetBoolean(), master, effects, environment, muted,
-            new(night, clouds, fog, hills, rain, propShadows), brightness, autosave, keys, fullScreen, sea);
-        return settings.IsValid ? settings : null;
-
-        bool ReadVolume(string name, out float value)
+        var rejected = false;
+        // Files from before a setting existed do not have it, and then it keeps its standard as well.
+        var standard = AlphaSettings.Defaults;
+        var settings = new AlphaSettings(
+            Integer("sizeIndex", standard.SizeIndex, 0, AlphaSettings.SizeCount - 1, required: true),
+            Integer("sensitivity", standard.Sensitivity, AlphaSettings.MinimumSensitivity, AlphaSettings.MaximumSensitivity, required: true),
+            Flag("invertVertical", standard.InvertVertical, required: true),
+            Volume("masterVolume", standard.MasterVolume), Volume("effectsVolume", standard.EffectsVolume),
+            Volume("environmentVolume", standard.EnvironmentVolume), Flag("muted", standard.Muted),
+            new(Name("nightSky", standard.Sky.NightSky), Name("clouds", standard.Sky.Clouds), Flag("groundFog", standard.Sky.GroundFog),
+                Flag("distantHills", standard.Sky.DistantHills), Flag("rain", standard.Sky.Rain), Flag("propShadows", standard.Sky.PropShadows)),
+            Integer("brightness", standard.Brightness, AlphaSettings.MinimumBrightness, AlphaSettings.MaximumBrightness),
+            Flag("autosave", standard.Autosave), FullScreen: Flag("fullScreen", standard.FullScreen), Sea: Flag("sea", standard.Sea));
+        var keysRejected = false;
+        if (root.TryGetProperty("keys", out var chosen))
         {
-            value = 1;
-            return !root.TryGetProperty(name, out var property) ||
-                property.ValueKind == JsonValueKind.Number && property.TryGetSingle(out value) &&
-                float.IsFinite(value) && value is >= 0 and <= 1;
+            keysRejected = !KeyBindings.TryRead(chosen, out var keys);
+            settings = settings with { Keys = keys };
+        }
+        if (!settings.IsValid)
+            return null;
+        notice = (rejected, keysRejected) switch
+        {
+            (true, true) => "Some settings and the keys are invalid and use their standard. Original preserved.",
+            (true, false) => "Some settings are invalid and use their standard. Original preserved.",
+            (false, true) => "Invalid keys; using standard keys. Original preserved.",
+            _ => null,
+        };
+        return settings;
+
+        bool Found(string name, bool required, out JsonElement value)
+        {
+            var found = root.TryGetProperty(name, out value);
+            rejected |= required && !found;
+            return found;
         }
 
-        bool ReadFlag(string name, out bool value, bool missing = false)
+        T Reject<T>(T fallback)
         {
-            value = missing;
-            if (!root.TryGetProperty(name, out var property)) return true;
-            value = property.ValueKind == JsonValueKind.True;
-            return property.ValueKind is JsonValueKind.True or JsonValueKind.False;
+            rejected = true;
+            return fallback;
         }
+
+        float Volume(string name, float fallback) => !Found(name, false, out var value) ? fallback :
+            value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out var volume) && volume is >= 0 and <= 1 ? volume : Reject(fallback);
+
+        int Integer(string name, int fallback, int minimum, int maximum, bool required = false) => !Found(name, required, out var value) ? fallback :
+            value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var integer) && integer >= minimum && integer <= maximum ? integer : Reject(fallback);
+
+        bool Flag(string name, bool fallback, bool required = false) => !Found(name, required, out var value) ? fallback :
+            value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : Reject(fallback);
 
         // Exact names only: the enum parser would also take numbers and combinations.
-        bool ReadName<T>(string name, out T value) where T : struct, Enum
+        T Name<T>(string name, T fallback) where T : struct, Enum
         {
-            value = default;
-            if (!root.TryGetProperty(name, out var property)) return true;
-            if (property.ValueKind != JsonValueKind.String) return false;
-            var index = Array.IndexOf(Enum.GetNames<T>(), property.GetString());
-            if (index < 0) return false;
-            value = Enum.GetValues<T>()[index];
-            return true;
-        }
-
-        bool ReadInt(string name, out int value)
-        {
-            value = 0;
-            return root.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.Number &&
-                property.TryGetInt32(out value);
+            if (!Found(name, false, out var value)) return fallback;
+            var index = value.ValueKind == JsonValueKind.String ? Array.IndexOf(Enum.GetNames<T>(), value.GetString()) : -1;
+            return index >= 0 ? Enum.GetValues<T>()[index] : Reject(fallback);
         }
     }
 }

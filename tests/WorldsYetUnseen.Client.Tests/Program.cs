@@ -55,6 +55,7 @@ internal static class Program
             (nameof(GrowingAndHugeStreamsStayBounded), GrowingAndHugeStreamsStayBounded),
             (nameof(MalformedDepthAndVersionRecovery), MalformedDepthAndVersionRecovery),
             (nameof(ReadFailureUsesDefaults), ReadFailureUsesDefaults),
+            (nameof(OneBadValueCostsOnlyItsSetting), OneBadValueCostsOnlyItsSetting),
             (nameof(LoadNeverMutatesRejectedBytes), LoadNeverMutatesRejectedBytes),
             (nameof(SaveRestartAndCompatibleCleanup), SaveRestartAndCompatibleCleanup),
             (nameof(SavePreservesActualRejectedOriginal), SavePreservesActualRejectedOriginal),
@@ -137,12 +138,12 @@ internal static class Program
         foreach (string value in InvalidAudioVolumes)
         {
             using var input = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + ",\"" + field + "\":" + value + "}"));
-            Rejected(AlphaSettingsStore.LoadFrom(input));
+            KeepsTheOthers(AlphaSettingsStore.LoadFrom(input));
         }
         foreach (string value in InvalidAudioMutes)
         {
             using var input = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + ",\"muted\":" + value + "}"));
-            Rejected(AlphaSettingsStore.LoadFrom(input));
+            KeepsTheOthers(AlphaSettingsStore.LoadFrom(input));
         }
     });
 
@@ -152,7 +153,7 @@ internal static class Program
         byte[] original = Encoding.UTF8.GetBytes(Valid[..^1] + ",\"masterVolume\":-1}");
         File.WriteAllBytes(path, original);
         var store = new AlphaSettingsStore(directory);
-        Rejected(store.Load());
+        KeepsTheOthers(store.Load());
         Check(File.ReadAllBytes(path).AsSpan().SequenceEqual(original), "Invalid audio load changed bytes");
         store.Publish(Expected);
         Check(Directory.GetFiles(directory, "settings-rejected-*.json").Any(p => File.ReadAllBytes(p).AsSpan().SequenceEqual(original)),
@@ -176,7 +177,7 @@ internal static class Program
         foreach (string field in InvalidPictureFields)
         {
             using var input = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + "," + field + "}"));
-            Rejected(AlphaSettingsStore.LoadFrom(input));
+            KeepsTheOthers(AlphaSettingsStore.LoadFrom(input));
         }
         Check(!(Expected with { Sky = new((NightSkyEffect)9) }).IsValid && !(Expected with { Sky = new(Clouds: (CloudEffect)9) }).IsValid,
             "Unknown sky effects accepted");
@@ -215,8 +216,6 @@ internal static class Program
     private static void MalformedDepthAndVersionRecovery()
     {
         string[] invalid = ["", "{", "[]", Valid.Replace("\"version\":1", "\"version\":2", StringComparison.Ordinal),
-            Valid.Replace("175", "999", StringComparison.Ordinal),
-            Valid.Replace("true", "null", StringComparison.Ordinal),
             "{\"value\":\"" + new string('x', 100_000) + "\"}",
             "{" + string.Join(',', Enumerable.Repeat("\"x\":0", 20_000)) + "}",
             "{\"x\":" + new string('[', 17) + "0" + new string(']', 17) + "}"];
@@ -305,6 +304,30 @@ internal static class Program
         Check(Directory.GetFiles(directory, "*.tmp").Length == 0, "Failed save temporary leaked");
     });
 
+    private static void OneBadValueCostsOnlyItsSetting()
+    {
+        foreach (var (text, expected) in new (string, AlphaSettings)[]
+        {
+            (Valid.Replace("175", "999", StringComparison.Ordinal), Expected with { Sensitivity = 100 }),
+            (Valid.Replace("175", "175.5", StringComparison.Ordinal), Expected with { Sensitivity = 100 }),
+            (Valid.Replace("\"sizeIndex\":2", "\"sizeIndex\":3", StringComparison.Ordinal), Expected with { SizeIndex = 0 }),
+            (Valid.Replace("\"sizeIndex\":2,", "", StringComparison.Ordinal), Expected with { SizeIndex = 0 }),
+            (Valid.Replace("true", "null", StringComparison.Ordinal), Expected with { InvertVertical = false }),
+            (Valid[..^1] + ",\"clouds\":\"Storm\",\"rain\":true,\"brightness\":900,\"effectsVolume\":0.5}", Expected with { Sky = new(Rain: true), EffectsVolume = 0.5f }),
+            (Valid[..^1] + ",\"autosave\":0,\"sea\":0,\"keys\":{\"Dig\":\"G\"}}", Expected with { Keys = KeyBindings.Standard.With(GameKey.Dig, Groundwork.Core.InputControl.G) }),
+        })
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+            var (value, notice) = AlphaSettingsStore.LoadFrom(stream);
+            Check(value == expected && notice?.Contains("Original preserved", StringComparison.Ordinal) == true, $"{text}: {value}, {notice}");
+        }
+        using var both = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + ",\"muted\":1,\"keys\":[]}"));
+        Check(AlphaSettingsStore.LoadFrom(both) is { Value: var kept, Notice: { } reason } && kept == Expected && reason.Contains("keys", StringComparison.Ordinal), "Bad keys and a bad value are both named");
+    }
+
+    /// <summary>The added value was wrong, and every other setting of <see cref="Valid"/> is still there.</summary>
+    private static void KeepsTheOthers((AlphaSettings Value, string? Notice) result) =>
+        Check(result.Value == Expected && !string.IsNullOrWhiteSpace(result.Notice), $"One wrong value changed other settings or gave no notice: {result}");
     private static void Rejected((AlphaSettings Value, string? Notice) result) =>
         Check(result.Value == AlphaSettings.Defaults && !string.IsNullOrWhiteSpace(result.Notice), "Rejected input did not recover with defaults and notice");
     private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
