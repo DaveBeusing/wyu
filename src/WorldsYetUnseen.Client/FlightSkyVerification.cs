@@ -83,8 +83,8 @@ internal static class FlightSkyVerification
     {
         var turn = 2 * Math.Asin(Math.Min(1, Vector3.Distance(before.Sky.SunDirection, after.Sky.SunDirection) / 2)) * 180 / Math.PI;
         Require(Math.Abs(turn - ticks * DegreesPerTick) < 0.001, $"The sun jumped: {place}.");
-        // An orbit turns day into night within about 50 pictures.
-        Require(Vector3.Distance(before.Light.Direct, after.Light.Direct) < 0.12f &&
+        // An orbit turns day into night within about 50 pictures. One of them may change the sun by 8 % of its light at noon.
+        Require(Vector3.Distance(before.Light.Direct, after.Light.Direct) < 0.08f * SunlightColor.Evaluate(1).Direct.Length() &&
             Vector3.Distance(before.Light.Ambient, after.Light.Ambient) < 0.08f &&
             Vector4.Distance(before.Background, after.Background) < 0.08f &&
             Math.Abs(before.Sky.Celestial!.Value.StarRadiance - after.Sky.Celestial!.Value.StarRadiance) < 0.1f,
