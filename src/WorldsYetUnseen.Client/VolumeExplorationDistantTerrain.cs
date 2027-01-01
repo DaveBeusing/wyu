@@ -1,6 +1,7 @@
 using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
@@ -11,9 +12,8 @@ internal sealed partial class VolumeExploration
     // Flights near the ground see farther. The hills must reach the horizon up to the change to the globe,
     // or the horizon jumps there.
     private const double FlightDistantTerrainRangeMeters = 800;
-    // The composite shows haze only where a depth lies surely in front of the far plane. With a near plane of 8 cm it is
-    // no longer sure near the far plane: at 920 m, hills beyond 580 m stayed without haze.
-    private const float DistantTerrainFarPlane = 3 * (float)FlightDistantTerrainRangeMeters;
+    // Summit Sea has a farther horizon and higher mountains. This is the largest range of the engine.
+    private const double SummitFlightDistantTerrainRangeMeters = PlanetDistantTerrain.MaximumRangeCells;
     // The support radius of a load without a flight.
     private const int WalkSupportCells = 8;
     private PlanetDistantTerrain? _distantTerrain;
@@ -23,11 +23,18 @@ internal sealed partial class VolumeExploration
 
     private bool DrawsDistantTerrain => volumeAurora?.PreviewDistantTerrain == true && reference is not null;
 
+    // The composite shows haze only where a depth lies surely in front of the far plane. With a near plane of 8 cm it is
+    // no longer sure near the far plane: at 920 m, hills beyond 580 m stayed without haze. Three times the farthest hills
+    // is enough on both worlds.
+    private float DistantTerrainFarPlane => 3 * (float)FlightDistantTerrainRange(reference);
     private float NearViewFarPlane => DrawsDistantTerrain ? DistantTerrainFarPlane : 150;
     private float FlightViewFarPlane => DrawsDistantTerrain ? DistantTerrainFarPlane : 210;
 
-    private static double DistantTerrainRange(int supportCells) => supportCells >= LandingFootprint.SupportCells
-        ? FlightDistantTerrainRangeMeters : DistantTerrainRangeMeters;
+    private double DistantTerrainRange(int supportCells) => supportCells >= LandingFootprint.SupportCells
+        ? FlightDistantTerrainRange(reference) : DistantTerrainRangeMeters;
+
+    internal static double FlightDistantTerrainRange(ReferencePlanet? planet) => planet?.HasSea == true
+        ? SummitFlightDistantTerrainRangeMeters : FlightDistantTerrainRangeMeters;
 
     /// <summary>Builds the drawn hills around a terrain window beside its terrain work, or reuses them for the same window.</summary>
     private Task<PlanetDistantTerrain>? PrepareDistantTerrain(VolumeStreamingSelection selection, int supportCells,

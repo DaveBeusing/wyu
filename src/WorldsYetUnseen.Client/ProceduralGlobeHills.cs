@@ -14,6 +14,8 @@ internal static partial class ProceduralGlobe
     private const double WindowSpacingMeters = 8;
     // The sheet lies up to 1 m below the landform beside the window. The window surface stays below that.
     private const double WindowDepthMeters = 1.5;
+    // Up to this height above and depth below the water the surface stays in place, or the coast moves with the view.
+    private const double WindowShoreMeters = 3;
 
     /// <summary>Replaces the coarse globe around the landing pad by the hills that the ground shows there. Globe cells are
     /// about 100 m wide and miss ridges, which moved the horizon when the view changed.</summary>
@@ -96,14 +98,26 @@ internal static partial class ProceduralGlobe
                 var north = Cross(up, east);
                 var lines = 2 * (int)Math.Ceiling(half * descriptor.CellSizeMeters * Math.Sqrt(3) / WindowSpacingMeters) + 1;
                 var start = (uint)positions.Count;
-                for (var row = 0; row < lines; row++)
-                for (var column = 0; column < lines; column++)
+                var samples = new GlobeSample[lines * lines];
+                for (var index = 0; index < samples.Length; index++)
                 {
                     var direction = Unit(Add3(Scale(up, descriptor.RadiusMeters),
-                        Scale(east, (column - lines / 2) * WindowSpacingMeters), Scale(north, (row - lines / 2) * WindowSpacingMeters)));
-                    var sample = Sample(descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, direction, biomes, WindowSpacingMeters);
-                    positions.Add(Float(Subtract(sample.Position, Scale(direction, WindowDepthMeters))));
-                    colors.Add(sample.Color);
+                        Scale(east, (index % lines - lines / 2) * WindowSpacingMeters), Scale(north, (index / lines - lines / 2) * WindowSpacingMeters)));
+                    samples[index] = Sample(descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, direction, biomes,
+                        planet.HasSea ? 0 : WindowSpacingMeters);
+                }
+                for (var index = 0; index < samples.Length; index++)
+                {
+                    var (position, material, color) = samples[index];
+                    var depth = WindowDepthMeters;
+                    if (planet.WaterLevel(position) is { } water)
+                    {
+                        depth = Math.Clamp(Math.Abs(Length(position) - descriptor.RadiusMeters - water) - WindowShoreMeters, 0, depth);
+                        // The patches on a shore are wider than these cells, so they show as on the ground.
+                        color = biomes?.Color(position, Normal(index), material) ?? color;
+                    }
+                    positions.Add(Float(Subtract(position, Scale(Unit(position), depth))));
+                    colors.Add(color);
                 }
                 for (var row = 0u; row + 1 < lines; row++)
                 for (var column = 0u; column + 1 < lines; column++)
@@ -113,6 +127,14 @@ internal static partial class ProceduralGlobe
                     indices.AddRange([a, a + 1, c + 1, a, c + 1, c]);
                 }
                 return lines * lines;
+
+                Vector3 Normal(int index)
+                {
+                    var (column, row) = (index % lines, index / lines);
+                    return Vector3.Normalize(Float(Cross(
+                        Subtract(samples[row * lines + Math.Min(column + 1, lines - 1)].Position, samples[row * lines + Math.Max(column - 1, 0)].Position),
+                        Subtract(samples[Math.Min(row + 1, lines - 1) * lines + column].Position, samples[Math.Max(row - 1, 0) * lines + column].Position))));
+                }
             }
         }
 

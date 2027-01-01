@@ -55,7 +55,8 @@ public sealed class ReferenceWeather(ReferencePlanet planet)
         return Density(position, tick, fraction);
     }
 
-    /// <summary>Read the already-owned biome palette at the same bounded canonical weather position.</summary>
+    /// <summary>Read the already-owned biome palette at the same bounded canonical weather position. A climate is colder higher
+    /// up. There the ground below the position decides, or a climb would change the clouds and the mist.</summary>
     public ReferenceBiomeBlend EvaluateCloudBiome(PlanetVector position)
     {
         var limit = planet.Descriptor.RadiusMeters * 2.0;
@@ -63,7 +64,7 @@ public sealed class ReferenceWeather(ReferencePlanet planet)
             Math.Abs(position.X) > limit || Math.Abs(position.Y) > limit || Math.Abs(position.Z) > limit ||
             position.X == 0 && position.Y == 0 && position.Z == 0)
             throw new ArgumentOutOfRangeException(nameof(position));
-        return _biomes.Evaluate(position);
+        return _biomes.Evaluate(planet.HasSea ? planet.SettleDistant(position) : position);
     }
 
     public static Vector3 SunDirection(ulong tick, double fraction = 0)
