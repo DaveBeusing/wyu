@@ -197,6 +197,15 @@ internal static class ReferenceClimateTests
             }
             range += high / low / 400;
         }
+        // A flat icy coast is bright before its snow closes. No pattern may lighten it beyond white.
+        double brightest = 0;
+        for (var index = 0; index < 400_000; index++)
+        {
+            double angle = 1.1 + index % 2000 * .0002, turn = index * .0003, height = Radius + 1.3 + index % 7 * .1;
+            brightest = Math.Max(brightest, climate.Color(new(height * Math.Sin(angle), height * Math.Cos(angle) * Math.Cos(turn),
+                height * Math.Cos(angle) * Math.Sin(turn)), 1) >> 16 & 255);
+        }
+        Require(brightest == 255, $"The coast reaches {brightest} only, so it does not test the limit.");
         Console.WriteLine($"{dry} dry places {warmRed / dry:F2}, {cold} cold places {coldRed / cold:F2}, earth on {earth} of {places}, layers {range:F2}, step {jump}");
         Require(dry > 5 && cold > 20 && warmRed / dry > 1.5 && coldRed / cold < 1.25, "Rock has the same color in hot and in cold land.");
         Require(earth > .6 * places, "Slopes keep their grass.");

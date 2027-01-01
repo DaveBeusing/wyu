@@ -200,8 +200,11 @@ public sealed class ReferenceClimate
         }
         if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
             red = Math.Min(255, red + 8);
-        return (uint)(255 * grain + .5) << 24 | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
+        return (uint)(255 * grain + .5) << 24 | Display(red) | Display(green) << 8 | Display(blue) << 16;
     }
+
+    // Patterns can lighten ice and snow beyond white.
+    private static uint Display(double value) => Linear[Math.Min(255, (int)(value + .5))];
 
     // Layers of lighter and darker stone that lie almost level, with stains that water has drawn downwards.
     // Hot dry land has red sandstone, cold land blue-gray stone.
