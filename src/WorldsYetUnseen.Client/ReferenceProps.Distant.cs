@@ -357,7 +357,8 @@ internal sealed partial class ReferenceProps
             if (!_distantStaged.ContainsKey(key))
                 continue;
             if (_stream!.TryRequest(key, 1, out var probe) == PropCellResult.Accepted)
-                _stream.TryCancel(probe);
+                // Nothing samples for the probe. A cancelled request would keep its place until a worker returns it.
+                _stream.CompleteWorker(probe);
             else
             {
                 _distantStaged.Remove(key);
