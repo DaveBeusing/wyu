@@ -23,9 +23,9 @@ public enum CraftMode { Ready, Paused, Held }
 /// <summary>How much charge is left for the drives. The rules of the game decide it, never the display.</summary>
 public enum CraftCharge { Enough, Low, Empty }
 
-/// <summary>The drives that work in this frame.</summary>
+/// <summary>The drives and the jets for turning that work in this frame.</summary>
 [Flags]
-public enum CraftThrust { None = 0, Forward = 1, Back = 2, Left = 4, Right = 8, Up = 16, Down = 32 }
+public enum CraftThrust { None = 0, Forward = 1, Back = 2, Left = 4, Right = 8, Up = 16, Down = 32, Yaw = 64, Pitch = 128, Roll = 256 }
 
 /// <param name="Speed">Metres per second.</param>
 /// <param name="Yaw">Degrees per second, positive to the right.</param>
