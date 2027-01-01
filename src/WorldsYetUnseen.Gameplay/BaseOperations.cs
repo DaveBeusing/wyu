@@ -4,7 +4,11 @@ using Groundwork.Voxels;
 namespace WorldsYetUnseen.Gameplay;
 
 public readonly record struct BaseChange(ConstructionStatus Status, ConstructionState Construction, PowerState Power,
-    InventoryState Inventory, InventoryLoad? ProjectedLoad = null);
+    InventoryState Inventory, InventoryLoad? ProjectedLoad = null)
+{
+    /// <summary>The changed outposts when a part of one was taken down.</summary>
+    public OutpostState? Outposts { get; init; }
+}
 
 /// <summary>
 /// Places and removes blocks together with their power devices, and lays cables between them. Every change covers

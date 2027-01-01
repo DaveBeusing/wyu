@@ -12,7 +12,7 @@ internal static partial class ViewTests
     {
         public TextSize Measure(string text, in TextStyle style, float maximumWidth = float.PositiveInfinity)
         {
-            var character = style.Size * (style.Font == TextFont.Text ? 0.6f : 0.5f);
+            var character = style.Size * (style.Font == TextFont.Condensed ? 0.5f : 0.6f);
             var across = Math.Max(1, (int)Math.Min(maximumWidth / character, 1_000_000));
             int lines = 0, longest = 0;
             foreach (var line in text.Split('\n'))
@@ -63,11 +63,39 @@ internal static partial class ViewTests
             view.Update(new("Anzeigen und Schrift"), page);
             return view;
         });
+        foreach (var (name, state) in ConsoleTests.Examples())
+            yield return (name, page =>
+            {
+                var view = new ConsoleView(new WideMeasure());
+                view.Update(state, page);
+                return view;
+            });
+        foreach (var (name, state) in PerformanceTests.Examples())
+            yield return (name, page =>
+            {
+                var view = new PerformanceView(new WideMeasure());
+                view.Update(state, page);
+                return view;
+            });
         foreach (var (name, state) in MenuSpecimen.States())
             yield return ($"menu-{name}", page =>
             {
                 var view = new MenuView(new WideMeasure());
                 view.Update(MenuSpecimen.InView(state, page), page);
+                return view;
+            });
+        foreach (var (name, menu, row) in StartSpecimen.Pages().Concat(SettingsSpecimen.Pages()))
+            yield return ($"page-{name}", page =>
+            {
+                var view = new MenuView(new WideMeasure());
+                view.Update(StartSpecimen.Show(menu, row, page), page);
+                return view;
+            });
+        foreach (var (name, state) in StartSpecimen.Loading())
+            yield return ($"start-{name}", page =>
+            {
+                var view = new LoadingView(new WideMeasure());
+                view.Update(state, page);
                 return view;
             });
     }
