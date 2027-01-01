@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
 using Groundwork.Core;
 using Groundwork.Rendering;
 using Groundwork.Voxels;
@@ -33,6 +35,21 @@ internal static partial class GameHost
 
 internal sealed partial class VolumeExploration
 {
+    /// <summary>Saved worlds of Far Horizon keep their plants and rocks. The hashes come from the last version without climate zones (357f884).</summary>
+    private static void CheckFarHorizonPlants(ulong seed, ReferenceProps.PlacedProp[] props)
+    {
+        var expected = seed switch
+        {
+            42 => "35380cd5aef9cbc24b029df50aa72c04a69c8f125cba7ed0dd9d12326ba26718",
+            478 => "7a7494f2b0093c0a5b679dbb312483737592460a167fc0547a6853870e469769",
+            _ => null,
+        };
+        var lines = props.OrderBy(static prop => prop.Id.Cell.X).ThenBy(static prop => prop.Id.Cell.Y).ThenBy(static prop => prop.Id.Cell.Z).ThenBy(static prop => prop.Id.Ordinal)
+            .Select(static prop => FormattableString.Invariant($"{prop.Id.Cell.X},{prop.Id.Cell.Y},{prop.Id.Cell.Z},{prop.Id.Ordinal},{prop.Model}"));
+        var found = Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(string.Join(';', lines))));
+        Check(expected is null || found == expected, $"Far Horizon has other plants around the start of seed {seed}: {found}.");
+    }
+
     /// <param name="place">Number of the place in the forests of Summit Sea, or null for Far Horizon.</param>
     /// <returns>Null if no fallen trunk lies near that place.</returns>
     internal static async Task<string?> VerifySolidProps(WorldSafetyPorts world, ulong seed, bool textured, bool steep, int steps, CancellationToken token,
@@ -62,8 +79,11 @@ internal sealed partial class VolumeExploration
         {
             // The boxes come first: they must not need drawn props.
             var early = Boxes(start.Position);
-            var placed = ReferenceProps.Read((await props.PlaceForProofAsync(terrain, exploration._published, selection, position, null, token)
-                .ConfigureAwait(false)).Receipts.Values).Where(prop => Distance(prop.Position, start.Position) < range).ToArray();
+            var all = ReferenceProps.Read((await props.PlaceForProofAsync(terrain, exploration._published, selection, position, null, token)
+                .ConfigureAwait(false)).Receipts.Values).ToArray();
+            if (!forest && !steep && !textured)
+                CheckFarHorizonPlants(seed, all);
+            var placed = all.Where(prop => Distance(prop.Position, start.Position) < range).ToArray();
             Check(early.SequenceEqual(Boxes(start.Position)), "Showing props changed their collision.");
             int trees = 0, rocks = 0, trunks = 0;
             var upright = 1d;

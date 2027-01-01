@@ -16,8 +16,6 @@ internal sealed partial class VolumeExploration
         private readonly List<uint> _roof = [];
         // Heater, generator, cable and fuel.
         private static readonly (InventoryItem Item, int Quantity)[] RoomNeeds = [(InventoryItem.Ore, 19), (InventoryItem.Metal, 4), (InventoryItem.Coal, 3)];
-        // Cells at the rock where a block of the roof does not fit.
-        private readonly List<(int X, int Z)> _edge = [];
         private const short RoofLayer = 11;
         private const int RoofStone = 125;
 
@@ -61,22 +59,6 @@ internal sealed partial class VolumeExploration
             }
             await CableAsync(generator, heater).ConfigureAwait(false);
             await CloseAsync().ConfigureAwait(false);
-            for (var step = 0; step < 240; step++)
-                await StandAsync().ConfigureAwait(false);
-            if (game._room!.Current.Status == RoomStatus.Open)
-            {
-                // Beside the lid a shaft can stay that is a little wider than a cell, and at the rock a gap that no block fills.
-                ledger.RoomsLeftOut++;
-                ledger.StayedOpen++;
-                if (!blocks)
-                    await EditAsync(pit[0], VolumeBrushOperation.Remove).ConfigureAwait(false);
-                foreach (var block in _roof.ToArray())
-                    await DismantleAsync(block).ConfigureAwait(false);
-                await DismantleAsync(heater).ConfigureAwait(false);
-                await DismantleAsync(generator).ConfigureAwait(false);
-                await LeaveRoomAsync(home, pit).ConfigureAwait(false);
-                return;
-            }
             await UseAsync(generator, PowerDeviceKind.FuelGenerator).ConfigureAwait(false);
             var closed = await LookAroundAsync(RoomStatus.Closed).ConfigureAwait(false);
             await ReopenAsync().ConfigureAwait(false);
@@ -146,16 +128,33 @@ internal sealed partial class VolumeExploration
             async Task CloseAsync()
             {
                 if (blocks)
-                {
                     await BuildRoofAsync().ConfigureAwait(false);
-                    for (var step = 0; step < 240; step++)
-                        await StandAsync().ConfigureAwait(false);
-                    // At the rock a gap can stay where no block fits. Blocks below it close the room.
-                    if (game._room!.Current.Status == RoomStatus.Open)
-                        await PatchRoofAsync().ConfigureAwait(false);
-                }
                 else
                     Check(await EditAsync(pit[0], VolumeBrushOperation.Add).ConfigureAwait(false), $"The room at {pit[0]} stays open: {game.BuriedHold(pit[0]) ?? game.FillHold(terrain, pit[0])}");
+                await LookForShaftAsync().ConfigureAwait(false);
+                // Nothing may keep a closed room open. A room that did would only look left out.
+                Check(game._room!.Current.Status == RoomStatus.Closed, $"The room below {(blocks ? "blocks" : "ground")} at {_player.Position} does not close: {game._room.Current}.");
+            }
+
+            // The pit is wider than one fill where holes touch, so a shaft can stay beside the lid. More ground closes it.
+            async Task LookForShaftAsync()
+            {
+                for (var side = 0; side < 9; side++)
+                {
+                    for (var step = 0; step < 240; step++)
+                        await StandAsync().ConfigureAwait(false);
+                    if (blocks || side == 8 || game._room!.Current.Status != RoomStatus.Open)
+                        return;
+                    if (side == 0)
+                        ledger.Shafts++;
+                    var up = Unit(_player.Position);
+                    var ahead = LevelHeading(_player.Heading, up);
+                    var (sine, cosine) = Math.SinCos(side * Math.PI / 4);
+                    var lid = new PlanetVector(pit[0].X, pit[0].Y, pit[0].Z);
+                    var more = game.Descriptor.SampleAt(Add(lid, Scale(Add(Scale(ahead, cosine), Scale(CraftPose.Cross(up, ahead), sine)), 1.5))).Vertex;
+                    if (IsClear(more))
+                        await EditAsync(more, VolumeBrushOperation.Add).ConfigureAwait(false);
+                }
             }
 
             async Task OpenAsync()
@@ -382,7 +381,6 @@ internal sealed partial class VolumeExploration
             var anchor = RoomAnchor();
             for (var step = 0; step < 60; step++)
                 await WalkToAsync(anchor.Position).ConfigureAwait(false);
-            _edge.Clear();
             Queue<(int X, int Z)> open = new([(0, 0)]);
             HashSet<(int X, int Z)> seen = [(0, 0)];
             while (open.TryDequeue(out var cell))
@@ -394,41 +392,11 @@ internal sealed partial class VolumeExploration
                 else if (!World.Construction.Blocks.Any(block => block.AnchorId == anchor.Id && block.X == cell.X && block.Y == RoofLayer && block.Z == cell.Z))
                 {
                     Check(World.Items.Count(InventoryItem.Stone) > 0, "The roof needs more stone.");
-                    _edge.Add(cell);
                     continue;
                 }
                 foreach (var next in new[] { (cell.X + 1, cell.Z), (cell.X - 1, cell.Z), (cell.X, cell.Z + 1), (cell.X, cell.Z - 1) })
                     if (seen.Add(next))
                         open.Enqueue(next);
-            }
-        }
-
-        /// <summary>Closes gaps at the rock with blocks of a slightly moved grid, one layer lower.</summary>
-        private async Task PatchRoofAsync()
-        {
-            var anchor = RoomAnchor();
-            ledger.Gaps++;
-            List<(int X, int Z)> gaps = [];
-            using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("The terrain cannot be read."))
-            {
-                var probe = new RoomProbe(lease, game.Descriptor, game.WaterDepth);
-                foreach (var (x, z) in _edge)
-                    if (probe.Probe(anchor.Frame.ToWorld(new((x + .5) * ConstructionGridBounds.CellMeters, (RoofLayer + .5) * ConstructionGridBounds.CellMeters, (z + .5) * ConstructionGridBounds.CellMeters))) == RoomGround.Air)
-                        gaps.Add((x, z));
-            }
-            Check(gaps.Count > 0, $"The room at {_player.Position} is open, but the roof has no gap.");
-            foreach (var (x, z) in gaps)
-            {
-                var placed = false;
-                for (var move = 0; move < 49 && !placed; move++)
-                {
-                    var (aside, ahead) = ((move % 7 - 3) * .04, (move / 7 - 3) * .04);
-                    if (!ConstructionAnchor.TryCreate(Add(anchor.Position, Add(Scale(anchor.Frame.XAxis, aside), Scale(anchor.Frame.ZAxis, ahead))), out var moved))
-                        continue;
-                    placed = await TryPlaceAsync(new(moved, (short)x, RoofLayer - 1, (short)z, ConstructionBlockType.StoneCube, 0)).ConfigureAwait(false);
-                }
-                if (placed)
-                    _roof.Add(World.Construction.Blocks[^1].Id);
             }
         }
 

@@ -134,9 +134,9 @@ with a roof of blocks. The heater warms up, loses its power, is switched off and
 moves to another place. The room is opened and closed, the player dies in it, and a second
 game opens every save there and must find the same room, heat and material. The air must
 follow the heat and the size of the room, and rays through the real collision must agree
-that it is closed. A roof can keep a gap at the rock where no block fits; the proof closes
-it from below and counts it. A room that stays open, or that has not enough
-material or space, is left out and counted.
+that it is closed. No closed room may stay open. Only beside ground can a
+real shaft stay, which more ground closes; the proof counts it and fails when that happens
+often. A room that has not enough material or space is left out and counted.
 Once in a session the player places two beds, chooses one, dies and wakes there, also in a
 second game that opens the save. Then the bed is dismantled, buried, closed in, undermined
 or, in Summit Sea, put on the ground of the sea. The player must wake on or beside a bed
@@ -144,7 +144,9 @@ with room, in the closed room without an opening, and otherwise at the start, ne
 ground, a block or water. In most sessions a bed stays for the next deaths and the next session.
 Between the sessions the world is opened from its save or autosave, goes to the trash
 and back, and is copied. The proof counts all material and energy itself and fails when
-anything is missing. `--feature-soak-proof <sessions>` runs only this part, with as many
+anything is missing. Managed memory counts only when it stays after up to 90 idle seconds,
+because the runtime keeps used buffers for a while. The baseline after the
+second session is taken after 35 idle seconds for the same reason. `--feature-soak-proof <sessions>` runs only this part, with as many
 sessions as wanted.
 
 ## Autosave
