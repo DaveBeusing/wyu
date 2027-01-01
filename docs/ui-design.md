@@ -80,6 +80,7 @@ These sizes follow the Xbox Accessibility Guidelines: [18 px at 1080p on a PC an
 - The engine draws the interface into the frame of the game, after the tone curve and at the size of the window. Today separate windows lie on top of the game. Content on top of a swap chain can [force it back through the desktop compositor](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/for-best-performance--use-dxgi-flip-model).
 - `WorldsYetUnseen.Interface` holds layout and looks and knows neither renderer nor Win32. Every view also gives its content as plain text, which test scripts read and which the present panels show until the change.
 - Rules of the game stay in `WorldsYetUnseen.Gameplay`. The interface reads state and sends requests.
+- `HudState` holds everything that the HUD shows, as values and words without looks. Two equal states show the same, so an unchanged state needs no drawing. `HudText` writes it as the text of the present sidebar.
 
 ## Order of work
 

@@ -216,7 +216,7 @@ internal sealed partial class VolumeExploration
 
         async Task<uint> PlaceAsync(short z)
         {
-            _notice = null;
+            _notices.Clear();
             await CommitConstructionAsync(terrain, new(_buildSession, ++sequence, World(), _published,
                 new(World().Construction.Anchors is [var known, ..] ? known : anchor, 4, 0, z, ConstructionBlockType.Bed, 0), 0, false), token).ConfigureAwait(false);
             Check(CurrentNotice == "Bed placed. You return here when you die.", $"The bed was not built: {CurrentNotice}");
@@ -225,14 +225,14 @@ internal sealed partial class VolumeExploration
 
         async Task<string?> DismantleAsync(uint id)
         {
-            _notice = null;
+            _notices.Clear();
             await CommitConstructionAsync(terrain, new(_buildSession, ++sequence, World(), _published, null, id, true), token).ConfigureAwait(false);
             return CurrentNotice;
         }
 
         async Task<string?> UseAsync()
         {
-            _notice = null;
+            _notices.Clear();
             Check(await HandlePowerAsync(terrain, player, new InputSnapshot(++sequence, [new(InputEventKind.Pressed, InputDevice.Keyboard, InputControl.U, sequence, 0, default, 0)],
                 [InputControl.U], null, false), token).ConfigureAwait(false), "U was not taken.");
             return CurrentNotice;

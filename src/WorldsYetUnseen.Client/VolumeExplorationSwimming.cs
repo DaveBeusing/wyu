@@ -45,14 +45,4 @@ internal sealed partial class VolumeExploration
         _footing = result.Grounded;
         _breath = _breath.After(1, IsUnderWater(result.State.Position));
     }
-
-    private string? SwimmingHint(PlanetVector foot)
-    {
-        if (_breath.Used == 0)
-            return WaterDepth(foot) > ReferenceSwimming.FloatMeters - .1 && !_footing
-                ? $"{Keys.Name(GameKey.Second)} dive · {Keys.Name(GameKey.Climb)} rise" : null;
-        var seconds = (BreathState.Capacity - _breath.Used + SurvivalState.StepsPerSecond - 1) / SurvivalState.StepsPerSecond;
-        return _breath.IsEmpty ? "No air left. This costs health until you reach the surface." :
-            _breath.IsWarned && IsUnderWater(foot) ? $"Air for {seconds} s. Swim up: {Keys.Name(GameKey.Climb)}" : $"Air {seconds} s";
-    }
 }
