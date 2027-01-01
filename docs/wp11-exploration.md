@@ -18,6 +18,8 @@ On a rebase it closes movement, presents a neutral mask, builds one bounded
 terrain candidate, and publishes its prepared geometry through Core. Movement
 reopens at a later BeginTick after D3D12 acknowledges the matching frame.
 Camera frames use the same view and origin as the committed terrain.
+The load follows the step that crosses the distance, and its first image shows
+that step. The scripted route and R09 sessions load at the next tick instead.
 
 The render origin moves after 12 m. From 8 m on, the client builds the terrain
 for the expected crossing in the background while the player keeps walking,
