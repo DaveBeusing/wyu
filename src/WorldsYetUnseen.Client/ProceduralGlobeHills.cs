@@ -101,7 +101,7 @@ internal static partial class ProceduralGlobe
                 {
                     var direction = Unit(Add3(Scale(up, descriptor.RadiusMeters),
                         Scale(east, (column - lines / 2) * WindowSpacingMeters), Scale(north, (row - lines / 2) * WindowSpacingMeters)));
-                    var sample = Sample(descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, direction, biomes);
+                    var sample = Sample(descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, direction, biomes, WindowSpacingMeters);
                     positions.Add(Float(Subtract(sample.Position, Scale(direction, WindowDepthMeters))));
                     colors.Add(sample.Color);
                 }
