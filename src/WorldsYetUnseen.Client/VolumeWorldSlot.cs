@@ -14,6 +14,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
 
     private const int LegacyManifestBytes = 32;
     private const int ManifestBytes = 49;
+    private const int OutpostManifestBytes = 50;
     private VolumeCheckpointWriter? _writer;
     private bool _retry;
 
@@ -22,6 +23,8 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     internal VolumeCheckpointSlot Storage { get; private set; } = new(root, id, lineage, (cave?.Descriptor ?? planet!.Descriptor), InventoryCheckpoint.Validate);
     internal VolumeCheckpoint? Checkpoint { get; private set; }
     internal bool OrbitDemo { get; } = orbitDemo;
+    /// <summary>Whether this world has abandoned outposts. Its manifest decides, so a world from before they existed never gets any.</summary>
+    internal bool HasOutposts { get; private init; }
     internal bool ReadOnly { get; private set; }
     internal bool HasPendingWrite => _retry;
     internal Guid Id => id;
@@ -51,9 +54,15 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
         _ => throw new ArgumentOutOfRangeException(nameof(profile)),
     };
 
-    internal static VolumeWorldSlot Create(string root, ulong seed, WorldProfile profile)
+    /// <summary>A world that the player starts. It has abandoned outposts where its profile allows them.</summary>
+    internal static VolumeWorldSlot CreateNew(string root, ulong seed, WorldProfile profile) =>
+        Create(root, seed, profile, AllowsOutposts(profile));
+
+    private static bool AllowsOutposts(WorldProfile profile) => profile is WorldProfile.Reference or WorldProfile.SummitSea;
+
+    internal static VolumeWorldSlot Create(string root, ulong seed, WorldProfile profile, bool outposts = false)
     {
-        var slot = Reserve(root, seed, profile);
+        var slot = Reserve(root, seed, profile, outposts: outposts);
         slot.PublishManifest(seed, profile);
         return slot;
     }
@@ -116,17 +125,17 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     private static VolumeWorldSlot? DescribeStored(string root, Guid id, FileStream manifest)
     {
         var length = manifest.Length;
-        if (length is not (LegacyManifestBytes or ManifestBytes))
+        if (length is not (LegacyManifestBytes or ManifestBytes or OutpostManifestBytes))
             return null;
         Span<byte> bytes = stackalloc byte[(int)length];
         manifest.ReadExactly(bytes);
         var slotLineage = new Guid(bytes.Slice(16, 16));
-        if (slotLineage == Guid.Empty || !TryReadProfile(bytes, id, out var profile, out var worldIdentity))
+        if (slotLineage == Guid.Empty || !TryReadProfile(bytes, id, out var profile, out var worldIdentity, out var outposts))
             return null;
         var seed = BinaryPrimitives.ReadUInt64LittleEndian(bytes[8..]);
         if (profile == WorldProfile.Cave && seed != CavePlanet.Seed)
             return null;
-        return Describe(root, id, slotLineage, worldIdentity, seed, profile);
+        return Describe(root, id, slotLineage, worldIdentity, seed, profile, outposts);
     }
 
     internal static Guid[] List(string root) => Directory.Exists(root)
@@ -152,7 +161,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
             var looseSection = CaptureLooseBodies?.Invoke() ?? SavedLooseBodySection();
             var admitted = _writer!.TryAdmit(cut, 1, (root, buffer) => root.State is CaveInventory state
                 ? InventoryCheckpoint.Write(state.Items, state.Construction, state.Landing, root.Player, root.Terrain.TerrainRevision,
-                    environmentTick, state.Craft, looseSection, state.Waypoints, state.Power, state.Life, buffer.Span)
+                    environmentTick, state.Craft, looseSection, state.Waypoints, state.Power, state.Life, state.Outposts, buffer.Span)
                 : -1);
             if (admitted != VolumeCaptureAdmission.Accepted)
                 return new(admitted switch
@@ -273,12 +282,12 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
 
     public void Dispose() => _writer?.Dispose();
 
-    private static VolumeWorldSlot Reserve(string root, ulong seed, WorldProfile profile, Guid? worldIdentity = null)
+    private static VolumeWorldSlot Reserve(string root, ulong seed, WorldProfile profile, Guid? worldIdentity = null, bool outposts = false)
     {
         Directory.CreateDirectory(root);
         var id = Guid.NewGuid();
         var lineage = Guid.NewGuid();
-        var slot = Describe(root, id, lineage, worldIdentity ?? id, seed, profile);
+        var slot = Describe(root, id, lineage, worldIdentity ?? id, seed, profile, outposts);
         try
         {
             slot.Storage = VolumeCheckpointSlot.Reserve(root, id, lineage, slot.Cave?.Descriptor ?? slot.Planet!.Descriptor,
@@ -292,18 +301,29 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
         return slot;
     }
 
-    private static VolumeWorldSlot Describe(string root, Guid id, Guid lineage, Guid worldIdentity, ulong seed, WorldProfile profile)
+    private static VolumeWorldSlot Describe(string root, Guid id, Guid lineage, Guid worldIdentity, ulong seed, WorldProfile profile,
+        bool outposts)
     {
         var cave = profile is WorldProfile.Cave or WorldProfile.Connected or WorldProfile.Seamed
             ? new CavePlanet(worldIdentity, seed, profile == WorldProfile.Connected, profile == WorldProfile.Seamed) : null;
         return new(root, id, lineage, worldIdentity, cave is null ? new ReferencePlanet(worldIdentity, seed,
                 profile == WorldProfile.SummitSea ? ReferenceWorld.SummitSea : ReferenceWorld.FarHorizon) : null,
-            cave, profile == WorldProfile.OrbitDemo);
+            cave, profile == WorldProfile.OrbitDemo) { HasOutposts = outposts };
     }
 
-    private static bool TryReadProfile(ReadOnlySpan<byte> bytes, Guid id, out WorldProfile profile, out Guid worldIdentity)
+    private static bool TryReadProfile(ReadOnlySpan<byte> bytes, Guid id, out WorldProfile profile, out Guid worldIdentity,
+        out bool outposts)
     {
         var magic = bytes[..8];
+        outposts = bytes.Length == OutpostManifestBytes && magic.SequenceEqual("WYUVOL06"u8);
+        if (outposts)
+        {
+            profile = (WorldProfile)bytes[48];
+            worldIdentity = new(bytes.Slice(32, 16));
+            // Another version of the rules would put other outposts below the saved changes.
+            return worldIdentity != Guid.Empty && AllowsOutposts(profile) && bytes[49] == OutpostPlanner.Version;
+        }
+
         if (bytes.Length == ManifestBytes && magic.SequenceEqual("WYUVOL05"u8))
         {
             profile = (WorldProfile)bytes[48];
@@ -321,12 +341,14 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
 
     private void PublishManifest(ulong seed, WorldProfile profile)
     {
-        Span<byte> bytes = stackalloc byte[ManifestBytes];
-        "WYUVOL05"u8.CopyTo(bytes);
+        Span<byte> bytes = stackalloc byte[HasOutposts ? OutpostManifestBytes : ManifestBytes];
+        (HasOutposts ? "WYUVOL06"u8 : "WYUVOL05"u8).CopyTo(bytes);
         BinaryPrimitives.WriteUInt64LittleEndian(bytes[8..], seed);
         lineage.TryWriteBytes(bytes[16..]);
         terrainWorld.TryWriteBytes(bytes[32..]);
         bytes[48] = (byte)profile;
+        if (HasOutposts)
+            bytes[49] = OutpostPlanner.Version;
         var path = ManifestPath(root, id);
         var candidate = path + ".pending";
         using (var manifest = new FileStream(candidate, FileMode.CreateNew, FileAccess.Write, FileShare.None))

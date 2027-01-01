@@ -2,20 +2,28 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
+    <!-- For the native call in KeyInput.cs. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Recompiling warm code can grow the runtime's cast cache on the test thread. Allocation tests would count that. -->
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/WorldsYetUnseen.Client/AlphaSettings.cs" Link="AlphaSettings.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/FullScreenSwitch.cs" Link="FullScreenSwitch.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/SkyEffects.cs" Link="SkyEffects.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CaveExit.cs" Link="CaveExit.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CavePlanet.cs" Link="CavePlanet.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CaveSky.cs" Link="CaveSky.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/ConstructionCollision.cs" Link="ConstructionCollision.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/FlightVector.cs" Link="FlightVector.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/HomeBeacon.cs" Link="HomeBeacon.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/KeyBindings.cs" Link="KeyBindings.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/KeyInput.cs" Link="KeyInput.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/HudSurvival.cs" Link="HudSurvival.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PlanetBearing.cs" Link="PlanetBearing.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SolidProps.cs" Link="SolidProps.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SurfaceSites.cs" Link="SurfaceSites.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WorldConsole.cs" Link="WorldConsole.cs" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj" />
   </ItemGroup>

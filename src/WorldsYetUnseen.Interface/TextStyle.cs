@@ -5,7 +5,9 @@ public enum TextFont : byte
     /// <summary>Barlow Medium for sentences.</summary>
     Text,
     /// <summary>Barlow Condensed Medium for short labels and numbers.</summary>
-    Condensed
+    Condensed,
+    /// <summary>A font in which all characters have the same width, for the console.</summary>
+    Fixed
 }
 
 public enum TextAlignment : byte { Left, Center, Right }
@@ -26,6 +28,9 @@ public readonly record struct TextStyle(TextFont Font, float Size)
     /// <summary>Short labels. Write them in capitals, but keep the case of units such as km and kW.</summary>
     public static TextStyle Label => new(TextFont.Condensed, 22);
     public static TextStyle Number => new(TextFont.Condensed, 22) { EqualDigits = true };
+    /// <summary>Console text. 80 characters fit into the smallest window.</summary>
+    public static TextStyle Console => new(TextFont.Fixed, 20);
+    public static TextStyle CompactConsole => Console with { Size = Metrics.SmallestText };
     public static TextStyle Heading => new(TextFont.Text, 32);
 }
 

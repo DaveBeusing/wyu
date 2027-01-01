@@ -70,7 +70,8 @@ The black column is measured on solid Ink. A panel over a black scene is darker 
 ## Type and size
 
 - **Barlow** for text and **Barlow Condensed** in capitals for short labels and numbers. Both are under the SIL Open Font License 1.1. Units keep their case: m, km, kW.
-- Text 22, secondary text 20, labels 22, headings 30 to 34 units. Nothing is smaller than 18 units.
+- **DM Mono** for the console only, because its columns need characters of equal width. Same license.
+- Text 22, secondary text 20, labels 22, headings 30 to 34, console 20 and 18 units. Nothing is smaller than 18 units.
 - One unit is one pixel in a window of up to 1080 lines at 100 % Windows scaling. Scale = larger of display scale and window height / 1080, times 100 to 200 % from the settings, limited so that at least 960 x 540 units remain.
 - Below 1280 x 720 units the compact layout applies: one list at a time, details below it.
 - Spacing in steps of 8 units, outer margin 48, in compact layout 24. Corners 3, lines 2.
