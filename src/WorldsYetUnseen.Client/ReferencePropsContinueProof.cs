@@ -99,7 +99,7 @@ internal sealed partial class VolumeExploration
                 new(center.X - 1, center.Y - 1, center.Z - 1), new(center.X + 1, center.Y + 1, center.Z + 1),
                 VolumeBrushOperation.Remove, 0);
             var up = FlightVector.Unit(tree.Position);
-            _ = await exploration.ExecuteLocalEditCpuStep(terrain, VolumeAuroraOptions.Parse([]), begin, position, center,
+            _ = await exploration.ExecuteLocalEditCpuStep(terrain, reuse: true, begin, position, center,
                 VolumeBrushOperation.Remove, false, FlightVector.Add(tree.Position, FlightVector.Scale(up, 6)),
                 FlightVector.Add(tree.Position, FlightVector.Scale(up, -10)), token).ConfigureAwait(false);
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
@@ -203,6 +203,9 @@ internal readonly record struct PropPlacementWitness(int Requests, HashSet<PropC
 internal sealed partial class ReferenceProps
 {
     internal const int TreeModelIndex = 2;
+    internal const int BroadleafModelIndex = (int)ReferencePlant.Broadleaf;
+
+    internal static bool IsTree(int model) => model is TreeModelIndex or BroadleafModelIndex;
 
     internal readonly record struct PlacedProp(PropInstanceId Id, int Model, PlanetVector Origin, PropPlacement Placement)
     {
@@ -215,7 +218,7 @@ internal sealed partial class ReferenceProps
         bool receipts = true, bool solid = false, bool texturedStones = false)
     {
         var props = new ReferenceProps(planet, texturedStones: texturedStones, distant: distant) { EnableQualificationReceipts = receipts, Clock = clock ?? TimeProvider.System, Solid = solid };
-        props.UseAttachedStream(new D3D12PropCells(new(props.CellCapacity, props.CellCapacity, props.InstanceCapacity, props.InstanceCapacity, 8),
+        props.UseAttachedStream(new D3D12PropCells(new(props.CellCapacity, props.CellCapacity, props.InstanceCapacity, props.InstanceCapacity, 2 * props._assets.Length),
             props.InstancesPerCell, planet.Descriptor.Seed, Recipe, props._assets));
         return props;
     }

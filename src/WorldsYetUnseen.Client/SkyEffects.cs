@@ -44,7 +44,7 @@ internal readonly record struct SkyEffects(NightSkyEffect NightSky = NightSkyEff
             },
             shown.GroundFog ? "ground fog" : null,
             shown.DescribeGround(),
-            shown.Rain ? "rain (sound only)" : null,
+            shown.Rain ? "rain" : null,
         ];
         return shown.Any ? string.Join(", ", names.Where(static name => name is not null)) : "none";
     }

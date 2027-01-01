@@ -79,7 +79,8 @@ internal static partial class GameHost
         var token = stage.Token;
         Task<bool> watchClose = Task.FromResult(false);
         D3D12Renderer? renderer = null;
-        var measure = measureSunlight || scripted && (BiomeMeasurements.Enabled || SkyMeasurements.Enabled || looseBodies && LooseBodyGate.Enabled);
+        var measure = NativeSummitPerformance.Current is not null || measureSunlight ||
+            scripted && (BiomeMeasurements.Enabled || SkyMeasurements.Enabled || looseBodies && LooseBodyGate.Enabled);
         var measureR09 = scripted && (flightSmoke && saveSmoke == "flight" &&
             Environment.GetEnvironmentVariable("WYU_R09_LATENCY") == "1" || looseBodies && LooseBodyGate.TimesTerrainWork);
         var orbitPressure = measureR09 && R09IndependentTexturePressure.OrbitRequested;
@@ -119,9 +120,10 @@ internal static partial class GameHost
             if (!scripted)
             {
                 overlay = new AlphaOverlay(activateOwner: true);
+                _ = VolumeExploration.PrepareFirstStepsAsync(token);
                 AlphaWindow.TryOpen(ref settings);
             }
-            if (constructionContinue || terrainEditFeedback)
+            if (constructionContinue || terrainEditFeedback || NativeSummitPerformance.Current is not null)
             {
                 if (saveRoot is null || constructionContinue && renderHost.ConstructionVisuals is null)
                     throw new InvalidOperationException("The exploration proof requires a fixture and its renderer.");
@@ -177,6 +179,7 @@ internal static partial class GameHost
                 if (volumeAurora is not null)
                 {
                     skyEffectsFromSettings = true;
+                    volumeAurora = volumeAurora with { GlobeSky = true };
                     renderHost.EnableSkyEffects(volumeAurora);
                 }
             }
@@ -193,10 +196,11 @@ internal static partial class GameHost
             ModularCraftState? restoredCraft = null;
             var waypoints = WaypointState.Empty;
             var power = PowerState.Empty;
+            var life = PlayerLife.New;
             if (slot?.Resume is { } checkpoint &&
-                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power) != SaveGameValidation.Valid)
+                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power, out life) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
-            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power,
+            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power, Life = life,
                 FreeGround = scripted };
             var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;
             var world = runtime.OpenWorld(id, worldQuota,
@@ -204,6 +208,8 @@ internal static partial class GameHost
                 measureR09 ? new R09JobScope() : new ExplorationJobScope(), slot?.Resume?.Tick ?? 0);
             var planet = slot?.Planet ?? (slot?.Cave is null
                 ? new ReferencePlanet(new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), smokeSeed!.Value) : null);
+            // The graphics start takes longer than this search. A failure appears where the start is needed.
+            _ = planet?.PrepareStartAsync();
             if (!scripted)
                 mouse = new PrototypeMouseLook(window, settings);
             var retrySmoke = scripted ? Environment.GetEnvironmentVariable("WYU_HOST_RETRY_SMOKE") : null;
@@ -285,12 +291,14 @@ internal static partial class GameHost
                     Fade = scripted || Environment.GetEnvironmentVariable("WYU_WP16_FADE") == "off" ? default : ReferenceProps.GameFade,
                     Solid = !scripted && ReferenceProps.SolidUnlessOff,
                 };
+            if (!scripted && slot?.Cave is { } stoneCave && renderHost.ConstructionVisuals is not null && CaveProps.EnabledUnlessOff)
+                exploration.CaveProps = renderHost.CaveProps = new(stoneCave) { Buildings = () => exploration.ReadInventory()?.Construction };
             if (orbitPressure && (!orbitDemo || !renderHost.BuildsOrbitalMaterials || exploration.Props is null ||
                 !ReferenceSunlight.Enabled))
                 throw new InvalidOperationException("Orbit Combined pressure requires Orbit PBR maps, boulder props and shadows.");
             if (planet is not null && (!scripted || BiomeMeasurements.UseBiomes || propsSmoke))
                 renderHost.SetBiomes(new ReferenceBiomes(planet));
-            if (slot?.Cave is { HasCoal: true })
+            if (slot?.Cave is not null)
                 renderHost.SetCaveColors();
             if (measureR09)
                 terrain = exploration.CreateTerrain();
@@ -337,6 +345,8 @@ internal static partial class GameHost
                     .ConfigureAwait(false);
             else
                 await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token, saveRoot).ConfigureAwait(false);
+            if (Program.NativeSummitProofRoot is not null || NativeSummitPerformance.Current is not null)
+                renderHost.EndSession();
             if (scripted)
             {
                 renderHost.EndSession();
@@ -350,8 +360,9 @@ internal static partial class GameHost
         }
         catch (RendererClosedException error) when (!scripted && !terrainEditFeedback)
         {
-            // Closing the window stops the renderer. A flight or a loading step can notice that before the close watcher.
-            if (await WindowClosesAsync(() => window.Read().Phase).ConfigureAwait(false))
+            // Closing the window stops the renderer and the world. A walking step, a flight or a loading step can notice that
+            // before the close watcher. A recorded fault stays an error.
+            if (runtime.Diagnostics.ReadEmergency().Primary is null && await WindowClosesAsync(() => window.Read().Phase).ConfigureAwait(false))
                 reason = HostStopReason.ExternalCancellation;
             else
                 failure = error;
@@ -372,6 +383,8 @@ internal static partial class GameHost
             slot?.Dispose();
             if (renderHost.Props is { } props)
                 await props.StopAsync().ConfigureAwait(false);
+            if (renderHost.CaveProps is { } caveProps)
+                await caveProps.StopAsync().ConfigureAwait(false);
             exploration?.LooseBodiesOwner?.Dispose();
             terrain?.Stop();
             renderer = renderHost.Current;
@@ -407,7 +420,7 @@ internal static partial class GameHost
         if (failure is not null)
             ExceptionDispatchInfo.Throw(failure);
 
-        if (scripted)
+        if (scripted || Program.NativeSummitProofRoot is not null || NativeSummitPerformance.Current is not null)
         {
             DesktopSmoke.VerifyShutdown(renderer!, requireDebugLayer: !measure, requireNvidia: !useWarp, useWarp: useWarp,
                 expectedSessionIdentity: renderHost.RetentionIdentity);

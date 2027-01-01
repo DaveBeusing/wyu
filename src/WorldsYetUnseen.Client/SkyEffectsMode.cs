@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Connects the saved sky effects to the options of a world session.</summary>
 internal static class SkyEffectsMode
 {
-    internal const string OtherWorld = "This world type has no sky effects. Open a Far Horizon world";
+    internal const string OtherWorld = "This world type has no sky effects. Open a Far Horizon or Summit Sea world";
     internal const string Import = "This world was just imported. Open it again to see them";
     internal const string TestMode = "This test mode uses its own sky";
 
@@ -44,7 +44,7 @@ internal static class SkyEffectsMode
                 : "Not active: The sky is switched off in the console";
         var active = $"Active now: {effects.Describe()}";
         if (effects.Clouds == CloudEffect.Layers && !sceneColor)
-            return $"{active}. Cloud layers are not drawn without scene color output";
+            return $"{active}. Cloud layers{(effects.Rain ? " and rain" : "")} are not drawn without scene color output";
         // Stars, hills and shadows do not use the optical pass that this status describes.
         if (effects is { NightSky: not NightSkyEffect.Aurora, Clouds: CloudEffect.Off, GroundFog: false })
             return active;

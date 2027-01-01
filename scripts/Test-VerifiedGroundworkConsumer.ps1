@@ -334,6 +334,8 @@ try {
         Invoke-HostSmoke $assembly '--r09-observer-contract-proof' 'R09 readiness observer contract PASSED (synthetic; no runtime attribution).'
         dotnet run --project scripts/OrbitGroupProbe -c Release --no-build --no-restore -- --flight-presentation-wait-proof
         if ($LASTEXITCODE) { throw 'Fly-only presentation wait proof failed.' }
+        dotnet run --project scripts/OrbitGroupProbe -c Release --no-build --no-restore -- --climate-preparation-contract-proof
+        if ($LASTEXITCODE) { throw 'Climate preparation evidence contract failed.' }
         Invoke-HostSmoke $assembly '--tree-material-contract-proof' 'PASS: layered tree crowns (28/16 triangles), complete deterministic GWVA/TBN, unchanged bounds and 12 atomic material targets.'
         Invoke-HostSmoke $assembly '--aurora-reference-contract-proof' 'PASS: packaged WYU Aurora fixed-reference inputs, exact schedule/seed/time/pause, finite bounds, stars and CLI rejection; no native world or GPU created.'
         Invoke-HostSmoke $assembly '--volume-aurora-contract-proof' 'PASS: playable Volume Aurora actual clock/save roundtrip, schedule/preview separation, finite sky profile, production 64-brick startup admission/negative controls and 512-brick lease-accounting regression; no native window or GPU created.'

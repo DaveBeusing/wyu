@@ -67,6 +67,8 @@ Die Basisübersicht zeigt bei fehlender Kommunikation ausdrücklich veraltete/of
 | Generator | bis 2 kW, Fach für 40 Kohle |
 | Batterie | 8 kWh, lädt und entlädt mit bis zu 2 kW, ohne Umwandlungsverluste |
 | Schmelzofen | 1 kW, macht mit 2 kWh aus 2 Erz 1 Metall |
+| Werkbank | 1 kW, hält bis zu 8 Stück eines Rezepts |
+| Heizgerät | 1 kW, solange es an ist |
 
 - Eine kWh zählt in Spielzeit. Eine Spielstunde hat 1.500 Simulationsschritte oder 25 Sekunden.
 - Ein Generator verbrennt nur, was Verbraucher und Batterien abnehmen. Verbraucher gehen vor.
@@ -81,16 +83,52 @@ Die Regeln stehen in `PowerRules`, `PowerGrid` und `PowerOperations`. `BaseOpera
 | Batterie | 0,50 × 0,75 × 0,50 m |
 | Schmelze | 0,75 × 1,00 × 0,75 m |
 | Verteiler | 0,25 × 0,25 × 0,25 m |
+| Werkbank | 1,00 × 1,00 × 0,75 m |
+| Heizgerät | 0,50 × 0,75 × 0,50 m |
 
 Ein Kabel zählt von Mitte zu Mitte der beiden Geräte. Der Abbau gibt die vollen Baukosten, das Erz der Kabel und den Inhalt zurück.
 
 Bedienung im Spiel:
 
-- **B** öffnet das Bauen, **1** bis **6** wählen das Bauteil. **C** markiert ein Gerät, **C** am zweiten Gerät legt das Kabel oder entfernt es. Fels und andere Blöcke dürfen nicht im Weg sein. Was später dazwischen gebaut wird, trennt ein Kabel nicht.
-- Der Blick auf ein Gerät bis 4 m Entfernung zeigt Leistung, Ladung, Inhalt und einen Mangel. **U** füllt Kohle oder Erz ein, **Umschalt+U** nimmt Metall, sonst Kohle oder Erz.
+- **B** öffnet das Bauen, **1** bis **8** wählen das Bauteil. **C** markiert ein Gerät, **C** am zweiten Gerät legt das Kabel oder entfernt es. Fels und andere Blöcke dürfen nicht im Weg sein. Was später dazwischen gebaut wird, trennt ein Kabel nicht.
+- Der Blick auf ein Gerät bis 4 m Entfernung zeigt Leistung, Ladung, Inhalt und einen Mangel. **U** füllt Kohle oder Erz ein, **Umschalt+U** nimmt Metall, sonst Kohle oder Erz. An der Werkbank öffnet **U** die Rezepte, **Umschalt+U** nimmt fertige Stücke. Ein Heizgerät schaltet **U** aus und ein.
 - Die Anlage läuft mit jedem Schritt des Spielers und nach einem Flug um dessen Dauer weiter. In Menüs, Listen und geschlossener Welt steht sie still. Der Weltzustand übernimmt sie einmal pro Sekunde, ein Spielstand kann also bis zu einer Sekunde Arbeit auslassen.
-- Kohle liegt in den Höhlen von **Ember Seams**, der Welt hinter **New World**. **E** baut sie ab, **F** zeigt die nächste im Umkreis von 5 m. Sie nimmt etwa ein Zwanzigstel des Schiefers ab 10 m Tiefe ein und wächst nicht nach.
+- Kohle liegt in den Höhlen von **Ember Seams**, der Welt hinter **New World**. **E** baut sie ab, **F** zeigt die nächste im Umkreis von 5 m, mit dem Scanner-Modul von 10 m. Sie nimmt etwa ein Zwanzigstel des Schiefers ab 10 m Tiefe ein und wächst nicht nach.
 - Vorhandene Welten behalten ihren Boden und bekommen keine Kohle. In Testwelten hilft dort die Konsole mit `give coal`.
+
+### Werkbank und erste Rezepte vom 30. Dezember 2026
+
+**Beschlossen:** Die Werkbank kostet 8 Erz und 20 Stein. Rezepte sind ohne Forschung verfügbar, bis es Forschung gibt.
+
+| Rezept | Material je Stück | Arbeit |
+| --- | --- | --- |
+| Kiste | 4 Metall, 5 Stein | 0,4 kWh, 10 Sekunden bei 1 kW |
+| Scanner-Modul | 6 Metall, 4 Kohle | 0,8 kWh, 20 Sekunden bei 1 kW |
+| Grabmodul | 8 Metall, 6 Kohle | 1 kWh, 25 Sekunden bei 1 kW |
+
+- Die Liste zeigt je Rezept Kosten, getragenes Material und was fehlt. **Eingabe** bestellt ein Stück, **T** nimmt fertige Stücke, **X** bricht ab. Während die Liste offen ist, steht die Anlage still.
+- Das Material verlässt das getragene Inventar mit der Bestellung. Abgestellte Kisten zählen nicht mit.
+- Eine Werkbank macht ein Rezept zur Zeit. Fertige und offene Stücke zählen zusammen bis 8.
+- Abbrechen gibt das Material aller offenen Stücke zurück, nur der Fortschritt geht verloren. Passt nicht alles in die Traglast, bleiben die übrigen Stücke im Auftrag.
+- Der Abbau gibt Baukosten, Material und fertige Stücke zurück.
+- Das Scanner-Modul hat einen eigenen Platz in der Ausrüstung. **E** setzt das in der Liste gewählte Modul ein oder nimmt es heraus, und nur an einer Werkbank. Eingesetzt sucht der Scanner 10 m statt 5 m weit. Es wiegt 1 kg und belegt 1 l.
+- Das Grabmodul hat ebenfalls einen eigenen Platz. Eingesetzt gräbt das Werkzeug 5 × 5 × 5 statt 3 × 3 × 3 Geländepunkte, und **H** wechselt zwischen großem und kleinem Loch. Es wiegt 1,5 kg, belegt 1,5 l und braucht beim Graben keinen Strom.
+- Ein großes Loch gibt bis zu 125 Stein. Was nicht in die normale Traglast passt, geht mit einer Meldung verloren. Der kleinste Zielabstand ist 4,5 statt 3,5 m. Auffüllen bleibt bei 3 × 3 × 3 Punkten.
+
+Die Regeln stehen in `WorkbenchRecipes` und `WorkbenchOperations`.
+
+### Heizgerät und warme Räume vom 31. Dezember 2026
+
+**Beschlossen:** Das Heizgerät kostet 6 Erz und 4 Metall.
+
+- **Wärme:** Mit vollem Strom ist das Gerät nach 1 Spielstunde warm, ohne Strom nach 4 Spielstunden kalt. 1 Kohle hält 4 Spielstunden, eine volle Batterie 8. Bei Strommangel wird es langsamer warm.
+- **Raum:** Ein warmes Gerät bringt 100 m³ geschlossenen Raum auf 20 °C, nie darüber. Ist der Raum größer, braucht er mehr Geräte, höchstens 4 für 400 m³.
+- **Geschlossen** ist ein Raum, wenn Blöcke, Geräte und Gelände ihn ringsum umgeben. Gegrabene Räume zählen mit. Ein Spalt bis etwa 25 cm Höhe über dem Boden zählt nicht als Öffnung. Ein Raum darf höchstens 30 m lang und breit und 15 m hoch sein, sonst gilt er als offen. Das Ergebnis ist an jeder Stelle im Raum gleich.
+- **Offen:** Sobald ein Block fehlt, wärmt das Gerät nur noch im Umkreis von 2 m, direkt daneben um 10 °C. Das Gerät selbst behält seine Wärme. Wer das Loch wieder schließt, hat sofort wieder einen warmen Raum.
+- **Türen** gibt es noch nicht. Hinein und hinaus kommt man, indem man Blöcke abbaut und wieder setzt.
+- **Anzeige:** Der Blick auf das Gerät zeigt Verbrauch, Wärme, Lufttemperatur und den Grund, falls der Raum nicht warm wird.
+
+Die Regeln stehen in `RoomHeat`, `RoomSearch` und `PowerRules`. Die Suche verteilt sich auf mehrere Schritte und beginnt neu, wenn sich Gelände oder Blöcke ändern. Der Spielstand hält nur die Wärme und den Schalter des Geräts, der Raum wird immer neu bestimmt.
 
 ## 6. Technologische Einordnung
 

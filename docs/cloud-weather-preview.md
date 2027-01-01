@@ -12,8 +12,11 @@ WorldsYetUnseen.Client.exe --volume-aurora --preview-clouds --preview-night --pr
 
 Clouds, night sky, ground fog and distant hills can also be chosen in the game under **Settings**, **Sky and hills**.
 See [the settings](build-bootstrap.md). The start options below stay available and are never saved.
+Clouds and aurora chosen there also stay in the sky during a flight. Over the globe they use the pass that reads the depth
+of each pixel. The ground keeps the cheaper pass for sky pixels, unless ground fog or cloud layers are chosen. The start
+options draw clouds and aurora over the globe only with ground fog, cloud interior or cloud layers.
 
-Cloud illumination uses four bounded light samples. Full light density is the default; `--preview-cloud-shape-only` selects the measured coarse light-density option and requires `--preview-clouds`. View density retains both noise octaves.
+Cloud illumination uses four bounded light samples. Full light density is the default; `--preview-cloud-shape-only` selects the measured coarse light-density option and requires `--preview-clouds`. View density retains both noise octaves. Clouds and air use a quarter of the width and height (`RenderOpticalQuality.ReducedClouds`). Terrain, aurora, fog, stars and the solar disk keep full resolution. Over the globe of a flight the single layer is drawn at full resolution.
 
 Add `--preview-tree-cutouts` for the existing terrain PBR maps and textured three-whorl tree crowns in the same Far Horizon preview. This reuses the twelve-target immutable appearance, texture residency and atomic publication owner. Existing unattributed rocks keep their ordinary fallback. The tree alpha recipe uses the same0.5 mask cutoff and coverage-adjusted mips; very small mips and equal-alpha groups can prevent exact coverage. This does not add prop shadow casting or qualify the twelve-map route under old six/nine-map R09 receipts. The isolated Audio preview keeps its own visual selection.
 
@@ -57,7 +60,7 @@ and not saved. Without it the recipe above stays in use.
 - It needs the default scene color output. With `WYU_SCENE_COLOR=0` the sky has no clouds.
 - `--preview-cloud-shape-only` has no effect on layers.
 - The march is spread over four frames (`RenderOpticalQuality.TemporalCloudLayers`). Groundwork measured about half the GPU
-  time of the full march. Close clouds are softer during fast flight. Other start options keep the full march.
+  time of the full march. Close clouds are softer during fast flight. The single layer uses its own reduced level.
 - The clouds do not shade the ground, and there is no rain.
 
 The [scene views](scene-views.md) `layers-fair`, `layers-rain` and `layers-storm` show three kinds of weather.
@@ -88,14 +91,22 @@ The consumer requires the regular verified Groundwork package that includes worl
 WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-clouds --preview-cloud-layers --preview-rain --preview-spatial-audio
 ```
 
-`--preview-rain`, or **Rain sound** under **Sky and hills**, lets it rain under the cloud layers. Rain can only be
-heard so far. Drops are not drawn yet. The sound needs the audio preview (`--preview-spatial-audio`).
+`--preview-rain`, or **Rain** under **Sky and hills**, lets it rain under the cloud layers. Drops need the scene color
+output, like the layers themselves. The sound needs the audio preview (`--preview-spatial-audio`). Either works without
+the other. The [scene views](scene-views.md) `rain-shower` and `rain-storm` start in the rain.
 
 - `ReferenceRain` (`wyu.rain.v1`) reads the same slow weather as the clouds. It rains where the rain deck or a
   thunderstorm leads and cloudiness is above 0.7. Meadows get showers of about a minute with minutes between them.
   Highland stays dry. Nothing is saved, because the clock already decides the rain.
 - `RainShelter` keeps the highest surface of terrain and blocks for 24 x 24 columns of 1 m around the player. It looks at
+  the loaded terrain above the player, which reaches 48 to 80 m up, and at blocks up to 96 m. It measures
   up to 16 columns per tick and starts again nearest first after a dig or a build. Roof edges are exact to about 1 m.
+- Picture and sound share one strength. It is read four times a second and eased, so a shower grows evenly.
+- The drops come from the engine pass described in Groundwork's `docs/architecture/rain.md`. The game gives it the strength,
+  the weather clock, the heights of `RainShelter` and the light of a drop. That light follows the light of the cloud layers
+  by day and night. An unknown column stays dry. A new height map is made only when a column changed.
+- Rain rests during a flight. The first tick after the landing takes the current strength without easing.
+- Rain is drawn while walking, beside the craft and among loose rocks. Spectate and flight show none.
 - Rain gets quieter under a roof and is silent deep in a cave. Trees do not keep it off.
 - **Environment** in the settings also sets the rain level.
 
@@ -162,6 +173,9 @@ regions and requests no terrain. The distance fog keeps its own clock.
 
 The [scene views](scene-views.md) `valley-dawn`, `valley-noon` and `dry-dawn` show this directly. By hand, start the game once per seed, create a New Far Horizon World with the seed, press F2
 and choose `Dawn`, later `Daylight`. `Dawn` moves the clock of the separate test world to sunrise.
+
+One recipe covers all visible clouds. An orbit crosses a 256 m weather region within about nine pictures, so a flight keeps
+the weather above its landing pad. It still changes with the clock.
 
 ```powershell
 WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-ground-fog --preview-clouds

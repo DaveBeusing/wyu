@@ -76,13 +76,13 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         if (_device is not null)
             throw new InvalidOperationException("Sky effects must be selected before the graphics device starts.");
         volumeAurora = true;
-        groundFogPreview = options.RequiresForegroundOptics;
+        groundFogPreview = options.UsesForegroundOptics;
     }
     internal Wp11WarpReadback? WarpReadback { get; init; }
     internal R09NativeUploadGate? R09UploadGate { get; private set; }
     internal R09IndependentTexturePressure? TexturePressure { get; } = qualifyR09 && R09IndependentTexturePressure.Requested
         ? new() : null;
-    private VolumeTerrainColorEvaluator? _colorEvaluator;
+    private VolumeTerrainSurfaceEvaluator? _colorEvaluator;
     private D3D12TextureHandoff? _materialStream;
     private D3D12TextureView? _materialCut;
     private MaterialPalette? _renderMaterialPalette;
@@ -92,6 +92,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     private bool _materialRequestsPending;
     private bool _orbitalMaterialCut;
     internal ReferenceProps? Props { get; set; }
+    internal CaveProps? CaveProps { get; set; }
     internal ConstructionVisuals? ConstructionVisuals { get; init; }
     internal ReferenceBiomes? Biomes { get; private set; }
     internal OrbitTerrainMaterials? OrbitMaterials { private get; set; }
@@ -177,18 +178,18 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     internal void SetBiomes(ReferenceBiomes biomes)
     {
         Biomes = biomes;
-        _colorEvaluator = [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, material) => biomes.Color(position, material);
+        _colorEvaluator = [MethodImpl(MethodImplOptions.AggressiveOptimization)] (position, normal, material) => biomes.Color(position, normal, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
         RuntimeHelpers.PrepareDelegate(_colorEvaluator);
-        _ = _colorEvaluator(default, (ushort)ReferenceTerrainMaterial.Basalt);
+        _ = _colorEvaluator(new(0, 1, 0), Vector3.UnitY, (ushort)ReferenceTerrainMaterial.Basalt);
         if (BiomeQueryCounters.Current is { } counters)
             _colorEvaluator = counters.Count(_colorEvaluator);
     }
 
     internal void SetCaveColors()
     {
-        _colorEvaluator = CavePlanet.Color;
+        _colorEvaluator = static (position, _, material) => CavePlanet.Color(position, material);
         if (WarpReadback is { } readback)
             readback.ColorEvaluator = _colorEvaluator;
     }
@@ -222,7 +223,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                     pressure.Attach(renderer);
             }
             if (ConstructionVisuals is { } buildings)
-                buildings.Attach(renderer, Props);
+                buildings.Attach(renderer, Props, CaveProps);
             else
                 Props?.Attach(renderer);
             return renderer;
@@ -390,6 +391,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         SkyHandoffDiagnostics.Mark("owner-create-end");
         _orbitalCapture?.FullFrameTiming?.Register(Current);
         SkyMeasurements.Attach(Current);
+        NativeSummitPerformance.Current?.Attach(Current);
         SunlightMeasurements.Attach(Current);
         WarpReadback?.Attach(Current);
         var context = new EngineModuleContext(clock, timing, _runtime.Reporter, _runtime.StopControl);
@@ -410,6 +412,8 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
         var propsStarted = BiomeMeasurements.Start();
         if (Props is { } props)
             await props.StopAsync().ConfigureAwait(false);
+        if (CaveProps is { } caveProps)
+            await caveProps.StopAsync().ConfigureAwait(false);
         BiomeMeasurements.Write("stop-props", propsStarted);
         SkyHandoffDiagnostics.Mark("previous-props-stopped");
         var renderer = Current;
@@ -459,7 +463,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     }
 }
 
-internal static class ProceduralGlobe
+internal static partial class ProceduralGlobe
 {
     private const int Level = 2;
     private const int TilesPerAxis = 1 << Level;
@@ -527,8 +531,15 @@ internal static class ProceduralGlobe
         };
 
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline) =>
-        Build(planet.Descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null)
+    {
+        var globe = Build(planet.Descriptor, planet.SampleDistantLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
+        // The textured and the grouped globe have their own bounds and keep the plain surface.
+        if (hills is null || textured || mode != MeshMode.Baseline)
+            return globe;
+        var pair = AddHills(globe.Meshes, hills, planet, biomes, token);
+        return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
+    }
 
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
         Func<LatticeCoordinate, ushort> material, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
@@ -660,9 +671,10 @@ internal static class ProceduralGlobe
         }
 
         var material = sampleMaterial(vertex);
-        var color = biomes?.Color(position, material) ??
-            (material == (ushort)ReferenceTerrainMaterial.Basalt ? 0xff6f806au : 0xff76a3c4u);
-        return new(position, material, color);
+        // A deposit is a few metres wide. One of these triangles would show it as a hill of ore.
+        if (biomes is not null && ReferencePlanet.IsDeposit(material))
+            material = (ushort)ReferenceTerrainMaterial.Basalt;
+        return new(position, material, SurfaceColor(position, material, biomes));
     }
 
     private static RenderMesh BuildHalf(HalfPlan half, GlobeSample[] samples, PlanetVector pad, bool marker,
@@ -796,7 +808,7 @@ internal static class ProceduralGlobe
         new(sequence, camera.Sky is not null || camera.Fog is not null ? camera.ClearColor : Space,
             new RenderScene(Matrix4x4.Identity, camera.Tint,
                 Matrix4x4.CreateLookTo(Float(camera.Position), camera.Forward, camera.Up), FieldOfView, 1f, 10_000f)
-            { Sunlight = camera.Sunlight })
+            { Sunlight = camera.Sunlight, Water = camera.Water })
         { Sky = camera.Sky };
 
     internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere)

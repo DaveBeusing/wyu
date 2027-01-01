@@ -22,13 +22,13 @@ jobs:
       run:
         shell: pwsh
     env:
-      GROUNDWORK_RUN_ID: '52796137520'
+      GROUNDWORK_RUN_ID: '53053929751'
       GROUNDWORK_RUN_ATTEMPT: '1'
-      GROUNDWORK_EXPECTED_HEAD_SHA: '955a0f03bc775fc79b7ab62d34c8093ac472bbf0'
-      GROUNDWORK_EXPECTED_MANIFEST_SHA256: '0BEEFF030671D7EDD6DB07FD680ABA19B4B37DDD07ED320422CE45937C987CE2'
-      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.52796137520.1'
-      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.52796137520.1-immutable-complete'
-      GROUNDWORK_ARCHIVE_RECORD_SHA256: 'A1A59B7F04284312D42FF71D26321C34D2C42965D9E2CABB43147C6326897BE9'
+      GROUNDWORK_EXPECTED_HEAD_SHA: '1b8e5d280ef539e640aa29643f022ab0851e7ccf'
+      GROUNDWORK_EXPECTED_MANIFEST_SHA256: 'CEA8C4C398504C46F134240BAC3260A397AAD1D22845788DEBA4C05D18FBE3EF'
+      GROUNDWORK_EXPECTED_VERSION: '0.1.0-dev.53053929751.1'
+      GROUNDWORK_RELEASE_TAG: 'archive-groundwork-0.1.0-dev.53053929751.1-immutable-complete'
+      GROUNDWORK_ARCHIVE_RECORD_SHA256: '41B5D56BA9BE6FE1BE62B05F848C6113C4D40A4751CF06CFB8A9716C51FB5DD4'
       GROUNDWORK_LICENSE_SHA256: 'B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -216,6 +216,8 @@ jobs:
         run: |
           dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --world-catalogue-proof
           if ($LASTEXITCODE -ne 0) { throw 'World catalogue verification failed.' }
+          dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --summit-pass-contract-proof
+          if ($LASTEXITCODE -ne 0) { throw 'Summit pass observation contract failed.' }
       - name: Verify read-only world inspection and reproducible export without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: ./scripts/Test-WorldInspector.ps1

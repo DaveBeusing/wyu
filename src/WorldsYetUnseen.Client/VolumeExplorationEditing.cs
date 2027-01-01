@@ -84,6 +84,8 @@ internal sealed partial class VolumeExploration
         }
         if (!_constructionOpen && Keys.Pressed(input, GameKey.Scan))
             Notice(ScanTerrain(terrain, state));
+        if (!_constructionOpen && Keys.Pressed(input, GameKey.HoleSize))
+            Notice(SwitchHoleSize());
         var saveAndQuit = Keys.Pressed(input, GameKey.SaveAndLeave);
         if (saveAndQuit || Keys.Pressed(input, GameKey.Save))
         {
@@ -110,26 +112,19 @@ internal sealed partial class VolumeExploration
         }
         var center = target.Center;
 
-        if (add && ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings &&
-            Collision(buildings).Intersects(ConstructionCollision.TerrainEditBox(center, Descriptor.CellSizeMeters)))
-        {
-            Notice("Terrain fill is blocked by a construction footprint.");
-            return true;
-        }
-
-        if (add && FillHold(terrain, center) is { } hold)
+        if (add && (BuriedHold(center) ?? FillHold(terrain, center)) is { } hold)
         {
             Notice(hold);
             return true;
         }
 
         OrePreview? approval = null;
-        if (!add && cave is not null && ReadInventory() is { } inventory &&
-            // A 3-vertex-wide brush can affect at most four cells on each axis.
-            InventoryOperations.Acquire(inventory.Items, new MinedDeposits(64, cave.HasCoal ? 64 : 0).Amounts).Status != InventoryChangeStatus.Applied)
+        if (!add && HasOre && ReadInventory() is { } inventory &&
+            // The points of a hole touch one more cell than points on each axis.
+            InventoryOperations.Acquire(inventory.Items, new MinedDeposits(EditCells(target.HalfWidth), HasCoal ? EditCells(target.HalfWidth) : 0).Amounts).Status != InventoryChangeStatus.Applied)
         {
             using var lease = terrain.TryRead();
-            if (lease is null || lease.Info != _published || !InventoryOrePreview.TryCount(lease, cave.Field, center, out var deposits))
+            if (lease is null || lease.Info != _published || !InventoryOrePreview.TryCount(lease, Field, center, out var deposits, target.HalfWidth))
             {
                 Notice(terrain.Statistics.Stopped ? TerrainClosedNotice : "Mining held. Wait for confirmed terrain coverage.");
                 return true;
@@ -139,7 +134,7 @@ internal sealed partial class VolumeExploration
                 var preview = InventoryOperations.Acquire(inventory.Items, deposits.Amounts);
                 if (preview is { Status: InventoryChangeStatus.OverloadConfirmation, ProjectedLoad: { } projected })
                 {
-                    var confirmation = new OrePreview(center, _published.TerrainRevision, inventory.Items.Revision, deposits);
+                    var confirmation = new OrePreview(center, target.HalfWidth, _published.TerrainRevision, inventory.Items.Revision, deposits);
                     if (_oreConfirmation != confirmation || Environment.TickCount64 >= _oreConfirmUntil)
                     {
                         _oreConfirmation = confirmation;
@@ -151,7 +146,7 @@ internal sealed partial class VolumeExploration
                 }
                 else if (preview.Status != InventoryChangeStatus.Applied)
                 {
-                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}");
+                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}{SmallHoleAdvice(target.HalfWidth)}");
                     return true;
                 }
             }
@@ -167,7 +162,7 @@ internal sealed partial class VolumeExploration
     {
         var (beforeOre, beforeCoal) = (CaveOre, CarriedCoal);
         var beforeRevision = ReadInventory()?.Items.Revision ?? 0;
-        var result = await EditAsync(terrain, renderer, state, target.Center, operation,
+        var result = await EditAsync(terrain, renderer, state, Corner(target.Center, -target.HalfWidth), Corner(target.Center, target.HalfWidth), operation,
             cave is null ? (ushort)_material : CavePlanet.ShallowRock, token, approvedOre: approval,
             expectedRevision: target.Revision).ConfigureAwait(false);
         diagnostics?.Write(result == TerrainPublicationOutcome.Presented ? "edit" : "edit-held",
@@ -175,10 +170,25 @@ internal sealed partial class VolumeExploration
         ObserveTerrainEditAudio(result, operation, target.Center);
         var acquired = CaveOre - beforeOre;
         Notice(TerrainEditNotice(result, _published.TerrainRevision, acquired, CaveOre) +
+            (result == TerrainPublicationOutcome.EditLimit ? SmallHoleAdvice(target.HalfWidth) : "") +
             (CarriedCoal > beforeCoal ? FormattableString.Invariant($"\nCoal +{CarriedCoal - beforeCoal} | Inventory {CarriedCoal}") : "") +
             (result == TerrainPublicationOutcome.Presented && ReadInventory() is { FreeGround: false } moved
                 ? GroundNotice(moved.GroundSince(beforeRevision), moved.Items.Count(InventoryItem.Stone)) : ""));
         return result;
+    }
+
+    /// <summary>What a fill would bury, or null. Nobody could open a chest or bundle in the ground.</summary>
+    private string? BuriedHold(LatticeCoordinate center)
+    {
+        if (ReadInventory() is not { } world)
+            return null;
+        var box = ConstructionCollision.TerrainEditBox(center, Descriptor.CellSizeMeters);
+        if (!world.Construction.Blocks.IsEmpty && Collision(world.Construction).Intersects(box))
+            return "Terrain fill is blocked by a construction footprint.";
+        foreach (var owner in world.Items.Containers)
+            if (ConstructionCollision.Intersects(box, InventoryDropSite.ContainerBody(owner.Position)))
+                return $"Terrain fill is blocked by a {(owner.Kind == InventoryContainerKind.Chest ? "chest" : "bundle")}.";
+        return null;
     }
 
     /// <summary>The reason why the player cannot pay for a fill, or null.</summary>
@@ -221,7 +231,7 @@ internal sealed partial class VolumeExploration
 
     private static string TerrainAimNotice(TerrainEditAim target) => target.Status switch
     {
-        TerrainEditAimStatus.NoTarget => "Aim at visible terrain 3.5–10 m away.",
+        TerrainEditAimStatus.NoTarget => $"Aim at visible terrain {AimRange(target.HalfWidth)} m away.",
         TerrainEditAimStatus.CoveragePending => "Terrain edit held. Wait for coverage or aim closer, then try again.",
         TerrainEditAimStatus.QueryBudgetExceeded => "Terrain target query reached its work limit. Aim at closer terrain.",
         TerrainEditAimStatus.Closed => TerrainClosedNotice,
@@ -247,24 +257,26 @@ internal sealed partial class VolumeExploration
 
     private TerrainEditAim AimTerrainEdit(VolumeStreamingCoordinator terrain, PlanetWalkState state, VolumeBrushOperation operation)
     {
+        // Filling keeps the small size. It costs one stone for each point.
+        var halfWidth = operation == VolumeBrushOperation.Remove ? DigHalfWidth : TerrainDigging.HalfWidth;
         var hit = TraceTerrainAim(terrain, state, out var status, out var revision);
         if (status == VolumeQueryStatus.CoverageUnavailable)
             // A closed coordinator refuses every read. Waiting for coverage cannot help there.
             return new(terrain.Statistics.Stopped ? TerrainEditAimStatus.Closed : TerrainEditAimStatus.CoveragePending, QueryStatus: status);
         if (status == VolumeQueryStatus.Clear)
-            return new(TerrainEditAimStatus.NoTarget, QueryStatus: status);
+            return new(TerrainEditAimStatus.NoTarget, QueryStatus: status, HalfWidth: halfWidth);
         if (status == VolumeQueryStatus.BudgetExceeded)
             return new(TerrainEditAimStatus.QueryBudgetExceeded, QueryStatus: status);
         if (status == VolumeQueryStatus.Invalid)
             return new(TerrainEditAimStatus.InvalidQuery, QueryStatus: status);
         if (hit is not { } first)
             return new(TerrainEditAimStatus.QueryRejected, QueryStatus: status);
-        if (first.Distance < 3.5)
-            return new(TerrainEditAimStatus.NoTarget, QueryStatus: status);
+        if (first.Distance < TerrainDigging.NearestAim(halfWidth))
+            return new(TerrainEditAimStatus.NoTarget, QueryStatus: status, HalfWidth: halfWidth);
         var offset = operation == VolumeBrushOperation.Add ? 0.75 : -0.75;
         var center = Descriptor.SampleAt(new PlanetVector(first.Position.X + offset * first.Normal.X,
             first.Position.Y + offset * first.Normal.Y, first.Position.Z + offset * first.Normal.Z)).Vertex;
-        return new(TerrainEditAimStatus.Target, center, first.Material, revision, status);
+        return new(TerrainEditAimStatus.Target, center, first.Material, revision, status, halfWidth);
     }
 
     private VolumeRayHit? TraceTerrainAim(VolumeStreamingCoordinator terrain, PlanetWalkState state,
@@ -296,7 +308,7 @@ internal sealed partial class VolumeExploration
     private Task<TerrainPublicationOutcome> EditAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState state,
         LatticeCoordinate center, VolumeBrushOperation operation, ushort material, CancellationToken token,
         R09EarlyPrebuild? earlyPrebuild = null, OrePreview? approvedOre = null, ulong? expectedRevision = null, long? operationStarted = null) =>
-        EditAsync(terrain, renderer, state, new(center.X - 1, center.Y - 1, center.Z - 1), new(center.X + 1, center.Y + 1, center.Z + 1),
+        EditAsync(terrain, renderer, state, Corner(center, -TerrainDigging.HalfWidth), Corner(center, TerrainDigging.HalfWidth),
             operation, material, token, earlyPrebuild, approvedOre, expectedRevision, operationStarted);
 
     private async Task<TerrainPublicationOutcome> EditAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer, PlanetWalkState state,
@@ -348,15 +360,15 @@ internal sealed partial class VolumeExploration
         // existing bounded recovery of the previous committed terrain.
         if (outcome != TerrainPublicationOutcome.Closed)
             await LoadAsync(terrain, renderer, state.Position, state.Heading, frame, token, recovery: true).ConfigureAwait(false);
-        return outcome == TerrainPublicationOutcome.WorkRejected && IsEditLimitReached(terrain, OverlayLimit)
+        return outcome == TerrainPublicationOutcome.WorkRejected && IsEditLimitReached(terrain, OverlayLimit, (int)(maximum.X - minimum.X) / 2)
             ? TerrainPublicationOutcome.EditLimit : outcome;
     }
 
     /// <summary>Whether a new place can no longer be changed because the world already holds too many changed points.</summary>
-    private static bool IsEditLimitReached(VolumeStreamingCoordinator terrain, int limit)
+    private static bool IsEditLimitReached(VolumeStreamingCoordinator terrain, int limit, int halfWidth = TerrainDigging.HalfWidth)
     {
         using var lease = terrain.TryRead();
-        return lease is not null && lease.EditOverlayBytes > 8 + 32 * (limit - MaximumEditPoints);
+        return lease is not null && lease.EditOverlayBytes > 8 + 32 * (limit - TerrainDigging.Points(halfWidth) - EditCells(halfWidth));
     }
 
     /// <summary>Restores the authoritative reason when closure or staleness surfaced as a later, less specific rejection.</summary>
@@ -380,6 +392,7 @@ internal sealed partial class VolumeExploration
         SuspendAudio();
         _testMenu = _inventoryOpen = _constructionOpen = false;
         CloseWaypoints();
+        _workbench = 0;
         Notice(TerrainClosedNotice);
         return true;
     }
@@ -471,7 +484,8 @@ internal sealed partial class VolumeExploration
     private enum TerrainEditStage { Sealed, Generating }
 
     private readonly record struct TerrainEditAim(TerrainEditAimStatus Status, LatticeCoordinate Center = default,
-        ushort Material = 0, ulong Revision = 0, VolumeQueryStatus QueryStatus = VolumeQueryStatus.Invalid);
+        ushort Material = 0, ulong Revision = 0, VolumeQueryStatus QueryStatus = VolumeQueryStatus.Invalid,
+        int HalfWidth = TerrainDigging.HalfWidth);
 
     // Keep existing diagnostic values stable; retain only reasons the owning API proves.
     private enum TerrainPublicationOutcome
@@ -479,5 +493,5 @@ internal sealed partial class VolumeExploration
         Rejected, Presented, Busy, Stale, Closed, InvalidRequest, WorkRejected, InvalidRegion, PublicationRejected, EditLimit
     }
 
-    private readonly record struct OrePreview(LatticeCoordinate Center, ulong TerrainRevision, ulong InventoryRevision, MinedDeposits Deposits);
+    private readonly record struct OrePreview(LatticeCoordinate Center, int HalfWidth, ulong TerrainRevision, ulong InventoryRevision, MinedDeposits Deposits);
 }

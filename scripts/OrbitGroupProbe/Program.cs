@@ -22,6 +22,18 @@ if (args is ["--read-mesh-upload-observation", var meshObservationPath])
     return;
 }
 
+if (args is ["--climate-preparation-contract-proof"])
+{
+    ClimatePreparationBenchmark.VerifyOutputContract();
+    return;
+}
+
+if (args is ["--climate-preparation", var climateClient])
+{
+    ClimatePreparationBenchmark.Run(climateClient);
+    return;
+}
+
 if (args is ["--globe-build", var globeClient, ..] && args.Length <= 3)
 {
     GlobeBuildBenchmark.Run(globeClient, args.Length == 3 ? int.Parse(args[2], System.Globalization.CultureInfo.InvariantCulture) : 20);
@@ -179,7 +191,8 @@ static void VerifyProduction(string clientAssembly)
     NativeVolumeFullFrameTimingVerifierProbe.VerifyCollector(client);
     var gameplay = Assembly.LoadFrom(Path.Combine(Path.GetDirectoryName(clientPath)!, "WorldsYetUnseen.Gameplay.dll"));
     var planetType = gameplay.GetType("WorldsYetUnseen.Gameplay.ReferencePlanet", throwOnError: true)!;
-    var planet = Activator.CreateInstance(planetType, new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), 42UL)!;
+    var referenceWorld = Enum.Parse(gameplay.GetType("WorldsYetUnseen.Gameplay.ReferenceWorld", throwOnError: true)!, "FarHorizon");
+    var planet = Activator.CreateInstance(planetType, new Guid("d89e4d83-1228-4780-b2c4-1af37f48468e"), 42UL, referenceWorld)!;
     var descriptor = (PlanetDescriptor)planetType.GetProperty("Descriptor")!.GetValue(planet)!;
     var field = (PlanetDensityField)planetType.GetProperty("Field")!.GetValue(planet)!;
     var globe = client.GetType("WorldsYetUnseen.Client.ProceduralGlobe", throwOnError: true)!;

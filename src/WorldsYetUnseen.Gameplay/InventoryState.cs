@@ -14,7 +14,9 @@ public enum InventoryItem : ushort
     Weapon = 6,
     Coal = 7,
     Metal = 8,
-    Stone = 9
+    Stone = 9,
+    ScannerModule = 10,
+    DigModule = 11
 }
 
 public enum InventoryContainerKind : byte
@@ -24,8 +26,9 @@ public enum InventoryContainerKind : byte
     ReliefDrop = 3
 }
 
+/// <param name="NeedsWorkbench">Fitted and removed only at a workbench.</param>
 public readonly record struct InventoryItemDefinition(int Grams, int Milliliters, ushort StackLimit,
-    ushort? EquipmentSlot = null, bool PackedVolumeOnly = false);
+    ushort? EquipmentSlot = null, bool PackedVolumeOnly = false, bool NeedsWorkbench = false);
 
 public static class InventoryItems
 {
@@ -42,6 +45,8 @@ public static class InventoryItems
             InventoryItem.Coal => new(250, 200, 40),
             InventoryItem.Metal => new(500, 100, 40),
             InventoryItem.Stone => new(100, 40, 100),
+            InventoryItem.ScannerModule => new(1_000, 1_000, 1, 4, NeedsWorkbench: true),
+            InventoryItem.DigModule => new(1_500, 1_500, 1, 5, NeedsWorkbench: true),
             _ => default
         };
         return definition.StackLimit != 0;
@@ -80,7 +85,7 @@ public sealed record InventoryState(ulong Revision, ulong NextContainerId, Immut
     public const int BackpackSlots = 8;
     public const int ChestSlots = 24;
     public const int MaximumCarriedRecords = 256;
-    public const int EquipmentSlots = 4;
+    public const int EquipmentSlots = 6;
     public const int DropSlots = MaximumCarriedRecords + EquipmentSlots;
     public const int SectionHeaderBytes = 24;
     public const int StackBytes = 6;
@@ -103,7 +108,11 @@ public sealed record InventoryState(ulong Revision, ulong NextContainerId, Immut
     };
 
     public bool HasBackpack => !Equipped.IsEmpty && Equipped[0].Item == InventoryItem.Backpack;
+    /// <summary>A coat in the bag does not warm.</summary>
+    public bool WearsCoat => Equipped.Any(static stack => stack.Item == InventoryItem.Coat);
     public int CarriedSlots => BaseSlots + (HasBackpack ? BackpackSlots : 0);
+    public bool HasScannerModule => Equipped.Any(static stack => stack.Item == InventoryItem.ScannerModule);
+    public bool HasDigModule => Equipped.Any(static stack => stack.Item == InventoryItem.DigModule);
     public int OreCount => Count(InventoryItem.Ore);
 
     /// <summary>Quantity of one item in the carried inventory. Equipment and containers do not count.</summary>

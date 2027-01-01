@@ -27,7 +27,6 @@ internal static class VolumeCloudInteriorProof
             new[] { "--preview-cloud-interior", "--preview-ground-fog" },
             new[] { "--preview-clouds", "--preview-cloud-interior", "--preview-cloud-interior" },
             new[] { "--preview-clouds", "--preview-cloud-interior", "1" },
-            new[] { "--preview-clouds", "--preview-cloud-interior", "--preview-local-edit-reuse" },
             new[] { "--preview-clouds", "--preview-cloud-interior", "--preview-certified-walking", "--preview-exact-walking" },
         })
         {
@@ -49,10 +48,10 @@ internal static class VolumeCloudInteriorProof
         Require(invalidManual, "Manual options bypassed the cloud prerequisite.");
         var combined = VolumeAuroraOptions.Parse(["--free-test-world", "--preview-clouds", "--preview-cloud-interior",
             "--preview-cloud-shape-only", "--preview-ground-fog", "--preview-tree-cutouts", "--preview-prop-mips",
-            "--preview-bark-brown", "--preview-local-edit-reuse"]);
+            "--preview-bark-brown"]);
         combined.RequireHostMode(true);
         Require(combined.PreviewGroundFog && combined.PreviewCloudInterior && combined.RequiresForegroundOptics &&
-            combined.PreviewLocalEditReuse && combined.PreviewBarkBrown, "Combined visual options were lost.");
+            combined.PreviewBarkBrown, "Combined visual options were lost.");
 
         var position = new PlanetVector(16, 4137, 16);
         const ulong tick = 12345;
@@ -69,9 +68,11 @@ internal static class VolumeCloudInteriorProof
             CloudLightDensityQuality.Full, out var actual) && actual.GroundFog is null &&
             actual.Clouds is not null && actual.Optical is { VolumeForeground: true },
             "Actual regional clouds must reach the foreground request without a ground-fog request.");
-        Require(oldSky.Optical is { Quality: RenderOpticalQuality.FullResolution128 } && newSky.Optical is { Quality: RenderOpticalQuality.FullResolution128 } &&
-            VolumeAuroraProfile.Apply(basis, 42, tick, .5, layered).Optical is { Quality: RenderOpticalQuality.TemporalCloudLayers },
-            "Only cloud layers may spread their march over several frames.");
+        Require(oldSky.Optical is { Quality: RenderOpticalQuality.ReducedClouds } && newSky.Optical is { Quality: RenderOpticalQuality.ReducedClouds } &&
+            VolumeAuroraProfile.Apply(basis, 42, tick, .5, clouds with { PreviewCloudShapeOnly = true }).Optical is { Quality: RenderOpticalQuality.ReducedClouds } &&
+            VolumeAuroraProfile.Apply(basis, 42, tick, .5, layered).Optical is { Quality: RenderOpticalQuality.TemporalCloudLayers } &&
+            VolumeAuroraProfile.Apply(basis, 42, tick, .5, new()).Optical is { Quality: RenderOpticalQuality.FullResolution128 },
+            "Each kind of clouds needs its own fast level, and a sky without clouds keeps the full one.");
         // The layers replace the single cloud, at every hour and on the flight route as well.
         foreach (var hour in new ulong[] { 0, 9_000, 18_000, 27_000 })
         {

@@ -153,7 +153,11 @@ internal sealed partial class VolumeExploration
         async ValueTask<bool> CommitStepAsync()
         {
             bool committed = await CommitLooseBodyStepAsync(terrain, owner, measurement is null ? null : measurement.Prepare, token).ConfigureAwait(false);
-            if (committed) demo.Adopted();
+            if (committed)
+            {
+                demo.Adopted();
+                ObserveRain(terrain, player.Position);
+            }
             return committed;
         }
 
@@ -198,13 +202,13 @@ internal sealed partial class VolumeExploration
         var pending = world.State.Read().PendingFaultGeneration;
         if (_ports.ValuePreparation!.TryPrepare(candidates, _ports.Committed.Read().Root, pending, [], default,
             out var prepared) != ValuePreparationStatus.Prepared)
-            throw new InvalidOperationException("Could not prepare the fleet value barrier.");
+            throw WorldFailure("Could not prepare the fleet value barrier.");
         var outcome = _ports.ValueFinalization!.TryFinalize(prepared);
         if (outcome.Stamp is not { } stamp)
-            throw new InvalidOperationException($"Fleet value barrier failed ({outcome.Status}); committed rocks retained.");
+            throw WorldFailure($"Fleet value barrier failed ({outcome.Status}); committed rocks retained.");
         _looseBodyObserver ??= new ExplorationObserver(stamp.World);
         if (_ports.Observer.TryPublish(new(stamp, pending, _looseBodyObserver)) != ObserverPublication.Published)
-            throw new InvalidOperationException("Could not publish the fleet observer.");
+            throw WorldFailure("Could not publish the fleet observer.");
         return outcome;
     }
     private async ValueTask<ValueCandidateSet> SealFleetValuesAsync(CancellationToken token)
@@ -214,7 +218,7 @@ internal sealed partial class VolumeExploration
         var drain = await _ports.Borrow.CloseAndDrainAsync(request, world.CreateBorrowedDrainDeadline()).ConfigureAwait(false);
         if (drain != BorrowDrainStatus.Drained ||
             _ports.ValueCandidates!.SealCandidates(request, out var candidates) != ValueCandidateSealStatus.Sealed)
-            throw new InvalidOperationException("Unable to seal the fleet value barrier.");
+            throw WorldFailure("Unable to seal the fleet value barrier.");
         return candidates;
     }
 }

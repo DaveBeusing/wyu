@@ -11,6 +11,7 @@ internal static class GameplayAudioProof
     {
         try
         {
+            VerifyAmbienceQueueAdmission();
             GameplayAudioSaveProof.Verify(Path.Combine(Path.GetTempPath(), "wyu-audio-save-proof-" + Guid.NewGuid().ToString("N")));
             VerifyPublishedMaterial();
             VerifyListenerStereo();
@@ -70,10 +71,39 @@ internal static class GameplayAudioProof
             GameHost.VerifyGameplayActionAudio();
             VerifyRain(player);
             GameHost.VerifyRainAudio();
+            GameHost.VerifySnowfall();
             Console.WriteLine("PASS: CPU-only game audio mixer command fixture: original PCM, mute, suspension, machinery, canonical stride and discontinuity guards. Native/publication/save acceptance remains open.");
             return 0;
         }
         catch(Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void VerifyAmbienceQueueAdmission()
+    {
+        var player = new PlanetWalkState(new(0,4096,0),new(1,0,0),default);
+        var samples = new float[512];
+        // Leave each short queue suffix available, including admission of only
+        // one loop. Environment volume zero must apply before either loop sounds.
+        for (int available = 0; available <= 6; available++)
+        {
+            using var audio = new GameplayAudioRuntime(openDevice:false);
+            audio.SetLevels(1,1,0,false);
+            audio.ObserveListener(player,Vector3.UnitX);
+            audio.RenderProof(samples);
+            for (int i=available;i<256;i++) audio.ObserveListener(player,Vector3.UnitX);
+            audio.Ambience(0);
+            audio.RenderProof(samples);
+            Check(!Nonzero(samples),$"Queue suffix {available} started ambience before its environment level");
+            audio.ObserveListener(player,Vector3.UnitX);
+            audio.Ambience(0);
+            audio.RenderProof(samples);
+            Check(!Nonzero(samples) && audio.StatisticsProof() is { StartedVoices: 2, ActiveVoices: 2 },
+                $"Queue suffix {available} failed to recover exactly two silent ambience loops");
+            audio.SetLevels(1,1,1,false);
+            audio.Ambience(1);
+            audio.RenderProof(samples);
+            Check(Nonzero(samples) && audio.StatisticsProof() is { StartedVoices: 2, ActiveVoices: 2 },
+                "Restored cave ambience was silent or restarted its loops");
+        }
     }
     private static void VerifyStrideGaps()
     {

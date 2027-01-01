@@ -25,6 +25,8 @@ Without a valid name the program lists all views and exits.
 | `layers-fair` | separate cumulus below thin cirrus | 486 | 48,000 | 0 / 0.45 |
 | `layers-rain` | closed rain deck | 351 | 9,000 | 0 / 0.45 |
 | `layers-storm` | cumulonimbus with anvils | 704 | 9,000 | 0 / 0.45 |
+| `rain-shower` | ordinary rain by day | 351 | 80,280 | 0 / 0.05 |
+| `rain-storm` | heavy rain of the thunderstorm in `layers-storm` | 704 | 9,000 | 0 / 0.05 |
 | `sky-noon` | sky at noon, no clouds or aurora | 42 | 9,000 | 2.92 / 0.60 |
 | `sky-dusk` | same camera, sun 8 degrees below the horizon | 42 | 18,800 | 2.92 / 0.60 |
 | `sky-night` | same camera at midnight | 42 | 27,000 | 2.92 / 0.60 |
@@ -38,6 +40,8 @@ The exact options of each view are in `src/WorldsYetUnseen.Client/SceneView.cs`.
 
 The three `layers-` views use the places and cameras of the `clouds-` views with `--preview-cloud-layers`. A flight to
 orbit from there passes through the clouds.
+
+The two `rain-` views add `--preview-rain`. Their showers last about 20 seconds, so take a picture early.
 
 - The clock runs on from the given tick. Take a picture soon after the start; the light changes visibly within half a minute.
 - Every start creates a new free test world under `%LOCALAPPDATA%\WorldsYetUnseen\SceneViews`. Other saves are never opened. The folder can be deleted at any time.
@@ -54,6 +58,7 @@ During takeoff and landing they reach 800 m, so the horizon keeps its place when
 It works with the other preview options and is off by default. The scene views `open-valley` and `ridge-layers` use it.
 
 The hills are a coarse picture of the generated land. They have no collision, and terrain shadows still end at 64 m.
+In flight the globe shows the same hills up to 800 m around the landing pad, so the horizon stays in place when the view changes.
 Trees stand on them up to 400 m and rocks up to 192 m, thinner with distance ([details](wp16-props.md#props-on-distant-terrain)). Caves, digging and buildings outside the box do not appear in them. Saves do not change.
 
 ```powershell

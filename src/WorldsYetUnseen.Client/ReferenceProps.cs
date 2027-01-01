@@ -28,9 +28,10 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private static readonly Lazy<D3D12PropAsset[]> OrbitAssets = new(() => CreateOrbitAssets(false));
     private static readonly Lazy<D3D12PropAsset[]> UvOrbitAssets = new(() => CreateOrbitAssets(true));
     private static readonly Lazy<D3D12PropAsset[]> StoneAssets = new(() =>
-        [Assets.Value[0], ReferenceStones.Boulder, Assets.Value[2], ReferenceStones.ScreeAsset]);
-    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, shadows);
+        [Assets.Value[0], ReferenceStones.Boulder, TreeUvMaterials.Enabled ? ReferenceFoliage.TexturedTree : Assets.Value[2], ReferenceStones.ScreeAsset]);
+    private readonly D3D12PropAsset[] _assets = SelectAssets(orbitBoulder, texturedStones, distant, planet.Climate is not null, shadows);
     private readonly ReferenceBiomes _biomes = new(planet);
+    private readonly ReferenceGroves _groves = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
     private readonly Dictionary<PropCellKey, LatticeCoordinate[]> _supports = [];
     private readonly Dictionary<PropCellKey, PlanetVector>? _observedBoulders = orbitBoulder && observeBoulder ? [] : null;
     private D3D12PropCells? _stream;
@@ -65,7 +66,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
 
     internal void Attach(D3D12Renderer renderer)
     {
-        var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 8),
+        var stream = new D3D12PropCells(new(CellCapacity, CellCapacity, InstanceCapacity, InstanceCapacity, 2 * _assets.Length),
             InstancesPerCell, planet.Descriptor.Seed, Recipe, _assets, Fade);
         renderer.AttachPropCells(stream);
         UseAttachedStream(stream);
@@ -383,11 +384,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 var up = Unit(surface);
                 var elevation = ExpectedElevation(surface);
                 supports.Add(planet.Descriptor.SampleAt(Scale(up, radius + elevation)).Vertex);
-                if (!TryStand(lease, ordinal, hash, up, elevation, hits, out var kind, out var foot, out var ground))
+                if (!TryStand(lease, ordinal, hash, up, elevation, hits, out var kind, out var size, out var foot, out var ground))
                     continue;
                 if (placements.Count == 0)
                     origin = foot;
-                placements.Add(Place(ordinal, kind, hash, up, foot, origin, ground));
+                placements.Add(Place(ordinal, kind, size, hash, up, foot, origin, ground));
             }
             result.Add(new(request, origin, placements.ToArray(), supports.ToArray()));
         }
@@ -396,9 +397,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
 
     /// <summary>What a candidate becomes on the published ground, if anything. Drawing and collision share this answer.</summary>
     private bool TryStand(VolumeStreamingLease lease, uint ordinal, ulong hash, PlanetVector up, double elevation,
-        Span<VolumeRayHit> hits, out int kind, out PlanetVector foot, out PlanetVector ground)
+        Span<VolumeRayHit> hits, out int kind, out float size, out PlanetVector foot, out PlanetVector ground)
     {
-        (kind, foot, ground) = (0, default, default);
+        (kind, size, foot, ground) = (0, Size(hash), default, default);
         var radius = planet.Descriptor.RadiusMeters;
         var ray = lease.Raycast(Scale(up, radius + elevation + SampleReach), Scale(up, radius + elevation - SampleReach), hits);
         if (ray.Status != VolumeQueryStatus.Contact || Dot(up, hits[0].Normal) < MinimumSlope)
@@ -406,6 +407,15 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         (foot, ground) = (hits[0].Position, hits[0].Normal);
         if (ClearsLandingPad(foot))
             return false;
+        if (planet.Climate is { } climate)
+        {
+            // The generated ground decides, not the mesh. So a plant stays the same when the window reaches it or a player digs beside it.
+            kind = (int)ReferencePlants.Choose(climate.Evaluate(Scale(up, radius + elevation)), _groves, up,
+                elevation - climate.WaterLevel(up), ordinal, hash, out var tree);
+            if (tree > 0)
+                size = tree;
+            return kind != (int)ReferencePlant.None;
+        }
         var biome = _biomes.Evaluate(foot).Dominant;
         kind = Kind(ordinal, biome);
         return kind != 0 || biome != ReferenceBiome.Highland || (hash & 1) != 0;
@@ -443,33 +453,31 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     };
 
     // Keep the initial landing/launch footprint clear.
-    private static bool ClearsLandingPad(PlanetVector foot) =>
-        Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
+    private bool ClearsLandingPad(PlanetVector foot) => planet.HasSea
+        ? planet.PredictSpawn() is { } start && Length(Subtract(foot, start)) < 6
+        : Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
 
-    private PropPlacement Place(uint ordinal, int kind, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin,
+    private PropPlacement Place(uint ordinal, int kind, float scale, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin,
         PlanetVector ground)
     {
         var normalVector = Vector3.Normalize(new((float)up.X, (float)up.Y, (float)up.Z));
         var tilt = ReferenceStones.Tilt(normalVector);
         var spin = Spin(hash);
         var delta = Subtract(foot, origin);
-        var tint = kind switch
-        {
-            0 => 0xff397b57u,
-            1 => 0xff8d8e99u,
-            2 => 0xff286933u,
-            _ => 0xff71788du,
-        };
+        // The Orbit Demo boulder keeps its single color, because its mesh holds no light.
+        var tint = orbitBoulder && kind == 1 ? 0xff8d8e99u : ReferenceFoliage.Tint(kind, hash);
         tint = PropUvMaterials.InstanceTint(_assets[kind], tint);
         tint = TreeUvMaterials.InstanceTint(_assets[kind], tint);
         var rotation = tilt * spin;
         var offset = Vector3.Zero;
-        var scale = Size(hash);
         if (texturedStones && kind is (1 or 3))
         {
             (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
             tint = ReferenceStones.Tint(hash);
         }
+        // A fallen trunk lies along the slope.
+        else if (kind == (int)ReferencePlant.DeadWood)
+            rotation = ReferenceStones.Tilt(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z))) * spin;
         return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
     }
 
@@ -504,24 +512,26 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return value ^ (value >> 31);
     }
 
-    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant, bool shadows)
+    private static D3D12PropAsset[] SelectAssets(bool orbitBoulder, bool texturedStones, bool distant, bool undergrowth, bool shadows)
     {
         var assets = texturedStones ? StoneAssets.Value : orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
+        if (undergrowth)
+            assets = [.. assets, .. ReferenceFoliage.Undergrowth];
         if (distant)
             assets = WithDistantRange(assets);
         return shadows ? WithShadows(assets) : assets;
     }
 
-    // Grass casts none: its tufts are only half a metre high.
+    // Grass casts none: its blades are thinner than a texel of the shadow maps.
     private static D3D12PropAsset[] WithShadows(D3D12PropAsset[] assets) =>
         [.. assets.Select(static (asset, index) => index == GrassModelIndex ? asset : asset with { CastsShadow = true })];
 
     private static D3D12PropAsset[] CreateAssets() =>
     [
-        new(new(1, 1, 0.65f, 32, 10, 14), Tuft(0.5f, 0.16f, 3), Tuft(0.5f, 0.2f, 2)),
-        new(new(2, 2, 1.35f, 128, 18, 23), Cone(0.95f, 0, 0.8f, 7), Cone(0.95f, 0, 0.8f, 4)),
-        TreeUvMaterials.Enabled ? TreeUvMaterials.Asset() : new(new(3, 3, 4.5f, 128, 22, 28), Tree(7), Tree(4)),
-        new(new(4, 4, 0.9f, 128, 17, 22), Cone(0.72f, 0, 0.46f, 6), Cone(0.72f, 0, 0.46f, 3)),
+        new(new(1, 1, 0.65f, 32, 10, 14), ReferenceFoliage.Grass(0), ReferenceFoliage.Grass(1)),
+        new(new(2, 2, 1.35f, 128, 18, 23), ReferenceFoliage.Rock(0), ReferenceFoliage.Rock(1)),
+        TreeUvMaterials.Enabled ? TreeUvMaterials.Asset() : new(new(3, 3, 4.5f, 128, 22, 28), ReferenceFoliage.Tree(0), ReferenceFoliage.Tree(1)),
+        new(new(4, 4, 0.9f, 128, 17, 22), ReferenceFoliage.Scree(0), ReferenceFoliage.Scree(1)),
     ];
 
     private static D3D12PropAsset[] CreateOrbitAssets(bool uvMaterials)
@@ -534,43 +544,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         return assets;
     }
 
-    private static RenderMesh Tuft(float height, float width, int blades)
-    {
-        var vertices = new Vector3[blades * 3];
-        var indices = new uint[blades * 6];
-        for (var i = 0; i < blades; i++)
-        {
-            var offset = 3 * i;
-            var angle = i * MathF.PI / blades;
-            var side = new Vector3(MathF.Cos(angle) * width, 0, MathF.Sin(angle) * width);
-            vertices[offset] = -side;
-            vertices[offset + 1] = side;
-            vertices[offset + 2] = side / 2 + Vector3.UnitY * height;
-            var first = (uint)offset;
-            uint[] face = [first, first + 1, first + 2, first + 2, first + 1, first];
-            face.CopyTo(indices, 6 * i);
-        }
-        return RenderMesh.Create(vertices, indices);
-    }
-
     internal static RenderMesh UnmappedTree(int sides) => LayeredTree(sides);
-
-    private static RenderMesh Tree(int sides)
-    {
-        var trunk = Cone(0.2f, 0, 2.25f, sides);
-        var crown = Cone(1.25f, 1.2f, 4.2f, sides);
-        var vertices = new Vector3[trunk.Positions.Length + crown.Positions.Length];
-        trunk.Positions.CopyTo(vertices);
-        crown.Positions.CopyTo(vertices.AsSpan(trunk.Positions.Length));
-        var colors = new uint[vertices.Length];
-        Array.Fill(colors, 0xff48789bu, 0, trunk.Positions.Length);
-        Array.Fill(colors, 0xffffffffu, trunk.Positions.Length, crown.Positions.Length);
-        var indices = new uint[trunk.Indices.Length + crown.Indices.Length];
-        trunk.Indices.CopyTo(indices);
-        for (var i = 0; i < crown.Indices.Length; i++)
-            indices[trunk.Indices.Length + i] = crown.Indices[i] + (uint)trunk.Positions.Length;
-        return RenderMesh.Create(vertices, indices, colors);
-    }
 
     private static RenderMesh Cone(float radius, float bottom, float top, int sides)
     {

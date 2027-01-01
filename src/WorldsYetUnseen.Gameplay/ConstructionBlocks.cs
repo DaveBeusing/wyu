@@ -20,6 +20,11 @@ public static class ConstructionBlocks
     private static readonly ConstructionBlockDefinition Smelter = new(PowerDeviceKind.Smelter, 3, 4, 3, [new(InventoryItem.Ore, 16)]);
     private static readonly ConstructionBlockDefinition Junction = new(PowerDeviceKind.Junction, 1, 1, 1, [new(InventoryItem.Ore, 1)]);
 
+    private static readonly ConstructionBlockDefinition Workbench = new(PowerDeviceKind.Workbench, 4, 4, 3,
+        [new(InventoryItem.Ore, 8), new(InventoryItem.Stone, 20)]);
+    private static readonly ConstructionBlockDefinition Heater = new(PowerDeviceKind.Heater, 2, 3, 2,
+        [new(InventoryItem.Ore, 6), new(InventoryItem.Metal, 4)]);
+
     public static bool TryGet(ConstructionBlockType type, out ConstructionBlockDefinition definition)
     {
         definition = type switch
@@ -32,6 +37,8 @@ public static class ConstructionBlocks
             ConstructionBlockType.Junction => Junction,
             ConstructionBlockType.StoneCube => StoneCube,
             ConstructionBlockType.StoneLong => StoneLong,
+            ConstructionBlockType.Workbench => Workbench,
+            ConstructionBlockType.Heater => Heater,
             _ => default
         };
         return definition.SizeX != 0;

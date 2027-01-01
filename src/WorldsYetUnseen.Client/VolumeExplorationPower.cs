@@ -14,7 +14,8 @@ internal sealed partial class VolumeExploration
     private static readonly ImmutableArray<ConstructionBlockType> BuildTypes =
     [
         ConstructionBlockType.StoneCube, ConstructionBlockType.StoneLong, ConstructionBlockType.FuelGenerator,
-        ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction
+        ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction, ConstructionBlockType.Workbench,
+        ConstructionBlockType.Heater
     ];
     private int _powerSteps;
     private bool _powerShort;
@@ -31,31 +32,39 @@ internal sealed partial class VolumeExploration
         if (!ReferenceEquals(next, current.Power))
         {
             // A refused commit keeps the steps for the next frame.
-            if (!await CommitPowerAsync(terrain, current, current with { Power = next }, token).ConfigureAwait(false))
+            if (!await CommitStateAsync(terrain, current, current with { Power = next }, token).ConfigureAwait(false))
                 return;
         }
         _powerSteps = 0;
-        var isShort = !next.Devices.IsEmpty && PowerGrid.Read(next).Networks.Any(static network => network.IsShort);
+        // A device without a cable is not short of power. Its own display says that it is not connected.
+        var isShort = !next.Cables.IsEmpty && PowerGrid.Read(next).Networks.Any(network => network.IsShort &&
+            next.Cables.Any(cable => cable.First == network.Id));
         if (isShort && !_powerShort)
             Notice("Power shortage. Refuel a generator or build another one.");
         _powerShort = isShort;
     }
 
-    private async Task<bool> CommitPowerAsync(VolumeStreamingCoordinator terrain, CaveInventory current, CaveInventory next, CancellationToken token)
+    private async Task<bool> CommitStateAsync(VolumeStreamingCoordinator terrain, CaveInventory current, CaveInventory next, CancellationToken token)
     {
         terrain.BeginTick(await BeginAsync(token).ConfigureAwait(false));
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
         if (!CommitInventoryRoot(cut, current, next, token))
             return false;
-        // The shown preview does not depend on the charge, so it stays valid for the next state.
-        if (_buildPreview is { Command: { } command } preview && ReferenceEquals(command.Base, current) &&
-            ReferenceEquals(current.Items, next.Items))
-            _buildPreview = preview with { Command = command with { Base = next } };
+        KeepBuildPreview(current, next);
         _nextPowerHint = 0;
         return true;
     }
 
-    /// <summary>U puts coal or ore into the device in view. Shift+U takes finished metal, or else the coal or ore.</summary>
+    /// <summary>The shown preview does not depend on the charge or on health, so it stays valid for the next state.</summary>
+    private void KeepBuildPreview(CaveInventory current, CaveInventory next)
+    {
+        if (_buildPreview is { Command: { } command } preview && ReferenceEquals(command.Base, current) &&
+            ReferenceEquals(current.Items, next.Items))
+            _buildPreview = preview with { Command = command with { Base = next } };
+    }
+
+    /// <summary>U puts coal or ore into the device in view. Shift+U takes finished metal, or else the coal or ore.
+    /// At a workbench U opens its recipes and Shift+U takes finished pieces. A heater is switched on and off.</summary>
     private async Task<bool> HandlePowerAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, InputSnapshot input,
         CancellationToken token)
     {
@@ -72,8 +81,13 @@ internal sealed partial class VolumeExploration
             return true;
         }
         var take = Keys.Held(input, GameKey.Second);
+        if (device.Kind == PowerDeviceKind.Workbench && !take)
+        {
+            OpenWorkbench(device.Id);
+            return true;
+        }
         var (change, message) = UsePowerDevice(current, device, take);
-        if (change is { } applied && !await CommitPowerAsync(terrain, current,
+        if (change is { } applied && !await CommitStateAsync(terrain, current,
             current with { Power = applied.Power, Items = applied.Inventory, OreApproval = null }, token).ConfigureAwait(false))
             message = "The change was held. Nothing changed. Try again.";
         Notice(message);
@@ -83,6 +97,12 @@ internal sealed partial class VolumeExploration
     /// <summary>Moves as much as fits. Without a change the message names the reason.</summary>
     internal static (PowerChange? Change, string Message) UsePowerDevice(CaveInventory current, PowerDevice device, bool take)
     {
+        if (device.Kind == PowerDeviceKind.Workbench)
+            return device.Output == 0 ? (null, "Nothing is finished yet.") :
+                TakeFrom(current, device, PowerOperations.OutputOf(device)!.Value, device.Output);
+        if (device.Kind == PowerDeviceKind.Heater)
+            return PowerOperations.Switch(current.Power, device.Id, out var switched) == PowerChangeStatus.Applied
+                ? (new(PowerChangeStatus.Applied, switched, current.Items), $"Heater {(device.Input == 0 ? "off" : "on")}.") : (null, "The heater cannot be switched now.");
         if (device.Kind is not (PowerDeviceKind.FuelGenerator or PowerDeviceKind.Smelter))
             return (null, $"The {DeviceName(device.Kind)} holds no items.");
         var input = device.Kind == PowerDeviceKind.Smelter ? InventoryItem.Ore : InventoryItem.Coal;
@@ -100,6 +120,12 @@ internal sealed partial class VolumeExploration
         var available = item == InventoryItem.Metal ? device.Output : device.Input;
         if (available == 0)
             return (null, $"The {DeviceName(device.Kind)} is empty.");
+        return TakeFrom(current, device, item, available);
+    }
+
+    private static (PowerChange? Change, string Message) TakeFrom(CaveInventory current, PowerDevice device, InventoryItem item, int available)
+    {
+        var name = LowerName(item);
         // Take what fits without an overload.
         for (int quantity = available; quantity > 0; quantity--)
         {
@@ -129,12 +155,12 @@ internal sealed partial class VolumeExploration
         {
             _nextPowerHint = now + 200;
             _powerHint = ReadInventory() is { } current && AimPowerDevice(terrain, player, current) is { } device
-                ? DescribePowerDevice(current.Power, device, Keys) : null;
+                ? DescribePowerDevice(current.Power, device, Keys, device.Kind == PowerDeviceKind.Heater ? DescribeRoom(device.Id) : null) : null;
         }
         return _powerHint is null ? null : JoinSidebar(_powerHint, CurrentNotice);
     }
 
-    internal static string DescribePowerDevice(PowerState power, PowerDevice device, KeyBindings keys)
+    internal static string DescribePowerDevice(PowerState power, PowerDevice device, KeyBindings keys, string? room = null)
     {
         var reading = PowerGrid.Read(power);
         var flow = reading.Devices.First(candidate => candidate.Id == device.Id);
@@ -155,6 +181,13 @@ internal sealed partial class VolumeExploration
                 text.Append(FormattableString.Invariant(
                     $"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.SmelterWatts)} kW\nOre {device.Input}/{PowerRules.OreCapacity} · metal {device.Output}/{PowerRules.MetalCapacity} · next {100L * device.Energy / PowerRules.MetalEnergy} %\n"));
                 break;
+            case PowerDeviceKind.Workbench:
+                text.Append(FormattableString.Invariant($"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.WorkbenchWatts)} kW\n{DescribeOrder(device)}\n"));
+                break;
+            case PowerDeviceKind.Heater:
+                text.Append(device.Input != 0 ? "Off" : FormattableString.Invariant($"Uses {Kilowatts(-flow.Watts)} of {Kilowatts(PowerRules.HeaterWatts)} kW"))
+                    .Append(FormattableString.Invariant($"\nHeat {Math.Floor(100 * RoomHeat.Level(device)):0} %\n{(room is null ? "" : $"{room}\n")}"));
+                break;
         }
         if (!power.Cables.Any(cable => cable.First == device.Id || cable.Second == device.Id))
             text.Append(FormattableString.Invariant($"Not connected. Press {keys.Name(GameKey.Build)}, then {keys.Name(GameKey.Cable)} to lay a cable."));
@@ -171,6 +204,10 @@ internal sealed partial class VolumeExploration
             text.Append(FormattableString.Invariant($"\n\n{use} add coal · {keys.Name(GameKey.Second)}+{use} take coal"));
         else if (device.Kind is PowerDeviceKind.Smelter)
             text.Append(FormattableString.Invariant($"\n\n{use} add ore · {keys.Name(GameKey.Second)}+{use} take metal or ore"));
+        else if (device.Kind is PowerDeviceKind.Workbench)
+            text.Append(FormattableString.Invariant($"\n\n{use} recipes · {keys.Name(GameKey.Second)}+{use} take finished"));
+        else if (device.Kind is PowerDeviceKind.Heater)
+            text.Append(FormattableString.Invariant($"\n\n{use} switch {(device.Input == 0 ? "off" : "on")}"));
         return text.ToString();
 
         static string Kilowatts(int watts) => (watts / 1000d).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
@@ -183,7 +220,7 @@ internal sealed partial class VolumeExploration
         if (!current.Power.TryGetDevice(_cableFrom, out _))
             _cableFrom = 0;
         if (hit is not { BlockId: > 0 } aimed || !current.Power.TryGetDevice(aimed.BlockId, out _))
-            Notice(hold ?? "Aim at a generator, battery, smelter or junction within 4 m.");
+            Notice(hold ?? "Aim at a generator, battery, smelter, workbench, heater or junction within 4 m.");
         else if (_cableFrom == aimed.BlockId)
         {
             _cableFrom = 0;
@@ -231,8 +268,19 @@ internal sealed partial class VolumeExploration
         PowerDeviceKind.FuelGenerator => "coal generator",
         PowerDeviceKind.Battery => "battery",
         PowerDeviceKind.Smelter => "smelter",
+        PowerDeviceKind.Workbench => "workbench",
+        PowerDeviceKind.Heater => "heater",
         _ => "junction"
     };
+
+    private static string ItemName(InventoryItem item) => item switch
+    {
+        InventoryItem.ScannerModule => "Scanner module",
+        InventoryItem.DigModule => "Dig module",
+        _ => item.ToString()
+    };
+
+    private static string LowerName(InventoryItem item) => ItemName(item).ToLowerInvariant();
 
     private static string BlockName(ConstructionBlockType type) =>
         ConstructionBlocks.TryGet(type, out var block) && block.Device is { } device ? DeviceName(device) :

@@ -1,4 +1,44 @@
 # WYU Windows alpha build and verification
+The current consumer uses twelve exact original packages at `0.1.0-dev.53053929751.1`,
+source `1b8e5d280ef539e640aa29643f022ab0851e7ccf`, from successful regular
+[master-push producer 53053929751, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53053929751/attempts/1).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53053929751.1-immutable-complete)
+contains twelve unchanged packages, the original manifest, exact-source LICENSE and archive record.
+Manifest SHA-256: `CEA8C4C398504C46F134240BAC3260A397AAD1D22845788DEBA4C05D18FBE3EF`;
+archive record: `41B5D56BA9BE6FE1BE62B05F848C6113C4D40A4751CF06CFB8A9716C51FB5DD4`;
+original artifact ZIP: `22AF463B918AC4B0011947CC6600012F42AF7993542EBDAA6F7085967C767837`.
+All fifteen published assets were freshly downloaded and matched the reviewed inventory.
+The LICENSE digest remains `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7`.
+
+This handoff adds the optional terrain-only response to falling snow from Groundwork #564.
+WYU conservatively excludes local construction, water and resident ore/coal; no terrain,
+world identity, resource budget or checkpoint format changes. It also retains the compatible
+CPU validation and cooker fixes through source `1b8e5d28`. Packaging grants no installed,
+owner visual, performance or default qualification. See [Summit Sea](summit-sea.md#integration-boundary)
+and the bounded [native diagnostic](native-summit-proof.md) for the applicable scope.
+
+## Previous Summit Sea handoff
+
+The preceding consumer used twelve exact original packages at `0.1.0-dev.52953065095.1`,
+source `acfa69c4254aa12c0c902f5dfb6ab9694657e8a0`, from successful regular
+[master-push producer 52953065095, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/52953065095/attempts/1).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.52953065095.1-immutable-complete)
+retains fifteen assets: twelve unchanged packages, the original manifest, exact-source LICENSE and archive record.
+Manifest SHA-256: `AF6073D0959D852FE3E8F17A971FD01930ED211F842CBE1FE4471CFD37142811`;
+archive record: `4C5BFB9864A3D742EF58D87C84AE169C6921C26E116E4E1C3614D23A1C3278A1`;
+original artifact ZIP: `BE171EFDAABCD45D60BCD7416AF36AB308A2D2E4B7E9248EDC5FF080858E5F5F`.
+The LICENSE digest remains `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7`.
+All fifteen published assets were freshly downloaded and matched the frozen inventory.
+
+This single handoff integrates the landscape/deposit generators, rivers, lakes, sea/ice,
+snowfall and water movement, parallel terrain sampling and collision construction,
+faster meshing, shape-aware terrain colors and prop sunlight already on engine master.
+It preserves existing opt-in effects and resource budgets. Package provenance and
+consumer checks grant no native, installed, visual, performance or default qualification.
+Summit Sea remains a separately selected preview; [its integration boundaries](summit-sea.md#integration-boundary)
+list the remaining acceptance evidence.
+
+## Earlier package handoffs
 
 Build and run from a clean WYU checkout on Windows with the .NET 10 SDK,
 PowerShell 7, and GitHub CLI. WYU consumes twelve exact original Groundwork packages
@@ -634,7 +674,7 @@ See [terrain edits and checkpoints](wp11-volume-save.md#autosave).
 | Ground fog | Off, On | `--preview-ground-fog` |
 | Distant hills | Off, On | `--preview-distant-terrain` |
 | Tree and rock shadows | Off, On | `--preview-prop-shadows` |
-| Rain sound | Off, On | `--preview-rain` (needs `--preview-cloud-layers`) |
+| Rain | Off, On | `--preview-rain` (needs `--preview-cloud-layers`) |
 
 Any effect also shows the stars. The effects need a Far Horizon world (**New Far
 Horizon World** in the world selector) and start when you next open one, because

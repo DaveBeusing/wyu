@@ -45,6 +45,9 @@ internal static class SceneViewProof
         Require(rain.Low is { Coverage: 1, OpticalDepth: > 20 }, $"No closed rain deck: {rain}.");
         Require(storm.Low is { Anvil: > .75f, ThicknessMeters: > 45 }, $"No thunderstorm: {storm}.");
 
+        var (shower, downpour) = (HeaviestRain("rain-shower"), HeaviestRain("rain-storm"));
+        Require(shower is > .5f and < .75f && downpour > .9f, $"The rain views show another rain: {shower} and {downpour}.");
+
         Require(SameCamera("valley-dawn", "valley-noon") && SameCamera("sky-noon", "sky-dusk") && SameCamera("sky-noon", "sky-night"),
             "Views that compare times must share seed, camera and options.");
         var (noon, dusk, night) = (Sample("sky-noon"), Sample("sky-dusk"), Sample("sky-night"));
@@ -85,6 +88,18 @@ internal static class SceneViewProof
         Require(VolumeCloudProfile.ValidSky(sky) && sky.Clouds is null && sky.CloudLighting is not null &&
             sky.Optical is { VolumeSky: true, VolumeForeground: true, ClearDepthIsSky: true }, $"{name} does not ask for foreground cloud layers.");
         return sky.CloudLayers!.Value;
+    }
+
+    /// <summary>The strongest rain in the first 20 seconds of a view that already starts in the rain.</summary>
+    private static float HeaviestRain(string name)
+    {
+        var view = SceneView.Find(name)!;
+        Require(VolumeAuroraOptions.Parse(view.Arguments[1..]).PreviewRain, $"{name} asks for no rain.");
+        var (weather, eye) = Start(view);
+        var descriptor = new ReferencePlanet(Guid.NewGuid(), view.Seed).Descriptor;
+        var strengths = Enumerable.Range(0, 80).Select(quarter => ReferenceRain.Strength(weather, descriptor, eye, view.Tick + (ulong)quarter * 15, 0)).ToArray();
+        Require(strengths[0] > .25f, $"{name} starts dry ({strengths[0]}).");
+        return strengths.Max();
     }
 
     private static AuroraVisualPhase Phase(string name)

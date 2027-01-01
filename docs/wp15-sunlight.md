@@ -16,13 +16,14 @@ start to get the previous uniform daylight without shadows. The setting is
 never saved. Measurements with limits from the time before shadows set it to
 `off` themselves.
 
-Trees, rocks and scree cast shadows on the ground and on each other when **Tree and rock shadows** under
-**Settings > Sky and hills** is on, or with `--preview-prop-shadows`. It is off by default. Grass, blocks and loose
-rocks cast none. The shadows use the two existing cascades, so they reach as far as the terrain shadows and vanish
-with them at night and with `WYU_WP15=off`. The meshes keep their darkened foot in both states. The limits of the
-engine and its measurements are in `docs/wp15-cascades.md` of Groundwork (DaveBeusing/Groundwork#113). Frame time in
-the game on the reference machine is NOT RUN. `WYU_WP16_DRAW_PEAK=1` also prints the most props and draws in the
-shadow maps, and `--scene-view open-valley-shadows` shows the same picture as `open-valley` with these shadows.
+Trees, rocks and scree cast shadows on the ground and on each other when **Tree and rock shadows** under **Settings >
+Sky and hills** is on, or with `--preview-prop-shadows`. It is off by default. In Summit Sea ferns, bushes and fallen
+trunks cast shadows too. Grass, blocks, loose rocks and the stones in caves cast none. The shadows use the two
+existing cascades, so they reach as far as the terrain shadows and vanish with them at night and with `WYU_WP15=off`.
+The meshes keep their darkened foot in both states. The limits of the engine and its measurements are in
+`docs/wp15-cascades.md` of Groundwork (DaveBeusing/Groundwork#113). Frame time in the game on the reference machine is
+NOT RUN. `WYU_WP16_DRAW_PEAK=1` also prints the most props and draws in the shadow maps, and `--scene-view
+open-valley-shadows` shows the same picture as `open-valley` with these shadows.
 
 ## Windows checks
 

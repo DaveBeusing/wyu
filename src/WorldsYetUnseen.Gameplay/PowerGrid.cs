@@ -28,7 +28,7 @@ public static class PowerGrid
         ArgumentNullException.ThrowIfNull(state);
         ArgumentOutOfRangeException.ThrowIfNegative(steps);
         var count = state.Devices.Length;
-        if (steps == 0 || state.Cables.IsEmpty)
+        if (steps == 0 || state.Cables.IsEmpty && !state.Devices.Any(static device => device is { Kind: PowerDeviceKind.Heater, Energy: > 0 }))
             return state;
 
         Span<PowerDevice> devices = stackalloc PowerDevice[PowerState.MaximumDevices];
@@ -53,12 +53,27 @@ public static class PowerGrid
                 }
                 start = end;
             }
+            moved |= Cool(devices);
             // Without any flow the next step has the same inputs.
             if (!moved)
                 break;
             changed = true;
         }
         return changed ? state with { Revision = checked(state.Revision + 1), Devices = [.. devices] } : state;
+    }
+
+    /// <summary>Heat is lost with and without power. More than the full heat is not kept.</summary>
+    private static bool Cool(Span<PowerDevice> devices)
+    {
+        var cooled = false;
+        foreach (ref var device in devices)
+        {
+            if (device is not { Kind: PowerDeviceKind.Heater, Energy: > 0 })
+                continue;
+            device = device with { Energy = Math.Clamp(device.Energy - PowerRules.HeaterLossWatts, 0, PowerRules.HeaterCapacity) };
+            cooled = true;
+        }
+        return cooled;
     }
 
     /// <summary>The flows of the next step, without running it.</summary>
@@ -102,7 +117,7 @@ public static class PowerGrid
                     charge += Charge(device);
                     room += Room(device);
                     break;
-                case PowerDeviceKind.Smelter:
+                case PowerDeviceKind.Smelter or PowerDeviceKind.Workbench or PowerDeviceKind.Heater:
                     demand += Demand(device);
                     break;
             }
@@ -143,6 +158,16 @@ public static class PowerGrid
                             Output = (byte)(device.Output + 1)
                         };
                     break;
+                case PowerDeviceKind.Workbench:
+                    flow = -supplied.Next(Demand(device));
+                    var work = device.Energy - flow;
+                    device = device.Input == 0 || work < WorkbenchRecipes.EnergyOf(device.Recipe) ? device with { Energy = work } :
+                        device with { Energy = 0, Input = (byte)(device.Input - 1), Output = (byte)(device.Output + 1) };
+                    break;
+                case PowerDeviceKind.Heater:
+                    flow = -supplied.Next(Demand(device));
+                    device = device with { Energy = device.Energy - flow };
+                    break;
             }
             flows[index] = flow;
         }
@@ -158,9 +183,13 @@ public static class PowerGrid
     private static int Room(in PowerDevice device) =>
         Math.Min(PowerRules.BatteryWatts, PowerRules.BatteryCapacity - device.Energy);
 
-    private static int Demand(in PowerDevice device) =>
-        device.Input >= PowerRules.OrePerMetal && device.Output < PowerRules.MetalCapacity
-            ? Math.Min(PowerRules.SmelterWatts, PowerRules.MetalEnergy - device.Energy) : 0;
+    private static int Demand(in PowerDevice device) => device.Kind switch
+    {
+        PowerDeviceKind.Heater => device.Input == 0 ? PowerRules.HeaterWatts : 0,
+        PowerDeviceKind.Workbench => device.Input == 0 ? 0 : Math.Min(PowerRules.WorkbenchWatts, WorkbenchRecipes.EnergyOf(device.Recipe) - device.Energy),
+        _ => device.Input >= PowerRules.OrePerMetal && device.Output < PowerRules.MetalCapacity
+            ? Math.Min(PowerRules.SmelterWatts, PowerRules.MetalEnergy - device.Energy) : 0
+    };
 
     /// <summary>Divides a total in proportion to the limits. The parts add up exactly and none exceeds its limit.</summary>
     private struct Split(long total, long limits)

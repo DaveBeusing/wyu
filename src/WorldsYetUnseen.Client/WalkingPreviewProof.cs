@@ -6,6 +6,7 @@ internal static class WalkingPreviewProof
     {
         try
         {
+            Console.WriteLine(VolumeExploration.VerifyFirstStepsPreparation());
             RetainedExactSlideProof.VerifyLocalPaths();
             WalkingBudgetReceiptProof.Verify();
             GameHost.VerifyCapturedWalkingBudgetRegression();
@@ -15,7 +16,11 @@ internal static class WalkingPreviewProof
             GameHost.VerifyEditLimit();
             GameHost.VerifyGroundStone();
             GameHost.VerifyLongSession();
+            GameHost.VerifyFeatureSoak();
             GameHost.VerifyWalkAhead();
+            GameHost.VerifyCaveFall();
+            GameHost.VerifyCaveDigging();
+            GameHost.VerifyCaveStones();
             GameHost.VerifySolidProps();
             BiomeBudgetProof.Run();
             var root = Path.Combine(Path.GetTempPath(), "wyu-walking-preview-contract");

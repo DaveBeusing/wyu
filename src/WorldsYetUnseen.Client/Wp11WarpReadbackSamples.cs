@@ -16,7 +16,7 @@ internal static class Wp11WarpReadbackSamples
 
     internal static object Inspect(string checkpoint, int width, int height, byte[] colors, float[] depths,
         RenderScene scene, PlanetLocalFrame? origin, VolumeStreamingCoordinator terrain, VolumePublicationInfo expected,
-        RenderMeshPair? globe, PlanetVector pad, VolumeTerrainColorEvaluator? colorEvaluator)
+        RenderMeshPair? globe, PlanetVector pad, VolumeTerrainSurfaceEvaluator? colorEvaluator)
     {
         if (width < 8 || height < 8 || depths.Length != checked(width * height) ||
             colors.Length != checked(depths.Length * 4) || !Matrix4x4.Invert(scene.View, out var inverseView))
@@ -134,7 +134,7 @@ internal static class Wp11WarpReadbackSamples
 
     private static object InspectEdit(string checkpoint, ReadbackImage image, ReadbackCamera camera, RenderScene scene,
         PlanetLocalFrame origin, VolumeStreamingCoordinator terrain, VolumePublicationInfo expected, PlanetVector pad,
-        VolumeTerrainColorEvaluator? colorEvaluator)
+        VolumeTerrainSurfaceEvaluator? colorEvaluator)
     {
         using var lease = RequireTerrain(checkpoint, terrain, expected, origin);
         if (expected.TerrainRevision != 2 || scene.Sunlight.HasValue)
@@ -182,7 +182,7 @@ internal static class Wp11WarpReadbackSamples
     }
 
     private static EditColors? EditedMeshColors(VolumeStreamingLease lease, PlanetLocalFrame origin, Ray ray, float distance,
-        RenderScene scene, VolumeTerrainColorEvaluator? colorEvaluator)
+        RenderScene scene, VolumeTerrainSurfaceEvaluator? colorEvaluator)
     {
         EditColors? colors = null;
         var bestError = (float)EditDepthToleranceMeters;
@@ -199,15 +199,15 @@ internal static class Wp11WarpReadbackSamples
                 continue;
             bestError = error;
             const ushort basalt = (ushort)ReferenceTerrainMaterial.Basalt;
-            var editColor = VertexColor(a, triangle.A.Material) * weights.X + VertexColor(b, triangle.B.Material) * weights.Y +
-                VertexColor(c, triangle.C.Material) * weights.Z;
-            var basaltColor = VertexColor(a, basalt) * weights.X + VertexColor(b, basalt) * weights.Y + VertexColor(c, basalt) * weights.Z;
+            var editColor = VertexColor(a, triangle.A.Normal, triangle.A.Material) * weights.X + VertexColor(b, triangle.B.Normal, triangle.B.Material) * weights.Y +
+                VertexColor(c, triangle.C.Normal, triangle.C.Material) * weights.Z;
+            var basaltColor = VertexColor(a, triangle.A.Normal, basalt) * weights.X + VertexColor(b, triangle.B.Normal, basalt) * weights.Y + VertexColor(c, triangle.C.Normal, basalt) * weights.Z;
             colors = new(Shade(editColor, scene, distance), Shade(basaltColor, scene, distance));
         }
         return colors;
 
-        Vector4 VertexColor(PlanetVector position, ushort material) => DecodeRgba(
-            colorEvaluator is null ? VolumeColor(material) : colorEvaluator(position, material)
+        Vector4 VertexColor(PlanetVector position, Vector3 normal, ushort material) => DecodeRgba(
+            colorEvaluator is null ? VolumeColor(material) : colorEvaluator(position, normal, material)
                 ?? throw new InvalidOperationException("The diagnostic volume palette rejected a published mesh vertex."));
     }
 

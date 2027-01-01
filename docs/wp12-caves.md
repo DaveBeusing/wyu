@@ -4,6 +4,32 @@ From the alpha launcher, open **New World**, then press **Up** to select **New C
 
 The game uses the V2 geology field, protected cave streaming and the atomic terrain/inventory publication from Groundwork. The V2 slot manifest and game payload keep the original WP11 planet save selection available. Ore inventory and terrain depletion come from the same finalized checkpoint. The route is a fixed seed qualification fixture.
 
+## Light and rock colors
+
+Above the ground a fixed sun with terrain shadows lights the cave worlds. Between 1.5 m and 4 m below the natural ground the sun fades and a head lamp takes over. It shines from the eye in the view direction, so every wall, edge and side passage shows its shape. The view fades into darkness up to 48 m away. Openings to the sky stay bright and mark the way out. Below 16 m missing terrain at the edge of the loaded window is dark instead of sky blue.
+
+A pit that is open to the sky keeps the daylight. One ray per tick looks from the eye in one of nine directions through the published terrain and the blocks. If at least half of them reach the sky, the light of the surface reaches down to the player. A narrow shaft gets a part of it, and a roof brings the lamp back. The change takes at least three quarters of a second. More than 16 m below the ground the lamp always takes over.
+
+The rocks have natural colors with layers and patches: brown basalt, blue-gray slate, dark deep basalt, rust-brown ore and black coal. Blocks and machines have no surface normals, so in these worlds they are now lit by the ambient light alone, as in Far Horizon. Saves and terrain do not change. `WYU_WP15=off` turns the sun and the lamp off. `--tree-cutout-material-contract-proof` checks the transition from the sun to the lamp.
+
+## Dripstones and loose stones
+
+Dripstones, loose stones and boulders show the size and the distance of a cave. Boulders stand along the edge of every natural entrance, so it can be found from the surface. The places follow from the seed and the published ground. Nothing is saved. A dripstone leaves at least 2.3 m of headroom. Boulders are solid, everything else is passable, so no stone closes a narrow cave. No boulder stands within 3 m of a place where the player can start. Where few places fit, the edge still gets one boulder for every 8 m cell with a fitting place. In 40 worlds at least three boulders stand within 12 m of the start area.
+
+Ground that a player dug or filled stays empty, and stones keep 4 m distance to every block. A new block hides the stones around it, and a removed block brings them back.
+
+The stones use the prop stream of the buildings. The terrain mesh does not change, so a cave window builds as fast as before. Measured in a Linux container (Xeon 2.1 GHz, Ember Caves, seed 42):
+
+| Place | Terrain triangles | Stone triangles in all directions | Stones in range |
+| --- | ---: | ---: | ---: |
+| Entrance | 41,490 | 12,018 | 152 |
+| Side passage, 23 m deep | 147,382 | 8,455 | 118 |
+| Upper shaft, 52 m deep | 88,100 | 1,343 | 39 |
+
+One view draws only a part of them. In 53 cave windows of nine worlds (Ember Caves 42 and Ember Seams with eight seeds), the worst direction from any place on the ground selected 10,366 stone triangles at the normal camera angle and 13,741 at the widest one of 100 degrees. Rock in front of the stones is not counted, so the game draws less.
+
+The search for places runs on a worker and takes 8 to 33 ms per window after the first one. `--walking-preview-proof` checks the shapes, the places, the headroom, the triangles in the worst view, blocks and a dug room without a renderer. `WYU_CAVE_STONES=off` turns the stones off. Frame times on the reference workstation are not measured.
+
 ## Windows qualification
 
 - The WP12 qualification used Groundwork package `0.1.0-dev.43301223359.1`. [Immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.43301223359.1-immutable)

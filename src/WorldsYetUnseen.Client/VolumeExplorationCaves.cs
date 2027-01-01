@@ -15,7 +15,7 @@ internal sealed partial class VolumeExploration
     private const double QualificationDepth = 4.5;
     private int CarriedStone => ReadInventory()?.Items.Count(InventoryItem.Stone) ?? 0;
     private int CarriedCoal => ReadInventory()?.Items.Count(InventoryItem.Coal) ?? 0;
-    private string CarriedDeposits => cave?.HasCoal == true
+    private string CarriedDeposits => HasCoal
         ? FormattableString.Invariant($"Ore {CaveOre} | Coal {CarriedCoal} | Stone {CarriedStone}")
         : FormattableString.Invariant($"Ore {CaveOre} | Stone {CarriedStone}");
     private int CaveOre => (_ports.Committed.Read().Root as VolumeWorldRoot)?.State is CaveInventory inventory
@@ -58,6 +58,26 @@ internal sealed partial class VolumeExploration
     private long _nextCaveAim;
     private string _caveAim = "Aim at nearby terrain";
 
+    private long _nextMouthCheck;
+    private bool? _naturalMouth;
+    private bool? _mouthOpen;
+
+    /// <summary>Reads a naturally closed mouth in the published terrain, so that the player's own hole counts as open.
+    /// Without loaded terrain the last answer stays, and null means that the mouth was not read yet.</summary>
+    private bool? IsCaveMouthOpen(VolumeStreamingCoordinator terrain)
+    {
+        if (_naturalMouth ??= cave!.HasOpenMouth)
+            return true;
+        var now = Environment.TickCount64;
+        if (now < _nextMouthCheck)
+            return _mouthOpen;
+        _nextMouthCheck = now + 500;
+        using var lease = terrain.TryRead();
+        if (lease is not null)
+            _mouthOpen = CaveTerrain.IsMouthOpen(lease, Descriptor) ?? _mouthOpen;
+        return _mouthOpen;
+    }
+
     private string CaveHint(VolumeStreamingCoordinator terrain, PlanetWalkState state)
     {
         var below = Length(state.Position) < CavePlanet.Radius - 1;
@@ -67,27 +87,50 @@ internal sealed partial class VolumeExploration
             _nextCaveAim = now + 200;
             var aim = AimTerrainEdit(terrain, state, VolumeBrushOperation.Remove);
             _caveAim = aim.Status != TerrainEditAimStatus.Target
-                ? "Aim at terrain 3.5–10 m away"
-                : aim.Material switch
+                ? $"Aim at terrain {AimRange(aim.HalfWidth)} m away"
+                : DepositTarget(aim.Material) ?? aim.Material switch
                 {
-                    CavePlanet.Ore => "Target: Ember ore",
-                    CavePlanet.Coal => "Target: Coal",
                     CavePlanet.MiddleRock => "Target: Slate",
                     CavePlanet.DeepRock => "Target: Deep basalt",
                     _ => "Target: Surface basalt",
                 };
         }
         return below
-            ? FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
-            : FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\nCave mouth {Length(Subtract(CavePlanet.Entrance, state.Position)):F1} m\nFollow the ramp ahead | {Keys.Name(GameKey.MoveForward)} to walk");
+            ? FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine{HoleHint} | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
+            : FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{CavePlanet.DescribeMouth(IsCaveMouthOpen(terrain), state.Position, Keys.Name(GameKey.Dig), Keys.Name(GameKey.MoveForward))}");
     }
+
+    private static string? DepositTarget(ushort material) => material switch
+    {
+        CavePlanet.Ore => "Target: Ember ore",
+        CavePlanet.Coal => "Target: Coal",
+        _ => null,
+    };
+
+    /// <summary>Names the ore or coal that the player aims at in a world without caves. Other ground needs no words there.</summary>
+    private string? DepositHint(VolumeStreamingCoordinator terrain, PlanetWalkState state)
+    {
+        if (!HasOre || WaterDepth(state.Position) > 0)
+            return null;
+        var now = Environment.TickCount64;
+        if (now >= _nextCaveAim)
+        {
+            _nextCaveAim = now + 200;
+            var aim = AimTerrainEdit(terrain, state, VolumeBrushOperation.Remove);
+            _depositAim = aim.Status == TerrainEditAimStatus.Target ? DepositTarget(aim.Material) : null;
+        }
+        return _depositAim is { } target ? $"{target}\n{CarriedDeposits}\n{Keys.Name(GameKey.Dig)} mine{HoleHint}" : null;
+    }
+
+    private string? _depositAim;
 
     private string CaveExitHint(PlanetWalkState state) =>
         AtCaveExitRope(state) || IsUnderground(state) ? $"{Keys.Name(GameKey.Climb)} climb to the surface" : "Walk up the ramp to leave";
 
     private static VolumeMovementDraft? PlanCaveMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
-        double forward, double right, out VolumeQueryStatus status, ConstructionCollision? obstacles = null) =>
-        CaveTerrain.TryPlanMovement(terrain, state, forward, right, out status, obstacles is null ? null : obstacles.Query);
+        double forward, double right, out VolumeQueryStatus status,
+        Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult>? obstacles = null) =>
+        CaveTerrain.TryPlanMovement(terrain, state, forward, right, out status, obstacles);
 
     internal async Task RunCaveSmokeAsync(VolumeStreamingCoordinator terrain, ProceduralRenderHost renderHost,
         string phase, CancellationToken token)

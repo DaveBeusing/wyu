@@ -33,7 +33,7 @@ public static class BaseOperations
     public static BaseChange Remove(ConstructionState construction, PowerState power, InventoryState inventory, uint blockId,
         bool allowOverload = false)
     {
-        var status = ConstructionOperations.StageRemoval(construction, inventory, blockId, out var changed, out var block);
+        var status = ConstructionOperations.StageRemoval(construction, blockId, out var changed, out var block);
         if (status != ConstructionStatus.Applied)
             return new(status, construction, power, inventory);
         if (block.Device is null)

@@ -5,10 +5,15 @@ using static System.Buffers.Binary.BinaryPrimitives;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>Save section of the power supply: revision, devices in ID order, then cables as pairs of device indices.</summary>
+/// <summary>
+/// Save section of the power supply: revision, devices in ID order, then cables as pairs of device indices. Version 2
+/// adds workbenches with their recipe and version 3 heaters. Every supply keeps the lowest version that holds its devices.
+/// </summary>
 internal static class PowerCheckpoint
 {
     private const ushort Version = 1;
+    private const ushort WorkbenchVersion = 2;
+    private const ushort HeaterVersion = 3;
     private const int HeaderBytes = 12;
     private const int DeviceBytes = 12;
     private const int CableBytes = 2;
@@ -22,7 +27,7 @@ internal static class PowerCheckpoint
             return -1;
         if (power.Devices.IsEmpty)
             return 0;
-        WriteUInt16LittleEndian(destination, Version);
+        WriteUInt16LittleEndian(destination, VersionOf(power));
         destination[2] = (byte)power.Devices.Length;
         destination[3] = (byte)power.Cables.Length;
         WriteUInt64LittleEndian(destination[4..], power.Revision);
@@ -38,7 +43,7 @@ internal static class PowerCheckpoint
             row[8] = (byte)device.Kind;
             row[9] = device.Input;
             row[10] = device.Output;
-            row[11] = 0;
+            row[11] = (byte)device.Recipe;
             length += DeviceBytes;
         }
         foreach (var cable in power.Cables)
@@ -55,7 +60,8 @@ internal static class PowerCheckpoint
         power = PowerState.Empty;
         if (bytes.Length < HeaderBytes)
             return SaveGameValidation.Malformed;
-        if (ReadUInt16LittleEndian(bytes) != Version)
+        var version = ReadUInt16LittleEndian(bytes);
+        if (version is not (Version or WorkbenchVersion or HeaterVersion))
             return SaveGameValidation.Unsupported;
         var (deviceCount, cableCount) = (bytes[2], bytes[3]);
         if (deviceCount is 0 or > PowerState.MaximumDevices || cableCount > PowerState.MaximumCables ||
@@ -66,11 +72,12 @@ internal static class PowerCheckpoint
         for (var index = 0; index < deviceCount; index++)
         {
             var row = bytes.Slice(HeaderBytes + index * DeviceBytes, DeviceBytes);
-            var device = new PowerDevice(ReadUInt32LittleEndian(row), (PowerDeviceKind)row[8], ReadInt32LittleEndian(row[4..]), row[9], row[10]);
-            if (!Enum.IsDefined(device.Kind))
+            var device = new PowerDevice(ReadUInt32LittleEndian(row), (PowerDeviceKind)row[8], ReadInt32LittleEndian(row[4..]), row[9], row[10],
+                (WorkbenchRecipe)row[11]);
+            if (!Enum.IsDefined(device.Kind) || version < VersionOf(device.Kind))
                 return SaveGameValidation.Unsupported;
-            if (row[11] != 0)
-                return SaveGameValidation.Malformed;
+            if (device.Kind == PowerDeviceKind.Workbench && !Enum.IsDefined(device.Recipe))
+                return SaveGameValidation.Unsupported;
             devices.Add(device);
         }
         var cables = ImmutableArray.CreateBuilder<PowerCable>(cableCount);
@@ -81,9 +88,19 @@ internal static class PowerCheckpoint
             cables.Add(new(devices[row[0]].Id, devices[row[1]].Id));
         }
         var loaded = new PowerState(ReadUInt64LittleEndian(bytes[4..]), devices.MoveToImmutable(), cables.MoveToImmutable());
-        if (!loaded.IsValid() || !BaseOperations.Matches(construction, loaded))
+        if (version != VersionOf(loaded) || !loaded.IsValid() || !BaseOperations.Matches(construction, loaded))
             return SaveGameValidation.Malformed;
         power = loaded;
         return SaveGameValidation.Valid;
     }
+
+    private static ushort VersionOf(PowerState power) =>
+        power.Devices.IsEmpty ? Version : power.Devices.Max(static device => VersionOf(device.Kind));
+
+    private static ushort VersionOf(PowerDeviceKind kind) => kind switch
+    {
+        PowerDeviceKind.Heater => HeaterVersion,
+        PowerDeviceKind.Workbench => WorkbenchVersion,
+        _ => Version
+    };
 }

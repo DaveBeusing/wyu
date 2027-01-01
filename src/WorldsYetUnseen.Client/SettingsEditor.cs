@@ -24,7 +24,7 @@ internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSetti
     // The renderer reads these settings at startup, so a running world keeps its own.
     internal string AppliedNotice => publish is null ? "Settings applied to this session only" :
         _brightnessChanged ? $"Settings saved. Brightness{(_skyChanged ? ", sky and hills change" : " changes")} when you next open a world" :
-        _skyChanged ? "Settings saved. Sky and hills change when you next open a Far Horizon world" : "Settings saved";
+        _skyChanged ? "Settings saved. Sky and hills change when you next open a Far Horizon or Summit Sea world" : "Settings saved";
     internal string? SkyStatus => skyStatus?.Invoke();
     internal bool Fits((int Width, int Height) size) => (fits ?? AlphaWindowSize.Fits)(size);
 
@@ -63,7 +63,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
     private const int ApplyRow = 11;
     private const int CancelRow = 12;
     private const int ResetRow = 13;
-    private const int SkyBackRow = 6;
+    private const int SkyBackRow = 7;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
@@ -180,7 +180,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
         var direction = Pressed(input, InputControl.Left) ? -1 : Pressed(input, InputControl.Right) ? 1 : 0;
         var sky = _draft.Sky;
         if (direction != 0)
-            _draft = _draft with
+            _draft = _skySelection == 6 ? _draft with { Sea = !_draft.Sea } : _draft with
             {
                 Sky = _skySelection switch
                 {
@@ -211,12 +211,13 @@ internal sealed class SettingsEditor(SettingsTarget target)
             $"Night sky {night}", $"Clouds {sky.Clouds}", $"Ground fog {(sky.GroundFog ? "On" : "Off")}",
             $"Distant hills {(sky.DistantHills ? "On" : "Off")}",
             $"Tree and rock shadows {(sky.PropShadows ? "On" : "Off")}",
-            $"Rain sound {(!sky.Rain ? "Off" : sky.RainFalls ? "On" : "On (needs Clouds Layers)")}", "Back",
+            $"Rain {(!sky.Rain ? "Off" : sky.RainFalls ? "On" : "On (needs Clouds Layers)")}",
+            $"Sea {(_draft.Sea ? "On" : "Off")} (Summit Sea, at once)", "Back",
         ];
         labels[_skySelection] = "> " + labels[_skySelection];
         var status = target.SkyStatus is { } text ? $"{text} | " : "";
         return $"Sky and hills (preview) | {string.Join(" | ", labels)} | {status}" +
-            "Select Apply in Settings. Changes show when you next open a Far Horizon world | Up/Down select; Left/Right edit; Esc back";
+            "Select Apply in Settings. Changes show when you next open a Far Horizon or Summit Sea world | Up/Down select; Left/Right edit; Esc back";
     }
 
     private static float Step(float volume, int direction) => Math.Clamp(volume + direction * 0.1f, 0, 1);

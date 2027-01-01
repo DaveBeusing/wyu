@@ -6,14 +6,21 @@ public enum ReferenceTerrainMaterial : ushort
 {
     Basalt = 1,
     OchreStone = 2,
+    /// <summary>The deposits have the numbers of the Ember worlds, so the inventory knows them.</summary>
+    EmberOre = 26,
+    Coal = 28,
 }
 
 public readonly record struct ReferenceSpawn(PlanetVector Foot, VolumePublicationInfo Terrain);
 
-public sealed class ReferencePlanet
+/// <summary>Worlds without caves. The first one is Far Horizon, whose ground never changes.</summary>
+public enum ReferenceWorld : byte { FarHorizon, SummitSea }
+
+public sealed partial class ReferencePlanet
 {
     public const string RecipeId = "wyu.reference-planet.v1";
     public const uint MaterialCatalogVersion = 1;
+    /// <summary>Radius of Far Horizon. Other worlds have their own, see <see cref="Descriptor"/>.</summary>
     public const int RadiusMeters = 4096;
     public const string DisplayName = "Far Horizon";
     public const int MaximumStartOffset = 512;
@@ -38,12 +45,37 @@ public sealed class ReferencePlanet
         (-80, -80), (-80, 80), (80, -80), (80, 80),
     ];
 
-    public ReferencePlanet(Guid worldId, ulong seed)
+    public ReferencePlanet(Guid worldId, ulong seed, ReferenceWorld world = ReferenceWorld.FarHorizon)
     {
+        World = world;
+        // The search reads many places, and the beacon, the plants and the start all ask for it.
+        _shore = new(() => FindShores().Cast<PlanetVector?>().FirstOrDefault());
+        if (world == ReferenceWorld.SummitSea)
+        {
+            Descriptor = new(worldId, SummitSeaId, seed, PlanetDensityField.DepositGeneratorVersion,
+                PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, Ground.ParameterSha256, SummitSeaRadiusMeters);
+            Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, Ground);
+            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes);
+            return;
+        }
+        if (world != ReferenceWorld.FarHorizon)
+            throw new ArgumentOutOfRangeException(nameof(world));
         Descriptor = new(worldId, PlanetId, seed, PlanetDensityField.GeneratorVersion,
             PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, Recipe.ParameterSha256, RadiusMeters);
         Field = new PlanetDensityField(Descriptor, Recipe);
     }
+
+    private readonly Lazy<PlanetVector?> _shore;
+
+    /// <summary>Whether the ground holds ember ore and coal that a player can mine.</summary>
+    public bool HasDeposits => Field.Deposits is not null;
+
+    /// <summary>Whether a saved change of the ground can hold this material.</summary>
+    public bool SupportsMaterial(ushort material) => (ReferenceTerrainMaterial)material is ReferenceTerrainMaterial.Basalt or
+        ReferenceTerrainMaterial.OchreStone || HasDeposits && IsDeposit(material);
+
+    /// <summary>Whether this ground is mined into the inventory as ore or coal.</summary>
+    public static bool IsDeposit(ushort material) => (ReferenceTerrainMaterial)material is ReferenceTerrainMaterial.EmberOre or ReferenceTerrainMaterial.Coal;
 
     public PlanetDescriptor Descriptor { get; }
     public PlanetDensityField Field { get; }
@@ -51,7 +83,9 @@ public sealed class ReferencePlanet
     /// <summary>Bounded candidate search on the positive-Y face. A host must confirm collision coverage before spawning.
     /// The first places keep their order, because the start of a world follows from its seed. Places after them only
     /// appear on level ground, so that a host does not load terrain that <see cref="TryConfirmSpawn"/> refuses.</summary>
-    public IEnumerable<PlanetVector> FindSpawnCandidates()
+    public IEnumerable<PlanetVector> FindSpawnCandidates() => HasSea ? FindStarts() : FindFlatPlaces();
+
+    private IEnumerable<PlanetVector> FindFlatPlaces()
     {
         foreach (var (x, z) in SearchOrder)
             if (FindStart(x, z) is { } candidate)
@@ -63,7 +97,9 @@ public sealed class ReferencePlanet
 
     /// <summary>The first candidate whose generated ground is level enough for <see cref="TryConfirmSpawn"/>. It needs no
     /// published terrain and is a guide only: few seeds start at a later candidate, so a host must not spawn here.</summary>
-    public PlanetVector? PredictSpawn()
+    public PlanetVector? PredictSpawn() => HasSea ? _shore.Value : PredictFlatPlace();
+
+    private PlanetVector? PredictFlatPlace()
     {
         PlanetVector? first = null;
         foreach (var candidate in FindSpawnCandidates())
@@ -89,7 +125,7 @@ public sealed class ReferencePlanet
     /// Farther out the ground leans too much for its upright footprint checks.</summary>
     public PlanetVector? FindStart(int x, int z)
     {
-        if (Math.Abs((long)x) > MaximumStartOffset || Math.Abs((long)z) > MaximumStartOffset)
+        if (HasSea || Math.Abs((long)x) > MaximumStartOffset || Math.Abs((long)z) > MaximumStartOffset)
             return null;
         return FindSurface(x, z) is { } height ? new PlanetVector(x, height, z) : null;
     }
@@ -109,6 +145,7 @@ public sealed class ReferencePlanet
         var key = Descriptor.SampleAt(candidate);
         if (!terrain.TryReadDensity(key, out var density) || density != Field.SampleDensity(key))
             return false;
+        var (up, east, north) = Axes(candidate);
 
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[4];
         Span<double> heights = stackalloc double[9];
@@ -117,12 +154,11 @@ public sealed class ReferencePlanet
         for (var z = -2; z <= 2; z += 2)
         for (var x = -2; x <= 2; x += 2)
         {
-            var px = candidate.X + x;
-            var pz = candidate.Z + z;
-            var result = terrain.Raycast(new(px, candidate.Y + 12, pz), new(px, candidate.Y - 2, pz), hits);
-            if (result.Status != VolumeQueryStatus.Contact || result.Count != 1 || hits[0].Normal.Y < 0.94)
+            var place = Move(Move(candidate, east, x), north, z);
+            var result = terrain.Raycast(Move(place, up, 12), Move(place, up, -2), hits);
+            if (result.Status != VolumeQueryStatus.Contact || result.Count != 1 || Dot(hits[0].Normal, up) < 0.94)
                 return false;
-            heights[index++] = hits[0].Position.Y;
+            heights[index++] = Dot(hits[0].Position, up);
         }
 
         var center = heights[4];
@@ -130,17 +166,34 @@ public sealed class ReferencePlanet
             if (Math.Abs(height - center) > MaximumFootprintStep)
                 return false;
 
-        var lower = new PlanetVector(candidate.X, center + 0.8, candidate.Z);
-        var upper = new PlanetVector(candidate.X, center + 2.0, candidate.Z);
-        if (terrain.Sweep(new VolumeCapsule(lower, upper, 0.5), new(0, 8, 0)).Status != VolumeQueryStatus.Clear)
+        var ground = HasSea ? Move(candidate, up, center - Dot(candidate, up)) : candidate with { Y = center };
+        if (terrain.Sweep(new VolumeCapsule(Move(ground, up, 0.8), Move(ground, up, 2.0), 0.5), Move(default, up, 8)).Status !=
+            VolumeQueryStatus.Clear)
             return false;
 
-        spawn = new ReferenceSpawn(new PlanetVector(candidate.X, center + 0.3, candidate.Z), terrain.Info);
+        spawn = new ReferenceSpawn(Move(ground, up, 0.3), terrain.Info);
         return true;
     }
 
-    private bool IsStart(PlanetVector candidate) => Math.Abs(candidate.X) <= MaximumStartOffset &&
+    private bool IsStart(PlanetVector candidate) => HasSea ? IsShore(candidate) : Math.Abs(candidate.X) <= MaximumStartOffset &&
         Math.Abs(candidate.Z) <= MaximumStartOffset && FindStart((int)candidate.X, (int)candidate.Z) == candidate;
+
+    // Far Horizon starts beside its positive Y axis and checks upright. Elsewhere upwards is away from the centre.
+    private (PlanetVector Up, PlanetVector East, PlanetVector North) Axes(PlanetVector place)
+    {
+        if (!HasSea)
+            return (new(0, 1, 0), new(1, 0, 0), new(0, 0, 1));
+        var up = Move(default, place, 1 / Math.Sqrt(Dot(place, place)));
+        // Starts are far from the poles, which lie on the X axis.
+        var along = new PlanetVector(0, -up.Z, up.Y);
+        var east = Move(default, along, 1 / Math.Sqrt(Dot(along, along)));
+        return (up, east, new(east.Y * up.Z - east.Z * up.Y, east.Z * up.X - east.X * up.Z, east.X * up.Y - east.Y * up.X));
+    }
+
+    private static PlanetVector Move(PlanetVector place, PlanetVector direction, double distance) =>
+        new(place.X + direction.X * distance, place.Y + direction.Y * distance, place.Z + direction.Z * distance);
+
+    private static double Dot(PlanetVector a, PlanetVector b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
 
     private double? FindSurface(int x, int z)
     {

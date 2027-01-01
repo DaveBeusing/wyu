@@ -3,9 +3,9 @@ using Groundwork.Core;
 
 namespace WorldsYetUnseen.Client;
 
-internal enum WorldCatalogueChoiceKind { NewDefault, Existing, Cave, Connected, Orbit, Reference, More }
+internal enum WorldCatalogueChoiceKind { NewDefault, Existing, Cave, Connected, Orbit, Reference, SummitSea, More, Trash, Back }
 internal readonly record struct WorldCatalogueChoice(WorldCatalogueChoiceKind Kind, Guid World = default);
-internal enum WorldCatalogueAction { None, Exit, Refresh, Open, NextPage, Rename, Copy }
+internal enum WorldCatalogueAction { None, Exit, Refresh, Open, NextPage, Rename, Copy, Delete }
 
 internal readonly record struct WorldCatalogueNotice(WorldCatalogueChoice Choice, string Message)
 {
@@ -13,9 +13,10 @@ internal readonly record struct WorldCatalogueNotice(WorldCatalogueChoice Choice
 }
 
 // Choice identity survives insertion, removal and page refresh; row numbers are presentation only.
-internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricted)
+internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricted, bool trash = false)
 {
-    private ImmutableArray<WorldCatalogueChoice> _choices = [new(WorldCatalogueChoiceKind.NewDefault)];
+    private ImmutableArray<WorldCatalogueChoice> _choices =
+        [new(trash ? WorldCatalogueChoiceKind.Back : WorldCatalogueChoiceKind.NewDefault)];
     private int _selected;
 
     internal WorldCatalogueChoice Selected => _choices[_selected];
@@ -23,7 +24,7 @@ internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricte
     internal int Count => _choices.Length;
     internal ImmutableArray<WorldCatalogueChoice> Choices => _choices;
 
-    internal void ApplyPage(WorldCataloguePage page, WorldCatalogueChoice? retain = null)
+    internal void ApplyPage(WorldCataloguePage page, WorldCatalogueChoice? retain = null, bool hasTrash = false)
     {
         ArgumentNullException.ThrowIfNull(page);
         if (page.Slots.IsDefault || page.Slots.Length > WorldCatalogueReader.MaximumWorldsPerPage ||
@@ -34,20 +35,23 @@ internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricte
             if (id == Guid.Empty || !identities.Add(id))
                 throw new ArgumentException("Invalid or duplicated world identity.", nameof(page));
         var choices = ImmutableArray.CreateBuilder<WorldCatalogueChoice>();
-        choices.Add(new(WorldCatalogueChoiceKind.NewDefault));
+        choices.Add(new(trash ? WorldCatalogueChoiceKind.Back : WorldCatalogueChoiceKind.NewDefault));
         foreach (var id in page.Slots)
             if (id != Guid.Empty)
                 choices.Add(new(WorldCatalogueChoiceKind.Existing, id));
         if (page.HasMore)
             choices.Add(new(WorldCatalogueChoiceKind.More));
-        if (!restricted)
+        if (!restricted && !trash)
         {
             choices.Add(new(WorldCatalogueChoiceKind.Cave));
             choices.Add(new(WorldCatalogueChoiceKind.Connected));
             if (freeTestWorld)
                 choices.Add(new(WorldCatalogueChoiceKind.Orbit));
             choices.Add(new(WorldCatalogueChoiceKind.Reference));
+            choices.Add(new(WorldCatalogueChoiceKind.SummitSea));
         }
+        if (hasTrash)
+            choices.Add(new(WorldCatalogueChoiceKind.Trash));
         _choices = choices.ToImmutable();
         _selected = retain is { } identity ? _choices.IndexOf(identity) : 0;
         if (_selected < 0)
@@ -60,13 +64,15 @@ internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricte
             return WorldCatalogueAction.None;
         if (Pressed(input, InputControl.Escape))
             return WorldCatalogueAction.Exit;
-        // Refresh, rename, copy and navigation consume the snapshot; same-frame Enter cannot open a different row.
+        // Refresh, rename, copy, delete and navigation consume the snapshot; same-frame Enter cannot open a different row.
         if (Pressed(input, InputControl.F5))
             return WorldCatalogueAction.Refresh;
-        if (Selected.Kind == WorldCatalogueChoiceKind.Existing && Pressed(input, InputControl.F2))
+        if (ChangesWorld(InputControl.F2))
             return WorldCatalogueAction.Rename;
-        if (Selected.Kind == WorldCatalogueChoiceKind.Existing && Pressed(input, InputControl.F3))
+        if (ChangesWorld(InputControl.F3))
             return WorldCatalogueAction.Copy;
+        if (ChangesWorld(InputControl.Delete))
+            return WorldCatalogueAction.Delete;
         if (Pressed(input, InputControl.Up))
         {
             _selected = (_selected + _choices.Length - 1) % _choices.Length;
@@ -80,6 +86,9 @@ internal sealed class WorldCatalogueSelection(bool freeTestWorld, bool restricte
         if (!ConfirmPressed(input))
             return WorldCatalogueAction.None;
         return Selected.Kind == WorldCatalogueChoiceKind.More ? WorldCatalogueAction.NextPage : WorldCatalogueAction.Open;
+
+        bool ChangesWorld(InputControl key) =>
+            !trash && Selected.Kind == WorldCatalogueChoiceKind.Existing && Pressed(input, key);
     }
 
     internal static bool AcceptsInput(InputSnapshot input) =>

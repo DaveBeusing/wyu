@@ -282,6 +282,27 @@ internal static class InventoryCheckpointVerification
             SaveGameValidation.Valid && items!.Count(InventoryItem.Stone) == 18 && blocks!.Blocks.SequenceEqual(construction.Blocks),
             "stone or its blocks did not round trip");
 
+        // Modules write the items 10 and 11 and the equipment slots 4 and 5 into the same records. Older versions reject the items
+        // as unsupported.
+        var worn = InventoryOperations.Acquire(InventoryState.Starter, [new(InventoryItem.ScannerModule, 1), new(InventoryItem.DigModule, 1)]).State;
+        foreach (var item in (InventoryItem[])[InventoryItem.Backpack, InventoryItem.Coat, InventoryItem.Tool, InventoryItem.ScannerModule,
+            InventoryItem.DigModule])
+            worn = InventoryOperations.Equip(worn, worn.Carried.First(stack => stack.Item == item).Slot, atWorkbench: true).State;
+        length = InventoryCheckpoint.Write(worn, ConstructionState.Empty, null, player, 5, 123, bytes);
+        saved = Checkpoint(planet, player, bytes.AsSpan(0, length));
+        Check(InventoryCheckpoint.Read(saved, out items, out _, out _, out _) == SaveGameValidation.Valid && items!.HasScannerModule && items.HasDigModule &&
+            items.Equipped.SequenceEqual(worn.Equipped) && items.Carried.SequenceEqual(worn.Carried), "the fitted modules did not round trip");
+        // Header, the carried chest, then five equipment records. The dig module stands last.
+        var module = InventoryCheckpoint.HeaderBytes + InventoryState.SectionHeaderBytes + 5 * InventoryState.StackBytes;
+        foreach (var (at, value, expected) in new[] { (0, (byte)4, SaveGameValidation.Malformed), (0, (byte)6, SaveGameValidation.Malformed),
+            (2, (byte)200, SaveGameValidation.Unsupported), (4, (byte)2, SaveGameValidation.Malformed) })
+        {
+            var damaged = bytes.AsSpan(0, length).ToArray();
+            damaged[module + at] = value;
+            Check(InventoryCheckpoint.Read(Checkpoint(planet, player, damaged), out items, out _, out _, out _) == expected && items is null,
+                "a damaged module was accepted");
+        }
+
         static int Stone(CaveInventory inventory) => inventory.Items.Count(InventoryItem.Stone);
     }
 

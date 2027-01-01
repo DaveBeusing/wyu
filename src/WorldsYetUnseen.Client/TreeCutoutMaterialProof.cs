@@ -25,6 +25,7 @@ public static class TreeCutoutMaterialProof
         GravelGroundProof.Verify(appearance);
         ReferenceSceneColor.Verify();
         ReferenceSunlight.Verify();
+        CaveLight.Verify();
         VolumeExploration.VerifyPresentationTimeContract();
         var baseline = OrbitTerrainMaterials.LoadWithPropMaterials(true);
         var palette = appearance.PropPalette ?? throw new InvalidOperationException("Missing cutout prop palette.");
@@ -49,6 +50,7 @@ public static class TreeCutoutMaterialProof
         Require(albedo.AlphaMaskCutoff == TreeCutoutMaterials.Cutoff, "Cooked coverage cutoff differs from the native mask cutoff.");
         VerifyMipCoverage(albedo);
         TreeBarkMaterialProof.VerifyCutout(albedo);
+        ReferenceFoliageVerification.VerifyTexturedTree();
         for (int level = 0; level < 8; level++)
         {
             var mip = albedo.Mips[level]; int size = 128 >> level;

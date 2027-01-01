@@ -23,6 +23,8 @@ internal static class WorldCatalogueProof
             ("world name storage", () => VerifyNameStorage(root)),
             ("world copy input and names", VerifyCopyInput),
             ("world copies", () => VerifyCopies(root)),
+            ("deleted world input", VerifyTrashInput),
+            ("deleted and restored worlds", () => VerifyTrash(root)),
             ("existing slots remain discoverable from new-world choice", VerifySlotHint),
             ("verified actual checkpoint projection", () => VerifyHealthy(root)),
             ("biomes after Save and Continue", () => GameHost.VerifyBiomeContinue(root)),
@@ -30,9 +32,13 @@ internal static class WorldCatalogueProof
             ("exhausted cave step after Save and Continue", () => GameHost.VerifyCaveFallbackCheckpoint(Path.Combine(root, "cave-fallback", "v2"))),
             ("props after support edits and LOD changes", GameHost.VerifyReferencePropEdits),
             ("props on the hills around the terrain window", GameHost.VerifyDistantProps),
+            ("flight, sky and plants of Summit Sea", GameHost.VerifySummitSea),
+            ("swimming on Summit Sea", GameHost.VerifySwimming),
+            ("snowfall and transient ground eligibility", GameHost.VerifySnowfall),
             ("props after Save and Continue", () => GameHost.VerifyReferencePropContinue(root)),
             ("autosave beside the manual save", () => GameHost.VerifyAutosave(root)),
             ("waypoints through Save, autosave and Continue", () => GameHost.VerifyWaypoints(root)),
+            ("death and return through Save and Continue", () => GameHost.VerifyReturnThroughSaves(root)),
             ("verified read-only recovery", () => VerifyRecovery(root)),
             ("retained and unresolved intents", () => VerifyIntents(root)),
             ("existing lock and observed contention", () => VerifyLocks(root)),
@@ -440,14 +446,150 @@ internal static class WorldCatalogueProof
             actual.Player == expected.Player && actual.Overlay.SequenceEqual(expected.Overlay) && actual.Game.SequenceEqual(expected.Game) &&
             actual.Operation.SlotId != expected.Operation.SlotId && actual.Lineage != expected.Lineage;
 
-        static Fixture Autosave(Fixture world, PlanetDescriptor planet, ulong seed = 42)
+    }
+
+    private static Fixture Autosave(Fixture world, PlanetDescriptor planet, ulong seed = 42)
+    {
+        var autosaves = VolumeWorldSlot.AutosaveRoot(world.Root, world.Id);
+        Directory.CreateDirectory(autosaves);
+        Guid slot = Guid.NewGuid(), lineage = Guid.NewGuid();
+        var storage = VolumeCheckpointSlot.Reserve(autosaves, slot, lineage, planet, InventoryCheckpoint.Validate);
+        WriteManifest(autosaves, slot, lineage, planet.WorldId, seed, legacy: false);
+        return new(autosaves, slot, lineage, planet, storage);
+    }
+
+    private static void VerifyTrashInput()
+    {
+        var id = Guid.NewGuid();
+        var page = new WorldCataloguePage([id], false, WorldCatalogueScanStatus.Ready, 1);
+        var existing = new WorldCatalogueChoice(WorldCatalogueChoiceKind.Existing, id);
+        var worlds = new WorldCatalogueSelection(freeTestWorld: true, restricted: false);
+        worlds.ApplyPage(page);
+        var ordinary = new WorldCatalogueSelection(freeTestWorld: false, restricted: false);
+        ordinary.ApplyPage(page);
+        Check(worlds.Choices.Any(static choice => choice.Kind == WorldCatalogueChoiceKind.SummitSea) &&
+            ordinary.Choices.Any(static choice => choice.Kind == WorldCatalogueChoiceKind.SummitSea), "Summit Sea was not offered");
+        Check(worlds.Handle(Keys(InputControl.Delete)) == WorldCatalogueAction.None &&
+            worlds.Choices.All(static choice => choice.Kind != WorldCatalogueChoiceKind.Trash),
+            "a new-world row could be deleted, or an empty trash was offered");
+        worlds.ApplyPage(page, existing, hasTrash: true);
+        Check(worlds.Choices[^1].Kind == WorldCatalogueChoiceKind.Trash, "deleted worlds were not offered");
+        Check(worlds.Handle(Keys(InputControl.Delete, InputControl.Enter)) == WorldCatalogueAction.Delete && worlds.Selected == existing &&
+            worlds.Handle(Keys(InputControl.Delete, InputControl.F5)) == WorldCatalogueAction.Refresh &&
+            worlds.Handle(Keys(InputControl.Delete) with { TransitionLoss = true }) == WorldCatalogueAction.None,
+            "delete changed its target, or bypassed refresh precedence or input rejection");
+
+        var trash = new WorldCatalogueSelection(freeTestWorld: true, restricted: false, trash: true);
+        trash.ApplyPage(page with { HasMore = true }, existing);
+        Check(trash.Choices.Select(static choice => choice.Kind).SequenceEqual(
+            [WorldCatalogueChoiceKind.Back, WorldCatalogueChoiceKind.Existing, WorldCatalogueChoiceKind.More]),
+            "the deleted worlds offered other entries");
+        foreach (var key in new[] { InputControl.F2, InputControl.F3, InputControl.Delete })
+            Check(trash.Handle(Keys(key)) == WorldCatalogueAction.None, "a deleted world could be changed");
+        Check(trash.Handle(Keys(InputControl.Enter)) == WorldCatalogueAction.Open && trash.Selected == existing, "a deleted world could not be chosen");
+    }
+
+    private static void VerifyTrash(string root)
+    {
+        var fixture = Create(root, "deleted");
+        fixture.Write(2);
+        Autosave(fixture, fixture.Planet).Write(3);
+        Check(WorldName.TryWrite(fixture.Root, fixture.Id, "Red Moon"), "the trash fixture could not be named");
+        var trash = WorldTrash.Root(fixture.Root);
+        var parent = Path.GetDirectoryName(fixture.Root)!;
+        var before = Files();
+        Check(!WorldTrash.HasWorlds(fixture.Root), "an unused trash was offered");
+
+        Moves(WorldTrash.Delete);
+        Check(Listed(fixture.Root).Length == 0 && Listed(trash).SequenceEqual([fixture.Id]) && WorldTrash.HasWorlds(fixture.Root) &&
+            !Directory.Exists(VolumeWorldSlot.AutosaveRoot(fixture.Root, fixture.Id)), "a deleted world was still listed or left files behind");
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(trash, fixture.Id) is { Name: "Red Moon", Generation: 2, AutosavedAt: not null },
+            "a deleted world lost its name, save or autosave");
+        Moves(WorldTrash.Restore);
+        Restored("restoring changed the world");
+        using (var opened = VolumeWorldSlot.OpenForCatalogue(fixture.Root, fixture.Id, out _))
+            Check(opened is { ReadOnly: false } && opened.OpenWriter() is null, "a restored world cannot be saved");
+        // Claiming the slot created its writer file.
+        before = Files();
+
+        // Files in use, in the world or in an autosave, stop the deletion before anything moves.
+        var autosave = Directory.GetDirectories(VolumeWorldSlot.AutosaveRoot(fixture.Root, fixture.Id)).Single();
+        foreach (var slot in new[] { fixture.Directory, autosave })
         {
-            var autosaves = VolumeWorldSlot.AutosaveRoot(world.Root, world.Id);
-            Directory.CreateDirectory(autosaves);
-            Guid slot = Guid.NewGuid(), lineage = Guid.NewGuid();
-            var storage = VolumeCheckpointSlot.Reserve(autosaves, slot, lineage, planet, InventoryCheckpoint.Validate);
-            WriteManifest(autosaves, slot, lineage, planet.WorldId, seed, legacy: false);
-            return new(autosaves, slot, lineage, planet, storage);
+            using (new FileStream(Path.Combine(slot, "volume.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                Check(WorldTrash.Delete(fixture.Root, fixture.Id) == WorldMoveResult.Busy, "a world in use was deleted");
+            Restored("a refused deletion moved files");
+        }
+
+        // A second world with the same identity, for example from a backup, is never replaced.
+        Directory.CreateDirectory(trash);
+        var occupied = Path.Combine(trash, $"{fixture.Id:N}.wyu");
+        File.WriteAllText(occupied, "occupied");
+        Check(WorldTrash.Delete(fixture.Root, fixture.Id) == WorldMoveResult.Exists && File.ReadAllText(occupied) == "occupied",
+            "a deletion replaced another world");
+        File.Delete(occupied);
+        // A file in the way of the autosaves fails the second step: the first one is undone.
+        occupied = Path.GetDirectoryName(VolumeWorldSlot.AutosaveRoot(trash, fixture.Id))!;
+        Directory.CreateDirectory(Path.GetDirectoryName(occupied)!);
+        File.WriteAllText(occupied, "occupied");
+        Check(WorldTrash.Delete(fixture.Root, fixture.Id) == WorldMoveResult.Failed && File.ReadAllText(occupied) == "occupied",
+            "a blocked deletion was reported as done or replaced a file");
+        File.Delete(occupied);
+        Restored("a failed deletion was not undone");
+
+        // Interrupted before the manifest, then renamed: two names must not keep the world in the trash.
+        Moves(WorldTrash.Delete);
+        File.Move(Path.Combine(trash, $"{fixture.Id:N}.wyu"), fixture.Manifest);
+        Check(WorldName.TryWrite(fixture.Root, fixture.Id, "Blue Moon"), "an interrupted world could not be renamed");
+        Moves(WorldTrash.Restore);
+        Check(VolumeWorldSlot.ReadCatalogueMetadata(fixture.Root, fixture.Id) is { Name: "Blue Moon", Generation: 2 } &&
+            !WorldTrash.HasWorlds(fixture.Root), "a renamed world could not be restored");
+        File.Move(Path.Combine(trash, $"{fixture.Id:N}.name"), Path.Combine(fixture.Root, $"{fixture.Id:N}.name"), overwrite: true);
+        Restored("two names changed the world");
+
+        // A crash after the first step: deleting again moves the rest, and so does restoring.
+        foreach (var finish in new Func<string, Guid, WorldMoveResult>[] { WorldTrash.Delete, WorldTrash.Restore })
+        {
+            Directory.Move(fixture.Directory, Path.Combine(trash, fixture.Id.ToString("N")));
+            Check(Listed(fixture.Root).SequenceEqual([fixture.Id]) && Listed(trash).SequenceEqual([fixture.Id]), "an interrupted deletion was hidden");
+            Moves(finish);
+            if (Listed(trash).Length != 0)
+                Moves(WorldTrash.Restore);
+            Restored("an interrupted deletion could not be finished");
+        }
+        // Another game autosaved the world after its deletion: restoring keeps both autosaves.
+        Moves(WorldTrash.Delete);
+        Autosave(fixture, fixture.Planet).Write(1);
+        Moves(WorldTrash.Restore);
+        Check(before.All(Files().Contains) && VolumeWorldSlot.List(VolumeWorldSlot.AutosaveRoot(fixture.Root, fixture.Id)).Length == 2 &&
+            !WorldTrash.HasWorlds(fixture.Root), "a later autosave blocked restoring a world or was lost");
+
+        Check(WorldTrash.Delete(fixture.Root, Guid.NewGuid()) == WorldMoveResult.Failed, "a missing world was deleted");
+
+        // A damaged world can be deleted too.
+        File.WriteAllBytes(fixture.Member(2), new byte[16]);
+        before = Files();
+        Moves(WorldTrash.Delete);
+        Moves(WorldTrash.Restore);
+        Restored("a damaged world changed in the trash");
+
+        // A copy that was killed halfway is listed without a manifest. Deleting removes it from the list with its autosaves.
+        File.Delete(fixture.Manifest);
+        before = Files();
+        Moves(WorldTrash.Delete);
+        Check(Listed(fixture.Root).Length == 0 && !Directory.Exists(VolumeWorldSlot.AutosaveRoot(fixture.Root, fixture.Id)),
+            "an unfinished world could not be removed from the list");
+        Moves(WorldTrash.Restore);
+        Restored("an unfinished world changed in the trash");
+
+        void Moves(Func<string, Guid, WorldMoveResult> move) =>
+            Check(move(fixture.Root, fixture.Id) == WorldMoveResult.Moved, "a world could not be moved");
+        void Restored(string message) => Check(before.SequenceEqual(Files()) && !WorldTrash.HasWorlds(fixture.Root), message);
+        string[] Files() => [.. Snapshot(parent).Where(static entry => entry[0] == 'F')];
+        static Guid[] Listed(string path)
+        {
+            using var reader = new WorldCatalogueReader(path);
+            return [.. reader.ReadNext().Slots];
         }
     }
 
@@ -643,28 +785,46 @@ internal static class WorldCatalogueProof
         var before = Snapshot(fixture.Root);
         var targetParent = Path.GetDirectoryName(fixture.Root)!;
         var link = Path.Combine(root, "junction-alias");
-        var start = new System.Diagnostics.ProcessStartInfo
-        {
-            FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"),
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        start.Arguments = $"/d /c mklink /J \"{link}\" \"{targetParent}\"";
-        using (var command = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("Could not start junction fixture setup."))
-        {
-            var output = command.StandardOutput.ReadToEnd();
-            var error = command.StandardError.ReadToEnd();
-            command.WaitForExit();
-            Check(command.ExitCode == 0 && (File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0,
-                $"Junction fixture prerequisite failed (exit {command.ExitCode}): {output} {error}");
-        }
+        Junction(link, targetParent);
         AssertRejected(Path.Combine(link, "v2"), fixture.Id);
         // These are rejected lexically. No UNC share lookup is an acceptable prerequisite.
         AssertRejected(@"\\localhost\unavailable-wyu-catalogue-proof\v2", fixture.Id);
         AssertRejected(@"\\?\UNC\localhost\unavailable-wyu-catalogue-proof\v2", fixture.Id);
         Preserved(before, fixture.Root);
+
+        // A linked trash, or a linked autosave folder in it, never receives a world.
+        var elsewhere = Path.Combine(root, "junction-elsewhere");
+        Directory.CreateDirectory(elsewhere);
+        foreach (var name in new[] { "trash", Path.Combine("trash", "autosave") })
+        {
+            var linked = Path.Combine(targetParent, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(linked)!);
+            Junction(linked, elsewhere);
+            Check(WorldTrash.Delete(fixture.Root, fixture.Id) == WorldMoveResult.Failed, "a world was deleted through a link");
+            Preserved(before, fixture.Root);
+            Directory.Delete(linked);
+        }
+
+        static void Junction(string link, string target)
+        {
+            var start = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            start.Arguments = $"/d /c mklink /J \"{link}\" \"{target}\"";
+            using (var command = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("Could not start junction fixture setup."))
+            {
+                var output = command.StandardOutput.ReadToEnd();
+                var error = command.StandardError.ReadToEnd();
+                command.WaitForExit();
+                Check(command.ExitCode == 0 && (File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0,
+                    $"Junction fixture prerequisite failed (exit {command.ExitCode}): {output} {error}");
+            }
+        }
 
         static void AssertRejected(string path, Guid selected)
         {

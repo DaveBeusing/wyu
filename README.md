@@ -138,6 +138,7 @@ These are the standard keys. **Settings > Keys** changes every key of the game o
 | W / A / S / D, mouse | Move and look |
 | E | Interact |
 | F | Scan the ground around you for ore and coal |
+| H | Small or large hole, with a dig module |
 | M | Set and manage your own waypoints |
 | Esc | Pause menu with save, settings and controls; flight has its own menu or exit |
 | Arrow keys / Enter | Navigate the rescue mission sidebar |
@@ -169,10 +170,10 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Topic | Resources |
 | --- | --- |
 | Game design | [World vision and lore](docs/World_Vision_Consolidated.md) · [Energy](docs/Energy_Systems.md) · [Physics](docs/Planetary_Physics.md) |
-| Exploration | [Procedural worlds](docs/wp11-exploration.md) · [Reference planet](docs/wp11-reference-planet.md) · [Caves](docs/wp12-caves.md) · [Connected relief](docs/wp17-connected-relief.md) |
+| Exploration | [Procedural worlds](docs/wp11-exploration.md) · [Reference planet](docs/wp11-reference-planet.md) · [Summit Sea](docs/summit-sea.md) · [Caves](docs/wp12-caves.md) · [Connected relief](docs/wp17-connected-relief.md) · [Swimming](docs/swimming.md) |
 | Gameplay systems | [Inventory recovery](docs/issue-75-save-fault-evidence.md) · [Construction](docs/issue-76-construction-evidence.md) · [Modular craft](docs/issue-112-modular-craft.md) |
 | Flight and saves | [Procedural flight](docs/wp11-flight.md) · [Terrain editing and saves](docs/wp11-volume-save.md) · [Installed playtest](docs/wp11-installed-playtest.md) |
-| Visual systems | [Biomes](docs/wp13-biomes.md) · [Weather and fog](docs/package-e-weather.md) · [Sky](docs/package-g-sky.md) · [Sunlight](docs/wp15-sunlight.md) · [Props](docs/wp16-props.md) |
+| Visual systems | [Biomes](docs/wp13-biomes.md) · [Climate zones](docs/climate-zones.md) · [Weather and fog](docs/package-e-weather.md) · [Sky](docs/package-g-sky.md) · [Sunlight](docs/wp15-sunlight.md) · [Props](docs/wp16-props.md) |
 | Development tools | [Console and diagnostics](docs/developer-console.md) · [Build guide](docs/build-bootstrap.md) · [Engineering tooling](scripts/README.md) |
 | Qualification | [Reference measurement policy](docs/reference-measurement-policy.md) · [Installed R09 measurements](docs/wp11-r09-installed.md) · [Orbital renderer qualification](docs/gpu-driven-orbit-qualification.md) · [Qualification records](docs/qualification) |
 
@@ -182,13 +183,14 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | --- | --- |
 | Windows alpha | Accepted milestone; further installer and product qualification applies |
 | Volumetric exploration and flight | Workstation integration verified; reference performance qualification remains open |
-| Underground geology | Installed cave route verified |
+| Underground geology | Installed cave route verified; sun and head lamp light the cave worlds, visual approval open |
 | Biomes, fog and atmosphere | Workstation integration verified |
 | Sunlight and shadows | On by default on Far Horizon worlds; `WYU_WP15=off` disables them |
-| Props and vegetation | Integrated; solid trees and rocks and fading are on by default; CPU time in the dense scene passed; GPU and streaming qualification open; textured rocks, scree and gravel remain opt-in |
-| Mining, building and power | Stone, coal in new worlds and the first power supply integrated; check on Windows hardware open |
-| Saving, navigation and settings | Autosave, scanner, waypoints and key choice integrated; full screen not yet checked on Windows hardware |
-| Night sky, clouds, aurora, ground fog, distant hills and rain sound | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open; rain is not drawn yet |
+| Props and vegetation | Integrated; solid trees and rocks, fading and natural plant shapes are on by default; CPU time in the dense scene passed; GPU and streaming qualification open; textured rocks, scree and gravel remain opt-in |
+| Mining, building and power | Stone and power supply checked in the game on the reference laptop; coal seams, workbench and modules not yet |
+| Saving, navigation and settings | Scanner, waypoints, key choice and full screen checked in the game on the reference laptop; copying and deleting worlds not yet |
+| Night sky, clouds, aurora, ground fog, distant hills and rain | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open |
+| Health, swimming and climate zones | Rules and tests only, not used in the game yet |
 | Modular craft and Twilight | Isolated, unqualified previews |
 | Orbital renderer evolution | Fixed grouped CPU preview and current-world admission foundations; installed acceptance remains blocked |
 

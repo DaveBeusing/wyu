@@ -1,3 +1,4 @@
+using System.Numerics;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 
@@ -54,6 +55,56 @@ internal sealed class CavePlanet
     internal bool HasCoal { get; }
     internal string DisplayName => HasCoal ? SeamedName : Connected ? ConnectedName : Name;
 
+    /// <summary>Whether the generated ramp reaches the sky. In about one connected world of twenty a ridge lies over its end.</summary>
+    internal bool HasOpenMouth => IsMouthOpen(vertex => Field.SampleDensity(vertex)) == true;
+
+    /// <summary>Middle of the ramp's end, where the rock over a closed mouth is thinnest.</summary>
+    internal static readonly PlanetVector MouthRoof = new(Radius, 52, 32);
+
+    /// <summary>Looks for one column of air from the floor of the ramp to above the highest ridge.
+    /// In a survey of 1,000 seeds this agreed with walking into the cave. The answer is null while terrain is missing.</summary>
+    internal static bool? IsMouthOpen(Func<LatticeCoordinate, long?> density)
+    {
+        const int rampX = 4128, rampY = 32, rampEndX = 4144, sky = 4152;
+        var known = true;
+        for (var y = 44; y <= 58; y++)
+        for (var z = 26; z <= 38; z++)
+        {
+            // The ramp rises 16 m over 20 m.
+            var x = Math.Min(rampX + (y - rampY) * 4 / 5, rampEndX);
+            long? air = 1;
+            while (x <= sky && (air = density(new(x, y, z))) > 0)
+                x++;
+            if (x > sky)
+                return true;
+            known &= air is not null;
+        }
+        return known ? false : null;
+    }
+
+    /// <summary>What the display says about the mouth. Null means that its terrain was not read yet, so only the distance is certain.</summary>
+    internal static string DescribeMouth(bool? open, PlanetVector position, string digKey, string walkKey)
+    {
+        var distance = FlightVector.Length(FlightVector.Subtract(open == false ? MouthRoof : Entrance, position));
+        var place = FormattableString.Invariant($"Cave mouth {distance:F1} m");
+        return open switch
+        {
+            true => $"{place}\nFollow the ramp ahead | {walkKey} to walk",
+            false => $"{place}, closed by thin rock\n{digKey} dig down there to open it",
+            null => place,
+        };
+    }
+
+    /// <summary>Draws the seed of a new connected world. Seeds with a closed mouth are drawn again.</summary>
+    internal static ulong DrawSeed(Func<ulong> next)
+    {
+        // The identity of the world does not shape its ground.
+        var seed = next();
+        for (var attempt = 1; attempt < 64 && !new CavePlanet(PlanetId, seed, connected: true).HasOpenMouth; attempt++)
+            seed = next();
+        return seed;
+    }
+
     /// <summary>Metres below the uncarved ground, negative above it. Reads the landform recipe, never published terrain.</summary>
     internal double Depth(PlanetVector position) => Radius - FlightVector.Length(position) +
         Field.SampleLandform(Descriptor.SampleAt(position).Vertex).Elevation / (double)PlanetDensityField.UnitsPerCell;
@@ -70,12 +121,84 @@ internal sealed class CavePlanet
 
     internal static bool SupportsMaterial(ushort material) => material is ShallowRock or MiddleRock or DeepRock or Ore or Coal;
 
-    /// <summary>The engine has three rock colors. Coal needs one of its own, so worlds with coal set all colors here.</summary>
-    internal static uint? Color(PlanetVector position, ushort material) => material switch
+    // Linear RGB albedo in 1/255. The scene color output encodes it for the display.
+    private static readonly Vector3 ShallowAlbedo = new(65, 46, 31);
+    private static readonly Vector3 SlateAlbedo = new(35, 43, 52);
+    private static readonly Vector3 DeepAlbedo = new(38, 30, 34);
+    private static readonly Vector3 OreAlbedo = new(72, 32, 14);
+    private static readonly Vector3 CoalAlbedo = new(7, 6, 6);
+
+    private const double PatchFrequency = 1 / 3.1;
+    private const double LayerFrequency = 1 / 2.6;
+    // The globe has no light of its own. This is the light of CaveLight on level ground.
+    private const float GlobeGain = 1.5f;
+
+    /// <summary>The plain color of one rock on the globe, whose corners lie too far apart for layers and patches.</summary>
+    internal static uint GlobeColor(ushort material) => Pack(Albedo(material) * GlobeGain);
+
+    /// <summary>Rock color with layers and patches, so that a wall shows its shape and the player's own movement.
+    /// It reads only the position and the material, so every renderer and every reload gets the same color.</summary>
+    internal static uint? Color(PlanetVector position, ushort material)
     {
-        Coal => 0xff2b2826u,
-        MiddleRock => 0xff50905au,
-        Ore => 0xffa06b63u,
-        _ => 0xff4688b8u,
+        // A terrain mesh asks for every corner once per triangle, about six times in short order.
+        var recent = _recent ??= new Known[1 << RecentBits];
+        var hash = BitConverter.DoubleToUInt64Bits(position.X) ^ BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Y), 21) ^
+            BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Z), 42);
+        ref var known = ref recent[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> (64 - RecentBits))];
+        if (known.Color != 0 && known.Position == position && known.Material == material)
+            return known.Color;
+        var color = Paint(position, material);
+        known = new(position, color, material);
+        return color;
+    }
+
+    private const int RecentBits = 10;
+    [ThreadStatic] private static Known[]? _recent;
+
+    private readonly record struct Known(PlanetVector Position, uint Color, ushort Material);
+
+    private static uint Paint(PlanetVector position, ushort material)
+    {
+        // One noise serves both: it runs for every corner that is packed.
+        var patches = Noise(position.X * PatchFrequency, position.Y * PatchFrequency, position.Z * PatchFrequency);
+        // Layers follow the radius. The noise bends them by up to four metres.
+        var layer = FlightVector.Length(position) * LayerFrequency + 1.5 * patches;
+        var shade = 0.70f + 0.36f * patches + 0.24f * Smooth(Math.Abs(layer - 2 * Math.Floor(layer / 2) - 1));
+        return Pack(Albedo(material) * shade);
+    }
+
+    private static Vector3 Albedo(ushort material) => material switch
+    {
+        Coal => CoalAlbedo,
+        MiddleRock => SlateAlbedo,
+        DeepRock => DeepAlbedo,
+        Ore => OreAlbedo,
+        _ => ShallowAlbedo,
     };
+
+    private static uint Pack(Vector3 color) => 0xff000000u | Channel(color.X) | Channel(color.Y) << 8 | Channel(color.Z) << 16;
+
+    private static uint Channel(float value) => (uint)Math.Clamp(value + 0.5f, 0, 255);
+
+    private static float Smooth(double value) => (float)(value * value * (3 - 2 * value));
+
+    // Smooth value noise from zero to one with a period of one unit.
+    internal static float Noise(double x, double y, double z)
+    {
+        var (cellX, cellY, cellZ) = (Math.Floor(x), Math.Floor(y), Math.Floor(z));
+        var (i, j, k) = ((int)cellX, (int)cellY, (int)cellZ);
+        var (u, v, w) = (Smooth(x - cellX), Smooth(y - cellY), Smooth(z - cellZ));
+        return Mix(Mix(Mix(Value(i, j, k), Value(i + 1, j, k), u), Mix(Value(i, j + 1, k), Value(i + 1, j + 1, k), u), v),
+            Mix(Mix(Value(i, j, k + 1), Value(i + 1, j, k + 1), u), Mix(Value(i, j + 1, k + 1), Value(i + 1, j + 1, k + 1), u), v), w);
+
+        static float Mix(float a, float b, float t) => a + (b - a) * t;
+
+        static float Value(int i, int j, int k)
+        {
+            var hash = (uint)i * 0x8da6b343u ^ (uint)j * 0xd8163841u ^ (uint)k * 0xcb1ab31fu;
+            hash = (hash ^ (hash >> 15)) * 0x2c1b3c6du;
+            hash = (hash ^ (hash >> 12)) * 0x297a2d39u;
+            return ((hash ^ (hash >> 15)) & 0xffff) / 65535f;
+        }
+    }
 }

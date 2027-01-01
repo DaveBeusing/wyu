@@ -113,7 +113,7 @@ internal static class ReferenceStones
         return ((value ^ value >> 16) >> 8) / 16777216f;
     }
 
-    private static (Vector3[] Points, uint[] Triangles) Icosphere(int subdivisions)
+    internal static (Vector3[] Points, uint[] Triangles) Icosphere(int subdivisions)
     {
         var t = (1 + MathF.Sqrt(5)) / 2;
         var points = new List<Vector3>

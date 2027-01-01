@@ -16,7 +16,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     internal static readonly PlayRun[] All =
     [
         new("menus", 12, static checks => checks.Menus()),
-        new("name", 12, static checks => checks.NameAndEffects()),
+        new("name", 45, static checks => checks.NameAndEffects()),
         new("open-valley", 20, static checks =>
         {
             checks.Viewpoint("open-valley", measure: true);
@@ -247,7 +247,23 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             return "active";
         });
         report.AddPicture("effects-menu", "Clouds and distant hills chosen in the settings menu", game.CaptureView());
-        game.Close();
+        Check("A flight with chosen effects reaches the globe", 42, "the injection starts within 60 s", () =>
+        {
+            game.Press(Key.F6);
+            game.UntilText("Flight: ", 20);
+            game.UntilText("Flight: Injection", 60);
+            // No text names the drawn effects in flight, so a person must look at this picture.
+            report.AddPicture("effects-flight", "High clouds over the globe in flight. Without them this is a fault", game.CaptureView());
+            return OneLine(game.Sidebar);
+        });
+        // Escape during a flight ends the session without saving.
+        if (game.Sidebar.Contains("Flight: ", StringComparison.Ordinal))
+        {
+            game.Press(Key.Escape);
+            game.ExpectExit();
+        }
+        else
+            game.Close();
     }
 
     private void Fog()

@@ -13,7 +13,7 @@ internal sealed partial class VolumeExploration
     {
         if (terrain.Statistics.Stopped)
             return TerrainClosedNotice;
-        if (cave is null)
+        if (!HasOre)
         {
             var hit = TraceTerrainAim(terrain, state, out var status, out _);
             if (status is not (VolumeQueryStatus.Contact or VolumeQueryStatus.Clear))
@@ -24,21 +24,21 @@ internal sealed partial class VolumeExploration
                 ReferenceTerrainMaterial.OchreStone => "ochre stone",
                 _ => "unknown rock",
             };
-            return $"Scanner: {rock}\nThis world has no ore. The Ember worlds have some.";
+            return $"Scanner: {rock}\nThis world has no ore. {ReferencePlanet.SummitSeaName} and the Ember worlds have some.";
         }
 
         using var lease = terrain.TryRead();
+        var reach = ReadInventory() is { } current ? OreScanner.ReachOf(current.Items) : OreScanner.ReachMeters;
         if (lease is null || lease.Info != _published ||
-            !InventoryOrePreview.TryScan(lease, cave.Field, state.Position, CavePlanet.Ore, out var ore))
+            !InventoryOrePreview.TryScan(lease, Field, state.Position, reach, out var ore, out var coal))
             return ScanHeldNotice;
-        OreScan? coal = null;
-        if (cave.HasCoal)
-        {
-            if (!InventoryOrePreview.TryScan(lease, cave.Field, state.Position, CavePlanet.Coal, out var seam))
-                return ScanHeldNotice;
-            coal = seam;
-        }
-        return DescribeScan(ore, coal, state.Position, () => ReadLookDirection(state));
+        PlanetVector Look() => ReadLookDirection(state);
+        var near = DescribeScan(reach, ore, HasCoal ? coal : null, state.Position, Look);
+        if (cave is not null || ore.Cells > 0 && coal.Cells > 0 ||
+            !InventoryOrePreview.TryFindDeposits(lease, planet, state.Position, out var farOre, out var farCoal))
+            return near;
+        return near + DescribeFar("Ember ore", ore.Cells > 0 ? null : farOre, state.Position, Look) +
+            DescribeFar("Coal", coal.Cells > 0 ? null : farCoal, state.Position, Look);
     }
 
     private static string RefusedScanNotice(VolumeQueryStatus status, string scanKey) => status switch
@@ -50,15 +50,20 @@ internal sealed partial class VolumeExploration
     };
 
     /// <param name="coal">The coal in range, or null in a world without coal.</param>
-    private static string DescribeScan(OreScan ore, OreScan? coal, PlanetVector foot, Func<PlanetVector> look)
+    private static string DescribeScan(double reach, OreScan ore, OreScan? coal, PlanetVector foot, Func<PlanetVector> look)
     {
-        var found = string.Join('\n', new[] { DescribeDeposit("Ember ore", "ore", ore, foot, look),
-            DescribeDeposit("Coal", "coal", coal ?? default, foot, look) }.OfType<string>());
+        var found = string.Join('\n', new[] { DescribeDeposit(reach, "Ember ore", "ore", ore, foot, look),
+            DescribeDeposit(reach, "Coal", "coal", coal ?? default, foot, look) }.OfType<string>());
         return found.Length > 0 ? $"Scanner: {found}" : FormattableString.Invariant(
-            $"Scanner: no ore{(coal is null ? "" : " or coal")} within {OreScanner.ReachMeters:0} m");
+            $"Scanner: no ore{(coal is null ? "" : " or coal")} within {reach:0} m");
     }
 
-    private static string? DescribeDeposit(string name, string cells, OreScan scan, PlanetVector foot, Func<PlanetVector> look)
+    /// <summary>A deposit beyond the reach of the scan. Its cells are not counted from so far away.</summary>
+    private static string DescribeFar(string name, PlanetVector? deposit, PlanetVector foot, Func<PlanetVector> look) =>
+        deposit is { } place && PlanetBearing.Measure(foot, place, look) is { } bearing ? FormattableString.Invariant(
+            $"\n{name} deposit {bearing.Distance:0} m · {bearing.Direction?.TrimEnd('.') ?? "at your feet"}") : "";
+
+    private static string? DescribeDeposit(double reach, string name, string cells, OreScan scan, PlanetVector foot, Func<PlanetVector> look)
     {
         if (scan.Nearest is not { } nearest || PlanetBearing.Measure(foot, nearest, look) is not { } bearing)
             return null;
@@ -68,6 +73,6 @@ internal sealed partial class VolumeExploration
             direction += Math.Abs(bearing.Altitude) < .5 ? " · level with you" : FormattableString.Invariant(
                 $" · {Math.Abs(bearing.Altitude):0.0} m {(bearing.Altitude > 0 ? "above" : "below")}");
         return FormattableString.Invariant(
-            $"{name} {bearing.Distance:0.0} m\n{direction}\n{scan.Cells} {cells} {(scan.Cells == 1 ? "cell" : "cells")} within {OreScanner.ReachMeters:0} m");
+            $"{name} {bearing.Distance:0.0} m\n{direction}\n{scan.Cells} {cells} {(scan.Cells == 1 ? "cell" : "cells")} within {reach:0} m");
     }
 }

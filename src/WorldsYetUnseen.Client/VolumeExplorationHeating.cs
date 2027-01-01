@@ -1,0 +1,95 @@
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
+
+namespace WorldsYetUnseen.Client;
+
+/// <summary>Reads the ground between its grid points, one metre apart, where the picture and the collision have it.</summary>
+internal readonly struct RoomProbe(VolumeStreamingLease terrain, PlanetDescriptor planet) : IRoomProbe
+{
+    // Walls stand level and slopes do not. A gap of this height under a wall does not count.
+    private const double GapMeters = .25;
+
+    public RoomGround Probe(PlanetVector position)
+    {
+        var cell = planet.CellSizeMeters;
+        var (x, y, z) = (position.X / cell, position.Y / cell, position.Z / cell);
+        var (lowX, lowY, lowZ) = (Math.Floor(x), Math.Floor(y), Math.Floor(z));
+        var (partX, partY, partZ) = (x - lowX, y - lowY, z - lowZ);
+        var sum = 0d;
+        for (var corner = 0; corner < 8; corner++)
+        {
+            var (highX, highY, highZ) = (corner & 1, corner >> 1 & 1, corner >> 2);
+            if (!terrain.TryReadDensity(new(planet.WorldId, planet.PlanetId, new((int)lowX + highX, (int)lowY + highY, (int)lowZ + highZ)), out var density))
+                return RoomGround.Unknown;
+            sum += density * (highX == 0 ? 1 - partX : partX) * (highY == 0 ? 1 - partY : partY) * (highZ == 0 ? 1 - partZ : partZ);
+        }
+        return sum < GapMeters * PlanetDensityField.UnitsPerCell / cell ? RoomGround.Solid : RoomGround.Air;
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    // A full search for one heater ends after a quarter of a second.
+    internal const int RoomCellsPerTick = 512;
+    private RoomSearch? _room;
+
+    /// <summary>Runs once for each step on foot. A world without a warm or running heater does no work.</summary>
+    private void UpdateRoom(VolumeStreamingCoordinator terrain, CaveInventory current, PlanetVector foot)
+    {
+        if (!HasHeater(current.Power))
+            return;
+        using var lease = terrain.TryRead();
+        if (lease is null)
+            return;
+        var probe = new RoomProbe(lease, Descriptor);
+        (_room ??= new()).Update(foot, current.Construction, lease.Info.TerrainRevision, RoomCellsPerTick, ref probe);
+    }
+
+    /// <summary>What the heaters around the player add to the air outside.</summary>
+    private double WarmAir(CaveInventory current, PlanetVector foot, double outside)
+    {
+        if (outside >= RoomHeat.Comfort || !HasHeater(current.Power))
+            return outside;
+        var room = _room?.Current ?? Room.Unknown;
+        var (levels, warmest) = (0d, outside);
+        var body = Add(foot, Scale(Unit(foot), PlanetSurfaceWalker.BodyHeight / 2));
+        foreach (var device in current.Power.Devices)
+        {
+            if (device is not { Kind: PowerDeviceKind.Heater, Energy: > 0 })
+                continue;
+            var level = RoomHeat.Level(device);
+            var inside = room.Heaters.Contains(device.Id);
+            if (inside)
+                levels += level;
+            // A wall keeps the heat of the next room away.
+            if ((inside || room.Status != RoomStatus.Closed) && current.Construction.TryGetBlock(device.Id, out var block) &&
+                current.Construction.TryGetAnchor(block.AnchorId, out var anchor))
+                warmest = Math.Max(warmest, RoomHeat.Beside(outside, level, RoomHeat.Distance(block.Box(anchor), body)));
+        }
+        return Math.Max(warmest, RoomHeat.InRoom(outside, levels, room.CubicMeters));
+    }
+
+    private static bool HasHeater(PowerState power)
+    {
+        foreach (var device in power.Devices)
+            if (device.Kind == PowerDeviceKind.Heater)
+                return true;
+        return false;
+    }
+
+    /// <summary>The air around the player and why it does not get warm.</summary>
+    private string DescribeRoom(uint heater)
+    {
+        var room = _room?.Current ?? Room.Unknown;
+        var air = _airTemperature is { } temperature ? $"Air here {Celsius(temperature)}" : null;
+        var state = room.Status switch
+        {
+            RoomStatus.Closed when room.Heaters.Contains(heater) => FormattableString.Invariant($"Closed room, {room.CubicMeters:0} m³"),
+            RoomStatus.Closed => "The heater stands in another room.",
+            RoomStatus.Open => FormattableString.Invariant($"The room is open, larger than {RoomHeat.CubicMetersPerHeater} m³ for each heater\nor longer than {RoomSearch.LongestMeters} m. Only the air within {RoomHeat.NearMeters:0} m gets warmer."),
+            _ => null,
+        };
+        return string.Join('\n', new[] { air, state }.Where(static line => line is not null));
+    }
+}

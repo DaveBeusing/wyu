@@ -63,8 +63,9 @@ internal sealed partial class VolumeExploration : IDisposable
             var after = result.State;
             var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
             audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
-            audio.Ambience(cave?.Enclosure(after.Position) ?? 0);
-            ObserveRainAudio(terrain, after.Position);
+            // Below the surface the wind is gone, as in a cave.
+            audio.Ambience(cave?.Enclosure(after.Position) ?? (IsUnderWater(after.Position) ? 1 : 0));
+            if (RainEnabled) audio.Rain(_rainLevel);
             if (!audio.AdvanceStride(before.Position,after.Position,result.Status==PlanetWalkStatus.Moved,result.Grounded)) return;
             if (ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings)
             {
@@ -75,12 +76,14 @@ internal sealed partial class VolumeExploration : IDisposable
                 if (Collision(buildings).Sweep(ConstructionCollision.Body(after),ConstructionCollision.Body(below)).Status != VolumeQueryStatus.Clear) return;
             }
             if (PublishedFootstepMaterial.TryRead(terrain, _ports, _published, after.Position, after, out var material) &&
-                (cave is null ? GameplayAudioRecipes.TryFootstep(material, out var sound) : CavePlanet.TryFootstep(material, out sound))) audio.Footstep(sound, after.Position);
+                (cave is null ? GameplayAudioRecipes.TryFootstep(material, out var sound) : CavePlanet.TryFootstep(material, out sound)))
+                audio.Footstep(WaterDepth(after.Position) > .03 ? GameplaySound.WadeFootstep :
+                    reference is not null && ReferenceSnowfall.Covers(reference, after.Position) ? GameplaySound.SnowFootstep : sound, after.Position);
         }
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }
 
-    private void ObserveCraftAudio(VolumeStreamingCoordinator terrain,PlanetWalkState player,ModularCraftState craft,bool active)
+    private void ObserveCraftAudio(PlanetWalkState player,ModularCraftState craft,bool active)
     {
         var (direction, up) = WalkingView(player.Position, player.Heading);
         if (_audio is not { } audio) return;
@@ -88,7 +91,7 @@ internal sealed partial class VolumeExploration : IDisposable
         try
         {
             audio.ObserveCommittedCraft(player, craft, active, Vector3.Cross(direction, up));
-            ObserveRainAudio(terrain, player.Position);
+            if (RainEnabled) audio.Rain(_rainLevel);
         }
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
     }
@@ -217,14 +220,17 @@ internal sealed class GameplayAudioRuntime : IDisposable
     internal void Ambience(float amount)
     {
         if (suspended) return;
-        if(exterior.Value==0) mixer.TryPlay((int)GameplaySound.ExteriorAir,listener,100,1,2,32,true,out exterior);
-        if(cave.Value==0) mixer.TryPlay((int)GameplaySound.CaveAir,listener,100,1,3,32,true,out cave);
-        mixer.TrySetPosition(exterior,listener); mixer.TrySetPosition(cave,listener);
         var gains=GameplayAudioRecipes.CaveGains(amount);
         bool exteriorAdmitted = mixer.TrySetBusGain(2,gains.Exterior*environment);
         bool caveAdmitted = mixer.TrySetBusGain(3,gains.Cave*environment);
         evidence?.Observe(AudioCommandKind.Ambience, exteriorAdmitted && caveAdmitted,
             first: gains.Exterior*environment, second: gains.Cave*environment);
+        // A loop must never start at the mixer's default bus gain when a full
+        // queue refuses its level. The next host update retries without waiting.
+        if (!exteriorAdmitted || !caveAdmitted) return;
+        if(exterior.Value==0) mixer.TryPlay((int)GameplaySound.ExteriorAir,listener,100,1,2,32,true,out exterior);
+        if(cave.Value==0) mixer.TryPlay((int)GameplaySound.CaveAir,listener,100,1,3,32,true,out cave);
+        mixer.TrySetPosition(exterior,listener); mixer.TrySetPosition(cave,listener);
     }
     /// <summary>Rain around the listener. Without rain it starts no voice and sends no command.</summary>
     internal void Rain(float level)
