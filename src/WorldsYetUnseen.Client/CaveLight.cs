@@ -24,8 +24,9 @@ internal static class CaveLight
     private static readonly Vector3 SunAmbient = new(0.52f, 0.57f, 0.66f);
     private static readonly Vector3 LampDirect = new(1.30f, 1.19f, 1.00f);
     private static readonly Vector3 LampAmbient = new(0.30f, 0.33f, 0.39f);
-    // Between sun and lamp no direction lights the walls, so the ambient light carries what they give a wall at a common angle.
-    private static readonly Vector3 BetweenAmbient = new(0.60f, 0.56f, 0.49f);
+    // Between sun and lamp no direction lights the walls, so the ambient light carries most of what they give a wall at a common
+    // angle. More would turn walls in the shade and along the view too bright there.
+    private static readonly Vector3 BetweenAmbient = new(0.375f, 0.35f, 0.306f);
     private static readonly Vector3 Darkness = new(0.004f, 0.005f, 0.008f);
 
     internal static VolumeCamera Apply(VolumeCamera camera, double depth)
@@ -83,6 +84,7 @@ internal static class CaveLight
                     Vector4.Distance(before.ClearColor, after.ClearColor) < 0.05f &&
                     Math.Abs((before.Fog?.MaxOpacity ?? 0) - (after.Fog?.MaxOpacity ?? 0)) < 0.05f, "The light of the cave jumped between two steps.");
                 Require(Wall(now) > 0.75f * Wall(lampLight) && Wall(now) < 1.1f * Wall(sunLight), "A wall got darker or brighter between sun and lamp.");
+                Require(Shade(after) < 1.4f * Shade(Apply(camera, -20)), "A wall in the shade got too bright between sun and lamp.");
                 before = after;
             }
             var lamp = before.Sunlight!.Value;
@@ -94,6 +96,10 @@ internal static class CaveLight
 
         // The light of a wall at a common angle.
         static float Wall(RenderSunlight light) => light.Ambient.Y + 0.5f * light.Direct.Y;
+
+        // The light of a wall in the shade of the sun that runs along the view at 80 degrees.
+        static float Shade(VolumeCamera camera) =>
+            camera.Sunlight!.Value.Ambient.Y + (camera.TerrainShadows ? 0 : 0.17f * camera.Sunlight.Value.Direct.Y);
 
         static void Require(bool condition, string message)
         {
