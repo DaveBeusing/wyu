@@ -189,6 +189,13 @@ public sealed partial class ReferencePlanet
     /// hundreds of times more on Summit Sea, because it is built from its whole neighbourhood. This one differs by a few metres.</summary>
     public double DistantHeight(PlanetVector place) => Field.SampleDistantElevation(Descriptor.SampleAt(place).Vertex);
 
+    /// <summary>The place on the distant ground, or on the sea, for any height above it.</summary>
+    internal PlanetVector SettleDistant(PlanetVector place)
+    {
+        var level = Move(default, place, Descriptor.RadiusMeters / Math.Sqrt(Dot(place, place)));
+        return Move(level, level, Math.Max(0, DistantHeight(level)) / Descriptor.RadiusMeters);
+    }
+
     /// <summary>The same as a landform, for meshes that show the whole planet.</summary>
     public PlanetLandform SampleDistantLandform(LatticeCoordinate vertex) => HasSea
         ? new(0, (long)Math.Round(Field.SampleDistantElevation(vertex) * PlanetDensityField.UnitsPerCell), 0, 0, 0) : Field.SampleLandform(vertex);

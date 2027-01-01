@@ -14,9 +14,12 @@ internal static class ReferenceSunlight
     /// <summary>Fine structure on the ground and on cave walls. It needs the sunlight. WYU_TERRAIN_GRAIN=off leaves both smooth.</summary>
     internal static bool Grain { get; } = Enabled && IsEnabled(Environment.GetEnvironmentVariable("WYU_TERRAIN_GRAIN"));
 
-    /// <summary>A sunlit and a shaded side on plants and rocks without maps. Only WYU_PROP_SUNLIGHT=on turns it on, because it darkens
-    /// them and its look in the game is not approved.</summary>
-    internal static bool Props { get; } = Enabled && Environment.GetEnvironmentVariable("WYU_PROP_SUNLIGHT") == "on";
+    /// <summary>Warm sunlight and blue skylight instead of gray light. WYU_SUN_COLOR=off keeps the gray light.</summary>
+    internal static bool Color { get; } = Enabled && IsEnabled(Environment.GetEnvironmentVariable("WYU_SUN_COLOR"));
+
+    /// <summary>A sunlit and a shaded side on plants and rocks without maps. Without it they stay as bright at night as by day.
+    /// WYU_PROP_SUNLIGHT=off turns it off.</summary>
+    internal static bool Props { get; } = Enabled && IsEnabled(Environment.GetEnvironmentVariable("WYU_PROP_SUNLIGHT"));
 
     private static bool IsEnabled(string? mode) => mode != "off";
 
@@ -40,6 +43,11 @@ internal static class ReferenceSunlight
         {
             var light = ReferenceDaylight.Evaluate(elevation);
             sunlight = new(sun, light.Direct, light.Ambient);
+        }
+        else if (Color && !orbitDemo)
+        {
+            var (direct, ambient) = SunlightColor.Evaluate(elevation);
+            sunlight = new(sun, direct, ambient);
         }
         else
         {
@@ -65,6 +73,7 @@ internal static class ReferenceSunlight
     {
         if (!IsEnabled(null) || !IsEnabled("") || !IsEnabled("on") || IsEnabled("off"))
             throw new InvalidOperationException("Sunlight and terrain shadows must be on unless WYU_WP15=off.");
+        SunlightColor.Verify();
         var sun = new RenderSunlight(Vector3.UnitY, new(0.6f), new(0.3f));
         if (Vector4.Distance(GlobeTint(new(0, 10, 0), sun), new(0.9f, 0.9f, 0.9f, 1)) > 1e-5f ||
             Vector4.Distance(GlobeTint(new(10, 0, 0), sun), new(0.3f, 0.3f, 0.3f, 1)) > 1e-5f)

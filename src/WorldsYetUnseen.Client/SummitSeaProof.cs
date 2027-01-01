@@ -22,6 +22,8 @@ internal static partial class GameHost
             Fly(planet, start);
             LookUp(planet, start);
             WatchTheSea(planet, start);
+            GlobeHorizonVerification.RunSummitSea(planet);
+            FlightSkyVerification.RunSummitSea(planet);
             Console.WriteLine(RunEditProofWorld(world => Task.FromResult(VolumeExploration.VerifyEditClearance(world, planet))));
             using var budget = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             LookAtTheLakes(planet, start, budget.Token);

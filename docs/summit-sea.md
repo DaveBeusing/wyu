@@ -63,6 +63,12 @@ Tundra has grass and stones, deserts and ice only stones. The lowest 1.6 m above
 
 Flights count their clearance from the ground instead of the reference radius, because mountains are higher than the whole take-off of Far Horizon. The orbit is 320 m high and passes at least 200 m above every mountain on the tested seeds. The craft cannot stand in water. The air is twice as high and half as dense, which gives the same sky on the larger planet.
 
+The ground gives way to the globe 72 m above the pad. Three things keep this change steady:
+
+- **Coast:** the globe draws the ground around the pad in cells of 8 m, 1.5 m too low, so that the hills beside it cover it. Within 3 m of the water it keeps its height and the colors of the ground. Otherwise a flat beach sank into the sea.
+- **Horizon:** hills reach 1,024 m around a flight, the largest range of the engine. Mountains beyond that still appear with the globe. At eight beaches they changed the skyline by up to 29 pixels of 1,080 in the worst twentieth of all directions, instead of 62 with 800 m.
+- **Weather:** the climate of the ground decides about clouds and mist, not the cold air at the craft.
+
 The globe uses the distant height of the generator. The exact ground of one lone place costs about 150 µs, the distant one 0.5 µs. Both differ by about 2 m on the tested planet.
 
 ## Water
@@ -70,8 +76,8 @@ The globe uses the distant height of the generator. The exact ground of one lone
 `ReferenceWater` fills the sea of the engine for each frame, on the ground, in flight and over the globe. It needs the scene color output.
 
 - **Level:** the reference radius, also in rivers. `ReferencePlanet.WaterLevel` gives the level of a place, which is higher in a mountain lake. Water fills every place below it.
-- **Lakes:** the engine draws up to 16 lakes whose whole shore lies on the drawn hills, 400 m around a walk and 800 m around a flight. The globe behind them has edges of more than 200 m, so the water would hang over it. Other lakes show their bed. Ground colors read their lake from the 64 m cells of the climate.
-- **Light:** the reflection is the clear sky of the frame, integrated like the sky pass but with fewer steps. Clouds turn it gray. Deep water glows with the height of the sun and is almost black at night.
+- **Lakes:** the engine draws up to 16 lakes whose whole shore lies on the drawn hills, 400 m around a walk and 1,024 m around a flight. The globe behind them has edges of more than 200 m, so the water would hang over it. Other lakes show their bed. Ground colors read their lake from the 64 m cells of the climate.
+- **Light:** the reflection is the clear sky of the frame, integrated like the sky pass but with fewer steps. Its directions count from the sun, so the color does not depend on the place on the planet or jump during an orbit. The clouds of the sky, with their slow clock, turn it gray. Deep water glows with the height of the sun and is almost black at night.
 - **Color:** warm water is clear and turquoise, cold water greener and darker. The climate below the player decides. From 280 m up it is one color for the whole ocean, because many climates are in view.
 - **Waves:** they follow the fixed steps of the world, so they stand still in a pause. Clouds bring wind.
 - **Menu:** *Settings, Sky and hills, Sea* switches it at once. It is on by default. Without it the sea floor is dry to the eye.
@@ -95,7 +101,7 @@ The player [wades, swims and dives](swimming.md).
 
 - `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them. Each of them must have ore and coal within 300 m, and nine of ten must look at the water.
 - `--action-feedback-contract-proof` follows the scanner to a deposit, mines every cell of it, reads the save again and finds nothing left.
-- The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day, holds the shores of the lakes against the mesh of the hills and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
+- The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day, compares coast and horizon at the change to the globe, follows sun, light, clouds, mist and sea from below the surface through a whole flight at sunrise, noon and sunset, holds the shores of the lakes against the mesh of the hills and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
 - The same gameplay run compares the distant form that the globe samples with the exact ground at 4,000 places of two seeds. It does not cover the drawn globe with its cells of about 200 m. 10 and 13 of them change between land and sea, all within half a metre of the water, and none between snow and bare ground. Orders and threads do not change climate or color. The rounding of another render origin moves a place by about a micrometre, which changes no zone and no color.
 - The catalogue verification swims at the sea and in lakes: pictures between the steps do not change the way. A save in a dive or at the surface, encoded and read into a new world, continues with the same 180 steps. A diver can build or gets a reason, and the setting hides the water. By the shape of the ground, one of 363 places at the coasts of two seeds is steeper than a player can walk, and a beach lies within 80 m of it. Five of these coasts and the four steepest banks of lakes are swum on each seed: the player comes out, or can turn back after 90 seconds against the bank.
 - Older worlds: biomes, colors, air temperature, plants and rocks of Far Horizon must match hashes from the last version without climate zones. A save written by that version must open with the same ground, edits, pose and game.
