@@ -245,7 +245,7 @@ public static class StartPages
     [
         .. state.Worlds.Select(world => new MenuButton(RowOf(world.Id), world.Title)
         {
-            Value = world.Saved,
+            Value = world.Saved, SelectsFirst = true,
             Icon = world.Condition is WorldCondition.ReadOnly or WorldCondition.Busy ? Icon.Warning : Icon.None,
             Error = world.Condition switch
             {

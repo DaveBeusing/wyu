@@ -45,7 +45,7 @@ public sealed class Menu
     private MenuTarget _pressed;
     private string? _pressedId;
     private (float X, float Y)? _pointer;
-    private bool _sliding;
+    private bool _sliding, _selecting;
     private string _draft = "";
     private int _caret, _turn;
     private bool _onConfirm;
@@ -552,6 +552,7 @@ public sealed class Menu
                 Accept(requests);
             return;
         }
+        _selecting = target.Spot == MenuSpot.Item && Here.Indices[(int)MenuRegion.Items] != target.Index && Page.Items[target.Index] is MenuButton { SelectsFirst: true };
         if (target.Spot is MenuSpot.Tab or MenuSpot.Item or MenuSpot.Action)
             Focus(target.Spot switch { MenuSpot.Tab => MenuRegion.Tabs, MenuSpot.Item => MenuRegion.Items, _ => MenuRegion.Actions }, target.Index);
         // A press on the label only selects the row.
@@ -588,7 +589,7 @@ public sealed class Menu
                 else if (x >= before.Right)
                     Use(choice, requests);
                 break;
-            case MenuSpot.Item when _mode == MenuMode.Browse: Use(Page.Items[target.Index], requests); break;
+            case MenuSpot.Item when _mode == MenuMode.Browse && !_selecting: Use(Page.Items[target.Index], requests); break;
         }
     }
 }

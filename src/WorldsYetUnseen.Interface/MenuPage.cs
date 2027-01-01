@@ -32,6 +32,8 @@ public sealed record MenuButton(string Id, string Label) : MenuControl(Id, Label
     /// <summary>Text on the right, such as an amount.</summary>
     public string Value { get; init; } = "";
     public MenuQuestion? Question { get; init; }
+    /// <summary>The first click only selects the row, so the mouse can choose what the actions of the page work on. Another click opens it.</summary>
+    public bool SelectsFirst { get; init; }
 }
 
 public sealed record MenuTab(string Id, string Label) : MenuControl(Id, Label);
