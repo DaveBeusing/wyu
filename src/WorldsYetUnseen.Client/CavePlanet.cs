@@ -147,9 +147,9 @@ internal sealed class CavePlanet
     /// <summary>The color of bare rock, as a wall shows it.</summary>
     internal static uint? Color(PlanetVector position, ushort material) => Color(position, Vector3.Zero, material);
 
-    /// <summary>The color of a stone that belongs to the rock around a deposit, never to the deposit.</summary>
-    internal static uint StoneColor(PlanetVector position, ushort material, bool lime) =>
-        Paint(position, Vector3.Zero, Vector3.Lerp(Albedo(Host(material)), DustAlbedo, lime ? 0.35f : 0), default, 0);
+    /// <summary>The color of a stone that belongs to the rock around a deposit, never to the deposit. Lime and dust cover a share of it.</summary>
+    internal static uint StoneColor(PlanetVector position, ushort material, float cover) =>
+        Paint(position, Vector3.Zero, Vector3.Lerp(Albedo(Host(material)), DustAlbedo, cover), default, 0);
 
     /// <summary>Rock color with layers and patches, so that a wall shows its shape and the player's own movement. Pale dust
     /// marks the floor and a dark tone the ceiling, so that a passage shows where it leads.

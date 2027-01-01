@@ -18,6 +18,7 @@ internal static partial class GameHost
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         foreach (var (seed, seams) in new[] { (CavePlanet.Seed, false), (CavePlanet.Seed, true), (7UL, true), (13UL, true) })
             Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyCaveStonesAsync(world, seed, seams, cancel.Token)));
+        Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyDeepCaveStonesAsync(world, cancel.Token)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyDugCaveStonesAsync(world, cancel.Token)));
         // A boulder that is dug away must not come back beside the player.
         var before = Boulders(null);
@@ -52,7 +53,12 @@ internal sealed partial class VolumeExploration
             (CaveStones.StalagmiteNearTriangles, CaveStones.StalagmiteFarTriangles),
             (CaveStones.StonesNearTriangles, CaveStones.StonesFarTriangles),
             (CaveStones.BoulderNearTriangles, CaveStones.BoulderFarTriangles),
+            (CaveStones.SlabsNearTriangles, CaveStones.SlabsFarTriangles),
+            (CaveStones.ScreeNearTriangles, CaveStones.ScreeFarTriangles),
+            (CaveStones.PoolNearTriangles, CaveStones.PoolFarTriangles),
+            (CaveStones.PlatesNearTriangles, CaveStones.PlatesFarTriangles),
         ];
+        Check(CaveStones.Assets.Length == triangles.Length, "A kind of cave stone has no triangle limit.");
         for (var kind = 0; kind < triangles.Length; kind++)
         {
             var asset = CaveStones.Assets[kind];
@@ -65,6 +71,9 @@ internal sealed partial class VolumeExploration
                     Check(position.Length() <= asset.Model.Radius, $"Cave stone {kind} leaves its model sphere.");
             }
         }
+        // The player walks through these, so none may reach the knee.
+        foreach (var (kind, largest) in new[] { (CaveStones.Slabs, 1.2f), (CaveStones.Scree, 1.1f), (CaveStones.Pool, 1.2f), (CaveStones.Plates, 1.2f) })
+            Check(ReferenceFoliage.Bounds(CaveStones.Assets[kind].Near.Positions).High.Y * largest < 0.45f, $"Cave stone {kind} is too high to walk through.");
         var tip = ReferenceFoliage.Bounds(CaveStones.Assets[CaveStones.Dripstone].Near.Positions).High.Y;
         Check(MathF.Abs(tip - CaveStones.DripstoneLength) < 1e-5f, "The dripstone has another length than its placement expects.");
     }
@@ -85,8 +94,8 @@ internal sealed partial class VolumeExploration
             var elapsed = await PlaceAsync(place).ConfigureAwait(false);
             var stones = props.Stones.Values.SelectMany(static cell => cell).ToArray();
             var kinds = stones.CountBy(static stone => stone.Kind).ToDictionary();
-            Check(kinds.GetValueOrDefault(CaveStones.Dripstone) >= 10 && kinds.GetValueOrDefault(CaveStones.Stones) >= 20,
-                "The caves at the entrance have too few dripstones or loose stones to judge a distance.");
+            Check(kinds.GetValueOrDefault(CaveStones.Dripstone) >= 10 && kinds.GetValueOrDefault(CaveStones.Stones) >= 20 && kinds.GetValueOrDefault(CaveStones.Slabs) >= 4,
+                "The caves at the entrance have too few dripstones, stones or slabs to judge a distance.");
             Check(kinds.GetValueOrDefault(CaveStones.Boulder) >= 4, "No boulders mark the entrance.");
             var nearest = stones.Where(static stone => stone.Kind == CaveStones.Boulder).Min(static stone => CavePlacement.StartDistance(stone.Foot));
             Check(nearest >= CavePlacement.StartClearance, $"A boulder stands {nearest:F1} m from the start.");
@@ -98,7 +107,10 @@ internal sealed partial class VolumeExploration
             Check(triangles <= MaximumDrawnTriangles, $"One view draws {triangles} stone triangles.");
             using (var lease = terrain.TryRead() ?? throw new InvalidOperationException("The cave terrain is unavailable."))
                 foreach (var stone in stones)
+                {
                     CheckRoom(lease, stone);
+                    CheckRock(lease, stone);
+                }
 
             // The same stones appear from another place in the same terrain, and after it was sampled again.
             var before = props.Stones.ToDictionary();
@@ -180,6 +192,41 @@ internal sealed partial class VolumeExploration
             Check(lease.Raycast(tip, Add(tip, Scale(up, -PlanetSurfaceWalker.BodyHeight)), hits, CaveTerrain.Queries).Status !=
                 VolumeQueryStatus.Contact, "A dripstone hangs in the way of the player.");
         }
+    }
+
+    // Slabs come from slate and blocks from basalt. Water stays level.
+    private static void CheckRock(VolumeStreamingLease lease, CaveStone stone)
+    {
+        var up = Unit(stone.Foot);
+        if (stone.Kind == CaveStones.Pool)
+            Check(Vector3.Distance(Vector3.Transform(Vector3.UnitY, stone.Rotation), ProceduralGlobe.Float(up)) < 1e-3f, "A pool is not level.");
+        if (stone.Kind is not (CaveStones.Slabs or CaveStones.Scree))
+            return;
+        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[4];
+        var ray = lease.Raycast(Add(stone.Foot, Scale(up, 0.2)), Add(stone.Foot, Scale(up, -0.2)), hits, CaveTerrain.Queries);
+        Check(ray.Count > 0 && (hits[0].Material is CavePlanet.ShallowRock or CavePlanet.DeepRock) == (stone.Kind == CaveStones.Scree),
+            $"Cave stone {stone.Kind} lies on the wrong rock.");
+    }
+
+    /// <summary>The deep caves have the most stones, and only there every kind of rock debris and water occurs together.</summary>
+    internal static async Task<string> VerifyDeepCaveStonesAsync(WorldSafetyPorts world, CancellationToken token)
+    {
+        var cave = new CavePlanet(StoneWorld, 1, connected: true, coal: true);
+        var place = new PlanetVector(CavePlanet.Radius - 76, 42, 35);
+        CaveStone[] stones = [];
+        await SampleStonesAsync(world, cave, cave.Field, place, token, lease =>
+        {
+            var placement = new CavePlacement(cave);
+            stones = [.. placement.Sample(lease, placement.Cover(place), token).Values.SelectMany(static cell => cell)];
+            foreach (var stone in stones)
+                CheckRock(lease, stone);
+        }).ConfigureAwait(false);
+        foreach (var kind in new[] { CaveStones.Slabs, CaveStones.Scree, CaveStones.Pool, CaveStones.Plates })
+            Check(stones.Count(stone => stone.Kind == kind) >= 3, $"The deep caves have too few stones of kind {kind}.");
+        var triangles = stones.Where(static stone => stone.Kind != CaveStones.Dripstone)
+            .Max(stone => CountDrawnTriangles(stones, Add(stone.Foot, Scale(Unit(stone.Foot), PlanetSurfaceWalker.BodyHeight))));
+        Check(triangles <= MaximumDrawnTriangles, $"One view in the deep caves draws {triangles} stone triangles.");
+        return $"PASS: {stones.Length} stones of every rock lie in the deep caves, at most {triangles} triangles in a view. No renderer.";
     }
 
     // The most triangles that the prop stream selects in any direction from one eye, with every stone near as long as it can be.

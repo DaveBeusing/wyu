@@ -12,7 +12,12 @@ internal static class CaveStones
     internal const int Stalagmite = 1;
     internal const int Stones = 2;
     internal const int Boulder = 3;
-    internal const int DripstoneNearTriangles = 147;
+    // These follow the rock: slate breaks into slabs, basalt into blocks. Water builds pools.
+    internal const int Slabs = 4;
+    internal const int Scree = 5;
+    internal const int Pool = 6;
+    internal const int Plates = 7;
+    internal const int DripstoneNearTriangles = 189;
     internal const int DripstoneFarTriangles = 27;
     internal const int StalagmiteNearTriangles = 81;
     internal const int StalagmiteFarTriangles = 20;
@@ -20,6 +25,14 @@ internal static class CaveStones
     internal const int StonesFarTriangles = 60;
     internal const int BoulderNearTriangles = 320;
     internal const int BoulderFarTriangles = 80;
+    internal const int SlabsNearTriangles = 120;
+    internal const int SlabsFarTriangles = 38;
+    internal const int ScreeNearTriangles = 320;
+    internal const int ScreeFarTriangles = 60;
+    internal const int PoolNearTriangles = 100;
+    internal const int PoolFarTriangles = 24;
+    internal const int PlatesNearTriangles = 110;
+    internal const int PlatesFarTriangles = 32;
     // Height at scale one, from the rock to the tip.
     internal const float DripstoneLength = 1;
     internal const float StalagmiteHeight = 0.6f;
@@ -29,12 +42,19 @@ internal static class CaveStones
     /// <summary>Half width, height above the ground and half depth of a boulder at scale one.</summary>
     internal static readonly Vector3 BoulderShape = new(0.55f, 0.75f, 0.5f);
 
+    // Blocks and machines on the same stream count their models from 5.
+    private const uint FirstLateModel = 101;
+
     private static readonly Lazy<D3D12PropAsset[]> LazyAssets = new(() =>
     [
-        new(new(1, 1, 1.25f, 44, 12, 16), Spikes(0), Spikes(1)),
+        new(new(1, 1, 1.25f, 44, 11, 14), Spikes(0), Spikes(1)),
         new(new(2, 2, 0.8f, 44, 12, 16), Mound(0), Mound(1)),
         new(new(3, 3, 0.75f, 40, 9, 12), Rubble(0), Rubble(1)),
         new(new(4, 4, 1.1f, 72, 18, 23), Block(0), Block(1)),
+        new(new(FirstLateModel, 5, 1.1f, 40, 9, 12), Breakdown(0), Breakdown(1)),
+        new(new(FirstLateModel + 1, 5, 1.2f, 40, 9, 12), Heap(0), Heap(1)),
+        new(new(FirstLateModel + 2, 5, 1.2f, 36, 9, 12), Basin(0), Basin(1)),
+        new(new(FirstLateModel + 3, 5, 1.2f, 32, 7, 9), Floor(0), Floor(1)),
     ]);
 
     internal static D3D12PropAsset[] Assets => LazyAssets.Value;
@@ -49,16 +69,16 @@ internal static class CaveStones
         return shape.Build();
 
         void Spike(Shape into, Vector3 at, float radius, float length, uint seed) => into.Lathe(at, lod == 0
-            ? [(-Root, radius * 1.5f), (0.02f, radius * 1.15f), (length * 0.3f, radius * 0.62f), (length * 0.65f, radius * 0.36f)]
-            : [(-Root, radius * 1.5f), (length * 0.3f, radius * 0.62f)], length, lod == 0 ? 7 : 3, seed);
+            ? [(-Root, radius * 1.6f), (0.02f, radius * 1.2f), (length * 0.24f, radius * 0.66f), (length * 0.62f, radius * 0.38f)]
+            : [(-Root, radius * 1.5f), (length * 0.3f, radius * 0.62f)], length, lod == 0 ? 9 : 3, seed);
     }
 
     private static RenderMesh Mound(int lod)
     {
         var shape = new Shape();
         shape.Lathe(default, lod == 0
-            ? [(-Root, 0.25f), (0.03f, 0.19f), (0.16f, 0.13f), (0.34f, 0.105f), (0.52f, 0.075f)]
-            : [(-Root, 0.25f), (0.16f, 0.13f), (0.52f, 0.07f)], StalagmiteHeight, lod == 0 ? 9 : 4, 11);
+            ? [(-Root, 0.25f), (0.04f, 0.18f), (0.20f, 0.125f), (0.41f, 0.085f), (0.56f, 0.04f)]
+            : [(-Root, 0.25f), (0.16f, 0.13f), (0.54f, 0.045f)], StalagmiteHeight, lod == 0 ? 9 : 4, 11);
         return shape.Build();
     }
 
@@ -79,6 +99,62 @@ internal static class CaveStones
     {
         var shape = new Shape();
         shape.Stone(default, new(0.62f, 0.52f, 0.55f), lod == 0 ? 2 : 1, 31);
+        return shape.Build();
+    }
+
+    // Slabs that broke off a ceiling and lie across each other.
+    private static RenderMesh Breakdown(int lod)
+    {
+        var shape = new Shape();
+        var full = lod == 0;
+        shape.Plate(new(0, 0.05f, 0), 0.50f, 0.11f, new(0.10f, 1, 0.06f), 7, full, 41);
+        shape.Plate(new(-0.42f, 0.10f, 0.25f), 0.34f, 0.09f, new(0.45f, 1, -0.22f), 6, full, 42);
+        shape.Plate(new(0.38f, 0.07f, 0.34f), 0.27f, 0.07f, new(-0.30f, 1, -0.25f), 6, full, 43);
+        if (!full)
+            return shape.Build();
+        shape.Plate(new(0.10f, 0.02f, -0.60f), 0.19f, 0.06f, new(0.1f, 1, 0.3f), 5, true, 44);
+        return shape.Build();
+    }
+
+    // Blocks that gathered at the foot of a wall.
+    private static RenderMesh Heap(int lod)
+    {
+        var shape = new Shape();
+        var detail = lod == 0 ? 1 : 0;
+        shape.Stone(new(0, 0, 0.05f), new(0.30f, 0.27f, 0.25f), detail, 51);
+        shape.Stone(new(-0.46f, 0, -0.10f), new(0.24f, 0.19f, 0.27f), detail, 52);
+        shape.Stone(new(0.42f, 0, -0.22f), new(0.21f, 0.18f, 0.18f), detail, 53);
+        if (lod != 0)
+            return shape.Build();
+        shape.Stone(new(0.10f, 0, 0.55f), new(0.14f, 0.11f, 0.17f), 0, 54);
+        shape.Stone(new(-0.30f, 0, 0.45f), new(0.11f, 0.09f, 0.10f), 0, 55);
+        shape.Stone(new(0.55f, 0, 0.28f), new(0.10f, 0.08f, 0.12f), 0, 56);
+        shape.Stone(new(-0.75f, 0, 0.28f), new(0.08f, 0.06f, 0.07f), 0, 57);
+        return shape.Build();
+    }
+
+    // A basin of lime around still water.
+    private static RenderMesh Basin(int lod)
+    {
+        var shape = new Shape();
+        shape.Ring(0.62f, lod == 0 ? 20 : 8, lod == 0);
+        return shape.Build();
+    }
+
+    // Broken rock that shows through the dust of a floor.
+    private static RenderMesh Floor(int lod)
+    {
+        var shape = new Shape();
+        var full = lod == 0;
+        shape.Plate(new(0, -0.03f, 0), 0.46f, 0.08f, new(0.05f, 1, -0.04f), 7, full, 91);
+        shape.Plate(new(0.62f, -0.04f, 0.30f), 0.33f, 0.09f, new(-0.07f, 1, 0.05f), 5, full, 92);
+        if (!full)
+        {
+            shape.Plate(new(-0.48f, -0.04f, 0.50f), 0.30f, 0.08f, new(0.04f, 1, 0.08f), 4, false, 93);
+            return shape.Build();
+        }
+        shape.Plate(new(-0.48f, -0.04f, 0.50f), 0.30f, 0.08f, new(0.04f, 1, 0.08f), 6, true, 93);
+        shape.Plate(new(-0.28f, -0.03f, -0.66f), 0.20f, 0.07f, new(0.08f, 1, 0.02f), 4, true, 94);
         return shape.Build();
     }
 
@@ -117,6 +193,98 @@ internal static class CaveStones
                 }
 
             uint Corner(int ring, int side) => first + (uint)(ring * sides + side);
+        }
+
+        // A flat stone with an uneven outline and, near the eye, a worn edge. Its lower side lies in the ground.
+        internal void Plate(Vector3 at, float radius, float height, Vector3 up, int sides, bool worn, uint seed)
+        {
+            up = Vector3.Normalize(up);
+            var side = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitZ));
+            var other = Vector3.Cross(side, up);
+            Span<Vector3> edge = stackalloc Vector3[sides];
+            for (var index = 0; index < sides; index++)
+            {
+                var (sin, cos) = MathF.SinCos((index + 0.55f * Random(seed * 1024 + (uint)index)) * MathF.Tau / sides);
+                edge[index] = (side * cos + other * sin) * radius * (0.72f + 0.5f * Random(seed * 1024 + 64 + (uint)index));
+            }
+            // Broken rock is never quite flat, and no two faces look the same.
+            var middle = at + up * (height * 1.18f);
+            for (var index = 0; index < sides; index++)
+                edge[index] += up * (height * 0.3f * (Random(seed * 1024 + 128 + (uint)index) - 0.5f));
+            for (var index = 0; index < sides; index++)
+            {
+                var (from, to) = (edge[index], edge[(index + 1) % sides]);
+                var (top, shoulder) = (worn ? 0.9f : 1, worn ? 0.72f : 1);
+                var (a, b) = (at + from * top + up * height, at + to * top + up * height);
+                Face(middle, a, b, 1);
+                var (c, d) = (at + from + up * height * shoulder, at + to + up * height * shoulder);
+                if (worn)
+                {
+                    Face(a, c, b, 1);
+                    Face(b, c, d, 1);
+                }
+                var (e, f) = (at + from * 1.04f - up * 0.14f, at + to * 1.04f - up * 0.14f);
+                Face(c, e, d, 0.75f);
+                // Far away one corner of the lower edge is enough.
+                if (worn)
+                    Face(d, e, f, 0.75f);
+            }
+
+            void Face(Vector3 a, Vector3 b, Vector3 c, float open)
+            {
+                var normal = Vector3.Cross(b - a, c - a);
+                normal = normal.LengthSquared() > 1e-14f ? Vector3.Normalize(normal) : up;
+                if (Vector3.Dot(normal, (a + b + c) / 3 - at) < 0)
+                    ((b, c), normal) = ((c, b), -normal);
+                open *= 0.8f + 0.2f * Random(seed * 1024 + 192 + (uint)_indices.Count);
+                foreach (var point in new[] { a, b, c })
+                {
+                    _indices.Add((uint)_positions.Count);
+                    Add(point, normal, open);
+                }
+            }
+        }
+
+        // A low rim with still, dark water inside.
+        internal void Ring(float radius, int sides, bool near)
+        {
+            ReadOnlySpan<(float Out, float Height)> profile = near ? [(0.86f, 0.01f), (1, 0.06f), (1.5f, -0.20f)] : [(0.95f, 0.05f), (1.5f, -0.20f)];
+            var first = (uint)_positions.Count;
+            for (var side = 0; side < sides; side++)
+            {
+                var (sin, cos) = MathF.SinCos(side * MathF.Tau / sides);
+                var reach = Shore(side);
+                foreach (var (part, height) in profile)
+                    Add(new(cos * reach * part, height, sin * reach * part), Vector3.UnitY, height > 0.04f ? 1 : 0.85f);
+            }
+            var step = (uint)profile.Length;
+            var center = (uint)_positions.Count;
+            _positions.Add(new(0, Water, 0));
+            _colors.Add(WaterColor);
+            for (var side = 0; side < sides; side++)
+            {
+                var (sin, cos) = MathF.SinCos(side * MathF.Tau / sides);
+                var reach = Shore(side) * 0.97f;
+                _positions.Add(new(cos * reach, Water, sin * reach));
+                _colors.Add(WaterColor);
+            }
+            for (uint side = 0; side < sides; side++)
+            {
+                var next = (side + 1) % (uint)sides;
+                for (uint ring = 0; ring + 1 < step; ring++)
+                {
+                    var (a, b) = (first + side * step + ring, first + next * step + ring);
+                    _indices.AddRange([a, b, a + 1, a + 1, b, b + 1]);
+                }
+                _indices.AddRange([center, center + 1 + next, center + 1 + side]);
+            }
+
+            // A soft outline without corners.
+            float Shore(int side)
+            {
+                var turn = side * MathF.Tau / sides;
+                return radius * (1 + 0.13f * MathF.Sin(2 * turn + 0.7f) + 0.08f * MathF.Sin(3 * turn + 2.1f) + 0.03f * MathF.Sin(5 * turn));
+            }
         }
 
         // A sphere with flat cuts. Its lowest third lies in the ground.
@@ -168,6 +336,10 @@ internal static class CaveStones
 
         internal RenderMesh Build() => RenderMesh.Create(_positions.ToArray(), _indices.ToArray(), _colors.ToArray());
     }
+
+    // Water shows the dark of the cave. Its color is a share of the lime around it, AABBGGRR.
+    private const float Water = 0.03f;
+    private const uint WaterColor = 0xff4a3c24;
 
     private static float Random(uint value)
     {
