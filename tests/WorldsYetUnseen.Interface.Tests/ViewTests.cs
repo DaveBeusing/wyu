@@ -60,6 +60,26 @@ internal static partial class ViewTests
             yield return (name, page =>
             {
                 var view = new PerformanceView(new WideMeasure());
+                return view;
+            });
+        foreach (var (name, state) in MenuSpecimen.States())
+            yield return ($"menu-{name}", page =>
+            {
+                var view = new MenuView(new WideMeasure());
+                view.Update(MenuSpecimen.InView(state, page), page);
+                return view;
+            });
+        foreach (var (name, menu, row) in StartSpecimen.Pages())
+            yield return ($"start-{name}", page =>
+            {
+                var view = new MenuView(new WideMeasure());
+                view.Update(StartSpecimen.Show(menu, row, page), page);
+                return view;
+            });
+        foreach (var (name, state) in StartSpecimen.Loading())
+            yield return ($"start-{name}", page =>
+            {
+                var view = new LoadingView(new WideMeasure());
                 view.Update(state, page);
                 return view;
             });
