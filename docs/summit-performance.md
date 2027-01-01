@@ -62,13 +62,47 @@ negative controls without preparing a world or collecting performance samples. I
 runs before every benchmark invocation. Resource projections are primitive DTOs so their
 computed domain properties cannot introduce recursive JSON.
 
-Two warm-up pairs precede 20 alternating measured pairs. The declared batch must keep
+Two warm-up pairs precede 250 alternating measured pairs. The declared batch must keep
 identical geometry, normals, materials and admission limits. Terrain execution retains
 its four-worker cap; renderer packing retains its separate existing parallel policy.
 Report complete preparation and packing separately. The existing gate is at most
 +10% nearest-rank p95 preparation time; the warm query separately requires zero bytes
 on the calling thread. Allocated mesh/packing arrays are not a zero-allocation claim.
-Twenty pairs establish only this bounded batch result, not a general tail guarantee.
+The pairs establish only this bounded batch result, not a general tail guarantee.
+
+The probe starts with the compilation settings of the client and refuses to run if they
+differ. Until 1 January 2027 it had none of them, so a batch ran partly unoptimized code
+that the game does not run after its first terrain. It also measured only 20 pairs. Their
+p95 is the second slowest sample: in the container, two arms with the same colors differ
+by more than 10 % in about every tenth run of that length. The results up to then (+100 %,
++24 % and +17 %) therefore belong to that method and are not comparable with later ones.
+
+Each result also compares the legacy arm of the even pairs with that of the odd pairs.
+They have the same colors. If their p95 differs by more than the limit, the machine was
+too busy and the result is `INCONCLUSIVE`, which does not pass the gate.
+
+Validate each completed pair before starting the next one, but buffer the observations
+and emit pair JSON after the timed series. This defers repeated pair serialization
+until no timed measurements remain. On failure,
+emit only completed, validated pairs and propagate the failure without a result record.
+The two warm-up pairs, alternating order, timers and numeric limits remain the same;
+earlier results retain their original binary and evidence-formatting behavior.
+
+The climate color cache recognizes complete position/normal/material inputs before
+repeating the slope calculation. Explicit-level queries retain their existing meaning
+and invalidate the remembered normal when they replace a color. Each thread still owns
+one planet-bound, 1024-entry table. Remembering the exact normal adds 16 KiB per table;
+the terrain worker, mesh, packing and native limits remain unchanged. No normal is
+quantized and no climate recipe, palette or material rule changes. Cache work counts
+are diagnostic evidence; they do not replace the unchanged preparation-time gate.
+
+For runtime-event attribution, `--climate-preparation-events <client.dll>` is a separate
+non-qualifying mode. After checking SDK and binary identities it waits at most ten seconds
+for the `WorldsYetUnseen-ClimatePreparation` collector. Two events per arm report the
+existing Execute/Pack QPC windows after their timers and allocation counters have ended.
+Decode those payload timestamps against the recorded clock, not the later event emission
+times. The result is always `DIAGNOSTIC_ONLY`; missing markers, loss or an incompatible
+timebase invalidate correlation. This mode cannot overturn an unprofiled NO-GO.
 
 For the unchanged Alpha installer and its mandatory fresh-profile lifecycle, see
 [build instructions](build-bootstrap.md#offline-alpha-installer-rehearsal).

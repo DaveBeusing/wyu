@@ -82,12 +82,12 @@ public sealed class ReferenceBiomes
     /// <param name="normal">Outward and of any length but zero.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Color(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
-        ? climate.Color(position, material, Level(position, normal)) : Color(position, material);
+        ? 0xff000000u | climate.SurfaceColor(position, normal, material) : Color(position, material);
 
     /// <summary>The same color with the strength of the fine structure in the top byte. Ground without a climate shows all of it.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Surface(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
-        ? climate.Surface(position, material, Level(position, normal)) : Color(position, material);
+        ? climate.SurfaceColor(position, normal, material) : Color(position, material);
 
     /// <summary>Like <see cref="Color(PlanetVector, ushort)"/>, for the globe, whose cells are wider than the patches on a shore.</summary>
     public uint GlobeColor(PlanetVector position, ushort material) => _climate is { } climate
@@ -128,14 +128,6 @@ public sealed class ReferenceBiomes
 
         double Height(double right, double forward) => planet.DistantHeight(new(position.X + east.X * right + north.X * forward,
             position.Y + east.Y * right + north.Y * forward, position.Z + east.Z * right + north.Z * forward));
-    }
-
-    private static double Level(PlanetVector position, Vector3 normal)
-    {
-        var along = position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z;
-        var square = (position.X * position.X + position.Y * position.Y + position.Z * position.Z) * normal.LengthSquared();
-        // An overhang counts as a wall.
-        return square > 0 && along > 0 ? along / Math.Sqrt(square) : square > 0 ? 0 : 1;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

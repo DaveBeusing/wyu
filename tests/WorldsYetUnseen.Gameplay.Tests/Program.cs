@@ -113,6 +113,12 @@ internal static class Program
             (nameof(ReferenceClimateTests.SnowRockAndShoresColorTheGround), ReferenceClimateTests.SnowRockAndShoresColorTheGround),
             (nameof(ReferenceClimateTests.ShoresHaveWetSandDriftLinesAndSeaweed), ReferenceClimateTests.ShoresHaveWetSandDriftLinesAndSeaweed),
             (nameof(ReferenceClimateTests.RainTurnsToSnowInTheCold), ReferenceClimateTests.RainTurnsToSnowInTheCold),
+            (nameof(ReferenceClimateSurfaceCacheTests.SurfaceNormalsMatchTheUnchangedLevelFormula), ReferenceClimateSurfaceCacheTests.SurfaceNormalsMatchTheUnchangedLevelFormula),
+            (nameof(ReferenceClimateSurfaceCacheTests.ExplicitLevelsInvalidateRememberedNormals), ReferenceClimateSurfaceCacheTests.ExplicitLevelsInvalidateRememberedNormals),
+            (nameof(ReferenceClimateSurfaceCacheTests.CollidingPositionsEvictTheWholeSurfaceKey), ReferenceClimateSurfaceCacheTests.CollidingPositionsEvictTheWholeSurfaceKey),
+            (nameof(ReferenceClimateSurfaceCacheTests.OwnersAndFourThreadsKeepSurfaceResultsSeparate), ReferenceClimateSurfaceCacheTests.OwnersAndFourThreadsKeepSurfaceResultsSeparate),
+            (nameof(ReferenceClimateSurfaceCacheTests.WarmSurfaceQueriesAllocateNoCallingThreadBytes), ReferenceClimateSurfaceCacheTests.WarmSurfaceQueriesAllocateNoCallingThreadBytes),
+            (nameof(ReferenceClimateSurfaceCacheTests.WorldsWithoutClimateKeepTheirSurfaceColors), ReferenceClimateSurfaceCacheTests.WorldsWithoutClimateKeepTheirSurfaceColors),
         ];
         (string Name, Action Run)[] connected =
         [

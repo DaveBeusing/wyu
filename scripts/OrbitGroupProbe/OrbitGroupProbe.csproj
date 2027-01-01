@@ -2,7 +2,12 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
+    <!-- Both runtime settings of the client. Without them a timed batch runs code that the game has long optimized. -->
+    <TieredCompilationQuickJitForLoops>false</TieredCompilationQuickJitForLoops>
   </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="0" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="../../src/WorldsYetUnseen.Client/MeshUploadObservationContract.cs" Link="MeshUploadObservationContract.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/FlightPresentationWait.cs" Link="FlightPresentationWait.cs" />
