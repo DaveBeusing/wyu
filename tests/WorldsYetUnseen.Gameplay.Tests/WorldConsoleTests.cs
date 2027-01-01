@@ -59,6 +59,7 @@ internal static class WorldConsoleTests
         session.Press(InputControl.Down);
         session.Chord(InputControl.RightControl, InputControl.R);
         session.Press(InputControl.O, InputControl.G);
+        session.Chord(InputControl.LeftControl, InputControl.V, InputControl.A);
         Check(session.View.Prompt == "History search: og▏ | Match: fog on", session.View.Prompt);
         session.Press(InputControl.Enter);
         Check(session.View is { SearchingHistory: false, Input: "fog on" }, "The match is not taken");
@@ -135,6 +136,10 @@ internal static class WorldConsoleTests
         Check(session.View.Scroll == 10, "Beyond the first row");
         session.Press(InputControl.PageDown);
         Check(session.View.Scroll == 6, "The first key back does nothing");
+        session.Press(InputControl.F3, InputControl.F3);
+        session.Press(InputControl.F3);
+        Check(session.View.Scroll == 0, "The console opens at an old place");
+        session.Press(InputControl.PageUp);
         session.Console.Report("profile", "done");
         Check(session.View.Scroll == 0, "A report is hidden");
     }

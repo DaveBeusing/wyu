@@ -10,13 +10,17 @@ internal sealed class ConstructionCollision
     private const int SweepIterations = 32;
     private readonly Entry[] _entries;
 
-    internal ConstructionCollision(ConstructionState state)
+    /// <param name="others">Parts of other buildings, such as old outposts, with numbers that no block has.</param>
+    internal ConstructionCollision(ConstructionState state, IEnumerable<(uint Id, ConstructionBox Box)>? others = null)
     {
         Query = Sweep;
         var boxes = state.BuildBoxes();
-        _entries = new Entry[boxes.Length];
+        var entries = new List<Entry>(boxes.Length);
         for (var i = 0; i < boxes.Length; i++)
-            _entries[i] = new(state.Blocks[i].Id, boxes[i], Bounds(boxes[i]));
+            entries.Add(new(state.Blocks[i].Id, boxes[i], Bounds(boxes[i])));
+        foreach (var (id, box) in others ?? [])
+            entries.Add(new(id, box, Bounds(box)));
+        _entries = [.. entries];
     }
 
     internal Func<VolumeCapsule, VolumeCapsule, VolumeSweepResult> Query { get; }

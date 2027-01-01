@@ -157,7 +157,9 @@ internal sealed partial class AlphaOverlay : IDisposable
                     new Size(bounds.Right, bounds.Bottom - used.Height)), 10, 540, display, hidden,
                     // A long sidebar leaves no room below it in a small window.
                     used.Width == 0 ? null : new Area(new Point(origin.X + used.Width, origin.Y),
-                        new Size(bounds.Right - used.Width, bounds.Bottom)));
+                        new Size(bounds.Right - used.Width, bounds.Bottom)),
+                    // The facts of the game matter more than the cost of the interface.
+                    diagnostics?.Text);
 
                 var reticleSize = display.Pixels(ReticleUnits);
                 if (!_reticle || hidden || bounds.Right < reticleSize || bounds.Bottom < reticleSize)
@@ -233,8 +235,12 @@ internal sealed partial class AlphaOverlay : IDisposable
             _size = default;
         }
 
-        /// <summary>Draws the text in an area, or in the fallback when it must fit and does not. Returns the size of the panel.</summary>
-        internal Size Update(string? text, Area area, int top, int preferredWidth, DisplayScale display, bool hidden, Area? fallback = null)
+        /// <summary>
+        /// Draws the text in an area, or in the fallback when it must fit and does not, or there the shorter text.
+        /// Returns the size of the panel.
+        /// </summary>
+        internal Size Update(string? text, Area area, int top, int preferredWidth, DisplayScale display, bool hidden, Area? fallback = null,
+            string? shorter = null)
         {
             if (text is null || !HasRoom(area) && (fallback is not { } other || !HasRoom(other)))
             {
@@ -242,11 +248,12 @@ internal sealed partial class AlphaOverlay : IDisposable
                 return default;
             }
             var layout = (text, area, top, preferredWidth, display, hidden, fallback);
+            var shown = text;
             if (_drawn == layout)
                 return _size;
-            var size = Draw(area);
-            if (size.Height < 0 && fallback is { } second)
-                size = Draw(second);
+            var size = DrawSomewhere(text);
+            if (size.Height < 0 && shorter is not null && shorter != text)
+                size = DrawSomewhere(shorter);
             if (size.Height < 0)
             {
                 Hide();
@@ -254,7 +261,7 @@ internal sealed partial class AlphaOverlay : IDisposable
             }
             if (size.Height == 0)
                 return _size;
-            SetWindowText(handle, label + " | " + text);
+            SetWindowText(handle, label + " | " + shown);
             if (_drawn is null)
                 _ = ShowWindow(handle, 4);
             _drawn = layout;
@@ -264,8 +271,15 @@ internal sealed partial class AlphaOverlay : IDisposable
             bool HasRoom(Area place) =>
                 place.Available.Width > display.Pixels(PanelLeft + PanelRight) && place.Available.Height > display.Pixels(top);
 
+            Size DrawSomewhere(string wanted)
+            {
+                shown = wanted;
+                var drawn = Draw(area);
+                return drawn.Height < 0 && fallback is { } second ? Draw(second) : drawn;
+            }
+
             Size Draw(Area place) => !HasRoom(place) ? new Size(0, -1) :
-                DrawPanel(handle, text.Replace(" | ", Environment.NewLine, StringComparison.Ordinal),
+                DrawPanel(handle, shown.Replace(" | ", Environment.NewLine, StringComparison.Ordinal),
                     place, display.Pixels(top), display.Pixels(fontSize), fitHeight, display.Pixels(preferredWidth), requireFit, display,
                     hidden ? (byte)0 : PanelOpacity);
         }

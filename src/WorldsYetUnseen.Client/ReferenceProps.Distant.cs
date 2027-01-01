@@ -240,7 +240,7 @@ internal sealed partial class ReferenceProps
                 if (kind != StoneModelIndex && !IsTree(kind))
                     continue;
                 foot = Scale(up, planetRadius + Ground(foot, up, out var normal));
-                if (Dot(up, normal) < MinimumSlope || ClearsLandingPad(foot))
+                if (Dot(up, normal) < MinimumSlope || StaysClear(foot))
                     continue;
                 if (planet.Climate is null)
                     kind = Dress(Kind((uint)ordinal, _biomes.Evaluate(foot).Dominant), up, hash);
