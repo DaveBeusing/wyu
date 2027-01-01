@@ -80,15 +80,7 @@ public sealed class ReferenceBiomes
     /// <param name="normal">Outward and of any length but zero.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Color(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
-        ? climate.Color(position, material, Level(position, normal)) : Color(position, material);
-
-    private static double Level(PlanetVector position, Vector3 normal)
-    {
-        var along = position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z;
-        var square = (position.X * position.X + position.Y * position.Y + position.Z * position.Z) * normal.LengthSquared();
-        // An overhang counts as a wall.
-        return square > 0 && along > 0 ? along / Math.Sqrt(square) : square > 0 ? 0 : 1;
-    }
+        ? climate.SurfaceColor(position, normal, material) : Color(position, material);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int Index(PlanetVector position) =>

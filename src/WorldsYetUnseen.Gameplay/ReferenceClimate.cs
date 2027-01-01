@@ -98,17 +98,43 @@ public sealed class ReferenceClimate
         if (ReferencePlanet.IsDeposit(material))
             return material == (ushort)ReferenceTerrainMaterial.Coal ? CoalColor : OreColor;
         // A terrain mesh asks for every vertex once per triangle, about six times in short order.
+        ref var known = ref RecentValue(position);
+        if (known.Color != 0 && known.Position == position && known.Material == material && known.Level == level)
+            return known.Color;
+        var color = Paint(position, material, level);
+        // A different explicit level invalidates the remembered normal as well as its color.
+        known = new(position, level, color, material);
+        return color;
+    }
+
+    internal uint SurfaceColor(PlanetVector position, Vector3 normal, ushort material)
+    {
+        if (ReferencePlanet.IsDeposit(material))
+            return material == (ushort)ReferenceTerrainMaterial.Coal ? CoalColor : OreColor;
+        ref var known = ref RecentValue(position);
+        if (known.Color != 0 && known.HasNormal && known.Position == position &&
+            known.Material == material && known.Normal == normal)
+            return known.Color;
+        // Keep the original slope arithmetic; only identical complete inputs avoid repeating it.
+        var along = position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z;
+        var square = (position.X * position.X + position.Y * position.Y + position.Z * position.Z) * normal.LengthSquared();
+        // An overhang counts as a wall.
+        var level = square > 0 && along > 0 ? along / Math.Sqrt(square) : square > 0 ? 0 : 1;
+        var color = known.Color != 0 && known.Position == position && known.Material == material && known.Level == level
+            ? known.Color : Paint(position, material, level);
+        known = new(position, level, color, material, normal, true);
+        return color;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private ref Known RecentValue(PlanetVector position)
+    {
         var recent = _recent;
         if (recent is null || recent.Owner != this)
             _recent = recent = new(this);
         var hash = BitConverter.DoubleToUInt64Bits(position.X) ^ BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Y), 21) ^
             BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Z), 42);
-        ref var known = ref recent.Values[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> 54)];
-        if (known.Color != 0 && known.Position == position && known.Material == material && known.Level == level)
-            return known.Color;
-        var color = Paint(position, material, level);
-        known = new(position, level, color, material);
-        return color;
+        return ref recent.Values[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> 54)];
     }
 
     private uint Paint(PlanetVector position, ushort material, double level)
@@ -372,7 +398,8 @@ public sealed class ReferenceClimate
         internal readonly Known[] Values = new Known[1024];
     }
 
-    private readonly record struct Known(PlanetVector Position, double Level, uint Color, ushort Material);
+    private readonly record struct Known(PlanetVector Position, double Level, uint Color, ushort Material,
+        Vector3 Normal = default, bool HasNormal = false);
 
     private sealed record Cell(int X, int Y, int Z, Vector256<float> Temperature, Vector256<float> Moisture, PlanetLake[]? Lakes);
 

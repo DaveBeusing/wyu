@@ -70,6 +70,14 @@ Report complete preparation and packing separately. The existing gate is at most
 on the calling thread. Allocated mesh/packing arrays are not a zero-allocation claim.
 Twenty pairs establish only this bounded batch result, not a general tail guarantee.
 
+The climate color cache recognizes complete position/normal/material inputs before
+repeating the slope calculation. Explicit-level queries retain their existing meaning
+and invalidate the remembered normal when they replace a color. Each thread still owns
+one planet-bound, 1024-entry table. Remembering the exact normal adds 16 KiB per table;
+the terrain worker, mesh, packing and native limits remain unchanged. No normal is
+quantized and no climate recipe, palette or material rule changes. Cache work counts
+are diagnostic evidence; they do not replace the unchanged preparation-time gate.
+
 For the unchanged Alpha installer and its mandatory fresh-profile lifecycle, see
 [build instructions](build-bootstrap.md#offline-alpha-installer-rehearsal).
 Source or pass observations do not replace that lifecycle.
