@@ -8,7 +8,7 @@ namespace WorldsYetUnseen.Interface.Tests;
 internal static partial class ViewTests
 {
     /// <summary>Wider than both fonts of the design, so a text that fits here also fits in the game.</summary>
-    private sealed class WideMeasure : ITextMeasure
+    internal sealed class WideMeasure : ITextMeasure
     {
         public TextSize Measure(string text, in TextStyle style, float maximumWidth = float.PositiveInfinity)
         {
@@ -51,6 +51,13 @@ internal static partial class ViewTests
         });
         foreach (var (name, frame) in HudViewTests.Frames())
             yield return ($"hud {name}", page => Show(new HudView(new WideMeasure()), frame, page));
+        foreach (var (name, state) in MenuSpecimen.States())
+            yield return ($"menu-{name}", page =>
+            {
+                var view = new MenuView(new WideMeasure());
+                view.Update(MenuSpecimen.InView(state, page), page);
+                return view;
+            });
     }
 
     internal static ITextMeasure Wide { get; } = new WideMeasure();

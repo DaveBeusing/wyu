@@ -37,6 +37,8 @@ internal static class Program
             (nameof(AudioSettingsLegacyRoundTripAndValidation), AudioSettingsLegacyRoundTripAndValidation),
             (nameof(AudioSettingsInvalidOriginalIsPreserved), AudioSettingsInvalidOriginalIsPreserved),
             (nameof(SkyEffectsRoundTripAndValidation), SkyEffectsRoundTripAndValidation),
+            (nameof(MenuKeysTests.ChangedKeysShowInEveryHint), MenuKeysTests.ChangedKeysShowInEveryHint),
+            (nameof(MenuKeysTests.KeyFieldsKeepTheRulesOfTheKeys), MenuKeysTests.KeyFieldsKeepTheRulesOfTheKeys),
             (nameof(KeyBindingsTests.ChangedKeysSurviveARestart), KeyBindingsTests.ChangedKeysSurviveARestart),
             (nameof(KeyBindingsTests.StandardKeysHaveNoConflictsAndStay), KeyBindingsTests.StandardKeysHaveNoConflictsAndStay),
             (nameof(KeyBindingsTests.OldAndDamagedKeysAreHandled), KeyBindingsTests.OldAndDamagedKeysAreHandled),
