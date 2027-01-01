@@ -53,6 +53,9 @@ INVALID/BLOCKED. A genuine budget miss is NO-GO. Retain the failed evidence; do 
 repeat until a limit passes. The existing ReducedClouds+water +5% failure and blocked
 ice optimization remain binding and are not repeated by this diagnostic.
 
+`WYU_IMAGE_EFFECTS` is the only `WYU_` option that a run accepts. Its value is in `options` of `identity.json`, so compare
+runs with different values on purpose only. See [image quality](image-quality.md#cost).
+
 ## CPU climate preparation
 
 Run the Release `OrbitGroupProbe` with `--climate-preparation <client.dll>` and retain

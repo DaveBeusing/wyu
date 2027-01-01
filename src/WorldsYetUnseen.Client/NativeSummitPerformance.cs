@@ -26,6 +26,8 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
         "WYU_ORBIT_NATIVE_TIMING", "WYU_ORBIT_DEMO_SMOKE", "WYU_PACKAGE_B_MEASURE", "WYU_PACKAGE_E_MEASURE", "WYU_WP15_PROBE", "WYU_HOST_RETRY_SMOKE"];
     private static readonly string[] ProfileOverrides = ["WYU_SCENE_COLOR", "WYU_SCENE_EXPOSURE", "WYU_SCENE_SMOOTH_EDGES",
         "GROUNDWORK_TWILIGHT_PREVIEW"];
+    // A run states these picture choices in its identity, so runs with different ones stay apart.
+    private static readonly string[] AdmittedOptions = [ImageEffects.Option];
     private static readonly Dictionary<string, string> EngineHashes = new(StringComparer.Ordinal)
     {
         ["Groundwork.Audio"] = "FF854023D99AB196CD82651871450F54A1DFB11DC6CD8CE41B38D0877FA816B9",
@@ -125,7 +127,7 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
             ProfileOverrides.Any(name => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))) ||
             Environment.GetEnvironmentVariable("WYU_PACKAGE_G") == "off" ||
             Environment.GetEnvironmentVariables().Keys.Cast<string>().Any(name =>
-                (name.StartsWith("WYU_", StringComparison.Ordinal) || name.StartsWith("GROUNDWORK_SKY_", StringComparison.Ordinal) &&
+                (name.StartsWith("WYU_", StringComparison.Ordinal) && !AdmittedOptions.Contains(name) || name.StartsWith("GROUNDWORK_SKY_", StringComparison.Ordinal) &&
                     name != "GROUNDWORK_SKY_REQUIRE_DEBUG") && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))))
             throw new InvalidOperationException("Summit pass observations cannot inherit other measurement/backend modes.");
         if (scene == "snow")
@@ -199,6 +201,7 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
             throw new InvalidOperationException("The original 53127076611.1 engine binaries do not match.");
         var packages = RequirePinnedCohort();
         return new { process = Environment.ProcessId, adapter, assemblies, packages,
+            options = AdmittedOptions.ToDictionary(static name => name, Environment.GetEnvironmentVariable),
             scope = "scripted fixed production cameras; diagnostic serialized pass timer; no installed or physical-input claim" };
     }
 
