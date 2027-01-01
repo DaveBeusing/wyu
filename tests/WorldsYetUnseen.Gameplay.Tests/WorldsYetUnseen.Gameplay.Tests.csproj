@@ -8,6 +8,9 @@
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/WorldsYetUnseen.Client/AlphaSettings.cs" Link="AlphaSettings.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/FullScreenSwitch.cs" Link="FullScreenSwitch.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/SkyEffects.cs" Link="SkyEffects.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CaveExit.cs" Link="CaveExit.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CavePlanet.cs" Link="CavePlanet.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CaveSky.cs" Link="CaveSky.cs" />
