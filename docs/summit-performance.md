@@ -17,6 +17,12 @@ scene, each with a separate output directory:
 --native-summit-performance snow <snow-root> <new-output>
 ```
 
+Before freezing the baseline, run `--summit-pass-fixture-settle coast|snow <root> <new-output>`
+once. This uses the ordinary loader to settle a valid save intent. It records exact
+before/after inventories, permits only the loader's intent removal, and requires
+unchanged checkpoint bytes, generation, pose and clock. The measured runs still require
+every frozen fixture file to remain unchanged; no file is excluded from that control.
+
 The observer attaches before renderer initialization. GPU access stays on the owning
 render thread, after the exact fence retires; other startup/redraw callbacks are outside
 the measured denominator. A sample must retain the intended optical route, exact
@@ -51,6 +57,10 @@ and renderer packer. Both arms build the same geometry without reuse. The unpubl
 off palette takes the existing legacy-color branch on the same planet; only its private
 climate reference differs. Schema and unchanged palette/planet fields are checked.
 This is a diagnostic counterfactual, not a historically qualified baseline.
+`--climate-preparation-contract-proof` verifies the complete flat evidence format and
+negative controls without preparing a world or collecting performance samples. It also
+runs before every benchmark invocation. Resource projections are primitive DTOs so their
+computed domain properties cannot introduce recursive JSON.
 
 Two warm-up pairs precede 20 alternating measured pairs. The declared batch must keep
 identical geometry, normals, materials and admission limits. Terrain execution retains

@@ -24,13 +24,27 @@ internal static class ClimatePreparationBenchmark
     private delegate RenderMeshRegion? Pack(ReadOnlySpan<PlanetVolumeMesh> meshes, PlanetLocalFrame origin,
         long nativeLimit, long packingBytes, VolumeTerrainSurfaceEvaluator evaluator, out bool rejected, bool appearance);
     private delegate uint Color(PlanetVector position, Vector3 normal, ushort material);
+    // Export only scalar DTOs: VolumeResources.Retained is a computed self-type property.
+    private readonly record struct ResourceData(long CpuBytes, long NativeBytes, long UploadBytes, long RetirementBytes,
+        int DensityJobs, int MeshJobs, int QueueSlots, int LeaseSlots, int RetirementSlots)
+    {
+        internal static ResourceData From(VolumeResources value) => new(value.CpuBytes, value.NativeBytes, value.UploadBytes,
+            value.RetirementBytes, value.DensityJobs, value.MeshJobs, value.QueueSlots, value.LeaseSlots, value.RetirementSlots);
+    }
+    private readonly record struct SettlementData(ResourceData Used, ResourceData Peak, int Generations, int Readers,
+        bool MovementHeld, bool Stopped)
+    {
+        internal static SettlementData From(VolumeStreamingStatistics value) => new(ResourceData.From(value.Used),
+            ResourceData.From(value.Peak), value.Generations, value.Readers, value.MovementHeld, value.Stopped);
+    }
     private sealed record Observation(bool Climate, double ExecuteMs, double PackMs, double PreparationMs,
         long AllocatedBytes, int Gen0Collections, string GeometrySha256, string ColorsSha256,
-        int Meshes, int Triangles, string TerrainInputSha256, VolumeResources Credits, long PackingBytes, long NativeLimit,
-        VolumeStreamingStatistics Settlement);
+        int Meshes, int Triangles, string TerrainInputSha256, ResourceData Credits, long PackingBytes, long NativeLimit,
+        SettlementData Settlement);
 
     internal static void Run(string clientPath)
     {
+        VerifyOutputContract(writeMessage: false);
         if (!OperatingSystem.IsWindows()) throw new InvalidOperationException("Use the Windows reference workstation.");
         var path = Path.GetFullPath(clientPath);
         var directory = Path.GetDirectoryName(path)!;
@@ -89,20 +103,8 @@ internal static class ClimatePreparationBenchmark
         var select = explorationType.GetMethod("SelectTerrain", Any)!;
         var charge = explorationType.GetMethod("Charge", Any)!;
         using var cancel = new CancellationTokenSource(TimeSpan.FromMinutes(8));
-        Console.WriteLine(JsonSerializer.Serialize(new
-        {
-            schema = "climate-terrain-preparation.v1", seed = 42, radiusMeters = descriptor.RadiusMeters,
-            warmupPairs = WarmupPairs, measuredPairs = MeasuredPairs, world = World, position,
-            baseline = "CounterfactualLegacyPolicy: ReferenceBiomes(same SummitSea planet), unpublished instance _climate=null; no historical baseline qualification",
-            treatment = "Unmodified ReferenceBiomes(same SummitSea planet).Color(position,normal,material)",
-            preparation = "fresh ordinary movement work.Execute(no reuse) plus prepared lease and production near PackVolumeTerrain; admission/setup/hash excluded",
-            workers = Math.Min(4, Environment.ProcessorCount), rendererPackingWorkers = "unchanged engine Parallel.For without degree override",
-            includesDistantOrGlobe = false, referenceMachine = Environment.MachineName, processorCount = Environment.ProcessorCount,
-            framework = RuntimeInformation.FrameworkDescription, runtimeHost = Environment.ProcessPath,
-            sdk = SdkVersion(), probe = Identity(typeof(ClimatePreparationBenchmark).Assembly.Location), process = Environment.ProcessId,
-            client = Identity(path), gameplay = Identity(gameplay.Location),
-            engines = EngineIdentities(directory),
-        }));
+        Console.WriteLine(Header(position, descriptor.RadiusMeters, SdkVersion(),
+            Identity(typeof(ClimatePreparationBenchmark).Assembly.Location), Identity(path), Identity(gameplay.Location), EngineIdentities(directory)));
         var samples = new List<(Observation Off, Observation On)>();
         string? geometry = null;
         for (var pair = -WarmupPairs; pair < MeasuredPairs; pair++)
@@ -121,25 +123,14 @@ internal static class ClimatePreparationBenchmark
                 "Arm budgets or prepared mesh counts differ.");
             geometry ??= plain.GeometrySha256;
             Require(plain.GeometrySha256 == geometry, "Geometry changed between fixed-input preparations.");
-            Console.WriteLine(JsonSerializer.Serialize(new { kind = "pair", pair, warmup = pair < 0,
-                firstArm = onFirst ? "climate" : "legacy", off = plain, on = colored }));
+            Console.WriteLine(Pair(pair, onFirst, plain, colored));
             if (pair >= 0) samples.Add((plain, colored));
         }
         var queryBytes = WarmQueryBytes(onColor, position);
         VerifyPalette();
-        var offP95 = Percentile(samples.Select(sample => sample.Off.PreparationMs), .95);
-        var onP95 = Percentile(samples.Select(sample => sample.On.PreparationMs), .95);
-        Require(double.IsFinite(offP95) && offP95 > 0 && double.IsFinite(onP95) && onP95 > 0,
-            "Invalid preparation percentile denominator or treatment.");
-        var passed = onP95 <= offP95 * 1.10 && queryBytes == 0;
-        Console.WriteLine(JsonSerializer.Serialize(new { kind = "result", status = passed ? "PASSED" : "NO_GO",
-            scope = "seed42 warm CPU terrain preparation only; no native, installed, globe or frame-time qualification",
-            pairs = samples.Count, offP95Ms = offP95, onP95Ms = onP95, limitPercent = 10,
-            deltaPercent = 100 * (onP95 / offP95 - 1),
-            offPackP95Ms = Percentile(samples.Select(sample => sample.Off.PackMs), .95),
-            onPackP95Ms = Percentile(samples.Select(sample => sample.On.PackMs), .95),
-            warmQueries = WarmQueries, warmQueryAllocatedBytes = queryBytes, geometrySha256 = geometry }));
-        if (!passed) Environment.ExitCode = 1;
+        var result = Result(samples, queryBytes, geometry!);
+        Console.WriteLine(result.Json);
+        if (!result.Passed) Environment.ExitCode = 1;
 
         Observation Measure(bool enabled)
         {
@@ -214,7 +205,7 @@ internal static class ClimatePreparationBenchmark
             }
             var observation = new Observation(enabled, Stopwatch.GetElapsedTime(start, executed).TotalMilliseconds,
                 Stopwatch.GetElapsedTime(packingStart, end).TotalMilliseconds, Stopwatch.GetElapsedTime(start, end).TotalMilliseconds,
-                allocated, collections, digest.Geometry, digest.Colors, lease.Meshes.Length, triangles, terrainInput, credits, packing, limit, default);
+                allocated, collections, digest.Geometry, digest.Colors, lease.Meshes.Length, triangles, terrainInput, ResourceData.From(credits), packing, limit, default);
             // All measurements and input digests are retained before releasing geometry. Settlement is outside the timed span.
             lease.Dispose();
             ownedWork.Dispose();
@@ -222,7 +213,7 @@ internal static class ClimatePreparationBenchmark
             var settled = terrain.Statistics;
             Require(settled.Readers == 0 && settled.Generations == 0 && settled.Used == default,
                 "Terrain preparation did not return every reader, generation and resource credit.");
-            return observation with { Settlement = settled };
+            return observation with { Settlement = SettlementData.From(settled) };
         }
 
         void VerifyPalette()
@@ -238,6 +229,123 @@ internal static class ClimatePreparationBenchmark
                 if (fields[index] != climate)
                     Require(Equals(fields[index].GetValue(off), originalValues[index]), "Non-climate off palette field changed.");
             }
+        }
+    }
+
+    private static string Header(PlanetVector position, double radiusMeters, string sdk, object probe,
+        object client, object gameplay, object[] engines)
+    {
+        Require(double.IsFinite(position.X) && double.IsFinite(position.Y) && double.IsFinite(position.Z) &&
+            double.IsFinite(radiusMeters) && radiusMeters > 0 && engines.Length == EngineNames.Length,
+            "Invalid header coordinates, radius or engine identity count.");
+        return JsonSerializer.Serialize(new
+        {
+            schema = "climate-terrain-preparation.v1", seed = 42, radiusMeters,
+            warmupPairs = WarmupPairs, measuredPairs = MeasuredPairs, world = World, position,
+            baseline = "CounterfactualLegacyPolicy: ReferenceBiomes(same SummitSea planet), unpublished instance _climate=null; no historical baseline qualification",
+            treatment = "Unmodified ReferenceBiomes(same SummitSea planet).Color(position,normal,material)",
+            preparation = "fresh ordinary movement work.Execute(no reuse) plus prepared lease and production near PackVolumeTerrain; admission/setup/hash excluded",
+            workers = Math.Min(4, Environment.ProcessorCount), rendererPackingWorkers = "unchanged engine Parallel.For without degree override",
+            includesDistantOrGlobe = false, referenceMachine = Environment.MachineName, processorCount = Environment.ProcessorCount,
+            framework = RuntimeInformation.FrameworkDescription, runtimeHost = Environment.ProcessPath,
+            sdk, probe, process = Environment.ProcessId, client, gameplay, engines,
+        });
+    }
+
+    private static string Pair(int pair, bool onFirst, Observation off, Observation on)
+    {
+        Require(pair >= -WarmupPairs && pair < MeasuredPairs && !off.Climate && on.Climate, "Invalid pair index or arm labels.");
+        Validate(off); Validate(on);
+        Require(off.GeometrySha256 == on.GeometrySha256 && off.TerrainInputSha256 == on.TerrainInputSha256 &&
+            off.ColorsSha256 != on.ColorsSha256 && off.Credits == on.Credits && off.PackingBytes == on.PackingBytes &&
+            off.NativeLimit == on.NativeLimit && off.Meshes == on.Meshes && off.Triangles == on.Triangles,
+            "Invalid pair geometry, treatment colors or budgets.");
+        return JsonSerializer.Serialize(new { kind = "pair", pair, warmup = pair < 0,
+            firstArm = onFirst ? "climate" : "legacy", off, on });
+    }
+
+    private static (string Json, bool Passed) Result(List<(Observation Off, Observation On)> samples, long queryBytes, string geometry)
+    {
+        Require(samples.Count == MeasuredPairs && queryBytes >= 0 && Hash(geometry), "Invalid result count, allocations or geometry identity.");
+        foreach (var sample in samples)
+        {
+            Require(sample.Off.GeometrySha256 == geometry && sample.On.GeometrySha256 == geometry, "Result geometry does not match every pair.");
+            _ = Pair(0, false, sample.Off, sample.On);
+        }
+        var offP95 = Percentile(samples.Select(sample => sample.Off.PreparationMs), .95);
+        var onP95 = Percentile(samples.Select(sample => sample.On.PreparationMs), .95);
+        Require(double.IsFinite(offP95) && offP95 > 0 && double.IsFinite(onP95) && onP95 > 0,
+            "Invalid preparation percentile denominator or treatment.");
+        var passed = onP95 <= offP95 * 1.10 && queryBytes == 0;
+        var json = JsonSerializer.Serialize(new { kind = "result", status = passed ? "PASSED" : "NO_GO",
+            scope = "seed42 warm CPU terrain preparation only; no native, installed, globe or frame-time qualification",
+            pairs = samples.Count, offP95Ms = offP95, onP95Ms = onP95, limitPercent = 10,
+            deltaPercent = 100 * (onP95 / offP95 - 1),
+            offPackP95Ms = Percentile(samples.Select(sample => sample.Off.PackMs), .95),
+            onPackP95Ms = Percentile(samples.Select(sample => sample.On.PackMs), .95),
+            warmQueries = WarmQueries, warmQueryAllocatedBytes = queryBytes, geometrySha256 = geometry });
+        return (json, passed);
+    }
+
+    private static bool Hash(string value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigit);
+    private static void Validate(Observation value)
+    {
+        Require(double.IsFinite(value.ExecuteMs) && value.ExecuteMs >= 0 && double.IsFinite(value.PackMs) && value.PackMs >= 0 &&
+            double.IsFinite(value.PreparationMs) && value.PreparationMs > 0 && value.AllocatedBytes >= 0 && value.Gen0Collections >= 0 &&
+            value.Meshes > 0 && value.Triangles > 0 && value.PackingBytes > 0 && value.NativeLimit > 0 &&
+            Hash(value.GeometrySha256) && Hash(value.ColorsSha256) && Hash(value.TerrainInputSha256), "Invalid observation numbers or identities.");
+        Validate(value.Credits); Validate(value.Settlement.Used); Validate(value.Settlement.Peak);
+        Require(value.Settlement.Readers == 0 && value.Settlement.Generations == 0 && value.Settlement.Used == default && value.Settlement.Stopped,
+            "Invalid observation resource settlement.");
+    }
+    private static void Validate(ResourceData value) => Require(value.CpuBytes >= 0 && value.NativeBytes >= 0 && value.UploadBytes >= 0 &&
+        value.RetirementBytes >= 0 && value.DensityJobs >= 0 && value.MeshJobs >= 0 && value.QueueSlots >= 0 &&
+        value.LeaseSlots >= 0 && value.RetirementSlots >= 0, "Negative resource count.");
+
+    internal static void VerifyOutputContract(bool writeMessage = true)
+    {
+        // These are synthetic serialization controls only; they execute no world/terrain/benchmark work.
+        var identity = new { path = "synthetic-contract.dll", sha256 = new string('A', 64), assemblyName = "synthetic",
+            mvid = Guid.Empty, informationalVersion = "synthetic" };
+        using var header = JsonDocument.Parse(Header(default, 8192, "10.0.403", identity, identity, identity,
+            Enumerable.Repeat<object>(identity, EngineNames.Length).ToArray()));
+        Require(header.RootElement.GetProperty("engines").GetArrayLength() == EngineNames.Length, "Header serialization lost engine identities.");
+        var resources = ResourceData.From(new VolumeResources(32, 32, 32, 32, 1, 1, 1, 64, 1));
+        var settled = new SettlementData(default, resources, 0, 0, true, true);
+        var off = new Observation(false, 80, 20, 100, 1000, 0, new string('A', 64), new string('B', 64),
+            8, 100, new string('C', 64), resources, 32, 32, settled);
+        var on = off with { Climate = true, PreparationMs = 110, PackMs = 30, ColorsSha256 = new string('D', 64) };
+        using var pair = JsonDocument.Parse(Pair(-2, false, off, on));
+        var credits = pair.RootElement.GetProperty("off").GetProperty("Credits");
+        Require(credits.EnumerateObject().Count() == 9 && !credits.TryGetProperty("Retained", out _) &&
+            pair.RootElement.GetProperty("off").GetProperty("Settlement").GetProperty("Used").EnumerateObject().Count() == 9,
+            "Pair resource DTO is not the reviewed flat scalar schema.");
+        var samples = Enumerable.Repeat((Off: off, On: on), MeasuredPairs).ToList();
+        using var passed = JsonDocument.Parse(Result(samples, 0, off.GeometrySha256).Json);
+        Require(passed.RootElement.GetProperty("status").GetString() == "PASSED", "Exact ten-percent result boundary changed.");
+        using var noGo = JsonDocument.Parse(Result(samples.Select(sample => (sample.Off, sample.On with { PreparationMs = 111 })).ToList(),
+            0, off.GeometrySha256).Json);
+        Require(noGo.RootElement.GetProperty("status").GetString() == "NO_GO", "Exceeded time budget was accepted.");
+        Require(!Result(samples, 1, off.GeometrySha256).Passed, "Warm query allocation was accepted.");
+        Reject(() => Pair(20, false, off, on));
+        Reject(() => Pair(0, false, off with { Meshes = -1 }, on));
+        Reject(() => Pair(0, false, off with { Credits = resources with { LeaseSlots = -1 } }, on));
+        Reject(() => Pair(0, false, off with { Settlement = settled with { Readers = 1 } }, on));
+        Reject(() => Pair(0, false, off with { PreparationMs = double.NaN }, on));
+        Reject(() => Pair(0, false, off with { PackMs = double.PositiveInfinity }, on));
+        Reject(() => Pair(0, false, off with { AllocatedBytes = -1 }, on));
+        Reject(() => Pair(0, false, off with { ColorsSha256 = on.ColorsSha256 }, on));
+        Reject(() => Result(samples.Take(MeasuredPairs - 1).ToList(), 0, off.GeometrySha256));
+        Reject(() => Result(samples, -1, off.GeometrySha256));
+        Reject(() => Result(samples, 0, on.ColorsSha256));
+        Reject(() => Header(new(double.NaN, 0, 0), 8192, "10.0.403", identity, identity, identity,
+            Enumerable.Repeat<object>(identity, EngineNames.Length).ToArray()));
+        if (writeMessage) Console.WriteLine("PASS: climate preparation header/pair/result flat serialization and negative controls; synthetic only, no terrain, timing or qualification.");
+        static void Reject(Action operation)
+        {
+            try { operation(); }
+            catch (InvalidOperationException failure) when (failure.Message.StartsWith("INVALID:", StringComparison.Ordinal)) { return; }
+            throw new InvalidOperationException("INVALID: malformed climate output control was accepted.");
         }
     }
 

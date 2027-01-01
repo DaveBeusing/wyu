@@ -22,6 +22,12 @@ if (args is ["--read-mesh-upload-observation", var meshObservationPath])
     return;
 }
 
+if (args is ["--climate-preparation-contract-proof"])
+{
+    ClimatePreparationBenchmark.VerifyOutputContract();
+    return;
+}
+
 if (args is ["--climate-preparation", var climateClient])
 {
     ClimatePreparationBenchmark.Run(climateClient);

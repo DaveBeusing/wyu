@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Groundwork.Persistence;
 using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
@@ -18,6 +19,7 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
     internal string Evidence { get; } = evidence;
     internal SummitPassMeasurements? Measurements { get; private set; }
     internal sealed record Gate(string Name, double MedianUs, double LimitUs, string Result);
+    private sealed record WorldFileIdentity(string Path, string Sha256);
     internal Gate[]? Gates { get; set; }
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, IncludeFields = true };
     private static readonly string[] ConflictingModes = ["WYU_R09_LATENCY", "WYU_ORBIT_NATIVE_CAPTURE", "WYU_ORBIT_FULL_FRAME_TIMING",
@@ -50,6 +52,62 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
     {
         using var output = new FileStream(Path.Combine(Evidence, name), FileMode.CreateNew, FileAccess.Write, FileShare.Read);
         JsonSerializer.Serialize(output, value, Json);
+    }
+
+    internal static int SettleFixture(string scene, string fixtureDirectory, string outputDirectory)
+    {
+        if (scene is not ("coast" or "snow") || Current is not null) throw new InvalidOperationException("Invalid CPU fixture settlement request.");
+        var fixture = scene == "coast" ? NativeSummitFixture.RequireRoot(fixtureDirectory, existing: true) :
+            NativeSnowPreview.RequireRoot(fixtureDirectory, existing: true);
+        var output = NativeSummitFixture.RequireRoot(outputDirectory, existing: false);
+        if (output.Equals(fixture, StringComparison.OrdinalIgnoreCase) ||
+            output.StartsWith(fixture + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+            fixture.StartsWith(output + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("CPU settlement evidence must be outside the isolated fixture.");
+        RequirePinnedEngine();
+        var worlds = NativeSummitFixture.WorldRoot(fixture);
+        var id = VolumeWorldSlot.List(worlds).Single();
+        var memberPath = Path.Combine(worlds, id.ToString("N"), "volume.a");
+        var originalMember = File.ReadAllBytes(memberPath);
+        var before = WorldFiles(worlds);
+        Directory.CreateDirectory(output);
+        var report = new NativeSummitPerformance(scene, fixture, output);
+        report.Write("fixture-before.json", before);
+        object? cut = null;
+        Exception? failure = null;
+        try
+        {
+            // Exactly one ordinary Continue open; the persistence loader alone settles a valid intent.
+            using var slot = VolumeWorldSlot.Open(worlds, id, out var status);
+            if (status != VolumeSlotStatus.Loaded || slot is not
+                { ReadOnly: false, NeedsInventoryImport: false, Planet: { HasSea: true, Descriptor.Seed: 42 },
+                    Resume: { Generation: 1, Player: not null } checkpoint } || slot.Checkpoint != checkpoint)
+                throw new InvalidOperationException("The CPU settlement requires its normal writable generation1 seed42 Summit checkpoint.");
+            var decoded = VolumeCheckpointCodec.Decode(originalMember, id, checkpoint.Lineage, checkpoint.Planet);
+            if (decoded.Status != VolumeCheckpointStatus.Valid || decoded.Checkpoint is not { } prior ||
+                InventoryCheckpoint.Validate(prior) != SaveGameValidation.Valid || prior.Generation != checkpoint.Generation ||
+                prior.Tick != checkpoint.Tick || prior.Player != checkpoint.Player ||
+                !originalMember.AsSpan().SequenceEqual(VolumeCheckpointCodec.Encode(checkpoint)))
+                throw new InvalidOperationException("Ordinary Continue did not preserve the exact pre-open checkpoint bytes and cut.");
+            cut = new { checkpoint.Operation, checkpoint.Lineage, checkpoint.Planet, checkpoint.Generation, checkpoint.Tick, checkpoint.Player };
+        }
+        catch (Exception error) { failure = error; }
+        var after = WorldFiles(worlds);
+        report.Write("fixture-after.json", after);
+        var intent = Path.Combine(id.ToString("N"), "volume.intent");
+        var removed = before.Where(file => !after.Any(current => current.Path == file.Path)).ToArray();
+        var added = after.Where(file => !before.Any(previous => previous.Path == file.Path)).ToArray();
+        var changed = after.Where(file => before.Any(previous => previous.Path == file.Path && previous.Sha256 != file.Sha256)).ToArray();
+        var valid = failure is null && cut is not null && added.Length == 0 && changed.Length == 0 &&
+            removed.All(file => file.Path == intent) && !after.Any(file => file.Path == intent) &&
+            originalMember.AsSpan().SequenceEqual(File.ReadAllBytes(memberPath));
+        report.Write("settlement.json", new { result = valid ? "CPU_FIXTURE_SETTLED" : "INVALID", process = Environment.ProcessId,
+            scene, fixture, cut, added, removed, changed, error = failure is null ? null : new { type = failure.GetType().Name, failure.Message },
+            allowedChange = "only normal loader removal of this slot's volume.intent; no manual deletion or file exclusion",
+            scope = "CPU ordinary Continue preparation only; prior native attempt remains INVALID; no timing or GPU qualification" });
+        if (!valid) throw new InvalidOperationException("CPU fixture settlement failed its exact file/cut controls.", failure);
+        Console.WriteLine("PASS: CPU fixture ordinary Continue settled; native measurement NOT RUN.");
+        return 0;
     }
 
     internal static async Task<int> RunAsync(string scene, string fixtureDirectory, string outputDirectory)
@@ -88,16 +146,32 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
         var request = Current = new(scene, fixture, output);
         try
         {
+            request.Write("fixture-before.json", before);
             using var deadline = new CancellationTokenSource(TimeSpan.FromMinutes(3));
             await GameHost.RunExplorationAsync(null, false, new AlphaDiagnostics(output, null), deadline.Token,
                 settingsDirectory: scene == "snow" ? NativeSnowPreview.Settings(fixture) : null,
                 saveRoot: worlds, freeTestWorld: true).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
             RequirePinnedEngine();
-            if (request.Gates is null || !File.Exists(Path.Combine(output, "samples.json")) || before != WorldFiles(worlds))
-                throw new InvalidOperationException("The observation ended incomplete or changed its fixture files.");
+            var after = WorldFiles(worlds);
+            request.Write("fixture-after.json", after);
+            var reasons = new List<string>();
+            if (request.Gates is null) reasons.Add("MISSING_GATES");
+            if (!File.Exists(Path.Combine(output, "samples.json"))) reasons.Add("MISSING_SAMPLES");
+            var unchanged = before.SequenceEqual(after);
+            if (!unchanged) reasons.Add("FIXTURE_FILES_CHANGED");
             if (clientHash != Hash(typeof(Program).Assembly.Location) || gameplayHash != Hash(typeof(ReferencePlanet).Assembly.Location))
-                throw new InvalidOperationException("Consumer binaries changed during the observation.");
+                reasons.Add("CONSUMER_BINARIES_CHANGED");
+            var beforePaths = before.ToDictionary(file => file.Path, StringComparer.Ordinal);
+            var afterPaths = after.ToDictionary(file => file.Path, StringComparer.Ordinal);
+            request.Write("controls.json", new { result = reasons.Count == 0 ? "VALID" : "INVALID", process = Environment.ProcessId,
+                reasons, fixtureUnchanged = unchanged,
+                added = after.Where(file => !beforePaths.ContainsKey(file.Path)).ToArray(),
+                removed = before.Where(file => !afterPaths.ContainsKey(file.Path)).ToArray(),
+                changed = after.Where(file => beforePaths.TryGetValue(file.Path, out var previous) && previous.Sha256 != file.Sha256)
+                    .Select(file => new { file.Path, beforeSha256 = beforePaths[file.Path].Sha256, afterSha256 = file.Sha256 }).ToArray() });
+            if (reasons.Count != 0)
+                throw new InvalidOperationException("Stationary observation INVALID: " + string.Join(", ", reasons));
             // Written only after the normal host's native/resource settlement checks returned successfully.
             request.Write("completed.json", new { result = "OBSERVATION_COMPLETE", shutdown = "PASSED", process = Environment.ProcessId,
                 scene, gates = request.Gates, fixtureUnchanged = true,
@@ -105,7 +179,7 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
                 scope = "serialized isolated GPU pass observation; not normal throughput, installed, display or full V3 qualification",
                 visualAdmission = "coast visibility requires the separately retained native picture and review",
                 series = "one attempt; budget endpoint is the worst median of three fresh processes; disclose all p95/raw samples; never retry misses" });
-            return request.Gates.All(gate => gate.Result == "WITHIN_LIMIT") ? 0 : 1;
+            return request.Gates!.All(gate => gate.Result == "WITHIN_LIMIT") ? 0 : 1;
         }
         finally { Current = null; }
     }
@@ -134,8 +208,8 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
             scope = "scripted fixed production cameras; diagnostic serialized pass timer; no installed or physical-input claim" };
     }
 
-    private static string WorldFiles(string root) => JsonSerializer.Serialize(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-        .Order(StringComparer.Ordinal).Select(path => new { path = Path.GetRelativePath(root, path), sha256 = Hash(path) }).ToArray());
+    private static WorldFileIdentity[] WorldFiles(string root) => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+        .Order(StringComparer.Ordinal).Select(path => new WorldFileIdentity(Path.GetRelativePath(root, path), Hash(path))).ToArray();
     private static void RequirePinnedEngine()
     {
         var directory = Path.GetDirectoryName(typeof(Program).Assembly.Location)!;
