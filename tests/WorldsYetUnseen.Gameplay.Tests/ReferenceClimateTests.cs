@@ -78,6 +78,7 @@ internal static class ReferenceClimateTests
                 var b = climate.Color(next, 1);
                 for (var shift = 0; shift < 24; shift += 8)
                     Require(Math.Abs(Display(a >> shift) - Display(b >> shift)) <= 28, $"The ground color jumped from {a:x8} to {b:x8}.");
+                Require(Math.Abs((climate.Surface(previous, 1) >> 24) - (double)(climate.Surface(next, 1) >> 24)) <= 24, "The strength of the fine structure jumped.");
                 previous = next;
             }
 
@@ -140,6 +141,12 @@ internal static class ReferenceClimateTests
         Require(climate.Color(new(0, Radius + 20, 0), (ushort)ReferenceTerrainMaterial.OchreStone) != climate.Color(new(0, Radius + 20, 0), 1), "Ochre had no tint.");
         var beach = climate.Color(new(0, Radius + .2, 0), 1);
         var deep = climate.Color(new(0, Radius - 40, 0), 1);
+        Require(new[] { pole, new(0, Radius + .2, 0), new(0, Radius + 20, 0) }.All(place => climate.Color(place, 1) >> 24 == 255 &&
+            climate.Color(place, 1) == (0xff000000u | climate.Surface(place, 1))), "The strength of the fine structure leaked into the ground color.");
+        Require(Grain(pole) is > 70 and < 85 && Grain(new(0, Radius + .2, 0)) is > 110 and < 120 && Grain(new(0, Radius - 40, 0)) is > 110 and < 120 &&
+            Grain(new(0, Radius + 20, 0)) == 255 && Grain(pole, .3) == 255 && Grain(new(0, Radius + .2, 0), .3) == 255,
+            "Snow and sand must be smoother than soil and rock.");
+        uint Grain(PlanetVector place, double level = 1) => climate.Surface(place, 1, level) >> 24;
         Require((beach & 255) > 140 && (deep & 255) < 40, "A warm beach was not sand, or the deep sea floor not dark.");
         Require(ReferenceClimate.SnowShare(3) == 0 && ReferenceClimate.SnowShare(-2) == 1 && ReferenceClimate.SnowShare(.5) is > .4 and < .6,
             "Rain and snow changed at the wrong temperature.");

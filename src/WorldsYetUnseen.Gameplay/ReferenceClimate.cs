@@ -43,6 +43,8 @@ public sealed class ReferenceClimate
     private const double Coldest = -32, Hottest = 32;
     // Part of the ground color that a closed group of trees replaces.
     private const double FloorShare = .85;
+    // Part of the fine structure that shows on sand and on snow. Rock, soil and grass show all of it.
+    private const double SandGrain = .45, SnowGrain = .3;
     // Linear values like the rock of the Ember worlds: rust brown and almost black.
     private const uint OreColor = 0xff0e2048, CoalColor = 0xff060607;
     private const int CellSize = 64, CellSlots = 1024;
@@ -89,10 +91,14 @@ public sealed class ReferenceClimate
         return LakeLevel(Read((int)Math.Floor(position.X * scale), (int)Math.Floor(position.Y * scale), (int)Math.Floor(position.Z * scale)), position, scale);
     }
 
-    /// <summary>Ground color for the terrain vertices, which hold linear values. The height of the position above the sea or its lake
+    /// <summary>The opaque ground color without the strength of the fine structure. See <see cref="Surface"/>.</summary>
+    public uint Color(PlanetVector position, ushort material, double level = 1) => 0xff000000u | Surface(position, material, level);
+
+    /// <summary>Ground color for the terrain vertices, which hold linear values. The top byte is the strength of the fine structure,
+    /// 255 for all of it. The height of the position above the sea or its lake
     /// decides about beach, floor and snow.</summary>
     /// <param name="level">1 on level ground, 0 on a vertical wall. Steep ground shows rock and holds no snow.</param>
-    public uint Color(PlanetVector position, ushort material, double level = 1)
+    public uint Surface(PlanetVector position, ushort material, double level = 1)
     {
         // Ore and coal lie bare wherever they show, also below snow and leaves. A player must find them again.
         if (ReferencePlanet.IsDeposit(material))
@@ -116,7 +122,7 @@ public sealed class ReferenceClimate
         ReadPlace(position, out var temperature, out var moisture, out var height, out var water);
         height -= water;
         ref readonly var entry = ref Table[Index(temperature, moisture)];
-        double red = entry.Red, green = entry.Green, blue = entry.Blue;
+        double red = entry.Red, green = entry.Green, blue = entry.Blue, grain = 1;
 
         // Needles, dead leaves and shade under the groups of trees. Beach, rock and snow lie on top of it.
         if (height > .4 && level > .62 && Trees(temperature, moisture) is > 0 and var trees)
@@ -133,19 +139,25 @@ public sealed class ReferenceClimate
             var warm = Smooth((temperature + 2) / 10);
             var light = 1 - .55 * Smooth(-height / 30);
             Blend(ref red, ref green, ref blue, (128 + 82 * warm) * light, (128 + 62 * warm) * light, (126 + 20 * warm) * light, shore);
+            grain += (SandGrain - grain) * shore;
         }
         // Rock shows from a slope of 26 degrees and covers everything from 41 degrees.
         if (level < RockStart)
-            Blend(ref red, ref green, ref blue, 112, 106, 101, Smooth((RockStart - level) / RockRange));
+        {
+            var rock = Smooth((RockStart - level) / RockRange);
+            Blend(ref red, ref green, ref blue, 112, 106, 101, rock);
+            grain += (1 - grain) * rock;
+        }
         // Waves keep the lowest metre almost free of snow.
         if (temperature < SnowStart && height > .4)
         {
             var snow = Snow(temperature) * Smooth((level - .62) / .16) * Smooth((height - .4) / 2.4);
             Blend(ref red, ref green, ref blue, 236, 241, 248, snow);
+            grain += (SnowGrain - grain) * snow;
         }
         if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
             red = Math.Min(255, red + 8);
-        return 0xff000000u | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
+        return (uint)(255 * grain + .5) << 24 | Linear[(int)(red + .5)] | (uint)Linear[(int)(green + .5)] << 8 | (uint)Linear[(int)(blue + .5)] << 16;
     }
 
     /// <summary>Air temperature at a time of the day. Dry air changes more between day and night.</summary>
