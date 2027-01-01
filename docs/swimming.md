@@ -24,7 +24,9 @@ A player walks as long as the feet reach the ground at 1.35 m or less. So every 
 
 - **Keys:** the key for *Climb out* rises and the key for *Second function* dives. Both are held.
 - **Air:** the sidebar shows the seconds left. Without air the diver rises, whatever the input says, and the existing survival rule costs 5 health per played second until the eyes are above water. Planning a refused step consumes neither air nor health.
-- **Temperature:** body warmth reads the same climate as snow, then blends the warmed air with the yearly water temperature by immersion. A coat stops helping once half the body is submerged. The craft keeps its existing temperature rules.
+- **Temperature:** body warmth reads the same climate as snow, then blends the warmed air with the yearly water temperature by immersion. A coat stops helping once half the body is submerged. The craft keeps its existing temperature rules. The display names the temperature of the water and advises to get out.
+- **Heated rooms:** water closes a room like a wall, so a dug room with a flooded entrance keeps its warmth. The water in a room stays cold. A heater that stands in water uses power but warms nothing. The coat warms again as soon as its wearer is out of the water.
+- **Death:** the bundle lies on the ground under water if the player dies there or up to 2 m above it. Who dies while swimming leaves it at the last place to stand, or keeps everything if that is too far away.
 - **Falls:** water drag alone never counts as an impact. An actual contact with shallow ground still uses the existing fall-damage rule.
 - **Holes:** the sea or a lake fills every place below its level, also a dug hole inland, because the picture shows water there.
 - **Sound:** steps splash in shallow water. Below the surface there is neither wind nor rain.
