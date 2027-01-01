@@ -165,29 +165,30 @@ internal sealed class CavePlanet
         ref var known = ref memory.Corners[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> (64 - CornerBits))];
         if (known.Color != 0 && known.Position == position && known.Normal == normal && known.Material == material)
             return known.Color;
-        var color = Blend(memory, position, normal, material);
+        var color = Blend(position, normal, material);
         known = new(position, normal, color, material);
         return color;
     }
 
-    private const int CornerBits = 10, CellBits = 11;
+    private const int CornerBits = 10, CellBits = 15;
     [ThreadStatic] private static Memory? _memory;
+    // Every thread that packs terrain fills the same table. One word holds a cell and its material, so a read is never torn,
+    // and a lost write only costs another question.
+    private long[]? _cells;
 
     private sealed class Memory(CavePlanet owner)
     {
         internal readonly CavePlanet Owner = owner;
         internal readonly Known[] Corners = new Known[1 << CornerBits];
-        internal readonly Cell[] Cells = new Cell[1 << CellBits];
     }
 
     private readonly record struct Known(PlanetVector Position, Vector3 Normal, uint Color, ushort Material);
 
-    // A material of zero marks an empty place.
-    private readonly record struct Cell(LatticeCoordinate Place, ushort Material);
+    // Ore and coal keep at least three quarters of their color and slate takes at most a third, so that a player finds single
+    // pieces and slate beside an emptied deposit does not pass for ore.
+    private const float OwnShare = 0.4f, SampleShare = (1 - OwnShare) / 4, SampleReach = 1.5f, SampleDepth = 2f, LeastDeposit = 0.75f, MostInSlate = 0.35f;
 
-    private const float OwnShare = 0.4f, SampleShare = (1 - OwnShare) / 4, SampleReach = 1.3f, SampleDepth = 0.9f;
-
-    private uint Blend(Memory memory, PlanetVector position, Vector3 normal, ushort material)
+    private uint Blend(PlanetVector position, Vector3 normal, ushort material)
     {
         if (!IsSlateOrDeposit(material) || normal == Vector3.Zero)
             return Color(position, normal, material)!.Value;
@@ -198,26 +199,36 @@ internal sealed class CavePlanet
         for (var index = 0; index < 4; index++)
         {
             var offset = (index < 2 ? side : other) * ((index & 1) == 0 ? SampleReach : -SampleReach) - SampleDepth * normal;
-            var near = Generated(memory, Descriptor.SampleAt(new(position.X + offset.X, position.Y + offset.Y, position.Z + offset.Z)).Vertex);
-            // Dark and brown basalt keep their border.
-            if (!IsSlateOrDeposit(near))
+            var near = Generated(new(Even(position.X + offset.X), Even(position.Y + offset.Y), Even(position.Z + offset.Z)));
+            // Dark and brown basalt keep their border. Ore and coal do not mix, because a little ore makes coal look like dark ore.
+            if (!IsSlateOrDeposit(near) || IsDeposit(material) && IsDeposit(near))
                 near = material;
             if (!IsDeposit(near))
                 continue;
             share += SampleShare;
             sum += SampleShare * Albedo(near);
         }
-        return share == 0 ? Color(position, normal, material)!.Value : Paint(position, normal, MiddleRock, sum / share, Math.Min(share, 1));
+        if (share == 0)
+            return Color(position, normal, material)!.Value;
+        return Paint(position, normal, MiddleRock, sum / share, IsDeposit(material) ? Math.Clamp(share, LeastDeposit, 1) : Math.Min(share, MostInSlate));
     }
 
+    // Every second cell is enough for a soft border, and the corners around it share the answer.
+    private static long Even(double meters) => 2 * (long)Math.Round(meters / 2);
+
     // The generated material never changes, so a reload or a neighboring mesh gets the same colors even after digging.
-    private ushort Generated(Memory memory, LatticeCoordinate place)
+    private ushort Generated(LatticeCoordinate place)
     {
-        var hash = unchecked((ulong)place.X * 0x9E3779B97F4A7C15UL ^ (ulong)place.Y * 0xC2B2AE3D27D4EB4FUL ^ (ulong)place.Z * 0x165667B19E3779F9UL);
-        ref var cell = ref memory.Cells[(int)(unchecked(hash * 0x9E3779B97F4A7C15UL) >> (64 - CellBits))];
-        if (cell.Material == 0 || cell.Place != place)
-            cell = new(place, Field.SampleMaterial(place));
-        return cell.Material;
+        var cells = _cells ??= new long[1 << CellBits];
+        // The planet fits into 14 bits for each axis. A material is never zero, so an empty word matches no cell.
+        var key = (place.X + 8192) << 28 | (place.Y + 8192) << 14 | (place.Z + 8192);
+        ref var cell = ref cells[(int)(unchecked((ulong)key * 0x9E3779B97F4A7C15UL) >> (64 - CellBits))];
+        var known = Volatile.Read(ref cell);
+        if (known >> 16 == key && (ushort)known != 0)
+            return (ushort)known;
+        var material = Field.SampleMaterial(place);
+        Volatile.Write(ref cell, key << 16 | material);
+        return material;
     }
 
     private static bool IsDeposit(ushort material) => material is Ore or Coal;
