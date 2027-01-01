@@ -252,7 +252,7 @@ internal sealed partial class VolumeExploration
 
         async Task<string?> CommitAsync(BuildCommand command)
         {
-            _notice = null;
+            _notices.Clear();
             await CommitConstructionAsync(terrain, command, token).ConfigureAwait(false);
             return CurrentNotice;
         }
@@ -277,7 +277,7 @@ internal sealed partial class VolumeExploration
 
         async Task RunAsync(int steps)
         {
-            _notice = null;
+            _notices.Clear();
             _powerSteps += steps;
             await AdvancePowerAsync(terrain, token).ConfigureAwait(false);
         }
@@ -294,7 +294,7 @@ internal sealed partial class VolumeExploration
 
         async Task<string?> UsePressAsync(bool take)
         {
-            _notice = null;
+            _notices.Clear();
             Check(await HandlePowerAsync(terrain, player, new InputSnapshot(++sequence, [new(InputEventKind.Pressed, InputDevice.Keyboard, InputControl.U, sequence, 0, default, 0)],
                 take ? [InputControl.LeftShift, InputControl.U] : [InputControl.U], null, false), token).ConfigureAwait(false), "U was not taken.");
             return CurrentNotice;
