@@ -313,6 +313,8 @@ internal static class Program
             (Valid.Replace("\"sizeIndex\":2", "\"sizeIndex\":3", StringComparison.Ordinal), Expected with { SizeIndex = 0 }),
             (Valid.Replace("\"sizeIndex\":2,", "", StringComparison.Ordinal), Expected with { SizeIndex = 0 }),
             (Valid.Replace("true", "null", StringComparison.Ordinal), Expected with { InvertVertical = false }),
+            // Half of a character pair is valid JSON, but no text.
+            (Valid[..^1] + ",\"clouds\":\"\\ud800\",\"muted\":true}", Expected with { Muted = true }),
             (Valid[..^1] + ",\"clouds\":\"Storm\",\"rain\":true,\"brightness\":900,\"effectsVolume\":0.5}", Expected with { Sky = new(Rain: true), EffectsVolume = 0.5f }),
             (Valid[..^1] + ",\"autosave\":0,\"sea\":0,\"keys\":{\"Dig\":\"G\"}}", Expected with { Keys = KeyBindings.Standard.With(GameKey.Dig, Groundwork.Core.InputControl.G) }),
         })
@@ -321,8 +323,18 @@ internal static class Program
             var (value, notice) = AlphaSettingsStore.LoadFrom(stream);
             Check(value == expected && notice?.Contains("Original preserved", StringComparison.Ordinal) == true, $"{text}: {value}, {notice}");
         }
+        KeepsTheOthers(Load(""","keys":{"Dig":"\ud800"}}"""));
+        // A name that is no text makes the whole file doubtful, but it never stops the game.
+        Rejected(Load(""","\ud800":1}"""));
+        Rejected(Load(""","keys":{"\ud800":"G"}}"""));
         using var both = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + ",\"muted\":1,\"keys\":[]}"));
         Check(AlphaSettingsStore.LoadFrom(both) is { Value: var kept, Notice: { } reason } && kept == Expected && reason.Contains("keys", StringComparison.Ordinal), "Bad keys and a bad value are both named");
+
+        static (AlphaSettings Value, string? Notice) Load(string more)
+        {
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + more));
+            return AlphaSettingsStore.LoadFrom(stream);
+        }
     }
 
     /// <summary>The added value was wrong, and every other setting of <see cref="Valid"/> is still there.</summary>

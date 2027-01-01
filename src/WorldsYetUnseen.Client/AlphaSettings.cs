@@ -74,7 +74,8 @@ internal sealed class AlphaSettingsStore(string directory)
                 (valid, notice) :
                 (AlphaSettings.Defaults, "Invalid or incompatible settings; using defaults. Original preserved.");
         }
-        catch (JsonException)
+        // The reader throws the second one for a name that is no text. Then nobody knows what else is wrong.
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
         {
             return (AlphaSettings.Defaults, "Invalid settings; using defaults. Original preserved.");
         }
@@ -144,6 +145,19 @@ internal sealed class AlphaSettingsStore(string directory)
             {
                 // Cleanup is optional: preserve the publication result or its original error.
             }
+        }
+    }
+
+    /// <summary>The text of a value, or null when it is none. Half of a character pair is valid JSON, but no text.</summary>
+    internal static string? ReadText(JsonElement value)
+    {
+        try
+        {
+            return value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
         }
     }
 
@@ -226,7 +240,7 @@ internal sealed class AlphaSettingsStore(string directory)
         T Name<T>(string name, T fallback) where T : struct, Enum
         {
             if (!Found(name, false, out var value)) return fallback;
-            var index = value.ValueKind == JsonValueKind.String ? Array.IndexOf(Enum.GetNames<T>(), value.GetString()) : -1;
+            var index = Array.IndexOf(Enum.GetNames<T>(), ReadText(value));
             return index >= 0 ? Enum.GetValues<T>()[index] : Reject(fallback);
         }
     }
