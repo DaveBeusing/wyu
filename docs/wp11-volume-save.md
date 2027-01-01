@@ -107,15 +107,39 @@ menu and near flight frames for four simulated hours. It fails when managed memo
 open handles, terrain readers or reserved terrain memory grow after the warm-up.
 There is no renderer in it, and outside Windows it takes checkpoints without files.
 
-The same proof then plays the newer features together for two simulated hours in each
-of two worlds. In Ember Seams it mines ore and coal, supplies a base with power, smelts,
+The same proof then plays the newer features together for two simulated hours in each of
+three worlds. In Ember Seams it mines ore and coal, supplies a base with power, smelts,
 makes chests and a scanner module at the workbench and uses changed keys. In Far Horizon
-it walks between solid trees, digs and fills. Every cycle also sets a waypoint, flies and
-saves. Every session ends with a deadly fall. The player returns to the start, sometimes only
-after the save was loaded, walks to the bundle and takes everything back. Between the sessions the world is opened from its save or autosave, goes to the
-trash and back, and is copied. The proof counts all material and energy itself and fails
-when anything is missing. `--feature-soak-proof <sessions>` runs only this part, with as
-many sessions as wanted.
+it walks between solid trees, digs and fills. In Summit Sea it wades, swims, dives until
+the air ends, digs and saves on the ground of the sea, comes out again and stands in a
+snow shower. It flies once in a session there. It also digs down to ore and coal near its
+base, supplies power, smelts and makes chests and a module. After every load it goes back
+to older mines: the scanner counts what it counted before, and holes that are filled and dug
+again give nothing. In one session of four the player dies twice, so the game forgets the
+first bundle, and the next session fetches it. Every cycle also sets a waypoint, flies
+in the other two worlds and saves. Every session ends with a deadly fall, or in Summit
+Sea in turn with the end of the air in a deep sea, a fall, frost and cold water far from
+any ground, where the player keeps everything. The player returns to the start,
+sometimes only after the save was loaded, walks to the bundle and takes everything back.
+Twice more in a session the player dies where a bundle has little room: at the bottom of
+a dug pit, at its wall, on the slope beside it, on a block, and in Summit Sea on the
+ground of the sea and below its surface. A bundle must lie within 4 m every time, except
+below the surface, and the player fetches it on foot or by diving.
+It digs and fills twenty holes that touch each other. After every fourth edit the same
+terrain is built from nothing, and mesh and collision must be equal. In Far Horizon and
+Summit Sea a tired player also dies in the frost without the coat and in the heat with it.
+No ground can be put over a bundle.
+Once in a session the player heats a room: a pit that closes with ground or, in turn,
+with a roof of blocks. The heater warms up, loses its power, is switched off and on, and
+moves to another place. The room is opened and closed, the player dies in it, and a second
+game opens every save there and must find the same room, heat and material. The air must
+follow the heat and the size of the room, and rays through the real collision must agree
+that it is closed. A roof can keep a gap at the rock where no block fits; the proof closes
+it from below and counts it. Without enough material or space the room is left out.
+Between the sessions the world is opened from its save or autosave, goes to the trash
+and back, and is copied. The proof counts all material and energy itself and fails when
+anything is missing. `--feature-soak-proof <sessions>` runs only this part, with as many
+sessions as wanted.
 
 ## Autosave
 
