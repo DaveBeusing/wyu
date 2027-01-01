@@ -216,7 +216,8 @@ internal static partial class ReferenceFoliage
             {
                 var seed = (uint)(whorl * 256 + branch * 8 + 3000);
                 var angle = (branch + 0.5f * (whorl & 1) + 0.45f * (Random(seed) - 0.5f)) * MathF.Tau / branches + whorl * 0.7f;
-                Branch(share + 0.03f * (Random(seed + 1) - 0.5f), angle, 0.84f + 0.24f * Random(seed + 2), branches,
+                Action<float, float, float, int, float> grow = textured ? Branch : Bough;
+                grow(share + 0.03f * (Random(seed + 1) - 0.5f), angle, 0.84f + 0.24f * Random(seed + 2), branches,
                     0.82f + 0.18f * Random(seed + 3));
             }
         }
@@ -243,9 +244,11 @@ internal static partial class ReferenceFoliage
         // Jagged cones on top of each other. Up close they are the dark inside behind the branches, far away the whole crown.
         void Skirts()
         {
-            var (count, spikes, wide) = near ? (6, 5, textured ? 0.50f : 0.62f) : (7, 6, textured ? 1.04f : 1.11f);
+            var (count, spikes, wide) = near ? (6, 5, textured ? 0.50f : 0.62f) : (7, 6, textured ? 1.04f : 1.02f);
+            var uneven = !near && !textured;
+            // A plain far crown has to look grown without branches, so its spikes differ in length and height.
             // Sun and needle map change the branches more than the skirts. This keeps the crown as bright when its detail changes.
-            var tone = near ? 1 : textured ? 0.72f : 1.18f;
+            var tone = near ? 1 : textured ? 0.72f : 1.04f;
             for (var skirt = 0; skirt < count; skirt++)
             {
                 var share = (skirt + 0.05f) / count;
@@ -269,9 +272,9 @@ internal static partial class ReferenceFoliage
                     var seed = (uint)(skirt * 64 + corner * 2 + (near ? 5000 : 7000));
                     var spike = (corner & 1) == 0;
                     var (sin, cos) = MathF.SinCos((corner + 0.5f * (Random(seed) - 0.5f)) * MathF.PI / spikes + skirt * 1.1f);
-                    var radius = reach * (spike ? 0.84f + 0.24f * Random(seed + 1) : 0.58f);
+                    var radius = reach * (uneven ? spike ? 0.74f + 0.38f * Random(seed + 1) : 0.50f : spike ? 0.84f + 0.24f * Random(seed + 1) : 0.58f);
                     // The gaps between the spikes lie higher, so the hem hangs like branches.
-                    var height = hem + (spike ? 0 : reach * 0.16f);
+                    var height = hem + (spike ? uneven ? reach * 0.34f * (Random(seed + 65) - 0.6f) : 0 : reach * 0.16f);
                     var color = near ? spike ? 0.26f : 0.16f : spike ? 0.70f + 0.18f * Random(seed + 1) : 0.44f;
                     return new(new(cos * radius, height, sin * radius), Vector3.Normalize(new(cos, 0.7f, sin)), needles * (color * tone),
                         SolidNeedles + new Vector2((side & 1) == 0 ? -SolidNeedlesExtent : SolidNeedlesExtent, SolidNeedlesExtent), Needles);
@@ -282,6 +285,34 @@ internal static partial class ReferenceFoliage
         static float Reach(float share) => CrownRadius * MathF.Pow(1 - share, 0.85f);
 
         static float CrownHeight(float share) => CrownBottom + (TreeTop - 0.35f - CrownBottom) * share;
+
+        // Without a map the twigs are part of the shape: they point forward from both sides of a hanging bough.
+        void Bough(float share, float angle, float length, int branches, float shade)
+        {
+            var outward = Around(angle / MathF.Tau);
+            var aside = new Vector3(-outward.Z, 0, outward.X);
+            var reach = Reach(share) * length + 0.12f;
+            var foot = CrownHeight(share) + reach * 0.34f;
+            var width = reach * 2.6f / branches;
+            Twig(0.05f, 0.30f, Along(1), 0.52f, 1);
+            Twig(0.15f, 0.48f, Along(0.62f) + Side(-1), 0.62f, 0.90f);
+            Twig(0.15f, 0.48f, Along(0.62f) + Side(1), 0.62f, 0.90f);
+            var hand = (branches + (int)(angle * 7) & 1) * 2 - 1;
+            Twig(0.48f, 0.72f, Along(0.90f) + 0.62f * Side(hand), 0.75f, 0.96f);
+
+            void Twig(float from, float to, Vector3 tip, float inside, float outside)
+            {
+                // The bough itself is as wide as a twig is long at its foot.
+                var spread = from < 0.1f ? aside * (0.34f * width) : Vector3.Zero;
+                corners.AddRange([At(Along(from) - spread, inside * 0.75f), At(Along(to) + spread, inside), At(tip, outside)]);
+            }
+
+            Corner At(Vector3 place, float tone) => Green(place, new(shade * tone), Vector3.Normalize(outward + 0.8f * Vector3.UnitY)) with { Leaf = Needles };
+
+            Vector3 Side(int hand) => aside * (hand * width * 1.15f) - Vector3.UnitY * (0.30f * width);
+
+            Vector3 Along(float way) => outward * (reach * way) + Vector3.UnitY * (foot + reach * way * (0.45f * share - 0.66f + 0.16f * way));
+        }
 
         void Branch(float share, float angle, float length, int branches, float shade)
         {

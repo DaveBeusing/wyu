@@ -101,7 +101,7 @@ internal static class ReferenceSurfaces
             var flat = Vector3.Cross(e1, e2);
             flat = flat.LengthSquared() > 1e-14f ? Vector3.Normalize(flat) : Vector3.UnitY;
             var leaf = face[0].Leaf > 0;
-            // Broken ends and stumps have no normal of their own. Leaves need none, because the engine takes the plane of their triangle.
+            // Broken ends and stumps have no normal of their own. Leaves may bring one that follows their crown. Until the engine reads it, it takes the plane of their triangle.
             if (!leaf && (face[0].Normal == default || face[1].Normal == default || face[2].Normal == default))
             {
                 // Either winding occurs there. The side away from the middle of the model is the outer one.
@@ -117,7 +117,7 @@ internal static class ReferenceSurfaces
             for (var index = 0; index < 3; index++)
             {
                 var corner = face[index];
-                var normal = leaf ? Vector3.UnitY : corner.Normal;
+                var normal = leaf && corner.Normal == default ? Vector3.UnitY : corner.Normal;
                 var sign = Vector3.Dot(Vector3.Cross(normal, tangent), bitangent) < 0 ? -1 : 1;
                 if (!MaterialTangentBasis.TryCreate(normal, tangent, sign, out var basis) &&
                     !MaterialTangentBasis.TryCreate(normal, MathF.Abs(normal.X) < 0.8f ? Vector3.UnitX : Vector3.UnitZ, sign, out basis))
