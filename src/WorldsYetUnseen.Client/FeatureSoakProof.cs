@@ -15,7 +15,7 @@ internal sealed class FeatureSoakLedger
     internal long Ore, Coal, Stone;
     internal long Steps;
     internal int Edits, Origins, Flights, RefusedTakeoffs, Deaths, Swims, Showers, Drowned, Frozen, Kept, ChestsMade, ModulesMade, Metal, Saves, Autosaves, Copies, Contacts;
-    internal long PeakBytes;
+    internal long PeakBytes, BusyPeakBytes;
     internal int PeakHandles;
     internal (long Ore, long Coal, long Metal, long Stone, long Chests, long Modules)? Start;
     // What the player had and wore at the last death. A session can end before the way back. Modules go back on only at
@@ -26,7 +26,7 @@ internal sealed class FeatureSoakLedger
     internal readonly List<MinedPlace> Mines = [];
     internal readonly Dictionary<PlanetDeposit, int> Visits = [];
     internal (ulong Id, string Contents)? Lost;
-    internal int Rechecks, Refills, Recovered, ExtraDeaths, CourseDeaths, Colds, Heats, FullBuilds, Rooms, BlockRooms, RoomsLeftOut, Shafts, Quarries, Reopened;
+    internal int IdleSeconds, Rechecks, Refills, Recovered, ExtraDeaths, CourseDeaths, Colds, Heats, FullBuilds, Rooms, BlockRooms, RoomsLeftOut, Shafts, Quarries, Reopened;
     // What heaters gave off, and what devices held when they were dismantled.
     internal long HeatLost, EnergyDismantled;
     // For a second game that opens a save of this one: the room around the player, or null for an open one.
@@ -135,6 +135,7 @@ internal static partial class GameHost
         const int warmup = 2;
         const long memoryAllowance = 4 * 1024 * 1024;
         const int handleAllowance = 32;
+        const int baselineSeconds = 35;
         const int idleSeconds = 90;
         var started = Stopwatch.GetTimestamp();
         var storage = Path.Combine(Path.GetTempPath(), "wyu-soak-" + Guid.NewGuid().ToString("N"));
@@ -166,16 +167,24 @@ internal static partial class GameHost
                     id = MoveWorld(root, id, saved, ledger, copy: session % 2 == 1);
 
                 var (bytes, open) = VolumeExploration.MeasureSoak();
-                if (session + 1 == warmup)
-                    (memory, handles) = (bytes, open);
-                if (session + 1 <= warmup)
+                if (session + 1 < warmup)
                     continue;
-                // The runtime keeps used buffers for the next ones and gives them back after some idle seconds. They are no growth.
-                for (var wait = 0; bytes - memory > memoryAllowance && wait < idleSeconds; wait++)
+                if (session + 1 == warmup)
+                {
+                    // The runtime keeps used buffers for the next ones and gives them back after some idle seconds.
+                    // In the baseline they would hide growth.
+                    Thread.Sleep(baselineSeconds * 1_000);
+                    (memory, handles) = (VolumeExploration.MeasureSoak().Bytes, open);
+                    continue;
+                }
+                ledger.BusyPeakBytes = Math.Max(ledger.BusyPeakBytes, bytes);
+                var idle = 0;
+                for (; bytes - memory > memoryAllowance && idle < idleSeconds; idle++)
                 {
                     Thread.Sleep(1_000);
                     bytes = VolumeExploration.MeasureSoak().Bytes;
                 }
+                ledger.IdleSeconds += idle;
                 ledger.PeakBytes = Math.Max(ledger.PeakBytes, bytes);
                 ledger.PeakHandles = Math.Max(ledger.PeakHandles, open);
                 Check(bytes - memory <= memoryAllowance, $"Managed memory grew from {memory:N0} to {bytes:N0} bytes by session {session + 1}.");
@@ -204,7 +213,7 @@ internal static partial class GameHost
         Console.WriteLine(FormattableString.Invariant($"PASS: features together, {VolumeWorldSlot.ProfileName(profile)}, {sessions} sessions, {ledger.Steps / 216_000d:F1} h in {Stopwatch.GetElapsedTime(started).TotalSeconds:F0} s: ") +
             FormattableString.Invariant($"{ledger.Origins} render origins, {ledger.Edits} terrain edits, mined {ledger.Ore} ore and {ledger.Coal} coal, stone {ledger.Stone:+0;-0;0}, {ledger.Metal} metal, {ledger.ChestsMade} chests and {ledger.ModulesMade} scanner modules made, ") +
             FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Swims} dives until the air ended, {ledger.Showers} snow showers, {ledger.Drowned} drowned, {ledger.Frozen} frozen, {ledger.Kept} without a bundle, {ledger.Rechecks} mined places still empty after loading, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back (pit {ledger.Course[0]}, wall {ledger.Course[1]}, slope beside a pit {ledger.Course[2]}, blocks {ledger.Course[3]}, sea floor {ledger.Course[4]}, below the surface {ledger.Course[5]}, frost {ledger.Colds}, heat {ledger.Heats}). {ledger.FullBuilds} terrains after an edit equal a full build. {ledger.Rooms} heated rooms, {ledger.BlockRooms} of them below blocks, {ledger.Shafts} with a shaft beside the lid that more ground closed, {ledger.RoomsLeftOut} left out for want of material or space, read again from {ledger.Reopened} saves. {ledger.BedWakes} times awake at a bed, {ledger.BedRefusals} times at the start because the bed was buried or flooded (plays: dismantled {ledger.BedPlays[0]}, buried {ledger.BedPlays[1]}, closed in {ledger.BedPlays[2]}, undermined {ledger.BedPlays[3]}, flooded {ledger.BedPlays[4]}; {ledger.BedsLeftOut} left out), {ledger.BedsReopened} saves with a death at the bed. Nothing was lost. ") +
-            FormattableString.Invariant($"Managed memory between sessions {memory >> 10} KiB, peak {ledger.PeakBytes >> 10} KiB; open handles {handles}, peak {ledger.PeakHandles}. ") +
+            FormattableString.Invariant($"Managed memory between sessions {memory >> 10} KiB, peak {ledger.BusyPeakBytes >> 10} KiB and {ledger.PeakBytes >> 10} KiB after {ledger.IdleSeconds} idle seconds; open handles {handles}, peak {ledger.PeakHandles}. ") +
             (OperatingSystem.IsWindows() ? "No renderer." : "Saves in memory only. No renderer."));
     }
 

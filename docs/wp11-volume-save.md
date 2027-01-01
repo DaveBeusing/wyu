@@ -145,7 +145,8 @@ ground, a block or water. In most sessions a bed stays for the next deaths and t
 Between the sessions the world is opened from its save or autosave, goes to the trash
 and back, and is copied. The proof counts all material and energy itself and fails when
 anything is missing. Managed memory counts only when it stays after up to 90 idle seconds,
-because the runtime keeps used buffers for a while. `--feature-soak-proof <sessions>` runs only this part, with as many
+because the runtime keeps used buffers for a while. The baseline after the
+second session is taken after 35 idle seconds for the same reason. `--feature-soak-proof <sessions>` runs only this part, with as many
 sessions as wanted.
 
 ## Autosave
