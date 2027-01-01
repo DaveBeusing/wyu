@@ -39,6 +39,9 @@ internal sealed class MenuEvents
                 case InputEventKind.Pressed or InputEventKind.Released when entry.Control == InputControl.PointerPrimary:
                     events.Add(down ? MenuEvent.Down(_pointer.X, _pointer.Y) : MenuEvent.Up(_pointer.X, _pointer.Y));
                     break;
+                case InputEventKind.CharacterTyped:
+                    events.Add(MenuEvent.Type(entry.Character));
+                    break;
                 case InputEventKind.PointerMoved:
                     _pointer = entry.Position;
                     events.Add(MenuEvent.Move(_pointer.X, _pointer.Y));

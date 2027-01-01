@@ -11,6 +11,8 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/AlphaSettings.cs" Link="AlphaSettings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyBindings.cs" Link="KeyBindings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PauseScreens.cs" Link="PauseScreens.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/SettingsScreens.cs" Link="SettingsScreens.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/StartScreens.cs" Link="StartScreens.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/FullScreenSwitch.cs" Link="FullScreenSwitch.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/DisplayScale.cs" Link="DisplayScale.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SkyEffects.cs" Link="SkyEffects.cs" />

@@ -123,6 +123,14 @@ public sealed class Menu
             }
     }
 
+    /// <summary>Starts to type in a text field of the page that was shown last, as if the player had opened it. Does nothing without it.</summary>
+    public void Edit(string item)
+    {
+        Select(item);
+        if (_state is not null && _mode == MenuMode.Browse && Focused is MenuTextField field && field.Id == item)
+            Use(field, []);
+    }
+
     /// <param name="events">What happened since the last call, in order.</param>
     /// <param name="interrupted">True when events were lost or the window lost the focus. Then nothing of it counts.</param>
     public IReadOnlyList<MenuRequest> Handle(ReadOnlySpan<MenuEvent> events, bool interrupted = false)
