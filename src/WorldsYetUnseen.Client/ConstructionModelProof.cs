@@ -157,7 +157,7 @@ internal static class ConstructionModelProof
     }
 
     // Two sides in one plane that overlap would flicker. Every side is a quad of four vertices.
-    private static void CheckFlicker(ConstructionBlockType type, RenderMesh mesh)
+    internal static void CheckFlicker(object type, RenderMesh mesh)
     {
         var sides = new List<(int Axis, float Plane, Vector3 Low, Vector3 High, uint Color)>();
         for (var quad = 0; quad < mesh.Positions.Length / 4; quad++)
