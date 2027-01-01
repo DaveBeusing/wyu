@@ -197,6 +197,16 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
         if (assemblies.Where(assembly => assembly.name.StartsWith("Groundwork.", StringComparison.Ordinal))
             .Any(assembly => !EngineHashes.TryGetValue(assembly.name, out var expected) || assembly.sha256 != expected))
             throw new InvalidOperationException("The original 53127076611.1 engine binaries do not match.");
+        var packages = RequirePinnedCohort();
+        return new { process = Environment.ProcessId, adapter, assemblies, packages,
+            scope = "scripted fixed production cameras; diagnostic serialized pass timer; no installed or physical-input claim" };
+    }
+
+    private static WorldFileIdentity[] WorldFiles(string root) => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+        .Order(StringComparer.Ordinal).Select(path => new WorldFileIdentity(Path.GetRelativePath(root, path), Hash(path))).ToArray();
+    /// <summary>Checks the admitted engine files and package versions. Needs no graphics adapter, so CI can run it.</summary>
+    internal static string[] RequirePinnedCohort()
+    {
         RequirePinnedEngine();
         using var deps = JsonDocument.Parse(File.ReadAllText(Path.ChangeExtension(typeof(Program).Assembly.Location, ".deps.json")));
         var packages = deps.RootElement.GetProperty("libraries").EnumerateObject().Select(item => item.Name)
@@ -204,12 +214,9 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
         if (!packages.Order(StringComparer.Ordinal).SequenceEqual(EngineHashes.Keys.Select(name => name + "/0.1.0-dev.53127076611.1")
             .Order(StringComparer.Ordinal), StringComparer.Ordinal))
             throw new InvalidOperationException("The consumer dependency identities must retain package 53127076611.1.");
-        return new { process = Environment.ProcessId, adapter, assemblies, packages,
-            scope = "scripted fixed production cameras; diagnostic serialized pass timer; no installed or physical-input claim" };
+        return packages;
     }
 
-    private static WorldFileIdentity[] WorldFiles(string root) => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-        .Order(StringComparer.Ordinal).Select(path => new WorldFileIdentity(Path.GetRelativePath(root, path), Hash(path))).ToArray();
     private static void RequirePinnedEngine()
     {
         var directory = Path.GetDirectoryName(typeof(Program).Assembly.Location)!;

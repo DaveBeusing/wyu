@@ -3,6 +3,8 @@
 The GPU pass diagnostic admits only the engine cohort `0.1.0-dev.53127076611.1`. Results
 from the earlier cohort `0.1.0-dev.53053929751.1` belong to those binaries: the water
 shader has changed since then, so water and snow need a new measurement.
+`--summit-pass-contract-proof` compares the built engine files and package versions with
+this cohort. It fails in CI when a package update leaves the diagnostic behind.
 These diagnostics do not change normal play, world recipes, saves, resource budgets or existing
 Sky/Orbit admission. Coordinate an exclusive quiet reference-machine window first.
 Use the reviewed SDK `10.0.403`, a clean committed build and new evidence directories.
@@ -78,6 +80,8 @@ that the game does not run after its first terrain. It also measured only 20 pai
 p95 is the second slowest sample: in the container, two arms with the same colors differ
 by more than 10 % in about every tenth run of that length. The results up to then (+100 %,
 +24 % and +17 %) therefore belong to that method and are not comparable with later ones.
+Package `0.1.0-dev.53127076611.1` also changes the mesh preparation in both arms. This moves
+the base time and the percentage, so results with an earlier package do not carry over.
 
 Each result also compares the legacy arm of the even pairs with that of the odd pairs.
 They have the same colors. If their p95 differs by more than the limit, the machine was
