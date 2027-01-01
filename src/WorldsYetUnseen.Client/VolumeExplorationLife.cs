@@ -138,7 +138,7 @@ internal sealed partial class VolumeExploration
         if (lease is null || lease.Info != _published)
             return current;
         var occupied = current.Items.Containers.Select(static owner => owner.Position).ToArray();
-        var construction = current.Construction.Blocks.IsEmpty ? null : Collision(current.Construction);
+        var construction = Obstacles(current.Construction);
         foreach (var origin in _lastStand is { } stand ? [foot, stand] : new[] { foot })
         {
             var level = InventoryDropSite.Find(lease, origin, foot, occupied, out var site, construction) == InventoryDropSiteStatus.Found;

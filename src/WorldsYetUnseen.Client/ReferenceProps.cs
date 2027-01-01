@@ -422,7 +422,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         if (ray.Status != VolumeQueryStatus.Contact || Dot(up, hits[0].Normal) < MinimumSlope)
             return false;
         (foot, ground) = (hits[0].Position, hits[0].Normal);
-        if (ClearsLandingPad(foot))
+        if (StaysClear(foot))
             return false;
         if (planet.Climate is { } climate)
         {
@@ -487,6 +487,11 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private bool ClearsLandingPad(PlanetVector foot) => planet.HasSea
         ? planet.PredictSpawn() is { } start && Length(Subtract(foot, start)) < 6
         : Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
+
+    /// <summary>Abandoned outposts that plants and rocks stay away from, or null for a world without any.</summary>
+    internal OutpostSites? Outposts { get; init; }
+
+    private bool StaysClear(PlanetVector foot) => ClearsLandingPad(foot) || Outposts?.Covers(foot) == true;
 
     private PropPlacement Place(uint ordinal, int kind, float scale, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin,
         PlanetVector ground)

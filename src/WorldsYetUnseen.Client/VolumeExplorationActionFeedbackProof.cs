@@ -117,6 +117,8 @@ internal sealed partial class VolumeExploration
         GameHost.VerifyPowerSupply();
         GameHost.VerifyDeathAndReturn();
         GameHost.VerifyBed();
+        GameHost.VerifyOutposts();
+        VerifyOutpostWalk();
         Console.WriteLine($"PASS: {cases} typed save feedback cases; null checkpoints never confirm or leave; retry guidance is bounded and status-specific.");
         Console.WriteLine("PASS: authoritative edit admission/query reasons and nonconfirming outcomes never report edit success or ore acquisition.");
         Console.WriteLine("PASS: session settings reach window, file and running game together or not at all; Controls lists the session keys.");

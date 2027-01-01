@@ -76,6 +76,8 @@ internal sealed partial class VolumeExploration
         if (current.Life.FindBed(current.Construction) is not { } bed || !current.Construction.TryGetAnchor(bed.AnchorId, out var anchor))
             return [];
         var box = bed.Box(anchor);
+        // The bed can be far from the player. The next step of the player observes the own place again.
+        ObserveOutposts(box.Center);
         var blocks = Collision(current.Construction);
         const double side = PlanetSurfaceWalker.BodyRadius + 0.1;
         var (x, z) = (box.HalfExtent.X + side, box.HalfExtent.Z + side);
