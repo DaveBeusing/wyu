@@ -1,7 +1,7 @@
 # Bounded Summit Sea performance observations
 
-The GPU pass diagnostic admits only the engine cohort `0.1.0-dev.53127076611.1`. Results
-from the earlier cohort `0.1.0-dev.53053929751.1` belong to those binaries: the water
+The GPU pass diagnostic admits only the engine cohort `0.1.0-dev.53152335545.1`. Results
+from earlier cohorts, such as `0.1.0-dev.53127076611.1`, belong to those binaries: the water
 shader has changed since then, so water and snow need a new measurement.
 `--summit-pass-contract-proof` compares the built engine files and package versions with
 this cohort. It fails in CI when a package update leaves the diagnostic behind.

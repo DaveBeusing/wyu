@@ -125,6 +125,52 @@ internal static class ReferenceBiomeSurfaceTests
         }
     }
 
+    internal static void PlantsOfFarHorizonFollowItsBiomes()
+    {
+        var planet = new ReferencePlanet(World, 42);
+        var biomes = new ReferenceBiomes(planet);
+        var groves = new ReferenceGroves(42, ReferencePlanet.RadiusMeters);
+        var cover = new ReferenceCover(42, ReferencePlanet.RadiusMeters);
+        var plants = new int[3, (int)ReferencePlant.None];
+        var covers = new int[3, (int)ReferenceCoverKind.None + 1];
+        var random = new Random(1);
+        foreach (var direction in ControlDirections(biomes))
+        {
+            var place = Scale(direction, ReferencePlanet.RadiusMeters);
+            var blend = biomes.Evaluate(place);
+            var climate = biomes.Climate(place);
+            var sum = 0;
+            foreach (var weight in climate.Weights)
+                sum += weight;
+            Require(sum == 255 && climate.Snow == 0, $"The zones of {blend} sum to {sum}.");
+            if (blend is not ({ Meadow: 255 } or { Steppe: 255 } or { Highland: 255 }))
+                continue;
+            var biome = (int)blend.Dominant;
+            for (var index = 0; index < 8; index++)
+            {
+                var hash = unchecked((ulong)random.NextInt64(long.MinValue, long.MaxValue));
+                var tree = ReferencePlants.Dress(ReferencePlant.Tree, climate, groves, direction, hash);
+                var grass = ReferencePlants.Dress(ReferencePlant.Grass, climate, groves, direction, hash);
+                Require(ReferencePlants.IsTree(tree) && grass is ReferencePlant.Grass or ReferencePlant.Fern or ReferencePlant.Bush &&
+                    ReferencePlants.Dress(ReferencePlant.Boulder, climate, groves, direction, hash) == ReferencePlant.Boulder &&
+                    ReferencePlants.Dress(ReferencePlant.Scree, climate, groves, direction, hash) == ReferencePlant.Scree, "A plant became something solid, or a stone changed.");
+                plants[biome, (int)tree]++;
+                plants[biome, (int)grass]++;
+                covers[biome, (int)cover.Choose(climate, direction, ReferencePlants.InlandMeters, lake: false, level: 1, hash)]++;
+            }
+        }
+        const int meadow = (int)ReferenceBiome.Meadow, steppe = (int)ReferenceBiome.Steppe, highland = (int)ReferenceBiome.Highland;
+        Require(plants[meadow, (int)ReferencePlant.Tree] > 100 && plants[meadow, (int)ReferencePlant.Broadleaf] > 100 && plants[meadow, (int)ReferencePlant.Fern] > 100 &&
+            plants[meadow, (int)ReferencePlant.Acacia] == 0, "A meadow does not mix spruces, round trees and ferns.");
+        Require(plants[steppe, (int)ReferencePlant.Acacia] > plants[steppe, (int)ReferencePlant.Broadleaf] &&
+            plants[steppe, (int)ReferencePlant.Palm] == 0, "Acacias do not mark the steppe.");
+        Require(covers[steppe, (int)ReferenceCoverKind.TallGrass] > covers[steppe, (int)ReferenceCoverKind.Turf] &&
+            covers[highland, (int)ReferenceCoverKind.Heath] > covers[highland, (int)ReferenceCoverKind.Turf] &&
+            covers[meadow, (int)ReferenceCoverKind.Turf] > covers[meadow, (int)ReferenceCoverKind.TallGrass], "The cover does not follow the biome.");
+        Require(covers[meadow, (int)ReferenceCoverKind.Reeds] + covers[steppe, (int)ReferenceCoverKind.Reeds] + covers[highland, (int)ReferenceCoverKind.Reeds] == 0,
+            "Reeds grow without water.");
+    }
+
     private static List<PlanetVector> ControlDirections(ReferenceBiomes biomes)
     {
         // Every cube face at 17 x 17 (shared seams and corners included), plus a dense ring through both transitions.
