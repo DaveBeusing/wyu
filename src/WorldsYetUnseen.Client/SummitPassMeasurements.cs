@@ -159,7 +159,8 @@ internal sealed class SummitPassMeasurements
             catch (InvalidOperationException) { continue; }
             throw new InvalidOperationException("An invalid Summit pass sample was admitted.");
         }
-        Console.WriteLine("PASS: retired Summit sample negative contracts; native execution NOT RUN.");
+        NativeSummitPerformance.RequirePinnedCohort();
+        Console.WriteLine("PASS: retired Summit sample negative contracts and admitted engine cohort; native execution NOT RUN.");
         return 0;
     }
 

@@ -13,8 +13,8 @@ The LICENSE digest remains `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B
 This handoff carries Groundwork #567, #568, #570, #572 and #573: landscape meshes need
 fewer field evaluations, water glint stays finite in twilight and a scene with a projection
 that is not finite is rejected. Packaging grants no installed, owner visual, performance or
-default qualification. The [Summit performance diagnostics](summit-performance.md) keep their
-original engine cohort `0.1.0-dev.53053929751.1` and refuse this package.
+default qualification. The [Summit performance diagnostics](summit-performance.md) admit this
+package; results from the preceding one do not carry over.
 
 ## Previous ground snow handoff
 
