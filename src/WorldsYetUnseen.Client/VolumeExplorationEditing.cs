@@ -3,6 +3,7 @@ using Groundwork.Persistence;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 
@@ -11,8 +12,7 @@ internal sealed partial class VolumeExploration
     private bool _quitAfterSave;
     private ManualSaveAttempt? _lastManualSave;
     private ReferenceTerrainMaterial _material = ReferenceTerrainMaterial.Basalt;
-    private string? _notice;
-    private long _noticeUntil;
+    private readonly HudNotices _notices = new();
     private OrePreview? _oreConfirmation;
     private long _oreConfirmUntil;
     private const string TerrainClosedNotice = "The terrain session is closed. Return to the menu and reopen this world.";
@@ -21,18 +21,13 @@ internal sealed partial class VolumeExploration
     // Proofs close the coordinator at a named point of an otherwise ordinary edit.
     private Action<TerrainEditStage>? _editStageForProof;
 
-    private string? CurrentNotice => Environment.TickCount64 < _noticeUntil ? _notice : null;
+    private string? CurrentNotice => _notices.Latest(Environment.TickCount64)?.Text;
 
-    private void Notice(string message)
+    /// <param name="step">What the player can do next, if it is not the last sentence of a warning or an error.</param>
+    private void Notice(string message, HudTopic topic = HudTopic.General, HudSeverity severity = HudSeverity.Hint, string? step = null)
     {
-        var now = Environment.TickCount64;
-        // One active notice slot: repeated holds neither enqueue notifications nor
-        // extend the current message's lifetime. Restore it after a loading overlay.
-        if (!string.Equals(_notice, message, StringComparison.Ordinal) || now >= _noticeUntil)
-        {
-            _notice = message;
-            _noticeUntil = now + 4500;
-        }
+        // Repeated holds neither queue another notice nor extend the newest one. Restore it after a loading overlay.
+        _notices.Raise(message, topic, severity, Environment.TickCount64, step);
         if (overlay is not null)
             overlay.Menu = message;
     }
@@ -75,23 +70,29 @@ internal sealed partial class VolumeExploration
         if (cave is null && Keys.Pressed(input, GameKey.FirstMaterial))
         {
             _material = ReferenceTerrainMaterial.Basalt;
-            Notice("Material: basalt");
+            Notice("Material: basalt", HudTopic.Terrain);
         }
         if (cave is null && Keys.Pressed(input, GameKey.SecondMaterial))
         {
             _material = ReferenceTerrainMaterial.OchreStone;
-            Notice("Material: ochre stone");
+            Notice("Material: ochre stone", HudTopic.Terrain);
         }
         if (!_constructionOpen && Keys.Pressed(input, GameKey.Scan))
-            Notice(ScanTerrain(terrain, state));
+        {
+            var scan = ScanTerrain(terrain, state);
+            Notice(scan, HudTopic.Scan, scan == TerrainClosedNotice ? HudSeverity.Error :
+                scan.StartsWith("Scanner:", StringComparison.Ordinal) ? HudSeverity.Hint : HudSeverity.Warning);
+        }
         if (!_constructionOpen && Keys.Pressed(input, GameKey.HoleSize))
-            Notice(SwitchHoleSize());
+            Notice(SwitchHoleSize(), HudTopic.Terrain, ReadInventory()?.Items.HasDigModule == true ? HudSeverity.Hint : HudSeverity.Warning);
         var saveAndQuit = Keys.Pressed(input, GameKey.SaveAndLeave);
         if (saveAndQuit || Keys.Pressed(input, GameKey.Save))
         {
             var completion = await RequestManualSaveAsync(terrain, token).ConfigureAwait(false);
             _quitAfterSave = saveAndQuit && completion.CanLeave;
-            Notice(ManualSaveNotice(completion, Keys.Name(saveAndQuit ? GameKey.SaveAndLeave : GameKey.Save)));
+            var notice = ManualSaveNotice(completion, Keys.Name(saveAndQuit ? GameKey.SaveAndLeave : GameKey.Save));
+            // A failure names the next step in its own line.
+            Notice(notice, HudTopic.Save, SaveSeverity(completion), notice.Contains('\n') ? null : HudNotices.NoStep);
             return true;
         }
 
@@ -100,21 +101,22 @@ internal sealed partial class VolumeExploration
             return false;
         if (slot is null || slot.ReadOnly)
         {
-            Notice("This recovered world is read-only.");
+            Notice("This recovered world is read-only.", HudTopic.Terrain, HudSeverity.Warning);
             return true;
         }
         var operation = add ? VolumeBrushOperation.Add : VolumeBrushOperation.Remove;
         var target = AimTerrainEdit(terrain, state, operation);
         if (target.Status != TerrainEditAimStatus.Target)
         {
-            Notice(TerrainAimNotice(target));
+            Notice(TerrainAimNotice(target), HudTopic.Terrain, target.Status is TerrainEditAimStatus.Closed or TerrainEditAimStatus.InvalidQuery
+                ? HudSeverity.Error : HudSeverity.Warning, target.Status == TerrainEditAimStatus.QueryRejected ? HudNotices.NoStep : null);
             return true;
         }
         var center = target.Center;
 
         if (add && (BuriedHold(center) ?? FillHold(terrain, center)) is { } hold)
         {
-            Notice(hold);
+            Notice(hold, HudTopic.Terrain, hold == TerrainClosedNotice ? HudSeverity.Error : HudSeverity.Warning);
             return true;
         }
 
@@ -126,7 +128,10 @@ internal sealed partial class VolumeExploration
             using var lease = terrain.TryRead();
             if (lease is null || lease.Info != _published || !InventoryOrePreview.TryCount(lease, Field, center, out var deposits, target.HalfWidth))
             {
-                Notice(terrain.Statistics.Stopped ? TerrainClosedNotice : "Mining held. Wait for confirmed terrain coverage.");
+                if (terrain.Statistics.Stopped)
+                    Notice(TerrainClosedNotice, HudTopic.Terrain, HudSeverity.Error);
+                else
+                    Notice("Mining held. Wait for confirmed terrain coverage.", HudTopic.Terrain, HudSeverity.Warning);
                 return true;
             }
             if (!deposits.IsEmpty)
@@ -139,14 +144,15 @@ internal sealed partial class VolumeExploration
                     {
                         _oreConfirmation = confirmation;
                         _oreConfirmUntil = Environment.TickCount64 + 4500;
-                        Notice($"Mining would overload you\n{InventoryLoadText(projected)}\nE again at this spot to confirm");
+                        Notice($"Mining would overload you\n{InventoryLoadText(projected)}\nE again at this spot to confirm", HudTopic.Terrain, HudSeverity.Warning);
                         return true;
                     }
                     approval = confirmation;
                 }
                 else if (preview.Status != InventoryChangeStatus.Applied)
                 {
-                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}{SmallHoleAdvice(target.HalfWidth)}");
+                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}{SmallHoleAdvice(target.HalfWidth)}", HudTopic.Terrain, HudSeverity.Warning,
+                        SmallHoleAdvice(target.HalfWidth).TrimStart());
                     return true;
                 }
             }
@@ -173,9 +179,22 @@ internal sealed partial class VolumeExploration
             (result == TerrainPublicationOutcome.EditLimit ? SmallHoleAdvice(target.HalfWidth) : "") +
             (CarriedCoal > beforeCoal ? FormattableString.Invariant($"\nCoal +{CarriedCoal - beforeCoal} | Inventory {CarriedCoal}") : "") +
             (result == TerrainPublicationOutcome.Presented && ReadInventory() is { FreeGround: false } moved
-                ? GroundNotice(moved.GroundSince(beforeRevision), moved.Items.Count(InventoryItem.Stone)) : ""));
+                ? GroundNotice(moved.GroundSince(beforeRevision), moved.Items.Count(InventoryItem.Stone)) : ""), HudTopic.Terrain, EditSeverity(result),
+            result switch
+            {
+                TerrainPublicationOutcome.EditLimit => SmallHoleAdvice(target.HalfWidth).TrimStart(),
+                TerrainPublicationOutcome.Rejected => HudNotices.NoStep,
+                _ => null,
+            });
         return result;
     }
+
+    private static HudSeverity EditSeverity(TerrainPublicationOutcome result) => result switch
+    {
+        TerrainPublicationOutcome.Presented => HudSeverity.Hint,
+        TerrainPublicationOutcome.Closed or TerrainPublicationOutcome.WorkRejected or TerrainPublicationOutcome.InvalidRegion => HudSeverity.Error,
+        _ => HudSeverity.Warning,
+    };
 
     /// <summary>What a fill would bury, or null. Nobody could open a chest or bundle in the ground.</summary>
     private string? BuriedHold(LatticeCoordinate center)
@@ -183,7 +202,7 @@ internal sealed partial class VolumeExploration
         if (ReadInventory() is not { } world)
             return null;
         var box = ConstructionCollision.TerrainEditBox(center, Descriptor.CellSizeMeters);
-        if (!world.Construction.Blocks.IsEmpty && Collision(world.Construction).Intersects(box))
+        if (Obstacles(world.Construction)?.Intersects(box) == true)
             return "Terrain fill is blocked by a construction footprint.";
         foreach (var owner in world.Items.Containers)
             if (ConstructionCollision.Intersects(box, InventoryDropSite.ContainerBody(owner.Position)))
@@ -393,7 +412,7 @@ internal sealed partial class VolumeExploration
         _testMenu = _inventoryOpen = _constructionOpen = false;
         CloseWaypoints();
         _workbench = 0;
-        Notice(TerrainClosedNotice);
+        Notice(TerrainClosedNotice, HudTopic.Terrain, HudSeverity.Error);
         return true;
     }
 
@@ -433,6 +452,14 @@ internal sealed partial class VolumeExploration
         _autosave?.Restart();
         return $"Saved generation {confirmed.Generation}";
     }
+
+    private static HudSeverity SaveSeverity(ManualSaveCompletion completion) => completion switch
+    {
+        { Confirmed: not null } => HudSeverity.Hint,
+        { TerrainClosed: false, Result.Status: VolumeSlotStatus.Empty or VolumeSlotStatus.ReadOnlyRecovery or VolumeSlotStatus.Busy or
+            VolumeSlotStatus.Indeterminate or VolumeSlotStatus.Stale or VolumeSlotStatus.Conflict or VolumeSlotStatus.Canceled } => HudSeverity.Warning,
+        _ => HudSeverity.Error,
+    };
 
     private static string SaveFailureNotice(VolumeSlotStatus status, bool sessionMenu, string saveKey) => status switch
     {

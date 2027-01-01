@@ -8,6 +8,7 @@ using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -45,7 +46,7 @@ internal sealed partial class VolumeExploration
         if (slot is null || slot.ReadOnly ||
             _ports.Committed.Read().Root is not VolumeWorldRoot { Player: not null })
         {
-            Notice("Flight needs a writable world and a verified player pose.");
+            Notice("Flight needs a writable world and a verified player pose.", HudTopic.Flight, HudSeverity.Warning);
             return (player, false);
         }
 
@@ -54,7 +55,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"V3 takeoff requires a confirmed surface position ({held}).");
             diagnostics?.Write("flight-held", $"launch surface {held}");
-            Notice(LaunchSurface.Describe(held, Keys.Name(GameKey.Flight)));
+            Notice(LaunchSurface.Describe(held, Keys.Name(GameKey.Flight)), HudTopic.Flight, HudSeverity.Warning);
             return (player, false);
         }
 
@@ -87,7 +88,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"Takeoff blocked: {blocked}.");
             diagnostics?.Write("flight-held", blocked);
-            Notice(LaunchSurface.Describe(padStatus, Keys.Name(GameKey.Flight)));
+            Notice(LaunchSurface.Describe(padStatus, Keys.Name(GameKey.Flight)), HudTopic.Flight, HudSeverity.Warning);
             return (player, false);
         }
         var flightObserverEnabled = R09ReadinessObserver.FlightEnabled(
@@ -546,7 +547,7 @@ internal sealed partial class VolumeExploration
                 "landing", false, _environmentTick, token).ConfigureAwait(false);
         diagnostics?.Write("touchdown", FormattableString.Invariant(
             $"tick={landing.FlightTick} revision={revision} overlay={digest}"));
-        Notice($"Touchdown confirmed. {Keys.Name(GameKey.Save)} saves this landing.");
+        Notice($"Touchdown confirmed. {Keys.Name(GameKey.Save)} saves this landing.", HudTopic.Flight);
         if (scripted)
             BiomeQueryCounters.Current?.Write("flight-near", "orbit");
         route?.Write();
@@ -841,7 +842,8 @@ internal sealed partial class VolumeExploration
     private VolumeMovementDraft? PlanWalkingStep(VolumeStreamingCoordinator terrain, PlanetWalkState state, double forward,
         double right, out VolumeQueryStatus status, double vertical = 0)
     {
-        var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
+        ObserveOutposts(state.Position);
+        var obstacles = Obstacles(ReadInventory()?.Construction);
         if (cave is not null)
         {
             if (CaveProps?.FindSolid(state.Position) is not { } boulders)
@@ -1009,10 +1011,11 @@ internal sealed partial class VolumeExploration
 
     private bool ConstructionGearClear(PlanetVector start, PlanetVector end)
     {
-        if (ReadInventory()?.Construction is not { Blocks.IsEmpty: false } state)
+        ObserveOutposts(end);
+        if (Obstacles(ReadInventory()?.Construction) is not { } obstacles)
             return true;
         var up = Unit(start);
-        return Collision(state).Sweep(LandingFootprint.GearBody(start, up), LandingFootprint.GearBody(end, up)).Status == VolumeQueryStatus.Clear;
+        return obstacles.Sweep(LandingFootprint.GearBody(start, up), LandingFootprint.GearBody(end, up)).Status == VolumeQueryStatus.Clear;
     }
 
     private VolumeCamera FlightCamera(VolumeViewIdentity view, PlanetVector position, PlanetVector heading, ulong tick,

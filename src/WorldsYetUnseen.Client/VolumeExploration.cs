@@ -10,6 +10,7 @@ using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -193,6 +194,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (placementGate is not null)
             Props!.PlacementGateForSmoke = placementGate.Task;
         var state = await OpenTerrainAsync(terrain, renderHost.Active, token).ConfigureAwait(false);
+        ObserveOutposts(state.Position);
         if (looseBodies)
         {
             if (placementGate is not null) { Props!.PlacementGateForSmoke = null; placementGate.SetResult(); }
@@ -275,10 +277,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             ConfirmRestoredLanding(terrain, restored);
             diagnostics?.Write("touchdown-restored", FormattableString.Invariant($"flightTick={restored.FlightTick} revision={restored.Revision}"));
-            Notice(slot.ReadOnly ? "Verified touchdown opened read-only.\nEsc for the session menu." : "Continued from a verified touchdown.");
+            Notice(slot.ReadOnly ? "Verified touchdown opened read-only.\nEsc for the session menu." : "Continued from a verified touchdown.",
+                severity: slot.ReadOnly ? HudSeverity.Warning : HudSeverity.Hint);
         }
         else if (slot?.ReadOnly == true)
-            Notice("Recovered checkpoint opened read-only.\nEsc for the session menu.");
+            Notice("Recovered checkpoint opened read-only.\nEsc for the session menu.", severity: HudSeverity.Warning);
         else if (cave is not null)
             Notice($"{Keys.MoveNames()} to explore | {Keys.Name(GameKey.Dig)} mine | {Keys.Name(GameKey.Fill)} fill\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave");
         else if (slot is not null)
@@ -325,7 +328,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var pinned = profile is not null && ConsolePresetDirectory is { } directory
             ? new ConsolePinnedPresets(directory, ReadPinnedPresetName) : null;
         var terminal = profile is null || overlay is null ? null : CreateConsole(() => state.Position, profile, overlay.TryCopyText,
-            overlay.ReadPresetText, () => InspectWorldAim(terrain, state), () => ReadStreamStatus(terrain), () => ReadStreamWhy(terrain), telemetry!, pinned,
+            overlay.ReadPresetText, overlay.ReadText, () => InspectWorldAim(terrain, state), () => ReadStreamStatus(terrain), () => ReadStreamWhy(terrain), telemetry!, pinned,
             () => ReadLookDirection(state), point => InspectWorldAt(terrain, point), ExportInspectionFixture,
             (value, blocked) => SetSpectate(value, terrain, state, blocked || _caveExitWaypoint >= 0 ||
                 ReadInventory()?.Construction is { } construction && NeedsConstructionPresentation(construction)));
@@ -373,7 +376,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || Keys.Pressed(input, GameKey.Flight)) PauseAudio();
             else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
                 Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave)) SuspendAudio();
-            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits) == true;
+            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits, overlay.ConsoleRoom) == true;
             if (consoleInput)
             {
                 PauseAudio();
@@ -524,7 +527,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 continue;
             var saveRequested = Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave);
             if (!scripted && _caveExitWaypoint >= 0 && !loadHeld && !_constructionOpen && Keys.Pressed(input, GameKey.Scan))
-                Notice(ScanClimbNotice);
+                Notice(ScanClimbNotice, HudTopic.Scan, HudSeverity.Warning);
             if (!scripted && (!_constructionOpen || saveRequested) && (_caveExitWaypoint < 0 || loadHeld) &&
                 await HandleWorldCommandsAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
             {
@@ -536,7 +539,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             {
                 if (loadHeld)
                 {
-                    Notice($"Movement held by carried load. Open inventory ({Keys.Name(GameKey.Inventory)}) to recover.");
+                    Notice($"Movement held by carried load. Open inventory ({Keys.Name(GameKey.Inventory)}) to recover.", HudTopic.Movement, HudSeverity.Warning);
                     continue;
                 }
                 mouse?.Update(false, ref _yaw, ref _pitch);
@@ -574,8 +577,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (climb is { } displacement)
             {
                 draft = terrain.TryPlanCaveClimb(state, Scale(displacement, speed), out status, CaveQueries);
-                if (draft is not null && ReadInventory()?.Construction is { Blocks.IsEmpty: false } alongRope &&
-                    Collision(alongRope).Sweep(ConstructionCollision.Body(state), ConstructionCollision.Body(draft.Result.State)).Status != VolumeQueryStatus.Clear)
+                if (draft is not null && Obstacles(ReadInventory()?.Construction) is { } alongRope &&
+                    alongRope.Sweep(ConstructionCollision.Body(state), ConstructionCollision.Body(draft.Result.State)).Status != VolumeQueryStatus.Clear)
                 {
                     status = VolumeQueryStatus.Contact;
                     draft = null;
@@ -596,7 +599,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (climb is not null && (draft?.Result.Status != PlanetWalkStatus.Moved || outcome.Status != BarrierStatus.Committed))
             {
                 _caveExitWaypoint = -1;
-                Notice(status == VolumeQueryStatus.Contact ? "Exit rope blocked by terrain or a constructed block." : $"Exit rope unavailable ({status}).");
+                Notice(status == VolumeQueryStatus.Contact ? "Exit rope blocked by terrain or a constructed block." : $"Exit rope unavailable ({status}).", HudTopic.Movement, HudSeverity.Warning);
             }
             if (prepared is not null && outcome.Status == BarrierStatus.Committed)
             {
@@ -659,7 +662,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             CaveProps?.Pump();
             if (!scripted && ConstructionRenderer is { } buildVisuals && ReadInventory() is { Construction: var renderConstruction, Power: var renderPower })
                 buildVisuals.Update(terrain.WorldIdentity, _published, renderConstruction, _buildPreview?.Box,
-                    _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint, power: renderPower);
+                    _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint, power: renderPower, outposts: CurrentOutposts());
             var frame = ++_sequence;
             OrbitMaterialHost?.RetryMaterials(renderer, frame);
             var presentStarted = scripted ? BiomeMeasurements.Start() : 0;
@@ -709,9 +712,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (overlay is not null)
             {
-                var sidebar = (_constructionOpen ? _buildPanel : loadHeld ? null : PowerHint(terrain, state)) ?? CurrentNotice ?? (loadHeld ? $"Movement held by carried load\n{Keys.Name(GameKey.Inventory)} inventory" :
-                    ActiveCaveClimbHint ?? (prepared is null ? $"Movement held\n{status}" : cave is null ? SwimmingHint(state.Position) ?? DepositHint(terrain, state) : CaveHint(terrain, state)));
-                overlay.Menu = JoinSidebar(JoinSidebar(JoinSidebar(DescribeLife(), sidebar), ReadWayfinding(state)), _consoleMarks?.ReadTrackedHint());
+                ShowHud(ReadHud(terrain, state, prepared is null ? status : null));
                 var statistics = terrain.Statistics;
                 var performance = _debug ? FormattableString.Invariant(
                     $"{(_testBuild is null ? "" : $"Test World | {PlanetName}\nBuild {_testBuild}\n{Keys.Name(GameKey.TestActions)} test actions\n")}Seed {Descriptor.Seed} / gen {Descriptor.GeneratorVersion}\n{_selection!.MeshCount} regions / LOD 1/2 {_fineBricks}/{_selection.Requests.Length - _fineBricks}\nCPU {statistics.Used.CpuBytes / 1048576d:F1} / GPU {statistics.Used.NativeBytes / 1048576d:F1} MiB\nFrame {frameTime.TotalMilliseconds:F1} ms / {status}\nX {state.Position.X:F1} Y {state.Position.Y:F1} Z {state.Position.Z:F1} / origin {_published.View.Frame.Revision}{(WeatherStatus(state.Position) is { } weather ? $"\n{weather}" : "")}{(_airTemperature is { } air ? $"\nAir {Celsius(air)}" : "")}") : null;
@@ -827,7 +828,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var holdsImage = TerrainImageHold.Allows(rendererReady is not null, MeasureR09 || timing is not null, relocation is not null,
             Length(Subtract(position, priorOrigin)), PlanetLocalFrame.RebaseDistanceMeters) && renderer.TryHoldTerrainImage(view, mask);
         if (overlay is not null && !holdsImage)
-            overlay.Menu = ActiveCaveClimbHint ?? $"Loading planet terrain\n\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation";
+            ShowHold(ActiveCaveClimbHint is { } climbing ? new(HudHoldKind.Loading, climbing) : new(HudHoldKind.Loading, "Loading planet terrain",
+                $"\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation"));
         if (rendererReady is null && !holdsImage)
         {
             SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
@@ -1230,13 +1232,14 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         using var lease = terrain.TryRead();
         if (lease is null)
             return;
-        var buildings = ReadInventory()?.Construction is { Blocks.IsEmpty: false } built ? Collision(built) : null;
+        var buildings = Obstacles(ReadInventory()?.Construction);
         _caveSky.Update(lease, eye, depth, buildings is null ? null :
             (origin, direction, range) => buildings.Raycast(origin, direction, range) is not null);
     }
 
     private VolumeCamera ApplySunlight(VolumeCamera camera, ulong tick, double fraction) =>
-        orbitDemo ? LightGround(camera, tick, fraction) : AudioSettings.Image.Shown.Apply(LightGround(camera, tick, fraction), cave is not null);
+        orbitDemo ? LightGround(camera, tick, fraction) : AudioSettings.Image.Shown.Apply(LightGround(camera, tick, fraction), cave is not null,
+            (float)Descriptor.RadiusMeters, (tick + fraction) / 60);
 
     private VolumeCamera LightGround(VolumeCamera camera, ulong tick, double fraction) =>
         cave is not null && ReferenceSunlight.Enabled
@@ -1642,11 +1645,13 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (slot?.ReadOnly != false || ReadInventory() is not { } inventory ||
             InventoryOperations.AcquireOre(inventory.Items, 16) is not { Status: InventoryChangeStatus.Applied } grant)
         {
-            Notice("Ore grant unavailable.");
+            Notice("Ore grant unavailable.", severity: HudSeverity.Warning);
             return;
         }
 
-        Notice(await PublishInventoryAsync(inventory, grant.State, token).ConfigureAwait(false)
-            ? $"Inventory: {CaveOre} ore" : "Ore grant held.");
+        if (await PublishInventoryAsync(inventory, grant.State, token).ConfigureAwait(false))
+            Notice($"Inventory: {CaveOre} ore");
+        else
+            Notice("Ore grant held.", severity: HudSeverity.Warning);
     }
 }

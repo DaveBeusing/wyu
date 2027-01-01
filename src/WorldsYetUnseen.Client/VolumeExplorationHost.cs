@@ -197,10 +197,11 @@ internal static partial class GameHost
             var waypoints = WaypointState.Empty;
             var power = PowerState.Empty;
             var life = PlayerLife.New;
+            var outpostChanges = OutpostState.Empty;
             if (slot?.Resume is { } checkpoint &&
-                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power, out life) != SaveGameValidation.Valid)
+                InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power, out life, out outpostChanges) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
-            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power, Life = life,
+            var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power, Life = life, Outposts = outpostChanges,
                 FreeGround = scripted };
             var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;
             var world = runtime.OpenWorld(id, worldQuota,
@@ -217,6 +218,8 @@ internal static partial class GameHost
             renderHost.GroundTextures = (planet is not null || slot?.Cave is not null) && !orbitDemo && ReferenceGround.IsShown(settings.Image.Shown.Ground);
             // Stones and wood use the same set, also over plain ground.
             renderHost.PropSurfaces = (planet is not null || slot?.Cave is not null) && !scripted && !orbitDemo && settings.Image.Shown.Surfaces && ReferenceSunlight.Props;
+            renderHost.BouncedLight = !orbitDemo && settings.Image.Shown.BouncedLight;
+            renderHost.SkipHiddenProps = !orbitDemo && settings.Image.Shown.HiddenProps;
             if (renderHost.GroundTextures || renderHost.PropSurfaces)
                 ReferenceGround.Start();
             string? orbitMaterialFallbackNotice = null;
@@ -256,9 +259,13 @@ internal static partial class GameHost
                     throw new InvalidDataException("Tree preview cannot start without the Orbit profile and all twelve atomic material targets.");
                 Console.WriteLine("Tree preview admitted: Orbit Demo seed42; twelve atomic material targets.");
             }
+            var outposts = slot is { HasOutposts: true } && planet is not null ? new OutpostSites(planet) : null;
+            if (outposts is not null && renderHost.ConstructionVisuals is { } shown)
+                shown.OutpostsEnabled = true;
             exploration = new VolumeExploration(world, planet, window, overlay, mouse, slot, diagnostics, freeTestWorld, orbitDemo, volumeAurora)
             {
                 LooseBodySession = looseBodies,
+                Outposts = outposts,
                 LooseBodyReferenceTerrain = scripted && looseBodies && LooseBodyGate.Enabled && LooseBodyGate.ReferenceMesh,
                 ConsolePresetDirectory = settingsDirectory ?? (saveRoot is not null
                     ? Path.Combine(saveRoot, "console")
@@ -300,6 +307,7 @@ internal static partial class GameHost
                     BlendsCover = settings.Image.Shown.SteadyDetail,
                     Cover = Environment.GetEnvironmentVariable("WYU_GROUND_COVER") != "off",
                     Buildings = () => exploration.ReadInventory()?.Construction,
+                    Outposts = outposts,
                 };
             if (!scripted && slot?.Cave is { } stoneCave && renderHost.ConstructionVisuals is not null && CaveProps.EnabledUnlessOff)
                 exploration.CaveProps = renderHost.CaveProps = new(stoneCave)

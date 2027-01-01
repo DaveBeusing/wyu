@@ -49,6 +49,15 @@ internal sealed class ConstructionVisuals
     private readonly List<LooseBodySnapshot> _shownLoose = [];
     private int _looseModel;
     private const int LooseLayer = 10;
+    private const int OutpostLayer = 11;
+    // Neighboring parts share a cell, so one that is taken down restages few others.
+    private const int OutpostCellParts = 24;
+    private const int OutpostCells = NearOutposts.Maximum * ((OutpostPlan.MaximumParts + OutpostCellParts - 1) / OutpostCellParts);
+    private OutpostScene? _outposts;
+    /// <summary>Adds the models of old outposts. Worlds without any keep their stream as it was.</summary>
+    internal bool OutpostsEnabled { get; set; }
+    /// <summary>Cells of outposts that the last change drew again.</summary>
+    internal int StagedOutpostCells { get; private set; }
 
     internal void Attach(D3D12Renderer renderer, ReferenceProps? props = null, CaveProps? caveProps = null)
     {
@@ -63,7 +72,7 @@ internal sealed class ConstructionVisuals
     {
         var decorativeAssets = props is not null ? props.RenderAssets : caveProps is null ? [] : caveProps.RenderAssets;
         var assets = new D3D12PropAsset[decorativeAssets.Length + PlainExtents.Length + SolidExtents.Length + CableLengths.Length +
-            ConstructionModels.Shapes.Length + (LooseBodiesEnabled ? 1 : 0)];
+            ConstructionModels.Shapes.Length + (OutpostsEnabled ? OutpostModels.Count : 0) + (LooseBodiesEnabled ? 1 : 0)];
         decorativeAssets.CopyTo(assets);
         _firstModel = decorativeAssets.Length;
         _colorGain = caveProps is not null && ReferenceSunlight.Enabled ? ConstructionModels.CaveGain : Vector3.One;
@@ -88,6 +97,9 @@ internal sealed class ConstructionVisuals
             assets[FirstShapeModel + shape] = ConstructionModels.Asset(FirstModelId + (uint)(FirstShapeModel - _firstModel + shape),
                 ConstructionModels.Shapes[shape], _colorGain);
 
+        for (var shape = 0; OutpostsEnabled && shape < OutpostModels.Count; shape++)
+            assets[FirstOutpostModel + shape] = OutpostModels.Asset(FirstModelId + (uint)(FirstOutpostModel - _firstModel + shape), shape);
+
         if (LooseBodiesEnabled)
         {
             _looseModel = assets.Length - 1;
@@ -98,9 +110,9 @@ internal sealed class ConstructionVisuals
         }
         const int cableInstances = CablePlacements * PowerState.MaximumCables;
         var decorativeCells = props?.CellCapacity ?? (caveProps is null ? 0 : CavePlacement.CellCapacity);
-        var maxCells = decorativeCells + ConstructionState.MaximumBlocks + PowerState.MaximumCables + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
-        var maxInstances = (props?.InstanceCapacity ?? (caveProps is null ? 0 : CaveProps.InstanceCapacity)) + ConstructionState.MaximumBlocks + cableInstances + 1 + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
-        var perCell = Math.Max(CablePlacements, props?.InstancesPerCell ?? (caveProps is null ? 1 : CavePlacement.InstancesPerCell));
+        var maxCells = decorativeCells + ConstructionState.MaximumBlocks + PowerState.MaximumCables + 1 + (OutpostsEnabled ? OutpostCells : 0) + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
+        var maxInstances = (props?.InstanceCapacity ?? (caveProps is null ? 0 : CaveProps.InstanceCapacity)) + ConstructionState.MaximumBlocks + cableInstances + 1 + (OutpostsEnabled ? OutpostCells * OutpostCellParts : 0) + (CraftEnabled ? 6 : 0) + (LooseBodiesEnabled ? LooseBodyCapacity : 0);
+        var perCell = Math.Max(OutpostsEnabled ? OutpostCellParts : CablePlacements, props?.InstancesPerCell ?? (caveProps is null ? 1 : CavePlacement.InstancesPerCell));
         _stream = new(new(maxCells, maxCells, maxInstances, maxInstances, assets.Length * 2),
             perCell, props?.RenderSeed ?? 0, 1, assets, props?.Fade ?? (caveProps is null ? default : ReferenceProps.GameFade));
         _props = props;
@@ -108,6 +120,7 @@ internal sealed class ConstructionVisuals
         _publication = default;
         _built = null;
         _cables = [];
+        _outposts = null;
         _preview = null;
         _sceneRevision = 0;
         _ready = false;
@@ -116,9 +129,9 @@ internal sealed class ConstructionVisuals
 
     internal bool Update(Guid world, VolumePublicationInfo terrain, ConstructionState construction,
         ConstructionBox? preview = null, uint previewColor = ReadyPreviewTint, ModularCraftState? craft = null, ReadOnlySpan<LooseBodySnapshot> looseBodies = default, ulong looseSequence = 0,
-        PowerState? power = null)
+        PowerState? power = null, OutpostScene? outposts = null)
     {
-        if (_stream is not { } stream || world == Guid.Empty || terrain.Generation == 0 || craft is not null && !CraftEnabled)
+        if (_stream is not { } stream || world == Guid.Empty || terrain.Generation == 0 || outposts is not null && !OutpostsEnabled || craft is not null && !CraftEnabled)
             return false;
         var publication = new PropPublication(world, terrain.View.RendererEpoch, terrain.TerrainRevision, terrain.Generation);
         var newCut = publication != _publication;
@@ -130,7 +143,8 @@ internal sealed class ConstructionVisuals
         var cables = power?.Cables ?? [];
         // A step of the supply keeps its cable array.
         var sameCables = _cables == cables;
-        if (!newCut && _ready && sameCables && sameBlocks && samePreview && sameCraft && sameLoose)
+        var sameOutposts = ReferenceEquals(_outposts, outposts);
+        if (!newCut && _ready && sameOutposts && sameCables && sameBlocks && samePreview && sameCraft && sameLoose)
             return true;
 
         if (newCut)
@@ -157,7 +171,9 @@ internal sealed class ConstructionVisuals
         var craftStart = construction.Blocks.Length + (preview is null ? 0 : 1);
         var looseStart = craftStart + craftCount;
         var cableStart = looseStart + looseBodies.Length;
-        var required = new PropCellKey[cableStart + cables.Length];
+        var outpostStart = cableStart + cables.Length;
+        var outpostCells = PlanOutpostCells(outposts);
+        var required = new PropCellKey[outpostStart + outpostCells.Count];
         var invalidated = new List<PropCellKey>();
         var toStage = new List<int>();
         for (var i = 0; i < construction.Blocks.Length; i++)
@@ -208,6 +224,17 @@ internal sealed class ConstructionVisuals
             invalidated.Add(key);
             cablesToStage.Add(i);
         }
+        var outpostsToStage = new List<int>();
+        for (var i = 0; i < outpostCells.Count; i++)
+        {
+            var (site, first) = outpostCells[i];
+            var key = new PropCellKey(site.Number, first / OutpostCellParts, OutpostLayer);
+            required[outpostStart + i] = key;
+            if (!newCut && _ready && IsShownOutpostCell(site, first, outposts!.Changes)) continue;
+            invalidated.Add(key);
+            outpostsToStage.Add(i);
+        }
+        StagedOutpostCells = outpostsToStage.Count;
         var decorative = _props is not null ? _props.RenderCoverage : _caveProps is null ? [] : _caveProps.RenderCoverage;
         var coverage = new PropCellKey[decorative.Length + required.Length];
         decorative.CopyTo(coverage);
@@ -216,6 +243,8 @@ internal sealed class ConstructionVisuals
         _publication = publication;
         _built = construction;
         _cables = cables;
+        var shownOutposts = _outposts;
+        _outposts = outposts;
         _preview = preview;
         _craft = craft;
         _looseSequence = looseSequence;
@@ -236,6 +265,14 @@ internal sealed class ConstructionVisuals
         foreach (var i in cablesToStage)
             if (!TryStageCable(stream, required[cableStart + i], construction, cables[i]))
                 return false;
+        foreach (var i in outpostsToStage)
+        {
+            var (site, first) = outpostCells[i];
+            // An outpost that comes near appears gradually. One that lost a part stays in view.
+            if (!TryStageOutpost(stream, required[outpostStart + i], site, first, outposts!.Changes,
+                    fadeIn: shownOutposts?.Sites.Contains(site) != true))
+                return false;
+        }
         if (restagePreview && preview is { } box && !TryStage(stream, PreviewCell, box, preview: true, previewColor))
             return false;
 
@@ -300,16 +337,7 @@ internal sealed class ConstructionVisuals
         if (stream.TryRequest(key, 1, out var request) != PropCellResult.Accepted)
             return false;
         var center = new PropPoint(box.Center.X, box.Center.Y, box.Center.Z);
-        var x = box.XAxis;
-        var y = box.YAxis;
-        var z = box.ZAxis;
-        var basis = new Matrix4x4(
-            (float)x.X, (float)x.Y, (float)x.Z, 0,
-            (float)y.X, (float)y.Y, (float)y.Z, 0,
-            (float)z.X, (float)z.Y, (float)z.Z, 0,
-            0, 0, 0, 1);
-        var orientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(basis));
-        Span<PropPlacement> placement = [new(0, model, Vector3.Zero, orientation * rotation, 1, tint)];
+        Span<PropPlacement> placement = [new(0, model, Vector3.Zero, Orientation(box) * rotation, 1, tint)];
         // Plants and stones on this stream fade in. Blocks, cables, craft parts and loose rocks are solid at once.
         if (stream.TryStage(request, center, placement, fadeIn: false) == PropCellResult.Accepted)
             return true;
@@ -357,6 +385,70 @@ internal sealed class ConstructionVisuals
             }
         }
         return count;
+    }
+
+    private int FirstOutpostModel => FirstShapeModel + ConstructionModels.Shapes.Length;
+
+    private static List<(OutpostSite Site, int First)> PlanOutpostCells(OutpostScene? outposts)
+    {
+        var cells = new List<(OutpostSite, int)>();
+        foreach (var site in outposts?.Sites ?? [])
+            for (var first = 0; first < site.Plan.Parts.Length; first += OutpostCellParts)
+                cells.Add((site, first));
+        return cells;
+    }
+
+    private bool IsShownOutpostCell(OutpostSite site, int first, OutpostState changes)
+    {
+        if (_outposts?.Sites.Contains(site) != true)
+            return false;
+        var (before, after) = (_outposts.Changes.Find(site.Number), changes.Find(site.Number));
+        if (before == after)
+            return true;
+        // A searched crate looks different.
+        if (before?.Opened != after?.Opened)
+            return false;
+        for (var part = first; part < Math.Min(first + OutpostCellParts, site.Plan.Parts.Length); part++)
+            if ((before?.IsTaken(part) == true) != (after?.IsTaken(part) == true))
+                return false;
+        return true;
+    }
+
+    private bool TryStageOutpost(D3D12PropCells stream, PropCellKey key, OutpostSite site, int first, OutpostState changes, bool fadeIn)
+    {
+        Span<PropPlacement> placements = stackalloc PropPlacement[OutpostCellParts];
+        var (count, origin) = (0, default(PlanetVector));
+        var change = changes.Find(site.Number);
+        for (var part = first; part < Math.Min(first + OutpostCellParts, site.Plan.Parts.Length); part++)
+        {
+            if (change?.IsTaken(part) == true)
+                continue;
+            var item = site.Plan.Parts[part];
+            var box = item.Box(site.Frame);
+            if (count == 0)
+                origin = box.Center;
+            var model = OutpostModels.Find(item.Kind, out var turn) is >= 0 and var own ? FirstOutpostModel + own :
+                item.Kind == OutpostPartKind.Beam ? _firstModel + Array.IndexOf(PlainExtents, new(0.25f, 0.125f, 0.125f)) :
+                FirstShapeModel + ConstructionModels.FindUpright(OutpostPart.BlockType(item.Kind)!.Value);
+            var searched = item.Kind == OutpostPartKind.Crate && changes.IsOpened(site.Number, OutpostOperations.CrateOf(site.Plan, part));
+            placements[count++] = new((uint)(part - first), model, Narrow(FlightVector.Subtract(box.Center, origin)),
+                (item.Kind == OutpostPartKind.Ramp ? Orientation(box) : Quaternion.Normalize(FrameOrientation(site.Frame) * OutpostModels.Turn(item.Turn))) * turn,
+                1, OutpostModels.Tint(item.Kind, OutpostScene.PartId(site.Number, part), searched));
+        }
+        if (stream.TryRequest(key, OutpostCellParts, out var request) != PropCellResult.Accepted)
+            return false;
+        if (stream.TryStage(request, new(origin.X, origin.Y, origin.Z), placements[..count], fadeIn) == PropCellResult.Accepted)
+            return true;
+        stream.CompleteWorker(request);
+        return false;
+    }
+
+    private static Quaternion FrameOrientation(ConstructionFrame frame) => Orientation(new(default, frame.XAxis, frame.YAxis, frame.ZAxis, default));
+
+    private static Quaternion Orientation(ConstructionBox box)
+    {
+        var (x, y, z) = (Narrow(box.XAxis), Narrow(box.YAxis), Narrow(box.ZAxis));
+        return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1)));
     }
 
     private static Vector3[] BlockExtents(ConstructionBlockType[] types)

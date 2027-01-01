@@ -38,6 +38,7 @@ internal static class ReferenceSunlight
     {
         Tint = GlobeTint(camera.Position, sun),
         Water = near.Water,
+        Image = near.Image,
         CloudShadows = near.CloudShadows is { } shade ? shade with { SunlightInColor = GlobeSunShare(camera.Position, sun) } : null,
     };
 

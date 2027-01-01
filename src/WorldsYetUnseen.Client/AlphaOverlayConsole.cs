@@ -1,15 +1,21 @@
 using System.Runtime.InteropServices;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 
 internal sealed partial class AlphaOverlay
 {
     private const string ConsoleTitle = "WYU world console";
-    private volatile ConsoleView? _console;
+    private volatile ConsoleState? _console;
 
-    internal ConsoleView? Console { set => _console = value; }
+    private volatile ConsoleRoom _consoleRoom = ConsoleRoom.None;
 
-    private readonly record struct ConsoleLayout(ConsoleView View, Point Origin, Size Size, DisplayScale Display);
+    internal ConsoleState? Console { set => _console = value; }
+
+    /// <summary>How far the open console can scroll.</summary>
+    internal ConsoleRoom ConsoleRoom => _consoleRoom;
+
+    private readonly record struct ConsoleLayout(ConsoleState View, Point Origin, Size Size, DisplayScale Display);
 
     private sealed class ConsolePanel
     {
@@ -33,7 +39,7 @@ internal sealed partial class AlphaOverlay
             _publication.Reset();
         }
 
-        internal void Update(ConsoleView view, Point origin, Size size, DisplayScale display)
+        internal void Update(ConsoleState view, Point origin, Size size, DisplayScale display)
         {
             _publication.Update(new(view, origin, size, display));
         }
@@ -50,8 +56,7 @@ internal sealed partial class AlphaOverlay
             var view = layout.View;
             var geometry = LayoutConsole(view, layout.Size.Height);
             var rows = VisibleConsoleRows(view, layout.Size.Height, geometry);
-            var prompt = view.SearchingHistory ? $"History search: {view.Prompt} | {view.Suggestions}" : $"> {view.Prompt}";
-            return SetWindowText(_handle, $"{ConsoleTitle} | {string.Join(" | ", rows.AsSpan())} | {prompt}");
+            return SetWindowText(_handle, $"{ConsoleTitle} | {string.Join(" | ", rows)} | {view.Prompt}");
         }
     }
 
@@ -60,7 +65,7 @@ internal sealed partial class AlphaOverlay
         internal int RowsAt(int height) => Math.Max(0, (height - Top - Footer - 2) / Row);
     }
 
-    private static ConsoleGeometry LayoutConsole(ConsoleView view, int height)
+    private static ConsoleGeometry LayoutConsole(ConsoleState view, int height)
     {
         ConsoleGeometry standard = height switch
         {
@@ -79,19 +84,19 @@ internal sealed partial class AlphaOverlay
         };
     }
 
-    private static ArraySegment<string> VisibleConsoleRows(ConsoleView view, int height, ConsoleGeometry geometry)
-    {
-        var count = Math.Min(view.Lines.Length, geometry.RowsAt(height));
-        var first = view.ShowingHelp ? 0 : view.Lines.Length - count;
-        return new(view.Lines, first, count);
-    }
+    private static ConsoleRoom MeasureConsole(ConsoleState view, int height) =>
+        ConsoleRoom.For(view.Lines.Count, LayoutConsole(view, height).RowsAt(height));
 
-    private static bool DrawConsole(nint handle, ConsoleView view, ArraySegment<string> rows, Point origin, Size size,
+    private static string[] VisibleConsoleRows(ConsoleState view, int height, ConsoleGeometry geometry) =>
+        [.. view.Lines.Skip(MeasureConsole(view, height).First(view)).Take(geometry.RowsAt(height))];
+
+    private static bool DrawConsole(nint handle, ConsoleState view, string[] rows, Point origin, Size size,
         ConsoleGeometry geometry, DisplayScale display) =>
         DrawLayer(handle, origin, new Size(display.Pixels(size.Width), display.Pixels(size.Height)), 247, 2, dc =>
         {
             const uint Background = 0x00251C16;
             const uint Input = 0x00332920;
+            const uint Selection = 0x00665240;
             const uint Accent = 0x00D9DF87;
             const uint Text = 0x00F8F0E5;
             const uint Muted = 0x00BDAE9D;
@@ -121,20 +126,29 @@ internal sealed partial class AlphaOverlay
                     var controls = view.SearchingHistory
                         ? size.Width < 510 ? "Ctrl+R · Enter · Esc" : "Ctrl+R older   Enter edit   Esc cancel"
                         : size.Width < 620 ? "Esc · Tab · Ctrl+R · ↑↓"
-                            : $"Esc / {view.CloseKey} close   Tab complete   Ctrl+R search   ↑↓ history   Enter run";
+                            : $"Esc / {view.CloseKey} close   Tab complete   Ctrl+R search   Page ↑↓ scroll   Enter run";
                     DrawLine(controls, Padding, compact ? 29 : 34, Muted);
                 }
 
                 var promptY = size.Height - geometry.Footer;
                 _ = Fill(8, promptY, size.Width - 8, promptY + 28, Input);
-                for (var i = 0; i < rows.Count; i++)
+                for (var i = 0; i < rows.Length; i++)
                     DrawLine(rows[i], Padding, geometry.Top + i * geometry.Row, Text);
 
                 var available = Math.Max(1, (size.Width - 2 * Padding - 20) / 9);
-                var caret = view.Prompt.IndexOf('▏');
-                var start = Math.Max(0, caret - available + 1);
-                DrawLine((view.SearchingHistory ? "? " : "> ") + view.Prompt[start..], Padding, promptY + 5, Accent);
-                DrawLine(view.Suggestions ?? "help [cmd] · clear", Padding, promptY + 35, Muted);
+                var mark = view.SearchingHistory ? "? " : "> ";
+                // The prompt has the cursor as an additional character.
+                var prompt = view.Input.Insert(view.Cursor, "▏");
+                var start = Math.Max(0, view.Cursor - available + 1);
+                if (view.Anchor != view.Cursor)
+                {
+                    var (from, to) = (Math.Max(start, Math.Min(view.Anchor, view.Cursor)), Math.Max(view.Anchor, view.Cursor) + 1);
+                    _ = Fill(Edge(from), promptY + 3, Math.Min(size.Width - Padding, Edge(to)), promptY + 25, Selection);
+
+                    int Edge(int index) => Padding + display.Units(TextWidth(mark + prompt[start..index]));
+                }
+                DrawLine(mark + prompt[start..], Padding, promptY + 5, Accent);
+                DrawLine(view.HintText, Padding, promptY + 35, Muted);
                 return true;
             }
             finally
@@ -148,6 +162,13 @@ internal sealed partial class AlphaOverlay
             // The layout uses units of the display scale. Only the drawing uses pixels.
             bool Fill(int left, int top, int right, int bottom, uint color) =>
                 PaintRect(dc, display.Pixels(left), display.Pixels(top), display.Pixels(right), display.Pixels(bottom), color);
+
+            int TextWidth(string text)
+            {
+                var bounds = new Rect();
+                _ = DrawText(dc, text, text.Length, ref bounds, CalculateText | 0x820); // Single line, no mnemonics.
+                return bounds.Right;
+            }
 
             void DrawLine(string text, int left, int top, uint color)
             {

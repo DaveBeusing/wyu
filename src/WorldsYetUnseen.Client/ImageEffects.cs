@@ -14,10 +14,14 @@ namespace WorldsYetUnseen.Client;
 /// <param name="Surfaces">Stone and bark on stones, trees and fallen trunks. See <see cref="ReferenceSurfaces"/>.</param>
 /// <param name="WetGround">Rain makes the ground dark and shiny, with puddles. It dries after the shower.</param>
 /// <param name="SeabedLight">Waves draw lines of sunlight on shallow ground. They need <see cref="SeaWaves"/>.</param>
+/// <param name="Exposure">The picture follows the brightness like an eye, with glow and without bands. Start option only.</param>
+/// <param name="BouncedLight">Light from the ground around and darker caves. Start option only.</param>
+/// <param name="Cliffs">Ribs, ledges and broken faces on distant walls. Start option only.</param>
+/// <param name="HiddenProps">Does not draw plants and stones behind hills. The picture stays the same. Start option only.</param>
 internal readonly partial record struct ImageEffects(bool AmbientShade = false, bool PlantLight = false, bool PlantShadows = false,
     bool CloudShadows = false, bool CaveLight = false, bool SeaWaves = false, bool Ground = false, bool SteadyDetail = false,
     bool SoftDetail = false, bool Surfaces = false, bool WetGround = false,
-    bool SeabedLight = false)
+    bool SeabedLight = false, bool Exposure = false, bool BouncedLight = false, bool Cliffs = false, bool HiddenProps = false)
 {
     internal const string Option = "WYU_IMAGE_EFFECTS";
     private static readonly ImageEffects? Chosen = Parse(Environment.GetEnvironmentVariable(Option));
@@ -32,7 +36,8 @@ internal readonly partial record struct ImageEffects(bool AmbientShade = false, 
     internal ImageEffects Shown => Chosen ?? this;
 
     /// <summary>The effects that the renderer and the models take once, when a world opens.</summary>
-    internal ImageEffects AtOpening => new(Ground: Ground, SteadyDetail: SteadyDetail, SoftDetail: SoftDetail, Surfaces: Surfaces);
+    internal ImageEffects AtOpening => new(Ground: Ground, SteadyDetail: SteadyDetail, SoftDetail: SoftDetail, Surfaces: Surfaces,
+        BouncedLight: BouncedLight, HiddenProps: HiddenProps);
 
     internal string Quality => this == default ? "Standard" : this == High ? "High" : "Custom";
 
@@ -61,6 +66,10 @@ internal readonly partial record struct ImageEffects(bool AmbientShade = false, 
                 "stoneBark" => effects with { Surfaces = true },
                 "wetGround" => effects with { WetGround = true },
                 "seabedLight" => effects with { SeabedLight = true },
+                "autoExposure" => effects with { Exposure = true },
+                "bouncedLight" => effects with { BouncedLight = true },
+                "rockWalls" => effects with { Cliffs = true },
+                "hiddenProps" => effects with { HiddenProps = true },
                 _ => throw new InvalidOperationException($"{Option} must be high, off or names of effects with commas, but holds \"{name}\"."),
             };
         return effects;

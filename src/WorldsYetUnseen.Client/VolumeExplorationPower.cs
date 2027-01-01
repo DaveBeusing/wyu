@@ -3,6 +3,7 @@ using System.Text;
 using Groundwork.Core;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -21,7 +22,7 @@ internal sealed partial class VolumeExploration
     private bool _powerShort;
     private uint _cableFrom;
     private long _nextPowerHint;
-    private string? _powerHint;
+    private HudTarget? _usableTarget;
 
     /// <summary>Runs the steps since the last call. They stand still in menus, lists and a closed world.</summary>
     private async Task AdvancePowerAsync(VolumeStreamingCoordinator terrain, CancellationToken token)
@@ -40,7 +41,7 @@ internal sealed partial class VolumeExploration
         var isShort = !next.Cables.IsEmpty && PowerGrid.Read(next).Networks.Any(network => network.IsShort &&
             next.Cables.Any(cable => cable.First == network.Id));
         if (isShort && !_powerShort)
-            Notice("Power shortage. Refuel a generator or build another one.");
+            Notice("Power shortage. Refuel a generator or build another one.", HudTopic.Power, HudSeverity.Warning);
         _powerShort = isShort;
     }
 
@@ -70,16 +71,17 @@ internal sealed partial class VolumeExploration
     {
         if (!Keys.Pressed(input, GameKey.UseDevice))
             return false;
-        if (await HandleBedAsync(terrain, player, token).ConfigureAwait(false))
+        if (await HandleBedAsync(terrain, player, token).ConfigureAwait(false) ||
+            await HandleOutpostAsync(terrain, player, token).ConfigureAwait(false))
             return true;
         if (ReadInventory() is not { } current || AimPowerDevice(terrain, player, current) is not { } device)
         {
-            Notice("Aim at a device or a bed within 4 m to use it.");
+            Notice("Aim at a device or a bed within 4 m to use it.", HudTopic.Device, HudSeverity.Warning);
             return true;
         }
         if (slot?.ReadOnly == true)
         {
-            Notice("This world is read-only.");
+            Notice("This world is read-only.", HudTopic.Device, HudSeverity.Warning);
             return true;
         }
         var take = Keys.Held(input, GameKey.Second);
@@ -89,10 +91,11 @@ internal sealed partial class VolumeExploration
             return true;
         }
         var (change, message) = UsePowerDevice(current, device, take);
-        if (change is { } applied && !await CommitStateAsync(terrain, current,
-            current with { Power = applied.Power, Items = applied.Inventory, OreApproval = null }, token).ConfigureAwait(false))
+        var done = change is { } applied && await CommitStateAsync(terrain, current,
+            current with { Power = applied.Power, Items = applied.Inventory, OreApproval = null }, token).ConfigureAwait(false);
+        if (change is not null && !done)
             message = "The change was held. Nothing changed. Try again.";
-        Notice(message);
+        Notice(message, HudTopic.Device, done ? HudSeverity.Hint : HudSeverity.Warning);
         return true;
     }
 
@@ -150,25 +153,31 @@ internal sealed partial class VolumeExploration
             current.Power.TryGetDevice(CurrentDismantleTarget(terrain, lease, current.Construction, player), out var device) ? device : null;
     }
 
-    private string? PowerHint(VolumeStreamingCoordinator terrain, PlanetWalkState player)
+    /// <summary>The device or bed in view with its values and keys. It is read five times a second.</summary>
+    private HudTarget? FindUsableTarget(VolumeStreamingCoordinator terrain, PlanetWalkState player)
     {
         var now = Environment.TickCount64;
-        if (now >= _nextPowerHint)
-        {
-            _nextPowerHint = now + 200;
-            _powerHint = ReadInventory() is { } current && AimPowerDevice(terrain, player, current) is { } device
-                ? DescribePowerDevice(current.Power, device, Keys, device.Kind == PowerDeviceKind.Heater ? DescribeRoom(device.Id) : null) : DescribeBed(terrain, player);
-        }
-        return _powerHint is null ? null : JoinSidebar(_powerHint, CurrentNotice);
+        if (now < _nextPowerHint)
+            return _usableTarget;
+        _nextPowerHint = now + 200;
+        if (ReadInventory() is not { } current || AimPowerDevice(terrain, player, current) is not { } device)
+            return _usableTarget = FindBedTarget(terrain, player) ?? FindOutpostTarget(terrain, player);
+        var room = device.Kind == PowerDeviceKind.Heater ? DescribeRoom(device.Id) : null;
+        var key = (current.Power, device.Id, Keys, room);
+        return _usableTarget = _deviceMemo.TryGet(key, out var known) ? known : _deviceMemo.Set(key, ReadPowerDevice(current.Power, device, Keys, room));
     }
 
-    internal static string DescribePowerDevice(PowerState power, PowerDevice device, KeyBindings keys, string? room = null)
+    private HudMemo<(PowerState, uint, KeyBindings, string?), HudTarget> _deviceMemo;
+
+    internal static string DescribePowerDevice(PowerState power, PowerDevice device, KeyBindings keys, string? room = null) =>
+        HudText.Target(ReadPowerDevice(power, device, keys, room));
+
+    private static HudTarget ReadPowerDevice(PowerState power, PowerDevice device, KeyBindings keys, string? room)
     {
         var reading = PowerGrid.Read(power);
         var flow = reading.Devices.First(candidate => candidate.Id == device.Id);
         var network = reading.Networks.First(candidate => candidate.Id == flow.Network);
-        var text = new StringBuilder(DeviceName(device.Kind)).Append('\n');
-        text[0] = char.ToUpperInvariant(text[0]);
+        var text = new StringBuilder();
         switch (device.Kind)
         {
             case PowerDeviceKind.FuelGenerator:
@@ -201,17 +210,18 @@ internal sealed partial class VolumeExploration
             if (network.IsShort)
                 text.Append(FormattableString.Invariant($"\nPOWER SHORTAGE: {Kilowatts(network.Demand - network.Supplied)} kW missing"));
         }
-        var use = keys.Name(GameKey.UseDevice);
-        if (device.Kind is PowerDeviceKind.FuelGenerator)
-            text.Append(FormattableString.Invariant($"\n\n{use} add coal · {keys.Name(GameKey.Second)}+{use} take coal"));
-        else if (device.Kind is PowerDeviceKind.Smelter)
-            text.Append(FormattableString.Invariant($"\n\n{use} add ore · {keys.Name(GameKey.Second)}+{use} take metal or ore"));
-        else if (device.Kind is PowerDeviceKind.Workbench)
-            text.Append(FormattableString.Invariant($"\n\n{use} recipes · {keys.Name(GameKey.Second)}+{use} take finished"));
-        else if (device.Kind is PowerDeviceKind.Heater)
-            text.Append(FormattableString.Invariant($"\n\n{use} switch {(device.Input == 0 ? "off" : "on")}"));
-        return text.ToString();
+        var name = DeviceName(device.Kind);
+        return new(HudTargetKind.Device, $"{char.ToUpperInvariant(name[0])}{name.AsSpan(1)}", device.Kind switch
+        {
+            PowerDeviceKind.FuelGenerator => [Use("add coal"), Take("take coal")],
+            PowerDeviceKind.Smelter => [Use("add ore"), Take("take metal or ore")],
+            PowerDeviceKind.Workbench => [Use("recipes"), Take("take finished")],
+            PowerDeviceKind.Heater => [Use(device.Input == 0 ? "switch off" : "switch on")],
+            _ => [],
+        }, text.ToString());
 
+        HudAction Use(string label) => new(HudActionKind.Use, keys.Name(GameKey.UseDevice), label);
+        HudAction Take(string label) => new(HudActionKind.Take, $"{keys.Name(GameKey.Second)}+{keys.Name(GameKey.UseDevice)}", label);
         static string Kilowatts(int watts) => (watts / 1000d).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
         static string KilowattHours(long energy) => ((double)energy / PowerRules.KilowattHour).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
     }
@@ -222,11 +232,11 @@ internal sealed partial class VolumeExploration
         if (!current.Power.TryGetDevice(_cableFrom, out _))
             _cableFrom = 0;
         if (hit is not { BlockId: > 0 } aimed || !current.Power.TryGetDevice(aimed.BlockId, out _))
-            Notice(hold ?? "Aim at a generator, battery, smelter, workbench, heater or junction within 4 m.");
+            Notice(hold ?? "Aim at a generator, battery, smelter, workbench, heater or junction within 4 m.", HudTopic.Build, HudSeverity.Warning);
         else if (_cableFrom == aimed.BlockId)
         {
             _cableFrom = 0;
-            Notice("Cable canceled.");
+            Notice("Cable canceled.", HudTopic.Build);
         }
         else if (_cableFrom == 0)
             _cableFrom = aimed.BlockId;
@@ -235,7 +245,8 @@ internal sealed partial class VolumeExploration
         return null;
     }
 
-    private static BaseChange? PlanCable(VolumeStreamingLease lease, CaveInventory current, BuildCommand command, out string? hold)
+    private static BaseChange? PlanCable(VolumeStreamingLease lease, CaveInventory current, BuildCommand command,
+        OutpostScene? outposts, out string? hold)
     {
         hold = null;
         var (from, to) = (command.CableFrom, command.CableTo);
@@ -246,7 +257,7 @@ internal sealed partial class VolumeExploration
             return laid;
         if (!BaseOperations.TryGetCenter(current.Construction, from, out var start) || !BaseOperations.TryGetCenter(current.Construction, to, out var end))
             return null;
-        if (!new ConstructionCollision(current.Construction).IsFree(start, end, from, to))
+        if (!new ConstructionCollision(current.Construction, outposts?.Boxes()).IsFree(start, end, from, to))
         {
             hold = "Another block is in the way of the cable. Use a junction to lead it around.";
             return null;

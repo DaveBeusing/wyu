@@ -3,6 +3,7 @@ using Groundwork.Core;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -77,9 +78,10 @@ internal sealed partial class VolumeExploration
         KeepBuildPreview(before, published);
         var warning = WarmthNotice(before.Life.State, published, WaterDepth(step.State.Position) > 0);
         if (_fallDamage > 0)
-            Notice(FormattableString.Invariant($"The fall cost {(_fallDamage + 50) / 100} health.{(warning is null ? "" : $"\n{warning}")}"));
+            Notice(FormattableString.Invariant($"The fall cost {(_fallDamage + 50) / 100} health.{(warning is null ? "" : $"\n{warning}")}"), HudTopic.Life, HudSeverity.Error,
+                warning is null ? HudNotices.NoStep : null);
         else if (warning is not null)
-            Notice(warning);
+            Notice(warning, HudTopic.Life, published.Life.State.IsExhausted ? HudSeverity.Error : HudSeverity.Warning);
         if (published.Life.State.IsDead)
             diagnostics?.Write("death", FormattableString.Invariant(
                 $"bundle={published.Life.Bundle} carried={published.Items.Carried.Length} equipped={published.Items.Equipped.Length}"));
@@ -138,7 +140,7 @@ internal sealed partial class VolumeExploration
         if (lease is null || lease.Info != _published)
             return current;
         var occupied = current.Items.Containers.Select(static owner => owner.Position).ToArray();
-        var construction = current.Construction.Blocks.IsEmpty ? null : Collision(current.Construction);
+        var construction = Obstacles(current.Construction);
         foreach (var origin in _lastStand is { } stand ? [foot, stand] : new[] { foot })
         {
             var level = InventoryDropSite.Find(lease, origin, foot, occupied, out var site, construction) == InventoryDropSiteStatus.Found;
@@ -185,7 +187,7 @@ internal sealed partial class VolumeExploration
         if (await ReviveAsync(terrain, token).ConfigureAwait(false))
             Notice($"You died. {(!arrived ? "The start cannot be reached, so you recover where you fell." : toBed ? "You are back at your bed."
                 : "You are back at the start of this world.")}{(ReadInventory() is { } current && current.Life.FindBundle(current.Items) is not null
-                ? "\nYour things lie in a bundle. The display shows the way." : "")}");
+                ? "\nYour things lie in a bundle. The display shows the way." : "")}", HudTopic.Life);
         return state;
     }
 
@@ -278,28 +280,15 @@ internal sealed partial class VolumeExploration
     }
 
     /// <summary>Health and body warmth, each only while it is not normal.</summary>
-    private string? DescribeLife()
-    {
-        if (ReadInventory()?.Life.State is not { IsHealthy: false } state)
-            return null;
-        var health = state.Health == SurvivalState.FullHealth ? null : FormattableString.Invariant($"Health {(state.Health + 99) / 100}");
-        if (Math.Abs((int)state.Warmth) < 100)
-            return health;
-        var name = (state.Warmth < 0, state.IsExhausted) switch
-        {
-            (true, false) => "Cold",
-            (true, true) => "HYPOTHERMIA",
-            (false, false) => "Heat",
-            _ => "HEAT STROKE",
-        };
-        var warmth = FormattableString.Invariant($"{name} {Math.Abs((int)state.Warmth) / 100}{(_waterTemperature is { } water ? $" · water {Celsius(water)}" : _airTemperature is { } air ? $" · air {Celsius(air)}" : "")}");
-        return health is null ? warmth : $"{health}\n{warmth}";
-    }
+    private string? DescribeLife() =>
+        ReadInventory()?.Life.State is { } state ? HudText.Life(HudSurvival.Read(state, _breath, false, _airTemperature, _waterTemperature)) : null;
 
     private static string Celsius(double temperature) => FormattableString.Invariant($"{Math.Round(temperature) + 0d:0} °C");
 
-    private string? DescribeBundle(PlanetWalkState state) =>
+    private string? DescribeBundle(PlanetWalkState state) => FindBundle(state) is { } place ? HudText.Place(place) : null;
+
+    private HudPlace? FindBundle(PlanetWalkState state) =>
         ReadInventory() is { } current && current.Life.FindBundle(current.Items) is { } bundle &&
         PlanetBearing.Measure(state.Position, bundle.Position, () => ReadLookDirection(state)) is { } bearing
-            ? FormattableString.Invariant($"Your bundle {bearing.Distance:0} m\n{bearing.Direction ?? "You are here."}") : null;
+            ? bearing.ToPlace(HudPlaceKind.Bundle, "Your bundle", bundle.Position) : null;
 }

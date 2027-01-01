@@ -744,8 +744,8 @@ stay the same. Start options take precedence over the saved choice.
 **Image quality** switches the newest picture effects one by one or together, see [image quality](image-quality.md).
 
 Settings live in `%LOCALAPPDATA%\WorldsYetUnseen\Alpha\settings.json`.
-An invalid file is kept when the client starts with defaults. Applying
-settings saves the rejected file beside the new one for diagnosis.
+An invalid value only loses its own setting. A file that cannot be read
+is kept when the client starts with defaults. Applying settings saves the rejected file beside the new one for diagnosis.
 Run `scripts/Test-AlphaFirstRun.ps1 -Client <path-to-client-exe>` from an
 interactive Windows desktop to exercise the menu with isolated data.
 

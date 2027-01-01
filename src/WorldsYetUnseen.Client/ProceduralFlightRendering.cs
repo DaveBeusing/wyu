@@ -54,6 +54,8 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                     ? null : SceneColor,
                 VolumeForegroundOpticalPreview = groundFogPreview,
                 GroundTextures = GroundTextures || PropSurfaces ? ReferenceGround.Read() : null,
+                BouncedLight = BouncedLight,
+                SkipHiddenProps = SkipHiddenProps,
                 ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
                 TextureCopyQualification = TexturePressure?.Qualification,
@@ -73,6 +75,12 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
 
     /// <summary>Stone and bark on props, from the same textures.</summary>
     internal bool PropSurfaces { get; set; }
+
+    /// <summary>Light from the ground around. The device reads it once, when it is created.</summary>
+    internal bool BouncedLight { get; set; }
+
+    /// <summary>Does not draw props behind hills. The device reads it once, when it is created.</summary>
+    internal bool SkipHiddenProps { get; set; }
 
     /// <summary>The device reads this once, when it is created.</summary>
     internal D3D12SceneColorOutput? SceneColor { get; set; } = ReferenceSceneColor.Requested;

@@ -93,7 +93,7 @@ internal sealed partial class ReferenceProps
             // The ray finds the ground, so the quick height is enough.
             var elevation = climate is null ? ExpectedElevation(surface) : planet.DistantHeight(surface);
             var ray = lease.Raycast(Scale(up, radius + elevation + SampleReach), Scale(up, radius + elevation - SampleReach), hits);
-            if (ray.Status != VolumeQueryStatus.Contact || ClearsLandingPad(hits[0].Position))
+            if (ray.Status != VolumeQueryStatus.Contact || StaysClear(hits[0].Position))
                 continue;
             var (foot, ground) = (hits[0].Position, hits[0].Normal);
             // The quick height is close enough for nearly all places. Only the others pay for the exact one.
