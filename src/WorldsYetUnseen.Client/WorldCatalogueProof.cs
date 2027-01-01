@@ -36,6 +36,7 @@ internal static class WorldCatalogueProof
             ("flight, sky and plants of Summit Sea", GameHost.VerifySummitSea),
             ("swimming on Summit Sea", GameHost.VerifySwimming),
             ("shores of Summit Sea for a swimmer", GameHost.VerifyShores),
+            ("Save and Continue in the water", GameHost.VerifySwimmingContinue),
             ("snowfall and transient ground eligibility", GameHost.VerifySnowfall),
             ("props after Save and Continue", () => GameHost.VerifyReferencePropContinue(root)),
             ("autosave beside the manual save", () => GameHost.VerifyAutosave(root)),

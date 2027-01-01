@@ -224,8 +224,7 @@ internal static class SummitSeaTests
             var places = Enumerable.Range(0, samples).Select(index =>
             {
                 var place = Scattered(index, samples, planet.Descriptor.RadiusMeters);
-                place = Along(default, place, 1 + planet.DistantHeight(place) / planet.Descriptor.RadiusMeters);
-                return new PlanetVector(Math.Round(place.X * 1024) / 1024, Math.Round(place.Y * 1024) / 1024, Math.Round(place.Z * 1024) / 1024);
+                return Along(default, place, 1 + planet.DistantHeight(place) / planet.Descriptor.RadiusMeters);
             }).ToArray();
             var first = new ReferenceBiomes(planet);
             var expected = places.Select(place => Look(planet, first, place)).ToArray();
@@ -236,17 +235,29 @@ internal static class SummitSeaTests
             Parallel.For(0, samples, index => found[samples - 1 - index] = Look(second, biomes, places[samples - 1 - index]));
             Check(found.SequenceEqual(expected), "The order or the thread changed a place.");
 
-            foreach (var origin in new PlanetVector[] { new(0, 0, 0), new(32, 8160, 16), new(-2048, 3504, 976), new(8192, 0, -8192) })
+            // The offset loses less than a hundredth of a millimetre. Neither climate nor color may depend on that.
+            var (moved, farthest, warmer, otherZone, color) = (0, 0d, 0d, 0, 0);
+            foreach (var origin in new PlanetVector[] { new(0, 0, 0), new(32.1, 8160.7, 16.3), new(-2048.9, 3504.2, 976.6), new(8192.3, 0, -8192.3) })
                 for (var index = 0; index < samples; index++)
                 {
-                    var (place, cell) = (places[index], 32d);
-                    PlanetVector corner = new(Math.Floor(place.X / cell) * cell, Math.Floor(place.Y / cell) * cell, Math.Floor(place.Z / cell) * cell);
-                    // As a mesh does it: a short offset in single precision beside a corner that moves with the origin.
+                    var place = places[index];
+                    // As a mesh does it: an offset in single precision beside a corner that moves with the origin.
+                    PlanetVector corner = new(Math.Floor(place.X / 32) * 32, Math.Floor(place.Y / 32) * 32, Math.Floor(place.Z / 32) * 32);
                     var (x, y, z) = ((float)(place.X - corner.X), (float)(place.Y - corner.Y), (float)(place.Z - corner.Z));
-                    PlanetVector moved = new(corner.X - origin.X, corner.Y - origin.Y, corner.Z - origin.Z);
-                    PlanetVector back = new(moved.X + origin.X + x, moved.Y + origin.Y + y, moved.Z + origin.Z + z);
-                    Check(Look(second, biomes, back) == expected[index], $"The render origin {origin} changed a place.");
+                    PlanetVector drawn = new(corner.X - origin.X, corner.Y - origin.Y, corner.Z - origin.Z);
+                    PlanetVector back = new(drawn.X + origin.X + x, drawn.Y + origin.Y + y, drawn.Z + origin.Z + z);
+                    var look = Look(second, biomes, back);
+                    moved += back != place ? 1 : 0;
+                    farthest = Math.Max(farthest, Length(Along(back, place, -1)));
+                    warmer = Math.Max(warmer, Math.Abs(look.Temperature - expected[index].Temperature));
+                    otherZone += look.Zone != expected[index].Zone ? 1 : 0;
+                    color = Math.Max(color, Math.Max(Step(look.Color, expected[index].Color), Step(look.Globe, expected[index].Globe)));
+
+                    int Step(uint a, uint b) => Enumerable.Range(0, 3).Max(part => Math.Abs((int)(a >> 8 * part & 0xff) - (int)(b >> 8 * part & 0xff)));
                 }
+            Console.WriteLine(FormattableString.Invariant(
+                $"seed {seed}: {moved} of {4 * samples} places move by up to {farthest * 1e6:0.0} µm with the render origin; at most {warmer:0.0000000} °C, {otherZone} other zones and {color} color steps"));
+            Check(moved > 2 * samples && farthest < 1e-5 && warmer < 1e-4 && otherZone == 0 && color <= 1, "The render origin changed the climate or a color.");
         }
     }
 
