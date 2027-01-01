@@ -317,6 +317,17 @@ The dig module is item 11 and recipe 3, and stands in equipment slot 5, under th
 clients allow five worn pieces. A sixth piece would need a weapon, which the game does not give out
 yet. They would then reject the save as damaged instead of unsupported.
 
+## Shapes of blocks, devices and the bed
+
+Every device and the bed have their own shape instead of a tinted box. A shape fills its collision box and never leaves it,
+so collisions, placement and saves stay as they are. The ghost of a placement is still that box. A shape follows from the
+size of the box, so both ends look the same to the game: turning a bed by half a turn does not move its pillow. Devices
+stand upright unless their box lies on its side. Coils and embers do not glow, because no shape shows whether a device runs.
+
+Stone blocks are gray like rocks, differ a little by block ID and show their joints up to 10 to 13 m. A block has 44 triangles
+there and 12 farther away. A device has 72 to 288 up to 24 to 30 m and 60 to 192 farther away. `--walking-preview-proof`
+checks the boxes, the triangles and that no two sides overlap in one plane.
+
 ## Health, death and the last bundle
 
 A player who is hurt, who chose a bed, or whose last bundle still lies somewhere, is saved as `WYUGAME6`. Its

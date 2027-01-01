@@ -17,7 +17,9 @@ internal sealed class ConstructionVisuals
     private const float CableRadius = 0.02f;
     private const uint CableTint = 0xff5a5148;
     // Every size that a block can have in its grid. Model IDs 1 to 4 belong to the decorative props on this stream.
-    private static readonly Vector3[] SolidExtents = BlockExtents();
+    private static readonly Vector3[] SolidExtents = BlockExtents(Enum.GetValues<ConstructionBlockType>());
+    // Sizes of the plain blocks. Devices and the bed have their own shapes, and only their ghosts are boxes.
+    private static readonly Vector3[] PlainExtents = BlockExtents([ConstructionBlockType.Cube, ConstructionBlockType.Long]);
     // Two of the longest pieces cover the longest cable. The others make up the rest in steps of 25 cm.
     private static readonly float[] CableLengths = [4, 2, 1, 0.5f, 0.25f];
     private const int ConstructionCellLayer = 6;
@@ -59,25 +61,30 @@ internal sealed class ConstructionVisuals
     internal D3D12PropCells CreateStream(ReferenceProps? props = null, CaveProps? caveProps = null)
     {
         var decorativeAssets = props is not null ? props.RenderAssets : caveProps is null ? [] : CaveStones.Assets;
-        var assets = new D3D12PropAsset[decorativeAssets.Length + 2 * SolidExtents.Length + CableLengths.Length + (LooseBodiesEnabled ? 1 : 0)];
+        var assets = new D3D12PropAsset[decorativeAssets.Length + PlainExtents.Length + SolidExtents.Length + CableLengths.Length +
+            ConstructionModels.Shapes.Length + (LooseBodiesEnabled ? 1 : 0)];
         decorativeAssets.CopyTo(assets);
         _firstModel = decorativeAssets.Length;
+        for (var shape = 0; shape < PlainExtents.Length; shape++)
+            assets[_firstModel + shape] = ConstructionModels.BlockAsset(FirstModelId + (uint)shape, PlainExtents[shape], BuildMesh(PlainExtents[shape]));
         for (var shape = 0; shape < SolidExtents.Length; shape++)
         {
             var extent = SolidExtents[shape];
             var mesh = BuildMesh(extent);
-            var radius = extent.Length() * 1.00001f;
-            assets[_firstModel + shape] = new(new(FirstModelId + (uint)shape, 5, radius, 1000, 32, 40), mesh, mesh);
-            assets[_firstModel + SolidExtents.Length + shape] = new(new(FirstModelId + (uint)(SolidExtents.Length + shape), 6, radius, 12, 4, 6), mesh, mesh)
+            assets[FirstGhostModel + shape] = new(new(FirstModelId + (uint)(PlainExtents.Length + shape), 6, extent.Length() * 1.00001f, 12, 4, 6), mesh, mesh)
                 { Transparent = true };
         }
         for (var piece = 0; piece < CableLengths.Length; piece++)
         {
             var extent = new Vector3(CableLengths[piece] / 2, CableRadius, CableRadius);
             var mesh = BuildMesh(extent);
-            assets[FirstCableModel + piece] = new(new(FirstModelId + (uint)(2 * SolidExtents.Length + piece), 5,
+            assets[FirstCableModel + piece] = new(new(FirstModelId + (uint)(FirstCableModel - _firstModel + piece), 5,
                 extent.Length() * 1.00001f, 1000, 32, 40), mesh, mesh);
         }
+
+        for (var shape = 0; shape < ConstructionModels.Shapes.Length; shape++)
+            assets[FirstShapeModel + shape] = ConstructionModels.Asset(FirstModelId + (uint)(FirstShapeModel - _firstModel + shape),
+                ConstructionModels.Shapes[shape]);
 
         if (LooseBodiesEnabled)
         {
@@ -85,7 +92,7 @@ internal sealed class ConstructionVisuals
             var mesh = RenderMesh.Create([new(0.18f,0,0),new(-0.18f,0,0),new(0,0.18f,0),new(0,-0.18f,0),new(0,0,0.18f),new(0,0,-0.18f)],
                 [0,2,4,2,1,4,1,3,4,3,0,4,2,0,5,1,2,5,3,1,5,0,3,5],
                 [0xff99958c,0xff8a8882,0xffaaa69c,0xff7c7b76,0xffb3afa5,0xff77756e]);
-            assets[_looseModel] = new(new(FirstModelId + (uint)(2 * SolidExtents.Length + CableLengths.Length), 5, 0.181f, 1000, 32, 40), mesh, mesh);
+            assets[_looseModel] = new(new(FirstModelId + (uint)(_looseModel - _firstModel), 5, 0.181f, 1000, 32, 40), mesh, mesh);
         }
         const int cableInstances = CablePlacements * PowerState.MaximumCables;
         var decorativeCells = props?.CellCapacity ?? (caveProps is null ? 0 : CavePlacement.CellCapacity);
@@ -221,7 +228,7 @@ internal sealed class ConstructionVisuals
         {
             var boxes = construction.BuildBoxes();
             foreach (var index in toStage)
-                if (!TryStage(stream, required[index], boxes[index], preview: false, Tint(construction.Blocks[index].Type)))
+                if (!TryStageBlock(stream, required[index], boxes[index], construction.Blocks[index]))
                     return false;
         }
         foreach (var i in cablesToStage)
@@ -276,14 +283,21 @@ internal sealed class ConstructionVisuals
         _publication.CoverageGeneration == terrain.Generation &&
         stream.HasPresentedScene(_publication, _sceneRevision, minimumSequence);
 
-    private bool TryStage(D3D12PropCells stream, PropCellKey key, ConstructionBox box, bool preview, uint tint)
+    private bool TryStageBlock(D3D12PropCells stream, PropCellKey key, ConstructionBox box, ConstructionBlock block) =>
+        ConstructionModels.Find(block.Type, Narrow(box.HalfExtent), out var rotation) is >= 0 and var shape
+            ? TryStage(stream, key, box, FirstShapeModel + shape, rotation, uint.MaxValue)
+            : TryStage(stream, key, box, preview: false, ConstructionModels.BlockTint(block.Type, block.Id));
+
+    // The ghost of a placement is the box that has to be free.
+    private bool TryStage(D3D12PropCells stream, PropCellKey key, ConstructionBox box, bool preview, uint tint) =>
+        TryStage(stream, key, box, preview ? FirstGhostModel + SolidModel(SolidExtents, box.HalfExtent) :
+            _firstModel + SolidModel(PlainExtents, box.HalfExtent), Quaternion.Identity, tint);
+
+    private static bool TryStage(D3D12PropCells stream, PropCellKey key, ConstructionBox box, int model, Quaternion rotation, uint tint)
     {
         if (stream.TryRequest(key, 1, out var request) != PropCellResult.Accepted)
             return false;
         var center = new PropPoint(box.Center.X, box.Center.Y, box.Center.Z);
-        var model = _firstModel + SolidModel(box.HalfExtent);
-        if (preview)
-            model += SolidExtents.Length;
         var x = box.XAxis;
         var y = box.YAxis;
         var z = box.ZAxis;
@@ -293,7 +307,7 @@ internal sealed class ConstructionVisuals
             (float)z.X, (float)z.Y, (float)z.Z, 0,
             0, 0, 0, 1);
         var orientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(basis));
-        Span<PropPlacement> placement = [new(0, model, Vector3.Zero, orientation, 1, tint)];
+        Span<PropPlacement> placement = [new(0, model, Vector3.Zero, orientation * rotation, 1, tint)];
         // Plants and stones on this stream fade in. Blocks, cables, craft parts and loose rocks are solid at once.
         if (stream.TryStage(request, center, placement, fadeIn: false) == PropCellResult.Accepted)
             return true;
@@ -301,7 +315,9 @@ internal sealed class ConstructionVisuals
         return false;
     }
 
-    private int FirstCableModel => _firstModel + 2 * SolidExtents.Length;
+    private int FirstGhostModel => _firstModel + PlainExtents.Length;
+    private int FirstCableModel => FirstGhostModel + SolidExtents.Length;
+    private int FirstShapeModel => FirstCableModel + CableLengths.Length;
 
     private bool TryStageCable(D3D12PropCells stream, PropCellKey key, ConstructionState construction, PowerCable cable)
     {
@@ -341,10 +357,10 @@ internal sealed class ConstructionVisuals
         return count;
     }
 
-    private static Vector3[] BlockExtents()
+    private static Vector3[] BlockExtents(ConstructionBlockType[] types)
     {
         var extents = new List<Vector3>();
-        foreach (var type in Enum.GetValues<ConstructionBlockType>())
+        foreach (var type in types)
             for (byte orientation = 0; orientation < ConstructionOrientation.Count; orientation++)
             {
                 if (!new ConstructionBlock(0, 0, 0, 0, 0, type, orientation).TryGetGridBounds(out var bounds))
@@ -361,22 +377,11 @@ internal sealed class ConstructionVisuals
         return [.. extents];
     }
 
-    internal static int SolidModel(PlanetVector halfExtent) =>
-        Array.IndexOf(SolidExtents, new Vector3((float)halfExtent.X, (float)halfExtent.Y, (float)halfExtent.Z)) is >= 0 and var model
+    private static int SolidModel(Vector3[] extents, PlanetVector halfExtent) =>
+        Array.IndexOf(extents, Narrow(halfExtent)) is >= 0 and var model
             ? model : throw new ArgumentException("No block has this size.", nameof(halfExtent));
 
-    // AABBGGRR
-    private static uint Tint(ConstructionBlockType type) => type switch
-    {
-        ConstructionBlockType.FuelGenerator => 0xff6fa8f0,
-        ConstructionBlockType.Battery => 0xff7fd68a,
-        ConstructionBlockType.Smelter => 0xff7c7ce8,
-        ConstructionBlockType.Junction => 0xffe0b878,
-        ConstructionBlockType.Workbench => 0xff70d8e8,
-        ConstructionBlockType.Heater => 0xff5a78f8,
-        ConstructionBlockType.Bed => 0xffd8a078,
-        _ => uint.MaxValue
-    };
+    private static Vector3 Narrow(PlanetVector value) => new((float)value.X, (float)value.Y, (float)value.Z);
 
     internal static RenderMesh BuildMesh(Vector3 extent) =>
         ColorBlockTemplate((CookedStaticAsset.UseLegacy ? LegacyBlockTemplate : BlockTemplate).Value, extent);
