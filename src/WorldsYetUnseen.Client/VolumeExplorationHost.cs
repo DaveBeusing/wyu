@@ -344,6 +344,8 @@ internal static partial class GameHost
                     .ConfigureAwait(false);
             else
                 await exploration.RunSaveSmokeAsync(terrain, renderer, saveSmoke, token, saveRoot).ConfigureAwait(false);
+            if (Program.NativeSummitProofRoot is not null)
+                renderHost.EndSession();
             if (scripted)
             {
                 renderHost.EndSession();
@@ -417,7 +419,7 @@ internal static partial class GameHost
         if (failure is not null)
             ExceptionDispatchInfo.Throw(failure);
 
-        if (scripted)
+        if (scripted || Program.NativeSummitProofRoot is not null)
         {
             DesktopSmoke.VerifyShutdown(renderer!, requireDebugLayer: !measure, requireNvidia: !useWarp, useWarp: useWarp,
                 expectedSessionIdentity: renderHost.RetentionIdentity);

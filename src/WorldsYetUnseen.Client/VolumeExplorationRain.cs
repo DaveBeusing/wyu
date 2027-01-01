@@ -61,6 +61,12 @@ internal sealed partial class VolumeExploration
     private RainShelter? _rainShelter;
     private ConstructionState? _rainBuildings;
     private RenderRainGround? _rainGround;
+    private RenderRainGround? _snowGroundMap;
+    private ConstructionState? _snowGroundBuildings;
+    private bool _snowGroundClear;
+    private bool _snowGroundWaterClear;
+    private bool _snowGroundDepositsClear;
+    private VolumePublicationInfo _snowGroundDepositView;
     private ulong _rainRevision, _rainVersion, _rainGroundRevision, _rainTick;
     // One strength for the picture and the sound. The level also counts what keeps the rain off.
     private float _rainFall, _rainLevel;
@@ -101,7 +107,17 @@ internal sealed partial class VolumeExploration
     {
         var shelter = _rainShelter ??= new();
         using var lease = terrain.TryRead();
-        if (lease is null) return;
+        if (lease is null)
+        {
+            _snowGroundDepositsClear = false;
+            _snowGroundDepositView = default;
+            return;
+        }
+        if (reference?.Climate is not null && _snowGroundDepositView != lease.Info)
+        {
+            _snowGroundDepositView = lease.Info;
+            _snowGroundDepositsClear = SnowGroundKeepsDepositsBare(lease);
+        }
         var buildings = ReadInventory()?.Construction is { Blocks.IsEmpty: false } built ? built : null;
         if (_rainRevision != lease.Info.TerrainRevision || !ReferenceEquals(_rainBuildings, buildings))
             (_rainRevision, _rainBuildings, _rainVersion) = (lease.Info.TerrainRevision, buildings, _rainVersion + 1);
@@ -125,11 +141,66 @@ internal sealed partial class VolumeExploration
             Span<float> tops = stackalloc float[RainShelter.Columns];
             var (x, y) = shelter.ReadTops(tops);
             (_rainGround, _rainGroundRevision) = (new(x, y, tops), shelter.Revision);
+            _snowGroundWaterClear = reference?.Climate is not null && SnowGroundWaterClear(camera.Position, eye, shelter, x, y, tops);
         }
         return new(_rainFall, ToVector3(shelter.East), ToVector3(shelter.Up), new((float)eye.East, (float)eye.North, (float)eye.Up),
-            seconds, DropLight(light), _rainGround) { Snow = _rainSnow };
+            seconds, DropLight(light), _rainGround)
+        {
+            Snow = _rainSnow,
+            GroundSnow = reference?.Climate is not null && _snowGroundWaterClear && _snowGroundDepositsClear &&
+                _snowGroundDepositView == _published && SnowGroundClear(camera.Position, eye, shelter) ? 1 : 0,
+        };
 
         static Vector3 ToVector3(PlanetVector value) => new((float)value.X, (float)value.Y, (float)value.Z);
+    }
+
+    private static bool SnowGroundKeepsDepositsBare(VolumeStreamingLease lease)
+    {
+        // Inspect only existing mesh data, once per publication. No generator/streaming query is needed.
+        foreach (var mesh in lease.Meshes)
+            foreach (var triangle in mesh.Triangles)
+                if (ReferencePlanet.IsDeposit(triangle.A.Material) || ReferencePlanet.IsDeposit(triangle.B.Material) ||
+                    ReferencePlanet.IsDeposit(triangle.C.Material))
+                    return false;
+        return true;
+    }
+
+    private bool SnowGroundWaterClear(PlanetVector position, (double East, double North, double Up) eye,
+        RainShelter shelter, int minimumX, int minimumY, ReadOnlySpan<float> tops)
+    {
+        var up = shelter.Up;
+        var originHeight = Dot(position, up) - eye.Up - Descriptor.RadiusMeters;
+        // The shader can reach 0.75 m below the centimetre-encoded top. Projection on up is a radial lower bound.
+        foreach (var top in tops)
+            if (float.IsFinite(top) && originHeight + top <= .8)
+                return false;
+        var north = CraftPose.Cross(up, shelter.East);
+        var center = Add(position, Add(Scale(shelter.East, minimumX + RenderRainGround.Width / 2d - eye.East),
+            Add(Scale(north, minimumY + RenderRainGround.Width / 2d - eye.North), Scale(up, -eye.Up))));
+        Span<PlanetLake> lake = stackalloc PlanetLake[1];
+        // Covers the map diagonal and projection back to the sphere after shelter-anchor drift and height changes.
+        return planet.FindLakes(center, WindowLakeMeters, lake) == 0;
+    }
+
+    // The metre-wide height samples cannot distinguish a low roof from the ground below it.
+    // Conservatively keep this local map unchanged while construction intersects its columns.
+    private bool SnowGroundClear(PlanetVector position, (double East, double North, double Up) eye, RainShelter shelter)
+    {
+        if (ReferenceEquals(_snowGroundMap, _rainGround) && ReferenceEquals(_snowGroundBuildings, _rainBuildings))
+            return _snowGroundClear;
+        _snowGroundMap = _rainGround;
+        _snowGroundBuildings = _rainBuildings;
+        if (_rainBuildings is null)
+            return _snowGroundClear = true;
+        var east = shelter.East;
+        var up = shelter.Up;
+        var north = CraftPose.Cross(up, east);
+        var center = Add(position, Add(Scale(east, _rainGround!.MinimumX + RenderRainGround.Width / 2d - eye.East),
+            Add(Scale(north, _rainGround.MinimumY + RenderRainGround.Width / 2d - eye.North), Scale(up, -eye.Up))));
+        const double margin = .5;
+        var half = RenderRainGround.Width / 2d + margin;
+        var columns = new ConstructionBox(center, east, north, up, new(half, half, RenderRainGround.MaximumHeightMeters + margin));
+        return _snowGroundClear = !Collision(_rainBuildings).Intersects(columns);
     }
 
     /// <summary>A drop gathers the light of the sky and the clouds around it. A quarter of the sunlight that enters the

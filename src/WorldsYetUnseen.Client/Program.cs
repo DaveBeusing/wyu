@@ -9,10 +9,41 @@ internal static class Program
     internal static string? R1EditWalkingFixture { get; private set; }
     internal static string? R1SavedOverlapFixture { get; private set; }
     internal static string? CaveFallbackAdapter { get; private set; }
+    internal static string? NativeSummitProofRoot { get; private set; }
+    internal static bool NativeSummitContinue { get; private set; }
 
     private static async Task<int> Main(string[] args)
     {
         WindowDpi.UsePhysicalPixels();
+        if (args is ["--snowfall-proof"])
+        {
+            GameHost.VerifySnowfall();
+            return 0;
+        }
+        if (args is ["--native-snow-fixture", var snowFixture])
+            return GameHost.CreateNativeSnowFixture(snowFixture);
+        if (args is ["--native-snow-fixture", var transitionFixture, "transition"])
+            return GameHost.CreateNativeSnowFixture(transitionFixture, transition: true);
+        if (args.Contains("--native-snow-preview", StringComparer.Ordinal))
+        {
+            if (args is not ["--native-snow-preview", _]) return 2;
+            return await GameHost.RunNativeSnowPreviewAsync(args[1]).ConfigureAwait(false);
+        }
+        if (args is ["--native-summit-fixture", var summitFixture])
+            return GameHost.CreateNativeSummitFixture(summitFixture);
+        if (args.Contains("--native-summit-proof", StringComparer.Ordinal))
+        {
+            if (args is not ["--native-summit-proof", "first" or "continue", _]) return 2;
+            NativeSummitProofRoot = NativeSummitFixture.RequireRoot(args[2], existing: true);
+            NativeSummitContinue = args[1] == "continue";
+            try
+            {
+                await GameHost.RunNativeSummitProofAsync(NativeSummitProofRoot, NativeSummitContinue).ConfigureAwait(false);
+                Console.WriteLine($"PASS: native Summit Sea scripted {args[1]} session.");
+                return 0;
+            }
+            finally { NativeSummitProofRoot = null; NativeSummitContinue = false; }
+        }
         if (args is ["--cave-fallback-fixture", _])
             return GameHost.CreateCaveFallbackFixture(args[1]);
         if (args is ["--cave-fallback-proof", _] or ["--cave-fallback-proof", _, "warp" or "hardware"])

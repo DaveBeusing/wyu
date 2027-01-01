@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.Client;
 /// <summary>Connects the saved sky effects to the options of a world session.</summary>
 internal static class SkyEffectsMode
 {
-    internal const string OtherWorld = "This world type has no sky effects. Open a Far Horizon world";
+    internal const string OtherWorld = "This world type has no sky effects. Open a Far Horizon or Summit Sea world";
     internal const string Import = "This world was just imported. Open it again to see them";
     internal const string TestMode = "This test mode uses its own sky";
 

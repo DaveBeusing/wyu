@@ -13,6 +13,8 @@ internal static partial class GameHost
     {
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
         Console.WriteLine("PASS: " + RunEditProofWorld(world => VolumeExploration.VerifySnowfallAsync(world, cancel.Token)));
+        foreach (var material in new[] { CavePlanet.Ore, CavePlanet.Coal })
+            Console.WriteLine("PASS: " + RunEditProofWorld(world => VolumeExploration.VerifySnowGroundDepositAsync(world, material, cancel.Token)));
     }
 }
 
@@ -27,14 +29,29 @@ internal sealed partial class VolumeExploration
         using var terrain = exploration.CreateTerrain(restore: false);
         using var audio = exploration._audio = new GameplayAudioRuntime(openDevice: false);
         audio.SetLevels(1, 1, 1, false);
+        exploration.VerifySnowGroundWaterExclusion();
 
         var (cold, snowTick) = Shower(frozen: true);
         _ = await exploration.PublishScanTerrainAsync(terrain, cold, token).ConfigureAwait(false);
+        var authority = world.Publication.Committed.Read();
+        var terrainView = terrain.View;
         var snow = Watch(cold, snowTick);
         var quiet = exploration._rainLevel;
-        Check(snow is { Snow: 1, Strength: > .6f } && quiet == 0 && audio.StatisticsProof().StartedVoices == 0,
+        Check(snow is { Snow: 1, Strength: > .6f, GroundSnow: 1 } && quiet == 0 && audio.StatisticsProof().StartedVoices == 0,
             $"The cold shower is no silent snow: {snow?.Snow}, sound {quiet}.");
         Check(ReferenceSnowfall.Covers(planet, cold), "The cold ground has no snow for the steps.");
+        Check(ConstructionAnchor.TryCreate(cold, out var anchor), "The snow fixture has no construction frame.");
+        anchor = anchor with { Id = 1 };
+        var roof = new ConstructionBlock(2, 1, 0, 1, 0, ConstructionBlockType.StoneCube, 0);
+        exploration._rainBuildings = new(1, 3, [anchor], [roof]);
+        Check(SnowPicture() is { GroundSnow: 0, Snow: 1 }, "A low construction roof admitted terrain whitening.");
+        exploration._rainBuildings = new(2, 3, [anchor], [roof with { X = 200 }]);
+        Check(SnowPicture() is { GroundSnow: 1 }, "A distant building suppressed outdoor whitening.");
+        exploration._rainBuildings = null;
+        Check(SnowPicture() is { GroundSnow: 1 }, "Removing local construction did not restore whitening.");
+        var afterWeather = world.Publication.Committed.Read();
+        Check(ReferenceEquals(authority.Root, afterWeather.Root) && authority.Stamp == afterWeather.Stamp && terrain.View == terrainView,
+            "Snowfall presentation changed the committed world or terrain view.");
 
         // The air warms up. The flakes turn to drops within seconds, not from one step to the next.
         var (warm, rainTick) = Shower(frozen: false);
@@ -66,8 +83,12 @@ internal sealed partial class VolumeExploration
             return camera.Rain;
         }
 
+        Groundwork.Rendering.RenderRain? SnowPicture() =>
+            exploration.Camera(terrain.View, cold, planet.StartHeading(cold), (snowTick, 0)).Rain;
+
         (PlanetVector Foot, ulong Tick) Shower(bool frozen)
         {
+            Span<PlanetLake> nearby = stackalloc PlanetLake[1];
             for (var index = 0; index < 4_000; index++)
             {
                 var x = 1 - (2 * index + 1) / 4_000d;
@@ -76,6 +97,9 @@ internal sealed partial class VolumeExploration
                 var direction = new PlanetVector(x, side * cosine, side * sine);
                 var foot = Scale(direction, planet.Descriptor.RadiusMeters + planet.GroundHeight(Scale(direction, planet.Descriptor.RadiusMeters)) + .1);
                 if (Length(foot) < planet.Descriptor.RadiusMeters + 6 || ReferenceSnowfall.Covers(planet, foot) != frozen)
+                    continue;
+                // This case asserts full outdoor whitening; shore/lake exclusion has its own regression fixture.
+                if (frozen && planet.FindLakes(foot, WindowLakeMeters + Groundwork.Rendering.RenderRainGround.Width, nearby) != 0)
                     continue;
                 for (var tick = ReferenceWeather.InitialTick; tick < 36_000; tick += 300)
                     if (ReferenceRain.Strength(exploration._opticalWeather!, exploration.Descriptor, foot, tick, 0) is var strength and > .6f &&

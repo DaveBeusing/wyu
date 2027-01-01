@@ -291,7 +291,7 @@ internal static class SessionMenuSmoke
             var expected = AlphaSettings.Defaults with { Sky = new(Clouds: CloudEffect.High, DistantHills: true, Rain: true), Sea = false };
             if (live != expected || store.Load() != (expected, null))
                 throw new InvalidOperationException("Applied sky effects must reach the session and the settings file.");
-            RequireCaption(menu, "Settings saved. Sky and hills change when you next open a Far Horizon world");
+            RequireCaption(menu, "Settings saved. Sky and hills change when you next open a Far Horizon or Summit Sea world");
 
             Expect(menu, SessionMenuAction.None, Keys(InputControl.Enter));
             Select(menu, InputControl.Down, 7);
