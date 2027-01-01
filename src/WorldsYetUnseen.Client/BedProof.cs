@@ -130,6 +130,18 @@ internal sealed partial class VolumeExploration
         Check(await DismantleAsync(first).ConfigureAwait(false) == "Your bed is dismantled. You return to the start of this world." &&
             World().Items.Count(InventoryItem.Stone) == 40 && NextReturn() is { ToBed: false }, "A dismantled bed still counts.");
 
+        // A bed under the ground says so, also when the head of the player would stick out. Terrain that is not loaded is no reason.
+        const string filled = "Bed\nYou return here when you die.\nGround, water or blocks leave no place here. You would return to the start.";
+        using (var lease = terrain.TryRead()!)
+            foreach (var (height, free) in new[] { (1.0, true), (-0.5, true), (-1.5, false), (-4, false) })
+            {
+                Check(ConstructionAnchor.TryCreate(Add(player.Position, Scale(away, height)), out var spot), "The bed has no grid.");
+                var buried = World() with { Construction = new(1, 3, [spot with { Id = 1 }], [new(2, 1, 0, 0, 0, ConstructionBlockType.Bed, 0)]), Life = World().Life with { Bed = 2 } };
+                Check(FindBedPlaces(buried).Length > 0 && DescribeBed(lease, buried, 2) == (free ? "Bed\nYou return here when you die." : filled) &&
+                    DescribeBed(null, buried, 2) == "Bed\nYou return here when you die.",
+                    $"A bed at {height} m shows: {DescribeBed(lease, buried, 2)}");
+            }
+
         // A closed house around a bed: floor, walls and roof, 2.75 m high inside. Nobody may wake outside or in a wall.
         Check(ConstructionAnchor.TryCreate(Add(player.Position, Scale(away, 3)), out var site), "The house has no grid.");
         var walls = (from x in Enumerable.Range(-8, 16) from z in Enumerable.Range(-5, 10) from y in Enumerable.Range(-1, 13)

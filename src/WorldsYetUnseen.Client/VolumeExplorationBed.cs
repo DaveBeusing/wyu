@@ -48,10 +48,18 @@ internal sealed partial class VolumeExploration
     {
         if (ReadInventory() is not { } current || AimBed(terrain, player, current) is not { } bed)
             return null;
+        using var lease = terrain.TryRead();
+        return DescribeBed(lease, current, bed);
+    }
+
+    private string DescribeBed(VolumeStreamingLease? lease, CaveInventory current, uint bed)
+    {
         var chosen = current.Life.Bed == bed;
-        var blocked = FindBedPlaces(current with { Life = current.Life with { Bed = bed } }).Length == 0;
+        // Terrain that is not loaded does not count as filled.
+        var blocked = FindBedPlaces(current with { Life = current.Life with { Bed = bed } }).All(place =>
+            lease?.Sweep(CaveTerrain.Body(place), default, CaveTerrain.Queries).Status is VolumeQueryStatus.Contact or VolumeQueryStatus.InitialOverlap);
         return (chosen ? "Bed\nYou return here when you die." : "Bed") +
-            (blocked ? "\nWater or blocks leave no place here. You would return to the start." : "") +
+            (blocked ? "\nGround, water or blocks leave no place here. You would return to the start." : "") +
             (chosen ? "" : $"\n\n{Keys.Name(GameKey.UseDevice)} return here after a death");
     }
 
