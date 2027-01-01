@@ -16,6 +16,14 @@ internal static class Program
             (nameof(ViewTests.ClipsInsideEachOtherKeepTheirCommonPart), ViewTests.ClipsInsideEachOtherKeepTheirCommonPart),
             (nameof(ViewTests.TextBelowTheSmallestSizeIsRefused), ViewTests.TextBelowTheSmallestSizeIsRefused),
             (nameof(ViewTests.EveryIconHasAPathInsideItsField), ViewTests.EveryIconHasAPathInsideItsField),
+            (nameof(ConsoleTests.EveryRowCanBeReached), ConsoleTests.EveryRowCanBeReached),
+            (nameof(ConsoleTests.LongLinesContinueInTheNextRow), ConsoleTests.LongLinesContinueInTheNextRow),
+            (nameof(ConsoleTests.TheCursorAndTheSelectionStayVisible), ConsoleTests.TheCursorAndTheSelectionStayVisible),
+            (nameof(ConsoleTests.SuggestionsAreWholeWords), ConsoleTests.SuggestionsAreWholeWords),
+            (nameof(ConsoleTests.TheTextKeepsTheFormOfThePresentPanel), ConsoleTests.TheTextKeepsTheFormOfThePresentPanel),
+            (nameof(ConsoleTests.TextFieldsEditWholeCharacters), ConsoleTests.TextFieldsEditWholeCharacters),
+            (nameof(PerformanceTests.TheLongestTextIsComplete), PerformanceTests.TheLongestTextIsComplete),
+            (nameof(PerformanceTests.TheCostIsReadableAndHonest), PerformanceTests.TheCostIsReadableAndHonest),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)

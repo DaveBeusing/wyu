@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 
@@ -69,6 +70,10 @@ internal sealed partial class AlphaOverlay : IDisposable
     {
         nint sidebar = 0, telemetry = 0, reticle = 0, terminal = 0;
         (Point Origin, int Size)? reticleDrawn = null;
+        var cost = new InterfaceCostMeter(TimeProvider.System);
+        PerformanceState? diagnostics = null;
+        string? diagnosticsText = null;
+        long started;
         try
         {
             sidebar = CreateWindowEx(OverlayStyle, "STATIC", "WYU sidebar", PopupStyle, 0, 0, 0, 0, owner, 0, 0, 0);
@@ -83,6 +88,7 @@ internal sealed partial class AlphaOverlay : IDisposable
             ready.SetResult();
             do
             {
+                started = Stopwatch.GetTimestamp();
                 while (PeekMessage(out var message, 0, 0, 0, 1))
                     DispatchMessage(ref message);
 
@@ -111,6 +117,7 @@ internal sealed partial class AlphaOverlay : IDisposable
                     if (GetForegroundWindow() == owner && _consoleFits)
                     {
                         var size = new Size(Math.Min(760, unitWidth), Math.Min(316, unitHeight));
+                        _consoleRoom = MeasureConsole(view, size.Height);
                         console.Update(view, new Point(origin.X + (bounds.Right - display.Pixels(size.Width)) / 2, origin.Y),
                             size, display);
                     }
@@ -122,7 +129,7 @@ internal sealed partial class AlphaOverlay : IDisposable
 
                 // Recovery and navigation take precedence over optional diagnostics.
                 var used = menu.Update(_menu, new(origin, new Size(bounds.Right, bounds.Bottom)), 18, 340, display);
-                metrics.Update(_performance, new(new Point(origin.X, origin.Y + used.Height),
+                metrics.Update(ReadDiagnostics(), new(new Point(origin.X, origin.Y + used.Height),
                     new Size(bounds.Right, bounds.Bottom - used.Height)), 10, 540, display,
                     // A long sidebar leaves no room below it in a small window.
                     used.Width == 0 ? null : new Area(new Point(origin.X + used.Width, origin.Y),
@@ -144,7 +151,7 @@ internal sealed partial class AlphaOverlay : IDisposable
                         _ = ShowWindow(reticle, 4);
                     reticleDrawn = (center, reticleSize);
                 }
-            } while (!_stop.Wait(32));
+            } while (!Pause());
         }
         catch (Exception error)
         {
@@ -161,6 +168,22 @@ internal sealed partial class AlphaOverlay : IDisposable
                 _ = DestroyWindow(telemetry);
             if (sidebar != 0)
                 _ = DestroyWindow(sidebar);
+        }
+
+        bool Pause()
+        {
+            cost.Add(Stopwatch.GetElapsedTime(started));
+            return _stop.Wait(32);
+        }
+
+        // A new text only when a fact or the measured second changed.
+        string? ReadDiagnostics()
+        {
+            if (_performance is not { } text)
+                return null;
+            if (diagnostics?.Text != text || diagnostics.Interface != cost.Last)
+                diagnosticsText = (diagnostics = new(text, cost.Last)).FullText;
+            return diagnosticsText;
         }
 
         void HideReticle()

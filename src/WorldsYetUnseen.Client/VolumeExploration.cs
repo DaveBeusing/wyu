@@ -323,7 +323,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var pinned = profile is not null && ConsolePresetDirectory is { } directory
             ? new ConsolePinnedPresets(directory, ReadPinnedPresetName) : null;
         var terminal = profile is null || overlay is null ? null : CreateConsole(() => state.Position, profile, overlay.TryCopyText,
-            overlay.ReadPresetText, () => InspectWorldAim(terrain, state), () => ReadStreamStatus(terrain), () => ReadStreamWhy(terrain), telemetry!, pinned,
+            overlay.ReadPresetText, overlay.ReadText, () => InspectWorldAim(terrain, state), () => ReadStreamStatus(terrain), () => ReadStreamWhy(terrain), telemetry!, pinned,
             () => ReadLookDirection(state), point => InspectWorldAt(terrain, point), ExportInspectionFixture,
             (value, blocked) => SetSpectate(value, terrain, state, blocked || _caveExitWaypoint >= 0 ||
                 ReadInventory()?.Construction is { } construction && NeedsConstructionPresentation(construction)));
@@ -371,7 +371,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || Keys.Pressed(input, GameKey.Flight)) PauseAudio();
             else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
                 Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave)) SuspendAudio();
-            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits) == true;
+            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits, overlay.ConsoleRoom) == true;
             if (consoleInput)
             {
                 PauseAudio();
