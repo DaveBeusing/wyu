@@ -294,16 +294,16 @@ internal static partial class ReferenceFoliage
             var reach = Reach(share) * length + 0.12f;
             var foot = CrownHeight(share) + reach * 0.34f;
             var width = reach * 2.6f / branches;
-            Twig(0.05f, 0.30f, Along(1), 0.52f, 1);
-            Twig(0.08f, 0.65f, Along(0.62f) + Side(-1), 0.62f, 0.90f);
-            Twig(0.08f, 0.65f, Along(0.62f) + Side(1), 0.62f, 0.90f);
+            Twig(0.05f, 0.30f, Along(1), 0.52f, 1, 0.60f);
+            Twig(0.08f, 0.65f, Along(0.62f) + Side(-1), 0.62f, 0.90f, 0.60f);
+            Twig(0.08f, 0.65f, Along(0.62f) + Side(1), 0.62f, 0.90f, -0.60f);
             var hand = (branches + (int)(angle * 7) & 1) * 2 - 1;
-            Twig(0.48f, 0.72f, Along(0.90f) + 0.62f * Side(hand), 0.75f, 0.96f);
+            Twig(0.48f, 0.72f, Along(0.90f) + 0.62f * Side(hand), 0.75f, 0.96f, 0);
 
-            void Twig(float from, float to, Vector3 tip, float inside, float outside)
+            void Twig(float from, float to, Vector3 tip, float inside, float outside, float broad)
             {
-                // What starts at the trunk is broad at its foot. Thin feet flicker while the player walks.
-                var spread = from < 0.1f ? aside * (0.60f * width) : Vector3.Zero;
+                // What starts at the trunk is broad at its foot, because thin feet flicker while the player walks. Twigs on both sides mirror each other.
+                var spread = aside * (broad * width);
                 corners.AddRange([At(Along(from) - spread, inside * 0.75f), At(Along(to) + spread, inside), At(tip, outside)]);
             }
 
