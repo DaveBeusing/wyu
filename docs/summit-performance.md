@@ -70,6 +70,13 @@ Report complete preparation and packing separately. The existing gate is at most
 on the calling thread. Allocated mesh/packing arrays are not a zero-allocation claim.
 Twenty pairs establish only this bounded batch result, not a general tail guarantee.
 
+Validate each completed pair before starting the next one, but buffer the observations
+and emit pair JSON after the timed series. This defers repeated pair serialization
+until no timed measurements remain. On failure,
+emit only completed, validated pairs and propagate the failure without a result record.
+The two warm-up pairs, alternating order, timers and numeric limits remain the same;
+earlier results retain their original binary and evidence-formatting behavior.
+
 The climate color cache recognizes complete position/normal/material inputs before
 repeating the slope calculation. Explicit-level queries retain their existing meaning
 and invalidate the remembered normal when they replace a color. Each thread still owns

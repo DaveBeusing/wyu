@@ -42,6 +42,31 @@ internal static class ClimatePreparationBenchmark
         int Meshes, int Triangles, string TerrainInputSha256, ResourceData Credits, long PackingBytes, long NativeLimit,
         SettlementData Settlement);
 
+    private readonly record struct CompletedPair(int Index, bool OnFirst, Observation Off, Observation On);
+    private sealed class PairBuffer
+    {
+        private readonly CompletedPair[] _pairs = new CompletedPair[WarmupPairs + MeasuredPairs];
+        private int _count;
+        private string? _geometry;
+        internal string Geometry => _geometry ?? throw new InvalidOperationException("INVALID: no completed climate pair.");
+        internal void Add(int index, bool onFirst, Observation off, Observation on)
+        {
+            Require(_count < _pairs.Length && index == _count - WarmupPairs, "Pair buffer order or capacity changed.");
+            ValidatePair(index, off, on);
+            Require(_geometry is null || off.GeometrySha256 == _geometry, "Geometry changed between fixed-input preparations.");
+            _geometry ??= off.GeometrySha256;
+            _pairs[_count++] = new(index, onFirst, off, on);
+        }
+        internal void Flush(Action<string> write)
+        {
+            for (var index = 0; index < _count; index++)
+            {
+                var pair = _pairs[index];
+                write(SerializePair(pair.Index, pair.OnFirst, pair.Off, pair.On));
+            }
+        }
+    }
+
     internal static void Run(string clientPath, bool diagnostic = false)
     {
         VerifyOutputContract(writeMessage: false);
@@ -108,34 +133,35 @@ internal static class ClimatePreparationBenchmark
             Identity(typeof(ClimatePreparationBenchmark).Assembly.Location), Identity(path), Identity(gameplay.Location), EngineIdentities(directory)));
         using var diagnostics = diagnostic ? new ClimatePreparationDiagnostics() : null;
         diagnostics?.WaitForCollector();
-        var samples = new List<(Observation Off, Observation On)>();
-        string? geometry = null;
-        for (var pair = -WarmupPairs; pair < MeasuredPairs; pair++)
+        var samples = new List<(Observation Off, Observation On)>(MeasuredPairs);
+        var completed = new PairBuffer();
+        try
         {
-            cancel.Token.ThrowIfCancellationRequested();
-            var onFirst = (pair & 1) != 0;
-            var first = Measure(onFirst, pair);
-            var second = Measure(!onFirst, pair);
-            var plain = onFirst ? second : first;
-            var colored = onFirst ? first : second;
-            Require(plain.GeometrySha256 == colored.GeometrySha256 && plain.ColorsSha256 != colored.ColorsSha256,
-                "Climate must change colors and never terrain geometry.");
-            Require(plain.TerrainInputSha256 == colored.TerrainInputSha256, "Terrain positions, normals or materials differ between arms.");
-            Require(plain.Credits == colored.Credits && plain.NativeLimit == colored.NativeLimit &&
-                plain.PackingBytes == colored.PackingBytes && plain.Meshes == colored.Meshes && plain.Triangles == colored.Triangles,
-                "Arm budgets or prepared mesh counts differ.");
-            geometry ??= plain.GeometrySha256;
-            Require(plain.GeometrySha256 == geometry, "Geometry changed between fixed-input preparations.");
-            Console.WriteLine(Pair(pair, onFirst, plain, colored));
-            if (pair >= 0) samples.Add((plain, colored));
+            for (var pair = -WarmupPairs; pair < MeasuredPairs; pair++)
+            {
+                cancel.Token.ThrowIfCancellationRequested();
+                var onFirst = (pair & 1) != 0;
+                var first = Measure(onFirst, pair);
+                var second = Measure(!onFirst, pair);
+                var plain = onFirst ? second : first;
+                var colored = onFirst ? first : second;
+                // Validate all controls immediately; defer only formatting and output until no measurement remains.
+                completed.Add(pair, onFirst, plain, colored);
+                if (pair >= 0) samples.Add((plain, colored));
+            }
+        }
+        finally
+        {
+            // An interrupted arm/pair is never published. The original failure continues without a result.
+            completed.Flush(Console.WriteLine);
         }
         var queryBytes = WarmQueryBytes(onColor, position);
         VerifyPalette();
         if (diagnostic)
-            Console.WriteLine(DiagnosticResult(samples, queryBytes, geometry!));
+            Console.WriteLine(DiagnosticResult(samples, queryBytes, completed.Geometry));
         else
         {
-            var result = Result(samples, queryBytes, geometry!);
+            var result = Result(samples, queryBytes, completed.Geometry);
             Console.WriteLine(result.Json);
             if (!result.Passed) Environment.ExitCode = 1;
         }
@@ -263,7 +289,7 @@ internal static class ClimatePreparationBenchmark
         });
     }
 
-    private static string Pair(int pair, bool onFirst, Observation off, Observation on)
+    private static void ValidatePair(int pair, Observation off, Observation on)
     {
         Require(pair >= -WarmupPairs && pair < MeasuredPairs && !off.Climate && on.Climate, "Invalid pair index or arm labels.");
         Validate(off); Validate(on);
@@ -271,9 +297,11 @@ internal static class ClimatePreparationBenchmark
             off.ColorsSha256 != on.ColorsSha256 && off.Credits == on.Credits && off.PackingBytes == on.PackingBytes &&
             off.NativeLimit == on.NativeLimit && off.Meshes == on.Meshes && off.Triangles == on.Triangles,
             "Invalid pair geometry, treatment colors or budgets.");
-        return JsonSerializer.Serialize(new { kind = "pair", pair, warmup = pair < 0,
-            firstArm = onFirst ? "climate" : "legacy", off, on });
     }
+
+    private static string SerializePair(int pair, bool onFirst, Observation off, Observation on) =>
+        JsonSerializer.Serialize(new { kind = "pair", pair, warmup = pair < 0,
+            firstArm = onFirst ? "climate" : "legacy", off, on });
 
     private static (string Json, bool Passed) Result(List<(Observation Off, Observation On)> samples, long queryBytes, string geometry)
     {
@@ -281,7 +309,7 @@ internal static class ClimatePreparationBenchmark
         foreach (var sample in samples)
         {
             Require(sample.Off.GeometrySha256 == geometry && sample.On.GeometrySha256 == geometry, "Result geometry does not match every pair.");
-            _ = Pair(0, false, sample.Off, sample.On);
+            ValidatePair(0, sample.Off, sample.On);
         }
         var offP95 = Percentile(samples.Select(sample => sample.Off.PreparationMs), .95);
         var onP95 = Percentile(samples.Select(sample => sample.On.PreparationMs), .95);
@@ -304,7 +332,7 @@ internal static class ClimatePreparationBenchmark
         foreach (var sample in samples)
         {
             Require(sample.Off.GeometrySha256 == geometry && sample.On.GeometrySha256 == geometry, "Diagnostic geometry differs between pairs.");
-            _ = Pair(0, false, sample.Off, sample.On);
+            ValidatePair(0, sample.Off, sample.On);
         }
         return JsonSerializer.Serialize(new { kind = "diagnostic-result", status = "DIAGNOSTIC_ONLY",
             scope = "Profiled phase correlation only; no gate or qualification decision",
@@ -344,7 +372,8 @@ internal static class ClimatePreparationBenchmark
         var off = new Observation(false, 80, 20, 100, 1000, 0, new string('A', 64), new string('B', 64),
             8, 100, new string('C', 64), resources, 32, 32, settled);
         var on = off with { Climate = true, PreparationMs = 110, PackMs = 30, ColorsSha256 = new string('D', 64) };
-        using var pair = JsonDocument.Parse(Pair(-2, false, off, on));
+        ValidatePair(-2, off, on);
+        using var pair = JsonDocument.Parse(SerializePair(-2, false, off, on));
         var credits = pair.RootElement.GetProperty("off").GetProperty("Credits");
         Require(credits.EnumerateObject().Count() == 9 && !credits.TryGetProperty("Retained", out _) &&
             pair.RootElement.GetProperty("off").GetProperty("Settlement").GetProperty("Used").EnumerateObject().Count() == 9,
@@ -361,20 +390,56 @@ internal static class ClimatePreparationBenchmark
             diagnosticOutput.RootElement.GetProperty("status").GetString() == "DIAGNOSTIC_ONLY" &&
             !diagnosticOutput.RootElement.GetRawText().Contains("PASSED", StringComparison.Ordinal) &&
             !diagnosticOutput.RootElement.GetRawText().Contains("NO_GO", StringComparison.Ordinal), "Diagnostic output leaked a gate decision.");
-        Reject(() => Pair(20, false, off, on));
-        Reject(() => Pair(0, false, off with { Meshes = -1 }, on));
-        Reject(() => Pair(0, false, off with { Credits = resources with { LeaseSlots = -1 } }, on));
-        Reject(() => Pair(0, false, off with { Settlement = settled with { Readers = 1 } }, on));
-        Reject(() => Pair(0, false, off with { PreparationMs = double.NaN }, on));
-        Reject(() => Pair(0, false, off with { PackMs = double.PositiveInfinity }, on));
-        Reject(() => Pair(0, false, off with { AllocatedBytes = -1 }, on));
-        Reject(() => Pair(0, false, off with { ColorsSha256 = on.ColorsSha256 }, on));
+        // Exercise the full output-buffer contract only in the explicit offline proof, never as extra premeasurement work.
+        if (writeMessage)
+        {
+            var buffered = new PairBuffer();
+            var output = new List<string>(WarmupPairs + MeasuredPairs);
+            for (var index = -WarmupPairs; index < MeasuredPairs; index++)
+                buffered.Add(index, (index & 1) != 0, off, on);
+            Require(output.Count == 0, "Pair buffering emitted output before measurements ended.");
+            buffered.Flush(output.Add);
+            Require(output.Count == WarmupPairs + MeasuredPairs && buffered.Geometry == off.GeometrySha256,
+                "Completed pair buffering lost observations or geometry identity.");
+            for (var index = 0; index < output.Count; index++)
+                Require(output[index] == SerializePair(index - WarmupPairs, ((index - WarmupPairs) & 1) != 0, off, on),
+                    "Buffered pair order, labels or JSON changed.");
+            var interrupted = new PairBuffer();
+            output.Clear();
+            var reachedResult = false;
+            try
+            {
+                try
+                {
+                    interrupted.Add(-WarmupPairs, false, off, on);
+                    // The next pair is incomplete/invalid and must never enter the evidence buffer.
+                    interrupted.Add(-WarmupPairs + 1, true, off, on with { PackMs = double.NaN });
+                }
+                finally { interrupted.Flush(output.Add); }
+                reachedResult = true;
+            }
+            catch (InvalidOperationException failure) when (failure.Message.StartsWith("INVALID:", StringComparison.Ordinal)) { }
+            Require(!reachedResult && output.Count == 1 && output[0] == SerializePair(-WarmupPairs, false, off, on),
+                "Failure output included an incomplete pair or continued toward a result.");
+            Reject(() => buffered.Add(MeasuredPairs, false, off, on));
+            Reject(() => interrupted.Add(0, false, off, on));
+            Reject(() => interrupted.Add(-WarmupPairs + 1, true, off with { GeometrySha256 = new string('E', 64) },
+                on with { GeometrySha256 = new string('E', 64) }));
+        }
+        Reject(() => ValidatePair(20, off, on));
+        Reject(() => ValidatePair(0, off with { Meshes = -1 }, on));
+        Reject(() => ValidatePair(0, off with { Credits = resources with { LeaseSlots = -1 } }, on));
+        Reject(() => ValidatePair(0, off with { Settlement = settled with { Readers = 1 } }, on));
+        Reject(() => ValidatePair(0, off with { PreparationMs = double.NaN }, on));
+        Reject(() => ValidatePair(0, off with { PackMs = double.PositiveInfinity }, on));
+        Reject(() => ValidatePair(0, off with { AllocatedBytes = -1 }, on));
+        Reject(() => ValidatePair(0, off with { ColorsSha256 = on.ColorsSha256 }, on));
         Reject(() => Result(samples.Take(MeasuredPairs - 1).ToList(), 0, off.GeometrySha256));
         Reject(() => Result(samples, -1, off.GeometrySha256));
         Reject(() => Result(samples, 0, on.ColorsSha256));
         Reject(() => Header(new(double.NaN, 0, 0), 8192, "10.0.403", identity, identity, identity,
             Enumerable.Repeat<object>(identity, EngineNames.Length).ToArray()));
-        if (writeMessage) Console.WriteLine("PASS: climate preparation header/pair/result flat serialization and negative controls; synthetic only, no terrain, timing or qualification.");
+        if (writeMessage) Console.WriteLine("PASS: climate preparation header/pair/result flat serialization, deferred ordered pair output and failure controls; synthetic only, no terrain, timing or qualification.");
         static void Reject(Action operation)
         {
             try { operation(); }
