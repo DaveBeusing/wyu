@@ -1,6 +1,7 @@
 using System.Numerics;
 using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
+using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
 
@@ -19,12 +20,41 @@ internal static class ReferenceFoliageVerification
             VerifyMesh(() => ReferenceFoliage.Bush(lod), lod == 0 ? ReferenceFoliage.BushNearTriangles : ReferenceFoliage.BushFarTriangles, 0.95f);
             VerifyMesh(() => ReferenceFoliage.Log(lod), lod == 0 ? ReferenceFoliage.LogNearTriangles : ReferenceFoliage.LogFarTriangles, 1.35f);
             VerifyMesh(() => ReferenceFoliage.Broadleaf(lod), lod == 0 ? ReferenceFoliage.BroadleafNearTriangles : ReferenceFoliage.BroadleafFarTriangles, 4.5f);
+            VerifyMesh(() => ReferenceFoliage.Acacia(lod), lod == 0 ? ReferenceFoliage.AcaciaNearTriangles : ReferenceFoliage.AcaciaFarTriangles, ReferenceFoliage.AcaciaReach);
+            VerifyMesh(() => ReferenceFoliage.Palm(lod), lod == 0 ? ReferenceFoliage.PalmNearTriangles : ReferenceFoliage.PalmFarTriangles, ReferenceFoliage.PalmReach);
+        }
+        foreach (var (kind, near, far) in new (ReferenceCoverKind, int, int)[]
+        {
+            (ReferenceCoverKind.Turf, 1200, 150), (ReferenceCoverKind.TallGrass, 920, 146), (ReferenceCoverKind.Flowers, 932, 136),
+            (ReferenceCoverKind.Heath, 896, 168), (ReferenceCoverKind.ForestFloor, 390, 108), (ReferenceCoverKind.Pebbles, 170, 39),
+        })
+        {
+            var asset = ReferenceFoliage.Cover[(int)kind];
+            VerifyMesh(() => ReferenceFoliage.CoverMesh(kind, 0), near, asset.Model.Radius);
+            VerifyMesh(() => ReferenceFoliage.CoverMesh(kind, 1), far, asset.Model.Radius);
+            var (detailed, coarse) = (ReferenceFoliage.Bounds(asset.Near.Positions), ReferenceFoliage.Bounds(asset.Far.Positions));
+            // Single blades lean over the rim, so it may differ by a blade. The height may not.
+            var jump = Vector3.Max(Vector3.Abs(detailed.Low - coarse.Low), Vector3.Abs(detailed.High - coarse.High));
+            Require(MathF.Max(jump.X, jump.Z) < 0.3f && jump.Y < 0.1f, $"{kind} change their size with their detail: {detailed} and {coarse}.");
+            // Brighter than the tint can hold would be cut off and lose its color.
+            var climate = new ClimateSample(10, .5, 0, ClimateZone.Meadow, default);
+            Require((ReferenceFoliage.CoverTint(kind, climate, 0xff808080u, ulong.MaxValue) & 0xffffff) != 0xffffff, "A cover tint is cut off.");
         }
         foreach (var tree in new Func<int, RenderMesh>[] { ReferenceFoliage.Tree, ReferenceFoliage.Broadleaf })
         {
             var (near, far) = (Outline(tree(0)), Outline(tree(1)));
             for (var band = 0; band < near.Length; band++)
                 Require(MathF.Abs(near[band] - far[band]) < 0.35f, "The tree outline jumps when its detail changes.");
+        }
+
+        foreach (var tree in new Func<int, RenderMesh>[] { ReferenceFoliage.Acacia, ReferenceFoliage.Palm })
+        {
+            var (near, far) = (ReferenceFoliage.Bounds(tree(0).Positions), ReferenceFoliage.Bounds(tree(1).Positions));
+            var jump = Vector3.Max(Vector3.Abs(near.Low - far.Low), Vector3.Abs(near.High - far.High));
+            Require(MathF.Max(jump.X, MathF.Max(jump.Y, jump.Z)) < 0.5f, $"A warm tree changes its size with its detail: {near} and {far}.");
+            // The trunk fills the box that stops a player, and no leaf hangs into the way.
+            foreach (var position in tree(0).Positions)
+                Require(position.Y is < 0 or > 1.7f || MathF.Sqrt(position.X * position.X + position.Z * position.Z) < 0.25f, "A warm tree has more than its trunk beside a player.");
         }
 
         // One light per face: from the colors or from the sun of the engine, never both.
@@ -44,13 +74,13 @@ internal static class ReferenceFoliageVerification
                 "Undergrowth changes its size with its detail.");
         }
 
-        for (var kind = 0; kind < 8; kind++)
+        for (var kind = 0; kind < (int)ReferencePlant.None; kind++)
             for (ulong hash = 0; hash < 1UL << 48; hash += 0x0011_1f35_7531UL)
             {
                 var tint = ReferenceFoliage.Tint(kind, hash);
                 uint red = tint & 255, green = tint >> 8 & 255, blue = tint >> 16 & 255;
                 Require(tint >> 24 == 255 && Math.Max(red, Math.Max(green, blue)) is >= 25 and <= 75 && blue < green, "A prop tint is not a natural linear color.");
-                Require(kind is not (2 or 4 or 5 or 7) || green > red, "A plant tint is not green.");
+                Require(kind is not (2 or 4 or 5 or 7 or 8 or 9) || green > red, "A plant tint is not green.");
             }
         Console.WriteLine("PASS: plants, fallen trunks and plain stones: triangle counts, model spheres, shared tree outline at both LODs and natural tints.");
     }
