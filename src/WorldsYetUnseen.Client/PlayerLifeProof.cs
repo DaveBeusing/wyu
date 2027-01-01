@@ -128,6 +128,10 @@ internal static partial class GameHost
                 initialState: id => new CaveInventory(id, InventoryState.Starter)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyColdNightAsync(world, cancel.Token),
             initialState: id => new CaveInventory(id, InventoryState.Starter)));
+        // The last one is about as wide as the player, and not every grid has a cell in it.
+        foreach (var (pole, offset, wanted) in new[] { (true, (2, 2, 2), 16), (false, (2, 2, 2), 16), (false, (3, 0, 2), 4) })
+            Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyPassageAsync(world, pole, offset, wanted, cancel.Token),
+                initialState: static id => new CaveInventory(id, InventoryState.Starter)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyHeatedRoomAsync(world, cancel.Token),
             initialState: static id => new CaveInventory(id, InventoryState.Starter)));
         Console.WriteLine(RunEditProofWorld(world => VolumeExploration.VerifyPitDeathAsync(world, cancel.Token),

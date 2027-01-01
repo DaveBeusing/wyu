@@ -11,6 +11,8 @@ internal readonly struct RoomProbe(VolumeStreamingLease terrain, PlanetDescripto
 {
     // Walls stand level and slopes do not. A gap of this height under a wall does not count.
     private const double GapMeters = .25;
+    // From the middle of the smallest block to its corner.
+    private static readonly double BlockReachMeters = Math.Sqrt(3) / 2 * ConstructionGridBounds.CellMeters;
 
     public RoomGround Probe(PlanetVector position)
     {
@@ -32,9 +34,19 @@ internal readonly struct RoomProbe(VolumeStreamingLease terrain, PlanetDescripto
             slopeY += density * (2 * highY - 1) * weightX * weightZ;
             slopeZ += density * (2 * highZ - 1) * weightX * weightY;
         }
-        // At dug rock the density rises faster than the distance. Without its slope a gap too small for any block stays open.
-        var rise = Math.Max(PlanetDensityField.UnitsPerCell, Math.Sqrt(slopeX * slopeX + slopeY * slopeY + slopeZ * slopeZ));
-        return sum < GapMeters / cell * rise ? RoomGround.Solid : RoomGround.Air;
+        var gap = GapMeters / cell;
+        if (sum < gap * PlanetDensityField.UnitsPerCell)
+            return RoomGround.Solid;
+        // At dug rock the density rises faster than the distance, so a gap too small for any block would stay open. Its slope
+        // finds such cells. It can take the rock for too close, so the collision decides whether a block has room.
+        if (sum * sum >= gap * gap * (slopeX * slopeX + slopeY * slopeY + slopeZ * slopeZ))
+            return RoomGround.Air;
+        return terrain.Sweep(new VolumeCapsule(position, position, BlockReachMeters), default).Status switch
+        {
+            VolumeQueryStatus.Clear => RoomGround.Air,
+            VolumeQueryStatus.CoverageUnavailable => RoomGround.Unknown,
+            _ => RoomGround.Solid,
+        };
     }
 }
 
