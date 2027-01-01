@@ -154,8 +154,21 @@ internal sealed class CavePlanet
     /// <summary>Rock color with layers and patches, so that a wall shows its shape and the player's own movement. Pale dust
     /// marks the floor and a dark tone the ceiling, so that a passage shows where it leads.
     /// It reads only its arguments, so every renderer and every reload gets the same color.</summary>
-    internal static uint? Color(PlanetVector position, Vector3 normal, ushort material) => IsDeposit(material)
-        ? Paint(position, normal, SlateAlbedo, Albedo(material), 1) : Paint(position, normal, Albedo(material), default, 0);
+    internal static uint? Color(PlanetVector position, Vector3 normal, ushort material) => Pure(position, normal, material, null);
+
+    private static uint Pure(PlanetVector position, Vector3 normal, ushort material, byte[]? kinds) => IsDeposit(material)
+        ? Paint(position, normal, SlateAlbedo, Albedo(material), 1, kinds) : Paint(position, normal, Albedo(material), default, 0, kinds);
+
+    private byte[]? _kinds;
+
+    /// <summary>Puts the kind of ground into the top byte of <see cref="Surface"/>: rock, and gravel where dust lies, because the
+    /// soil has leaves and twigs. Only frames with ground textures read it that way. Null keeps 255, the full fine structure.
+    /// Call it before terrain asks for colors.</summary>
+    /// <param name="blend">Top byte for two kinds of ground and the share of the second one.</param>
+    internal void ShowGroundKinds(Func<int, int, float, byte>? blend) => _kinds = blend is null ? null
+        : [.. Enumerable.Range(0, DustSteps + 1).Select(step => blend((int)GroundKind.Rock, (int)GroundKind.Gravel, step / (float)DustSteps))];
+
+    private const int DustSteps = 16;
 
     /// <summary>The color of the terrain. The rocks run into each other over about three metres. With one color per
     /// material their border would follow the one-metre lattice in steps.</summary>
@@ -163,7 +176,7 @@ internal sealed class CavePlanet
     {
         // A terrain mesh asks for every corner once per triangle, about six times in short order.
         var memory = _memory;
-        if (memory?.Owner != this)
+        if (memory?.Owner != this || memory.Kinds != _kinds)
             _memory = memory = new(this);
         var hash = BitConverter.DoubleToUInt64Bits(position.X) ^ BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Y), 21) ^
             BitOperations.RotateLeft(BitConverter.DoubleToUInt64Bits(position.Z), 42);
@@ -184,6 +197,7 @@ internal sealed class CavePlanet
     private sealed class Memory(CavePlanet owner)
     {
         internal readonly CavePlanet Owner = owner;
+        internal readonly byte[]? Kinds = owner._kinds;
         internal readonly Known[] Corners = new Known[1 << CornerBits];
     }
 
@@ -196,7 +210,7 @@ internal sealed class CavePlanet
     private uint Blend(PlanetVector position, Vector3 normal, ushort material)
     {
         if (normal == Vector3.Zero)
-            return Color(position, normal, material)!.Value;
+            return Pure(position, normal, material, _kinds);
         // Four places around the corner, inside the rock: the generator has no ore in the air of a cave.
         var side = Vector3.Normalize(Vector3.Cross(normal, MathF.Abs(normal.X) < 0.7f ? Vector3.UnitX : Vector3.UnitY));
         var other = Vector3.Cross(normal, side);
@@ -217,10 +231,11 @@ internal sealed class CavePlanet
             sum += SampleShare * Albedo(near);
         }
         if (pure)
-            return Color(position, normal, material)!.Value;
+            return Pure(position, normal, material, _kinds);
         if (share == 0)
-            return Paint(position, normal, host, default, 0);
-        return Paint(position, normal, host, sum / share, IsDeposit(material) ? Math.Clamp(share, LeastDeposit, 1) : Math.Min(share, MostInSlate));
+            return Paint(position, normal, host, default, 0, _kinds);
+        return Paint(position, normal, host, sum / share, IsDeposit(material) ? Math.Clamp(share, LeastDeposit, 1) : Math.Min(share, MostInSlate),
+            _kinds);
     }
 
     // Every second cell is enough for a soft border, and the corners around it share the answer.
@@ -248,7 +263,7 @@ internal sealed class CavePlanet
     // The share of a deposit from 0 to 1 covers the rock around it.
     // Inlined into its callers it took up to three times as long.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static uint Paint(PlanetVector position, Vector3 normal, in Vector3 rock, in Vector3 deposit, float share)
+    private static uint Paint(PlanetVector position, Vector3 normal, in Vector3 rock, in Vector3 deposit, float share, byte[]? kinds = null)
     {
         // One noise serves both: it runs for every corner that is packed.
         var patches = Noise(position.X * PatchFrequency, position.Y * PatchFrequency, position.Z * PatchFrequency);
@@ -260,10 +275,10 @@ internal sealed class CavePlanet
         // 1 on level ground, 0 on a wall and -1 on a ceiling.
         var level = (float)((position.X * normal.X + position.Y * normal.Y + position.Z * normal.Z) / radius);
         if (level < 0)
-            return Pack(color * (1 - CeilingShade * Smooth(Math.Min(1, -level / 0.8))));
+            return Pack(color * (1 - CeilingShade * Smooth(Math.Min(1, -level / 0.8))), kinds?[0] ?? 255);
         // Ore and coal have no dust, so that a player finds them on the floor too. The patches let the edge of the dust climb and fall on the slopes.
         var dust = (1 - share) * DustShare * Smooth(Math.Clamp((level + 0.3 * patches - 0.55) / 0.3, 0, 1));
-        return Pack(color + dust * (DustTone(patches) - rock * shade));
+        return Pack(color + dust * (DustTone(patches) - rock * shade), kinds?[(int)(DustSteps * dust + 0.5f)] ?? 255);
     }
 
     private static Vector3 Albedo(ushort material) => material switch
@@ -275,7 +290,7 @@ internal sealed class CavePlanet
         _ => ShallowAlbedo,
     };
 
-    private static uint Pack(Vector3 color) => 0xff000000u | Channel(color.X) | Channel(color.Y) << 8 | Channel(color.Z) << 16;
+    private static uint Pack(Vector3 color, byte top = 255) => (uint)top << 24 | Channel(color.X) | Channel(color.Y) << 8 | Channel(color.Z) << 16;
 
     private static uint Channel(float value) => (uint)Math.Clamp(value + 0.5f, 0, 255);
 

@@ -70,15 +70,16 @@ strength at 1920 x 1080. Time and look of this version in the game are NOT RUN.
 ## Ground textures
 
 *Settings, Image quality, Ground textures* gives the ground of Far Horizon and Summit Sea real grass, forest floor, rock, sand, snow and
-gravel in place of the fine structure, from the next time a world opens. It is off by default until GPU time and look are
-approved. `WYU_GROUND_TEXTURES=on` or `off` before the start replaces the setting. Caves keep the fine structure. `WYU_TERRAIN_GRAIN=off` and `WYU_WP15=off` remove both.
+gravel, and cave walls real rock, in place of the fine structure, from the next time a world opens. It is off by default until GPU time and look are
+approved. `WYU_GROUND_TEXTURES=on` or `off` before the start replaces the setting. `WYU_TERRAIN_GRAIN=off` and `WYU_WP15=off` remove both.
 
 `GroundTextures` computes six textures of 512 x 512 texels at the start, in parallel to the window. They need no file and
 no license. They hold slope, lightness and height but no color, so the ground keeps the color of its climate and looks the
 same from far away. `ReferenceClimate.WithGroundKinds` names two kinds and their share in the top byte of the ground color:
 the climate zone gives grass, soil, sand or gravel, and the floor of forests, beaches, steep rock and snow cover it with
 the same shares as the colors. Far Horizon has no climate. There meadow shows grass, steppe grass and soil, highland rock
-and gravel, and steep ground rock. The engine draws them (`VolumeCamera.GroundTextures`,
+and gravel, and steep ground rock. Caves show rock, and gravel where dust lies
+on the floor (`CavePlanet.ShowGroundKinds`); ore and coal keep their colors. The engine draws them (`VolumeCamera.GroundTextures`,
 `docs/architecture/terrain-ground-textures.md` in Groundwork). They take 8.4 MB of GPU memory. Shape, collision and saved
 data stay the same.
 
