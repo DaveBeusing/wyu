@@ -32,6 +32,7 @@ internal sealed class ConstructionVisuals
     private ReferenceProps? _props;
     private CaveProps? _caveProps;
     private int _firstModel;
+    private float _colorGain = 1;
     private PropPublication _publication;
     private ConstructionState? _built;
     private System.Collections.Immutable.ImmutableArray<PowerCable> _cables = [];
@@ -65,6 +66,7 @@ internal sealed class ConstructionVisuals
             ConstructionModels.Shapes.Length + (LooseBodiesEnabled ? 1 : 0)];
         decorativeAssets.CopyTo(assets);
         _firstModel = decorativeAssets.Length;
+        _colorGain = caveProps is not null && ReferenceSunlight.Enabled ? ConstructionModels.CaveGain : 1;
         for (var shape = 0; shape < PlainExtents.Length; shape++)
             assets[_firstModel + shape] = ConstructionModels.BlockAsset(FirstModelId + (uint)shape, PlainExtents[shape], BuildMesh(PlainExtents[shape]));
         for (var shape = 0; shape < SolidExtents.Length; shape++)
@@ -84,7 +86,7 @@ internal sealed class ConstructionVisuals
 
         for (var shape = 0; shape < ConstructionModels.Shapes.Length; shape++)
             assets[FirstShapeModel + shape] = ConstructionModels.Asset(FirstModelId + (uint)(FirstShapeModel - _firstModel + shape),
-                ConstructionModels.Shapes[shape]);
+                ConstructionModels.Shapes[shape], _colorGain);
 
         if (LooseBodiesEnabled)
         {
@@ -286,7 +288,7 @@ internal sealed class ConstructionVisuals
     private bool TryStageBlock(D3D12PropCells stream, PropCellKey key, ConstructionBox box, ConstructionBlock block) =>
         ConstructionModels.Find(block.Type, Narrow(box.HalfExtent), out var rotation) is >= 0 and var shape
             ? TryStage(stream, key, box, FirstShapeModel + shape, rotation, uint.MaxValue)
-            : TryStage(stream, key, box, preview: false, ConstructionModels.BlockTint(block.Type, block.Id));
+            : TryStage(stream, key, box, preview: false, ConstructionModels.BlockTint(block.Type, block.Id, _colorGain));
 
     // The ghost of a placement is the box that has to be free.
     private bool TryStage(D3D12PropCells stream, PropCellKey key, ConstructionBox box, bool preview, uint tint) =>

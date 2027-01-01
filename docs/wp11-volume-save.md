@@ -324,9 +324,14 @@ so collisions, placement and saves stay as they are. The ghost of a placement is
 size of the box, so both ends look the same to the game: turning a bed by half a turn does not move its pillow. Devices
 stand upright unless their box lies on its side. Coils and embers do not glow, because no shape shows whether a device runs.
 
-Stone blocks are gray like rocks, differ a little by block ID and show their joints up to 10 to 13 m. A block has 44 triangles
-there and 12 farther away. A device has 72 to 288 up to 24 to 30 m and 60 to 192 farther away. `--walking-preview-proof`
-checks the boxes, the triangles and that no two sides overlap in one plane.
+Stone blocks are gray like rocks, differ a little by block ID and show their joints up to 10 to 13 m. A joint is a dark rim in
+the side itself, so a wall has no gaps. A block has 60 triangles there and 12 farther away. A device has 72 to 288 up to 24 to
+30 m and 60 to 192 farther away.
+
+Blocks and devices get the ambient light alone. In the cave worlds their colors are 1.8 times as bright, to make up for the
+lamp and the sun that light the rock. A stone block is then 0.66 to 1.08 times as bright as lit rock. With `WYU_WP15=off` the
+colors stay as they are. `--action-feedback-contract-proof` checks the boxes, the triangles, that no two sides of a device overlap in one
+plane, that walls are tight and the brightness in caves.
 
 ## Health, death and the last bundle
 

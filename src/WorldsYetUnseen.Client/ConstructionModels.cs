@@ -9,11 +9,14 @@ namespace WorldsYetUnseen.Client;
 /// Props have no normals, so the light of each side is part of the vertex colors.</summary>
 internal static class ConstructionModels
 {
-    internal const int BlockTriangles = 44;
+    internal const int BlockTriangles = 60;
     internal const int MaximumNearTriangles = 300;
     internal const int MaximumFarTriangles = 200;
-    // Width of the joint that parts two blocks.
-    private const float Bevel = 0.012f;
+    /// <summary>Blocks and devices get the ambient light alone. In the cave worlds their colors carry a part of what the lamp or
+    /// the sun adds to the rock, so that they are about as bright as the rock in both.</summary>
+    internal const float CaveGain = 1.8f;
+    // Half the width of the joint between two blocks, and its color relative to the side.
+    private const float Joint = 0.012f, JointShade = 0.55f;
     // Up to these distances a block shows its joints and a device its small parts.
     private const float BlockNear = 10, BlockFar = 13, DeviceNear = 24, DeviceFar = 30;
 
@@ -70,22 +73,25 @@ internal static class ConstructionModels
         throw new ArgumentException("No device has this size.", nameof(extent));
     }
 
-    internal static D3D12PropAsset Asset(uint model, in Shape shape) =>
-        new(new(model, 5, shape.Extent.Length() * 1.00001f, 1000, DeviceNear, DeviceFar), shape.Near, shape.Far);
+    internal static D3D12PropAsset Asset(uint model, in Shape shape, float gain) =>
+        new(new(model, 5, shape.Extent.Length() * 1.00001f, 1000, DeviceNear, DeviceFar), Brighten(shape.Near, gain), Brighten(shape.Far, gain));
 
     internal static D3D12PropAsset BlockAsset(uint model, Vector3 extent, RenderMesh plain) =>
-        new(new(model, 5, extent.Length() * 1.00001f, 1000, BlockNear, BlockFar), BeveledBlock(extent), plain);
+        new(new(model, 5, extent.Length() * 1.00001f, 1000, BlockNear, BlockFar), JointedBlock(extent), plain);
 
     /// <summary>AABBGGRR. Stone blocks are gray like the rocks around them, and no two neighbors look quite the same.</summary>
-    internal static uint BlockTint(ConstructionBlockType type, uint id)
+    internal static uint BlockTint(ConstructionBlockType type, uint id, float gain = 1)
     {
         var hash = id * 0x9E3779B1u;
         var light = 0.90f + 0.20f * ((hash >> 24) / 255f);
         var warm = 0.03f * ((hash >> 16 & 255) / 127.5f - 1);
         // Blocks from ore in earlier saves stay apart from stone.
         var color = type is ConstructionBlockType.Cube or ConstructionBlockType.Long ? new Vector3(0.50f, 0.36f, 0.27f) : new(0.43f, 0.43f, 0.43f);
-        return Pack(color * light * new Vector3(1 + warm, 1, 1 - warm));
+        return Pack(color * (light * gain) * new Vector3(1 + warm, 1, 1 - warm));
     }
+
+    internal static RenderMesh Brighten(RenderMesh mesh, float gain) => gain == 1 ? mesh :
+        RenderMesh.Create(mesh.Positions, mesh.Indices, [.. mesh.Colors.ToArray().Select(color => Scale(color, gain))]);
 
     private static Shape BuildShape(ConstructionBlockType type)
     {
@@ -231,60 +237,51 @@ internal static class ConstructionModels
     // The sides of the block template: back, front, left, right, bottom and top.
     private static float SideLight(int side) => side switch { 0 => 0.78f, 1 => 0.90f, 2 => 0.82f, 3 => 0.94f, 4 => 0.60f, _ => 1.06f };
 
-    /// <summary>A block with cut edges, so that a wall shows its blocks.</summary>
-    internal static RenderMesh BeveledBlock(Vector3 extent)
+    /// <summary>A block with a dark rim on every side, so that a wall shows its blocks. The rim lies in the side itself:
+    /// cut edges would leave a hole through the wall wherever four blocks meet.</summary>
+    internal static RenderMesh JointedBlock(Vector3 extent)
     {
         var plain = ConstructionVisuals.BuildMesh(extent);
         var positions = new List<Vector3>();
         var colors = new List<uint>();
-        var indices = new List<uint>(plain.Indices.ToArray());
-        for (var vertex = 0; vertex < 24; vertex++)
+        var indices = new List<uint>();
+        for (var side = 0; side < 6; side++)
         {
-            var corner = plain.Positions[vertex];
-            var inset = corner - Bevel * Sign(corner);
-            positions.Add((vertex / 8) switch { 0 => inset with { Z = corner.Z }, 1 => inset with { X = corner.X }, _ => inset with { Y = corner.Y } });
-            colors.Add(plain.Colors[vertex]);
-        }
-        foreach (var sign in new[] { -1, 1 })
-            foreach (var other in new[] { -1, 1 })
+            var outer = plain.Positions.Slice(side * 4, 4);
+            var inner = new Vector3[4];
+            for (var corner = 0; corner < 4; corner++)
             {
-                Edge(Vector3.UnitX, Vector3.UnitY * sign, Vector3.UnitZ * other);
-                Edge(Vector3.UnitY, Vector3.UnitZ * sign, Vector3.UnitX * other);
-                Edge(Vector3.UnitZ, Vector3.UnitX * sign, Vector3.UnitY * other);
-                foreach (var third in new[] { -1, 1 })
-                {
-                    var corner = new Vector3(sign, other, third);
-                    Face(corner, [Place(corner, Vector3.UnitX), Place(corner, Vector3.UnitY), Place(corner, Vector3.UnitZ)]);
-                }
+                var inset = outer[corner] - Joint * new Vector3(MathF.Sign(outer[corner].X), MathF.Sign(outer[corner].Y), MathF.Sign(outer[corner].Z));
+                inner[corner] = (side / 2) switch { 0 => inset with { Z = outer[corner].Z }, 1 => inset with { X = outer[corner].X }, _ => inset with { Y = outer[corner].Y } };
             }
+            var face = (uint)positions.Count;
+            Add(inner, plain.Colors[side * 4]);
+            // Dirt and shade gather in the joints.
+            var rim = Scale(plain.Colors[side * 4], JointShade);
+            Add(inner, rim);
+            Add(outer, rim);
+            // The template lists the corners of a side in the order of its outline.
+            indices.AddRange([face, face + 1, face + 2, face, face + 2, face + 3]);
+            for (var corner = 0u; corner < 4; corner++)
+            {
+                var next = (corner + 1) % 4;
+                indices.AddRange([face + 8 + corner, face + 8 + next, face + 4 + next, face + 8 + corner, face + 4 + next, face + 4 + corner]);
+            }
+        }
         return RenderMesh.Create([.. positions], [.. indices], [.. colors]);
 
-        void Edge(Vector3 along, Vector3 first, Vector3 second) => Face(first + second,
-        [
-            Place(first + second - along, Vector3.Abs(first)), Place(first + second + along, Vector3.Abs(first)),
-            Place(first + second + along, Vector3.Abs(second)), Place(first + second - along, Vector3.Abs(second)),
-        ]);
-
-        // The corner of the side that faces along one axis.
-        Vector3 Place(Vector3 corner, Vector3 side) => corner * (extent - Bevel * (Vector3.One - side));
-
-        void Face(Vector3 outward, ReadOnlySpan<Vector3> corners)
+        void Add(ReadOnlySpan<Vector3> corners, uint color)
         {
-            var first = (uint)positions.Count;
-            var turned = Vector3.Dot(Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]), outward) < 0;
-            // Dirt and shade gather in the joints.
-            var color = Pack(new Vector3(0.43f, 0.41f, 0.38f) * (1 + 0.15f * outward.Y));
             foreach (var corner in corners)
             {
                 positions.Add(corner);
                 colors.Add(color);
             }
-            for (var index = 2u; index < corners.Length; index++)
-                indices.AddRange(turned ? [first, first + index, first + index - 1] : [first, first + index - 1, first + index]);
         }
-
-        static Vector3 Sign(Vector3 value) => new(MathF.Sign(value.X), MathF.Sign(value.Y), MathF.Sign(value.Z));
     }
+
+    private static uint Scale(uint color, float gain) =>
+        Pack(new Vector3(color & 255, color >> 8 & 255, color >> 16 & 255) * (gain / 255));
 
     private static uint Pack(Vector3 color) => 0xff000000u | Channel(color.X) | Channel(color.Y) << 8 | Channel(color.Z) << 16;
 

@@ -313,6 +313,8 @@ internal sealed partial class VolumeExploration
         {
             ConstructionModelProof.EveryShapeFillsItsBox();
             ConstructionModelProof.StoneBlocksAreGrayAndDiffer();
+            ConstructionModelProof.WallsAreTight();
+            ConstructionModelProof.BlocksMatchTheRockOfCaves();
             var visuals = new ConstructionVisuals { CraftEnabled = true, LooseBodiesEnabled = true };
             // Blocks, cables and every kind of ground prop share one bounded stream.
             var identity = new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678");

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Groundwork.Rendering;
+using Groundwork.Rendering.D3D12;
 using WorldsYetUnseen.Gameplay;
 
 namespace WorldsYetUnseen.Client;
@@ -21,10 +22,10 @@ internal static class ConstructionModelProof
                 Check(found >= 0 != plain, $"{type} in orientation {orientation} has the wrong shape.");
                 if (plain)
                 {
-                    var block = ConstructionModels.BeveledBlock(extent);
+                    var block = ConstructionModels.JointedBlock(extent);
                     Check(block.Indices.Length == 3 * ConstructionModels.BlockTriangles, "A block changed its triangles.");
                     var volume = CheckMesh(type, block, extent);
-                    Check(volume > 0.93f * 8 * extent.X * extent.Y * extent.Z, "The joints take too much of a block.");
+                    Check(MathF.Abs(volume / (8 * extent.X * extent.Y * extent.Z) - 1) < 1e-4f, "A block does not fill its box.");
                     continue;
                 }
                 var shape = ConstructionModels.Shapes[found];
@@ -53,6 +54,75 @@ internal static class ConstructionModelProof
         }
         Check(ConstructionModels.BlockTint(ConstructionBlockType.StoneLong, 7) == ConstructionModels.BlockTint(ConstructionBlockType.StoneLong, 7),
             "A block changed its color.");
+    }
+
+    /// <summary>No ray passes where four blocks of a wall meet, whether it runs straight or slanted.</summary>
+    internal static void WallsAreTight()
+    {
+        foreach (var extent in new Vector3[] { new(0.125f), new(0.25f, 0.125f, 0.125f), new(0.125f, 0.25f, 0.125f), new(0.125f, 0.125f, 0.25f) })
+            for (var axis = 0; axis < 3; axis++)
+            {
+                var (along, right, up) = axis switch
+                {
+                    0 => (Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ),
+                    1 => (Vector3.UnitY, Vector3.UnitZ, Vector3.UnitX),
+                    _ => (Vector3.UnitZ, Vector3.UnitX, Vector3.UnitY),
+                };
+                var block = ConstructionModels.JointedBlock(extent);
+                foreach (var slant in new[] { 0, 0.02f, 0.3f })
+                    for (var x = -20; x <= 20; x++)
+                        for (var y = -20; y <= 20; y++)
+                        {
+                            // Steps of 1.5 mm around the line where the four blocks meet, never on a seam itself.
+                            var target = right * (0.0015f * x + 0.0004f) + up * (0.0015f * y + 0.0007f);
+                            var ray = Vector3.Normalize(along + slant * (right + 0.7f * up));
+                            var hit = false;
+                            foreach (var (a, b) in new[] { (-1, -1), (-1, 1), (1, -1), (1, 1) })
+                                hit |= Hits(block, target - ray - extent * (a * right + b * up), ray);
+                            Check(hit, $"A wall of blocks {extent} has a hole at {target}.");
+                        }
+            }
+    }
+
+    /// <summary>Underground the lamp lights the rock but not the blocks. Their colors make up for it and stay in range above the ground.</summary>
+    internal static void BlocksMatchTheRockOfCaves()
+    {
+        var block = ConstructionVisuals.BuildMesh(new(0.125f)).Colors.ToArray().Average(static color => Luminance(Linear(color))) *
+            Enumerable.Range(1, 200).Average(static id => Luminance(Linear(ConstructionModels.BlockTint(ConstructionBlockType.StoneCube, (uint)id, ConstructionModels.CaveGain))));
+        var ratios = new List<string>();
+        foreach (var (depth, material) in new[] { (-2, CavePlanet.ShallowRock), (6, CavePlanet.ShallowRock), (6, CavePlanet.MiddleRock), (20, CavePlanet.DeepRock) })
+        {
+            var sun = CaveLight.Apply(new VolumeCamera(default, new(CavePlanet.Radius, 0, 0), Vector3.UnitY, Vector3.UnitX, 1, 0.08f, 150, Vector4.One, Vector4.One), depth).Sunlight!.Value;
+            var rock = Enumerable.Range(0, 400).Average(step => Luminance(Linear(CavePlanet.Color(new(CavePlanet.Radius - depth, step * 0.37, step * 0.21), material)!.Value)));
+            // Level ground under the sun and a wall under the lamp both face the light at about this angle.
+            var ratio = block * Luminance(sun.Ambient) / (rock * Luminance(sun.Ambient + 0.8f * sun.Direct));
+            ratios.Add(FormattableString.Invariant($"{depth} m {ratio:F2}"));
+            Check(ratio is > 0.65f and < 1.4f, $"A stone block at a depth of {depth} m is {ratio:F2} times as bright as the rock.");
+        }
+        Console.WriteLine($"PASS: brightness of stone blocks relative to lit rock by depth: {string.Join(", ", ratios)}. No renderer.");
+
+        static Vector3 Linear(uint color) => new Vector3(color & 255, color >> 8 & 255, color >> 16 & 255) / 255;
+        static float Luminance(Vector3 color) => Vector3.Dot(color, new(0.2126f, 0.7152f, 0.0722f));
+    }
+
+    private static bool Hits(RenderMesh mesh, Vector3 origin, Vector3 ray)
+    {
+        for (var index = 0; index < mesh.Indices.Length; index += 3)
+        {
+            var corner = mesh.Positions[(int)mesh.Indices[index]];
+            var (first, second) = (mesh.Positions[(int)mesh.Indices[index + 1]] - corner, mesh.Positions[(int)mesh.Indices[index + 2]] - corner);
+            var cross = Vector3.Cross(ray, second);
+            var area = Vector3.Dot(first, cross);
+            // Only a side that faces the eye is drawn.
+            if (area < 1e-9f)
+                continue;
+            var offset = origin - corner;
+            var u = Vector3.Dot(offset, cross) / area;
+            var v = Vector3.Dot(ray, Vector3.Cross(offset, first)) / area;
+            if (u >= 0 && v >= 0 && u + v <= 1)
+                return true;
+        }
+        return false;
     }
 
     // Inside the box, touching all of its sides, and with every triangle facing outward. Returns the volume of all parts.
