@@ -273,10 +273,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         {
             ConfirmRestoredLanding(terrain, restored);
             diagnostics?.Write("touchdown-restored", FormattableString.Invariant($"flightTick={restored.FlightTick} revision={restored.Revision}"));
-            Notice(slot.ReadOnly ? "Verified touchdown opened read-only.\nEsc for the session menu." : "Continued from a verified touchdown.");
+            Notice(slot.ReadOnly ? "Verified touchdown opened read-only.\nEsc for the session menu." : "Continued from a verified touchdown.",
+                severity: slot.ReadOnly ? HudSeverity.Warning : HudSeverity.Hint);
         }
         else if (slot?.ReadOnly == true)
-            Notice("Recovered checkpoint opened read-only.\nEsc for the session menu.");
+            Notice("Recovered checkpoint opened read-only.\nEsc for the session menu.", severity: HudSeverity.Warning);
         else if (cave is not null)
             Notice($"{Keys.MoveNames()} to explore | {Keys.Name(GameKey.Dig)} mine | {Keys.Name(GameKey.Fill)} fill\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave");
         else if (slot is not null)
@@ -1639,7 +1640,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             return;
         }
 
-        Notice(await PublishInventoryAsync(inventory, grant.State, token).ConfigureAwait(false)
-            ? $"Inventory: {CaveOre} ore" : "Ore grant held.");
+        if (await PublishInventoryAsync(inventory, grant.State, token).ConfigureAwait(false))
+            Notice($"Inventory: {CaveOre} ore");
+        else
+            Notice("Ore grant held.", severity: HudSeverity.Warning);
     }
 }
