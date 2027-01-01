@@ -186,11 +186,14 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Underground geology | Installed cave route verified; sun and head lamp light the cave worlds, visual approval open |
 | Biomes, fog and atmosphere | Workstation integration verified |
 | Sunlight and shadows | On by default on Far Horizon worlds; `WYU_WP15=off` disables them |
+| Sunlit and shaded sides on plants and rocks | Opt-in with `WYU_PROP_SUNLIGHT=on`; visual approval and GPU time open |
+| Fine structure on ground and cave walls | On by default with sunlight; `WYU_TERRAIN_GRAIN=off` disables it |
 | Props and vegetation | Integrated; solid trees and rocks, fading and natural plant shapes are on by default; CPU time in the dense scene passed; GPU and streaming qualification open; textured rocks, scree and gravel remain opt-in |
 | Mining, building and power | Stone and power supply checked in the game on the reference laptop; coal seams, workbench and modules not yet |
 | Saving, navigation and settings | Scanner, waypoints, key choice and full screen checked in the game on the reference laptop; copying and deleting worlds not yet |
 | Night sky, clouds, aurora, ground fog, distant hills and rain | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open |
-| Health, swimming and climate zones | Rules and tests only, not used in the game yet |
+| Health, death, temperature and heater | In the game; checked by automated tests, look and play on the reference laptop not yet |
+| Summit Sea: seas, lakes, mountains, climate zones and snow | Separately selected, unqualified preview; native runs with one seed passed; climate color preparation fails its CPU limit |
 | Modular craft and Twilight | Isolated, unqualified previews |
 | Orbital renderer evolution | Fixed grouped CPU preview and current-world admission foundations; installed acceptance remains blocked |
 
