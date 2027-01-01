@@ -33,7 +33,7 @@ About 6 % of the planet lies in high mountains. Everything above the ground leav
 | Distance fog | from 24 to 128 m on | eight times as far |
 
 - **Distance:** the ground is drawn to the horizon, with up to 45,000 triangles within 400 m, or 1,024 m in flight, and up to 160,000 beyond. The far plane lies 24 km away. Two metres of depth cannot be told apart at 2 km and twelve at 4 km.
-- **Evening:** light crosses such high air on a short way for its height, so a low sun would stay pale. The air scatters twice as much while the sun is low, and the noon does not change.
+- **Evening:** light crosses such high air on a short way for its height, so a low sun would stay pale. The air scatters 1.7 times as much while the sun is low, and the noon does not change.
 - **Rock and snow:** rock shows from 26 degrees and is darker than in the older worlds. Scree lies between 28 and 38 degrees at the foot of the walls. Snow holds on slopes of up to about 58 degrees, and steeper walls stay bare.
 - **Weather:** the clouds follow the place on the ground, not the height. A climb would otherwise cross a new weather region every 256 m.
 

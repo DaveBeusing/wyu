@@ -43,13 +43,13 @@ internal static class ReferenceSky
             : sky;
     }
 
-    // The light of a low sun crosses high air on a short way for its height, so the evening would stay blue. Twice the air while
-    // the sun is low brings back its red. The blue of the day does not change.
+    // The light of a low sun crosses high air on a short way for its height, so the evening would stay blue. More air while
+    // the sun is low brings back its red. Twice as much would turn the sky above brown. The blue of the day does not change.
     private static float Evening(float size, double radius, PlanetVector eye, Vector3 sun)
     {
         if (size <= radius / ReferencePlanet.RadiusMeters)
             return 1;
         var t = Math.Clamp(Vector3.Dot(Vector3.Normalize(ProceduralGlobe.Float(eye)), Vector3.Normalize(sun)) / .35f, 0, 1);
-        return 2 - t * t * (3 - 2 * t);
+        return 1.7f - .7f * t * t * (3 - 2 * t);
     }
 }
