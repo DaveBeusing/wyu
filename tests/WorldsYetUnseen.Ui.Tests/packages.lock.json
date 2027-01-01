@@ -133,7 +133,8 @@
           "Groundwork.Rendering.D3D12": "[0.1.0-dev.53176899773.1, 0.1.0-dev.53176899773.1]",
           "Groundwork.Simulation": "[0.1.0-dev.53176899773.1, 0.1.0-dev.53176899773.1]",
           "Groundwork.Voxels": "[0.1.0-dev.53176899773.1, 0.1.0-dev.53176899773.1]",
-          "WorldsYetUnseen.Gameplay": "[0.1.1, )"
+          "WorldsYetUnseen.Gameplay": "[0.1.1, )",
+          "WorldsYetUnseen.Interface": "[0.1.1, )"
         }
       },
       "worldsyetunseen.gameplay": {
@@ -141,6 +142,9 @@
         "dependencies": {
           "Groundwork.Voxels": "[0.1.0-dev.53176899773.1, 0.1.0-dev.53176899773.1]"
         }
+      },
+      "worldsyetunseen.interface": {
+        "type": "Project"
       }
     }
   }

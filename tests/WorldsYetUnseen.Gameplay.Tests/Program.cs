@@ -82,6 +82,13 @@ internal static class Program
             (nameof(SurvivalTests.OnlyAWornCoatWarms), SurvivalTests.OnlyAWornCoatWarms),
             (nameof(SurvivalTests.InvalidValuesAreRejected), SurvivalTests.InvalidValuesAreRejected),
         ];
+        (string Name, Action Run)[] hud =
+        [
+            (nameof(HudTests.VitalsFollowTheRulesAtTheirLimits), HudTests.VitalsFollowTheRulesAtTheirLimits),
+            (nameof(HudTests.TheSidebarKeepsItsWords), HudTests.TheSidebarKeepsItsWords),
+            (nameof(HudTests.PlacesAgreeWithTheBearing), HudTests.PlacesAgreeWithTheBearing),
+            (nameof(HudTests.AnUnchangedStateAllocatesNothing), HudTests.AnUnchangedStateAllocatesNothing),
+        ];
         (string Name, Action Run)[] craft =
         [
             (nameof(ModularCraftTests.AggregateFixtureAndGrid), ModularCraftTests.AggregateFixtureAndGrid),
@@ -209,6 +216,7 @@ internal static class Program
             args.Contains("--swimming-only", StringComparer.Ordinal) ? swimming :
             args.Contains("--summit-sea-only", StringComparer.Ordinal) ? summitSea :
             args.Contains("--survival-only", StringComparer.Ordinal) ? survival :
+            args.Contains("--hud-only", StringComparer.Ordinal) ? hud :
             args.Contains("--inventory-only", StringComparer.Ordinal) ? inventory :
             previewOnly ? twilight :
         [
@@ -243,7 +251,7 @@ internal static class Program
             .. power,
             .. swimming,
             .. summitSea,
-            .. survival,
+            .. survival, ..hud,
             .. craft,
         ];
         if (args.Contains("--measure-construction", StringComparer.Ordinal))
