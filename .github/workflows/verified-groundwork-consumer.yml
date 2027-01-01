@@ -216,6 +216,8 @@ jobs:
         run: |
           dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --world-catalogue-proof
           if ($LASTEXITCODE -ne 0) { throw 'World catalogue verification failed.' }
+          dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --summit-pass-contract-proof
+          if ($LASTEXITCODE -ne 0) { throw 'Summit pass observation contract failed.' }
       - name: Verify read-only world inspection and reproducible export without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: ./scripts/Test-WorldInspector.ps1
