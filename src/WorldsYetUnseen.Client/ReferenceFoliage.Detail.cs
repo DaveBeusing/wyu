@@ -9,6 +9,8 @@ namespace WorldsYetUnseen.Client;
 internal static partial class ReferenceFoliage
 {
     private const uint FirstDetailKey = 1030;
+    // Twigs and narrow leaves get thinner than a pixel sooner than a patch of grass and would flicker in the distance.
+    private const float ThinRange = 30;
     // Lichen and moss against the gray of a stone.
     private static readonly Vector3 Lichen = new(0.96f, 1, 0.88f);
     private static readonly Vector3 Bleached = new(0.300f, 0.270f, 0.225f);
@@ -19,6 +21,7 @@ internal static partial class ReferenceFoliage
     /// <summary>The models after the ground cover, in the order of <see cref="ReferenceDetailKind"/>.</summary>
     internal static D3D12PropAsset[] Detail => LazyDetail.Value;
 
+    /// <summary>The far shapes have fewer corners. They are a little wider, so that they cover as much ground in the same light as the near ones.</summary>
     internal static RenderMesh DetailMesh(ReferenceDetailKind kind, int lod)
     {
         var corners = new List<Corner>();
@@ -44,6 +47,10 @@ internal static partial class ReferenceFoliage
     /// <summary>Whether a model is a young tree. It stands upright on a slope, the others follow the ground.</summary>
     internal static bool IsUpright(ReferenceDetailKind kind) => kind is ReferenceDetailKind.YoungSpruce or ReferenceDetailKind.YoungBroadleaf;
 
+    /// <summary>Beyond it a model has faded out.</summary>
+    internal static float DetailRange(ReferenceDetailKind kind) =>
+        kind is ReferenceDetailKind.TallHerbs or ReferenceDetailKind.DryShrub or ReferenceDetailKind.Agave ? ThinRange : CoverRange;
+
     private static D3D12PropAsset Piece(ReferenceDetailKind kind)
     {
         var (near, far) = (DetailMesh(kind, 0), DetailMesh(kind, 1));
@@ -52,7 +59,7 @@ internal static partial class ReferenceFoliage
             reach = MathF.Max(reach, position.Length());
         foreach (var position in far.Positions)
             reach = MathF.Max(reach, position.Length());
-        return new(new(FirstDetailKey + (uint)kind, 1, reach * 1.0001f, CoverRange, 10, 13), near, far);
+        return new(new(FirstDetailKey + (uint)kind, 1, reach * 1.0001f, DetailRange(kind), 10, 13), near, far);
     }
 
     /// <summary>The brightest color of one piece.</summary>
@@ -142,7 +149,7 @@ internal static partial class ReferenceFoliage
             var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Tau * Random(seed + 6));
             var body = new Vector3[points.Length];
             for (var index = 0; index < points.Length; index++)
-                body[index] = place + Vector3.UnitY * (0.25f * shape.Y) + Vector3.Transform(points[index] * shape * (near ? 0.86f + 0.20f * Random(seed + 8 + (uint)index) : 0.98f), turn);
+                body[index] = place + Vector3.UnitY * (0.25f * shape.Y) + Vector3.Transform(points[index] * shape * (near ? 0.86f + 0.20f * Random(seed + 8 + (uint)index) : 1.16f), turn);
             for (var first = 0; first < triangles.Length; first += 3)
             {
                 Vector3 a = body[triangles[first]], b = body[triangles[first + 1]], c = body[triangles[first + 2]];
@@ -150,7 +157,7 @@ internal static partial class ReferenceFoliage
                 if (MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) < 0)
                     continue;
                 var normal = Vector3.Normalize(Vector3.Cross(b - a, c - a));
-                var color = new Vector3(StoneLight(normal, ReferenceSunlight.Props) * (0.86f + 0.14f * Random(seed + 90 + (uint)stone)));
+                var color = new Vector3(StoneLight(normal, ReferenceSunlight.Props) * (near ? 1 : 1.07f) * (0.86f + 0.14f * Random(seed + 90 + (uint)stone)));
                 for (var corner = 0; corner < 3; corner++)
                 {
                     var index = triangles[first + corner];
@@ -181,7 +188,7 @@ internal static partial class ReferenceFoliage
                 {
                     var seed = first + (uint)(whorl * 64 + branch * 4);
                     var outward = Around((branch + 0.5f * (whorl & 1) + 0.4f * Random(seed)) / branches);
-                    var aside = new Vector3(-outward.Z, 0, outward.X) * (reach * (near ? 0.20f : 0.50f));
+                    var aside = new Vector3(-outward.Z, 0, outward.X) * (reach * (near ? 0.20f : 0.31f));
                     var tip = low + outward * (reach * (0.85f + 0.25f * Random(seed + 1))) + Vector3.UnitY * (height * 0.035f);
                     var ridge = Vector3.Lerp(low, tip, 0.55f) + Vector3.UnitY * (height * 0.045f);
                     var tone = Vector3.One * (0.66f + 0.34f * Random(seed + 2));
@@ -190,7 +197,7 @@ internal static partial class ReferenceFoliage
                         corners.AddRange([Tone(root, tone * 0.35f), Tone(ridge - aside - drop, tone * 0.70f), Tone(tip, tone),
                             Tone(root, tone * 0.35f), Tone(tip, tone), Tone(ridge + aside - drop, tone * 0.80f)]);
                     else
-                        corners.AddRange([Tone(root + Vector3.UnitY * (height * 0.16f), tone * 0.45f), Tone(tip - aside, tone * 0.78f), Tone(tip + aside, tone * 0.78f)]);
+                        corners.AddRange([Tone(root + Vector3.UnitY * (height * 0.16f), tone * 0.48f), Tone(tip - aside, tone * 0.84f), Tone(tip + aside, tone * 0.84f)]);
                 }
             }
             // Stem and leading shoot.
@@ -224,7 +231,7 @@ internal static partial class ReferenceFoliage
                 var reach = height * 0.30f * MathF.Sin(MathF.PI * (0.16f + 0.80f * share)) * (0.35f + 0.65f * Random(own));
                 var place = Vector3.Lerp(foot, top, 0.24f + 0.76f * share) + outward * reach;
                 Leaf(corners, place, Vector3.UnitY * 1.1f + outward * (0.9f * Random(own + 1)) + Around(Random(own + 2)) * 0.5f, own + 3,
-                    (near ? 0.042f : 0.100f) * (0.7f + 0.3f * height), 0.45f + 0.35f * share + 0.20f * Random(own + 5));
+                    (near ? 0.042f : 0.094f) * (0.7f + 0.3f * height), 0.45f + 0.35f * share + 0.20f * Random(own + 5));
             }
         }
     }
@@ -238,7 +245,7 @@ internal static partial class ReferenceFoliage
             var seed = (uint)(index * 32 + 240_000);
             var foot = CoverPlace(index, count, seed) * 0.26f;
             var height = 0.05f + 0.11f * Random(seed + 2);
-            var cap = height * (0.45f + 0.35f * Random(seed + 3));
+            var cap = height * (0.45f + 0.35f * Random(seed + 3)) * (near ? 1 : 1.35f);
             var red = index % 4 == 1;
             var color = red ? new Vector3(1, 0.10f, 0.05f) : Vector3.Lerp(new(0.50f, 0.28f, 0.14f), new(0.85f, 0.62f, 0.36f), Random(seed + 4));
             var (rim, top) = (foot + Vector3.UnitY * (height * 0.80f), foot + Vector3.UnitY * (height * 1.12f));
@@ -293,7 +300,8 @@ internal static partial class ReferenceFoliage
                 var tip = root + outward * length + Vector3.UnitY * (length * (0.55f - 0.5f * Random(own + 1)));
                 var middle = Vector3.Lerp(root, tip, 0.5f) + Vector3.UnitY * (length * 0.18f);
                 var tone = FlowerLeaf * (0.58f + 0.30f * Random(own + 2));
-                corners.AddRange([Tone(root, tone * 0.5f), Tone(middle - wide * (length * 0.24f), tone), Tone(tip, tone), Tone(root, tone * 0.5f), Tone(tip, tone), Tone(middle + wide * (length * 0.24f), tone * 0.82f)]);
+                wide *= length * (near ? 0.24f : 0.42f);
+                corners.AddRange([Tone(root, tone * 0.5f), Tone(middle - wide, tone), Tone(tip, tone), Tone(root, tone * 0.5f), Tone(tip, tone), Tone(middle + wide, tone * 0.82f)]);
             }
             // Many small flowers make one flat head. Some stems are still green.
             var bloom = Random(seed + 6) < 0.25f ? FlowerLeaf : Vector3.Lerp(Vector3.One, new(0.95f, 0.72f, 0.80f), Random(seed + 7));
@@ -322,7 +330,7 @@ internal static partial class ReferenceFoliage
             var length = 0.46f + 0.22f * Random(seed + 1);
             var tip = outward * (length * (0.30f + 0.70f * share)) + Vector3.UnitY * (length * (1.05f - 0.75f * share));
             var bend = tip * 0.5f + Vector3.UnitY * (0.06f * length);
-            var wide = new Vector3(-outward.Z, 0, outward.X) * (near ? 0.007f : 0.020f);
+            var wide = new Vector3(-outward.Z, 0, outward.X) * (near ? 0.007f : 0.022f);
             var root = outward * 0.04f - Vector3.UnitY * 0.05f;
             corners.AddRange([Tone(root - wide, new(0.35f)), Tone(root + wide, new(0.35f)), Tone(bend, new(0.55f)), Tone(bend - wide * 0.7f, new(0.50f)), Tone(bend + wide * 0.7f, new(0.50f)), Tone(tip, new(0.85f))]);
             for (var twig = 0; twig < twigs; twig++)
@@ -332,7 +340,7 @@ internal static partial class ReferenceFoliage
                 var end = start + Vector3.Normalize(outward * 0.5f + Around(Random(own)) + Vector3.UnitY * (0.3f + 0.9f * Random(own + 1))) * (length * (0.16f + 0.18f * Random(own + 2)));
                 corners.AddRange([Tone(start - wide * 0.5f, new(0.50f)), Tone(start + wide * 0.5f, new(0.50f)), Tone(end, new(0.90f))]);
                 if (near || Random(own + 3) < 0.6f)
-                    Leaf(corners, end, outward + Vector3.UnitY + Around(Random(own + 4)), own + 5, near ? 0.018f : 0.060f, 0.80f + 0.20f * Random(own + 3));
+                    Leaf(corners, end, outward + Vector3.UnitY + Around(Random(own + 4)), own + 5, near ? 0.018f : 0.062f, 0.80f + 0.20f * Random(own + 3));
             }
         }
     }
@@ -355,14 +363,14 @@ internal static partial class ReferenceFoliage
             var along = outward * cos + Vector3.UnitY * sin;
             var tip = root + along * length + Vector3.UnitY * (0.04f * age);
             var belly = root + along * (0.42f * length) - Vector3.UnitY * (0.020f + 0.035f * cos);
-            var wide = aside * (0.050f + 0.018f * age);
+            var wide = aside * ((0.050f + 0.018f * age) * (near ? 1 : 1.25f));
             var lift = Vector3.UnitY * (0.045f * cos) - outward * (0.045f * sin);
             var tone = new Vector3(0.66f + 0.30f * Random(seed + 2)) * (age > 0.92f ? new Vector3(1, 0.72f, 0.60f) : Vector3.One);
             if (near)
                 corners.AddRange([Tone(root, tone * 0.35f), Tone(belly - wide + lift, tone * 0.95f), Tone(belly, tone * 0.62f), Tone(belly, tone * 0.62f), Tone(belly - wide + lift, tone * 0.95f), Tone(tip, tone * 0.85f),
                     Tone(root, tone * 0.35f), Tone(belly, tone * 0.62f), Tone(belly + wide + lift, tone * 0.85f), Tone(belly, tone * 0.62f), Tone(tip, tone * 0.85f), Tone(belly + wide + lift, tone * 0.85f)]);
             else
-                corners.AddRange([Tone(root, tone * 0.40f), Tone(belly - wide + lift, tone * 0.85f), Tone(tip, tone * 0.85f), Tone(root, tone * 0.40f), Tone(tip, tone * 0.85f), Tone(belly + wide + lift, tone * 0.76f)]);
+                corners.AddRange([Tone(root, tone * 0.44f), Tone(belly - wide + lift, tone * 0.92f), Tone(tip, tone * 0.90f), Tone(root, tone * 0.44f), Tone(tip, tone * 0.90f), Tone(belly + wide + lift, tone * 0.82f)]);
         }
     }
 
@@ -375,7 +383,7 @@ internal static partial class ReferenceFoliage
         {
             var seed = (uint)(cushion * 64 + 280_000);
             var foot = CoverPlace(cushion, count, seed) * 0.40f - Vector3.UnitY * 0.015f;
-            var size = 0.10f + 0.17f * Random(seed + 2);
+            var size = (0.10f + 0.17f * Random(seed + 2)) * (near ? 1 : 1.16f);
             var height = size * (0.38f + 0.20f * Random(seed + 3));
             var color = Random(seed + 4) < 0.22f ? new Vector3(1, 0.98f, 1) : Vector3.Lerp(new(0.62f, 0.80f, 0.55f), new(0.86f, 0.92f, 0.62f), Random(seed + 5));
             var top = foot + Vector3.UnitY * height;
@@ -384,7 +392,7 @@ internal static partial class ReferenceFoliage
                 var (low0, low1) = (Ring(side, 1, 0), Ring(side + 1, 1, 0));
                 if (!near)
                 {
-                    corners.AddRange([Tone(low0, color * 0.45f), Tone(top, color * 0.88f), Tone(low1, color * 0.45f)]);
+                    corners.AddRange([Tone(low0, color * 0.49f), Tone(top, color * 0.90f), Tone(low1, color * 0.49f)]);
                     continue;
                 }
                 var (high0, high1) = (Ring(side, 0.70f, 0.66f), Ring(side + 1, 0.70f, 0.66f));
@@ -403,7 +411,7 @@ internal static partial class ReferenceFoliage
     {
         const int leaves = 12;
         // Half widths of a heart-shaped leaf along its rib.
-        ReadOnlySpan<(float Along, float Wide)> outline = near ? [(-0.16f, 0.20f), (0.10f, 0.36f), (0.42f, 0.30f), (0.74f, 0.14f), (1, 0)] : [(0.12f, 0.36f), (1, 0)];
+        ReadOnlySpan<(float Along, float Wide)> outline = near ? [(-0.16f, 0.20f), (0.10f, 0.36f), (0.42f, 0.30f), (0.74f, 0.14f), (1, 0)] : [(0.12f, 0.39f), (1, 0)];
         for (var leaf = 0; leaf < leaves; leaf++)
         {
             var seed = (uint)(leaf * 8 + 290_000);
@@ -441,7 +449,7 @@ internal static partial class ReferenceFoliage
             var x = (2 * (ribbon + 0.5f) / ribbons - 1) * 1.25f;
             var place = new Vector3(x, 0.012f + 0.035f * Random(seed), 0.16f * MathF.Sin(2.6f * x) + 0.26f * (Random(seed + 1) - 0.5f));
             var along = Around(Random(seed + 2));
-            var aside = new Vector3(-along.Z, 0, along.X) * ((near ? 0.030f : 0.050f) * (0.7f + 0.6f * Random(seed + 3)));
+            var aside = new Vector3(-along.Z, 0, along.X) * ((near ? 0.030f : 0.068f) * (0.7f + 0.6f * Random(seed + 3)));
             var color = Vector3.Lerp(new(0.20f, 0.15f, 0.07f), new(0.20f, 0.26f, 0.10f), Random(seed + 4)) * (0.7f + 0.5f * Random(seed + 5));
             var steps = near ? 4 : 1;
             var step = (0.24f + 0.20f * Random(seed + 6)) / steps;

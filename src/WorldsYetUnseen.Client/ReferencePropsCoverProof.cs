@@ -208,7 +208,8 @@ internal sealed partial class ReferenceProps
             Check(Math.Abs(Length(prop.Position) - planet.Descriptor.RadiusMeters - ExpectedElevation(prop.Position)) < CoverDugMeters + .01,
                 $"{kind} grow on dug ground.");
             Check(!ClearsLandingPad(prop.Position), $"{kind} grow on the landing pad.");
-            Check(_assets[prop.Model].Model.Range == ReferenceFoliage.CoverRange, "A cover model has another range.");
+            Check(_assets[prop.Model].Model.Range == (prop.Model < FirstDetailModel ? ReferenceFoliage.CoverRange : ReferenceFoliage.DetailRange((ReferenceDetailKind)(prop.Model - FirstDetailModel))),
+                "A cover model has another range.");
         }
         var covered = _soft.Values.Count(static cell => cell.Placements.Any(static prop => prop.ModelIndex >= FirstCoverModel));
         Check(covered < CoverCellCapacity, "The ground cover reaches its limit of cells and ends in view.");

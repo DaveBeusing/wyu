@@ -99,7 +99,7 @@ Six more places on the same 64 m² hold what lies and grows between the patches.
 | Rain forest | large leaves, branches, young trees |
 | Beach of the sea | seaweed with shells up to 0.9 m, driftwood up to 1.5 m |
 
-Young trees prefer the edge of a group and stand upright, everything else follows the slope. Sun and salt bleach branches, and the color of the ground tints stones. Like the cover it is a picture only, within the same 42 m, and blocks, digging, the landing pad and `WYU_GROUND_COVER=off` remove it in the same way.
+Young trees prefer the edge of a group and stand upright, everything else follows the slope. Sun and salt bleach branches, and the color of the ground tints stones. Like the cover it is a picture only, within the same 42 m. Tall herbs, dry shrubs and agaves end at 30 m, because their thin parts flicker in the distance. Blocks, digging, the landing pad and `WYU_GROUND_COVER=off` remove it in the same way.
 
 | Model | Triangles near / far |
 | --- | ---: |
