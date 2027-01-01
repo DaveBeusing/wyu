@@ -18,12 +18,17 @@ never saved. Measurements with limits from the time before shadows set it to
 
 ## Sunlight on plants and rocks
 
-Trees, rocks, grass and other plants show a sunlit and a shaded side. They follow the same sun as the ground, so they
-darken where they turn away from it and at night. `WYU_PROP_SUNLIGHT=off` before the start gives all their sides the
-same light, and `WYU_WP15=off` does it with the terrain. The engine takes the direction of each triangle in the pixel
-shader (`VolumeCamera.PropSunlight`, `docs/architecture/prop-sunlight.md` in Groundwork). Meshes with their own maps already
-followed the sun and do not change. Cave worlds do not use it, because their stones hold the light of the lamp in their
-colors. Plants and rocks still receive no shadows. Frame time and look in the game are NOT RUN.
+`WYU_PROP_SUNLIGHT=on` before the start gives trees, rocks, grass and other plants a sunlit and a shaded side. They
+follow the same sun as the ground, so they darken where they turn away from it and at night. It is off by default until
+its look in the game is approved, and `WYU_WP15=off` removes it with the light of the terrain. The engine takes the
+direction of each triangle in the pixel shader (`VolumeCamera.PropSunlight`, `docs/architecture/prop-sunlight.md` in
+Groundwork). Meshes with their own maps already followed the sun and do not change. Cave worlds do not use it, because
+their stones hold the light of the lamp in their colors. Plants and rocks receive no shadows.
+
+It makes them darker by day. Computed from the meshes for the sun at 10, 30 and 60 degrees and the eye all around,
+without hidden faces or fog, plants and trunks keep 39 to 73 % of their mean brightness and rocks and scree 72 to 79 %.
+Rocks and scree normally hold light from above in their colors. With this option they do not, because they would get it
+twice and keep only 56 to 65 %. Frame time and look in the game are NOT RUN.
 
 ## Fine structure
 

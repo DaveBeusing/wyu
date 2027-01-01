@@ -14,8 +14,9 @@ internal static class ReferenceSunlight
     /// <summary>Fine structure on the ground and on cave walls. It needs the sunlight. WYU_TERRAIN_GRAIN=off leaves both smooth.</summary>
     internal static bool Grain { get; } = Enabled && IsEnabled(Environment.GetEnvironmentVariable("WYU_TERRAIN_GRAIN"));
 
-    /// <summary>A sunlit and a shaded side on plants and rocks without maps. WYU_PROP_SUNLIGHT=off gives all sides the same light.</summary>
-    internal static bool Props { get; } = Enabled && IsEnabled(Environment.GetEnvironmentVariable("WYU_PROP_SUNLIGHT"));
+    /// <summary>A sunlit and a shaded side on plants and rocks without maps. Only WYU_PROP_SUNLIGHT=on turns it on, because it darkens
+    /// them and its look in the game is not approved.</summary>
+    internal static bool Props { get; } = Enabled && Environment.GetEnvironmentVariable("WYU_PROP_SUNLIGHT") == "on";
 
     private static bool IsEnabled(string? mode) => mode != "off";
 

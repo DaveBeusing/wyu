@@ -27,6 +27,12 @@ internal static class ReferenceFoliageVerification
                 Require(MathF.Abs(near[band] - far[band]) < 0.35f, "The tree outline jumps when its detail changes.");
         }
 
+        // One light per face: from the colors or from the sun of the engine, never both.
+        var shades = new HashSet<uint>(ReferenceFoliage.Rock(0).Colors.ToArray()).Count;
+        Require(ReferenceSunlight.Props ? shades == 1 : shades > 8, "A plain rock must hold light in its colors only without sunlight on props.");
+        Require(MathF.Abs(ReferenceFoliage.StoneLight(Vector3.UnitY, sunlit: false) - ReferenceFoliage.StoneLight(-Vector3.UnitY, sunlit: true)) < 1e-6f,
+            "A level stone must keep its color in full sunlight.");
+
         var (rock, small) = (ReferenceFoliage.Bounds(ReferenceFoliage.Rock(0).Positions), ReferenceFoliage.Bounds(ReferenceFoliage.Rock(1).Positions));
         Require(Vector3.Distance(rock.Low, small.Low) < 0.01f && Vector3.Distance(rock.High, small.High) < 0.01f,
             "A plain rock changes its size with its detail.");
