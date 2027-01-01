@@ -116,7 +116,7 @@ internal static class StartTests
     internal static void NoExplanationIsCutOff()
     {
         foreach (var room in new[] { Wide, Compact, Large })
-        foreach (var (name, page, row) in StartSpecimen.Pages())
+        foreach (var (name, page, row) in StartSpecimen.Pages().Concat(SettingsSpecimen.Pages()))
         {
             // The world of the longest entry may lose its last words, the reasons may not.
             Whole(name, page, row, room);
