@@ -1,5 +1,6 @@
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 
@@ -51,23 +52,24 @@ internal sealed partial class VolumeExploration
             DescribeOutpost(current, aimed.Site, aimed.Part) is not { } description)
             return false;
         if (aimed.Site.Plan.Parts[aimed.Part].Kind != OutpostPartKind.Crate || IsSearched(current, aimed.Site, aimed.Part))
-            Notice(description);
+            Notice(HudText.Target(description), HudTopic.Device);
         else if (slot?.ReadOnly == true)
-            Notice("This world is read-only.");
+            Notice("This world is read-only.", HudTopic.Device, HudSeverity.Warning);
         else
         {
             var searched = OutpostOperations.Search(current.Outposts, current.Items, aimed.Site, aimed.Part);
-            Notice(searched.Status switch
+            var (text, severity) = searched.Status switch
             {
                 ConstructionStatus.Applied => await CommitStateAsync(terrain, current, current with
                 {
                     Items = searched.Inventory, Outposts = searched.Outposts, OreApproval = null
                 }, token).ConfigureAwait(false)
-                    ? $"Found {string.Join(" and ", searched.Received.Select(static found => $"{found.Quantity} {LowerName(found.Item)}"))}."
-                    : "The change was held. Nothing changed. Try again.",
-                ConstructionStatus.SaveBudget => "This world cannot keep more changes of old outposts.",
-                _ => "Your load is full. Make room first.",
-            });
+                    ? ($"Found {string.Join(" and ", searched.Received.Select(static found => $"{found.Quantity} {LowerName(found.Item)}"))}.", HudSeverity.Hint)
+                    : ("The change was held. Nothing changed. Try again.", HudSeverity.Warning),
+                ConstructionStatus.SaveBudget => ("This world cannot keep more changes of old outposts.", HudSeverity.Warning),
+                _ => ("Your load is full. Make room first.", HudSeverity.Warning),
+            };
+            Notice(text, HudTopic.Device, severity);
         }
         return true;
     }
@@ -85,29 +87,28 @@ internal sealed partial class VolumeExploration
         current.Outposts.IsOpened(site.Number, OutpostOperations.CrateOf(site.Plan, part));
 
     /// <summary>What the player sees at a part that is more than a wall, or null.</summary>
-    private string? OutpostHint(VolumeStreamingCoordinator terrain, PlanetWalkState player) =>
+    private HudTarget? FindOutpostTarget(VolumeStreamingCoordinator terrain, PlanetWalkState player) =>
         ReadInventory() is { } current && AimOutpost(terrain, player, current) is { } aimed
             ? DescribeOutpost(current, aimed.Site, aimed.Part) : null;
 
-    private string? DescribeOutpost(CaveInventory current, OutpostSite site, int part)
+    private HudTarget? DescribeOutpost(CaveInventory current, OutpostSite site, int part)
     {
-        var name = site.Plan.Parts[part].Kind switch
+        const string Broken = "It no longer works.";
+        return site.Plan.Parts[part].Kind switch
         {
-            OutpostPartKind.Crate when !IsSearched(current, site, part) => null,
-            OutpostPartKind.Crate => "Old crate\nEmpty.",
-            OutpostPartKind.Bed => "Old bed\nToo damp to sleep in.",
-            OutpostPartKind.Heater => "Old heater\nIt no longer works.",
-            OutpostPartKind.Workbench => "Old workbench\nIt no longer works.",
-            OutpostPartKind.Generator => "Old generator\nIt no longer works.",
-            OutpostPartKind.Battery => "Old battery\nIt no longer works.",
-            OutpostPartKind.Junction => "Old junction\nIt no longer works.",
-            _ => "",
+            OutpostPartKind.Crate when !IsSearched(current, site, part) =>
+                new(HudTargetKind.Device, "Old crate", [new(HudActionKind.Use, Keys.Name(GameKey.UseDevice), "search")]),
+            OutpostPartKind.Crate => Old("crate", "Empty."),
+            OutpostPartKind.Bed => Old("bed", "Too damp to sleep in."),
+            OutpostPartKind.Heater => Old("heater", Broken),
+            OutpostPartKind.Workbench => Old("workbench", Broken),
+            OutpostPartKind.Generator => Old("generator", Broken),
+            OutpostPartKind.Battery => Old("battery", Broken),
+            OutpostPartKind.Junction => Old("junction", Broken),
+            _ => null,
         };
-        return name switch
-        {
-            null => $"Old crate\n\n{Keys.Name(GameKey.UseDevice)} search",
-            "" => null,
-            _ => $"{name}\n\n{Keys.Name(GameKey.Build)}, then {Keys.Name(GameKey.Dismantle)} take apart for materials",
-        };
+
+        HudTarget Old(string name, string state) => new(HudTargetKind.Device, $"Old {name}",
+            [new(HudActionKind.Take, $"{Keys.Name(GameKey.Build)}, then {Keys.Name(GameKey.Dismantle)}", "take apart for materials")], state);
     }
 }

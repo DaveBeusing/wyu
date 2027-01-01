@@ -8,6 +8,7 @@ using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -45,7 +46,7 @@ internal sealed partial class VolumeExploration
         if (slot is null || slot.ReadOnly ||
             _ports.Committed.Read().Root is not VolumeWorldRoot { Player: not null })
         {
-            Notice("Flight needs a writable world and a verified player pose.");
+            Notice("Flight needs a writable world and a verified player pose.", HudTopic.Flight, HudSeverity.Warning);
             return (player, false);
         }
 
@@ -54,7 +55,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"V3 takeoff requires a confirmed surface position ({held}).");
             diagnostics?.Write("flight-held", $"launch surface {held}");
-            Notice(LaunchSurface.Describe(held, Keys.Name(GameKey.Flight)));
+            Notice(LaunchSurface.Describe(held, Keys.Name(GameKey.Flight)), HudTopic.Flight, HudSeverity.Warning);
             return (player, false);
         }
 
@@ -87,7 +88,7 @@ internal sealed partial class VolumeExploration
             if (scripted)
                 throw new InvalidOperationException($"Takeoff blocked: {blocked}.");
             diagnostics?.Write("flight-held", blocked);
-            Notice(LaunchSurface.Describe(padStatus, Keys.Name(GameKey.Flight)));
+            Notice(LaunchSurface.Describe(padStatus, Keys.Name(GameKey.Flight)), HudTopic.Flight, HudSeverity.Warning);
             return (player, false);
         }
         var flightObserverEnabled = R09ReadinessObserver.FlightEnabled(
@@ -547,7 +548,7 @@ internal sealed partial class VolumeExploration
                 "landing", false, _environmentTick, token).ConfigureAwait(false);
         diagnostics?.Write("touchdown", FormattableString.Invariant(
             $"tick={landing.FlightTick} revision={revision} overlay={digest}"));
-        Notice($"Touchdown confirmed. {Keys.Name(GameKey.Save)} saves this landing.");
+        Notice($"Touchdown confirmed. {Keys.Name(GameKey.Save)} saves this landing.", HudTopic.Flight);
         if (scripted)
             BiomeQueryCounters.Current?.Write("flight-near", "orbit");
         route?.Write();

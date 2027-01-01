@@ -7,6 +7,7 @@ using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static System.Buffers.Binary.BinaryPrimitives;
 using static WorldsYetUnseen.Client.FlightVector;
 using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
@@ -257,7 +258,8 @@ internal sealed partial class VolumeExploration
 
         // A crate gives everything once.
         AimAt(crate);
-        Check(OutpostHint(terrain, player) == "Old crate\n\nU search", $"The crate shows: {OutpostHint(terrain, player)}");
+        var shown = FindOutpostTarget(terrain, player) is { } seen ? HudText.Target(seen) : null;
+        Check(shown == "Old crate\n\nU search", $"The crate shows: {shown}");
         var contents = site.Plan.Contents(crate);
         Check((await UseAsync(crate).ConfigureAwait(false))?.StartsWith("Found ", StringComparison.Ordinal) == true &&
             contents.All(found => World().Items.Count(found.Item) == found.Quantity), "The crate gave something else.");
@@ -332,7 +334,7 @@ internal sealed partial class VolumeExploration
 
         async Task<string?> CommitAsync(BuildCommand command)
         {
-            _notice = null;
+            _notices.Clear();
             await CommitConstructionAsync(terrain, command, token).ConfigureAwait(false);
             return CurrentNotice;
         }
@@ -340,7 +342,7 @@ internal sealed partial class VolumeExploration
         async Task<string?> UseAsync(int part)
         {
             AimAt(part);
-            _notice = null;
+            _notices.Clear();
             Check(await HandlePowerAsync(terrain, player, new InputSnapshot(++sequence, [new(InputEventKind.Pressed, InputDevice.Keyboard, InputControl.U, sequence, 0, default, 0)],
                 [InputControl.U], null, false), token).ConfigureAwait(false), "U was not taken.");
             return CurrentNotice;
