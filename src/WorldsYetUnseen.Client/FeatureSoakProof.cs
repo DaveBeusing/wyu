@@ -663,7 +663,7 @@ internal sealed partial class VolumeExploration
             // What a heated room takes stays in the chests, out of the smelter.
             foreach (var (item, reserve) in RoomNeeds)
                 if (Math.Min(World.Items.Count(item), reserve - World.Items.Containers.Sum(owner => owner.Stacks.Where(stack => stack.Item == item).Sum(static stack => stack.Quantity))) is > 0 and var spare)
-                    await InventoryAsync(InventoryAction.Transfer, 0, World.Items.Containers[^1].Id, item, spare).ConfigureAwait(false);
+                    await PutAwayAsync(item, spare).ConfigureAwait(false);
             if (World.Items.Count(InventoryItem.Ore) > 0 && Device(PowerDeviceKind.Smelter).Input < PowerRules.OreCapacity)
                 await UseAsync(PowerDeviceKind.Smelter).ConfigureAwait(false);
             if (World.Items.Count(InventoryItem.Coal) > 0 && Device(PowerDeviceKind.FuelGenerator).Input < PowerRules.CoalCapacity)
@@ -696,14 +696,38 @@ internal sealed partial class VolumeExploration
             await StoreAsync().ConfigureAwait(false);
         }
 
-        /// <summary>Puts everything that the next cycle does not need into the last chest, and places a new chest beside it.</summary>
+        /// <summary>Puts everything that the next cycle does not need into the chests, and places a new one beside them.</summary>
         private async Task StoreAsync()
         {
             if (World.Items.Count(InventoryItem.Chest) != 0 && World.Items.Containers.Length < (planet is null ? 6 : 16))
                 await InventoryAsync(InventoryAction.PlaceChest, 0, 0, InventoryItem.Chest, 1).ConfigureAwait(false);
             foreach (var (item, keep) in new[] { (InventoryItem.Stone, 60), (InventoryItem.Ore, 24), (InventoryItem.Coal, 8), (InventoryItem.Metal, 12) })
                 if (World.Items.Count(item) - keep is > 0 and var spare)
-                    await InventoryAsync(InventoryAction.Transfer, 0, World.Items.Containers[^1].Id, item, spare).ConfigureAwait(false);
+                    await PutAwayAsync(item, spare).ConfigureAwait(false);
+        }
+
+        /// <summary>Fills the chests in reach, the last one first. When they are full, a new one follows if the player carries one.</summary>
+        private async Task PutAwayAsync(InventoryItem item, int quantity)
+        {
+            while (true)
+            {
+                foreach (var chest in World.Items.Containers.Where(Reaches).Reverse().ToArray())
+                    for (var part = quantity; part > 0;)
+                    {
+                        var stack = World.Items.Carried.First(stack => stack.Item == item);
+                        part = Math.Min(part, stack.Quantity);
+                        if (InventoryOperations.Transfer(World.Items, 0, chest.Id, stack.Slot, (ushort)part).Status != InventoryChangeStatus.Applied)
+                        {
+                            part /= 2;
+                            continue;
+                        }
+                        await RequestAsync(InventoryAction.Transfer, 0, chest.Id, stack.Slot, part).ConfigureAwait(false);
+                        part = quantity -= part;
+                    }
+                if (quantity == 0 || World.Items.Count(InventoryItem.Chest) == 0)
+                    return;
+                await InventoryAsync(InventoryAction.PlaceChest, 0, 0, InventoryItem.Chest, 1).ConfigureAwait(false);
+            }
         }
 
         private async Task WorkAsync()
@@ -866,11 +890,13 @@ internal sealed partial class VolumeExploration
         }
 
         /// <summary>Moves the player without a way, like the console does.</summary>
-        private async Task RelocateAsync(PlanetVector place)
+        private Task RelocateAsync(PlanetVector place) => RelocateAsync(ReturnPlaces(place));
+
+        private async Task RelocateAsync(IEnumerable<PlanetVector> places)
         {
             await game.DropWalkTerrainAsync().ConfigureAwait(false);
             await game.OpenMovementAsync(terrain, token).ConfigureAwait(false);
-            _player = await game.ReturnForProofAsync(terrain, _player, token, ReturnPlaces(place)).ConfigureAwait(false);
+            _player = await game.ReturnForProofAsync(terrain, _player, token, places).ConfigureAwait(false);
             await game.OpenMovementAsync(terrain, token).ConfigureAwait(false);
             // The next window comes from the place of the player, like after a walk.
             await LoadAsync(VolumeWorkClass.Movement, terrain.View.Frame, terrain.View.RendererEpoch, _player.Position).ConfigureAwait(false);
