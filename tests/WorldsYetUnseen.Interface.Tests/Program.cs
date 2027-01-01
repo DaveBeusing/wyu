@@ -21,6 +21,14 @@ internal static class Program
             (nameof(HudNoticeTests.NoticesEndOnTime), HudNoticeTests.NoticesEndOnTime),
             (nameof(HudNoticeTests.WarningsNameTheNextStep), HudNoticeTests.WarningsNameTheNextStep),
             (nameof(HudNoticeTests.TrendsShowTheDirection), HudNoticeTests.TrendsShowTheDirection),
+            (nameof(HudViewTests.NothingCoversAnything), HudViewTests.NothingCoversAnything),
+            (nameof(HudViewTests.AHealthyPlayerSeesOnlyTheReticle), HudViewTests.AHealthyPlayerSeesOnlyTheReticle),
+            (nameof(HudViewTests.LostHealthIsAlwaysExplained), HudViewTests.LostHealthIsAlwaysExplained),
+            (nameof(HudViewTests.ChangesStayFourSeconds), HudViewTests.ChangesStayFourSeconds),
+            (nameof(HudViewTests.PartsFadeAndReducedMotionSwitches), HudViewTests.PartsFadeAndReducedMotionSwitches),
+            (nameof(HudViewTests.RefusalsTakeThePlaceOfTheTarget), HudViewTests.RefusalsTakeThePlaceOfTheTarget),
+            (nameof(HudViewTests.AStillHudAllocatesNothing), HudViewTests.AStillHudAllocatesNothing),
+            (nameof(HudViewTests.TheMirrorKeepsTheSidebar), HudViewTests.TheMirrorKeepsTheSidebar),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)

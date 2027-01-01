@@ -49,6 +49,16 @@ internal static partial class ViewTests
             view.Update(new("Anzeigen und Schrift"), page);
             return view;
         });
+        foreach (var (name, frame) in HudViewTests.Frames())
+            yield return ($"hud {name}", page => Show(new HudView(new WideMeasure()), frame, page));
+    }
+
+    internal static ITextMeasure Wide { get; } = new WideMeasure();
+
+    internal static InterfaceView<TState> Show<TState>(InterfaceView<TState> view, TState state, InterfacePage page) where TState : IEquatable<TState>
+    {
+        view.Update(state, page);
+        return view;
     }
 
     internal static void EveryViewFitsEveryWindow()
@@ -60,7 +70,7 @@ internal static partial class ViewTests
             var page = InterfacePage.Fit(width, height, 1, player);
             var window = new Box(0, 0, page.Width, page.Height);
             var view = show(page);
-            Check(view.Marks.Length > 0 && view.Mirror.Length > 0, $"{name} is empty");
+            Check(view.Marks.Length > 0 && (view.Mirror.Length > 0 || name == "hud healthy"), $"{name} is empty");
             foreach (ref readonly var mark in view.Marks)
             {
                 var place = $"{name} at {width} x {height}, {player}: {mark}";

@@ -22,6 +22,7 @@ internal static class HudSurvival
         var seconds = new HudVital((BreathState.Capacity - breath.Used + SurvivalState.StepsPerSecond - 1) / SurvivalState.StepsPerSecond,
             breath.IsEmpty ? HudLevel.Danger : breath.IsWarned && underWater ? HudLevel.Warning :
             breath.Used > 0 ? HudLevel.Notable : HudLevel.Normal);
-        return new(health, warmth, seconds, harm, (water ?? air) is { } felt ? (int)Math.Round(felt) : null, water is not null);
+        return new(health, warmth, seconds, harm, (water ?? air) is { } felt ? (int)Math.Round(felt) : null, water is not null,
+            BreathState.Capacity / SurvivalState.StepsPerSecond);
     }
 }

@@ -30,9 +30,10 @@ public readonly record struct HudVital(int Value, HudLevel Level, HudTrend Trend
 /// <param name="Health">From 0 to 100.</param>
 /// <param name="Warmth">From -100 (hypothermia) over 0 to 100 (heat stroke). Rising means warmer.</param>
 /// <param name="Air">Seconds of breath.</param>
+/// <param name="AirSeconds">Seconds of a full breath.</param>
 /// <param name="Celsius">Temperature of the water, or else of the air, once it is known.</param>
 public readonly record struct HudVitals(HudVital Health, HudVital Warmth, HudVital Air, HudHarm Harm = HudHarm.None,
-    int? Celsius = null, bool InWater = false);
+    int? Celsius = null, bool InWater = false, int AirSeconds = 60);
 
 /// <summary>Turns a value that changes about once in a second into a direction. It is steady after a pause without a change.</summary>
 public struct HudTrendMeter
