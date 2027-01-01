@@ -214,7 +214,7 @@ internal static partial class GameHost
                 mouse = new PrototypeMouseLook(window, settings);
             var retrySmoke = scripted ? Environment.GetEnvironmentVariable("WYU_HOST_RETRY_SMOKE") : null;
             var orbitDemo = slot?.OrbitDemo ?? orbitSmoke;
-            renderHost.GroundTextures = planet is not null && !orbitDemo && ReferenceGround.IsShown(settings.Ground);
+            renderHost.GroundTextures = (planet is not null || slot?.Cave is not null) && !orbitDemo && ReferenceGround.IsShown(settings.Ground);
             if (renderHost.GroundTextures)
                 ReferenceGround.Start();
             string? orbitMaterialFallbackNotice = null;
@@ -306,7 +306,11 @@ internal static partial class GameHost
                 exploration.GroundTextures = biomes.HasGroundKinds;
             }
             if (slot?.Cave is { } cave)
+            {
+                exploration.GroundTextures = renderHost.GroundTextures;
+                cave.ShowGroundKinds(renderHost.GroundTextures ? Groundwork.Rendering.Textures.GroundTextureSet.Blend : null);
                 renderHost.SetCaveColors(cave);
+            }
             if (measureR09)
                 terrain = exploration.CreateTerrain();
             await using var earlyTerrain = terrain is null ? null

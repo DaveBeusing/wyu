@@ -189,7 +189,7 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Sunlit and shaded sides on plants and rocks | On by default with sunlight; `WYU_PROP_SUNLIGHT=off` disables it; visual approval and GPU time open |
 | Warm sunlight and blue skylight | On by default with sunlight; `WYU_SUN_COLOR=off` restores gray light; visual approval open |
 | Fine structure on ground and cave walls | On by default with sunlight; `WYU_TERRAIN_GRAIN=off` disables it |
-| Ground textures for grass, soil, rock, sand, snow and gravel | Opt-in under *Settings, Sky and hills, Ground textures*; visual approval and GPU time open |
+| Ground textures for grass, soil, rock, sand, snow, gravel and cave walls | Opt-in under *Settings, Sky and hills, Ground textures*; visual approval and GPU time open |
 | Props and vegetation | Integrated; solid trees and rocks, fading and natural plant shapes are on by default; CPU time in the dense scene passed; GPU and streaming qualification open; textured rocks, scree and gravel remain opt-in |
 | Mining, building and power | Stone and power supply checked in the game on the reference laptop; coal seams, workbench and modules not yet |
 | Saving, navigation and settings | Scanner, waypoints, key choice and full screen checked in the game on the reference laptop; copying and deleting worlds not yet |

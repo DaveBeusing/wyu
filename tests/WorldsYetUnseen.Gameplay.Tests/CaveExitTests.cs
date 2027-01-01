@@ -286,6 +286,45 @@ internal static class CaveExitTests
         static float Step(uint a, uint b) => Enumerable.Range(0, 3).Sum(channel => Math.Abs((int)(a >> 8 * channel & 255) - (int)(b >> 8 * channel & 255)));
     }
 
+    /// <summary>Rock and gravel come on top of the cave colors and leave them alone. Without ground textures the byte stays full.</summary>
+    internal static void CaveGroundsShowRockAndDust()
+    {
+        var (plain, textured) = (new CavePlanet(World, CavePlanet.Seed, coal: true), new CavePlanet(World, CavePlanet.Seed, coal: true));
+        textured.ShowGroundKinds((first, second, share) =>
+        {
+            Check((GroundKind)first == GroundKind.Rock && (GroundKind)second == GroundKind.Gravel, "A cave has other grounds than rock and gravel.");
+            return (byte)(16 * share + .5f);
+        });
+        var (ore, dusty) = (0, 0);
+        foreach (var rock in new[] { CavePlanet.ShallowRock, CavePlanet.MiddleRock, CavePlanet.DeepRock, CavePlanet.Ore, CavePlanet.Coal })
+            for (var index = 0; index < 400; index++)
+            {
+                var place = new PlanetVector(CavePlanet.Radius - 10 - index % 60, index * 7 % 50 - 25, index * 13 % 50 - 25);
+                Check(Top(place, Vector3.UnitY, rock) == 0 && Top(place, -Vector3.UnitX, rock) == 0, "A wall or a ceiling has gravel.");
+                var floor = Top(place, Vector3.UnitX, rock);
+                if (rock is CavePlanet.Ore or CavePlanet.Coal)
+                    ore = Math.Max(ore, floor);
+                else
+                    dusty += floor >= 9 ? 1 : 0;
+            }
+        Check(ore <= 4, $"Dust covers {ore} sixteenths of ore or coal.");
+        // Slate beside ore takes up to a third of its color and has less dust.
+        Check(dusty == 1200, $"Only {dusty} of 1200 places on the floor are dusty.");
+
+        // A world that opens again without the textures reads the byte as the strength of the fine structure.
+        textured.ShowGroundKinds(null);
+        var wall = new PlanetVector(CavePlanet.Radius - 20, 3, 4);
+        Check(textured.Surface(wall, Vector3.UnitY, CavePlanet.DeepRock) == plain.Surface(wall, Vector3.UnitY, CavePlanet.DeepRock),
+            "A wall without textures lost its fine structure.");
+
+        int Top(PlanetVector place, Vector3 normal, ushort rock)
+        {
+            var (color, old) = (textured.Surface(place, normal, rock)!.Value, plain.Surface(place, normal, rock)!.Value);
+            Check((color & 0xffffff) == (old & 0xffffff) && old >> 24 == 255, "The kinds of ground changed a cave color.");
+            return (int)(color >> 24);
+        }
+    }
+
     private static void RoundTrip(CavePlanet planet, double forward, double right)
     {
         var state = Start(planet);
