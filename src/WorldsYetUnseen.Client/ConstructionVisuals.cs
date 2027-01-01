@@ -32,7 +32,7 @@ internal sealed class ConstructionVisuals
     private ReferenceProps? _props;
     private CaveProps? _caveProps;
     private int _firstModel;
-    private float _colorGain = 1;
+    private Vector3 _colorGain = Vector3.One;
     private PropPublication _publication;
     private ConstructionState? _built;
     private System.Collections.Immutable.ImmutableArray<PowerCable> _cables = [];
@@ -66,7 +66,7 @@ internal sealed class ConstructionVisuals
             ConstructionModels.Shapes.Length + (LooseBodiesEnabled ? 1 : 0)];
         decorativeAssets.CopyTo(assets);
         _firstModel = decorativeAssets.Length;
-        _colorGain = caveProps is not null && ReferenceSunlight.Enabled ? ConstructionModels.CaveGain : 1;
+        _colorGain = caveProps is not null && ReferenceSunlight.Enabled ? ConstructionModels.CaveGain : Vector3.One;
         for (var shape = 0; shape < PlainExtents.Length; shape++)
             assets[_firstModel + shape] = ConstructionModels.BlockAsset(FirstModelId + (uint)shape, PlainExtents[shape], BuildMesh(PlainExtents[shape]));
         for (var shape = 0; shape < SolidExtents.Length; shape++)

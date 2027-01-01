@@ -45,14 +45,14 @@ internal static class ConstructionModelProof
     /// <summary>A wall of stone shows its blocks, but no block stands out or turns white.</summary>
     internal static void StoneBlocksAreGrayAndDiffer()
     {
-        var tints = Enumerable.Range(1, 200).Select(static id => ConstructionModels.BlockTint(ConstructionBlockType.StoneCube, (uint)id)).ToArray();
+        var tints = Enumerable.Range(1, 200).Select(static id => ConstructionModels.BlockTint(ConstructionBlockType.StoneCube, (uint)id, Vector3.One)).ToArray();
         Check(tints.Distinct().Count() > 100, "All stone blocks look the same.");
         foreach (var tint in tints)
         {
             var (red, green, blue) = (tint & 255, tint >> 8 & 255, tint >> 16 & 255);
             Check(tint >> 24 == 255 && green is > 90 and < 130 && Math.Abs((int)red - (int)blue) < 12, $"A stone block has the color {tint:x8}.");
         }
-        Check(ConstructionModels.BlockTint(ConstructionBlockType.StoneLong, 7) == ConstructionModels.BlockTint(ConstructionBlockType.StoneLong, 7),
+        Check(ConstructionModels.BlockTint(ConstructionBlockType.StoneLong, 7, Vector3.One) == ConstructionModels.BlockTint(ConstructionBlockType.StoneLong, 7, Vector3.One),
             "A block changed its color.");
     }
 
@@ -87,13 +87,24 @@ internal static class ConstructionModelProof
     /// <summary>Underground the lamp lights the rock but not the blocks. Their colors make up for it and stay in range above the ground.</summary>
     internal static void BlocksMatchTheRockOfCaves()
     {
-        var block = ConstructionVisuals.BuildMesh(new(0.125f)).Colors.ToArray().Average(static color => Luminance(Linear(color))) *
-            Enumerable.Range(1, 200).Average(static id => Luminance(Linear(ConstructionModels.BlockTint(ConstructionBlockType.StoneCube, (uint)id, ConstructionModels.CaveGain))));
+        var block = ConstructionVisuals.BuildMesh(new(0.125f)).Colors.ToArray().Average(static color => Luminance(ConstructionModels.Unpack(color))) *
+            Enumerable.Range(1, 200).Average(static id => Luminance(ConstructionModels.Unpack(ConstructionModels.BlockTint(ConstructionBlockType.StoneCube, (uint)id, ConstructionModels.CaveGain))));
+        foreach (var depth in new[] { -2, 20 })
+        {
+            var gray = Light(depth).Ambient * ConstructionModels.CaveGain;
+            Check(MathF.Max(gray.X, MathF.Max(gray.Y, gray.Z)) < 1.06f * MathF.Min(gray.X, MathF.Min(gray.Y, gray.Z)), $"Gray blocks are not gray at a depth of {depth} m.");
+        }
+        foreach (var shape in ConstructionModels.Shapes)
+        {
+            var bright = ConstructionModels.Brighten(shape.Near, ConstructionModels.CaveGain).Colors.ToArray();
+            Check(bright.Distinct().Count() == shape.Near.Colors.ToArray().Distinct().Count() &&
+                bright.All(static color => (color & 255) < 255 && (color >> 8 & 255) < 255 && (color >> 16 & 255) < 255), $"{shape.Type} loses its shading in caves.");
+        }
         var ratios = new List<string>();
         foreach (var (depth, material) in new[] { (-2, CavePlanet.ShallowRock), (6, CavePlanet.ShallowRock), (6, CavePlanet.MiddleRock), (20, CavePlanet.DeepRock) })
         {
-            var sun = CaveLight.Apply(new VolumeCamera(default, new(CavePlanet.Radius, 0, 0), Vector3.UnitY, Vector3.UnitX, 1, 0.08f, 150, Vector4.One, Vector4.One), depth).Sunlight!.Value;
-            var rock = Enumerable.Range(0, 400).Average(step => Luminance(Linear(CavePlanet.Color(new(CavePlanet.Radius - depth, step * 0.37, step * 0.21), material)!.Value)));
+            var sun = Light(depth);
+            var rock = Enumerable.Range(0, 400).Average(step => Luminance(ConstructionModels.Unpack(CavePlanet.Color(new(CavePlanet.Radius - depth, step * 0.37, step * 0.21), material)!.Value)));
             // Level ground under the sun and a wall under the lamp both face the light at about this angle.
             var ratio = block * Luminance(sun.Ambient) / (rock * Luminance(sun.Ambient + 0.8f * sun.Direct));
             ratios.Add(FormattableString.Invariant($"{depth} m {ratio:F2}"));
@@ -101,7 +112,8 @@ internal static class ConstructionModelProof
         }
         Console.WriteLine($"PASS: brightness of stone blocks relative to lit rock by depth: {string.Join(", ", ratios)}. No renderer.");
 
-        static Vector3 Linear(uint color) => new Vector3(color & 255, color >> 8 & 255, color >> 16 & 255) / 255;
+        static RenderSunlight Light(double depth) => CaveLight.Apply(new VolumeCamera(default, new(CavePlanet.Radius, 0, 0), Vector3.UnitY, Vector3.UnitX,
+            1, 0.08f, 150, Vector4.One, Vector4.One), depth).Sunlight!.Value;
         static float Luminance(Vector3 color) => Vector3.Dot(color, new(0.2126f, 0.7152f, 0.0722f));
     }
 

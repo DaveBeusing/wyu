@@ -13,8 +13,8 @@ internal static class ConstructionModels
     internal const int MaximumNearTriangles = 300;
     internal const int MaximumFarTriangles = 200;
     /// <summary>Blocks and devices get the ambient light alone. In the cave worlds their colors carry a part of what the lamp or
-    /// the sun adds to the rock, so that they are about as bright as the rock in both.</summary>
-    internal const float CaveGain = 1.8f;
+    /// the sun adds to the rock, so that they are about as bright as the rock in both. The ambient light is bluish, so red gains most and gray stays gray.</summary>
+    internal static readonly Vector3 CaveGain = new(2.0f, 1.8f, 1.5f);
     // Half the width of the joint between two blocks, and its color relative to the side.
     private const float Joint = 0.012f, JointShade = 0.55f;
     // Up to these distances a block shows its joints and a device its small parts.
@@ -73,25 +73,33 @@ internal static class ConstructionModels
         throw new ArgumentException("No device has this size.", nameof(extent));
     }
 
-    internal static D3D12PropAsset Asset(uint model, in Shape shape, float gain) =>
+    internal static D3D12PropAsset Asset(uint model, in Shape shape, Vector3 gain) =>
         new(new(model, 5, shape.Extent.Length() * 1.00001f, 1000, DeviceNear, DeviceFar), Brighten(shape.Near, gain), Brighten(shape.Far, gain));
 
     internal static D3D12PropAsset BlockAsset(uint model, Vector3 extent, RenderMesh plain) =>
         new(new(model, 5, extent.Length() * 1.00001f, 1000, BlockNear, BlockFar), JointedBlock(extent), plain);
 
     /// <summary>AABBGGRR. Stone blocks are gray like the rocks around them, and no two neighbors look quite the same.</summary>
-    internal static uint BlockTint(ConstructionBlockType type, uint id, float gain = 1)
+    internal static uint BlockTint(ConstructionBlockType type, uint id, Vector3 gain)
     {
         var hash = id * 0x9E3779B1u;
         var light = 0.90f + 0.20f * ((hash >> 24) / 255f);
         var warm = 0.03f * ((hash >> 16 & 255) / 127.5f - 1);
         // Blocks from ore in earlier saves stay apart from stone.
         var color = type is ConstructionBlockType.Cube or ConstructionBlockType.Long ? new Vector3(0.50f, 0.36f, 0.27f) : new(0.43f, 0.43f, 0.43f);
-        return Pack(color * (light * gain) * new Vector3(1 + warm, 1, 1 - warm));
+        return Pack(color * light * gain * new Vector3(1 + warm, 1, 1 - warm));
     }
 
-    internal static RenderMesh Brighten(RenderMesh mesh, float gain) => gain == 1 ? mesh :
-        RenderMesh.Create(mesh.Positions, mesh.Indices, [.. mesh.Colors.ToArray().Select(color => Scale(color, gain))]);
+    internal static RenderMesh Brighten(RenderMesh mesh, Vector3 gain) => gain == Vector3.One ? mesh :
+        RenderMesh.Create(mesh.Positions, mesh.Indices, [.. mesh.Colors.ToArray().Select(color => Pack(Compress(Unpack(color) * gain)))]);
+
+    // Light parts such as the pillow keep their shading instead of turning plain white.
+    private static Vector3 Compress(Vector3 color)
+    {
+        return new(Channel(color.X), Channel(color.Y), Channel(color.Z));
+
+        static float Channel(float value) => value <= 0.6f ? value : 1 - 0.4f * MathF.Exp((0.6f - value) / 0.4f);
+    }
 
     private static Shape BuildShape(ConstructionBlockType type)
     {
@@ -257,7 +265,7 @@ internal static class ConstructionModels
             var face = (uint)positions.Count;
             Add(inner, plain.Colors[side * 4]);
             // Dirt and shade gather in the joints.
-            var rim = Scale(plain.Colors[side * 4], JointShade);
+            var rim = Pack(Unpack(plain.Colors[side * 4]) * JointShade);
             Add(inner, rim);
             Add(outer, rim);
             // The template lists the corners of a side in the order of its outline.
@@ -280,8 +288,7 @@ internal static class ConstructionModels
         }
     }
 
-    private static uint Scale(uint color, float gain) =>
-        Pack(new Vector3(color & 255, color >> 8 & 255, color >> 16 & 255) * (gain / 255));
+    internal static Vector3 Unpack(uint color) => new Vector3(color & 255, color >> 8 & 255, color >> 16 & 255) / 255;
 
     private static uint Pack(Vector3 color) => 0xff000000u | Channel(color.X) | Channel(color.Y) << 8 | Channel(color.Z) << 16;
 

@@ -328,8 +328,9 @@ Stone blocks are gray like rocks, differ a little by block ID and show their joi
 the side itself, so a wall has no gaps. A block has 60 triangles there and 12 farther away. A device has 72 to 288 up to 24 to
 30 m and 60 to 192 farther away.
 
-Blocks and devices get the ambient light alone. In the cave worlds their colors are 1.8 times as bright, to make up for the
-lamp and the sun that light the rock. A stone block is then 0.66 to 1.08 times as bright as lit rock. With `WYU_WP15=off` the
+Blocks and devices get the ambient light alone. In the cave worlds their colors are 2.0, 1.8 and 1.5 times as
+bright in red, green and blue. That makes up for the lamp and the sun that light the rock, and for the bluish ambient light.
+Very light parts such as the pillow are compressed and keep their shading. A stone block is then 0.67 to 1.09 times as bright as lit rock. With `WYU_WP15=off` the
 colors stay as they are. `--action-feedback-contract-proof` checks the boxes, the triangles, that no two sides of a device overlap in one
 plane, that walls are tight and the brightness in caves.
 
