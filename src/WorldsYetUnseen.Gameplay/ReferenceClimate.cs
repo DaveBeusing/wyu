@@ -47,6 +47,8 @@ public sealed class ReferenceClimate
     private const double SandGrain = .45, SnowGrain = .3;
     // Metres above the water where no patch of sand reaches and where the last seaweed grows.
     private const double ShoreTop = 3.05, WeedEnd = -22;
+    // Depth in metres where seaweed starts, and the mean part of the floor that it covers.
+    private const double WeedStart = 1.2, WeedShare = .3;
     // Linear values like the rock of the Ember worlds: rust brown and almost black.
     private const uint OreColor = 0xff0e2048, CoalColor = 0xff060607;
     private const int CellSize = 64, CellSlots = 1024;
@@ -119,7 +121,12 @@ public sealed class ReferenceClimate
         return color;
     }
 
-    private uint Paint(PlanetVector position, ushort material, double level)
+    /// <summary>Color of level ground for a vertex that stands for a much wider piece of ground than one patch on a shore.
+    /// It has the mean of the patches, which would be random spots at such distances.</summary>
+    public uint WideColor(PlanetVector position, ushort material) =>
+        ReferencePlanet.IsDeposit(material) ? Color(position, material) : 0xff000000u | Paint(position, material, 1, wide: true);
+
+    private uint Paint(PlanetVector position, ushort material, double level, bool wide = false)
     {
         ReadPlace(position, out var temperature, out var moisture, out var height, out var water);
         height -= water;
@@ -134,7 +141,7 @@ public sealed class ReferenceClimate
         }
 
         if (height < ShoreTop)
-            PaintShore(position, temperature, height, level, ref red, ref green, ref blue, ref grain);
+            PaintShore(position, temperature, height, level, wide, ref red, ref green, ref blue, ref grain);
         // Rock shows from a slope of 26 degrees and covers everything from 41 degrees.
         if (level < RockStart)
         {
@@ -156,14 +163,15 @@ public sealed class ReferenceClimate
 
     // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
     // coasts rise slowly. The patches keep its edges from following one height.
-    private void PaintShore(PlanetVector position, double temperature, double height, double level,
+    private void PaintShore(PlanetVector position, double temperature, double height, double level, bool wide,
         ref double red, ref double green, ref double blue, ref double grain)
     {
         double patches = 0, tufts = 0;
-        if (height > WeedEnd)
+        if (height > WeedEnd && !wide)
         {
             patches = Noise(position.X * (1 / 7d), position.Y * (1 / 7d), position.Z * (1 / 7d), 4);
-            tufts = Noise(position.X * (1 / 3.2), position.Y * (1 / 3.2), position.Z * (1 / 3.2), 5);
+            if (height > -WeedStart)
+                tufts = Noise(position.X * (1 / 3.2), position.Y * (1 / 3.2), position.Z * (1 / 3.2), 5);
         }
         var shore = 1 - Smooth((height + .6 * patches + .35 * tufts - .9) / 1.3);
         if (shore <= 0)
@@ -178,10 +186,13 @@ public sealed class ReferenceClimate
             var line = Smooth(1 - Math.Abs(height + .3 * patches - .9) / .22) * Smooth((tufts + .1) / .7) * Smooth((level - .83) / .07);
             Blend(ref r, ref g, ref b, 92, 78, 56, .5 * line);
         }
-        else if (height > WeedEnd)
+        else if (height is > WeedEnd and < -WeedStart)
         {
-            // Meadows of seaweed, which need light and a mild sea.
-            var weed = Smooth((patches + .25 * tufts + .05) / .6) * Smooth((-height - 1.2) / 1.5) * Smooth((height - WeedEnd) / 8) * (.35 + .65 * warm);
+            // Meadows of seaweed, which need light and a mild sea. They are wider than the triangles of distant ground,
+            // so that they do not turn into random spots there. The small patches only shape their edges.
+            var meadow = wide ? WeedShare
+                : Smooth((Noise(position.X * (1 / 32d), position.Y * (1 / 32d), position.Z * (1 / 32d), 6) + .2 * patches + .05) / .6);
+            var weed = meadow * Smooth((-height - WeedStart) / 1.5) * Smooth((height - WeedEnd) / 8) * (.35 + .65 * warm);
             Blend(ref r, ref g, ref b, 52, 74, 44, .7 * weed);
         }
         Blend(ref red, ref green, ref blue, r, g, b, shore);

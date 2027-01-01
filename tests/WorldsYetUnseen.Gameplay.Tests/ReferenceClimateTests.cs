@@ -70,7 +70,7 @@ internal static class ReferenceClimateTests
         {
             var angle = walk * .7;
             var previous = Place(0);
-            for (var step = 1; step < 500; step++)
+            for (var step = 1; step < 800; step++)
             {
                 // A quarter of a metre per step, with a slope of 45 degrees. A shore is never that steep without turning to rock.
                 var next = Place(step);
@@ -87,8 +87,8 @@ internal static class ReferenceClimateTests
             PlanetVector Place(int step)
             {
                 var latitude = -80 + walk * 2.7 + step * .25 / Radius * 180 / Math.PI;
-                // From -4 m, one in five up to 4 m.
-                return At(latitude, angle, Math.Tau, step <= 160 ? -4 + step * .05 : 4 + (step - 160) * .25);
+                // One in five from below the seaweed to above the beach.
+                return At(latitude, angle, Math.Tau, step <= 560 ? -24 + step * .05 : 4 + (step - 560) * .25);
             }
         }
     }
@@ -190,6 +190,23 @@ internal static class ReferenceClimateTests
         Require(lowest is > .5 and < 1.4 && highest is > 1.7 and < 3, $"The edge of the beach follows one height: {lowest:F1} to {highest:F1} m.");
         Require(drift > places / 50 && drift < places / 2 && weed > places / 10 && weed < places / 2, $"{drift} drift lines and {weed} seaweed in {places} places.");
         Require(inland == places, "Sand lies above the beach.");
+
+        // The globe shows the mean of the patches. Between distant vertices, the ground does not turn into random spots.
+        double near = 0, wide = 0, jumps = 0;
+        const int spots = 4_000;
+        uint last = 0;
+        for (var index = 0; index < spots; index++)
+        {
+            var angle = index * 16 / Radius;
+            var place = new PlanetVector((Radius - 8) * Math.Sin(angle) * .8, (Radius - 8) * Math.Cos(angle), (Radius - 8) * Math.Sin(angle) * .6);
+            var color = climate.Color(place, 1) >> 8 & 255;
+            near += color;
+            wide += climate.WideColor(place, 1) >> 8 & 255;
+            jumps += index == 0 ? 0 : Math.Abs((double)color - last);
+            last = color;
+        }
+        Require(Math.Abs(near - wide) < .08 * near, $"The globe has a mean of {wide / spots:F0}, the ground {near / spots:F0}.");
+        Require(jumps / spots < 18, $"Neighbours at 16 m differ by {jumps / spots:F1} on average.");
     }
 
     internal static void ForestsShadeTheirFloor()
