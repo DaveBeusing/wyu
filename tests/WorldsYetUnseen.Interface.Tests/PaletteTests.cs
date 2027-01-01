@@ -6,7 +6,7 @@ internal static class PaletteTests
 {
     internal static void EveryTextIsReadableOverWhiteAndBlack()
     {
-        foreach (var (palette, limit) in new[] { (Palette.Standard, 4.5), (Palette.HighContrast, 7.0) })
+        foreach (var (palette, limit) in Enumerable.Range(Palette.MinimumOpacity, 15).Select(opacity => (Palette.WithOpacity(opacity), 4.5)).Append((Palette.HighContrast, 7.0)))
         {
             foreach (var (name, text) in new[]
             {

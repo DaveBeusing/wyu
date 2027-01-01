@@ -41,6 +41,12 @@ internal static class Program
             (nameof(StartTests.NewWorldsRefuseWrongSeedsAndNames), StartTests.NewWorldsRefuseWrongSeedsAndNames),
             (nameof(StartTests.LoadingInventsNoProgress), StartTests.LoadingInventsNoProgress),
             (nameof(StartTests.NoExplanationIsCutOff), StartTests.NoExplanationIsCutOff),
+            (nameof(SettingsTests.EverySettingCanBeChangedByItsRow), SettingsTests.EverySettingCanBeChangedByItsRow),
+            (nameof(SettingsTests.ApplyNeedsAChangeWithoutAConflict), SettingsTests.ApplyNeedsAChangeWithoutAConflict),
+            (nameof(SettingsTests.TheSizeChangesWhileThePageIsOpen), SettingsTests.TheSizeChangesWhileThePageIsOpen),
+            (nameof(SettingsTests.TheOpacityReachesThePanels), SettingsTests.TheOpacityReachesThePanels),
+            (nameof(SettingsTests.LeavingNamesWhatIsLostAndStartsSafe), SettingsTests.LeavingNamesWhatIsLostAndStartsSafe),
+            (nameof(SettingsTests.ARunningSaveLocksThePause), SettingsTests.ARunningSaveLocksThePause),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)

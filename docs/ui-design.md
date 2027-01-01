@@ -56,7 +56,7 @@ Contrast on the panel, in front of a black and in front of a white scene:
 
 | Name | Value | Use | Black | White |
 | --- | --- | --- | ---: | ---: |
-| Ink | `#0E1416` | Panels at 86 %, menus at 93 % | | |
+| Ink | `#0E1416` | Panels at 86 %, menus at 93 %, up to 100 % in the settings | | |
 | Paper | `#ECE6D8` | Text, icons, lines | 14.9 or more | 10.0 |
 | Muted | `#B4BBB6` | Secondary text, unavailable entries | 9.5 or more | 6.3 |
 | Signal | `#F2A33A` | Focus, chosen target, warning | 8.9 or more | 6.0 |
