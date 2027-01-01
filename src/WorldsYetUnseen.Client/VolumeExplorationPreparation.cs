@@ -22,7 +22,7 @@ internal sealed partial class VolumeExploration
     // The planned step runs in the first frame and would come late in the calls of the loop.
     private static IEnumerable<MethodBase> FirstSteps() =>
     [
-        typeof(D3D12Renderer).GetMethod(nameof(D3D12Renderer.StartAsync), Own)!,
+        typeof(D3D12Renderer).GetMethod(nameof(D3D12Renderer.StartAsync), [typeof(CancellationToken)])!,
         typeof(VolumeExploration).GetMethod(nameof(PlanWalkingStep), Own)!,
         typeof(ReferenceWalking).GetMethod(nameof(ReferenceWalking.TryPrepareExactStep), Own)!,
         typeof(VolumeExploration).GetMethod(nameof(ExploreAsync), Own)!
