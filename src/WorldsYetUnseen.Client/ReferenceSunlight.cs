@@ -31,6 +31,22 @@ internal static class ReferenceSunlight
         return new(light, 1);
     }
 
+    /// <summary>Gives the globe the light of the near ground, with the shade of the clouds if that has it.</summary>
+    /// <param name="near">The same camera after <see cref="Apply"/> and the picture effects.</param>
+    internal static VolumeCamera OverGlobe(VolumeCamera camera, VolumeCamera near) => near.Sunlight is not { } sun ? camera : camera with
+    {
+        Tint = GlobeTint(camera.Position, sun),
+        CloudShadows = near.CloudShadows is { } shade ? shade with { SunlightInColor = GlobeSunShare(camera.Position, sun) } : null,
+    };
+
+    // The tint holds sunlight and skylight in one color. Clouds may take only the first away.
+    private static Vector3 GlobeSunShare(PlanetVector position, RenderSunlight sun)
+    {
+        var up = Vector3.Normalize(ProceduralGlobe.Float(position));
+        var direct = Math.Max(0, Vector3.Dot(up, sun.Direction)) * sun.Direct;
+        return Vector3.Clamp(direct / Vector3.Max(direct + sun.Ambient, new(1e-6f)), Vector3.Zero, Vector3.One);
+    }
+
     internal static VolumeCamera Apply(VolumeCamera camera, ulong tick, double fraction, bool orbitDemo = false,
         bool propShadows = false)
     {
@@ -78,5 +94,14 @@ internal static class ReferenceSunlight
         if (Vector4.Distance(GlobeTint(new(0, 10, 0), sun), new(0.9f, 0.9f, 0.9f, 1)) > 1e-5f ||
             Vector4.Distance(GlobeTint(new(10, 0, 0), sun), new(0.3f, 0.3f, 0.3f, 1)) > 1e-5f)
             throw new InvalidOperationException("The globe must match level terrain under the same sunlight.");
+        // In full shade the globe keeps exactly the skylight, as the near ground does.
+        var eye = new PlanetVector(0, 10, 0);
+        var globe = new VolumeCamera(default, eye, Vector3.UnitX, Vector3.UnitY, 1, 0.08f, 100, Vector4.One, Vector4.One);
+        var near = globe with { Sunlight = sun, CloudShadows = new(Strength: 1) };
+        if (OverGlobe(globe, near) is not { Sunlight: null, CloudShadows: { Strength: 1 } shade } shaded ||
+            Vector3.Distance(new Vector3(shaded.Tint.X, shaded.Tint.Y, shaded.Tint.Z) * (Vector3.One - shade.SunlightInColor), sun.Ambient) > 1e-5f ||
+            OverGlobe(globe, near with { CloudShadows = null }).CloudShadows is not null || OverGlobe(globe, globe) != globe ||
+            OverGlobe(globe, near with { Sunlight = sun with { Direction = -Vector3.UnitY } }).CloudShadows!.Value.SunlightInColor != Vector3.Zero)
+            throw new InvalidOperationException("Clouds must take only the sunlight from the globe.");
     }
 }

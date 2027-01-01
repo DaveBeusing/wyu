@@ -559,8 +559,7 @@ internal sealed partial class VolumeExploration
         var supplied = camera;
         var suppliedNear = supplied.Sunlight.HasValue ? supplied :
             ApplySunlight(supplied, FlightPresentationClock((tick, 0), _previewTime).Tick, 0);
-        var expected = !far || texturedOrbit ? suppliedNear : suppliedNear.Sunlight is { } suppliedSun
-            ? supplied with { Tint = ReferenceSunlight.GlobeTint(supplied.Position, suppliedSun) } : supplied;
+        var expected = !far || texturedOrbit ? suppliedNear : ReferenceSunlight.OverGlobe(supplied, suppliedNear);
         // Production cameras start with neutral environment fields. Preserve the
         // fixed pose/projection while rebuilding exactly the synchronous weather,
         // sky and sunlight chain; never include await/logging in its CPU interval.
@@ -747,8 +746,7 @@ internal sealed partial class VolumeExploration
             var weather = Atmosphere(baseCamera.Position, visualTick);
             var environment = ApplySky(ApplyAtmosphere(baseCamera, weather), visualTick, 0, weather, (sampleTick, 0));
             var nearCamera = ApplySunlight(environment, visualTick, 0);
-            return !far || texturedOrbit ? nearCamera : nearCamera.Sunlight is { } sun
-                ? environment with { Tint = ReferenceSunlight.GlobeTint(environment.Position, sun) } : environment;
+            return !far || texturedOrbit ? nearCamera : ReferenceSunlight.OverGlobe(environment, nearCamera);
         }
     }
 }

@@ -821,7 +821,7 @@ internal static partial class ProceduralGlobe
         new(sequence, camera.Sky is not null || camera.Fog is not null ? camera.ClearColor : Space,
             new RenderScene(Matrix4x4.Identity, camera.Tint,
                 Matrix4x4.CreateLookTo(Float(camera.Position), camera.Forward, camera.Up), FieldOfView, 1f, 10_000f)
-            { Sunlight = camera.Sunlight, Water = camera.Water })
+            { Sunlight = camera.Sunlight, Water = camera.Water, CloudShadows = camera.CloudShadows })
         { Sky = camera.Sky };
 
     internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere)
