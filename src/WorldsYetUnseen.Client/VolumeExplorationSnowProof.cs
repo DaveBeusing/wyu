@@ -50,9 +50,9 @@ internal sealed partial class VolumeExploration
         Check(ConstructionAnchor.TryCreate(cold, out var anchor), "The snow fixture has no construction frame.");
         anchor = anchor with { Id = 1 };
         var roof = new ConstructionBlock(2, 1, 0, 1, 0, ConstructionBlockType.StoneCube, 0);
-        exploration._rainBuildings = new(1, 3, [anchor], [roof]);
+        exploration._rainBuildings = new(new(1, 3, [anchor], [roof]));
         Check(SnowPicture() is { GroundSnow: 0, Snow: 1 }, "A low construction roof admitted terrain whitening.");
-        exploration._rainBuildings = new(2, 3, [anchor], [roof with { X = 200 }]);
+        exploration._rainBuildings = new(new(2, 3, [anchor], [roof with { X = 200 }]));
         Check(SnowPicture() is { GroundSnow: 1 }, "A distant building suppressed outdoor whitening.");
         exploration._rainBuildings = null;
         Check(SnowPicture() is { GroundSnow: 1 }, "Removing local construction did not restore whitening.");

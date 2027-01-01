@@ -202,7 +202,7 @@ internal sealed partial class VolumeExploration
         if (ReadInventory() is not { } world)
             return null;
         var box = ConstructionCollision.TerrainEditBox(center, Descriptor.CellSizeMeters);
-        if (!world.Construction.Blocks.IsEmpty && Collision(world.Construction).Intersects(box))
+        if (Obstacles(world.Construction)?.Intersects(box) == true)
             return "Terrain fill is blocked by a construction footprint.";
         foreach (var owner in world.Items.Containers)
             if (ConstructionCollision.Intersects(box, InventoryDropSite.ContainerBody(owner.Position)))
