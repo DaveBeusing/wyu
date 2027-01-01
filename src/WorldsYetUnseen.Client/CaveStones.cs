@@ -39,6 +39,20 @@ internal static class CaveStones
     // The foot continues into the rock, so that no gap opens on an uneven wall.
     private const float Root = 0.2f;
 
+    // At scale one: the radius of the water and the ground above its foot that still leaves it whole.
+    internal const float WaterRadius = 0.6f;
+    internal const float WaterRise = 0.08f;
+
+    /// <summary>At scale one, how far a form reaches beside its foot and how deep the ground may lie there.</summary>
+    internal static (float Reach, float Drop) Footing(int kind) => kind switch
+    {
+        Slabs => (0.75f, 0.17f),
+        Scree => (0.65f, 0.08f),
+        Pool => (0.9f, 0.18f),
+        Plates => (0.95f, 0.25f),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
     /// <summary>Half width, height above the ground and half depth of a boulder at scale one.</summary>
     internal static readonly Vector3 BoulderShape = new(0.55f, 0.75f, 0.5f);
 
@@ -223,7 +237,7 @@ internal static class CaveStones
                     Face(a, c, b, 1);
                     Face(b, c, d, 1);
                 }
-                var (e, f) = (at + from * 1.04f - up * 0.14f, at + to * 1.04f - up * 0.14f);
+                var (e, f) = (at + from * 1.04f - up * 0.28f, at + to * 1.04f - up * 0.28f);
                 Face(c, e, d, 0.75f);
                 // Far away one corner of the lower edge is enough.
                 if (worn)

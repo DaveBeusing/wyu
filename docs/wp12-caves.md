@@ -16,7 +16,7 @@ The rocks have natural colors with layers and patches: brown basalt, gray slate,
 
 Dripstones, loose stones and boulders show the size and the distance of a cave. Boulders stand along the edge of every natural entrance, so it can be found from the surface. The places follow from the seed and the published ground. Nothing is saved. A dripstone leaves at least 2.3 m of headroom. Boulders are solid, everything else is passable, so no stone closes a narrow cave. No boulder stands within 3 m of a place where the player can start. Where few places fit, the edge still gets one boulder for every 8 m cell with a fitting place. In 40 worlds at least three boulders stand within 12 m of the start area.
 
-The debris follows the rock. Slate breaks into slabs and basalt into blocks, and both lie mostly beside walls. Plates of broken rock show through the dust of level floors. In wet places, where dripstones grow, still water stands in basins of lime, but only where the ground falls on no side. These forms stay below 0.45 m and are passable. Boulders, dripstones and stalagmites keep the places they had before these forms existed.
+The debris follows the rock. Slate breaks into slabs and basalt into blocks, and both lie mostly beside walls. Plates of broken rock show through the dust of level floors. In wet places, where dripstones grow, still water stands in basins of lime, but only where the ground neither falls on a side nor rises above the water. Slabs, blocks and plates lie only where the ground carries all of them, smaller ones where it is uneven. Ore and coal stay free of these forms, so they are as easy to find as before. These forms stay below 0.45 m and are passable. Boulders, dripstones and stalagmites keep the places they had before these forms existed.
 
 Ground that a player dug or filled stays empty, and stones keep 4 m distance to every block. A new block hides the stones around it, and a removed block brings them back.
 
@@ -25,13 +25,13 @@ The stones use the prop stream of the buildings. The terrain mesh does not chang
 | Place | Terrain triangles | Stone triangles in the worst view | Stones in range |
 | --- | ---: | ---: | ---: |
 | Entrance | 41,490 | 11,873 | 163 |
-| Side passage, 23 m deep | 147,382 | 8,733 | 163 |
-| Upper shaft, 52 m deep | 88,100 | 5,488 | 52 |
-| Deep caves, 76 m deep | not measured | 15,106 | 313 |
+| Side passage, 23 m deep | 147,382 | 8,876 | 160 |
+| Upper shaft, 52 m deep | 88,100 | 5,532 | 51 |
+| Deep caves, 76 m deep | not measured | 15,348 | 278 |
 
-The worst view is the worst direction from any place on the ground at the widest camera angle of 100 degrees. In 53 cave windows of nine worlds (Ember Caves 42 and Ember Seams with eight seeds) it selects at most 17,412 stone triangles, 17,509 before the debris and the pools existed. Rock in front of the stones is not counted, so the game draws less.
+The worst view is the worst direction from any place on the ground at the widest camera angle of 100 degrees. In 53 cave windows of nine worlds (Ember Caves 42 and Ember Seams with eight seeds) it selects at most 17,426 stone triangles, 17,509 before the debris and the pools existed. Rock in front of the stones is not counted, so the game draws less.
 
-The search for places runs on a worker and takes 18 ms per window in the median of the 53 windows and at most 45 ms after the first one. The debris and the pools did not make it slower. `--walking-preview-proof` checks the shapes, the places, the headroom, the triangles in the worst view, blocks and a dug room without a renderer. `WYU_CAVE_STONES=off` turns the stones off. Frame times on the reference workstation are not measured.
+The search for places runs on a worker and takes 19 ms per window in the median of the 53 windows, 2 ms of them for the debris and the pools, and at most 45 ms after the first one. `--walking-preview-proof` checks the shapes, the places, the headroom, the triangles in the worst view, blocks and a dug room without a renderer. `WYU_CAVE_STONES=off` turns the stones off. Frame times on the reference workstation are not measured.
 
 ## Windows qualification
 

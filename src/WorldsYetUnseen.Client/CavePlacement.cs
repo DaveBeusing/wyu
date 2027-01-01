@@ -27,6 +27,8 @@ internal sealed class CavePlacement(CavePlanet cave)
     private const double Headroom = 2.3;
     private const double LongestDripstone = 1.8;
     private const double LevelGround = 0.97;
+    // Ground that rises beside a form hides its edge. Only a wall is too high.
+    private const double MostRise = 0.7;
     // Lines are sampled in fixed parts, so a surface gets the same place whatever else the player has in range.
     private const int PartHeight = 6;
     // How far beside a place the ground may open for the place to count as the edge of an entrance.
@@ -228,52 +230,75 @@ internal sealed class CavePlacement(CavePlanet cave)
         else if (ordinal < 9 && steep > 0.65 && chance < Wetness(hit.Position))
             (kind, scale) = (CaveStones.Stalagmite, 0.6f + 1.1f * size);
         // Water gathers on level ground in the wet places.
-        else if (steep > LevelGround && chance > 0.45f && Wetness(hit.Position) > 0.35f &&
+        else if (steep > LevelGround && chance > 0.45f && hit.Material != CavePlanet.Ore && Wetness(hit.Position) > 0.35f &&
             HoldsWater(lease, hit.Position, up, 0.6f + 0.6f * size))
             (kind, scale) = (CaveStones.Pool, 0.6f + 0.6f * size);
         else if (chance < 0.6f)
-            (kind, scale) = Rubble(hit, up, hash, size);
+            (kind, scale) = Rubble(lease, hit, up, hash, size);
         // Elsewhere the rock shows through the dust.
-        else if (steep > 0.8 && chance < 0.95f)
-            (kind, scale) = (CaveStones.Plates, 0.7f + 0.5f * size);
+        else if (steep > 0.8 && chance < 0.95f && hit.Material != CavePlanet.Ore &&
+            Fit(lease, hit, CaveStones.Plates, 0.7f + 0.5f * size) is { } fitting)
+            (kind, scale) = (CaveStones.Plates, fitting);
         else
             return null;
         return Build(hit, hash, up, kind, scale);
     }
 
-    // Rock falls off walls, so its larger pieces lie beside them. Slate breaks into slabs and basalt into blocks.
-    private (int Kind, float Scale) Rubble(in VolumeRayHit hit, PlanetVector up, ulong hash, float size)
+    // Rock falls off walls, so its larger pieces lie beside them. Slate breaks into slabs and basalt into blocks. Ore stays
+    // as easy to find as before, and large pieces need ground below all of them.
+    private (int Kind, float Scale) Rubble(VolumeStreamingLease lease, in VolumeRayHit hit, PlanetVector up, ulong hash, float size)
     {
         var choice = (hash >> 32 & 255) / 256f;
-        if (choice < (IsBesideWall(hit.Position, up) ? 0.9f : 0.25f))
-            return hit.Material is CavePlanet.ShallowRock or CavePlanet.DeepRock
-                ? (CaveStones.Scree, 0.6f + 0.5f * size) : (CaveStones.Slabs, 0.6f + 0.6f * size);
-        return (CaveStones.Stones, 0.6f + 0.8f * size);
+        var kind = hit.Material is CavePlanet.ShallowRock or CavePlanet.DeepRock ? CaveStones.Scree : CaveStones.Slabs;
+        var scale = (kind == CaveStones.Scree ? 0.5f : 0.6f) * size + 0.6f;
+        return hit.Material != CavePlanet.Ore && choice < (IsBesideWall(hit.Position, up) ? 0.9f : 0.25f) && Fit(lease, hit, kind, scale) is { } fitting
+            ? (kind, fitting) : (CaveStones.Stones, 0.6f + 0.8f * size);
     }
 
     private bool IsBesideWall(PlanetVector foot, PlanetVector up)
     {
-        foreach (var beside in Around(Add(foot, Scale(up, 1.2)), up, 1.6))
-            if (cave.Field.SampleDensity(cave.Descriptor.SampleAt(beside).Vertex) < 0)
-                return true;
-        return false;
-    }
-
-    // Water stays only where the ground falls on no side. The rim of the basin covers a small step.
-    private static bool HoldsWater(VolumeStreamingLease lease, PlanetVector foot, PlanetVector up, float scale)
-    {
-        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[4];
-        foreach (var beside in Around(foot, up, 0.9 * scale))
-            if (lease.Raycast(Add(beside, Scale(up, 0.6)), Add(beside, Scale(up, -0.18 * scale)), hits, CaveTerrain.Queries).Status != VolumeQueryStatus.Contact)
-                return false;
-        return true;
-    }
-
-    private static PlanetVector[] Around(PlanetVector center, PlanetVector up, double reach)
-    {
+        const double reach = 1.6;
         var side = Scale(Unit(Cross(up, Math.Abs(up.Z) < 0.9 ? new PlanetVector(0, 0, 1) : new PlanetVector(1, 0, 0))), reach);
         var other = Cross(up, side);
-        return [Add(center, side), Subtract(center, side), Add(center, other), Subtract(center, other)];
+        var chest = Add(foot, Scale(up, 1.2));
+        return IsRock(Add(chest, side)) || IsRock(Subtract(chest, side)) || IsRock(Add(chest, other)) || IsRock(Subtract(chest, other));
+
+        bool IsRock(PlanetVector place) => cave.Field.SampleDensity(cave.Descriptor.SampleAt(place).Vertex) < 0;
+    }
+
+    // The size at which a form lies on the ground without a gap. Uneven ground still holds a smaller piece.
+    private static float? Fit(VolumeStreamingLease lease, in VolumeRayHit hit, int kind, float scale)
+    {
+        var (reach, drop) = CaveStones.Footing(kind);
+        foreach (var size in (ReadOnlySpan<float>)[scale, 0.65f * scale])
+            if (IsEven(lease, hit.Position, Unit(hit.Normal), reach * size, drop * size, MostRise))
+                return size;
+        return null;
+    }
+
+    // Water stays only where the ground falls on no side, and ground above its surface would cut it off.
+    private static bool HoldsWater(VolumeStreamingLease lease, PlanetVector foot, PlanetVector up, float scale)
+    {
+        var (reach, drop) = CaveStones.Footing(CaveStones.Pool);
+        return IsEven(lease, foot, up, reach * scale, drop * scale, MostRise) &&
+            IsEven(lease, foot, up, CaveStones.WaterRadius * scale, drop * scale, CaveStones.WaterRise * scale);
+    }
+
+    private static bool IsEven(VolumeStreamingLease lease, PlanetVector foot, PlanetVector up, double reach, double drop, double rise)
+    {
+        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[4];
+        var side = Unit(Cross(up, Math.Abs(up.Z) < 0.9 ? new PlanetVector(0, 0, 1) : new PlanetVector(1, 0, 0)));
+        var other = Cross(up, side);
+        for (var turn = 0; turn < 8; turn++)
+        {
+            var (sin, cos) = Math.SinCos(turn * Math.PI / 4);
+            var beside = Add(foot, Add(Scale(side, cos * reach), Scale(other, sin * reach)));
+            // A ray that starts in the rock leaves it without a contact on the way down.
+            if (lease.Raycast(Add(beside, Scale(up, rise)), Add(beside, Scale(up, -drop)), hits, CaveTerrain.Queries).Status != VolumeQueryStatus.Contact ||
+                Dot(hits[0].Normal, up) <= 0)
+                return false;
+        }
+        return true;
     }
 
     private static CaveStone Build(in VolumeRayHit hit, ulong hash, PlanetVector up, int kind, float scale)

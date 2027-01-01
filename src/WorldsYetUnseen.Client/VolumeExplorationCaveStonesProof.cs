@@ -41,6 +41,7 @@ internal sealed partial class VolumeExploration
 {
     // Half of the terrain triangles at an entrance.
     private const int MaximumDrawnTriangles = 20_000;
+    private const float LargestGap = 0.05f;
     // The widest camera angle of the game, in degrees.
     private const float WidestView = 100;
     private static readonly Guid StoneWorld = new("5d0f6d0a-0c7c-4a53-9a0e-5a1f6f7a4c11");
@@ -94,8 +95,8 @@ internal sealed partial class VolumeExploration
             var elapsed = await PlaceAsync(place).ConfigureAwait(false);
             var stones = props.Stones.Values.SelectMany(static cell => cell).ToArray();
             var kinds = stones.CountBy(static stone => stone.Kind).ToDictionary();
-            Check(kinds.GetValueOrDefault(CaveStones.Dripstone) >= 10 && kinds.GetValueOrDefault(CaveStones.Stones) >= 20 && kinds.GetValueOrDefault(CaveStones.Slabs) >= 4,
-                "The caves at the entrance have too few dripstones, stones or slabs to judge a distance.");
+            Check(kinds.GetValueOrDefault(CaveStones.Dripstone) >= 10 && kinds.GetValueOrDefault(CaveStones.Stones) >= 20,
+                "The caves at the entrance have too few dripstones or loose stones to judge a distance.");
             Check(kinds.GetValueOrDefault(CaveStones.Boulder) >= 4, "No boulders mark the entrance.");
             var nearest = stones.Where(static stone => stone.Kind == CaveStones.Boulder).Min(static stone => CavePlacement.StartDistance(stone.Foot));
             Check(nearest >= CavePlacement.StartClearance, $"A boulder stands {nearest:F1} m from the start.");
@@ -194,18 +195,36 @@ internal sealed partial class VolumeExploration
         }
     }
 
-    // Slabs come from slate and blocks from basalt. Water stays level.
+    // Slabs come from slate and blocks from basalt. Ore stays visible. Water is level and nothing floats.
     private static void CheckRock(VolumeStreamingLease lease, CaveStone stone)
     {
-        var up = Unit(stone.Foot);
-        if (stone.Kind == CaveStones.Pool)
-            Check(Vector3.Distance(Vector3.Transform(Vector3.UnitY, stone.Rotation), ProceduralGlobe.Float(up)) < 1e-3f, "A pool is not level.");
-        if (stone.Kind is not (CaveStones.Slabs or CaveStones.Scree))
+        if (stone.Kind is not (CaveStones.Slabs or CaveStones.Scree or CaveStones.Pool or CaveStones.Plates))
             return;
+        var up = Unit(stone.Foot);
+        var axis = Vector3.Transform(Vector3.UnitY, stone.Rotation);
+        if (stone.Kind == CaveStones.Pool)
+            Check(Vector3.Distance(axis, ProceduralGlobe.Float(up)) < 1e-3f, "A pool is not level.");
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[4];
         var ray = lease.Raycast(Add(stone.Foot, Scale(up, 0.2)), Add(stone.Foot, Scale(up, -0.2)), hits, CaveTerrain.Queries);
-        Check(ray.Count > 0 && (hits[0].Material is CavePlanet.ShallowRock or CavePlanet.DeepRock) == (stone.Kind == CaveStones.Scree),
+        Check(ray.Count > 0 && hits[0].Material is not (CavePlanet.Ore or CavePlanet.Coal), $"Cave stone {stone.Kind} hides ore.");
+        Check(stone.Kind is not (CaveStones.Slabs or CaveStones.Scree) ||
+            (hits[0].Material is CavePlanet.ShallowRock or CavePlanet.DeepRock) == (stone.Kind == CaveStones.Scree),
             $"Cave stone {stone.Kind} lies on the wrong rock.");
+        // The lower edge of every form lies in the ground.
+        var positions = CaveStones.Assets[stone.Kind].Near.Positions;
+        var lowest = ReferenceFoliage.Bounds(positions).Low.Y;
+        var deepest = 0f;
+        foreach (var position in positions)
+            if (stone.Kind != CaveStones.Scree && position.Y < lowest + 0.1f)
+            {
+                var place = Vector3.Transform(position * stone.Scale, stone.Rotation);
+                var bottom = Add(stone.Foot, new PlanetVector(place.X, place.Y, place.Z));
+                var high = Add(bottom, new PlanetVector(axis.X, axis.Y, axis.Z));
+                var low = Add(bottom, Scale(new PlanetVector(axis.X, axis.Y, axis.Z), -2));
+                if (lease.Raycast(high, low, hits, CaveTerrain.Queries).Status == VolumeQueryStatus.Contact)
+                    deepest = MathF.Max(deepest, (float)Length(Subtract(hits[0].Position, high)) - 1);
+            }
+        Check(deepest < LargestGap, $"Cave stone {stone.Kind} of size {stone.Scale:F2} floats {deepest:F2} m above the ground.");
     }
 
     /// <summary>The deep caves have the most stones, and only there every kind of rock debris and water occurs together.</summary>
