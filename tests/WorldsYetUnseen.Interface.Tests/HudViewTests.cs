@@ -22,7 +22,15 @@ internal static class HudViewTests
         yield return ("diving", Still(Calm with { Vitals = Healthy with { Air = new(12, HudLevel.Warning, HudTrend.Falling), Celsius = 7, InWater = true }, Guide = Swim }));
         yield return ("overloaded", Still(Calm with { Load = new(34_200, 30_000, 31_000, 40_000, HudLevel.Warning) }));
         yield return ("held", Still(Calm with { Load = new(64_200, 30_000, 31_000, 40_000, HudLevel.Danger), Hold = new(HudHoldKind.Overload, "Movement held by carried load", "I inventory") }));
-        yield return ("building", Still(Calm with { Tool = new(HudToolKind.Build, 0, "Reinforced window") }));
+        yield return ("building", Still(Building));
+        yield return ("building in trouble", Still(Building with
+        {
+            Vitals = Cold with { Air = new(0, HudLevel.Danger), Harm = HudHarm.Cold | HudHarm.NoAir }, Load = new(64_200, 30_000, 131_000, 140_000, HudLevel.Danger),
+            Hold = new(HudHoldKind.Overload, "Movement held by carried load", "I inventory"),
+        }, notices: [.. Long, ("Aim at a generator, battery, smelter, workbench, heater or junction within 4 m.\nMove closer.", HudTopic.Build, HudSeverity.Warning)]));
+        yield return ("question", Still(Building with { Build = Strip with { Question = new("Dismantle would overload you", "34.2/30 kg · 31/40 L\nLoad 114 % · weight limits", [new(HudActionKind.Confirm, "Enter", "confirm"), new(HudActionKind.Cancel, "Esc", "cancel")]) } }));
+        yield return ("bars", Still(Calm with { Target = Bars }));
+        yield return ("bars held", Still(Calm with { Vitals = Cold, Target = Bars }, notices: Long));
         yield return ("refused", Still(Calm with { Target = Workbench }, notices: [("This world is read-only.", HudTopic.Device, HudSeverity.Warning)]));
         yield return ("loading", Still(Calm with { Hold = new(HudHoldKind.Loading, "Loading planet terrain", "\nFar Horizon\nSeed 42\nGenerator 7\n\nWaiting for safe collision and presentation") }));
         yield return ("longest", Still(Calm with
@@ -35,6 +43,16 @@ internal static class HudViewTests
             notices: [.. Long, ("Mining blocked. Terrain retained.\nThe pack cannot hold 27 stone and 3 ember ore. Remove something first.\nA small hole may still work. H switches.", HudTopic.Terrain, HudSeverity.Warning)]));
     }
 
+    private static readonly HudBuild Strip = new("coal generator", 2, [new("ore", 12, 4), new("stone", 20, 0)], false, false, "Carry the ore required by the block.", null,
+        [.. Enumerable.Range(1, 9).Select(static key => new HudBlock((Icon)((int)Icon.Block + key - 1), $"Num {key}", "workbench", 120 * (key % 2)))],
+        [new(HudActionKind.Place, "Left mouse", "place"), new(HudActionKind.Dismantle, "X", "dismantle"), new(HudActionKind.Cable, "C", "cable"),
+            new(HudActionKind.Turn, "R/Shift+R", "turn"), new(HudActionKind.Snap, "G", "snap"), new(HudActionKind.NewGrid, "N", "new grid"), new(HudActionKind.Close, "B/Esc", "close")]);
+    private static readonly HudState Building = Calm with { Tool = new(HudToolKind.Build, 0, "coal generator"), Build = Strip };
+    private static readonly HudTarget Bars = Workbench with
+    {
+        Reading = new([new("FINISHED", "1 / 3", 1 / 3f), new("NEXT", "40 %", .4f), new("MADE", "3.0 kW", .5f), new("USED", "3.0 kW", .5f, HudLevel.Warning), new("STORED", "120.5/120.0 kWh", 1)],
+            "Dig module: 1 finished · 2 to do · next 40 %\nUses 1.0 of 1.0 kW", "POWER SHORTAGE: 1.0 kW missing")
+    };
     private static readonly HudVitals Cold = Healthy with
     {
         Health = new(61, HudLevel.Danger, HudTrend.Falling), Warmth = new(-100, HudLevel.Danger, HudTrend.Falling), Harm = HudHarm.Cold, Celsius = -38
@@ -172,7 +190,7 @@ internal static class HudViewTests
     {
         var wall = new HudHold(HudHoldKind.Terrain, "Movement held", "Contact");
         foreach (var (name, state) in new[] { ("device", Calm with { Target = Workbench }), ("wall", Calm with { Target = Workbench, Hold = wall }),
-            ("load", Calm with { Hold = new(HudHoldKind.Overload, "Movement held by carried load", "I inventory") }) })
+            ("building", Building), ("load", Calm with { Hold = new(HudHoldKind.Overload, "Movement held by carried load", "I inventory") }) })
         foreach (var refused in new[] { false, true })
         foreach (var (width, height) in new[] { (960, 540), (1280, 720), (1920, 1080) })
         {

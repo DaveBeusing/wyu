@@ -24,22 +24,22 @@ internal sealed partial class VolumeExploration
         var inventory = ReadInventory();
         var load = inventory?.Items.Load;
         var loadHeld = load?.MovementHeld == true;
-        var panel = _constructionOpen ? _buildPanel : null;
+        var build = _constructionOpen ? ReadBuild(inventory) : null;
         var hold = ReadHold(status, loadHeld);
         var target = _constructionOpen || loadHeld ? null : FindUsableTarget(terrain, state);
         HudGuide? guide = null;
-        if (panel is null && hold is null)
+        if (build is null && hold is null)
         {
             guide = cave is null ? GuideSwimmer(state.Position) : GuideInCave(terrain, state);
             if (target is null && (cave is null || guide!.Kind == HudGuideKind.CaveExit))
                 target = FindGroundTarget(terrain, state);
         }
         return new(PlanetName, ReadVitals(inventory, state.Position, now), hold, target, guide,
-            _constructionOpen ? new(HudToolKind.Build, 0, BlockName(_buildType))
+            _constructionOpen ? new(HudToolKind.Build, 0, BuildStrip.Name(_buildType))
                 : new(HudToolKind.Dig, 2 * DigHalfWidth + 1, cave is not null ? null : _material == ReferenceTerrainMaterial.Basalt ? "basalt" : "ochre stone"),
             load is { } carried ? new(carried.Weight, carried.WeightCapacity, carried.Volume, carried.VolumeCapacity,
                 carried.MovementHeld ? HudLevel.Danger : carried.Overloaded ? HudLevel.Warning : HudLevel.Normal) : default,
-            ReadCarried(inventory), _notices.Read(now), _notices.Latest(now), ReadWayfinding(state), panel);
+            ReadCarried(inventory), _notices.Read(now), _notices.Latest(now), ReadWayfinding(state), build);
     }
 
     /// <summary>Publishes a state to the sidebar. Text is written only when the state has changed.</summary>

@@ -210,6 +210,10 @@ internal static class Program
             (nameof(WorkScreenTests.TheMouseWorksBothScreens), WorkScreenTests.TheMouseWorksBothScreens),
             (nameof(WorkScreenTests.EveryPageFitsEveryWindow), WorkScreenTests.EveryPageFitsEveryWindow),
             (nameof(WorkScreenTests.UnchangedScreensDoNoWork), WorkScreenTests.UnchangedScreensDoNoWork),
+            (nameof(BuildStripTests.DevicesShowTheirValuesAsBars), BuildStripTests.DevicesShowTheirValuesAsBars),
+            (nameof(BuildStripTests.TheStripCountsWhatIsMissing), BuildStripTests.TheStripCountsWhatIsMissing),
+            (nameof(BuildStripTests.TheSidebarKeepsTheWordsOfBuilding), BuildStripTests.TheSidebarKeepsTheWordsOfBuilding),
+            (nameof(BuildStripTests.EveryStateFitsEveryWindow), BuildStripTests.EveryStateFitsEveryWindow),
         ];
         (string Name, Action Run)[] aurora =
         [

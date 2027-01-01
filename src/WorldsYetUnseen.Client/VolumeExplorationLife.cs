@@ -240,7 +240,7 @@ internal sealed partial class VolumeExploration
         _workbench.Close();
         _buildPreview = null;
         _buildRefund = null;
-        _buildPanel = null;
+        _buildQuestion = null;
         _waypoints.Close();
         if (overlay is not null)
             overlay.Reticle = cave is not null;
