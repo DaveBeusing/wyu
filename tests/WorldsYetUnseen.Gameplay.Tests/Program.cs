@@ -95,6 +95,9 @@ internal static class Program
             (nameof(ModularCraftTests.ManualActuatorsProducePhysicalWrenches), ModularCraftTests.ManualActuatorsProducePhysicalWrenches),
             (nameof(ModularCraftTests.CompletionStagesMotionAndDebitTogether), ModularCraftTests.CompletionStagesMotionAndDebitTogether),
             (nameof(ModularCraftTests.InvalidAndInsufficientReserveStayBounded), ModularCraftTests.InvalidAndInsufficientReserveStayBounded),
+            (nameof(InstrumentReadingTests.TurnRatesFollowTheKeys), InstrumentReadingTests.TurnRatesFollowTheKeys),
+            (nameof(InstrumentReadingTests.ChargeNamesWhatTheDrivesCanDo), InstrumentReadingTests.ChargeNamesWhatTheDrivesCanDo),
+            (nameof(InstrumentReadingTests.EveryLegHasItsName), InstrumentReadingTests.EveryLegHasItsName),
         ];
         (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock),
             (nameof(ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions), ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions),

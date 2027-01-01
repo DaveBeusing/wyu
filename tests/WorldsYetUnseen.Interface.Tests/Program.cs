@@ -29,6 +29,10 @@ internal static class Program
             (nameof(HudNoticeTests.NoticesEndOnTime), HudNoticeTests.NoticesEndOnTime),
             (nameof(HudNoticeTests.WarningsNameTheNextStep), HudNoticeTests.WarningsNameTheNextStep),
             (nameof(HudNoticeTests.TrendsShowTheDirection), HudNoticeTests.TrendsShowTheDirection),
+            (nameof(InstrumentTests.OnlyOneInstrumentIsShown), InstrumentTests.OnlyOneInstrumentIsShown),
+            (nameof(InstrumentTests.EveryTextHasItsOwnPlace), InstrumentTests.EveryTextHasItsOwnPlace),
+            (nameof(InstrumentTests.DigitsDoNotFlicker), InstrumentTests.DigitsDoNotFlicker),
+            (nameof(InstrumentTests.TheTextKeepsItsWords), InstrumentTests.TheTextKeepsItsWords),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)
