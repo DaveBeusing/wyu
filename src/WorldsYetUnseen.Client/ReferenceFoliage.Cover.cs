@@ -28,7 +28,7 @@ internal static partial class ReferenceFoliage
         [.. Enumerable.Range(0, (int)ReferenceCoverKind.Reeds).Select(static kind => Patch((ReferenceCoverKind)kind))]);
 
     /// <summary>The models of the ground cover, in the order of <see cref="ReferenceCoverKind"/>. All models of a world and of
-    /// the buildings share the 48 places of one stream.</summary>
+    /// the buildings share the 64 places of one stream.</summary>
     internal static D3D12PropAsset[] Cover => LazyCover.Value;
 
     internal static RenderMesh CoverMesh(ReferenceCoverKind kind, int lod) => kind switch

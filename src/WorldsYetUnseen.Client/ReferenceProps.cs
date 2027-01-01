@@ -528,8 +528,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
             (rotation, offset) = ReferenceStones.Rest(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z)), spin, scale);
             tint = ReferenceStones.Tint(hash);
         }
-        // A fallen trunk and the ground cover lie along the slope.
-        else if (kind == (int)ReferencePlant.DeadWood || kind >= FirstCoverModel)
+        // A fallen trunk, the ground cover and most small things lie along the slope.
+        else if (kind == (int)ReferencePlant.DeadWood || kind >= FirstCoverModel && !ReferenceFoliage.IsUpright((ReferenceDetailKind)(kind - FirstDetailModel)))
             rotation = ReferenceStones.Tilt(Vector3.Normalize(new((float)ground.X, (float)ground.Y, (float)ground.Z))) * spin;
         return new(ordinal, kind, new Vector3((float)delta.X, (float)delta.Y, (float)delta.Z) + offset, rotation, scale, tint);
     }
@@ -576,7 +576,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     {
         var assets = texturedStones ? StoneAssets.Value : orbitBoulder ? (PropUvMaterials.Enabled ? UvOrbitAssets.Value : OrbitAssets.Value) : Assets.Value;
         if (undergrowth)
-            assets = [.. assets, .. ReferenceFoliage.Undergrowth, .. ReferenceFoliage.WarmTrees, .. ReferenceFoliage.Cover];
+            assets = [.. assets, .. ReferenceFoliage.Undergrowth, .. ReferenceFoliage.WarmTrees, .. ReferenceFoliage.Cover, .. ReferenceFoliage.Detail];
         if (distant)
             assets = WithDistantRange(assets);
         return shadows ? WithShadows(assets) : assets;

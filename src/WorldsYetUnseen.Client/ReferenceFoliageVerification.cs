@@ -45,6 +45,13 @@ internal static class ReferenceFoliageVerification
             (ReferenceFoliage.Grass, false, 0), (ReferenceFoliage.Fern, false, 0),
             (ReferenceFoliage.Bush, false, 0), (ReferenceFoliage.Broadleaf, true, 0), (ReferenceFoliage.Tree, true, 128), (ReferenceFoliage.Log, true, null),
             (ReferenceFoliage.Rock, true, null), (ReferenceFoliage.Scree, true, null), (ReferenceFoliage.Acacia, true, 0), (ReferenceFoliage.Palm, true, 0),
+            .. Enumerable.Range(0, ReferenceFoliage.Detail.Length).Select(static kind => (ReferenceDetailKind)kind).Select(static kind =>
+                ((Func<int, RenderMesh>)(lod => ReferenceFoliage.DetailMesh(kind, lod)), false, (byte?)(kind switch
+                {
+                    ReferenceDetailKind.YoungBroadleaf or ReferenceDetailKind.TallHerbs or ReferenceDetailKind.LargeLeaves => 0,
+                    ReferenceDetailKind.YoungSpruce or ReferenceDetailKind.Moss => 128,
+                    _ => 255,
+                }))),
             .. Enumerable.Range(0, ReferenceFoliage.Cover.Length).Select(static kind => (ReferenceCoverKind)kind).Select(static kind =>
                 ((Func<int, RenderMesh>)(lod => ReferenceFoliage.CoverMesh(kind, lod)), kind == ReferenceCoverKind.Pebbles, kind == ReferenceCoverKind.Pebbles ? null : (byte?)0)),
         ];
@@ -66,6 +73,25 @@ internal static class ReferenceFoliageVerification
                 Require(wood == 3 * (lod == 0 ? near : far), "A plant has leaves that count as wood, or wood that counts as leaves.");
             }
 
+        foreach (var (kind, near, far) in new (ReferenceDetailKind, int, int)[]
+        {
+            (ReferenceDetailKind.Branches, 134, 16), (ReferenceDetailKind.Stones, 348, 48), (ReferenceDetailKind.YoungSpruce, 292, 44), (ReferenceDetailKind.YoungBroadleaf, 198, 42),
+            (ReferenceDetailKind.Mushrooms, 338, 36), (ReferenceDetailKind.TallHerbs, 243, 81), (ReferenceDetailKind.DryShrub, 308, 50), (ReferenceDetailKind.Agave, 104, 52),
+            (ReferenceDetailKind.Moss, 312, 52), (ReferenceDetailKind.LargeLeaves, 204, 60), (ReferenceDetailKind.Seaweed, 448, 61),
+        })
+        {
+            var asset = ReferenceFoliage.Detail[(int)kind];
+            VerifyMesh(() => ReferenceFoliage.DetailMesh(kind, 0), near, asset.Model.Radius);
+            VerifyMesh(() => ReferenceFoliage.DetailMesh(kind, 1), far, asset.Model.Radius);
+            // A building block clears what stands within this distance of it.
+            Require(asset.Model.Radius < 1.6f, $"{kind} are too large to pass for a small thing.");
+            var (detailed, coarse) = (ReferenceFoliage.Bounds(asset.Near.Positions), ReferenceFoliage.Bounds(asset.Far.Positions));
+            var jump = Vector3.Max(Vector3.Abs(detailed.Low - coarse.Low), Vector3.Abs(detailed.High - coarse.High));
+            Require(MathF.Max(jump.X, jump.Z) < 0.2f && jump.Y < 0.12f, $"{kind} change their size with their detail: {detailed} and {coarse}.");
+            var climate = new ClimateSample(10, .5, 0, ClimateZone.Meadow, default);
+            foreach (var beach in new[] { false, true })
+                Require((ReferenceFoliage.DetailTint(kind, climate, Vector3.One, beach, ulong.MaxValue) & 0xffffff) is not (0xffffff or 0), "A detail tint is cut off.");
+        }
         foreach (var tree in new Func<int, RenderMesh>[] { ReferenceFoliage.Tree, ReferenceFoliage.Broadleaf })
         {
             var (near, far) = (Outline(tree(0)), Outline(tree(1)));

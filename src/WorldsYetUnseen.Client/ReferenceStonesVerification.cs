@@ -56,7 +56,7 @@ internal static class ReferenceStonesVerification
         }
         var planet = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42);
         var green = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42, ReferenceWorld.SummitSea);
-        var all = ReferenceProps.FirstCoverModel + ReferenceFoliage.Cover.Length;
+        var all = ReferenceProps.FirstDetailModel + ReferenceFoliage.Detail.Length;
         foreach (var (world, models) in new[] { (planet, 4), (planet, all), (green, all) })
             foreach (var distant in new[] { false, true })
             {
@@ -207,12 +207,12 @@ internal sealed partial class ReferenceProps
     private bool Blends(PropCellKey key, uint ordinal, PlanetVector eye, D3D12PropAsset[] assets)
     {
         var cover = ordinal >= Candidates;
-        if (!(cover ? TryCoverPlace(key, ordinal, out var hash, out var surface) : TryCandidate(key, ordinal, out hash, out surface)))
+        if (!(cover ? TrySoftPlace(key, ordinal, out var hash, out var surface) : TryCandidate(key, ordinal, out hash, out surface)))
             return false;
         var up = Unit(surface);
         var elevation = ExpectedElevation(surface);
         var foot = Scale(up, planet.Descriptor.RadiusMeters + elevation);
-        // All patches change at the same distances.
+        // All patches and small things change at the same distances.
         var kind = cover ? FirstCoverModel : planet.Climate is { } climate
             ? (int)ReferencePlants.Choose(climate.Evaluate(foot), _groves, up, elevation - climate.WaterLevel(up), ordinal, hash, out _)
             : Dress(Kind(ordinal, _biomes.Evaluate(foot).Dominant), up, hash);

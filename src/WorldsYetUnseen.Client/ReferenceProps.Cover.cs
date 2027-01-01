@@ -11,7 +11,9 @@ namespace WorldsYetUnseen.Client;
 // of a cell, so places, collision and hills of the other props stay as they are.
 internal sealed partial class ReferenceProps
 {
-    private const int CoverColumns = 4, CoverRows = ReferenceCover.Places / CoverColumns;
+    private const int CoverColumns = 4, DetailColumns = 3;
+    // Patches of the cover and small things between them.
+    private const int SoftPlaces = ReferenceCover.Places + ReferenceDetail.Places;
     // The next terrain window comes before the player has walked the difference, so the edge is never in view.
     private const double CoverReachMeters = ReferenceFoliage.CoverRange + 18;
     // Cells of a disk of that radius, and those on its rim.
@@ -24,8 +26,10 @@ internal sealed partial class ReferenceProps
     private const double CoverDugMeters = .6;
     private const float PaleGroundShare = .45f;
     internal static readonly int FirstCoverModel = (int)ReferencePlant.None;
+    internal static readonly int FirstDetailModel = FirstCoverModel + (int)ReferenceCoverKind.Reeds;
 
     private readonly ReferenceCover _cover = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
+    private readonly ReferenceDetail _detail = new(planet.Descriptor.Seed, planet.Descriptor.RadiusMeters);
     // Complete samples of the cells that carry cover, so that a removed block brings it back.
     private readonly Dictionary<PropCellKey, Cell> _soft = [];
     // The cells whose plants changed with the buildings and are not drawn that way yet.
@@ -48,8 +52,8 @@ internal sealed partial class ReferenceProps
     /// <summary>The buildings that keep soft plants away.</summary>
     internal Func<ConstructionState?> Buildings { get; init; } = static () => null;
 
-    private int CellPlaces => GrowsCover ? Candidates + ReferenceCover.Places : Candidates;
-    private int CoverCapacity => GrowsCover ? CoverCellCapacity * ReferenceCover.Places : 0;
+    private int CellPlaces => GrowsCover ? Candidates + SoftPlaces : Candidates;
+    private int CoverCapacity => GrowsCover ? CoverCellCapacity * SoftPlaces : 0;
 
     private HashSet<PropCellKey>? CoveredCells(ReadOnlySpan<PropCellKey> coverage, PlanetVector position)
     {
@@ -64,12 +68,14 @@ internal sealed partial class ReferenceProps
         return result;
     }
 
-    private bool TryCoverPlace(PropCellKey key, uint ordinal, out ulong hash, out PlanetVector surface)
+    private bool TrySoftPlace(PropCellKey key, uint ordinal, out ulong hash, out PlanetVector surface)
     {
         hash = Hash(key, ordinal);
-        var place = (int)ordinal - Candidates;
-        var u = (key.X + (place % CoverColumns + .1 + (hash & 255) / 320d) / CoverColumns) * CellSize;
-        var v = (key.Y + (place / CoverColumns + .1 + (hash >> 8 & 255) / 320d) / CoverRows) * CellSize;
+        var index = (int)ordinal - Candidates;
+        var (place, columns, places) = index < ReferenceCover.Places ? (index, CoverColumns, ReferenceCover.Places)
+            : (index - ReferenceCover.Places, DetailColumns, ReferenceDetail.Places);
+        var u = (key.X + (place % columns + .1 + (hash & 255) / 320d) / columns) * CellSize;
+        var v = (key.Y + (place / columns + .1 + (hash >> 8 & 255) / 320d) / (places / columns)) * CellSize;
         return TrySurface(key, u, v, out surface);
     }
 
@@ -78,10 +84,10 @@ internal sealed partial class ReferenceProps
     {
         var climate = planet.Climate;
         var radius = planet.Descriptor.RadiusMeters;
-        for (var place = 0; place < ReferenceCover.Places; place++)
+        for (var index = 0; index < SoftPlaces; index++)
         {
-            var ordinal = (uint)(Candidates + place);
-            if (!TryCoverPlace(key, ordinal, out var hash, out var surface))
+            var ordinal = (uint)(Candidates + index);
+            if (!TrySoftPlace(key, ordinal, out var hash, out var surface))
                 continue;
             var up = Unit(surface);
             // The ray finds the ground, so the quick height is enough.
@@ -96,14 +102,30 @@ internal sealed partial class ReferenceProps
                 continue;
             var water = climate?.WaterLevel(up) ?? found - ReferencePlants.InlandMeters;
             var sample = _biomes.Climate(foot);
-            var kind = _cover.Choose(sample, up, found - water, climate is not null && water > 0, Dot(up, ground), hash);
-            if (kind == ReferenceCoverKind.None)
-                continue;
+            var (height, lake, level) = (found - water, climate is not null && water > 0, Dot(up, ground));
+            var size = .8f + (hash >> 16 & 255) / 640f;
+            int model;
+            uint tint;
+            if (index < ReferenceCover.Places)
+            {
+                var kind = _cover.Choose(sample, up, height, lake, level, hash);
+                if (kind == ReferenceCoverKind.None)
+                    continue;
+                (model, tint) = (CoverModel(kind), CoverTint(kind, sample, foot, ground, hash));
+                if (kind == ReferenceCoverKind.Reeds)
+                    size *= ReedSize;
+            }
+            else
+            {
+                var kind = _detail.Choose(sample, up, height, lake, level, hash);
+                if (kind == ReferenceDetailKind.None)
+                    continue;
+                (model, tint) = (FirstDetailModel + (int)kind, ReferenceFoliage.DetailTint(kind, sample, GroundColor(foot, ground), height < ReferencePlants.ShoreMeters, hash));
+            }
             if (placements.Count == 0)
                 origin = foot;
             supports.Add(planet.Descriptor.SampleAt(foot).Vertex);
-            var size = .8f + (hash >> 16 & 255) / 640f;
-            placements.Add(Place(ordinal, CoverModel(kind), kind == ReferenceCoverKind.Reeds ? size * ReedSize : size, hash, up, foot, origin, ground) with { Tint = CoverTint(kind, sample, foot, ground, hash) });
+            placements.Add(Place(ordinal, model, size, hash, up, foot, origin, ground) with { Tint = tint });
         }
     }
 
@@ -112,11 +134,15 @@ internal sealed partial class ReferenceProps
 
     private uint CoverTint(ReferenceCoverKind kind, in ClimateSample climate, PlanetVector foot, PlanetVector normal, ulong hash)
     {
+        // The ground of Far Horizon is pale, and grass as pale looks like frost.
+        return ReferenceFoliage.CoverTint(kind, climate, GroundColor(foot, normal), hash, planet.Climate is null ? PaleGroundShare : ReferenceFoliage.GroundShare);
+    }
+
+    private Vector3 GroundColor(PlanetVector foot, PlanetVector normal)
+    {
         var ground = ReferenceFoliage.Read(_biomes.Color(foot, ProceduralGlobe.Float(normal), (ushort)ReferenceTerrainMaterial.Basalt));
-        // With texture maps the ground is darker than its biome color. That of Far Horizon is pale, and grass as pale looks like frost.
-        if (texturedStones)
-            ground *= OrbitTerrainMaterials.RockColor;
-        return ReferenceFoliage.CoverTint(kind, climate, ground, hash, planet.Climate is null ? PaleGroundShare : ReferenceFoliage.GroundShare);
+        // With texture maps the ground is darker than its biome color.
+        return texturedStones ? ground * OrbitTerrainMaterials.RockColor : ground;
     }
 
     // A new block hides the soft plants around it, a removed block brings them back.
