@@ -110,7 +110,7 @@ internal sealed partial class VolumeExploration
                 failure = "Terrain coverage is pending. Try again when the ground is ready.";
                 return null;
             }
-            var construction = current.Construction.Blocks.IsEmpty ? null : Collision(current.Construction);
+            var construction = Obstacles(current.Construction);
             if (request.Source != 0 && !CanAccessInventory(lease, player.Position, source, construction) ||
                 request.Destination != 0 && !CanAccessInventory(lease, player.Position, destination, construction))
                 return null;
