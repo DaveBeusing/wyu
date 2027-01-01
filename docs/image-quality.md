@@ -14,7 +14,7 @@ change the picture only: world, collision, saves and sound stay the same.
 | Sea waves | Waves with height, and spray where they break at sea, on beaches and on rocks. Without it the sea is a smooth sphere with foam, which costs less | at once | `seaWaves` |
 | Ground textures | Real ground instead of a plain color, see [ground textures](wp15-sunlight.md#ground-textures) | in the next world | `groundTextures` |
 | Steady fine detail | Anti-aliasing over several frames, against flicker on thin and distant things | in the next world | `steadyDetail` |
-| Soft detail change | Plants and stones blend between their far and near model. Grass and the stones of caves do not | in the next world | `softDetail` |
+| Soft detail change | Grass, plants and stones blend between their far and near model. The stones of caves do not | in the next world | `softDetail` |
 
 To compare an effect that shows at once, change it in the pause menu and select **Apply**. The others need the renderer or the models
 of a new world.

@@ -1,7 +1,9 @@
 using System.Numerics;
 using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
+using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
 
@@ -65,14 +67,17 @@ internal static class ReferenceStonesVerification
                         "The shadow setting must mark all props but grass and change nothing else.");
                 var soft = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true) { BlendsModels = true, Fade = ReferenceProps.GameFade };
                 for (var model = 0; model < models; model++)
-                    Require(soft.RenderAssets[model] == casting[model] with { BlendsMeshes = model != 0 }, "The soft detail setting must mark all props but grass and change nothing else.");
+                    Require(soft.RenderAssets[model] == casting[model] with { BlendsMeshes = true }, "The soft detail setting must mark all props and change nothing else.");
                 // The game draws them on one stream with the building blocks. Without soft appearance there is nothing to blend.
                 _ = new ConstructionVisuals().CreateStream(soft);
                 var hard = new ReferenceProps(world, texturedStones: true, distant: distant, shadows: true) { BlendsModels = true };
                 Require(hard.RenderAssets.SequenceEqual(casting), "Props that appear at once must not blend.");
                 _ = new ConstructionVisuals().CreateStream(hard);
             }
-        Console.WriteLine("PASS: textured stones: outward scree at both LODs, smooth and hard edges, ground alignment, tint range and shadow casters.");
+        // Props beyond the candidates of the lattice need their own count here before they may blend.
+        var blends = Math.Max(ReferenceProps.MostBlends(planet, 4), ReferenceProps.MostBlends(green, (int)ReferencePlant.None));
+        Require(blends is > 0 and <= 128, $"Up to {blends} props blend at once. The renderer allows 256 in a frame, and a blend costs two draws.");
+        Console.WriteLine($"PASS: textured stones: outward scree at both LODs, smooth and hard edges, ground alignment, tint range, shadow casters and at most {blends} blends at once.");
     }
 
     /// <summary>The textured world may change how a stone looks and lies, never which prop stands where.</summary>
@@ -140,5 +145,56 @@ internal sealed partial class ReferenceProps
         props.UseAttachedStream(new D3D12PropCells(new(CellCount, CellCount, CellCount * Candidates, CellCount * Candidates, 8),
             Candidates, planet.Descriptor.Seed, Recipe, props._assets));
         return props;
+    }
+
+    /// <summary>The most props that change between their models around one viewer, over many places on land.</summary>
+    internal static int MostBlends(ReferencePlanet planet, int models)
+    {
+        const int places = 64;
+        var props = new ReferenceProps(planet) { BlendsModels = true, Fade = GameFade };
+        var assets = props.RenderAssets.ToArray();
+        if (assets.Length != models)
+            throw new InvalidOperationException("The count of blends does not know every model of the world.");
+        var radius = planet.Descriptor.RadiusMeters;
+        var reach = (int)Math.Ceiling(assets.Max(asset => asset.Model.NearExit) / CellSize) + 1;
+        var (most, counted) = (0, 0);
+        for (var place = 0; counted < places; place++)
+        {
+            // The golden angle spreads the places evenly over the planet.
+            var (sin, cos) = Math.SinCos(place * 2.399963229728653);
+            var height = 1 - 2 * (place * 0.6180339887498949 % 1);
+            var side = Math.Sqrt(1 - height * height);
+            var up = new PlanetVector(side * cos, side * sin, height);
+            var surface = Scale(up, radius);
+            var elevation = planet.GroundHeight(surface);
+            if (planet.Climate is { } climate && elevation <= climate.WaterLevel(up))
+                continue;
+            counted++;
+            var eye = Scale(up, radius + elevation + 1.65);
+            var face = Face(surface);
+            var (u, v) = (face / 2) switch { 0 => (surface.Y, surface.Z), 1 => (surface.X, surface.Z), _ => (surface.X, surface.Y) };
+            var blends = 0;
+            for (var du = -reach; du <= reach; du++)
+                for (var dv = -reach; dv <= reach; dv++)
+                    for (uint ordinal = 0; ordinal < Candidates; ordinal++)
+                        if (props.Blends(new((long)Math.Floor(u / CellSize) + du, (long)Math.Floor(v / CellSize) + dv, face), ordinal, eye, assets))
+                            blends++;
+            most = Math.Max(most, blends);
+        }
+        return most;
+    }
+
+    private bool Blends(PropCellKey key, uint ordinal, PlanetVector eye, D3D12PropAsset[] assets)
+    {
+        if (!TryCandidate(key, ordinal, out var hash, out var surface))
+            return false;
+        var up = Unit(surface);
+        var elevation = ExpectedElevation(surface);
+        var foot = Scale(up, planet.Descriptor.RadiusMeters + elevation);
+        var kind = planet.Climate is { } climate
+            ? (int)ReferencePlants.Choose(climate.Evaluate(foot), _groves, up, elevation - climate.WaterLevel(up), ordinal, hash, out _)
+            : Kind(ordinal, _biomes.Evaluate(foot).Dominant);
+        return kind < assets.Length && assets[kind].BlendsMeshes &&
+            Length(Subtract(foot, eye)) is var distance && distance > assets[kind].Model.NearEnter && distance < assets[kind].Model.NearExit;
     }
 }

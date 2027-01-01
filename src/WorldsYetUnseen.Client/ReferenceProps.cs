@@ -69,9 +69,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     /// <summary>Near and far models blend where they change. Only props that appear softly can.</summary>
     internal bool BlendsModels { get; init; }
 
-    // Grass stands so dense that its blends would use up the limit of a frame.
+    // The renderer blends at most 256 instances in one frame. ReferenceStonesVerification counts how many the worlds need.
     private static D3D12PropAsset[] WithBlends(D3D12PropAsset[] assets) =>
-        [.. assets.Select(static (asset, index) => index == GrassModelIndex || asset.Transparent ? asset : asset with { BlendsMeshes = true })];
+        [.. assets.Select(static asset => asset.Transparent ? asset : asset with { BlendsMeshes = true })];
 
     internal void Attach(D3D12Renderer renderer)
     {
