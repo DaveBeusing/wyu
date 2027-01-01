@@ -54,7 +54,7 @@ internal static class ReferenceStonesVerification
         }
         var planet = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42);
         var green = new ReferencePlanet(Guid.Parse("375652e9-4c73-4cda-9cab-e0174766ee62"), 42, ReferenceWorld.SummitSea);
-        var all = ReferenceProps.FirstCoverModel + ReferenceFoliage.Cover.Length;
+        var all = ReferenceProps.FirstDetailModel + ReferenceFoliage.Detail.Length;
         foreach (var (world, models) in new[] { (planet, 4), (planet, all), (green, all) })
             foreach (var distant in new[] { false, true })
             {

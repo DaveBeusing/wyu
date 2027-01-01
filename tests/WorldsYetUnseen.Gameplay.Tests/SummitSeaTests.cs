@@ -358,6 +358,60 @@ internal static class SummitSeaTests
         Check(white == 0, $"{white} lakes have snow on their bed.");
     }
 
+    internal static void SmallThingsFollowTheClimate()
+    {
+        var detail = new ReferenceDetail(42, 8192);
+        double[] Shares(ClimateZone zone, ClimateZone other = default, byte part = 0, double snow = 0, double height = 10, bool lake = false, double level = 1, double temperature = 10)
+        {
+            var weights = new ClimateWeights();
+            weights[(int)other] = part;
+            weights[(int)zone] = (byte)(255 - part);
+            var climate = new ClimateSample(temperature, .5, snow, zone, weights);
+            var random = new Random(12);
+            var shares = new double[(int)ReferenceDetailKind.None + 1];
+            for (var index = 0; index < 4000; index++)
+            {
+                var up = Along(default, new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5), 1);
+                up = Along(default, up, 1 / Length(up));
+                shares[(int)detail.Choose(climate, up, height, lake, level, unchecked((ulong)random.NextInt64(long.MinValue, long.MaxValue)))] += 1 / 4000d;
+            }
+            return shares;
+        }
+
+        // The mark of each land, and what never grows there.
+        foreach (var (zone, marks, missing) in new (ClimateZone, ReferenceDetailKind[], ReferenceDetailKind[])[]
+        {
+            (ClimateZone.Tundra, [ReferenceDetailKind.Moss, ReferenceDetailKind.Stones], [ReferenceDetailKind.Branches, ReferenceDetailKind.Mushrooms, ReferenceDetailKind.YoungSpruce]),
+            (ClimateZone.Taiga, [ReferenceDetailKind.YoungSpruce, ReferenceDetailKind.Branches, ReferenceDetailKind.Moss], [ReferenceDetailKind.Agave, ReferenceDetailKind.LargeLeaves]),
+            (ClimateZone.Steppe, [ReferenceDetailKind.DryShrub, ReferenceDetailKind.TallHerbs], [ReferenceDetailKind.Mushrooms, ReferenceDetailKind.Moss]),
+            (ClimateZone.Meadow, [ReferenceDetailKind.TallHerbs], [ReferenceDetailKind.Agave, ReferenceDetailKind.DryShrub]),
+            (ClimateZone.TemperateForest, [ReferenceDetailKind.Branches, ReferenceDetailKind.YoungBroadleaf, ReferenceDetailKind.Mushrooms], [ReferenceDetailKind.Agave, ReferenceDetailKind.DryShrub]),
+            (ClimateZone.Desert, [ReferenceDetailKind.Stones, ReferenceDetailKind.DryShrub, ReferenceDetailKind.Agave], [ReferenceDetailKind.YoungBroadleaf, ReferenceDetailKind.Moss, ReferenceDetailKind.TallHerbs]),
+            (ClimateZone.Savanna, [ReferenceDetailKind.DryShrub], [ReferenceDetailKind.YoungSpruce, ReferenceDetailKind.Moss]),
+            (ClimateZone.TropicalForest, [ReferenceDetailKind.LargeLeaves, ReferenceDetailKind.Branches], [ReferenceDetailKind.YoungSpruce, ReferenceDetailKind.Agave]),
+        })
+        {
+            var found = Shares(zone);
+            Check(marks.All(kind => found[(int)kind] > .05) && missing.All(kind => found[(int)kind] == 0) && found[(int)ReferenceDetailKind.Seaweed] == 0,
+                $"{zone} has the wrong things on its ground: {string.Join(' ', found.Select(static share => share.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)))}.");
+        }
+        Check(Shares(ClimateZone.Ice)[(int)ReferenceDetailKind.None] > .85, "Things lie on the ice.");
+
+        // A border has the marks of both lands, each rarer than in its own.
+        var (border, meadow, savanna) = (Shares(ClimateZone.Meadow, ClimateZone.Savanna, 127), Shares(ClimateZone.Meadow), Shares(ClimateZone.Savanna));
+        Check(border[(int)ReferenceDetailKind.TallHerbs] is var herbs && herbs > .05 && herbs < meadow[(int)ReferenceDetailKind.TallHerbs] &&
+            border[(int)ReferenceDetailKind.DryShrub] is var shrubs && shrubs > .05 && shrubs < savanna[(int)ReferenceDetailKind.DryShrub], "A border does not mix its lands.");
+
+        // Snow buries plants, walls stay bare, and only the sea throws something ashore.
+        var winter = Shares(ClimateZone.Taiga, snow: 1);
+        Check(winter[(int)ReferenceDetailKind.YoungSpruce] + winter[(int)ReferenceDetailKind.Moss] + winter[(int)ReferenceDetailKind.Mushrooms] == 0, "Plants stand on closed snow.");
+        Check(Shares(ClimateZone.Meadow, level: .7)[(int)ReferenceDetailKind.None] > .999 && Shares(ClimateZone.Meadow, height: .1)[(int)ReferenceDetailKind.None] > .999, "Things lie on a wall or in the water.");
+        Check(Shares(ClimateZone.Meadow, height: .6)[(int)ReferenceDetailKind.Seaweed] > .2 && Shares(ClimateZone.Meadow, height: 1.2) is var high &&
+            high[(int)ReferenceDetailKind.Seaweed] == 0 && high[(int)ReferenceDetailKind.Branches] > .2, "The sea leaves nothing on its beach.");
+        Check(Shares(ClimateZone.Meadow, height: .6, lake: true)[(int)ReferenceDetailKind.None] > .999 && Shares(ClimateZone.Ice, height: .6, temperature: -8)[(int)ReferenceDetailKind.None] > .999,
+            "Seaweed lies at a lake or on ice.");
+    }
+
     internal static void GroundCoverFollowsTheClimate()
     {
         var cover = new ReferenceCover(42, 8192);
