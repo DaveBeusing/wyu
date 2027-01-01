@@ -28,7 +28,8 @@ internal static class ReferenceSunlight
     {
         var up = Vector3.Normalize(ProceduralGlobe.Float(position));
         var light = sun.Ambient + Math.Max(0, Vector3.Dot(up, sun.Direction)) * sun.Direct;
-        return new(light, 1);
+        // A tint ends at one. One scale for all channels keeps the color of the light.
+        return new(light / Math.Max(1, Math.Max(light.X, Math.Max(light.Y, light.Z))), 1);
     }
 
     internal static VolumeCamera Apply(VolumeCamera camera, ulong tick, double fraction, bool orbitDemo = false,
@@ -78,5 +79,16 @@ internal static class ReferenceSunlight
         if (Vector4.Distance(GlobeTint(new(0, 10, 0), sun), new(0.9f, 0.9f, 0.9f, 1)) > 1e-5f ||
             Vector4.Distance(GlobeTint(new(10, 0, 0), sun), new(0.3f, 0.3f, 0.3f, 1)) > 1e-5f)
             throw new InvalidOperationException("The globe must match level terrain under the same sunlight.");
+        // The renderer refuses a globe tint above one. That ended the flight when the sun was high.
+        for (var step = -100; step <= 100; step++)
+        {
+            var elevation = step / 100f;
+            var (direct, ambient) = SunlightColor.Evaluate(elevation);
+            var light = new RenderSunlight(new(MathF.Sqrt(1 - elevation * elevation), elevation, 0), direct, ambient);
+            var globe = new VolumeCamera(default, new(0, 4200, 0), Vector3.UnitX, Vector3.UnitY, 1, 0.08f, 100,
+                GlobeTint(new(0, 4200, 0), light), Vector4.One);
+            if (!ProceduralGlobe.Frame(1, globe).IsValid)
+                throw new InvalidOperationException($"The renderer refuses the globe under a sun at {elevation}.");
+        }
     }
 }

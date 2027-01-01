@@ -82,8 +82,8 @@ internal sealed partial class VolumeExploration
             return (null, VolumeRelocationStatus.Unavailable, TerrainPublicationOutcome.InvalidRegion);
         }
 
-        var obstacles = root.State is CaveInventory inventory && !inventory.Construction.Blocks.IsEmpty
-            ? Collision(inventory.Construction) : null;
+        ObserveOutposts(destination);
+        var obstacles = Obstacles((root.State as CaveInventory)?.Construction);
         var attempt = new ConsoleRelocationAttempt(root, new(root.Terrain, source, destination), selection, obstacles, places);
         var sourceView = terrain.View;
         token.ThrowIfCancellationRequested();

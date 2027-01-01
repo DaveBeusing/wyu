@@ -187,7 +187,7 @@ internal static partial class GameHost
                             freeTestWorld ? replacementSeed ?? CavePlanet.Seed : null,
                             profile is VolumeWorldSlot.WorldProfile.Connected or VolumeWorldSlot.WorldProfile.Seamed).ConfigureAwait(false);
                     if (seed is { } value)
-                        return await Task.Run(() => VolumeWorldSlot.Create(root, value, profile)).ConfigureAwait(false);
+                        return await Task.Run(() => VolumeWorldSlot.CreateNew(root, value, profile)).ConfigureAwait(false);
                     await RefreshAsync(choice).ConfigureAwait(false);
                     continue;
                 }

@@ -844,7 +844,8 @@ internal sealed partial class VolumeExploration
     private VolumeMovementDraft? PlanWalkingStep(VolumeStreamingCoordinator terrain, PlanetWalkState state, double forward,
         double right, out VolumeQueryStatus status, double vertical = 0)
     {
-        var obstacles = ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings ? Collision(buildings) : null;
+        ObserveOutposts(state.Position);
+        var obstacles = Obstacles(ReadInventory()?.Construction);
         if (cave is not null)
         {
             if (CaveProps?.FindSolid(state.Position) is not { } boulders)
@@ -1012,10 +1013,11 @@ internal sealed partial class VolumeExploration
 
     private bool ConstructionGearClear(PlanetVector start, PlanetVector end)
     {
-        if (ReadInventory()?.Construction is not { Blocks.IsEmpty: false } state)
+        ObserveOutposts(end);
+        if (Obstacles(ReadInventory()?.Construction) is not { } obstacles)
             return true;
         var up = Unit(start);
-        return Collision(state).Sweep(LandingFootprint.GearBody(start, up), LandingFootprint.GearBody(end, up)).Status == VolumeQueryStatus.Clear;
+        return obstacles.Sweep(LandingFootprint.GearBody(start, up), LandingFootprint.GearBody(end, up)).Status == VolumeQueryStatus.Clear;
     }
 
     private VolumeCamera FlightCamera(VolumeViewIdentity view, PlanetVector position, PlanetVector heading, ulong tick,

@@ -18,10 +18,12 @@ internal static class InventoryCheckpoint
     private const int WaypointHeaderBytes = 12;
     private const int PowerHeaderBytes = 12;
     private const int LifeHeaderBytes = 12;
+    private const int OutpostHeaderBytes = 12;
 
     internal static bool IsCurrent(ReadOnlySpan<byte> bytes) =>
         bytes.StartsWith("WYUGAME1"u8) || bytes.StartsWith("WYUGAME2"u8) || bytes.StartsWith("WYUGAME3"u8) ||
-        bytes.StartsWith("WYUGAME4"u8) || bytes.StartsWith("WYUGAME5"u8) || bytes.StartsWith("WYUGAME6"u8);
+        bytes.StartsWith("WYUGAME4"u8) || bytes.StartsWith("WYUGAME5"u8) || bytes.StartsWith("WYUGAME6"u8) ||
+        bytes.StartsWith("WYUGAME7"u8);
 
     internal static SaveGameValidation Validate(VolumeCheckpoint checkpoint)
     {
@@ -66,7 +68,15 @@ internal static class InventoryCheckpoint
         out ConstructionState? construction, out ProceduralLanding? landing, out ulong environmentTick,
         out ModularCraftState? craft, out LooseBodySnapshot[]? looseBodies, out WaypointState waypoints, out PowerState power,
         out PlayerLife life)
+        => Read(checkpoint, out inventory, out construction, out landing, out environmentTick, out craft, out looseBodies,
+            out waypoints, out power, out life, out _);
+
+    internal static SaveGameValidation Read(VolumeCheckpoint checkpoint, out InventoryState? inventory,
+        out ConstructionState? construction, out ProceduralLanding? landing, out ulong environmentTick,
+        out ModularCraftState? craft, out LooseBodySnapshot[]? looseBodies, out WaypointState waypoints, out PowerState power,
+        out PlayerLife life, out OutpostState outposts)
     {
+        outposts = OutpostState.Empty;
         life = PlayerLife.New;
         power = PowerState.Empty;
         waypoints = WaypointState.Empty;
@@ -120,6 +130,27 @@ internal static class InventoryCheckpoint
         var powerEnvelope = bytes.StartsWith("WYUGAME5"u8);
         ReadOnlySpan<byte> lifeSection = default;
         var lifeEnvelope = bytes.StartsWith("WYUGAME6"u8);
+        var restoredOutposts = OutpostState.Empty;
+        var outpostEnvelope = bytes.StartsWith("WYUGAME7"u8);
+        if (outpostEnvelope)
+        {
+            // The changed outposts wrap the section that the same world has without them.
+            if (!other.StartsWith("WYUVOL09"u8))
+                return SaveGameValidation.Unsupported;
+            if (other.Length < OutpostHeaderBytes || ReadUInt16LittleEndian(other[10..]) != 0)
+                return SaveGameValidation.Malformed;
+            var outpostLength = ReadUInt16LittleEndian(other[8..]);
+            if (other.Length < OutpostHeaderBytes + outpostLength)
+                return SaveGameValidation.Malformed;
+            var outpostStatus = OutpostCheckpoint.Read(other.Slice(OutpostHeaderBytes, outpostLength), out restoredOutposts);
+            if (outpostStatus != SaveGameValidation.Valid)
+                return outpostStatus;
+            other = other[(OutpostHeaderBytes + outpostLength)..];
+            lifeEnvelope = other.StartsWith("WYUVOL08"u8);
+            powerEnvelope = other.StartsWith("WYUVOL07"u8);
+            fleetEnvelope = other.StartsWith("WYUVOL05"u8);
+            craftEnvelope = other.StartsWith("WYUVOL04"u8);
+        }
         if (lifeEnvelope)
         {
             // The player's health wraps the section that the same world has without it.
@@ -151,7 +182,7 @@ internal static class InventoryCheckpoint
             fleetEnvelope = other.StartsWith("WYUVOL05"u8);
             craftEnvelope = other.StartsWith("WYUVOL04"u8);
         }
-        if (bytes.StartsWith("WYUGAME4"u8) || (powerEnvelope || lifeEnvelope) && other.StartsWith("WYUVOL06"u8))
+        if (bytes.StartsWith("WYUGAME4"u8) || (powerEnvelope || lifeEnvelope || outpostEnvelope) && other.StartsWith("WYUVOL06"u8))
         {
             // Waypoints wrap the section that the same world has without them.
             if (!other.StartsWith("WYUVOL06"u8))
@@ -243,6 +274,7 @@ internal static class InventoryCheckpoint
             craft = restoredCraft;
             waypoints = restoredWaypoints;
             power = restoredPower;
+            outposts = restoredOutposts;
         }
         return inventoryStatus;
     }
@@ -283,6 +315,14 @@ internal static class InventoryCheckpoint
         PlanetWalkState? player, ulong terrainRevision, ulong environmentTick, ModularCraftState? craft,
         ReadOnlySpan<byte> looseSection, WaypointState waypoints, PowerState power, PlayerLife life,
         Span<byte> destination)
+        => Write(inventory, construction, landing, player, terrainRevision, environmentTick, craft, looseSection,
+            waypoints, power, life, OutpostState.Empty, destination);
+
+    /// <summary>A world with untouched outposts has the same result as one without any.</summary>
+    internal static int Write(InventoryState inventory, ConstructionState construction, ProceduralLanding? landing,
+        PlanetWalkState? player, ulong terrainRevision, ulong environmentTick, ModularCraftState? craft,
+        ReadOnlySpan<byte> looseSection, WaypointState waypoints, PowerState power, PlayerLife life, OutpostState outposts,
+        Span<byte> destination)
     {
         if (!looseSection.IsEmpty && LooseBodyCheckpoint.Read(looseSection, out _) != SaveGameValidation.Valid) return -1;
         if (player is null || !inventory.IsValid() || !construction.IsValid() ||
@@ -294,18 +334,29 @@ internal static class InventoryCheckpoint
             return -1;
         var inventoryEnd = HeaderBytes + inventoryLength;
         var constructionEnd = inventoryEnd + constructionLength;
-        Span<byte> section = stackalloc byte[LifeHeaderBytes + LifeCheckpoint.BytesWithBed + PowerHeaderBytes + PowerCheckpoint.BytesLimit + WaypointHeaderBytes + WaypointState.BytesLimit +
+        Span<byte> section = stackalloc byte[OutpostHeaderBytes + OutpostState.BytesLimit + LifeHeaderBytes + LifeCheckpoint.BytesWithBed + PowerHeaderBytes + PowerCheckpoint.BytesLimit + WaypointHeaderBytes + WaypointState.BytesLimit +
             14 + EnvironmentWithLandingBytes + CraftCheckpoint.Bytes + LooseBodyCheckpoint.Limit];
-        var lifeLength = LifeCheckpoint.Write(life, inventory, construction, section[LifeHeaderBytes..]);
+        var wrapped = 0;
+        var outpostLength = OutpostCheckpoint.Write(outposts, section[OutpostHeaderBytes..]);
+        if (outpostLength < 0)
+            return -1;
+        if (outpostLength > 0)
+        {
+            "WYUVOL09"u8.CopyTo(section);
+            WriteUInt16LittleEndian(section[8..], (ushort)outpostLength);
+            WriteUInt16LittleEndian(section[10..], 0);
+            wrapped = OutpostHeaderBytes + outpostLength;
+        }
+        var healthSection = section[wrapped..];
+        var lifeLength = LifeCheckpoint.Write(life, inventory, construction, healthSection[LifeHeaderBytes..]);
         if (lifeLength < 0)
             return -1;
-        var wrapped = 0;
         if (lifeLength > 0)
         {
-            "WYUVOL08"u8.CopyTo(section);
-            WriteUInt16LittleEndian(section[8..], (ushort)lifeLength);
-            WriteUInt16LittleEndian(section[10..], 0);
-            wrapped = LifeHeaderBytes + lifeLength;
+            "WYUVOL08"u8.CopyTo(healthSection);
+            WriteUInt16LittleEndian(healthSection[8..], (ushort)lifeLength);
+            WriteUInt16LittleEndian(healthSection[10..], 0);
+            wrapped += LifeHeaderBytes + lifeLength;
         }
         var supplySection = section[wrapped..];
         var powerLength = PowerCheckpoint.Write(power, construction, supplySection[PowerHeaderBytes..]);
@@ -358,7 +409,9 @@ internal static class InventoryCheckpoint
         var length = constructionEnd + otherLength;
         if (HeaderBytes + otherLength > OtherBytesLimit || length > destination.Length || length > VolumeCheckpoint.MaximumGameBytes)
             return -1;
-        if (lifeLength > 0)
+        if (outpostLength > 0)
+            "WYUGAME7"u8.CopyTo(destination);
+        else if (lifeLength > 0)
             "WYUGAME6"u8.CopyTo(destination);
         else if (powerLength > 0)
             "WYUGAME5"u8.CopyTo(destination);

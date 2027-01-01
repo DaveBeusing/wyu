@@ -194,6 +194,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (placementGate is not null)
             Props!.PlacementGateForSmoke = placementGate.Task;
         var state = await OpenTerrainAsync(terrain, renderHost.Active, token).ConfigureAwait(false);
+        ObserveOutposts(state.Position);
         if (looseBodies)
         {
             if (placementGate is not null) { Props!.PlacementGateForSmoke = null; placementGate.SetResult(); }
@@ -327,7 +328,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var pinned = profile is not null && ConsolePresetDirectory is { } directory
             ? new ConsolePinnedPresets(directory, ReadPinnedPresetName) : null;
         var terminal = profile is null || overlay is null ? null : CreateConsole(() => state.Position, profile, overlay.TryCopyText,
-            overlay.ReadPresetText, () => InspectWorldAim(terrain, state), () => ReadStreamStatus(terrain), () => ReadStreamWhy(terrain), telemetry!, pinned,
+            overlay.ReadPresetText, overlay.ReadText, () => InspectWorldAim(terrain, state), () => ReadStreamStatus(terrain), () => ReadStreamWhy(terrain), telemetry!, pinned,
             () => ReadLookDirection(state), point => InspectWorldAt(terrain, point), ExportInspectionFixture,
             (value, blocked) => SetSpectate(value, terrain, state, blocked || _caveExitWaypoint >= 0 ||
                 ReadInventory()?.Construction is { } construction && NeedsConstructionPresentation(construction)));
@@ -375,7 +376,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (!focused || session.Menu.IsOpen || _testMenu || PanelOpen || Keys.Pressed(input, GameKey.Flight)) PauseAudio();
             else if (_buildRefund is not null || PrototypeMenu.Pressed(input, InputControl.Escape) ||
                 Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave)) SuspendAudio();
-            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits) == true;
+            var consoleInput = !session.Menu.IsOpen && !_testMenu && !PanelOpen && !_constructionOpen && terminal?.Handle(input, focused, overlay!.ConsoleFits, overlay.ConsoleRoom) == true;
             if (consoleInput)
             {
                 PauseAudio();
@@ -576,8 +577,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             if (climb is { } displacement)
             {
                 draft = terrain.TryPlanCaveClimb(state, Scale(displacement, speed), out status, CaveQueries);
-                if (draft is not null && ReadInventory()?.Construction is { Blocks.IsEmpty: false } alongRope &&
-                    Collision(alongRope).Sweep(ConstructionCollision.Body(state), ConstructionCollision.Body(draft.Result.State)).Status != VolumeQueryStatus.Clear)
+                if (draft is not null && Obstacles(ReadInventory()?.Construction) is { } alongRope &&
+                    alongRope.Sweep(ConstructionCollision.Body(state), ConstructionCollision.Body(draft.Result.State)).Status != VolumeQueryStatus.Clear)
                 {
                     status = VolumeQueryStatus.Contact;
                     draft = null;
@@ -661,7 +662,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             CaveProps?.Pump();
             if (!scripted && ConstructionRenderer is { } buildVisuals && ReadInventory() is { Construction: var renderConstruction, Power: var renderPower })
                 buildVisuals.Update(terrain.WorldIdentity, _published, renderConstruction, _buildPreview?.Box,
-                    _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint, power: renderPower);
+                    _buildPreview?.Ready == true ? ConstructionVisuals.ReadyPreviewTint : ConstructionVisuals.RejectedPreviewTint, power: renderPower, outposts: CurrentOutposts());
             var frame = ++_sequence;
             OrbitMaterialHost?.RetryMaterials(renderer, frame);
             var presentStarted = scripted ? BiomeMeasurements.Start() : 0;
@@ -1231,7 +1232,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         using var lease = terrain.TryRead();
         if (lease is null)
             return;
-        var buildings = ReadInventory()?.Construction is { Blocks.IsEmpty: false } built ? Collision(built) : null;
+        var buildings = Obstacles(ReadInventory()?.Construction);
         _caveSky.Update(lease, eye, depth, buildings is null ? null :
             (origin, direction, range) => buildings.Raycast(origin, direction, range) is not null);
     }

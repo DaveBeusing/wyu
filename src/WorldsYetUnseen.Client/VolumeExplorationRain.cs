@@ -59,10 +59,10 @@ internal sealed partial class VolumeExploration
     private const float RainEase = 1f / RainWeatherTicks;
     private const float RainSettled = .001f;
     private RainShelter? _rainShelter;
-    private ConstructionState? _rainBuildings;
+    private ConstructionCollision? _rainBuildings;
     private RenderRainGround? _rainGround;
     private RenderRainGround? _snowGroundMap;
-    private ConstructionState? _snowGroundBuildings;
+    private ConstructionCollision? _snowGroundBuildings;
     private bool _snowGroundClear;
     private bool _snowGroundWaterClear;
     private bool _snowGroundDepositsClear;
@@ -118,10 +118,10 @@ internal sealed partial class VolumeExploration
             _snowGroundDepositView = lease.Info;
             _snowGroundDepositsClear = SnowGroundKeepsDepositsBare(lease);
         }
-        var buildings = ReadInventory()?.Construction is { Blocks.IsEmpty: false } built ? built : null;
+        var buildings = Obstacles(ReadInventory()?.Construction);
         if (_rainRevision != lease.Info.TerrainRevision || !ReferenceEquals(_rainBuildings, buildings))
             (_rainRevision, _rainBuildings, _rainVersion) = (lease.Info.TerrainRevision, buildings, _rainVersion + 1);
-        var probe = new RainProbe(lease, buildings is null ? null : Collision(buildings));
+        var probe = new RainProbe(lease, buildings);
         shelter.Update(foot, _rainVersion, RainColumnsPerTick, ref probe);
     }
 
@@ -200,7 +200,7 @@ internal sealed partial class VolumeExploration
         const double margin = .5;
         var half = RenderRainGround.Width / 2d + margin;
         var columns = new ConstructionBox(center, east, north, up, new(half, half, RenderRainGround.MaximumHeightMeters + margin));
-        return _snowGroundClear = !Collision(_rainBuildings).Intersects(columns);
+        return _snowGroundClear = !_rainBuildings.Intersects(columns);
     }
 
     /// <summary>A drop gathers the light of the sky and the clouds around it. A quarter of the sunlight that enters the

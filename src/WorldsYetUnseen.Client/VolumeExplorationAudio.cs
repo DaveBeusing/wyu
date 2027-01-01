@@ -53,6 +53,8 @@ internal sealed partial class VolumeExploration : IDisposable
         else if (committed.Base.Construction.TryGetBlock(committed.RemoveId, out var block) &&
             committed.Base.Construction.TryGetAnchor(block.AnchorId, out var anchor))
             _audio?.QueueAction(GameplaySound.BlockDismantle, block.Box(anchor).Center);
+        else if (_outposts?.Find(committed.RemoveId) is { } old)
+            _audio?.QueueAction(GameplaySound.BlockDismantle, old.Site.Plan.Parts[old.Part].Box(old.Site.Frame).Center);
     }
     private void ObserveWalkingAudio(VolumeStreamingCoordinator terrain, PlanetWalkState before, PlanetWalkResult result)
     {
@@ -67,13 +69,13 @@ internal sealed partial class VolumeExploration : IDisposable
             audio.Ambience(cave?.Enclosure(after.Position) ?? (IsUnderWater(after.Position) ? 1 : 0));
             if (RainEnabled) audio.Rain(_rainLevel);
             if (!audio.AdvanceStride(before.Position,after.Position,result.Status==PlanetWalkStatus.Moved,result.Grounded)) return;
-            if (ReadInventory()?.Construction is { Blocks.IsEmpty: false } buildings)
+            if (Obstacles(ReadInventory()?.Construction) is { } buildings)
             {
                 var up = Unit(after.Position);
                 var below = after with { Position = Subtract(after.Position, Scale(up,.04)) };
                 // Any static contact or uncertainty owns support conservatively; do not
                 // label a construction contact with the terrain below it.
-                if (Collision(buildings).Sweep(ConstructionCollision.Body(after),ConstructionCollision.Body(below)).Status != VolumeQueryStatus.Clear) return;
+                if (buildings.Sweep(ConstructionCollision.Body(after),ConstructionCollision.Body(below)).Status != VolumeQueryStatus.Clear) return;
             }
             if (PublishedFootstepMaterial.TryRead(terrain, _ports, _published, after.Position, after, out var material) &&
                 (cave is null ? GameplayAudioRecipes.TryFootstep(material, out var sound) : CavePlanet.TryFootstep(material, out sound)))

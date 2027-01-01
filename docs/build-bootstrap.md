@@ -1,5 +1,33 @@
 # WYU Windows alpha build and verification
-The current consumer uses twelve exact original packages at `0.1.0-dev.53176899773.1`,
+The current consumer uses twelve exact original packages at `0.1.0-dev.53213892804.1`,
+source `bb609e714191dace99af72eba3d483c0829b8076`, from successful regular
+[master-push producer 53213892804, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53213892804/attempts/1).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53213892804.1-immutable-complete)
+contains twelve unchanged packages, the original manifest, exact-source LICENSE and archive record.
+Manifest SHA-256: `E6575F6FC96C1C528FE828698C43F7BAC8613984442DDC87C767B793D92445BB`;
+archive record: `4E25CD96BB03EFF3B1B6EE92C29075ABAE4F3655DCF4F5A3AE2C714D84A6326B`;
+original artifact ZIP: `E64C075F2B91F6524E1B9982AA0DBB95310A17BCA7D92EAD9D90247E4BC2CD7A`.
+All fifteen published assets were freshly downloaded and matched the reviewed inventory.
+The LICENSE digest remains `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7`.
+
+This handoff carries Groundwork #581, #584, #588, #589, #592, #602, #603, #605, #641, #643,
+#646, #647, #648 and #650. Three changes show without a switch: the sea gets foam, terrain
+grain uses smooth noise with fewer samples, and simple stars come out later at dusk.
+Landscape bricks with the same content need less time. Optional parts are waves with height,
+cloud shadows on ground and water, blending of near and far prop meshes, a lamp at the eye,
+beds and cracks in rock, mountains from height maps, ground to the horizon, a user interface
+with its own fonts that keeps moving while the scene waits, and typed characters and a held
+cursor in the host. WYU keeps the sea on the smooth sphere with `RenderWater.Simple`,
+because the GPU time of waves with height is not measured yet. It does not use the other
+optional parts yet. On the reference machine the new grain took 0.12 ms of its 0.15 ms
+limit. The GPU time of the smooth sea with foam is not measured for this package. Packaging
+grants no installed, owner visual, performance or default qualification. The [Summit
+performance diagnostics](summit-performance.md) admit this package; results from the
+preceding one do not carry over.
+
+## Previous mountain relief and prop model handoff
+
+The preceding consumer used twelve exact original packages at `0.1.0-dev.53176899773.1`,
 source `3b08b3b483dea206667b654fb1532f34736ecfaf`, from successful regular
 [master-push producer 53176899773, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53176899773/attempts/1).
 Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53176899773.1-immutable-complete)
@@ -14,12 +42,11 @@ This handoff carries Groundwork #595, #598 and #600: a landscape recipe can carv
 and rock ledges into mountains, one prop stream holds up to 64 models, and the selection of
 shadow casters takes about a third of the time. Recipes without the new values keep their
 ground. Packaging grants no installed, owner visual, performance or default qualification.
-The [Summit performance diagnostics](summit-performance.md) admit this package; results from
-the preceding one do not carry over.
+The Summit performance diagnostics admitted this package then.
 
-## Previous steady shadow and terrain image handoff
+## Earlier steady shadow and terrain image handoff
 
-The preceding consumer used twelve exact original packages at `0.1.0-dev.53152335545.1`,
+The consumer before it used twelve exact original packages at `0.1.0-dev.53152335545.1`,
 source `fb2bfa4db6ef3bbc569c4da7c52f4edd84835920`, from successful regular
 [master-push producer 53152335545, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53152335545/attempts/1).
 Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53152335545.1-immutable-complete)
@@ -742,8 +769,8 @@ They change only what you see and hear: the world clock, weather, saves and coll
 stay the same. Start options take precedence over the saved choice.
 
 Settings live in `%LOCALAPPDATA%\WorldsYetUnseen\Alpha\settings.json`.
-An invalid file is kept when the client starts with defaults. Applying
-settings saves the rejected file beside the new one for diagnosis.
+An invalid value only loses its own setting. A file that cannot be read
+is kept when the client starts with defaults. Applying settings saves the rejected file beside the new one for diagnosis.
 Run `scripts/Test-AlphaFirstRun.ps1 -Client <path-to-client-exe>` from an
 interactive Windows desktop to exercise the menu with isolated data.
 
