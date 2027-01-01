@@ -146,6 +146,17 @@ internal static class WorkScreenTests
         }
     }
 
+    internal static void EveryPageFitsEveryWindow()
+    {
+        foreach (var (name, show) in PackExample.All().Concat(WorkbenchExample.All()).Concat(WaypointExample.All()))
+            Interface.Tests.ViewTests.Fits(name, page =>
+            {
+                var view = new MenuView(new Interface.Tests.ViewTests.WideMeasure());
+                view.Update(show(page), page);
+                return view;
+            });
+    }
+
     internal static void UnchangedScreensDoNoWork()
     {
         var work = new WorkbenchExample(WorkbenchExample.Grid(default), WorkbenchExample.Carry()).Open();

@@ -197,6 +197,7 @@ internal static class Program
             (nameof(PackScreenTests.EveryContainerInReachCanBeChosen), PackScreenTests.EveryContainerInReachCanBeChosen),
             (nameof(PackScreenTests.TheMouseSelectsAndMoves), PackScreenTests.TheMouseSelectsAndMoves),
             (nameof(PackScreenTests.ThePresentPanelShowsTheSelection), PackScreenTests.ThePresentPanelShowsTheSelection),
+            (nameof(PackScreenTests.NoOrderOfKeysLosesAThing), PackScreenTests.NoOrderOfKeysLosesAThing),
             (nameof(PackScreenTests.AnUnchangedPackDoesNoWork), PackScreenTests.AnUnchangedPackDoesNoWork),
         ];
         (string Name, Action Run)[] work =
@@ -207,6 +208,7 @@ internal static class Program
             (nameof(WorkScreenTests.WaypointsAreNamedFollowedAndDeleted), WorkScreenTests.WaypointsAreNamedFollowedAndDeleted),
             (nameof(WorkScreenTests.WaypointsNameEveryRefusal), WorkScreenTests.WaypointsNameEveryRefusal),
             (nameof(WorkScreenTests.TheMouseWorksBothScreens), WorkScreenTests.TheMouseWorksBothScreens),
+            (nameof(WorkScreenTests.EveryPageFitsEveryWindow), WorkScreenTests.EveryPageFitsEveryWindow),
             (nameof(WorkScreenTests.UnchangedScreensDoNoWork), WorkScreenTests.UnchangedScreensDoNoWork),
         ];
         (string Name, Action Run)[] aurora =

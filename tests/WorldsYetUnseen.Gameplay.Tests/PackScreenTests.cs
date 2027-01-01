@@ -63,6 +63,14 @@ internal static class PackScreenTests
         pack = Near(6).Press(InputControl.T);
         pack.Items = pack.Items with { Revision = 2 };
         Check(pack.Show().Mode == MenuMode.Browse && pack.Press(InputControl.Right).Command is null, "A changed world ends the question");
+        // The chest leaves the reach, and another one stays. Enter must take nothing from that one.
+        pack = Near(6);
+        pack.Items = pack.Items with { Containers = [.. pack.Items.Containers, Chest(2, 2.5, Stack(0, InventoryItem.Metal, 6))] };
+        pack.Show();
+        pack.Press(InputControl.T);
+        Check(pack.Show().Mode == MenuMode.Ask, "The first chest");
+        pack.Items = pack.Items with { Containers = pack.Items.Containers.RemoveAt(0) };
+        Check(pack.Show().Mode == MenuMode.Browse && pack.Press(InputControl.Enter).Command is not { AllowOverload: true }, "The answer went to another chest");
 
         pack = Near(12);
         Check(pack.Press(InputControl.T).Command is null && pack.Show() is { Mode: MenuMode.Browse, Page.Notice.Length: > 0 }, "More than 120 % is never offered");
@@ -175,6 +183,40 @@ internal static class PackScreenTests
             Check(text.Split('\n') is { Length: <= 20 } lines && lines.All(static line => line.Length <= 110), $"{name}: {text}");
             Check(state.Page.Actions.Count <= MenuPage.MaximumActions, name);
         }
+    }
+
+    /// <summary>Many keys in any order. The pack never loses or makes a thing, and it moves what its button names.</summary>
+    internal static void NoOrderOfKeysLosesAThing()
+    {
+        InputControl[] keys = [InputControl.Up, InputControl.Down, InputControl.Left, InputControl.Right, InputControl.Tab, InputControl.Enter, InputControl.Escape,
+            InputControl.T, InputControl.A, InputControl.E, InputControl.G, InputControl.B, InputControl.X, InputControl.R, InputControl.Minus, InputControl.Equals];
+        var random = new Random(494);
+        var commands = 0;
+        for (var run = 0; run < 20; run++)
+        {
+            var pack = new PackExample(Pack([Stack(0, InventoryItem.Ore, 34), Stack(1, InventoryItem.Coal, 12), Stack(2, InventoryItem.Chest), Stack(3, InventoryItem.Tool)],
+                [Stack(0, InventoryItem.Backpack), Stack(1, InventoryItem.Coat)], Chest(1, 2, Stack(0, InventoryItem.Metal, 40), Stack(1, InventoryItem.Stone, 62)), Bundle(2, 1, Stack(0, InventoryItem.Coal, 20)))).Open();
+            var all = Things(pack.Items);
+            for (var step = 0; step < 200; step++)
+            {
+                if (!pack.Screen.IsOpen)
+                    pack.Open();
+                var label = pack.Show().Page.Actions.FirstOrDefault(static action => action.Shortcut?.Name == "T")?.Label;
+                var key = keys[random.Next(keys.Length)];
+                pack.Press(key);
+                if (pack.Command is not { } command)
+                    continue;
+                commands++;
+                Check(key != InputControl.T || label!.EndsWith($" {command.Quantity}", StringComparison.Ordinal), $"{label} moved {command.Quantity}");
+                Check(Things(pack.Items).SequenceEqual(all), $"Run {run}, step {step}: {command}");
+            }
+        }
+        Check(commands > 100, $"Only {commands} commands");
+
+        static IEnumerable<(InventoryItem, int)> Things(InventoryState items) => [.. items.Carried.Concat(items.Equipped).Concat(items.Containers.SelectMany(static owner => owner.Stacks))
+            // A chest in the world is a thing too.
+            .Concat(items.Containers.Where(static owner => owner.Kind == InventoryContainerKind.Chest).Select(static _ => Stack(0, InventoryItem.Chest)))
+            .GroupBy(static stack => stack.Item).Select(static group => (group.Key, group.Sum(static stack => stack.Quantity))).OrderBy(static thing => thing.Key)];
     }
 
     internal static void AnUnchangedPackDoesNoWork()

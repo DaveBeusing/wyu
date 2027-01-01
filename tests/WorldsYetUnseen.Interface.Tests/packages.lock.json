@@ -2,25 +2,6 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
-      "Groundwork.Core": {
-        "type": "Transitive",
-        "resolved": "0.1.0-dev.53176899773.1",
-        "contentHash": "bHIpTTM2BqOMdDQmFDDtGkBTDcC+2QXljkk27hn1ypXMUbZPs5sngObkvYhpAQeAFiUR6jp1eHNtdBgKFQsREA=="
-      },
-      "Groundwork.Voxels": {
-        "type": "Transitive",
-        "resolved": "0.1.0-dev.53176899773.1",
-        "contentHash": "HU6IECtlEpBsco8Z0cdw0PQDI1Eww18aGX/aCuGZbpTuGz+QwOkNxh//Cs+qLlr32SvUgfEgNh5wqJHpg75/Gg==",
-        "dependencies": {
-          "Groundwork.Core": "0.1.0-dev.53176899773.1"
-        }
-      },
-      "worldsyetunseen.gameplay": {
-        "type": "Project",
-        "dependencies": {
-          "Groundwork.Voxels": "[0.1.0-dev.53176899773.1, 0.1.0-dev.53176899773.1]"
-        }
-      },
       "worldsyetunseen.interface": {
         "type": "Project"
       }

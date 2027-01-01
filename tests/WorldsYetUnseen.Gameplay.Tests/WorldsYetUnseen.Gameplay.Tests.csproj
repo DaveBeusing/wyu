@@ -28,6 +28,8 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/SolidProps.cs" Link="SolidProps.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SurfaceSites.cs" Link="SurfaceSites.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/WorldConsole.cs" Link="WorldConsole.cs" />
+    <!-- The pages of the game are tested here, so the tests of the interface need no Groundwork package. -->
+    <Compile Include="../WorldsYetUnseen.Interface.Tests/ViewFit.cs" Link="ViewFit.cs" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj" />
   </ItemGroup>
