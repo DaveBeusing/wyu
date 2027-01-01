@@ -24,6 +24,7 @@
     <EmbeddedResource Include="Assets/TreeCutoutAtlas/*.gwtx;Assets/TreeCutoutAtlas/*.tga;Assets/TreeCutoutAtlas/manifest.json" Condition="'$(TreeCutoutAtlasBootstrap)' != 'true'" />
     <AssemblyMetadata Include="WorkPackage" Value="WP03" />
     <ProjectReference Include="../WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
+    <ProjectReference Include="../WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Groundwork.Audio" Version="[0.1.0-dev.53176899773.1]" />

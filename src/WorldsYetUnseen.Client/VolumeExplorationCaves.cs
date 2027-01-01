@@ -5,6 +5,7 @@ using Groundwork.Persistence;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -15,9 +16,6 @@ internal sealed partial class VolumeExploration
     private const double QualificationDepth = 4.5;
     private int CarriedStone => ReadInventory()?.Items.Count(InventoryItem.Stone) ?? 0;
     private int CarriedCoal => ReadInventory()?.Items.Count(InventoryItem.Coal) ?? 0;
-    private string CarriedDeposits => HasCoal
-        ? FormattableString.Invariant($"Ore {CaveOre} | Coal {CarriedCoal} | Stone {CarriedStone}")
-        : FormattableString.Invariant($"Ore {CaveOre} | Stone {CarriedStone}");
     private int CaveOre => (_ports.Committed.Read().Root as VolumeWorldRoot)?.State is CaveInventory inventory
         ? inventory.Ore : 0;
 
@@ -55,8 +53,8 @@ internal sealed partial class VolumeExploration
         return CaveTerrain.TryConfirm(lease, probe);
     }
 
-    private long _nextCaveAim;
-    private string _caveAim = "Aim at nearby terrain";
+    private long _nextGroundAim;
+    private (HudTargetKind Kind, string Name) _groundAim = (HudTargetKind.OutOfReach, "Aim at nearby terrain");
 
     private long _nextMouthCheck;
     private bool? _naturalMouth;
@@ -78,54 +76,61 @@ internal sealed partial class VolumeExploration
         return _mouthOpen;
     }
 
-    private string CaveHint(VolumeStreamingCoordinator terrain, PlanetWalkState state)
+    /// <summary>Above the ground the way to the mouth, below it the way out with the keys for the session.</summary>
+    private HudGuide GuideInCave(VolumeStreamingCoordinator terrain, PlanetWalkState state)
     {
-        var below = Length(state.Position) < CavePlanet.Radius - 1;
-        var now = Environment.TickCount64;
-        if (below && now >= _nextCaveAim)
+        if (!IsBelowCaveSurface(state))
         {
-            _nextCaveAim = now + 200;
-            var aim = AimTerrainEdit(terrain, state, VolumeBrushOperation.Remove);
-            _caveAim = aim.Status != TerrainEditAimStatus.Target
-                ? $"Aim at terrain {AimRange(aim.HalfWidth)} m away"
-                : DepositTarget(aim.Material) ?? aim.Material switch
-                {
-                    CavePlanet.MiddleRock => "Target: Slate",
-                    CavePlanet.DeepRock => "Target: Deep basalt",
-                    _ => "Target: Surface basalt",
-                };
+            var mouth = (IsCaveMouthOpen(terrain), state.Position, Keys);
+            return _caveMouthMemo.TryGet(mouth, out var way) ? way : _caveMouthMemo.Set(mouth, new(HudGuideKind.CaveMouth, [],
+                CavePlanet.DescribeMouth(mouth.Item1, state.Position, Keys.Name(GameKey.Dig), Keys.Name(GameKey.MoveForward))));
         }
-        return below
-            ? FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{_caveAim}\n{Keys.Name(GameKey.Dig)} mine{HoleHint} | {Keys.Name(GameKey.Fill)} fill | {Keys.Name(GameKey.Scan)} scan\nEsc session menu | {Keys.Name(GameKey.Save)} save | {Keys.Name(GameKey.SaveAndLeave)} save and leave\n{CaveExitHint(state)}")
-            : FormattableString.Invariant($"{PlanetName} | {CarriedDeposits}\n{CavePlanet.DescribeMouth(IsCaveMouthOpen(terrain), state.Position, Keys.Name(GameKey.Dig), Keys.Name(GameKey.MoveForward))}");
+        var exit = (AtCaveExitRope(state) || IsUnderground(state), Keys);
+        return _caveExitMemo.TryGet(exit, out var known) ? known : _caveExitMemo.Set(exit, new(HudGuideKind.CaveExit,
+            [new(HudActionKind.Menu, "Esc", "session menu"), new(HudActionKind.Save, Keys.Name(GameKey.Save), "save"),
+                new(HudActionKind.SaveAndLeave, Keys.Name(GameKey.SaveAndLeave), "save and leave")],
+            exit.Item1 ? $"{Keys.Name(GameKey.Climb)} climb to the surface" : "Walk up the ramp to leave"));
     }
 
-    private static string? DepositTarget(ushort material) => material switch
+    private static bool IsBelowCaveSurface(PlanetWalkState state) => Length(state.Position) < CavePlanet.Radius - 1;
+
+    private static string? DepositName(ushort material) => material switch
     {
-        CavePlanet.Ore => "Target: Ember ore",
-        CavePlanet.Coal => "Target: Coal",
+        CavePlanet.Ore => "Ember ore",
+        CavePlanet.Coal => "Coal",
         _ => null,
     };
 
-    /// <summary>Names the ore or coal that the player aims at in a world without caves. Other ground needs no words there.</summary>
-    private string? DepositHint(VolumeStreamingCoordinator terrain, PlanetWalkState state)
+    /// <summary>Names the ground that the player aims at, five times a second. A world without caves names only ore and coal;
+    /// other ground needs no words there.</summary>
+    private HudTarget? FindGroundTarget(VolumeStreamingCoordinator terrain, PlanetWalkState state)
     {
-        if (!HasOre || WaterDepth(state.Position) > 0)
+        if (!HasOre || cave is null && WaterDepth(state.Position) > 0)
             return null;
         var now = Environment.TickCount64;
-        if (now >= _nextCaveAim)
+        if (now >= _nextGroundAim)
         {
-            _nextCaveAim = now + 200;
+            _nextGroundAim = now + 200;
             var aim = AimTerrainEdit(terrain, state, VolumeBrushOperation.Remove);
-            _depositAim = aim.Status == TerrainEditAimStatus.Target ? DepositTarget(aim.Material) : null;
+            if (aim.Status != TerrainEditAimStatus.Target)
+                _groundAim = (HudTargetKind.OutOfReach, _aimRangeMemo.TryGet(aim.HalfWidth, out var range) ? range
+                    : _aimRangeMemo.Set(aim.HalfWidth, $"Aim at terrain {AimRange(aim.HalfWidth)} m away"));
+            else if (DepositName(aim.Material) is { } deposit)
+                _groundAim = (HudTargetKind.Deposit, deposit);
+            else
+                _groundAim = (HudTargetKind.Ground, aim.Material switch
+                {
+                    CavePlanet.MiddleRock => "Slate",
+                    CavePlanet.DeepRock => "Deep basalt",
+                    _ => "Surface basalt",
+                });
         }
-        return _depositAim is { } target ? $"{target}\n{CarriedDeposits}\n{Keys.Name(GameKey.Dig)} mine{HoleHint}" : null;
+        return cave is null && _groundAim.Kind != HudTargetKind.Deposit ? null : GroundTarget(_groundAim.Name, _groundAim.Kind);
     }
 
-    private string? _depositAim;
-
-    private string CaveExitHint(PlanetWalkState state) =>
-        AtCaveExitRope(state) || IsUnderground(state) ? $"{Keys.Name(GameKey.Climb)} climb to the surface" : "Walk up the ramp to leave";
+    private HudMemo<(bool?, PlanetVector, KeyBindings), HudGuide> _caveMouthMemo;
+    private HudMemo<(bool, KeyBindings), HudGuide> _caveExitMemo;
+    private HudMemo<int, string> _aimRangeMemo;
 
     private static VolumeMovementDraft? PlanCaveMovement(VolumeStreamingCoordinator terrain, PlanetWalkState state,
         double forward, double right, out VolumeQueryStatus status,
