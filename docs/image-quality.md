@@ -14,7 +14,7 @@ change the picture only: world, collision, saves and sound stay the same.
 | Sea waves | Waves with height, and spray where they break at sea, on beaches and on rocks. Without it the sea is a smooth sphere with foam, which costs less | at once | `seaWaves` |
 | Wet ground | Rain makes open ground dark and shiny, with puddles in the hollows of flat ground. Full rain takes 40 seconds to soak it, and it dries within four minutes. Snow does not wet it. Needs *Rain* in *Sky and hills* | at once | `wetGround` |
 | Ground textures | Real ground instead of a plain color, see [ground textures](wp15-sunlight.md#ground-textures) | in the next world | `groundTextures` |
-| Stone and bark | Rocks, trunks and branches show stone and bark with rounded edges, see [stone and bark](wp16-props.md#stone-and-bark). Leaves and cave stones stay plain | in the next world | `stoneBark` |
+| Stone and bark | Rocks, trunks and branches show stone and bark with rounded edges, see [stone and bark](wp16-props.md#stone-and-bark). Stones and dripstones in caves too. Leaves stay plain | in the next world | `stoneBark` |
 | Steady fine detail | Anti-aliasing over several frames, against flicker on thin and distant things | in the next world | `steadyDetail` |
 | Soft detail change | Grass, plants and stones blend between their far and near model. Ground cover only does with *Steady fine detail*, because the pattern of the blend would flicker on its thin blades. The stones of caves do not | in the next world | `softDetail` |
 

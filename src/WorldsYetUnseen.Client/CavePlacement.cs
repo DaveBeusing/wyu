@@ -26,6 +26,9 @@ internal sealed class CavePlacement(CavePlanet cave)
     private const double Below = 1;
     private const double Headroom = 2.3;
     private const double LongestDripstone = 1.8;
+    private const double LevelGround = 0.97;
+    // Ground that rises beside a form hides its edge. Only a wall is too high.
+    private const double MostRise = 0.7;
     // Lines are sampled in fixed parts, so a surface gets the same place whatever else the player has in range.
     private const int PartHeight = 6;
     // How far beside a place the ground may open for the place to count as the edge of an entrance.
@@ -122,7 +125,7 @@ internal sealed class CavePlacement(CavePlanet cave)
                         !result.TryGetValue(key, out var stones) ||
                         stones.Count == InstancesPerCell)
                         continue;
-                    if (Choose(ordinal, Mix(hash ^ (ulong)(layer * 2 + (roof ? 1 : 0))), hit, up, roof, gap, out var boulder) is { } stone)
+                    if (Choose(lease, ordinal, Mix(hash ^ (ulong)(layer * 2 + (roof ? 1 : 0))), hit, up, roof, gap, out var boulder) is { } stone)
                         stones.Add(stone);
                     if (boulder is { } possible)
                         edges.Add((key, possible));
@@ -191,7 +194,8 @@ internal sealed class CavePlacement(CavePlanet cave)
     }
 
     // Also returns the boulder that could stand here, whether it was chosen or not.
-    private CaveStone? Choose(uint ordinal, ulong hash, in VolumeRayHit hit, PlanetVector up, bool roof, double gap, out CaveStone? boulder)
+    private CaveStone? Choose(VolumeStreamingLease lease, uint ordinal, ulong hash, in VolumeRayHit hit, PlanetVector up, bool roof, double gap,
+        out CaveStone? boulder)
     {
         boulder = null;
         // Dark coal is hard to find as it is.
@@ -225,20 +229,85 @@ internal sealed class CavePlacement(CavePlanet cave)
         // The first places keep a dripstone and its stalagmite above each other.
         else if (ordinal < 9 && steep > 0.65 && chance < Wetness(hit.Position))
             (kind, scale) = (CaveStones.Stalagmite, 0.6f + 1.1f * size);
+        // Water gathers on level ground in the wet places.
+        else if (steep > LevelGround && chance > 0.45f && hit.Material != CavePlanet.Ore && Wetness(hit.Position) > 0.35f &&
+            HoldsWater(lease, hit.Position, up, 0.6f + 0.6f * size))
+            (kind, scale) = (CaveStones.Pool, 0.6f + 0.6f * size);
         else if (chance < 0.6f)
-            (kind, scale) = (CaveStones.Stones, 0.6f + 0.8f * size);
+            (kind, scale) = Rubble(lease, hit, up, hash, size);
+        // Elsewhere the rock shows through the dust.
+        else if (steep > 0.8 && chance < 0.95f && hit.Material != CavePlanet.Ore &&
+            Fit(lease, hit, CaveStones.Plates, 0.7f + 0.5f * size) is { } fitting)
+            (kind, scale) = (CaveStones.Plates, fitting);
         else
             return null;
         return Build(hit, hash, up, kind, scale);
     }
 
+    // Rock falls off walls, so its larger pieces lie beside them. Slate breaks into slabs and basalt into blocks. Ore stays
+    // as easy to find as before, and large pieces need ground below all of them.
+    private (int Kind, float Scale) Rubble(VolumeStreamingLease lease, in VolumeRayHit hit, PlanetVector up, ulong hash, float size)
+    {
+        var choice = (hash >> 32 & 255) / 256f;
+        var kind = hit.Material is CavePlanet.ShallowRock or CavePlanet.DeepRock ? CaveStones.Scree : CaveStones.Slabs;
+        var scale = (kind == CaveStones.Scree ? 0.5f : 0.6f) * size + 0.6f;
+        return hit.Material != CavePlanet.Ore && choice < (IsBesideWall(hit.Position, up) ? 0.9f : 0.25f) && Fit(lease, hit, kind, scale) is { } fitting
+            ? (kind, fitting) : (CaveStones.Stones, 0.6f + 0.8f * size);
+    }
+
+    private bool IsBesideWall(PlanetVector foot, PlanetVector up)
+    {
+        const double reach = 1.6;
+        var side = Scale(Unit(Cross(up, Math.Abs(up.Z) < 0.9 ? new PlanetVector(0, 0, 1) : new PlanetVector(1, 0, 0))), reach);
+        var other = Cross(up, side);
+        var chest = Add(foot, Scale(up, 1.2));
+        return IsRock(Add(chest, side)) || IsRock(Subtract(chest, side)) || IsRock(Add(chest, other)) || IsRock(Subtract(chest, other));
+
+        bool IsRock(PlanetVector place) => cave.Field.SampleDensity(cave.Descriptor.SampleAt(place).Vertex) < 0;
+    }
+
+    // The size at which a form lies on the ground without a gap. Uneven ground still holds a smaller piece.
+    private static float? Fit(VolumeStreamingLease lease, in VolumeRayHit hit, int kind, float scale)
+    {
+        var (reach, drop) = CaveStones.Footing(kind);
+        foreach (var size in (ReadOnlySpan<float>)[scale, 0.65f * scale])
+            if (IsEven(lease, hit.Position, Unit(hit.Normal), reach * size, drop * size, MostRise))
+                return size;
+        return null;
+    }
+
+    // Water stays only where the ground falls on no side, and ground above its surface would cut it off.
+    private static bool HoldsWater(VolumeStreamingLease lease, PlanetVector foot, PlanetVector up, float scale)
+    {
+        var (reach, drop) = CaveStones.Footing(CaveStones.Pool);
+        return IsEven(lease, foot, up, reach * scale, drop * scale, MostRise) &&
+            IsEven(lease, foot, up, CaveStones.WaterRadius * scale, drop * scale, CaveStones.WaterRise * scale);
+    }
+
+    private static bool IsEven(VolumeStreamingLease lease, PlanetVector foot, PlanetVector up, double reach, double drop, double rise)
+    {
+        Span<VolumeRayHit> hits = stackalloc VolumeRayHit[4];
+        var side = Unit(Cross(up, Math.Abs(up.Z) < 0.9 ? new PlanetVector(0, 0, 1) : new PlanetVector(1, 0, 0)));
+        var other = Cross(up, side);
+        for (var turn = 0; turn < 8; turn++)
+        {
+            var (sin, cos) = Math.SinCos(turn * Math.PI / 4);
+            var beside = Add(foot, Add(Scale(side, cos * reach), Scale(other, sin * reach)));
+            // A ray that starts in the rock leaves it without a contact on the way down.
+            if (lease.Raycast(Add(beside, Scale(up, rise)), Add(beside, Scale(up, -drop)), hits, CaveTerrain.Queries).Status != VolumeQueryStatus.Contact ||
+                Dot(hits[0].Normal, up) <= 0)
+                return false;
+        }
+        return true;
+    }
+
     private static CaveStone Build(in VolumeRayHit hit, ulong hash, PlanetVector up, int kind, float scale)
     {
-        // Dripstones follow gravity. Stones lie on the slope.
+        // Dripstones follow gravity. Water is level. Stones lie on the slope.
         var axis = kind switch
         {
             CaveStones.Dripstone => Narrow(Scale(up, -1)),
-            CaveStones.Stalagmite => Narrow(up),
+            CaveStones.Stalagmite or CaveStones.Pool => Narrow(up),
             _ => Narrow(hit.Normal),
         };
         var spin = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (hash >> 16 & 255) * (MathF.Tau / 256));
@@ -284,8 +353,21 @@ internal sealed class CavePlacement(CavePlanet cave)
     // rock, and a ceiling is dark, so what hangs there is darker than what stands on the floor.
     private static uint Tint(in VolumeRayHit hit, ulong hash, int kind)
     {
-        var rock = CavePlanet.StoneColor(hit.Position, hit.Material, lime: kind is CaveStones.Dripstone or CaveStones.Stalagmite);
-        var shade = (kind switch { CaveStones.Dripstone => 0.6f, CaveStones.Stalagmite => 0.72f, _ => 0.92f }) + 0.24f * ((hash >> 24 & 255) / 255f);
+        var rock = CavePlanet.StoneColor(hit.Position, hit.Material, kind switch
+        {
+            CaveStones.Dripstone or CaveStones.Stalagmite or CaveStones.Pool => 0.35f,
+            CaveStones.Plates => 0.4f,
+            CaveStones.Slabs or CaveStones.Scree => 0.15f,
+            _ => 0,
+        });
+        // The narrow range of what hangs keeps every dripstone at least as bright as the ceiling.
+        var (dark, range) = kind switch
+        {
+            CaveStones.Dripstone => (0.42f, 0.12f),
+            CaveStones.Stalagmite or CaveStones.Pool => (0.72f, 0.24f),
+            _ => (0.92f, 0.24f),
+        };
+        var shade = dark + range * ((hash >> 24 & 255) / 255f);
         return 0xff000000u | Channel(rock) | Channel(rock >> 8) << 8 | Channel(rock >> 16) << 16;
 
         uint Channel(uint value) => (uint)Math.Clamp((value & 255) * shade + 0.5f, 0, 255);

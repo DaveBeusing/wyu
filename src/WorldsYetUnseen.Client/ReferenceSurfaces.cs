@@ -20,8 +20,10 @@ internal static class ReferenceSurfaces
     internal const int Bark = GroundTextureSet.Count;
     // Half the size that the texture has on the ground, because a stone is small.
     private const float StoneMeters = 2;
+    /// <summary>Most stones of a cave are smaller still.</summary>
+    internal const float CaveMeters = 1;
     // Flatter edges look round, sharper ones stay. A far mesh has fewer and therefore sharper edges on the same stone.
-    private const float NearEdge = 0.60f, FarEdge = 0.30f;
+    internal const float NearEdge = 0.60f, FarEdge = 0.30f;
 
     private static readonly Lazy<Dictionary<uint, (D3D12PropAsset Plain, D3D12PropAsset Textured)>> Models = new(() =>
     {
@@ -47,7 +49,7 @@ internal static class ReferenceSurfaces
         return result;
     }
 
-    private static D3D12PropAsset Textured(D3D12PropAsset plain, int surface, List<ReferenceFoliage.Corner> near, List<ReferenceFoliage.Corner> far)
+    internal static D3D12PropAsset Textured(D3D12PropAsset plain, int surface, List<ReferenceFoliage.Corner> near, List<ReferenceFoliage.Corner> far)
     {
         var (nearMesh, nearAttributes) = Build(near);
         var (farMesh, farAttributes) = Build(far);
@@ -55,7 +57,7 @@ internal static class ReferenceSurfaces
     }
 
     // Each face takes the axis that it faces most. The jump of the texture at a change of the axis is lost in its cracks.
-    private static List<ReferenceFoliage.Corner> StoneCorners(RenderMesh mesh, float edge)
+    internal static List<ReferenceFoliage.Corner> StoneCorners(RenderMesh mesh, float edge, float meters = StoneMeters)
     {
         var positions = mesh.Positions;
         var indices = mesh.Indices;
@@ -79,7 +81,7 @@ internal static class ReferenceSurfaces
             foreach (var face in around[place])
                 if (Vector3.Dot(own, Vector3.Normalize(faces[face])) > edge)
                     normal += faces[face];
-            corners.Add(new(place, Vector3.Normalize(normal), ReferenceFoliage.Read(colors[(int)indices[index]]), Project(place, own) / StoneMeters));
+            corners.Add(new(place, Vector3.Normalize(normal), ReferenceFoliage.Read(colors[(int)indices[index]]), Project(place, own) / meters));
         }
         return corners;
     }
@@ -166,44 +168,55 @@ internal static class ReferenceSurfaces
                 continue;
             }
             changed++;
-            for (var lod = 0; lod < 2; lod++)
-            {
-                var (old, mesh) = lod == 0 ? (before.Near, after.Near) : (before.Far, after.Far);
-                var attributes = (lod == 0 ? after.NearAttributes : after.FarAttributes)!;
-                Require(old.Indices.Length == mesh.Indices.Length, "A texture changed the number of triangles.");
-                for (var corner = 0; corner < old.Indices.Length; corner++)
-                {
-                    int from = (int)old.Indices[corner], to = (int)mesh.Indices[corner];
-                    Require(old.Positions[from] == mesh.Positions[to] && old.Colors[from] == mesh.Colors[to], "A texture changed shape or color.");
-                }
-                var (low, high) = (new Vector2(float.MaxValue), new Vector2(float.MinValue));
-                for (var vertex = 0; vertex < mesh.Positions.Length; vertex++)
-                    if (mesh.Colors[vertex] >> 24 == 255)
-                        (low, high) = (Vector2.Min(low, attributes.TexCoord0[vertex]), Vector2.Max(high, attributes.TexCoord0[vertex]));
-                Require(high.X - low.X > 0.3f && high.Y - low.Y > 0.3f, "A texture is stretched over the whole model.");
-                // A smooth normal stays near its face. Those of stones point outward, or their lit side would be dark.
-                var volume = 0f;
-                for (var corner = 0; corner < mesh.Indices.Length; corner += 3)
-                {
-                    int a = (int)mesh.Indices[corner], b = (int)mesh.Indices[corner + 1], c = (int)mesh.Indices[corner + 2];
-                    if (mesh.Colors[a] >> 24 != 255)
-                        continue;
-                    var flat = Vector3.Cross(mesh.Positions[b] - mesh.Positions[a], mesh.Positions[c] - mesh.Positions[a]);
-                    Require(flat.LengthSquared() < 1e-12f || MathF.Abs(Vector3.Dot(Vector3.Normalize(flat), attributes.Normals[a])) > 0.2f,
-                        $"A normal of model {after.Model.Model} leaves its face.");
-                    volume += Vector3.Dot(attributes.Normals[a], mesh.Positions[a]) * flat.Length();
-                }
-                Require(volume > 0, $"The normals of model {after.Model.Model} point inward.");
-            }
+            CheckShape(before, after);
         }
         Require(changed == 7, $"{changed} instead of 7 models have a texture.");
         Require(Apply(textured).AsSpan().SequenceEqual(textured), "A second pass changed the models.");
-        Console.WriteLine("PASS: stone and bark on seven models with the same shape, colors, triangles and model spheres.");
-
-        static void Require(bool condition, string message)
+        for (var kind = 0; kind < CaveStones.Assets.Length; kind++)
         {
-            if (!condition)
-                throw new InvalidOperationException(message);
+            Require(CaveStones.Textured[kind].Surface == Stone && CaveStones.Textured[kind].Model == CaveStones.Assets[kind].Model, $"Cave stone {kind} has no texture.");
+            CheckShape(CaveStones.Assets[kind], CaveStones.Textured[kind]);
         }
+        Console.WriteLine("PASS: stone and bark on seven models and all cave stones with the same shape, colors, triangles and model spheres.");
+    }
+
+    /// <summary>The texture adds normals that point outward and places on the texture, and nothing else.</summary>
+    private static void CheckShape(D3D12PropAsset before, D3D12PropAsset after)
+    {
+        for (var lod = 0; lod < 2; lod++)
+        {
+            var (old, mesh) = lod == 0 ? (before.Near, after.Near) : (before.Far, after.Far);
+            var attributes = (lod == 0 ? after.NearAttributes : after.FarAttributes)!;
+            Require(old.Indices.Length == mesh.Indices.Length, $"A texture changed the triangles of model {after.Model.Model} from {old.Indices.Length} to {mesh.Indices.Length}.");
+            for (var corner = 0; corner < old.Indices.Length; corner++)
+            {
+                int from = (int)old.Indices[corner], to = (int)mesh.Indices[corner];
+                Require(old.Positions[from] == mesh.Positions[to] && old.Colors[from] == mesh.Colors[to], "A texture changed shape or color.");
+            }
+            var (low, high) = (new Vector2(float.MaxValue), new Vector2(float.MinValue));
+            for (var vertex = 0; vertex < mesh.Positions.Length; vertex++)
+                if (mesh.Colors[vertex] >> 24 == 255)
+                    (low, high) = (Vector2.Min(low, attributes.TexCoord0[vertex]), Vector2.Max(high, attributes.TexCoord0[vertex]));
+            Require(high.X - low.X > 0.3f && high.Y - low.Y > 0.3f, "A texture is stretched over the whole model.");
+            // A smooth normal stays near its face. Those of stones point outward, or their lit side would be dark.
+            var volume = 0f;
+            for (var corner = 0; corner < mesh.Indices.Length; corner += 3)
+            {
+                int a = (int)mesh.Indices[corner], b = (int)mesh.Indices[corner + 1], c = (int)mesh.Indices[corner + 2];
+                if (mesh.Colors[a] >> 24 != 255)
+                    continue;
+                var flat = Vector3.Cross(mesh.Positions[b] - mesh.Positions[a], mesh.Positions[c] - mesh.Positions[a]);
+                Require(flat.LengthSquared() < 1e-12f || MathF.Abs(Vector3.Dot(Vector3.Normalize(flat), attributes.Normals[a])) > 0.2f,
+                    $"A normal of model {after.Model.Model} leaves its face.");
+                volume += Vector3.Dot(attributes.Normals[a], mesh.Positions[a]) * flat.Length();
+            }
+            Require(volume > 0, $"The normals of model {after.Model.Model} point inward.");
+        }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
     }
 }
