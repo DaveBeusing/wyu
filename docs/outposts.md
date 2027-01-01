@@ -14,8 +14,13 @@ that was created before this feature have none.
 ## Saves
 
 `VolumeWorldSlot.CreateNew` writes the planner version into the manifest. A manifest without it means a world without
-outposts. `OutpostPlanner.Version` must change when a rule changes the result for an existing seed; a save keeps only
-what the player took or opened, in at most 640 bytes.
+outposts. A save keeps only what the player took or opened, in at most 640 bytes, and names parts by their number in the
+plan.
+
+A plan must therefore never change under its version. It also depends on the block sizes and the natural ground, and
+`PlansStayTheSameUnderTheirVersion` notices any change. A changed plan needs a new `OutpostPlanner.Version`. The client
+reads only the current version, so a new version alone makes every world with outposts unavailable. It must come with
+either the old planner, kept for the worlds of the old version, or a conversion of their saves.
 
 ## Checks
 

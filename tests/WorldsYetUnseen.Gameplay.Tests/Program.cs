@@ -27,6 +27,8 @@ internal static class Program
             (nameof(OutpostTests.TenThousandSeedsStandAndCanBeWalked), OutpostTests.TenThousandSeedsStandAndCanBeWalked),
             (nameof(OutpostTests.BrokenOutpostsAreNoticed), OutpostTests.BrokenOutpostsAreNoticed),
             (nameof(OutpostTests.EveryDirectionFindsTheSameOutposts), OutpostTests.EveryDirectionFindsTheSameOutposts),
+            (nameof(OutpostTests.PlansStayTheSameUnderTheirVersion), OutpostTests.PlansStayTheSameUnderTheirVersion),
+            (nameof(OutpostTests.AskingForTheGroundAllocatesNothing), OutpostTests.AskingForTheGroundAllocatesNothing),
             (nameof(OutpostTests.PartsAndCratesGiveTheirItemsOnce), OutpostTests.PartsAndCratesGiveTheirItemsOnce),
             (nameof(OutpostTests.APlayerWalksIntoEveryRoom), OutpostTests.APlayerWalksIntoEveryRoom),
         ];

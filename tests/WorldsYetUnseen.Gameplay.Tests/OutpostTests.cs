@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Client;
 using static WorldsYetUnseen.Client.FlightVector;
@@ -122,6 +124,53 @@ internal static class OutpostTests
             Check(Sites(world, 7).FindPlaces(start, 2500).Select(Sites(world, 7).Get).OfType<OutpostSite>().All(other =>
                 sites.All(site => site?.Anchor != other.Anchor)), $"{world}: two seeds share an outpost.");
         }
+    }
+
+    /// <summary>
+    /// A save names parts by their number, so a plan must never change under its version. When this fails, the blocks, the ground or the
+    /// rules changed: give the changed planner a new version as docs/outposts.md says, and never only a new hash.
+    /// </summary>
+    internal static void PlansStayTheSameUnderTheirVersion()
+    {
+        const int Version = 1;
+        const string Flat = "F9776FC0CABE38F3", FarHorizon = "85C37584F0269837", SummitSea = "DA3821DF4D3FC629";
+        var level = new OutpostGround(static (_, _) => 0);
+        var flat = Hash(Enumerable.Range(0, 200).Select(seed => Describe(OutpostPlanner.Create((ulong)seed, level))));
+        var worlds = new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea }.Select(static world => Hash(new ulong[] { 42, 7 }.SelectMany(seed =>
+        {
+            var sites = Sites(world, seed);
+            var start = new ReferencePlanet(Guid.NewGuid(), seed, world).PredictSpawn()!.Value;
+            return sites.FindPlaces(start, 2500).Select(number => sites.Get(number) is { } site
+                ? FormattableString.Invariant($"{number} {site.Anchor.Position.X:F2} {site.Anchor.Position.Y:F2} {site.Anchor.Position.Z:F2} {Describe(site.Plan)}")
+                : FormattableString.Invariant($"{number} empty"));
+        }))).ToArray();
+        Check(OutpostPlanner.Version == Version && flat == Flat && worlds[0] == FarHorizon && worlds[1] == SummitSea,
+            $"The plans of version {OutpostPlanner.Version} are {flat}, {worlds[0]} and {worlds[1]}.");
+
+        static string Describe(OutpostPlan? plan) => plan is null ? "none" : string.Join(';', plan.Parts.Select((part, index) =>
+        {
+            var size = OutpostPart.Size(part.Kind);
+            return FormattableString.Invariant($"{(int)part.Kind} {part.X} {part.Y} {part.Z} {part.Turn} {part.Step} {size.X} {size.Y} {size.Z} ") +
+                string.Join(',', plan.Contents(index).Select(static found => FormattableString.Invariant($"{(int)found.Item}x{found.Quantity}")));
+        }));
+
+        static string Hash(IEnumerable<string> lines) =>
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines))))[..16];
+    }
+
+    /// <summary>Thousands of plants ask for their ground at once.</summary>
+    internal static void AskingForTheGroundAllocatesNothing()
+    {
+        var sites = Sites(ReferenceWorld.FarHorizon, 42);
+        var site = Enumerable.Range(0, sites.Count).Select(sites.Get).First(static site => site is not null)!;
+        var area = site.Plan.Areas[0];
+        var inside = site.Frame.ToWorld(new((area.MinX + area.MaxX) * Cell / 2, 0, (area.MinZ + area.MaxZ) * Cell / 2));
+        var outside = site.Frame.ToWorld(new(OutpostSites.RadiusMeters + 5, 0, 0));
+        Check(sites.Covers(inside) && !sites.Covers(outside), "An outpost covers the wrong ground.");
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var call = 0; call < 1000; call++)
+            _ = sites.Covers(inside) | sites.Covers(outside);
+        Check(GC.GetAllocatedBytesForCurrentThread() == before, $"2000 calls allocate {GC.GetAllocatedBytesForCurrentThread() - before} bytes.");
     }
 
     /// <summary>Every crate and part gives its items once, whatever the order, and a refused change changes nothing.</summary>

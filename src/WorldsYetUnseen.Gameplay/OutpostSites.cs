@@ -54,24 +54,30 @@ public sealed class OutpostSites
     /// <summary>The numbers of all places whose outpost could be closer than a distance.</summary>
     public IEnumerable<int> FindPlaces(PlanetVector position, double meters)
     {
-        var up = ConstructionMath.Normalize(position);
-        // The search moves an outpost away from its place.
-        var least = Math.Cos(Math.Min(Math.PI, (meters + SearchReach) / _radius));
-        // Places are in the order of their first coordinate, which differs by less than the distance between them.
-        var span = Math.Min(Math.PI, (meters + SearchReach) / _radius);
-        var first = Math.Max(0, (int)Math.Floor(((up.X - span + 1) * Count - 1) / 2));
-        var last = Math.Min(Count - 1, (int)Math.Ceiling(((up.X + span + 1) * Count - 1) / 2));
+        var (first, last, up, least) = Search(position, meters);
         for (var number = first; number <= last; number++)
             if (ConstructionMath.Dot(Direction(number), up) >= least)
                 yield return number;
     }
 
+    private (int First, int Last, PlanetVector Up, double Least) Search(PlanetVector position, double meters)
+    {
+        var up = ConstructionMath.Normalize(position);
+        // The search moves an outpost away from its place.
+        var span = Math.Min(Math.PI, (meters + SearchReach) / _radius);
+        // Places are in the order of their first coordinate, which differs by less than the distance between them.
+        return (Math.Max(0, (int)Math.Floor(((up.X - span + 1) * Count - 1) / 2)),
+            Math.Min(Count - 1, (int)Math.Ceiling(((up.X + span + 1) * Count - 1) / 2)), up, Math.Cos(span));
+    }
+
     /// <summary>Whether a building or its way in covers this ground. Plants and rocks stay away from it.</summary>
     public bool Covers(PlanetVector ground)
     {
-        foreach (var number in FindPlaces(ground, RadiusMeters))
+        // Every plant asks this, so it allocates nothing.
+        var (first, last, up, least) = Search(ground, RadiusMeters);
+        for (var number = first; number <= last; number++)
         {
-            if (Get(number) is not { } site)
+            if (ConstructionMath.Dot(Direction(number), up) < least || Get(number) is not { } site)
                 continue;
             var local = site.Frame.ToLocal(ground);
             if (Math.Abs(local.Y) > RadiusMeters)
