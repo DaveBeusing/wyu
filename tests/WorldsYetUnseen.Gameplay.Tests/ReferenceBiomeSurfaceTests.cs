@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
 using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Gameplay.Tests;
@@ -79,6 +81,48 @@ internal static class ReferenceBiomeSurfaceTests
         var other = new ReferenceBiomes(new ReferencePlanet(World, seed));
         Parallel.ForEach(shuffled, i => concurrent[i] = other.Evaluate(points[i]));
         Require(concurrent.SequenceEqual(expected), "Reader, order or concurrency changed biomes.");
+    }
+
+    /// <summary>Saved worlds of Far Horizon keep their look. The hashes come from the last version without climate zones (357f884).</summary>
+    internal static void FarHorizonKeepsItsLook()
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        foreach (var (seed, biomes, colors, air) in new (ulong, string, string, string)[]
+        {
+            (42, "b9f6dc1fac91a18117671829a988a2eb0195b99426236329cded13f473ab1680",
+                "951571e4652a7b553b1fa5c7e533378769f8eab2a5087e1d2e2e61597a5ecceb", "e031a00554934fc888e442575860a78f535843205cbdbc1b245635c875288fd8"),
+            (20261111, "5d17f3ec92930d7b086249e4f2dcb83d6d8bd2fd386f8ed55838befae08e4a8f",
+                "8513a5a005e2e3086aa90282001d857fdcfb8ee3fd106119bb56c3a9a368fc4c", "f8efe02519e9e38dc414e71936fdcac54dff1f046747779eefe38c08895ceb74"),
+        })
+        {
+            var planet = new ReferencePlanet(World, seed);
+            var recipe = new ReferenceBiomes(planet);
+            using var biomeHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            using var colorHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            using var airHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            foreach (var direction in ControlDirections(recipe))
+            {
+                var place = OrbitalSurface(planet, direction);
+                var blend = recipe.Evaluate(place);
+                bytes[0] = (byte)blend.Dominant; bytes[1] = blend.Meadow; bytes[2] = blend.Steppe; bytes[3] = blend.Highland;
+                biomeHash.AppendData(bytes);
+                foreach (var material in new ushort[] { 1, 2 })
+                {
+                    BinaryPrimitives.WriteUInt32LittleEndian(bytes, recipe.Color(place, material));
+                    colorHash.AppendData(bytes);
+                }
+                // Thousandths of a degree, because the last digits of a sine depend on the system.
+                foreach (var tick in new ulong[] { 0, 9_000, 123_457 })
+                {
+                    BinaryPrimitives.WriteInt32LittleEndian(bytes, (int)Math.Round(ReferenceTemperature.Surface(planet, recipe, place, tick, .25) * 1000));
+                    airHash.AppendData(bytes);
+                }
+            }
+            var (foundBiomes, foundColors, foundAir) = (Convert.ToHexStringLower(biomeHash.GetHashAndReset()),
+                Convert.ToHexStringLower(colorHash.GetHashAndReset()), Convert.ToHexStringLower(airHash.GetHashAndReset()));
+            Require(foundBiomes == biomes && foundColors == colors && foundAir == air,
+                $"Far Horizon changed for seed {seed}: biomes {foundBiomes}, colors {foundColors}, temperature {foundAir}.");
+        }
     }
 
     private static List<PlanetVector> ControlDirections(ReferenceBiomes biomes)

@@ -178,6 +178,107 @@ internal static class SummitSeaTests
         Check(mountains > samples / 100 && snow > samples / 50, "The world has no mountains or no snow.");
     }
 
+    // The ground adds small forms that the globe leaves out. They may move a coast by a few steps, never a continent or a snow field.
+    internal static void CoastsAndSnowFieldsFromOrbitAreThoseOnTheGround()
+    {
+        foreach (var seed in new ulong[] { 42, 20261110 })
+        {
+            var planet = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+            var radius = planet.Descriptor.RadiusMeters;
+            const int samples = 4000;
+            int coasts = 0, sea = 0, white = 0, moved = 0, zones = 0;
+            double highest = 0, warmer = 0;
+            for (var index = 0; index < samples; index++)
+            {
+                var place = Scattered(index, samples, radius);
+                var distant = planet.DistantHeight(place);
+                var ground = planet.GroundHeight(place);
+                if (distant < 0 != ground < 0)
+                {
+                    coasts++;
+                    highest = Math.Max(highest, Math.Max(Math.Abs(distant), Math.Abs(ground)));
+                }
+                sea += ground < 0 ? 1 : 0;
+                var far = planet.Climate!.Evaluate(Along(default, place, (radius + distant) / radius));
+                var near = planet.Climate.Evaluate(Along(default, place, (radius + ground) / radius));
+                warmer = Math.Max(warmer, Math.Abs(far.Temperature - near.Temperature));
+                white += ground > 3 && near.Snow > .5 ? 1 : 0;
+                moved += ground > 3 && near.Snow > .5 != far.Snow > .5 ? 1 : 0;
+                zones += far.Dominant != near.Dominant ? 1 : 0;
+            }
+            Console.WriteLine(FormattableString.Invariant(
+                $"seed {seed}: of {samples} places {sea} lie in the sea and {white} under snow on land; from orbit {coasts} change between land and sea (up to {highest:0.0} m high), {moved} between snow and bare ground, {zones} their zone, at most {warmer:0.0} °C"));
+            Check(coasts <= samples / 100 && highest < 1, "From orbit a coast lies elsewhere than on the ground.");
+            Check(sea > samples / 3 && white > samples / 50 && moved <= white / 50, "From orbit a snow field lies elsewhere than on the ground.");
+            Check(zones <= samples / 100 && warmer < 1.5, "From orbit another climate shows than on the ground.");
+        }
+    }
+
+    // Near meshes store a place as an offset from a render origin. The globe asks for the whole planet at once from several threads.
+    internal static void OriginOrderAndThreadsDoNotChangeTheClimate()
+    {
+        const int samples = 6000;
+        foreach (var seed in new ulong[] { 42, 20261110 })
+        {
+            var planet = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+            var places = Enumerable.Range(0, samples).Select(index =>
+            {
+                var place = Scattered(index, samples, planet.Descriptor.RadiusMeters);
+                return Along(default, place, 1 + planet.DistantHeight(place) / planet.Descriptor.RadiusMeters);
+            }).ToArray();
+            var first = new ReferenceBiomes(planet);
+            var expected = places.Select(place => Look(planet, first, place)).ToArray();
+
+            var second = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+            var biomes = new ReferenceBiomes(second);
+            var found = new PlaceLook[samples];
+            Parallel.For(0, samples, index => found[samples - 1 - index] = Look(second, biomes, places[samples - 1 - index]));
+            Check(found.SequenceEqual(expected), "The order or the thread changed a place.");
+
+            // The offset loses less than a hundredth of a millimetre. Neither climate nor color may depend on that.
+            var (moved, farthest, warmer, otherZone, color) = (0, 0d, 0d, 0, 0);
+            foreach (var origin in new PlanetVector[] { new(0, 0, 0), new(32.1, 8160.7, 16.3), new(-2048.9, 3504.2, 976.6), new(8192.3, 0, -8192.3) })
+                for (var index = 0; index < samples; index++)
+                {
+                    var place = places[index];
+                    // As a mesh does it: an offset in single precision beside a corner that moves with the origin.
+                    PlanetVector corner = new(Math.Floor(place.X / 32) * 32, Math.Floor(place.Y / 32) * 32, Math.Floor(place.Z / 32) * 32);
+                    var (x, y, z) = ((float)(place.X - corner.X), (float)(place.Y - corner.Y), (float)(place.Z - corner.Z));
+                    PlanetVector drawn = new(corner.X - origin.X, corner.Y - origin.Y, corner.Z - origin.Z);
+                    PlanetVector back = new(drawn.X + origin.X + x, drawn.Y + origin.Y + y, drawn.Z + origin.Z + z);
+                    var look = Look(second, biomes, back);
+                    moved += back != place ? 1 : 0;
+                    farthest = Math.Max(farthest, Length(Along(back, place, -1)));
+                    warmer = Math.Max(warmer, Math.Abs(look.Temperature - expected[index].Temperature));
+                    otherZone += look.Zone != expected[index].Zone ? 1 : 0;
+                    color = Math.Max(color, Math.Max(Step(look.Color, expected[index].Color), Step(look.Globe, expected[index].Globe)));
+
+                    int Step(uint a, uint b) => Enumerable.Range(0, 3).Max(part => Math.Abs((int)(a >> 8 * part & 0xff) - (int)(b >> 8 * part & 0xff)));
+                }
+            Console.WriteLine(FormattableString.Invariant(
+                $"seed {seed}: {moved} of {4 * samples} places move by up to {farthest * 1e6:0.0} µm with the render origin; at most {warmer:0.0000000} °C, {otherZone} other zones and {color} color steps"));
+            Check(moved > 2 * samples && farthest < 1e-5 && warmer < 1e-4 && otherZone == 0 && color <= 1, "The render origin changed the climate or a color.");
+        }
+    }
+
+    private readonly record struct PlaceLook(double Temperature, double Moisture, double Snow, ClimateZone Zone, ulong Weights, byte Last, uint Color, uint Globe);
+
+    private static PlaceLook Look(ReferencePlanet planet, ReferenceBiomes biomes, PlanetVector place)
+    {
+        var climate = planet.Climate!.Evaluate(place);
+        var copy = climate.Weights;
+        ReadOnlySpan<byte> weights = copy;
+        return new(climate.Temperature, climate.Moisture, climate.Snow, climate.Dominant, BitConverter.ToUInt64(weights), weights[8],
+            biomes.Color(place, 1), biomes.GlobeColor(place, 1));
+    }
+
+    private static PlanetVector Scattered(int index, int samples, double radius)
+    {
+        var x = (2 * index + 1d) / samples - 1;
+        var ring = Math.Sqrt(1 - x * x);
+        return new(x * radius, ring * Math.Cos(index * 2.399963229728653) * radius, ring * Math.Sin(index * 2.399963229728653) * radius);
+    }
+
     internal static void LakesHoldWaterAboveTheSea()
     {
         var planet = new ReferencePlanet(World, 42, ReferenceWorld.SummitSea);
