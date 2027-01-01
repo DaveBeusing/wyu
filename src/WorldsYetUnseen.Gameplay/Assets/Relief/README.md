@@ -10,8 +10,11 @@ Height maps for the mountains of Summit Sea. Each shows about 12.5 km of a real 
 | `whitney.relief.br` | Mount Whitney, California | 36.60, 118.33 | n37w119 |
 | `glacier.relief.br` | Glacier National Park, Montana | 48.78, 113.72 | n49w114 |
 
-**Source:** U.S. Geological Survey, National Geospatial Program, 3D Elevation Program, 1/3 arc-second DEM. Data of the USGS are in
-the public domain in the United States.
+**Source:** U.S. Geological Survey, National Geospatial Program, 3D Elevation Program, 1/3 arc-second DEM. [The terms](https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map)
+call them free, in the public domain and without restrictions. `manifest.json` holds address and hash of each tile.
+
+**Conditions:** the USGS asks for an acknowledgment, and the metadata of the tiles for a description of every change. Nobody may
+imply that the USGS approved the result. `scripts/licenses/USGS-3DEP.txt` says all of this, and the installer ships it.
 
 **Made from it:** the part of 24 km around each center, resampled to 20 m, then the square with the greatest relief in it,
 resampled to 448 by 448 points that stand 28 m apart. The valley floor is 0 and 2,250 m above it is the full height. Taller
