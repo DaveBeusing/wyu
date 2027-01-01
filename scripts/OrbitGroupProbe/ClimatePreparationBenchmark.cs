@@ -99,7 +99,8 @@ internal static class ClimatePreparationBenchmark
             workers = Math.Min(4, Environment.ProcessorCount), rendererPackingWorkers = "unchanged engine Parallel.For without degree override",
             includesDistantOrGlobe = false, referenceMachine = Environment.MachineName, processorCount = Environment.ProcessorCount,
             framework = RuntimeInformation.FrameworkDescription, runtimeHost = Environment.ProcessPath,
-            sdk = SdkVersion(), client = Identity(path), gameplay = Identity(gameplay.Location),
+            sdk = SdkVersion(), probe = Identity(typeof(ClimatePreparationBenchmark).Assembly.Location), process = Environment.ProcessId,
+            client = Identity(path), gameplay = Identity(gameplay.Location),
             engines = EngineIdentities(directory),
         }));
         var samples = new List<(Observation Off, Observation On)>();
@@ -159,9 +160,14 @@ internal static class ClimatePreparationBenchmark
             Require(selection.Requests.Length == 64 && selection.Requests.ToArray().All(request => request.Stride == 1),
                 "Production Summit Sea selection changed.");
             var resources = (VolumeResources)charge.Invoke(exploration, [selection])!;
-            var frame = PlanetLocalFrame.Create(position);
-            var view = terrain.ChangeView(frame, 1);
-            var authority = terrain.TryBindRenderer(1) ?? throw new InvalidOperationException("Renderer CPU preparation authority refused.");
+            var prior = terrain.View;
+            // Match the production spawn/rebase path: retain its origin or advance its existing revision.
+            if (!prior.Frame.TryRebase(position, out var frame)) frame = prior.Frame;
+            var view = terrain.ChangeView(frame, prior.RendererEpoch);
+            Require(view.Frame == frame && view.RendererEpoch == prior.RendererEpoch && view.View > prior.View,
+                "Monotonic CPU preparation view change refused.");
+            var authority = terrain.TryBindRenderer(view.RendererEpoch)
+                ?? throw new InvalidOperationException("Renderer CPU preparation authority refused.");
             Require(terrain.ConfirmMask(view, authority, 1), "CPU-only preparation mask refused.");
             Require(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, 1,
                 (long)Property(exploration, "MeshBytes"), resources, field, out var work) == VolumeAdmission.Accepted && work is not null,
@@ -281,8 +287,13 @@ internal static class ClimatePreparationBenchmark
             SHA256.HashData(File.ReadAllBytes(assembly.Location))), "Probe engine bytes differ from measured client engine bytes.");
         return Identity(assembly.Location);
     }
-    private static object Identity(string path) => new { path = Path.GetFullPath(path), sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),
-        assemblyName = AssemblyName.GetAssemblyName(path).FullName, mvid = Assembly.LoadFrom(path).ManifestModule.ModuleVersionId };
+    private static object Identity(string path)
+    {
+        var assembly = Assembly.LoadFrom(path);
+        return new { path = Path.GetFullPath(path), sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))),
+            assemblyName = assembly.FullName, mvid = assembly.ManifestModule.ModuleVersionId,
+            informationalVersion = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion };
+    }
     private static string SdkVersion()
     {
         var start = new ProcessStartInfo("dotnet", "--version") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
