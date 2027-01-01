@@ -45,7 +45,8 @@ Ground and cave walls have a fine structure of bumps and brighter and darker pat
 1 cm. It is on wherever the sunlight or the light of a cave applies. `WYU_TERRAIN_GRAIN=off` before the start leaves
 both smooth, and `WYU_WP15=off` removes it with the light. The engine draws it in the pixel shader
 (`VolumeCamera.TerrainGrain`, `docs/architecture/terrain-grain.md` in Groundwork). It fades out with distance and
-changes no shape, collision or saved data.
+changes no shape, collision or saved data. Ground with terrain textures ignores it.
+`--preview-tree-cutouts` loads them, and with it scene views such as `detail`, `banner` and `open-valley`.
 
 The top byte of the ground color is its strength. Rock, soil, grass, the floor of forests and cave walls show all of
 it. In Summit Sea sand shows 45 % and snow 30 %, because the same bumps look dirty on bright ground. The strength
