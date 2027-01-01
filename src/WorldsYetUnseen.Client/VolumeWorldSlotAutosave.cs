@@ -132,7 +132,7 @@ internal sealed partial class VolumeWorldSlot
     internal VolumeWorldSlot ReserveAutosave()
     {
         var target = Reserve(_autosaveRoot ?? throw new InvalidOperationException("Autosave is not enabled for this world."),
-            Seed, Profile, terrainWorld);
+            Seed, Profile, terrainWorld, HasOutposts);
         target.CaptureLooseBodies = () => CaptureLooseBodies?.Invoke() ?? SavedLooseBodySection();
         return target;
     }

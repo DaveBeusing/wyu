@@ -61,6 +61,8 @@ internal static class ReferenceWater
             daylight * Vector3.Lerp(ColdDeep, WarmDeep, warmth), zenith, horizon)
         {
             Ice = Ice.GetValue(planet, CreateIce),
+            // The GPU time of waves with height is not measured yet.
+            Simple = true,
         };
 
         Vector3 Low(Vector3 direction) => Vector3.SquareRoot(Radiance(sky, vertical, Vector3.Normalize(direction + .08f * vertical)));

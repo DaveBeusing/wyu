@@ -22,6 +22,16 @@ internal static class Program
             (nameof(ConstructionTests.AtomicOwnershipAndOverlap), ConstructionTests.AtomicOwnershipAndOverlap),
             (nameof(ConstructionTests.RecordLimitsAndRestoreValidation), ConstructionTests.RecordLimitsAndRestoreValidation),
         ];
+        (string Name, Action Run)[] outposts =
+        [
+            (nameof(OutpostTests.TenThousandSeedsStandAndCanBeWalked), OutpostTests.TenThousandSeedsStandAndCanBeWalked),
+            (nameof(OutpostTests.BrokenOutpostsAreNoticed), OutpostTests.BrokenOutpostsAreNoticed),
+            (nameof(OutpostTests.EveryDirectionFindsTheSameOutposts), OutpostTests.EveryDirectionFindsTheSameOutposts),
+            (nameof(OutpostTests.PlansStayTheSameUnderTheirVersion), OutpostTests.PlansStayTheSameUnderTheirVersion),
+            (nameof(OutpostTests.AskingForTheGroundAllocatesNothing), OutpostTests.AskingForTheGroundAllocatesNothing),
+            (nameof(OutpostTests.PartsAndCratesGiveTheirItemsOnce), OutpostTests.PartsAndCratesGiveTheirItemsOnce),
+            (nameof(OutpostTests.APlayerWalksIntoEveryRoom), OutpostTests.APlayerWalksIntoEveryRoom),
+        ];
         (string Name, Action Run)[] power =
         [
             (nameof(BaseTests.EveryBlockHasItsSizeAndCost), BaseTests.EveryBlockHasItsSizeAndCost),
@@ -230,6 +240,7 @@ internal static class Program
             args.Contains("--console-only", StringComparer.Ordinal) ? console :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
+            args.Contains("--outposts-only", StringComparer.Ordinal) ? outposts :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
             args.Contains("--swimming-only", StringComparer.Ordinal) ? swimming :
             args.Contains("--summit-sea-only", StringComparer.Ordinal) ? summitSea :
@@ -268,6 +279,7 @@ internal static class Program
             .. viewpoints,
             .. inventory,
             .. construction,
+            .. outposts,
             .. power,
             .. swimming,
             .. summitSea,
