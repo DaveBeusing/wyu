@@ -37,15 +37,8 @@ internal sealed partial class VolumeExploration
             List<LatticeCoordinate> pit = [], quarry = [];
             await DigRoomAsync(home, pit, blocks ? 2 : 3).ConfigureAwait(false);
             // The roof takes more stone than the pit gives.
-            for (var hole = 0; blocks && hole < 14 && World.Items.Count(InventoryItem.Stone) < RoofStone; hole++)
-            {
-                var up = Unit(_mouth!.Value);
-                var ahead = LevelHeading(_player.Heading, up);
-                var (sine, cosine) = Math.SinCos(hole * Math.Tau / 14);
-                var center = game.Descriptor.SampleAt(Add(_mouth.Value, Subtract(Scale(Add(Scale(ahead, cosine), Scale(CraftPose.Cross(up, ahead), sine)), 10), Scale(up, 2.5)))).Vertex;
-                if (await EditAsync(center, VolumeBrushOperation.Remove).ConfigureAwait(false))
-                    quarry.Add(center);
-            }
+            if (blocks)
+                await QuarryAsync(RoofStone, quarry).ConfigureAwait(false);
             pit.InsertRange(0, quarry);
             var top = quarry.Count;
             if (pit.Count - top < 2 || (blocks ? World.Items.Count(InventoryItem.Stone) < RoofStone : !IsClear(pit[0])))
@@ -68,6 +61,22 @@ internal sealed partial class VolumeExploration
             }
             await CableAsync(generator, heater).ConfigureAwait(false);
             await CloseAsync().ConfigureAwait(false);
+            for (var step = 0; step < 240; step++)
+                await StandAsync().ConfigureAwait(false);
+            if (game._room!.Current.Status == RoomStatus.Open)
+            {
+                // Beside the lid a shaft can stay that is a little wider than a cell, and at the rock a gap that no block fills.
+                ledger.RoomsLeftOut++;
+                ledger.StayedOpen++;
+                if (!blocks)
+                    await EditAsync(pit[0], VolumeBrushOperation.Remove).ConfigureAwait(false);
+                foreach (var block in _roof.ToArray())
+                    await DismantleAsync(block).ConfigureAwait(false);
+                await DismantleAsync(heater).ConfigureAwait(false);
+                await DismantleAsync(generator).ConfigureAwait(false);
+                await LeaveRoomAsync(home, pit).ConfigureAwait(false);
+                return;
+            }
             await UseAsync(generator, PowerDeviceKind.FuelGenerator).ConfigureAwait(false);
             var closed = await LookAroundAsync(RoomStatus.Closed).ConfigureAwait(false);
             await ReopenAsync().ConfigureAwait(false);
@@ -166,7 +175,9 @@ internal sealed partial class VolumeExploration
         {
             var up = Unit(home);
             var ahead = LevelHeading(planet is null ? Scale(CavePlanet.Heading, -1) : planet.StartHeading(home), up);
-            var (sine, cosine) = Math.SinCos(planet is null ? ledger.Rooms % 5 * 0.4 - 0.8 : ledger.Rooms * 2.4 + 1.2);
+            // A room that did not close is tried again at another place.
+            var number = ledger.Rooms + ledger.RoomsLeftOut;
+            var (sine, cosine) = Math.SinCos(planet is null ? number % 5 * 0.4 - 0.8 : number * 2.4 + 1.2);
             var spot = Add(home, Scale(Add(Scale(ahead, cosine), Scale(CraftPose.Cross(up, ahead), sine)), 22));
             await RelocateAsync(planet is null ? spot : OnGround(spot)).ConfigureAwait(false);
             _mouth = _player.Position;
@@ -180,6 +191,20 @@ internal sealed partial class VolumeExploration
                 pit.Add(center);
                 for (var step = 0; step < 60; step++)
                     await StandAsync().ConfigureAwait(false);
+            }
+        }
+
+        /// <summary>Digs holes around the mouth of the pit until the player has enough stone.</summary>
+        private async Task QuarryAsync(int wanted, List<LatticeCoordinate> quarry)
+        {
+            for (var hole = 0; hole < 14 && World.Items.Count(InventoryItem.Stone) < wanted; hole++)
+            {
+                var up = Unit(_mouth!.Value);
+                var ahead = LevelHeading(_player.Heading, up);
+                var (sine, cosine) = Math.SinCos(hole * Math.Tau / 14);
+                var center = game.Descriptor.SampleAt(Add(_mouth.Value, Subtract(Scale(Add(Scale(ahead, cosine), Scale(CraftPose.Cross(up, ahead), sine)), 10), Scale(up, 2.5)))).Vertex;
+                if (await EditAsync(center, VolumeBrushOperation.Remove).ConfigureAwait(false))
+                    quarry.Add(center);
             }
         }
 
@@ -202,6 +227,9 @@ internal sealed partial class VolumeExploration
                 var stone = Subtract(OnGround(Add(_player.Position, Scale(Add(Scale(ahead, cosine), Scale(CraftPose.Cross(up, ahead), sine)), 5 + ledger.Quarries % 7))), Scale(up, 7));
                 await EditAsync(game.Descriptor.SampleAt(stone).Vertex, VolumeBrushOperation.Remove).ConfigureAwait(false);
             }
+            // Ore in the hole and a bed leave less stone. The chests of the base have it.
+            if (planet is null && game.BuriedHold(center) is null && game.FillHold(terrain, center) is not null)
+                await TakeFromChestsAsync(InventoryItem.Stone, 91).ConfigureAwait(false);
             await EditAsync(center, VolumeBrushOperation.Add).ConfigureAwait(false);
         }
 

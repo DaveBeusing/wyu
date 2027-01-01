@@ -26,13 +26,16 @@ internal sealed class FeatureSoakLedger
     internal readonly List<MinedPlace> Mines = [];
     internal readonly Dictionary<PlanetDeposit, int> Visits = [];
     internal (ulong Id, string Contents)? Lost;
-    internal int Rechecks, Refills, Recovered, ExtraDeaths, CourseDeaths, Colds, Heats, FullBuilds, Rooms, BlockRooms, RoomsLeftOut, Gaps, Quarries, Reopened;
+    internal int Rechecks, Refills, Recovered, ExtraDeaths, CourseDeaths, Colds, Heats, FullBuilds, Rooms, BlockRooms, RoomsLeftOut, Gaps, StayedOpen, Quarries, Reopened;
     // What heaters gave off, and what devices held when they were dismantled.
     internal long HeatLost, EnergyDismantled;
     // For a second game that opens a save of this one: the room around the player, or null for an open one.
     internal (Room Room, double Air)? Expected;
     internal ((long Ore, long Coal, long Metal, long Stone, long Chests, long Modules) Items, string Devices) Found;
     internal readonly int[] Course = new int[6];
+    // Beds: how often the play ran, what it could not do, and where deaths ended while a bed stood.
+    internal int Beds, BedsLeftOut, BedWakes, BedRefusals, BedsReopened;
+    internal readonly int[] BedPlays = new int[5];
 
     internal static (string All, string Worn) ReadBelongings(InventoryState items) => (List(items.Carried.Concat(items.Equipped)),
         List(items.Equipped.Where(static stack => InventoryItems.TryGet(stack.Item, out var item) && !item.NeedsWorkbench)));
@@ -177,6 +180,7 @@ internal static partial class GameHost
                 profile == VolumeWorldSlot.WorldProfile.SummitSea ? ledger.Swims == sessions && ledger.Showers == sessions && ledger is { Drowned: > 0, Frozen: > 0, Kept: > 0, Ore: > 0, Coal: > 0, Metal: > 0, ModulesMade: > 0, ChestsMade: > 0, Rechecks: > 0, Refills: > 0, Recovered: > 0 } :
                 ledger is { Ore: > 0, Coal: > 0, Metal: > 0, ChestsMade: > 0, ModulesMade: > 0 }), $"The run left out a feature: {ledger.Metal} metal, {ledger.ChestsMade} chests, {ledger.ModulesMade} modules, {ledger.Contacts} steps beside a prop, {ledger.Deaths} deaths, {ledger.Swims} dives, {ledger.Showers} showers, {ledger.Rechecks} mined places found again, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched.");
             Check(ledger.FullBuilds > 0 && (profile == VolumeWorldSlot.WorldProfile.Seamed || ledger.Colds == sessions && ledger.Heats == sessions), "The run left out a full build, frost or heat.");
+            Check(ledger.Beds == sessions && ledger.BedWakes > sessions && (ledger.BedRefusals > 0 || profile != VolumeWorldSlot.WorldProfile.SummitSea) && ledger.BedPlays.Count(static plays => plays > 0) >= 3, $"The run left out a bed: {ledger.Beds} plays, {ledger.BedWakes} awake at a bed, {ledger.BedRefusals} refused, {string.Join(", ", ledger.BedPlays)}, {ledger.BedsLeftOut} left out.");
             Check(ledger.Rooms > 1 && ledger.BlockRooms > 0, "The run left out a heated room.");
             Check(ledger.Course.Take(profile == VolumeWorldSlot.WorldProfile.SummitSea ? 6 : 4).All(static count => count > 0), "The run left out a place to die.");
             // The last save must be readable as well.
@@ -190,7 +194,7 @@ internal static partial class GameHost
         }
         Console.WriteLine(FormattableString.Invariant($"PASS: features together, {VolumeWorldSlot.ProfileName(profile)}, {sessions} sessions, {ledger.Steps / 216_000d:F1} h in {Stopwatch.GetElapsedTime(started).TotalSeconds:F0} s: ") +
             FormattableString.Invariant($"{ledger.Origins} render origins, {ledger.Edits} terrain edits, mined {ledger.Ore} ore and {ledger.Coal} coal, stone {ledger.Stone:+0;-0;0}, {ledger.Metal} metal, {ledger.ChestsMade} chests and {ledger.ModulesMade} scanner modules made, ") +
-            FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Swims} dives until the air ended, {ledger.Showers} snow showers, {ledger.Drowned} drowned, {ledger.Frozen} frozen, {ledger.Kept} without a bundle, {ledger.Rechecks} mined places still empty after loading, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back (pit {ledger.Course[0]}, wall {ledger.Course[1]}, slope beside a pit {ledger.Course[2]}, blocks {ledger.Course[3]}, sea floor {ledger.Course[4]}, below the surface {ledger.Course[5]}, frost {ledger.Colds}, heat {ledger.Heats}). {ledger.FullBuilds} terrains after an edit equal a full build. {ledger.Rooms} heated rooms, {ledger.BlockRooms} of them below blocks and {ledger.Gaps} with a gap where no block fits, {ledger.RoomsLeftOut} left out, read again from {ledger.Reopened} saves. Nothing was lost. ") +
+            FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Swims} dives until the air ended, {ledger.Showers} snow showers, {ledger.Drowned} drowned, {ledger.Frozen} frozen, {ledger.Kept} without a bundle, {ledger.Rechecks} mined places still empty after loading, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back (pit {ledger.Course[0]}, wall {ledger.Course[1]}, slope beside a pit {ledger.Course[2]}, blocks {ledger.Course[3]}, sea floor {ledger.Course[4]}, below the surface {ledger.Course[5]}, frost {ledger.Colds}, heat {ledger.Heats}). {ledger.FullBuilds} terrains after an edit equal a full build. {ledger.Rooms} heated rooms, {ledger.BlockRooms} of them below blocks and {ledger.Gaps} with a gap where no block fits, {ledger.RoomsLeftOut} left out, {ledger.StayedOpen} of them because they did not close, read again from {ledger.Reopened} saves. {ledger.BedWakes} times awake at a bed, {ledger.BedRefusals} times at the start because the bed was buried or flooded (plays: dismantled {ledger.BedPlays[0]}, buried {ledger.BedPlays[1]}, closed in {ledger.BedPlays[2]}, undermined {ledger.BedPlays[3]}, flooded {ledger.BedPlays[4]}; {ledger.BedsLeftOut} left out), {ledger.BedsReopened} saves with a death at the bed. Nothing was lost. ") +
             FormattableString.Invariant($"Managed memory between sessions {memory >> 10} KiB, peak {ledger.PeakBytes >> 10} KiB; open handles {handles}, peak {ledger.PeakHandles}. ") +
             (OperatingSystem.IsWindows() ? "No renderer." : "Saves in memory only. No renderer."));
     }
@@ -289,7 +293,7 @@ internal sealed partial class VolumeExploration
         try
         {
             var soak = new FeatureSoak(exploration, terrain, slot, planet, ledger, token);
-            return await (session < 0 ? soak.LookAsync(resume!) : soak.PlayAsync(resume, session)).ConfigureAwait(false);
+            return await (session < 0 ? (ledger.Expected is null ? soak.LookAtBedAsync(resume!) : soak.LookAsync(resume!)) : soak.PlayAsync(resume, session)).ConfigureAwait(false);
         }
         finally
         {
@@ -327,6 +331,9 @@ internal sealed partial class VolumeExploration
                     // One way down in every second session gives enough for the next cycles.
                     if (cycle == 0 && session % 2 == 0)
                         await MineAsync().ConfigureAwait(false);
+                    // A bed can stand out of reach of the base.
+                    if (Length(Subtract(_player.Position, ledger.Camp)) > 3)
+                        await GoToCampAsync().ConfigureAwait(false);
                     await UseBaseAsync().ConfigureAwait(false);
                 }
                 else if (planet!.HasSea)
@@ -346,6 +353,7 @@ internal sealed partial class VolumeExploration
                     await PlayDeathCourseAsync().ConfigureAwait(false);
                     await DigFieldAsync().ConfigureAwait(false);
                     await PlayRoomAsync().ConfigureAwait(false);
+                    await PlayBedAsync().ConfigureAwait(false);
                     await PlayClimateAsync().ConfigureAwait(false);
                 }
                 while (_cycleSteps < StepsPerCycle)
@@ -525,10 +533,11 @@ internal sealed partial class VolumeExploration
             }
         }
 
-        private async Task ClimbAsync()
+        private async Task<bool> TryClimbAsync()
         {
             game.StartCaveClimb(terrain, _player);
-            Check(game._caveExitWaypoint >= 0, $"No way out of the cave from {_player.Position}.");
+            if (game._caveExitWaypoint < 0)
+                return false;
             while (game.NextCaveClimb(_player) is { } way)
             {
                 var before = _player.Position;
@@ -537,6 +546,7 @@ internal sealed partial class VolumeExploration
             }
             for (var step = 0; step < 90; step++)
                 await StandAsync().ConfigureAwait(false);
+            return true;
         }
 
         // ---- Terrain edits
@@ -587,7 +597,8 @@ internal sealed partial class VolumeExploration
 
         private async Task MineAsync()
         {
-            // Down, mine what the scanner finds, and up again.
+            // From the base, where a player who woke at a bed is not, down to what the scanner finds, and up again.
+            await GoToCampAsync().ConfigureAwait(false);
             for (var place = 0; place < 4; place++)
             {
                 await DescendAsync(place == 0 ? 600 : 180).ConfigureAwait(false);
@@ -601,7 +612,12 @@ internal sealed partial class VolumeExploration
                             await EditAsync(center, VolumeBrushOperation.Add).ConfigureAwait(false);
                     }
             }
-            await ClimbAsync().ConfigureAwait(false);
+            if (!await TryClimbAsync().ConfigureAwait(false))
+            {
+                // Own holes in the floor can lead away from the marked way.
+                await GoToCampAsync().ConfigureAwait(false);
+                return;
+            }
             if (_player.Position.Y < Camp.Y + 2)
                 await ReachAsync(Camp with { Y = Camp.Y + 2, Z = _player.Position.Z }).ConfigureAwait(false);
             await ReachAsync(Camp with { Y = Camp.Y + 2 }).ConfigureAwait(false);
@@ -823,7 +839,7 @@ internal sealed partial class VolumeExploration
         {
             var alive = World;
             await StepAsync(StandPlan, impact: 18).ConfigureAwait(false);
-            Check(World.Life.State is { IsDead: false, IsHealthy: false } && ReferenceEquals(alive.Items, World.Items), $"A fall at {_player.Position} did not hurt or moved items: {World.Life.State}, water {(planet is { HasSea: true } ? game.WaterDepth(_player.Position) : 0):F2} m, footing {game._footing}.");
+            Check(World.Life.State is { IsDead: false, IsHealthy: false } && ReferenceEquals(alive.Items, World.Items), $"A fall at {_player.Position} did not hurt or moved items: {World.Life.State} after {alive.Life.State}, water {(planet is { HasSea: true } ? game.WaterDepth(_player.Position) : 0):F2} m, footing {game._footing}.");
             for (var fall = 0; !World.Life.State.IsDead; fall++)
             {
                 Check(fall < 60, $"The player at {_player.Position} survives every fall: {game.DescribeLife()}");
@@ -849,21 +865,21 @@ internal sealed partial class VolumeExploration
             ledger.Deaths++;
         }
 
-        /// <summary>Moves the player without a way: to the start after a death, or to a place like the console does.</summary>
-        private async Task RelocateAsync(PlanetVector? place)
+        /// <summary>Moves the player without a way, like the console does.</summary>
+        private async Task RelocateAsync(PlanetVector place)
         {
             await game.DropWalkTerrainAsync().ConfigureAwait(false);
             await game.OpenMovementAsync(terrain, token).ConfigureAwait(false);
-            _player = await game.ReturnForProofAsync(terrain, _player, token, place is { } target ? ReturnPlaces(target) : null).ConfigureAwait(false);
+            _player = await game.ReturnForProofAsync(terrain, _player, token, ReturnPlaces(place)).ConfigureAwait(false);
             await game.OpenMovementAsync(terrain, token).ConfigureAwait(false);
             // The next window comes from the place of the player, like after a walk.
             await LoadAsync(VolumeWorkClass.Movement, terrain.View.Frame, terrain.View.RendererEpoch, _player.Position).ConfigureAwait(false);
         }
 
-        /// <summary>Back at the start of the world, then on foot to the bundle.</summary>
-        private async Task ReturnAsync(bool direct = false)
+        /// <summary>Back at the bed or at the start of the world, then on foot to the bundle.</summary>
+        private async Task ReturnAsync(bool direct = false, bool relocate = true)
         {
-            await RelocateAsync(null).ConfigureAwait(false);
+            await WakeAsync().ConfigureAwait(false);
             Check(await game.ReviveAsync(terrain, token).ConfigureAwait(false), "The player did not recover.");
             await StandAsync().ConfigureAwait(false);
             if ((direct || planet is { HasSea: true }) && World.Life.FindBundle(World.Items) is null)
@@ -873,7 +889,7 @@ internal sealed partial class VolumeExploration
             }
             var bundle = World.Life.FindBundle(World.Items) ?? throw new InvalidOperationException("The bundle did not survive the way back.");
             if (direct)
-                await FetchAsync(bundle).ConfigureAwait(false);
+                await FetchAsync(bundle, relocate).ConfigureAwait(false);
             else if (planet is { HasSea: true })
                 await DiveToAsync(bundle.Position).ConfigureAwait(false);
             else
@@ -1036,7 +1052,8 @@ internal sealed partial class VolumeExploration
             {
                 Check(InventoryCheckpoint.Read(checkpoint, out _, out _, out _, out _, out _, out _, out _, out _, out var life) == SaveGameValidation.Valid &&
                     checkpoint.Player == _player && life.State with { Steps = 0 } == World.Life.State with { Steps = 0 } &&
-                    life.FindBundle(World.Items)?.Id == World.Life.FindBundle(World.Items)?.Id, "A save is not valid.");
+                    life.FindBundle(World.Items)?.Id == World.Life.FindBundle(World.Items)?.Id &&
+                    life.FindBed(World.Construction)?.Id == World.Life.FindBed(World.Construction)?.Id, "A save is not valid.");
                 return checkpoint;
             }
         }

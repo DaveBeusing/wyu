@@ -684,8 +684,14 @@ internal sealed partial class VolumeExploration
     private async Task<PlanetWalkState> ReturnForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, CancellationToken token,
         IEnumerable<PlanetVector>? to = null)
     {
+        var (stand, status) = await TryReturnForProofAsync(terrain, player, to ?? ReturnPlaces(FindHome()!.Value), token).ConfigureAwait(false);
+        return stand ?? throw new InvalidOperationException($"No place to stand at the start ({status}).");
+    }
+
+    private async Task<(PlanetWalkState? Stand, VolumeRelocationStatus Status)> TryReturnForProofAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player,
+        IEnumerable<PlanetVector> places, CancellationToken token)
+    {
         var root = (VolumeWorldRoot)_ports.Committed.Read().Root;
-        var places = to ?? ReturnPlaces(FindHome()!.Value);
         var first = places.First();
         var selection = SelectTerrain(first, LevelHeading(player.Heading, Unit(first)));
         // Near the start the player keeps the render origin, like in the game.
@@ -702,13 +708,18 @@ internal sealed partial class VolumeExploration
         var cut = await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false);
         var prepared = PrepareFirstPlace(attempt, (VolumeRelocationRequest request, out VolumeRelocationStatus status, out PlanetWalkState? pose) =>
             terrain.TryPrepareRelocation(work.Generation, cut, [], request, out status, out pose, obstacles?.Query), out var stand);
-        Check(prepared is not null && Finish(cut, prepared).Status == BarrierStatus.Committed && stand is not null, $"No place to stand at the start ({attempt.Status}).");
+        if (prepared is null)
+        {
+            Finish(cut);
+            return (null, attempt.Status);
+        }
+        Check(Finish(cut, prepared).Status == BarrierStatus.Committed && stand is not null, "The way back was not committed.");
         using var registration = terrain.TryRegisterFrame(work.Generation, view, ++_sequence)
             ?? throw new InvalidOperationException("The start has no frame registration.");
         Check(terrain.AcknowledgeFrame(registration), "The start was not presented.");
         Drain(terrain);
         _published = ((VolumeWorldRoot)_ports.Committed.Read().Root).Terrain;
-        return stand!.Value;
+        return (stand, attempt.Status);
     }
 
     /// <summary>Runs the rest of a death up to a step. A continued world starts where its save ended.</summary>
