@@ -779,6 +779,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             R09RenderHost?.TexturePressure is { } texturePressure
             ? await texturePressure.BeginAsync(renderer, terrain.WorldIdentity, retained!.Info, token).ConfigureAwait(false)
             : null;
+        var priorOrigin = terrain.View.Frame.Origin;
         VolumeViewIdentity view;
         if (returnTerrain is { } preparedReturn)
         {
@@ -809,9 +810,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var camera = flightCamera is { } craft
             ? ApplyFlightSunlight(FlightCamera(view, craft, heading, presentationTick), presentationTick, 0)
             : Camera(view, position, heading);
-        if (overlay is not null)
+        var holdsImage = TerrainImageHold.Allows(rendererReady is not null, timing is not null, relocation is not null,
+            Length(Subtract(position, priorOrigin)), PlanetLocalFrame.RebaseDistanceMeters) && renderer.TryHoldTerrainImage(view, mask);
+        if (overlay is not null && !holdsImage)
             overlay.Menu = ActiveCaveClimbHint ?? $"Loading planet terrain\n\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation";
-        if (rendererReady is null)
+        if (rendererReady is null && !holdsImage)
         {
             SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
             var masked = renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky);
@@ -854,7 +857,6 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             : pressure.RunProtectedAsync(work, timing!, terrain, selection, revision, token, earlyPrebuild, independentCopy));
         if (edit is not null)
             _editStageForProof?.Invoke(TerrainEditStage.Generating);
-        var holdsOrbitalImage = false;
         if (rendererReady is not null)
         {
             try
@@ -865,8 +867,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 if (timing is not null && handoffStarted != 0)
                     timing.RecoveryMask = (mask, Stopwatch.GetTimestamp());
                 // The globe stays in the window until the ground replaces it. The timed R09 routes measure the mask.
-                holdsOrbitalImage = timing is null && renderer.TryHoldOrbitalImage(view, mask);
-                if (!holdsOrbitalImage)
+                holdsImage = timing is null && renderer.TryHoldOrbitalImage(view, mask);
+                if (!holdsImage)
                 {
                     SkyHandoffDiagnostics.Mark("near-mask-submit", mask);
                     RequireFrame(renderer.TrySubmitVolumeMask(view, mask, camera.ClearColor, SkyMeasurements.Submit(camera).Sky));
@@ -886,7 +888,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.WorkRejected;
             throw WorldFailure("Terrain generation did not complete.");
         }
-        if (!holdsOrbitalImage)
+        if (!holdsImage)
             await WaitForPresentationAsync(renderer, mask,
                 pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
                     new(timing.Path, "mask", terrain, view, work.Generation, mask), token: token).ConfigureAwait(false);

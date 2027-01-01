@@ -16,6 +16,7 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/AutosaveSchedule.cs" Link="AutosaveSchedule.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SaveTime.cs" Link="SaveTime.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PropReveal.cs" Link="PropReveal.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/TerrainImageHold.cs" Link="TerrainImageHold.cs" />
     <Compile Include="../../scripts/PlayCheck/Aim.cs" Link="Aim.cs" />
     <Compile Include="../../scripts/PlayCheck/Game.cs" Link="Game.cs" />
     <Compile Include="../../scripts/PlayCheck/InputGuard.cs" Link="InputGuard.cs" />
