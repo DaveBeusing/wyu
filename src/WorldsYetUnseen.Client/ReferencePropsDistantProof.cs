@@ -95,6 +95,7 @@ internal sealed partial class VolumeExploration
                     screen.Present(position);
                 }
                 Check(props.Failed == 0, "A distant prop placement failed.");
+                Check(screen.Pending == 0, $"{screen.Pending} requests of cells stay open. New cells get no place once they fill the stream.");
                 return screen.Read();
             }
         }
@@ -271,6 +272,8 @@ internal sealed partial class ReferenceProps
         }
 
         internal int Staged { get; private set; }
+        /// <summary>Requests that hold a place in the stream.</summary>
+        internal int Pending => _admission.Usage.PendingCells;
         /// <summary>New cells that faded in since the last restart.</summary>
         internal int Faded => _fading.Count;
 
