@@ -48,5 +48,4 @@ A recording needs a directory that does not exist yet, room for a window of 1920
 
 ## What a recording shows today
 
-- The camera looks along the heading of the takeoff. A quarter of the planet later this direction points straight up or down, and the view turns by 113 degrees within one step. This happens four times in a flight back to the pad and twice on the coast routes, always in orbit. The mean color can jump there. It is the behavior of the game, so the recording keeps it.
 - The globe has detailed hills only around the takeoff. At another coast more outlines can move at the change to the ground than at the pad.
