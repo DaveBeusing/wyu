@@ -251,9 +251,8 @@ Its original manifest was `B469EEE20705954B51E60EA371F552B474E99FF5F2A4146BDC1AF
 archive record `CD7425BBADC06162853ACAC99DC00A7128E44CD0AC7D0EC4D1A83C603AAD4BCB`,
 and original ZIP `EED97670AE2275CED65CF0CD1A8AD98AC359FF4D2F2C0DD252CF10E06FF52A33`.
 That cut added two engine changes, which remain in the current one. Filtered terrain
-textures are an unqualified opt-in; WYU selects them only with
-[`WYU_TERRAIN_FILTERING=1`](orbit-demo/README.md#filtered-terrain-textures), and default
-terrain sampling is unchanged. The audio output thread requests Windows Pro Audio
+textures were an opt-in of WYU then. They are now
+[on by default](orbit-demo/README.md#filtered-terrain-textures). The audio output thread requests Windows Pro Audio
 scheduling while a device session is open and records callback timing. This applies by
 default and falls back to ordinary priority. Headset disconnect, sleep/resume, WYU tick
 time and WYU terrain timing are NOT RUN.

@@ -109,7 +109,7 @@ Use `WYU_ORBIT_PBR=off` to compare the same scene with its previous material pat
 
 Ground textures are filtered wherever terrain uses the bundled PBR maps: the Orbit Demo, the tree previews and Far Horizon with `--preview-tree-cutouts`. Each map keeps its complete mip tail, distant ground is filtered instead of point sampled, and the shader reads at most two projection planes. With a single level, ochre stone turned into a pattern of single light and dark pixels from about 60 m on, most visible as dotted triangles at the entry into orbit. The existing texture credits still apply, and a tail that does not fit keeps its predecessor or the fallback. R09 receipts keep the single level.
 
-`WYU_TERRAIN_FILTERING=off` before the start restores the single level for comparisons. In the console, `render textures` then reports `on (not filtered)`.
+`WYU_TERRAIN_FILTERING=off` before the start restores the single level for comparisons. In the console, `render textures` then reports `on (not filtered)`. `Test-ReferenceTwilight.ps1` and `Measure-ReferenceSky.ps1` follow the default of the game, so their pictures and times of textured scenes do not compare directly with older ones.
 
 ```powershell
 $env:WYU_TERRAIN_FILTERING = 'off'
