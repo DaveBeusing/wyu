@@ -21,7 +21,9 @@ internal static class BaseTests
             (ConstructionBlockType.StoneLong, new(0.25, 0.125, 0.125), 0, 0, 2),
             (ConstructionBlockType.Workbench, new(0.5, 0.5, 0.375), 8, 0, 20),
             (ConstructionBlockType.Heater, new(0.25, 0.375, 0.25), 6, 4, 0),
-            (ConstructionBlockType.Bed, new(1, 0.25, 0.5), 0, 0, 20)
+            (ConstructionBlockType.Bed, new(1, 0.25, 0.5), 0, 0, 20),
+            (ConstructionBlockType.WallLamp, new(0.125, 0.125, 0.125), 1, 1, 0),
+            (ConstructionBlockType.FloorLamp, new(0.125, 0.875, 0.125), 2, 2, 0)
         ];
         Require(expected.Select(static row => row.Type).SequenceEqual(Enum.GetValues<ConstructionBlockType>()), "Every type is covered.");
         foreach (var (type, half, ore, metal, stone) in expected)
@@ -30,10 +32,10 @@ internal static class BaseTests
             {
                 var target = new ConstructionTarget(Draft, -4, 3, 2, type, orientation);
                 var turns = target.TryGetGridBounds(out var bounds);
-                Require(turns == (type != ConstructionBlockType.Bed || ConstructionOrientation.IsLevel(orientation)), "Every block turns in all directions, and a bed stays level.");
+                Require(turns == (type is not (ConstructionBlockType.Bed or ConstructionBlockType.FloorLamp) || ConstructionOrientation.IsLevel(orientation)), "Every block turns in all directions, and a bed and a floor lamp stay level.");
                 if (!turns)
                 {
-                    Require(BaseOperations.Place(ConstructionState.Empty, PowerState.Empty, Stock(ore, metal, stone: stone), target).Status == ConstructionStatus.Invalid, "A bed stands on its end.");
+                    Require(BaseOperations.Place(ConstructionState.Empty, PowerState.Empty, Stock(ore, metal, stone: stone), target).Status == ConstructionStatus.Invalid, $"{type} stands on its end.");
                     continue;
                 }
                 double[] turned = [bounds.MaxX - bounds.MinX, bounds.MaxY - bounds.MinY, bounds.MaxZ - bounds.MinZ];

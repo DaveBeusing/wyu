@@ -117,7 +117,8 @@ public static class PowerGrid
                     charge += Charge(device);
                     room += Room(device);
                     break;
-                case PowerDeviceKind.Smelter or PowerDeviceKind.Workbench or PowerDeviceKind.Heater:
+                case PowerDeviceKind.Smelter or PowerDeviceKind.Workbench or PowerDeviceKind.Heater or
+                    PowerDeviceKind.WallLamp or PowerDeviceKind.FloorLamp:
                     demand += Demand(device);
                     break;
             }
@@ -168,6 +169,10 @@ public static class PowerGrid
                     flow = -supplied.Next(Demand(device));
                     device = device with { Energy = device.Energy - flow };
                     break;
+                case PowerDeviceKind.WallLamp or PowerDeviceKind.FloorLamp:
+                    // Light is gone at once, so a lamp keeps nothing.
+                    flow = -supplied.Next(Demand(device));
+                    break;
             }
             flows[index] = flow;
         }
@@ -186,6 +191,8 @@ public static class PowerGrid
     private static int Demand(in PowerDevice device) => device.Kind switch
     {
         PowerDeviceKind.Heater => device.Input == 0 ? PowerRules.HeaterWatts : 0,
+        PowerDeviceKind.WallLamp => device.Input == 0 ? LampRules.Wall.Watts : 0,
+        PowerDeviceKind.FloorLamp => device.Input == 0 ? LampRules.Floor.Watts : 0,
         PowerDeviceKind.Workbench => device.Input == 0 ? 0 : Math.Min(PowerRules.WorkbenchWatts, WorkbenchRecipes.EnergyOf(device.Recipe) - device.Energy),
         _ => device.Input >= PowerRules.OrePerMetal && device.Output < PowerRules.MetalCapacity
             ? Math.Min(PowerRules.SmelterWatts, PowerRules.MetalEnergy - device.Energy) : 0

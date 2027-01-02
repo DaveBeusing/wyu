@@ -42,6 +42,10 @@ internal static class PowerProof
         // A heater with a workbench beside it, and one that is off.
         var heater = bench with { Devices = bench.Devices.SetItem(1, new(FirstDevice + 1, PowerDeviceKind.Heater, PowerRules.HeaterCapacity)) };
         var heaters = full with { Devices = [.. full.Devices.Select(static device => new PowerDevice(device.Id, PowerDeviceKind.Heater, 654_321, 1))] };
+        // Both lamps beside a workbench, and one that is off.
+        var lamp = bench with { Devices = bench.Devices.SetItem(1, new(FirstDevice + 1, PowerDeviceKind.WallLamp)).SetItem(2, new(FirstDevice + 2, PowerDeviceKind.FloorLamp, 0, 1)) };
+        var lamps = full with { Devices = [.. full.Devices.Select(static device => new PowerDevice(device.Id, PowerDeviceKind.WallLamp, 0, 1))] };
+        Check(Construction(lamp).IsValid() && Construction(lamps).IsValid() && lamp.IsValid() && lamps.IsValid(), "The lamp fixture is invalid.");
         Check(Construction(heater).IsValid() && Construction(heaters).IsValid() && heater.IsValid() && heaters.IsValid(), "The heater fixture is invalid.");
         Check(Construction(bench).IsValid() && Construction(benches).IsValid() && bench.IsValid() && benches.IsValid(), "The workbench fixture is invalid.");
         Check(cubes.IsValid() && Construction(one).IsValid() && Construction(full).IsValid() && one.IsValid() && full.IsValid() && full.Cables.Length == PowerState.MaximumCables, "The power fixture is invalid.");
@@ -59,12 +63,12 @@ internal static class PowerProof
                 ? loose.Length != 0 ? '3' : savedCraft is null ? '1' : '2' : '4'), "A world without power is saved in another format.");
             Check(Decode(plain, out var none) == SaveGameValidation.Valid && ReferenceEquals(none, PowerState.Empty), "An older save has a power supply.");
             var plainOther = plain.AsSpan(OtherStart(plain));
-            foreach (var power in new[] { one, full, bench, benches, heater, heaters })
+            foreach (var power in new[] { one, full, bench, benches, heater, heaters, lamp, lamps })
             {
                 var bytes = Encode(power);
                 largest = Math.Max(largest, bytes.Length - plain.Length);
                 otherBytes = Math.Max(otherBytes, bytes.Length - OtherStart(bytes) + InventoryCheckpoint.HeaderBytes);
-                Check(bytes[OtherStart(bytes) + 12] == (ReferenceEquals(power, one) || ReferenceEquals(power, full) ? 1 : ReferenceEquals(power, bench) || ReferenceEquals(power, benches) ? 2 : 3),
+                Check(bytes[OtherStart(bytes) + 12] == (ReferenceEquals(power, one) || ReferenceEquals(power, full) ? 1 : ReferenceEquals(power, bench) || ReferenceEquals(power, benches) ? 2 : ReferenceEquals(power, lamp) || ReferenceEquals(power, lamps) ? 4 : 3),
                     "A supply is saved in the wrong version.");
                 Check(bytes.AsSpan().StartsWith("WYUGAME5"u8) && InventoryCheckpoint.IsCurrent(bytes) && bytes.AsSpan().EndsWith(plainOther),
                     "The section does not hold the world without power unchanged.");
@@ -102,7 +106,8 @@ internal static class PowerProof
                 Check(PowerCheckpoint.Read(valid.AsSpan(0, length), construction, out _) == SaveGameValidation.Malformed, $"A section of {length} bytes loaded.");
             Check(PowerCheckpoint.Read([.. valid, 0], construction, out _) == SaveGameValidation.Malformed, "Extra bytes loaded.");
             const int device = 12, cable = 12 + 4 * 12;
-            Damage(bytes => bytes[0] = 4, SaveGameValidation.Unsupported, "a future version");
+            Damage(bytes => bytes[0] = 5, SaveGameValidation.Unsupported, "a future version");
+            Damage(bytes => bytes[0] = 4, SaveGameValidation.Malformed, "the lamp version without a lamp");
             Damage(bytes => bytes[0] = 3, SaveGameValidation.Malformed, "the heater version without a heater");
             Damage(bytes => bytes[0] = 2, SaveGameValidation.Malformed, "the workbench version without a workbench");
             Damage(bytes => bytes[2] = 0, SaveGameValidation.Malformed, "no devices");
@@ -147,6 +152,16 @@ internal static class PowerProof
             Damage(bytes => WriteInt32LittleEndian(bytes.AsSpan(second + 4), PowerRules.HeaterCapacity + 1), SaveGameValidation.Malformed, "too much heat");
             Damage(bytes => bytes[second + 9] = 2, SaveGameValidation.Malformed, "an unknown switch");
             Damage(bytes => bytes[second + 10] = 1, SaveGameValidation.Malformed, "an item in a heater");
+
+            // The second device is a wall lamp, and the third a floor lamp that is off.
+            construction = Construction(lamp);
+            valid = buffer[..PowerCheckpoint.Write(lamp, construction, buffer)];
+            Check(PowerCheckpoint.Read(valid, construction, out read) == SaveGameValidation.Valid && Same(read, lamp), "A lamp did not load.");
+            for (byte version = 1; version < 4; version++)
+                Damage(bytes => bytes[0] = version, SaveGameValidation.Unsupported, $"a lamp in version {version}");
+            Damage(bytes => bytes[second + 4] = 1, SaveGameValidation.Malformed, "stored light");
+            Damage(bytes => bytes[second + 9] = 2, SaveGameValidation.Malformed, "an unknown switch of a lamp");
+            Damage(bytes => bytes[second + 8] = (byte)PowerDeviceKind.FloorLamp, SaveGameValidation.Malformed, "a floor lamp in the block of a wall lamp");
 
             void Damage(Action<byte[]> change, SaveGameValidation expected, string what)
             {
@@ -205,6 +220,8 @@ internal static class PowerProof
                     PowerDeviceKind.Smelter => ConstructionBlockType.Smelter,
                     PowerDeviceKind.Workbench => ConstructionBlockType.Workbench,
                     PowerDeviceKind.Heater => ConstructionBlockType.Heater,
+                    PowerDeviceKind.WallLamp => ConstructionBlockType.WallLamp,
+                    PowerDeviceKind.FloorLamp => ConstructionBlockType.FloorLamp,
                     _ => ConstructionBlockType.Junction
                 };
                 return new ConstructionBlock(id, 1, (short)(index * 5), 0, 0, type, 0);

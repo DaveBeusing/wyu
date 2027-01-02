@@ -4,7 +4,7 @@ public enum Icon : byte
 {
     None, Health, Warmth, Air, Hunger, Radiation, Injury, Load, Home, Waypoint, Bundle, Warning, Error, Hint, Done, Locked, Tool,
     Backpack, Coat, Weapon, Module, Ore, Coal, Stone, Metal, Chest,
-    Block, LongBlock, Generator, Battery, Smelter, Junction, Workbench, Heater, Bed
+    Block, LongBlock, Generator, Battery, Smelter, Junction, Workbench, Heater, Bed, WallLamp, FloorLamp
 }
 
 /// <summary>Icons as SVG path data. Single lines of two units in a field of 24 x 24, with round ends.</summary>
@@ -50,6 +50,8 @@ public static class Icons
         Icon.Workbench => "M3 10 H21 V13 H3 Z M5 13 V21 M19 13 V21 M8 10 V5 H14 M14 3 V7 M5 17 H19",
         Icon.Heater => "M4 10 H20 V19 H4 Z M8 13 V16 M12 13 V16 M16 13 V16 M8 7 C7 5 9 5 8 3 M12 7 C11 5 13 5 12 3 M16 7 C15 5 17 5 16 3",
         Icon.Bed => "M3 6 V19 M3 16 H21 V19 M21 16 V13 A3 3 0 0 0 18 10 H10 V16 M6 10 V13",
+        Icon.WallLamp => "M4 4 V20 M4 12 H8 M8 7 L14 9 V15 L8 17 Z M17 12 H21 M17 8 L20 6 M17 16 L20 18",
+        Icon.FloorLamp => "M8 3 H16 L18 10 H6 Z M12 10 V21 M8 21 H16",
         _ => throw new ArgumentOutOfRangeException(nameof(icon)),
     };
 }

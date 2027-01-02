@@ -5,8 +5,9 @@ namespace WorldsYetUnseen.Gameplay;
 /// <param name="Device">Power device that a block of this type carries, or null.</param>
 /// <param name="SizeX">Length in grid cells of 25 cm before rotation.</param>
 /// <param name="StaysLevel">Turns only around the vertical axis.</param>
+/// <param name="Hangs">Turns its front away from the surface that it is placed on.</param>
 public readonly record struct ConstructionBlockDefinition(PowerDeviceKind? Device, byte SizeX, byte SizeY, byte SizeZ,
-    ImmutableArray<InventoryAmount> Cost, bool StaysLevel = false);
+    ImmutableArray<InventoryAmount> Cost, bool StaysLevel = false, bool Hangs = false);
 
 /// <summary>Size and cost of every block type. Placed blocks depend on the sizes, so a type never changes its size.</summary>
 public static class ConstructionBlocks
@@ -27,6 +28,10 @@ public static class ConstructionBlocks
         [new(InventoryItem.Ore, 6), new(InventoryItem.Metal, 4)]);
     // Stone lies in every world, also in those without ore.
     private static readonly ConstructionBlockDefinition Bed = new(null, 8, 2, 4, [new(InventoryItem.Stone, 20)], StaysLevel: true);
+    private static readonly ConstructionBlockDefinition WallLamp = new(PowerDeviceKind.WallLamp, 1, 1, 1,
+        [new(InventoryItem.Ore, 1), new(InventoryItem.Metal, 1)], Hangs: true);
+    private static readonly ConstructionBlockDefinition FloorLamp = new(PowerDeviceKind.FloorLamp, 1, 7, 1,
+        [new(InventoryItem.Ore, 2), new(InventoryItem.Metal, 2)], StaysLevel: true);
 
     public static bool TryGet(ConstructionBlockType type, out ConstructionBlockDefinition definition)
     {
@@ -43,6 +48,8 @@ public static class ConstructionBlocks
             ConstructionBlockType.Workbench => Workbench,
             ConstructionBlockType.Heater => Heater,
             ConstructionBlockType.Bed => Bed,
+            ConstructionBlockType.WallLamp => WallLamp,
+            ConstructionBlockType.FloorLamp => FloorLamp,
             _ => default
         };
         return definition.SizeX != 0;

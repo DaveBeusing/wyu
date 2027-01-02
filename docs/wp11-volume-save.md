@@ -317,6 +317,11 @@ is its heat, and the input is 1 while it is switched off. Sizes stay the same. A
 a heater keeps version 1 or 2 byte for byte. Older clients reject the block type 10 and version 3
 as unsupported and leave the files unchanged. Rooms are not saved.
 
+A supply with a wall lamp or a floor lamp writes version 4. The input is 1 while the lamp is switched
+off, and its energy is always zero. Sizes stay the same. A supply without a lamp keeps its earlier
+version byte for byte. Older clients reject the block types 12 and 13 and version 4 as unsupported and
+leave the files unchanged. The light is not saved, because it follows from the supply.
+
 The scanner module is item 10 and recipe 2, and stands in equipment slot 4. It uses the existing
 records, so a world without it is saved byte for byte as before. Older clients reject both
 numbers as unsupported and leave the files unchanged.
