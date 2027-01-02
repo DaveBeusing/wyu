@@ -172,6 +172,16 @@ internal static class Program
             }
             args = sceneView.Arguments;
         }
+        if (args is ["--flight-recording", ..])
+        {
+            sceneView = FlightRecorder.Parse(args);
+            if (sceneView is null)
+            {
+                Console.Error.WriteLine(FlightRecorder.Usage);
+                return 2;
+            }
+            args = sceneView.Arguments;
+        }
         if (args is ["--volume-aurora-contract-proof"])
             return VolumeAuroraProof.Run();
         if (args is ["--volume-aurora", ..])

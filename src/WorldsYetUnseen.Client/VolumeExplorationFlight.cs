@@ -136,6 +136,7 @@ internal sealed partial class VolumeExploration
         var returnSkyChecked = false;
         var orbitPressurePrepared = false;
         var previousPhase = flight.Phase;
+        var orbitStepDrawn = false;
         using var returnCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         FlightReturnTerrain? returnTerrain = null;
         _flightRenderHost = renderHost;
@@ -152,7 +153,7 @@ internal sealed partial class VolumeExploration
                 if (!scripted && PrototypeMenu.Pressed(input, InputControl.Escape))
                     return (player, true);
                 if (ReadHealthyRenderer(renderHost.Active).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
-                    !scripted && !window.Read().Focused)
+                    !scripted && Recorder is null && !window.Read().Focused)
                 {
                     await Task.Delay(16, token).ConfigureAwait(false);
                     continue;
@@ -166,9 +167,13 @@ internal sealed partial class VolumeExploration
                 SkyPixels[]? beforeSky = null;
                 for (var step = 0; step < steps; step++)
                 {
-                    var next = flight.Propose();
+                    // A recording draws the step of a change of view with both renderers.
+                    var repeats = orbitStepDrawn && !usedFar;
+                    var next = repeats ? flight.State : flight.Propose();
                     if (far && Length(next.Position) <= FlightBoundary(next.Position))
                     {
+                        if (Recorder is { } recording && recording.DrawnTick != flight.Tick)
+                            break;
                         SkyMeasurements.BeginHandoff("to-ground");
                         transitionStarted = BiomeMeasurements.Start();
                         transition = "to-ground";
@@ -231,16 +236,24 @@ internal sealed partial class VolumeExploration
                                 throw new InvalidOperationException("An unstreamed landing approach was admitted.");
                             FlightTrace("near-return", flight, revision, digest);
                         }
+                        if (Recorder is not null)
+                            break;
                     }
 
                     if (flight.Phase == ProceduralFlightPhase.FinalApproach)
                         next = ResolveTouchdown(terrain, flight.State, next, pad, revision);
                     _ = checked(_environmentTick + (ulong)flight.Tick + 1);
-                    flight.Accept(next);
+                    if (!repeats)
+                        flight.Accept(next);
                     acceptedAt = Stopwatch.GetTimestamp();
 
                     if (!far && !usedFar && Length(next.Position) > FlightBoundary(next.Position))
                     {
+                        if (Recorder is not null && !orbitStepDrawn)
+                        {
+                            orbitStepDrawn = true;
+                            break;
+                        }
                         if (SkyMeasurements.Enabled)
                         {
                             var measuredTick = checked(_environmentTick + (ulong)flight.Tick);
@@ -324,7 +337,7 @@ internal sealed partial class VolumeExploration
                 var renderer = renderHost.Active;
                 OrbitMaterialHost?.RetryMaterials(renderer, sequence);
                 var tick = checked(_environmentTick + (ulong)flight.Tick);
-                var fraction = heldRoute is not null || SkyMeasurements.Enabled ||
+                var fraction = heldRoute is not null || SkyMeasurements.Enabled || Recorder is not null ||
                     acceptedAt == 0 || flight.Phase == ProceduralFlightPhase.Landed ? 1 :
                     Math.Clamp(Stopwatch.GetElapsedTime(acceptedAt).TotalSeconds * 60, 0, 1);
                 var presentationTick = fraction == 1 ? tick : tick - 1;
@@ -380,7 +393,7 @@ internal sealed partial class VolumeExploration
                     BiomeQueryCounters.Current?.Frame(far ? "orbit" : "flight-near",
                         far ? orbitalEpoch : _published.View.RendererEpoch, far ? 0 : _published.Generation, globeIdle: far);
                     orbitalHorizonHostEligible = far && renderHost.LastOrbitalHorizonHostEligible;
-                    if (scripted || flight.Phase == ProceduralFlightPhase.Landed)
+                    if (scripted || Recorder is not null || flight.Phase == ProceduralFlightPhase.Landed)
                     {
                         await FlightPresentationWait.WaitAsync(
                             waitToken => renderer.WaitForPresentedAsync(sequence, waitToken).AsTask(),
@@ -507,7 +520,13 @@ internal sealed partial class VolumeExploration
                     returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, player, center, revision, texturedOrbit, returnCancellation.Token).ConfigureAwait(false);
                 if (abortAtFar && far)
                     return (player, true);
-                if (!scripted)
+                if (Recorder is { } recorder)
+                {
+                    if (transition is not null)
+                        recorder.Change(transition);
+                    await recorder.FrameAsync(renderer, flight, far, token).ConfigureAwait(false);
+                }
+                else if (!scripted)
                 {
                     if (overlay is not null)
                     {

@@ -1,0 +1,38 @@
+# Recorded flight
+
+Refs #508. The client flies a fixed route from takeoff through one orbit to the landing and records it. `PlayCheck` judges one recording or compares two. Both builds fly the same steps, because the flight, the clock, the clouds and the sun depend only on the step.
+
+```powershell
+WorldsYetUnseen.Client.exe --flight-recording noon C:\Temp\flight-noon
+WorldsYetUnseen.Client.exe --flight-recording noon C:\Temp\flight-noon-times timed
+dotnet run --project scripts/PlayCheck -c Release -- --flight C:\Temp\report C:\Temp\flight-noon
+dotnet run --project scripts/PlayCheck -c Release -- --flight C:\Temp\report-2 C:\Temp\flight-noon C:\Temp\flight-noon-before
+```
+
+| Route | Seed | Start | Light |
+| --- | ---: | ---: | --- |
+| `noon` | 486 | 9,000 | high sun at takeoff, landing at night |
+| `evening` | 18 | 17,000 | low sun at takeoff, landing in the morning |
+
+Both routes cross the night side in orbit. They use clouds, ground fog, tree cutouts and distant hills. Worlds are created inside the new directory, and the settings of the player are neither read nor written. The log goes to the usual log directory.
+
+A recording needs a directory that does not exist yet, room for a window of 1920x1080 pixels and a desktop that nobody uses meanwhile. Panels stay hidden. Esc stops the flight. A recording with pictures takes about four minutes, because each of its 1,700 frames waits until it is on the screen. Its frame times are therefore not judged. A `timed` recording takes no pictures.
+
+| File | Content |
+| --- | --- |
+| `frames.csv` | step, flight phase, ground or globe, height, time since the last frame, mean color of the upper, middle and lower third |
+| `to-orbit-before.bmp`, `-after.bmp` | last picture of the ground renderer and first one of the globe, same step and camera |
+| `to-ground-before.bmp`, `-after.bmp` | the same for the way back |
+| `tick-<step>.bmp` | one small picture per second of flight |
+| `flight.json` | written only after the landing |
+| `error.txt` | the exception that stopped the flight |
+
+## Judgement
+
+- **Same picture**: 95 % of the outlines move by at most 2 pixels at a change, at most 5 % of them are lost, and the mean color changes by at most 2 % of white. Outlines are followed in blocks of 32 pixels up to 8 pixels far, so a larger movement counts as lost. The largest movement is reported too, because the issue asks for every outline.
+- **Mean color**: at most 2 % of white between two frames, in any third of the picture. A third also shows missing ground.
+- **Held picture**: no frame of a timed recording takes longer than 100 ms, the two changes included.
+- **Frame times**: with an earlier timed recording, median and 95 % of each phase are at most 1.0 ms longer.
+- Small pictures of two recordings are shown where they differ most. They are judged by eye.
+
+The flight returns to its own landing pad. A landing at another coast needs a new flight path and a route on a world with a sea.

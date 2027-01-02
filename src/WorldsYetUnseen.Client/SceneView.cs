@@ -13,6 +13,9 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
     /// <summary>A verified start place. Without one the view starts where a new world starts.</summary>
     internal (int X, int Z)? Place { get; }
 
+    /// <summary>Flies once from the start place and records it.</summary>
+    internal FlightRecorder? Recorder { get; init; }
+
     internal IEnumerable<PlanetVector> Starts(ReferencePlanet planet) => Place is not { } place ? planet.FindSpawnCandidates()
         : planet.FindStart(place.X, place.Z) is { } start ? [start] : [];
 

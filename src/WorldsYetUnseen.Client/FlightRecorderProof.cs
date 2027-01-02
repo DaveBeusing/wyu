@@ -1,0 +1,87 @@
+using System.Globalization;
+using Groundwork.Core;
+using Groundwork.Voxels;
+using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
+using static WorldsYetUnseen.Client.LocalEditReusePreviewProof;
+
+namespace WorldsYetUnseen.Client;
+
+internal static partial class GameHost
+{
+    internal static void VerifyFlightRecording()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"wyu-flight-recording-{Guid.NewGuid():N}");
+        try
+        {
+            Check(FlightRecorder.Parse(["--flight-recording", "noon", "relative"]) is null &&
+                FlightRecorder.Parse(["--flight-recording", "unknown", root]) is null &&
+                FlightRecorder.Parse(["--flight-recording", "noon", Path.GetTempPath()]) is null, "A wrong recording command was accepted.");
+            foreach (var route in FlightRecorder.Routes)
+                RunEditProofWorld(async world => { await VolumeExploration.VerifyRecordedRouteAsync(world, route, Path.Combine(root, route.Name)).ConfigureAwait(false); return true; });
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+        Console.WriteLine($"PASS: {FlightRecorder.Routes.Length} recorded routes start on a landing pad, cross the night side and write every step. No renderer.");
+    }
+}
+
+internal sealed partial class VolumeExploration
+{
+    /// <summary>Flies a route with the frame steps of the game and records made-up pictures.</summary>
+    internal static async Task VerifyRecordedRouteAsync(WorldSafetyPorts world, SceneView route, string directory)
+    {
+        var planet = new ReferencePlanet(new Guid("9b0b8cfe-00e1-42e7-b651-709edf108998"), route.Seed);
+        using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
+        using var terrain = exploration.CreateTerrain(restore: false);
+        var foot = route.Starts(planet).First();
+        var state = new PlanetWalkState(foot, planet.StartHeading(foot), default);
+        var center = LandingFootprint.CoverageCenter(planet.Descriptor, foot, exploration.FlightFloor(foot));
+        await exploration.PublishScanTerrainAsync(terrain, center, default, supportCells: LandingFootprint.SupportCells).ConfigureAwait(false);
+        exploration._selection = exploration.SelectTerrain(center, East, supportCells: LandingFootprint.SupportCells);
+        var (pad, blocked) = (default(PlanetVector), "");
+        Check(LandingFootprint.Anchors(state).Any(anchor => exploration.TryFlightPad(terrain, anchor, out pad, out _, out blocked)),
+            $"Route {route.Name} cannot take off: {blocked}.");
+
+        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, state.Heading);
+        var (far, usedFar, lowestSun) = (false, false, 1f);
+        float Sun() => (float)Dot(Unit(flight.State.Position), ToPlanet(ReferenceWeather.SunDirection(route.Tick + (ulong)flight.Tick)));
+        var takeoffSun = Sun();
+        var picture = new SkyPixels(16, 12, [.. Enumerable.Range(0, 16 * 12 * 4).Select(static index => (byte)(index / 4 / 64 * 100))]);
+        using (var recorder = FlightRecorder.Parse(["--flight-recording", route.Name, directory])!.Recorder!)
+        {
+            while (flight.Phase != ProceduralFlightPhase.FinalApproach)
+            {
+                for (var step = 0; step < 12 && flight.Phase != ProceduralFlightPhase.FinalApproach; step++)
+                {
+                    flight.Accept(flight.Propose());
+                    if (far != Length(flight.State.Position) > exploration.FlightBoundary(flight.State.Position) && far == usedFar)
+                    {
+                        recorder.Add(flight.Tick, flight.Phase, far, flight.Height, 1, picture);
+                        recorder.Change(far ? "to-ground" : "to-orbit");
+                        (far, usedFar) = (!far, true);
+                        break;
+                    }
+                }
+                lowestSun = Math.Min(lowestSun, Sun());
+                recorder.Add(flight.Tick, flight.Phase, far, flight.Height, 1.5, picture);
+            }
+            recorder.Complete(flight.Tick);
+        }
+        Check(lowestSun < -.5f, $"Route {route.Name} misses the night side ({lowestSun}).");
+        Check(route.Name == "noon" ? takeoffSun > .9f : takeoffSun is > 0 and < .3f && Sun() > .1f, $"Route {route.Name} starts or ends in another light.");
+        var lines = File.ReadAllLines(Path.Combine(directory, FlightRecorder.FramesFile));
+        Check(lines[0] == FlightRecorder.Header && lines.All(static line => line.Count(static letter => letter == ',') == 15), "The frames have another layout.");
+        Check(lines.Count(static line => line.Contains(",to-", StringComparison.Ordinal)) == 2 &&
+            lines[1].EndsWith(",0.000,0.000,0.000,100.000,100.000,100.000,200.000,200.000,200.000", StringComparison.Ordinal), "The frames miss a change or a color.");
+        foreach (var file in new[] { "to-orbit-before.bmp", "to-orbit-after.bmp", "to-ground-before.bmp", "to-ground-after.bmp", FlightRecorder.SummaryFile })
+            Check(File.Exists(Path.Combine(directory, file)), $"The recording misses {file}.");
+        Check(new FileInfo(Directory.EnumerateFiles(directory, "tick-*.bmp").First()).Length == 54 + 4 * 3 * 4, "A small picture has another size.");
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Route {route.Name}: {lines.Length - 1} frames, {flight.Tick} steps, sun {takeoffSun:F2} at takeoff, {lowestSun:F2} at its lowest, {Sun():F2} at landing."));
+
+        static PlanetVector ToPlanet(System.Numerics.Vector3 value) => new(value.X, value.Y, value.Z);
+    }
+}

@@ -51,8 +51,19 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
     }
 
-    internal string? Menu { set => _menu = value; }
-    internal string? Performance { set => _performance = value; }
+    internal string? Menu { set => _menu = Silent ? null : value; }
+    internal string? Performance { set => _performance = Silent ? null : value; }
+    /// <summary>Keeps the panels empty from now on.</summary>
+    internal bool Silent
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value)
+                (_menu, _performance) = (null, null);
+        }
+    }
     internal bool Reticle { set => _reticle = value; }
     internal bool ConsoleFits => _consoleFits;
 

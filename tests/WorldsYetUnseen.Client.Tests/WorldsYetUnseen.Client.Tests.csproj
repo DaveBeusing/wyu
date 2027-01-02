@@ -19,10 +19,14 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/PropReveal.cs" Link="PropReveal.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/TerrainImageHold.cs" Link="TerrainImageHold.cs" />
     <Compile Include="../../scripts/PlayCheck/Aim.cs" Link="Aim.cs" />
+    <Compile Include="../../scripts/PlayCheck/FlightCheck.cs" Link="FlightCheck.cs" />
+    <Compile Include="../../scripts/PlayCheck/FlightRecording.cs" Link="FlightRecording.cs" />
     <Compile Include="../../scripts/PlayCheck/Game.cs" Link="Game.cs" />
     <Compile Include="../../scripts/PlayCheck/InputGuard.cs" Link="InputGuard.cs" />
     <Compile Include="../../scripts/PlayCheck/MenuText.cs" Link="MenuText.cs" />
+    <Compile Include="../../scripts/PlayCheck/OutlineShift.cs" Link="OutlineShift.cs" />
     <Compile Include="../../scripts/PlayCheck/Picture.cs" Link="Picture.cs" />
+    <Compile Include="../../scripts/PlayCheck/Report.cs" Link="Report.cs" />
     <Compile Include="../../scripts/PlayCheck/WorldFolder.cs" Link="WorldFolder.cs" />
   </ItemGroup>
 </Project>

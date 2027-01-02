@@ -147,7 +147,7 @@ internal static partial class GameHost
                     throw new InvalidDataException($"The requested Aurora world could not continue ({opened.Status}). Its files were kept.");
             }
             else if (!scripted && sceneView is not null)
-                slot = await Task.Run(() => VolumeWorldSlot.Create(SceneView.SaveRoot, sceneView.Seed,
+                slot = await Task.Run(() => VolumeWorldSlot.Create(sceneView.Recorder?.WorldRoot ?? SceneView.SaveRoot, sceneView.Seed,
                     VolumeWorldSlot.WorldProfile.Reference), token).ConfigureAwait(false);
             else if (!scripted)
             {

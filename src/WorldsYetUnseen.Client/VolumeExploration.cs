@@ -242,6 +242,11 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             await VerifyTerrainEditFeedbackAsync(terrain, renderHost.Active, state, terrainEditProof, token).ConfigureAwait(false);
             return;
         }
+        if (Recorder is { } recorder)
+        {
+            await RecordFlightAsync(recorder, terrain, renderHost, state, token).ConfigureAwait(false);
+            return;
+        }
         if (NativeSummitPerformance.Current is not null)
         {
             await RunNativeSummitPerformanceAsync(terrain, renderHost, state, token).ConfigureAwait(false);
