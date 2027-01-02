@@ -10,14 +10,14 @@ internal static class PauseScreensTests
     private static readonly PauseState Unsaved = new() { LastSave = "2027-01-01 20:15", Unsaved = "12 minutes of play" };
 
     /// <summary>Applies to memory, and can refuse like a full disk.</summary>
-    private sealed class Target : ISettingsTarget
+    internal sealed class Target : ISettingsTarget
     {
         internal string? Refusal { get; set; }
         internal int Applied { get; private set; }
         public AlphaSettings Current { get; set; } = AlphaSettings.Defaults with { MasterVolume = 0.555f, SizeIndex = 1 };
         public string AppliedNotice => "Settings saved";
         public string? BrightnessNote => null;
-        public string? SkyStatus => "stars";
+        public string? SkyStatus { get; init; } = "stars";
         public bool Fits((int Width, int Height) size) => size.Width < 1600;
 
         public bool TryApply(AlphaSettings draft, out string? error)

@@ -10,6 +10,9 @@ internal static partial class MenuText
     internal static string? Selected(string panel) => Lines(panel)
         .Where(static line => line.StartsWith("> ", StringComparison.Ordinal)).Select(static line => line[2..]).FirstOrDefault();
 
+    /// <summary>The first line, which names a page of the new interface.</summary>
+    internal static string Title(string panel) => Lines(panel).First();
+
     internal static IEnumerable<string> Lines(string panel) =>
         panel.Replace("\r", "", StringComparison.Ordinal).Split(["\n", " | "], StringSplitOptions.TrimEntries);
 
