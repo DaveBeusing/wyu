@@ -56,7 +56,7 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
     private static readonly Region View = new(Left, .1, Right, .95), GroundArea = new(Left, .7, Right, .95);
     // Trees and rocks stand in the lower half of valley-morning, and the sun throws their shadows towards the eye.
     private static readonly Region ShadowArea = new(Left, .5, Right, .95);
-    // Traced on the CPU from the terrain and plants of the game, the shadows darken 21 to 24 % of this region.
+    // The shadows cover a quarter of this region, as traced on the CPU. Haze leaves 11 % of it darker by this many levels (2 January 2027).
     private const double ShadowLevels = 8, MinimumShadowShare = .02;
     private readonly Func<string[], Dictionary<string, string>, IGame> start =
         gameInterface ? (arguments, environment) => launch([.. arguments, InterfaceOption], environment) : launch;
