@@ -11,14 +11,17 @@ internal static partial class GameHost
 {
     internal static void VerifyFlightView()
     {
-        foreach (var radius in new[] { ReferencePlanet.RadiusMeters, ReferencePlanet.SummitSeaRadiusMeters })
+        // High mountains have a higher orbit than the low ones on the same radius.
+        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea, ReferenceWorld.AlpineSummitSea })
         {
+            var planet = new ReferencePlanet(Guid.NewGuid(), 42, world);
+            var radius = planet.Descriptor.RadiusMeters;
             var up = Unit(new(.48, .8, .36));
             var (largest, farthest) = (0d, 0d);
             foreach (var course in new PlanetVector[] { new(1, 0, 0), new(0, 0, -1), new(-.3, .2, 1) })
             {
                 var heading = Unit(Subtract(course, Scale(up, Dot(up, course))));
-                var flight = new ProceduralFlight(radius, Scale(up, radius), heading);
+                var flight = new ProceduralFlight(radius, Scale(up, radius), heading, planet.OrbitMeters);
                 var previous = View(heading);
                 while (flight.Phase != ProceduralFlightPhase.FinalApproach)
                 {
@@ -36,7 +39,7 @@ internal static partial class GameHost
             Check(largest < .1, $"The view turns by {largest:F2} degrees in one step of a flight.");
             Check(farthest < .1, $"The view near the pad differs by {farthest:F2} degrees from the heading of the takeoff.");
             Console.WriteLine(FormattableString.Invariant(
-                $"PASS: the view of a flight on {radius} m turns by at most {largest:F3} degrees a step and stays the same near the pad. No renderer."));
+                $"PASS: the view of a flight over {world} turns by at most {largest:F3} degrees a step and stays the same near the pad. No renderer."));
         }
 
         static double Degrees(Vector3 first, Vector3 second) =>
