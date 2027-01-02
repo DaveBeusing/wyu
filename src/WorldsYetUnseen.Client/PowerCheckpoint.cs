@@ -7,7 +7,7 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>
 /// Save section of the power supply: revision, devices in ID order, then cables as pairs of device indices. Version 2
-/// adds workbenches with their recipe version 3 heaters and version 4 lamps. Every supply keeps the lowest version that holds its devices.
+/// adds workbenches with their recipe, version 3 heaters and version 4 lamps. Every supply keeps the lowest version that holds its devices.
 /// </summary>
 internal static class PowerCheckpoint
 {

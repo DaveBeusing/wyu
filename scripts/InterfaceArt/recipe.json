@@ -449,6 +449,22 @@
       "stroke": 2,
       "source": "https://github.com/DaveBeusing/wyu",
       "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "WallLamp",
+      "path": "M4 4 V20 M4 12 H8 M8 7 L14 9 V15 L8 17 Z M17 12 H21 M17 8 L20 6 M17 16 L20 18",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "FloorLamp",
+      "path": "M8 3 H16 L18 10 H6 Z M12 10 V21 M8 21 H16",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
     }
   ]
 }

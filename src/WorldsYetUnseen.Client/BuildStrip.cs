@@ -44,7 +44,11 @@ internal static class BuildStrip
             [
                 new(HudActionKind.Place, keys.Name(GameKey.Place), "place"), new(HudActionKind.Dismantle, keys.Name(GameKey.Dismantle), "dismantle"),
                 new(HudActionKind.Cable, keys.Name(GameKey.Cable), "cable"),
-                new(HudActionKind.Turn, block.StaysLevel ? keys.Name(GameKey.Turn) : $"{keys.Name(GameKey.Turn)}/{keys.Name(GameKey.Second)}+{keys.Name(GameKey.Turn)}", "turn"),
+                // A lamp on a wall looks away from it, whatever key is pressed.
+                .. block.Hangs && snap ? Array.Empty<HudAction>() :
+                [
+                    new(HudActionKind.Turn, block.StaysLevel ? keys.Name(GameKey.Turn) : $"{keys.Name(GameKey.Turn)}/{keys.Name(GameKey.Second)}+{keys.Name(GameKey.Turn)}", "turn")
+                ],
                 new(HudActionKind.Snap, keys.Name(GameKey.Snap), "snap"), new(HudActionKind.NewGrid, keys.Name(GameKey.NewGrid), "new grid"),
                 .. other is { } lamp ? [new HudAction(HudActionKind.Other, keys.Name(GameKey.Block1 + chosen), Name(lamp))] : Array.Empty<HudAction>(),
                 new(HudActionKind.Close, $"{keys.Name(GameKey.Build)}/Esc", "close")

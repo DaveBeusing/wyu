@@ -63,6 +63,8 @@ internal static class BuildStripTests
         var floor = Build(Rich, ConstructionBlockType.FloorLamp, null);
         Check(floor is { Name: "floor lamp", Chosen: 9 } && floor.Blocks[9] is { Key: "0", Name: "lamp", Icon: Icon.FloorLamp, Affordable: 4 } && floor.Cost.Count == 2 &&
             floor.Actions.Span.ToArray().Any(static action => action is { Kind: HudActionKind.Other, Key: "0", Label: "wall lamp" }), $"The floor lamp is shown as {floor.Blocks[9]}.");
+        foreach (var (type, snap, turns) in new[] { (ConstructionBlockType.WallLamp, true, false), (ConstructionBlockType.WallLamp, false, true), (ConstructionBlockType.FloorLamp, true, true) })
+            Check(Build(Rich, type, null, snap: snap).Actions.Span.ToArray().Any(static action => action.Kind == HudActionKind.Turn) == turns, $"{type} offers a turn that does nothing, or none.");
         Check(Build(Rich, ConstructionBlockType.Bed, null).Actions.Span.ToArray().All(static action => action.Kind != HudActionKind.Other), "A bed has no other form.");
     }
 
