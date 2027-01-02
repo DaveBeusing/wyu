@@ -64,7 +64,7 @@ internal sealed class SettingsEditor(SettingsTarget target)
     private const int ApplyRow = 11;
     private const int CancelRow = 12;
     private const int ResetRow = 13;
-    private const int SkyBackRow = 7;
+    private const int SkyBackRow = 8;
     private AlphaSettings _draft = target.Current;
     private int _row;
     private bool _skyOpen;
@@ -179,24 +179,27 @@ internal sealed class SettingsEditor(SettingsTarget target)
         if (TryNavigate(input, ref _skySelection, SkyBackRow + 1))
             return;
         var direction = Pressed(input, InputControl.Left) ? -1 : Pressed(input, InputControl.Right) ? 1 : 0;
-        var sky = _draft.Sky;
         if (direction != 0)
-            _draft = _skySelection == 6 ? _draft with { Sea = !_draft.Sea } : _draft with
+            _draft = _skySelection switch
             {
-                Sky = _skySelection switch
-                {
-                    0 => sky with { NightSky = (NightSkyEffect)Math.Clamp((int)sky.NightSky + direction, 0, (int)NightSkyEffect.Aurora) },
-                    1 => sky with { Clouds = (CloudEffect)Math.Clamp((int)sky.Clouds + direction, 0, (int)CloudEffect.Layers) },
-                    2 => sky with { GroundFog = !sky.GroundFog },
-                    3 => sky with { DistantHills = !sky.DistantHills },
-                    4 => sky with { PropShadows = !sky.PropShadows },
-                    5 => sky with { Rain = !sky.Rain },
-                    _ => sky,
-                },
+                6 => _draft with { Sea = !_draft.Sea },
+                7 => _draft with { SeaWaves = !_draft.SeaWaves },
+                var row => _draft with { Sky = Change(_draft.Sky, row, direction) },
             };
         else if (_skySelection == SkyBackRow && ConfirmPressed(input))
             _skyOpen = false;
     }
+
+    private static SkyEffects Change(SkyEffects sky, int row, int direction) => row switch
+    {
+        0 => sky with { NightSky = (NightSkyEffect)Math.Clamp((int)sky.NightSky + direction, 0, (int)NightSkyEffect.Aurora) },
+        1 => sky with { Clouds = (CloudEffect)Math.Clamp((int)sky.Clouds + direction, 0, (int)CloudEffect.Layers) },
+        2 => sky with { GroundFog = !sky.GroundFog },
+        3 => sky with { DistantHills = !sky.DistantHills },
+        4 => sky with { PropShadows = !sky.PropShadows },
+        5 => sky with { Rain = !sky.Rain },
+        _ => sky,
+    };
 
     private string SkyCaption()
     {
@@ -213,7 +216,8 @@ internal sealed class SettingsEditor(SettingsTarget target)
             $"Distant hills {(sky.DistantHills ? "On" : "Off")}",
             $"Tree and rock shadows {(sky.PropShadows ? "On" : "Off")}",
             $"Rain {(!sky.Rain ? "Off" : sky.RainFalls ? "On" : "On (needs Clouds Layers)")}",
-            $"Sea {(_draft.Sea ? "On" : "Off")} (Summit Sea, at once)", "Back",
+            $"Sea {(_draft.Sea ? "On" : "Off")} (Summit Sea, at once)",
+            $"Sea waves {(!_draft.SeaWaves ? "Off" : _draft.Sea ? "On" : "On (needs Sea)")}", "Back",
         ];
         labels[_skySelection] = "> " + labels[_skySelection];
         var status = target.SkyStatus is { } text ? $"{text} | " : "";

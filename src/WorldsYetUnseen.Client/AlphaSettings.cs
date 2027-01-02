@@ -19,7 +19,7 @@ internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bo
     float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false,
     SkyEffects Sky = default, int Brightness = AlphaSettings.StandardBrightness, bool Autosave = true,
     KeyBindings? Keys = null, bool FullScreen = false, bool Sea = true,
-    InterfaceSettings? Interface = null)
+    InterfaceSettings? Interface = null, bool SeaWaves = false)
 {
     /// <summary>Percent of the authored exposure. The range keeps nights darker than days and highlights readable.</summary>
     internal const int StandardBrightness = 100;
@@ -134,6 +134,7 @@ internal sealed class AlphaSettingsStore(string directory)
                     rain = settings.Sky.Rain,
                     propShadows = settings.Sky.PropShadows,
                     sea = settings.Sea,
+                    seaWaves = settings.SeaWaves,
                     brightness = settings.Brightness,
                     autosave = settings.Autosave,
                     interfaceSize = settings.Look.Size,
@@ -222,7 +223,8 @@ internal sealed class AlphaSettingsStore(string directory)
             Flag("autosave", standard.Autosave), FullScreen: Flag("fullScreen", standard.FullScreen), Sea: Flag("sea", standard.Sea),
             Interface: new InterfaceSettings(Integer("interfaceSize", look.Size, InterfaceSettings.MinimumSize, InterfaceSettings.MaximumSize), Name("hudMode", look.Hud),
                 Flag("highContrast", look.HighContrast), Integer("panelOpacity", look.Opacity, Palette.MinimumOpacity, Palette.MaximumOpacity),
-                Flag("reducedMotion", look.ReducedMotion)).OrStandard());
+                Flag("reducedMotion", look.ReducedMotion)).OrStandard(),
+            SeaWaves: Flag("seaWaves", standard.SeaWaves));
         var keysRejected = false;
         if (root.TryGetProperty("keys", out var chosen))
         {

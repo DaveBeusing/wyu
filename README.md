@@ -197,7 +197,7 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Saving, navigation and settings | Scanner, waypoints, key choice and full screen checked in the game on the reference laptop; copying and deleting worlds not yet |
 | Night sky, clouds, aurora, ground fog, distant hills and rain with wet ground | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open |
 | Health, death, temperature and heater | In the game; checked by automated tests, look and play on the reference laptop not yet |
-| Summit Sea: seas, lakes, mountains, climate zones and snow | Separately selected, unqualified preview; native runs with one seed passed; climate color preparation is within its CPU limit; waves stay off because they miss their GPU limit; new worlds have mountains of up to 870 m, not yet checked on the reference laptop |
+| Summit Sea: seas, lakes, mountains, climate zones and snow | Separately selected, unqualified preview; native runs with one seed passed; climate color preparation is within its CPU limit; waves with height and spray are off and an option under **Settings → Sky and hills**, because they miss their GPU limit; new worlds have mountains of up to 870 m, not yet checked on the reference laptop |
 | Interface inside the game picture | Opt-in with `--game-interface`; the earlier text panels stay the standard until acceptance; not yet checked in a real window |
 | Abandoned outposts, thunder, wind and engine sound | In the game; checked by automated tests, not yet on the reference laptop |
 | Modular craft and Twilight | Isolated, unqualified previews |

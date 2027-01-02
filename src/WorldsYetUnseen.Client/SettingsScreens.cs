@@ -188,7 +188,7 @@ internal sealed class SettingsScreens(ISettingsTarget target, Func<InputControl,
         Master = Percent(settings.MasterVolume), Effects = Percent(settings.EffectsVolume), Environment = Percent(settings.EnvironmentVolume), Muted = settings.Muted,
         Sensitivity = settings.Sensitivity, InvertVertical = settings.InvertVertical, Autosave = settings.Autosave,
         NightSky = (int)settings.Sky.NightSky, Clouds = (int)settings.Sky.Clouds, GroundFog = settings.Sky.GroundFog, DistantHills = settings.Sky.DistantHills,
-        PropShadows = settings.Sky.PropShadows, Rain = settings.Sky.Rain, Sea = settings.Sea,
+        PropShadows = settings.Sky.PropShadows, Rain = settings.Sky.Rain, Sea = settings.Sea, SeaWaves = settings.SeaWaves,
     };
 
     // Volumes and window sizes are finer or more than the page can show. What nobody touched keeps its exact value.
@@ -210,7 +210,7 @@ internal sealed class SettingsScreens(ISettingsTarget target, Func<InputControl,
             Muted = after.Muted,
             Sensitivity = after.Sensitivity, InvertVertical = after.InvertVertical, Autosave = after.Autosave,
             Sky = new((NightSkyEffect)after.NightSky, (CloudEffect)after.Clouds, after.GroundFog, after.DistantHills, after.Rain, after.PropShadows),
-            Sea = after.Sea,
+            Sea = after.Sea, SeaWaves = after.SeaWaves,
         };
 
         static float Volume(float exact, int before, int after) => before == after ? exact : after / 100f;

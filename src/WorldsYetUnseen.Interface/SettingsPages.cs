@@ -29,6 +29,7 @@ public sealed record SettingsValues
     public bool PropShadows { get; init; }
     public bool Rain { get; init; }
     public bool Sea { get; init; } = true;
+    public bool SeaWaves { get; init; }
 }
 
 /// <param name="Saved">What is in use and in the settings file.</param>
@@ -126,6 +127,8 @@ public static class SettingsPages
                 Switch(nameof(draft.DistantHills), "Distant hills", draft.DistantHills, skyLater),
                 Switch(nameof(draft.PropShadows), "Tree and rock shadows", draft.PropShadows, skyLater),
                 Switch(nameof(draft.Sea), "Sea", draft.Sea, $"The sea of Summit Sea worlds.\n{Now}"),
+                Switch(nameof(draft.SeaWaves), "Sea waves", draft.SeaWaves,
+                    $"{(draft.Sea ? "Waves with height, foam, spray and light on the seabed. Costs more." : "Shows only with the sea.")}\n{Now}"),
             ],
             _ =>
             [
@@ -181,6 +184,7 @@ public static class SettingsPages
             nameof(draft.PropShadows) => draft with { PropShadows = on },
             nameof(draft.Rain) => draft with { Rain = on },
             nameof(draft.Sea) => draft with { Sea = on },
+            nameof(draft.SeaWaves) => draft with { SeaWaves = on },
             _ => draft,
         };
     }

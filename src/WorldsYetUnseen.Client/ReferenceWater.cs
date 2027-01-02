@@ -22,7 +22,10 @@ internal static class ReferenceWater
 
     /// <param name="cloudiness">From 0 to 1. Clouds hide the blue sky from the reflection and come with wind.</param>
     /// <param name="ticks">Fixed steps of the world, which stand still in a pause.</param>
-    internal static RenderWater Create(ReferencePlanet planet, PlanetVector eye, RenderSky sky, float cloudiness, ulong ticks, double fraction)
+    /// <param name="waves">Waves with height, and sunlight that they gather on the seabed. Without them the sea is a smooth sphere,
+    /// which costs less.</param>
+    internal static RenderWater Create(ReferencePlanet planet, PlanetVector eye, RenderSky sky, float cloudiness, ulong ticks, double fraction,
+        bool waves = false)
     {
         var radius = planet.Descriptor.RadiusMeters;
         var up = Unit(eye);
@@ -61,8 +64,10 @@ internal static class ReferenceWater
             daylight * Vector3.Lerp(ColdDeep, WarmDeep, warmth), zenith, horizon)
         {
             Ice = Ice.GetValue(planet, CreateIce),
-            // The GPU time of waves with height is not measured yet.
-            Simple = true,
+            Simple = !waves,
+            SeabedLight = waves,
+            // Waves and clouds run the same way.
+            WindDirection = waves ? ReferenceCloudWeather.WindAxis(planet.Descriptor.Seed) : default,
         };
 
         Vector3 Low(Vector3 direction) => Vector3.SquareRoot(Radiance(sky, vertical, Vector3.Normalize(direction + .08f * vertical)));
@@ -174,6 +179,7 @@ internal sealed partial class VolumeExploration
     // Without hills, only the terrain window holds the water of a lake.
     private const double WindowLakeMeters = 40, WindowLakeRefreshMeters = 8;
     private (PlanetDistantTerrain? Hills, PlanetVector Place, RenderLakes? Lakes)? _visibleLakes;
+    private readonly ReferenceShore _shore = new();
 
     /// <summary>The sea and the lakes of a world that has them, or null. The menu can switch it off, which shows its dry floor.</summary>
     private RenderWater? VisibleWater(in VolumeCamera camera, (ulong Tick, double Fraction) clock)
@@ -186,9 +192,11 @@ internal sealed partial class VolumeExploration
         // The clouds of the sky, whose clock is slower than that of the regional weather.
         var cloudiness = _opticalWeather is null ? 0 : (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather,
             WeatherPosition(camera.Position, _flightPad), clock.Tick, clock.Fraction);
-        return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction) with
+        return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction,
+            AudioSettings.SeaWaves) with
         {
             Lakes = VisibleLakes(reference, camera.Position),
+            Shore = AudioSettings.SeaWaves ? _shore.Around(reference, camera.Position) : null,
             Sunlight = camera.Sunlight ?? ReferenceSunlight.Apply(camera, clock.Tick, clock.Fraction).Sunlight,
         };
     }

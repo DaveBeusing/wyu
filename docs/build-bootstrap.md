@@ -788,6 +788,8 @@ See [terrain edits and checkpoints](wp11-volume-save.md#autosave).
 | Tree and rock shadows | Off, On | `--preview-prop-shadows` |
 | Rain | Off, On | `--preview-rain` (needs `--preview-cloud-layers`) |
 
+The same page switches the [sea](summit-sea.md#water) of Summit Sea worlds, which is on by default, and its waves, which are off. Both act at once.
+
 Any effect also shows the stars. The effects need a Far Horizon world (**New Far
 Horizon World** in the world selector) and start when you next open one, because
 the renderer selects them at startup. Other world types open unchanged. In a
