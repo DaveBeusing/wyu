@@ -229,6 +229,12 @@ internal sealed partial class VolumeExploration
         player = await exploration.StepForProofAsync(terrain, player, null, token).ConfigureAwait(false);
         var air = exploration._airTemperature!.Value;
         Check(Life().IsHealthy && air < 0 && exploration._craftSteps == 0, $"The craft was cold, or the night is not ({air:F1} °C).");
+        // Ten minutes in the same cold. That would kill anyone outside a fixed viewpoint.
+        exploration._sceneView = SceneView.Find("snow-night");
+        exploration._lifeSteps = 60 * 600;
+        player = await exploration.StepForProofAsync(terrain, player, null, token).ConfigureAwait(false);
+        Check(Life() is { IsHealthy: true, IsWarned: false }, "A fixed viewpoint does not stand still: the player freezes.");
+        exploration._sceneView = null;
         var seconds = 0;
         await FreezeUntilAsync(static state => state.IsWarned).ConfigureAwait(false);
         var warned = seconds;

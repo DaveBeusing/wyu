@@ -252,6 +252,16 @@ public sealed partial class ReferencePlanet
         return ((HasHighMountains ? FindMountain(foot) : null) ?? FindWater(foot)) is { } angle ? Turn(east, north, angle) : east;
     }
 
+    /// <summary>The ground at a fixed viewpoint and the direction of its look. Null on a world without a sea.</summary>
+    public (PlanetVector Foot, PlanetVector Heading)? FindViewpoint(SummitSeaViewpoint viewpoint)
+    {
+        if (!HasSea)
+            return null;
+        var foot = Settle(viewpoint.Place);
+        var (_, east, north) = Axes(foot);
+        return (foot, Turn(east, north, viewpoint.Heading));
+    }
+
     /// <summary>Searches the start of Summit Sea in the background, so that it is known when the terrain, the plants or the home
     /// beacon ask for it. Whoever asks earlier waits for the rest of the same search. Other worlds find their start at once.</summary>
     public Task PrepareStartAsync() => HasSea ? Task.Run(() => _shore.Value) : Task.CompletedTask;
@@ -365,19 +375,27 @@ public sealed partial class ReferencePlanet
 
     private bool IsLevelGround(PlanetVector candidate)
     {
-        var (up, east, north) = Axes(candidate);
-        var center = Dot(candidate, up);
-        for (var z = -2; z <= 2; z++)
-        for (var x = -2; x <= 2; x++)
-            if (Math.Abs(Dot(Settle(Move(Move(candidate, east, x), north, z)), up) - center) > MaximumFootprintStep - .1)
-                return false;
+        if (!IsLevelFootprint(candidate))
+            return false;
         // The first steps stay dry as well.
+        var (_, east, north) = Axes(candidate);
         for (var turn = 0; turn < 8; turn++)
         {
             var step = Move(candidate, Turn(east, north, turn * Math.Tau / 8), 16);
             if (GroundHeight(step) - WaterLevel(step) < 1.5)
                 return false;
         }
+        return true;
+    }
+
+    private bool IsLevelFootprint(PlanetVector candidate)
+    {
+        var (up, east, north) = Axes(candidate);
+        var center = Dot(candidate, up);
+        for (var z = -2; z <= 2; z++)
+        for (var x = -2; x <= 2; x++)
+            if (Math.Abs(Dot(Settle(Move(Move(candidate, east, x), north, z)), up) - center) > MaximumFootprintStep - .1)
+                return false;
         return true;
     }
 
@@ -432,6 +450,13 @@ public sealed partial class ReferencePlanet
         double.IsFinite(candidate.X) && double.IsFinite(candidate.Y) && double.IsFinite(candidate.Z) &&
         Math.Abs(Math.Sqrt(Dot(candidate, candidate)) - SummitSeaRadiusMeters) <= HighestStart &&
         Math.Abs(Height(candidate) - GroundHeight(candidate)) < 1 && IsMild(candidate) && !IsNearCrash(candidate) && IsLevelGround(candidate);
+
+    // Unlike a start, a viewpoint may lie in the snow, in a gorge or directly at the water.
+    private bool IsViewpoint(PlanetVector candidate) =>
+        double.IsFinite(candidate.X) && double.IsFinite(candidate.Y) && double.IsFinite(candidate.Z) &&
+        Math.Abs(Math.Sqrt(Dot(candidate, candidate)) - SummitSeaRadiusMeters) <= SummitSeaHighestGround &&
+        Math.Abs(Height(candidate) - GroundHeight(candidate)) < 1 &&
+        Height(candidate) - WaterLevel(candidate) > .5 && IsLevelFootprint(candidate);
 
     private double Height(PlanetVector place) => Math.Sqrt(Dot(place, place)) - Descriptor.RadiusMeters;
 

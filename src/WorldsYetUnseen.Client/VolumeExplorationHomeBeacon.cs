@@ -59,7 +59,7 @@ internal sealed partial class VolumeExploration
         if (!_homeKnown)
         {
             _home = cave is not null ? HomeBeacon.FindCave()
-                : _sceneView?.Place is { } place ? planet.FindStart(place.X, place.Z) : HomeBeacon.Find(planet);
+                : _sceneView is { Place: not null } or { Spot: not null } ? _sceneView.Starts(planet).Cast<PlanetVector?>().FirstOrDefault() : HomeBeacon.Find(planet);
             _homeKnown = true;
         }
         return _home;

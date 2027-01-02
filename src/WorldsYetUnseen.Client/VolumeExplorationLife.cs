@@ -31,7 +31,8 @@ internal sealed partial class VolumeExploration
     private CaveInventory? PlanLife(VolumeStreamingCoordinator terrain, PlanetWalkState before, PlanetWalkResult movement, bool falling)
     {
         var after = movement.State;
-        if (slot?.ReadOnly == true || ReadInventory() is not { Life.State.IsDead: false } current)
+        // Nobody freezes or dies while a fixed viewpoint stands still.
+        if (slot?.ReadOnly == true || _sceneView?.ClockStands == true || ReadInventory() is not { Life.State.IsDead: false } current)
             return null;
         _lifeSteps ??= current.Life.State.Steps;
         UpdateRoom(terrain, current, after.Position);

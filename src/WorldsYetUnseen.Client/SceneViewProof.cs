@@ -15,6 +15,11 @@ internal static class SceneViewProof
         Require(SceneView.Find("unknown") is null && SceneView.Usage.Contains("banner", StringComparison.Ordinal), "Unknown names need the list.");
         foreach (var view in SceneView.All)
         {
+            if (view.World == VolumeWorldSlot.WorldProfile.Cave)
+            {
+                Require(view is { Seed: CavePlanet.Seed, ClockStands: true, Options: [], Spot: null }, $"{view.Name} asks for effects that caves do not have.");
+                continue;
+            }
             var options = VolumeAuroraOptions.Parse(view.Arguments[1..]);
             options.RequireHostMode(true);
             Require(options.ContinueSlot is null && !options.PreviewNight && !options.SkyView, $"{view.Name} changes its own clock or camera.");
@@ -67,8 +72,59 @@ internal static class SceneViewProof
             clear.Aurora!.Value.Activity > .3f && clear.Aurora!.Value.Activity == overcast.Aurora!.Value.Activity,
             "Clouds must not weaken the scheduled warning itself.");
         Require(clear.Clouds!.Value.Coverage < .05f && overcast.Clouds!.Value.Coverage > .5f, "The warning views need a clear and a covered sky.");
+        FixedViews();
         Console.WriteLine($"PASS: {SceneView.All.Length} repeatable scene views, their options, weather, light and aurora phase.");
     }
+
+    private static void FixedViews()
+    {
+        Require(SceneView.Fixed.Select(view => view.Name).SequenceEqual(["cave-mouth", "gorge", "forest-floor", "lake", "coast", "snow-night", "base-night",
+            "orbit", "orbit-horizon"]), "The list of fixed viewpoints changed. Later image checks compare them by name.");
+        foreach (var name in new[] { "gorge", "forest-floor", "lake", "coast", "base-night" })
+            Require(VolumeCloudProfile.ValidSky(Sample(name)) && Layers(name).Low.Coverage < .6f, $"{name} lost its fair weather.");
+        Require(Elevation(Sample("lake")) is > .15f and < .3f && Elevation(Sample("forest-floor")) > .8f &&
+            Elevation(Sample("base-night")) < -.3f && Elevation(Sample("snow-night")) < -.3f, "A fixed viewpoint has the wrong sun.");
+        Require(VolumeAuroraOptions.Parse(SceneView.Find("snow-night")!.Arguments[1..]).PreviewRain, "It must snow at the snowy viewpoint.");
+
+        var forest = SceneView.Find("forest-floor")!;
+        var planet = Planet(forest);
+        var foot = forest.Starts(planet).Single();
+        var heading = forest.StartHeading(planet, foot);
+        var props = new ReferenceProps(planet);
+        var (trunks, rocks, farTrees, farRocks) = (0, 0, 0, 0);
+        foreach (var (plant, place) in props.FindGenerated(foot, 30))
+        {
+            var offset = FlightVector.Subtract(place, foot);
+            var distance = FlightVector.Length(offset);
+            Require(distance > 1 || !ReferencePlants.IsTree(plant) && plant != ReferencePlant.Boulder, "The forest viewpoint stands in a trunk or a rock.");
+            if (FlightVector.Dot(offset, heading) < .7 * distance)
+                continue;
+            var (tree, rock) = (ReferencePlants.IsTree(plant) ? 1 : 0, plant == ReferencePlant.Boulder ? 1 : 0);
+            if (distance < 3) (trunks, rocks) = (trunks + tree, rocks + rock);
+            if (distance > 20) (farTrees, farRocks) = (farTrees + tree, farRocks + rock);
+        }
+        Require(trunks > 0 && rocks > 0 && farTrees >= 8 && farRocks > 0,
+            $"The forest viewpoint shows {trunks} trunks and {rocks} rocks within 3 m, {farTrees} and {farRocks} beyond 20 m.");
+
+        var (orbit, horizon) = (SceneView.Find("orbit")!, SceneView.Find("orbit-horizon")!);
+        Require(orbit.Tick == horizon.Tick && orbit.Orbit is { } held && horizon.Orbit is { } slanted && held.FlightTick == slanted.FlightTick,
+            "Both orbit views must hold the same craft.");
+        planet = Planet(orbit);
+        var pad = orbit.Starts(planet).First();
+        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, orbit.StartHeading(planet, pad), planet.OrbitMeters);
+        while (flight.Tick < orbit.Orbit!.Value.FlightTick)
+            flight.Accept(flight.Propose());
+        var up = Vector3.Normalize(ProceduralGlobe.Float(flight.State.Position));
+        var sun = Vector3.Dot(up, ReferenceWeather.SunDirection(orbit.Tick + (ulong)flight.Tick));
+        // The horizon lies below the level line by this angle, and must be inside half of the vertical view.
+        var dip = Math.Acos(planet.Descriptor.RadiusMeters / FlightVector.Length(flight.State.Position));
+        var (below, above) = (Math.Atan(1 / orbit.Orbit.Value.Tilt) - dip, Math.Atan(1 / horizon.Orbit!.Value.Tilt) - dip);
+        Require(flight.Phase == ProceduralFlightPhase.Orbit && sun > .3f, $"The held craft is in {flight.Phase} with the sun at {sun}.");
+        Require(below is > .2 and < ProceduralGlobe.FieldOfView / 2 && Math.Abs(above) < .1, $"The horizon is {below:F2} and {above:F2} away from the middle of the orbit views.");
+    }
+
+    private static ReferencePlanet Planet(SceneView view) => new(new Guid("9d4db206-c923-47d3-b9e3-1c341c244f02"), view.Seed,
+        view.World == VolumeWorldSlot.WorldProfile.SummitSea ? ReferenceWorld.SummitSea : ReferenceWorld.FarHorizon);
 
     private static RenderSky Sample(string name)
     {
@@ -82,7 +138,7 @@ internal static class SceneViewProof
 
     private static (ReferenceWeather Weather, PlanetVector Eye) Start(SceneView view)
     {
-        var planet = new ReferencePlanet(new Guid("9d4db206-c923-47d3-b9e3-1c341c244f02"), view.Seed);
+        var planet = Planet(view);
         var foot = view.Starts(planet).First();
         return (new(planet), new(foot.X, foot.Y + 1.65, foot.Z));
     }
@@ -124,5 +180,27 @@ internal static class SceneViewProof
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
+    }
+}
+
+internal sealed partial class ReferenceProps
+{
+    /// <summary>Plants and rocks that the generated ground places around a point, without a published mesh.</summary>
+    internal IEnumerable<(ReferencePlant Plant, PlanetVector Foot)> FindGenerated(PlanetVector center, double meters)
+    {
+        foreach (var key in Coverage(center))
+            for (uint ordinal = 0; ordinal < Candidates; ordinal++)
+            {
+                if (!TryCandidate(key, ordinal, out var hash, out var surface))
+                    continue;
+                var up = FlightVector.Unit(surface);
+                var elevation = ExpectedElevation(surface);
+                var foot = FlightVector.Scale(up, planet.Descriptor.RadiusMeters + elevation);
+                if (FlightVector.Length(FlightVector.Subtract(foot, center)) > meters)
+                    continue;
+                var plant = ReferencePlants.Choose(planet.Climate!.Evaluate(foot), _groves, up, elevation - planet.Climate.WaterLevel(up), ordinal, hash, out _);
+                if (plant != ReferencePlant.None)
+                    yield return (plant, foot);
+            }
     }
 }

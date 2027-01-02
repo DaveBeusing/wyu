@@ -57,7 +57,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 NativePresentTrace = _nativePresentTrace ?? _teardownTrace,
                 PipelineTrace = _pipelineTrace,
                 OrbitalCapture = _orbitalCapture?.Trace,
-                FrameMeasurements = _orbitalCapture?.FullFrameTiming?.Trace,
+                FrameMeasurements = _orbitalCapture?.FullFrameTiming?.Trace ?? GpuFrameTimes.Trace,
             }, warp, reuseDirectQueue: true);
             RetentionIdentity = _device.RetentionIdentity;
             return _device;
@@ -347,6 +347,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
     public void Dispose()
     {
         EndSession();
+        GpuFrameTimes.Write();
         BiomeMeasurements.WritePipelines(_pipelineTrace);
         BiomeMeasurements.WriteTeardowns(_teardownTrace);
         _orbitalCapture?.Dispose();
@@ -811,8 +812,9 @@ internal static partial class ProceduralGlobe
     }
 
     internal const float FieldOfView = 1.05f;
+    internal const float FlightTilt = 1.5f;
 
-    internal static (Vector3 Forward, Vector3 Up) ViewBasis(PlanetVector position, PlanetVector heading, float tilt = 1.5f)
+    internal static (Vector3 Forward, Vector3 Up) ViewBasis(PlanetVector position, PlanetVector heading, float tilt = FlightTilt)
     {
         var up = Vector3.Normalize(Float(position));
         var tangent = Float(heading) - up * Vector3.Dot(Float(heading), up);
