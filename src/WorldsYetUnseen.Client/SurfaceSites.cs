@@ -192,20 +192,12 @@ internal static class LaunchSurface
     internal static TakeoffStatus Check(VolumeStreamingLease lease, PlanetDescriptor planet, PlanetVector foot)
     {
         var up = Unit(foot);
-        var exterior = Math.Max(planet.RadiusMeters + CavePlanet.MaximumConnectedRelief, Length(foot));
         // Terrain without an edit lineage has no edited samples.
         var overlay = new byte[lease.EditLineage is null ? 0 : lease.EditOverlayBytes];
         if (lease.EditLineage is not null && (!lease.TryWriteEditOverlay(overlay, out var written) || written != overlay.Length))
             return TakeoffStatus.TerrainPending;
-        for (var offset = 8; offset < overlay.Length; offset += 32)
-        {
-            var row = overlay.AsSpan(offset, 24);
-            var vertex = new PlanetVector(BinaryPrimitives.ReadInt64LittleEndian(row),
-                BinaryPrimitives.ReadInt64LittleEndian(row[8..]), BinaryPrimitives.ReadInt64LittleEndian(row[16..]));
-            exterior = Math.Max(exterior, Length(Scale(vertex, planet.CellSizeMeters)));
-        }
-        // Start beyond the edited sample envelope. Require published air and complete query coverage.
-        var outer = Scale(up, exterior + 4 * planet.CellSizeMeters);
+        // Start beyond the edited samples. Require published air and complete query coverage.
+        var outer = Scale(up, Exterior(overlay, planet, foot) + 4 * planet.CellSizeMeters);
         if (!lease.TryReadDensity(planet.SampleAt(outer), out var density) || density <= 0)
             return TakeoffStatus.TerrainPending;
         Span<VolumeRayHit> hits = stackalloc VolumeRayHit[8];
@@ -219,6 +211,25 @@ internal static class LaunchSurface
         return Dot(hits[0].Normal, up) > 0 &&
             lease.Sweep(CaveTerrain.Body(foot), default, CaveTerrain.Queries).Status == VolumeQueryStatus.Clear
             ? TakeoffStatus.Ready : TakeoffStatus.NoClearance;
+    }
+
+    /// <summary>The distance from the middle of the planet below which ground can lie over the player. Edits beside the player
+    /// do not count: a hole in a high mountain would move this place out of the loaded terrain.</summary>
+    internal static double Exterior(ReadOnlySpan<byte> overlay, PlanetDescriptor planet, PlanetVector foot)
+    {
+        var up = Unit(foot);
+        var exterior = Math.Max(planet.RadiusMeters + CavePlanet.MaximumConnectedRelief, Length(foot));
+        for (var offset = 8; offset < overlay.Length; offset += 32)
+        {
+            var row = overlay.Slice(offset, 24);
+            var vertex = Scale(new(BinaryPrimitives.ReadInt64LittleEndian(row), BinaryPrimitives.ReadInt64LittleEndian(row[8..]),
+                BinaryPrimitives.ReadInt64LittleEndian(row[16..])), planet.CellSizeMeters);
+            var height = Dot(vertex, up);
+            // A sample shapes the ground up to one cell away on each axis.
+            if (height > 0 && Length(Subtract(vertex, Scale(up, height))) < 2 * planet.CellSizeMeters)
+                exterior = Math.Max(exterior, Length(vertex));
+        }
+        return exterior;
     }
 
     internal static string Describe(TakeoffStatus status, string flightKey) => status switch
