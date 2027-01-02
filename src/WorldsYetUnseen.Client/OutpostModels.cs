@@ -56,7 +56,7 @@ internal static class OutpostModels
     internal static Quaternion Turn(int quarters) => Quaternion.CreateFromAxisAngle(Vector3.UnitY, quarters * MathF.PI / 2);
 
     /// <summary>AABBGGRR. Sun, rain and rust left every part in another state.</summary>
-    internal static uint Tint(OutpostPartKind kind, uint id, bool searched)
+    internal static uint Tint(OutpostPartKind kind, uint id, bool searched, Vector3 age)
     {
         var hash = id * 0x9E3779B1u;
         var (light, rust) = (0.72f + 0.28f * ((hash >> 24) / 255f), (hash >> 16 & 255) / 255f);
@@ -65,7 +65,7 @@ internal static class OutpostModels
         var color = Vector3.Lerp(Vector3.One, new(0.72f, 0.44f, 0.30f), rust) * light;
         if (kind == OutpostPartKind.Beam)
             color *= new Vector3(0.34f, 0.31f, 0.28f);
-        return Pack(searched ? color * 0.45f : color);
+        return Pack((searched ? color * 0.45f : color) * age);
     }
 
     private static List<Part> Parts(int shape)

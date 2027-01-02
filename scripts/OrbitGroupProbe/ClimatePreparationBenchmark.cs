@@ -83,7 +83,7 @@ internal static class ClimatePreparationBenchmark
         var gameplay = Assembly.LoadFrom(Path.Combine(directory, "WorldsYetUnseen.Gameplay.dll"));
         var planetType = gameplay.GetType("WorldsYetUnseen.Gameplay.ReferencePlanet", true)!;
         var planet = Activator.CreateInstance(planetType, World, 42UL,
-            Enum.Parse(gameplay.GetType("WorldsYetUnseen.Gameplay.ReferenceWorld", true)!, "SummitSea"))!;
+            Enum.Parse(gameplay.GetType("WorldsYetUnseen.Gameplay.ReferenceWorld", true)!, "SummitSea"), false)!;
         var descriptor = (PlanetDescriptor)Property(planet, "Descriptor");
         var field = (IPlanetBrickSource)Property(planet, "Field");
         var position = (PlanetVector)(planetType.GetMethod("PredictSpawn", Any)!.Invoke(planet, null)

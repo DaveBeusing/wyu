@@ -22,7 +22,34 @@ public enum OutpostPartKind : byte
     Workbench,
     Generator,
     Battery,
-    Junction
+    Junction,
+    // Parts of a wreck. They lie as they fell, away from the grid.
+    /// <summary>A piece of a hull with a torn edge.</summary>
+    HullPanel,
+    /// <summary>A piece of a floor with a torn corner.</summary>
+    HullPlate,
+    Rib,
+    /// <summary>A whole section of a hull, open where it broke off.</summary>
+    Section,
+    Capsule,
+    Engine,
+    Tank,
+    /// <summary>A burned tree that the impact knocked over.</summary>
+    Trunk
+}
+
+/// <summary>Where a part of a wreck lies in the frame of its site, in metres.</summary>
+/// <param name="X">The middle of the part.</param>
+/// <param name="Along">Its own first axis. The third one follows from both.</param>
+public sealed record PartPose(double X, double Y, double Z, PlanetVector Along, PlanetVector Up)
+{
+    internal ConstructionBox Box(ConstructionFrame frame, PlanetVector half)
+    {
+        var (x, y) = (Turn(Along), Turn(Up));
+        return new(frame.ToWorld(new(X, Y, Z)), x, y, ConstructionMath.Cross(x, y), half);
+
+        PlanetVector Turn(PlanetVector axis) => ConstructionMath.Subtract(frame.ToWorld(axis), frame.Origin);
+    }
 }
 
 /// <summary>One part on the 25 cm grid of its outpost.</summary>
@@ -32,6 +59,10 @@ public enum OutpostPartKind : byte
 public readonly record struct OutpostPart(OutpostPartKind Kind, short X, short Y, short Z, byte Turn, byte Step = 0)
 {
     private const double Cell = ConstructionGridBounds.CellMeters;
+
+    /// <summary>A part of a wreck has one instead of a place on the grid.</summary>
+    public PartPose? Pose { get; init; }
+
     /// <summary>A ramp goes down 0.4 m for each metre, far less than the steepest walkable ground.</summary>
     internal const double RampCosine = 0.9284766908852594, RampSine = 0.3713906763541037;
 
@@ -43,6 +74,14 @@ public readonly record struct OutpostPart(OutpostPartKind Kind, short X, short Y
         OutpostPartKind.HalfWall => (4, 4, 1),
         OutpostPartKind.Beam => (2, 1, 1),
         OutpostPartKind.Crate => (3, 2, 2),
+        OutpostPartKind.HullPanel => (8, 1, 6),
+        OutpostPartKind.HullPlate => (6, 1, 4),
+        OutpostPartKind.Rib => (10, 1, 1),
+        OutpostPartKind.Section => (14, 10, 10),
+        OutpostPartKind.Capsule => (9, 10, 9),
+        OutpostPartKind.Engine => (6, 4, 4),
+        OutpostPartKind.Tank => (7, 3, 3),
+        OutpostPartKind.Trunk => (16, 1, 1),
         _ when BlockType(kind) is { } type && ConstructionBlocks.TryGet(type, out var block) => (block.SizeX, block.SizeY, block.SizeZ),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
@@ -72,6 +111,12 @@ public readonly record struct OutpostPart(OutpostPartKind Kind, short X, short Y
         OutpostPartKind.Workbench => BenchSalvage,
         OutpostPartKind.Generator => GeneratorSalvage,
         OutpostPartKind.Battery => HeaterSalvage,
+        OutpostPartKind.HullPanel => PanelSalvage,
+        OutpostPartKind.HullPlate or OutpostPartKind.Rib => RibSalvage,
+        OutpostPartKind.Section or OutpostPartKind.Capsule => SectionSalvage,
+        OutpostPartKind.Engine => EngineSalvage,
+        OutpostPartKind.Tank => TankSalvage,
+        OutpostPartKind.Trunk => TrunkSalvage,
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
@@ -81,6 +126,12 @@ public readonly record struct OutpostPart(OutpostPartKind Kind, short X, short Y
     private static readonly ImmutableArray<InventoryAmount> ScrapSalvage = [new(InventoryItem.Ore, 1)];
     private static readonly ImmutableArray<InventoryAmount> HeaterSalvage = [new(InventoryItem.Ore, 2), new(InventoryItem.Metal, 2)];
     private static readonly ImmutableArray<InventoryAmount> BenchSalvage = [new(InventoryItem.Ore, 4), new(InventoryItem.Stone, 10)];
+    private static readonly ImmutableArray<InventoryAmount> PanelSalvage = [new(InventoryItem.Metal, 2)];
+    private static readonly ImmutableArray<InventoryAmount> RibSalvage = [new(InventoryItem.Metal, 1)];
+    private static readonly ImmutableArray<InventoryAmount> SectionSalvage = [new(InventoryItem.Metal, 8), new(InventoryItem.Ore, 4)];
+    private static readonly ImmutableArray<InventoryAmount> EngineSalvage = [new(InventoryItem.Metal, 5), new(InventoryItem.Ore, 3)];
+    private static readonly ImmutableArray<InventoryAmount> TankSalvage = [new(InventoryItem.Metal, 3)];
+    private static readonly ImmutableArray<InventoryAmount> TrunkSalvage = [new(InventoryItem.Coal, 2)];
     private static readonly ImmutableArray<InventoryAmount> GeneratorSalvage = [new(InventoryItem.Ore, 6)];
 
     /// <summary>The space on the grid of every part but a ramp, which leans.</summary>
@@ -100,6 +151,11 @@ public readonly record struct OutpostPart(OutpostPartKind Kind, short X, short Y
 
     public ConstructionBox Box(ConstructionFrame frame)
     {
+        if (Pose is { } pose)
+        {
+            var (x, y, z) = Size(Kind);
+            return pose.Box(frame, new(x * Cell / 2, y * Cell / 2, z * Cell / 2));
+        }
         if (Kind != OutpostPartKind.Ramp)
             return Bounds.Box(frame);
         var (outX, outZ) = Outward(Turn);

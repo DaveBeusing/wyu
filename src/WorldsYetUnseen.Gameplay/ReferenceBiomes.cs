@@ -27,6 +27,8 @@ public sealed class ReferenceBiomes
     private static ReadOnlySpan<byte> CloudyParts => [168, 208, 0, 0, 0, 0, 0, 0, 0];
     private readonly ReferenceClimate? _climate;
     private readonly ReferencePlanet? _planet;
+    // Only a world with crashes has burned ground.
+    private readonly ReferencePlanet? _burned;
     private readonly ColorEntry[] _palette = Palette;
     private readonly double _x;
     private readonly double _y;
@@ -37,6 +39,7 @@ public sealed class ReferenceBiomes
         ArgumentNullException.ThrowIfNull(planet);
         _climate = planet.Climate;
         _planet = _climate is null ? null : planet;
+        _burned = planet.Crashes.IsEmpty ? null : planet;
         var seed = Mix(planet.Descriptor.Seed);
         var angle = (seed & 0xffff) * (Math.Tau / 65536);
         var scale = 256 / planet.Descriptor.RadiusMeters;
@@ -88,7 +91,7 @@ public sealed class ReferenceBiomes
     public uint Color(PlanetVector position, ushort material)
     {
         if (_climate is { } climate)
-            return climate.Color(position, material);
+            return Burn(position, climate.Color(position, material));
         // The generated radial relief contributes to the canonical position. The
         // existing material adds the same tint to both representations.
         ref readonly var entry = ref _palette[Index(position)];
@@ -99,16 +102,16 @@ public sealed class ReferenceBiomes
     /// <param name="normal">Outward and of any length but zero.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Color(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
-        ? 0xff000000u | climate.SurfaceColor(position, normal, material) : Color(position, material);
+        ? 0xff000000u | Burn(position, climate.SurfaceColor(position, normal, material)) : Color(position, material);
 
     /// <summary>The same color with the strength of the fine structure in the top byte. Ground without a climate shows all of it.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint Surface(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
-        ? climate.SurfaceColor(position, normal, material) : Color(position, material);
+        ? Burn(position, climate.SurfaceColor(position, normal, material)) : Color(position, material);
 
     /// <summary>Like <see cref="Color(PlanetVector, ushort)"/>, for the globe, whose cells are wider than the patches on a shore.</summary>
     public uint GlobeColor(PlanetVector position, ushort material) => _climate is { } climate
-        ? climate.WideColor(position, material) : Color(position, material);
+        ? Burn(position, climate.WideColor(position, material)) : Color(position, material);
 
     /// <summary>Mean color of a wide piece of ground, as one vertex of the globe shows it. Its triangles are wider than most slopes,
     /// so the slopes come from the distant height of the generator.</summary>
@@ -123,7 +126,7 @@ public sealed class ReferenceBiomes
         var edge = width < 4 * step ? 1 : 3;
         var length = Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z);
         if (length < planet.Descriptor.RadiusMeters + lowest)
-            return climate.WideColor(position, material);
+            return Burn(position, climate.WideColor(position, material));
         double x = position.X / length, y = position.Y / length, z = position.Z / length;
         // Two axes along the ground.
         var turn = Math.Abs(z) < .9 ? 1 / Math.Sqrt(x * x + y * y) : 1 / Math.Sqrt(y * y + z * z);
@@ -141,10 +144,24 @@ public sealed class ReferenceBiomes
             (red, green, blue) = (red + (int)(color & 255), green + (int)(color >> 8 & 255), blue + (int)(color >> 16 & 255));
         }
         var count = edge * edge;
-        return 0xff000000u | (uint)((red + count / 2) / count | (green + count / 2) / count << 8 | (blue + count / 2) / count << 16);
+        return Burn(position, 0xff000000u | (uint)((red + count / 2) / count | (green + count / 2) / count << 8 | (blue + count / 2) / count << 16));
 
         double Height(double right, double forward) => planet.DistantHeight(new(position.X + east.X * right + north.X * forward,
             position.Y + east.Y * right + north.Y * forward, position.Z + east.Z * right + north.Z * forward));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private uint Burn(PlanetVector position, uint color) => _burned is { } planet ? Burn(color, planet.Scorch(position)) : color;
+
+    // Bare dark earth in the crater, and less of it farther away. The top byte is no color.
+    private static uint Burn(uint color, double scorch)
+    {
+        if (scorch <= 0)
+            return color;
+        var share = (uint)(scorch * 232);
+        return color & 0xff000000u | Mix(0, 24) | Mix(8, 20) | Mix(16, 17);
+
+        uint Mix(int shift, uint burned) => ((color >> shift & 255) * (256 - share) + burned * share + 128 >> 8) << shift;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

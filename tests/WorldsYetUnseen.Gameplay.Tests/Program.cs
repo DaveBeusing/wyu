@@ -24,8 +24,18 @@ internal static class Program
             (nameof(ConstructionTests.AtomicOwnershipAndOverlap), ConstructionTests.AtomicOwnershipAndOverlap),
             (nameof(ConstructionTests.RecordLimitsAndRestoreValidation), ConstructionTests.RecordLimitsAndRestoreValidation),
         ];
+        (string Name, Action Run)[] wrecks =
+        [
+            (nameof(WreckTests.CrashesLeaveTheRestOfTheWorldAlone), WreckTests.CrashesLeaveTheRestOfTheWorldAlone),
+            (nameof(WreckTests.TenThousandSeedsLieInTheGround), WreckTests.TenThousandSeedsLieInTheGround),
+            (nameof(WreckTests.SitesLieOnTheirOwnGround), WreckTests.SitesLieOnTheirOwnGround),
+            (nameof(WreckTests.CratersAreTheSameOnEveryProcessor), WreckTests.CratersAreTheSameOnEveryProcessor),
+            (nameof(WreckTests.CrashesStayTheSameUnderTheirVersion), WreckTests.CrashesStayTheSameUnderTheirVersion),
+        ];
         (string Name, Action Run)[] outposts =
         [
+            (nameof(RuinWearTests.WearStaysAtItsParts), RuinWearTests.WearStaysAtItsParts),
+            (nameof(RuinWearTests.EachClimateAgesInItsOwnWay), RuinWearTests.EachClimateAgesInItsOwnWay),
             (nameof(OutpostTests.TenThousandSeedsStandAndCanBeWalked), OutpostTests.TenThousandSeedsStandAndCanBeWalked),
             (nameof(OutpostTests.BrokenOutpostsAreNoticed), OutpostTests.BrokenOutpostsAreNoticed),
             (nameof(OutpostTests.EveryDirectionFindsTheSameOutposts), OutpostTests.EveryDirectionFindsTheSameOutposts),
@@ -292,6 +302,7 @@ internal static class Program
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--outposts-only", StringComparer.Ordinal) ? outposts :
+            args.Contains("--wrecks-only", StringComparer.Ordinal) ? wrecks :
             args.Contains("--power-only", StringComparer.Ordinal) ? power :
             args.Contains("--swimming-only", StringComparer.Ordinal) ? swimming :
             args.Contains("--summit-sea-only", StringComparer.Ordinal) ? summitSea :
@@ -334,6 +345,7 @@ internal static class Program
             .. inventory,
             .. construction,
             .. outposts,
+            .. wrecks,
             .. power,
             .. swimming,
             .. summitSea,
