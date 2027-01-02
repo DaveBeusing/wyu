@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace WorldsYetUnseen.Interface;
@@ -50,10 +51,35 @@ public static class HudText
         return target.Actions.Count == 0 ? text.ToString() : Actions(text.Append("\n\n"), target.Actions, " · ").ToString();
     }
 
+    /// <summary>The building strip with its keys and the newest notice.</summary>
+    private static string Build(HudBuild build, string? notice)
+    {
+        var text = new StringBuilder();
+        if (build.Question is { } question)
+            return Actions(text.Append(question.Title).Append('\n').Append(question.Details).Append('\n'), question.Actions, " · ").ToString();
+        text.Append("Build · ").Append(build.Name).Append(" · ");
+        for (var index = 0; index < build.Cost.Count; index++)
+        {
+            var cost = build.Cost[index];
+            text.Append(CultureInfo.InvariantCulture, $"{(index == 0 ? "" : " + ")}{cost.Needed} {cost.Item}");
+            if (cost.Missing > 0)
+                text.Append(CultureInfo.InvariantCulture, $" ({cost.Missing} missing)");
+        }
+        text.Append(build.Snap ? " · Snap on\n" : " · Snap off\n").Append(build.Reason);
+        if (build.Cable is { } cable)
+            text.Append('\n').Append(cable);
+        text.Append("\n\n");
+        for (var index = 0; index < build.Blocks.Count; index++)
+            text.Append(index == 0 ? "" : index == 3 ? "\n" : " · ").Append(build.Blocks[index].Key).Append(' ').Append(build.Blocks[index].Name);
+        for (var index = 0; index < build.Actions.Count; index++)
+            text.Append(index is 0 or 3 ? "\n" : " · ").Append(build.Actions[index].Key).Append(' ').Append(build.Actions[index].Label);
+        return notice is null ? text.ToString() : text.Append("\n\n").Append(notice).ToString();
+    }
+
     private static string? Center(in HudState state)
     {
-        if (state.Panel is { } panel)
-            return panel;
+        if (state.Build is { } build)
+            return Build(build, state.Latest?.Text);
         if (state.Target is { Kind: HudTargetKind.Device or HudTargetKind.Bed } thing)
             return Join(Target(thing), state.Latest?.Text);
         return state.Latest?.Text ?? (state.Hold is { } hold ? Hold(hold) : Water(state) ?? Ground(state));

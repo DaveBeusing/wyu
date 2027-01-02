@@ -416,6 +416,37 @@ internal static class MenuTests
         }
     }
 
+    internal static void TwoListsShareOneFocus()
+    {
+        var page = new MenuPage("two", "Two lists")
+        {
+            Heading = new("LEFT"), Items = List(12).Items, Slots = [new("slot0", "Slot"), new("slot1", "Slot")],
+            Beside = new(new("RIGHT")) { Items = [.. Enumerable.Range(0, 12).Select(index => new MenuButton($"beside{index}", $"Row {index}") { NeedsDoubleClick = true })] },
+            Actions = [new MenuAmount("amount", "Amount", 4, 9) { Less = new(1, "-"), More = new(2, "+") }, new("use", "Use")],
+        };
+        foreach (var room in new[] { Wide, Compact, Large })
+        {
+            var player = new Player(page, room);
+            Check(player.Press(MenuKey.Right, MenuKey.Down).State is { Source: MenuRegion.Beside, Selected.Id: "beside1" }, "Right goes to the other list");
+            Check(player.Press(MenuKey.Right).State is { Focused.Id: "amount", Selected.Id: "beside1" }, "The selection stays while an action has the focus");
+            Check(player.Press(MenuKey.Right).Take() is { Id: "amount", Value: 5 } && player.Send(Press(MenuKey.Other, 1), Press(MenuKey.Other, 1)).Take() is { Value: 2 }, "Every press of an amount counts");
+            Check(player.Press(MenuKey.Up).Focus == "beside1" && player.Press(MenuKey.Left).Focus == "row0", "Up and left lead back to the lists in use");
+            Check(player.Press(MenuKey.Left).Focus == "slot0" && player.Press(MenuKey.Right, MenuKey.Right).Focus == "row0", "The slots close the circle");
+            Check(player.Press(MenuKey.End, MenuKey.Down, MenuKey.Down, MenuKey.Down).Focus == "slot1" && player.Press(MenuKey.Up, MenuKey.Up, MenuKey.Up).Focus == "row11", "Actions and slots lie below the list in use");
+
+            // Every row of the second list is in view when it is selected, in every window.
+            player.Press(MenuKey.Right, MenuKey.End);
+            var layout = new MenuLayout(page, room, player.State.First, player.State.FirstBeside, besideInUse: true);
+            Check(player.Focus == "beside11" && layout.BesideEnd == 12 && layout.ShowsItems != room.IsCompact, "The last row is out of view");
+            var place = player.At(layout.Beside(11), 0.5f, Down);
+            player.Send(place).Send(player.At(layout.Beside(11), 0.5f, Up));
+            Check(player.Take() is null, "One click uses the row");
+            player.Send(player.At(layout.Beside(11), 0.5f, DownTwice)).Send(player.At(layout.Beside(11), 0.5f, Up));
+            Check(player.Take() is { Kind: MenuRequestKind.Activate, Id: "beside11" }, "A double click does not");
+        }
+        Refused<ArgumentException>(() => new Menu().Show(page with { Slots = [.. Enumerable.Range(0, 7).Select(index => new MenuButton($"s{index}", "Slot"))] }, Wide), "Too many slots");
+    }
+
     internal static void InvalidPagesAreRefused()
     {
         Refused<ArgumentException>(() => new Menu().Show(new("p", "P") { Items = [new MenuButton("a", "A")], Actions = [new("a", "A")] }, Wide), "Equal ids");
