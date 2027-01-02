@@ -97,7 +97,7 @@ internal sealed partial class ReferenceProps
             var water = climate?.WaterLevel(up) ?? found - ReferencePlants.InlandMeters;
             var sample = _biomes.Climate(foot);
             var (height, lake, level) = (found - water, climate is not null && water > 0, Dot(up, ground));
-            var size = .8f + (hash >> 16 & 255) / 640f;
+            var size = (.8f + (hash >> 16 & 255) / 640f) * Growth(up);
             int model;
             uint tint;
             if (index < ReferenceCover.Places)
@@ -122,6 +122,10 @@ internal sealed partial class ReferenceProps
             placements.Add(Place(ordinal, model, size, hash, up, foot, origin, ground) with { Tint = tint });
         }
     }
+
+    /// <summary>Model and color of a plant that grows on an old building, or null where this world has none.</summary>
+    internal (int Model, uint Tint)? Plant(ReferenceCoverKind kind, PlanetVector foot, ulong hash) => !GrowsCover || !Cover ? null :
+        (CoverModel(kind), CoverTint(kind, _biomes.Climate(foot), foot, Unit(foot), hash));
 
     private static int CoverModel(ReferenceCoverKind kind) =>
         FirstCoverModel + (int)(kind == ReferenceCoverKind.Reeds ? ReferenceCoverKind.TallGrass : kind);

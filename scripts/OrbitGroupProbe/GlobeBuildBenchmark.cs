@@ -37,7 +37,7 @@ internal static class GlobeBuildBenchmark
             // The shipped V2 recipe is verified for seed 42 only.
             if (terrain == "V2" && seed != 42)
                 continue;
-            var reference = Activator.CreateInstance(planetType, World, seed, referenceWorld)!;
+            var reference = Activator.CreateInstance(planetType, World, seed, referenceWorld, false)!;
             var planet = terrain == "V1" ? reference :
                 Activator.CreateInstance(caveType, Any, null, [World, seed, terrain == "V3", false], CultureInfo.InvariantCulture)!;
             var descriptor = (PlanetDescriptor)planet.GetType().GetProperty("Descriptor", Any)!.GetValue(planet)!;

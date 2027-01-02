@@ -67,11 +67,68 @@ internal static class ComposerTests
         Check(composer.List is null, "The interface stays after its last part is gone");
     }
 
+    internal static void DiagnosticsStayBehindTheWordsOfTheGame()
+    {
+        const int width = 960, height = 540;
+        var page = InterfacePage.Fit(width, height);
+        var composer = new InterfaceComposer(Pictures.ReadArt());
+        var facts = PerformanceTests.Examples().Single(example => example.Name == "performance-longest").State;
+        foreach (var game in new InterfaceContent[] { new(Hud: HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame), new(Instruments: new FlightReadings(FlightLeg.Orbit, 161.2, 42.4)) })
+        {
+            var (alone, both) = (Draw(game), Draw(game with { Performance = facts }));
+            var (bright, lost) = (0, 0);
+            for (var at = 0; at < alone.Length; at += 4)
+                if (Math.Min(alone[at], Math.Min(alone[at + 1], alone[at + 2])) > 200)
+                {
+                    bright++;
+                    if (Math.Min(both[at], Math.Min(both[at + 1], both[at + 2])) <= 180)
+                        lost++;
+                }
+            Check(bright > 500 && lost == 0, $"The diagnostics cover {lost} of {bright} bright points");
+        }
+
+        byte[] Draw(InterfaceContent content)
+        {
+            composer.Compose(content, page);
+            var pixels = new byte[width * height * 4];
+            InterfaceRasterizer.Draw(composer.List!, pixels, width, height);
+            return pixels;
+        }
+    }
+
+    /// <summary>A part that stays the same is not set again. The picture must not show a difference.</summary>
+    internal static void KeptPartsLookLikeNewOnes()
+    {
+        var pages = new[] { InterfacePage.Fit(960, 540), InterfacePage.Fit(960, 540, 1, 1, highContrast: true), InterfacePage.Fit(1280, 720) };
+        var kept = new InterfaceComposer(Pictures.ReadArt());
+        foreach (var (name, content) in Examples().Concat(Examples().Reverse()))
+            foreach (var page in pages)
+                foreach (var heading in new[] { 40, 220 })
+                {
+                    var state = content.Compass.IsVisible ? content with { Compass = content.Compass with { Heading = heading } } : content;
+                    var fresh = new InterfaceComposer(Pictures.ReadArt());
+                    kept.Compose(state, page);
+                    fresh.Compose(state, page);
+                    Check(Draw(kept, page).AsSpan().SequenceEqual(Draw(fresh, page)), $"{name} keeps an old part at {page}");
+                }
+
+        static byte[] Draw(InterfaceComposer composer, InterfacePage page)
+        {
+            var (width, height) = ((int)MathF.Round(page.Width * page.Scale), (int)MathF.Round(page.Height * page.Scale));
+            var pixels = new byte[width * height * 4];
+            InterfaceRasterizer.Draw(composer.List!, pixels, width, height);
+            return pixels;
+        }
+    }
+
     internal static void EveryKindOfScreenIsPrepared()
     {
         InterfaceContent[] screens = [.. InterfaceWarmUp.Screens(Page)];
         foreach (var part in typeof(InterfaceContent).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(part => part.CanWrite))
             Check(screens.Any(screen => !Equals(part.GetValue(screen), part.GetValue(default(InterfaceContent)))), $"Nothing prepares {part.Name}");
+        foreach (var mode in Enum.GetValues<MenuMode>())
+            Check(screens.Any(screen => screen.Menu?.Mode == mode), $"Nothing prepares a menu in the mode {mode}");
+        Check(screens.Any(static screen => screen.Menu?.Page.Beside is not null), "Nothing prepares two lists beside each other");
         InterfaceWarmUp.Run(Pictures.ReadArt());
     }
 
@@ -130,26 +187,42 @@ internal static class ComposerTests
         Console.WriteLine(FormattableString.Invariant($"INTERFACE START warm={warm} preparation={preparation:F0}ms"));
     }
 
-    /// <summary>Time for a full display while the player turns, so the compass changes in every frame.</summary>
+    /// <summary>Time for a full display while the player turns, so the compass changes in every frame, and while the player walks with
+    /// diagnostics, so the place in their text changes too.</summary>
     internal static void Measure()
     {
-        var composer = new InterfaceComposer(Pictures.ReadArt());
-        var content = new InterfaceContent(null, new("Seed 42\nFrame 9.1 ms\nX 1.0 Y 2.0 Z 3.0"), Compass: Compass,
+        var page = InterfacePage.Fit(1440, 810, 1.5f);
+        var display = new InterfaceContent(null, new("Seed 42\nFrame 9.1 ms\nX 1.0 Y 2.0 Z 3.0"), Compass: Compass,
             Hud: HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame);
+        Measure("turning", Page, round => display with { Compass = Compass with { Heading = round * 0.37 % 360 } });
+        Measure("walking", page, round => display with
+        {
+            Compass = Compass with { Heading = round * 0.37 % 360 },
+            Performance = new(FormattableString.Invariant($"Test World | Far Horizon\nBuild 0.1.1+73fde1f3576581bb83e2081bac0435f12dcb26e5\nF2 test actions\nSeed 18 / gen 1\n8 regions / LOD 1/2 64/0\nCPU 184.2 / GPU 64.0 MiB\n") +
+                FormattableString.Invariant($"Frame 15.0 ms / Clear\nX {98 + round * .1:F1} Y 4097.0 Z 199.7 / origin 2\nRegional weather · fog 0% at 60 m · clock 06:47\nAir 25 °C\n") +
+                "Aurora world schedule + cloud sky requested (full light) + tree cutouts requested + terrain fog requested | foreground optics admitted (terrain fog coverage may be partial) | " +
+                FormattableString.Invariant($"ReadyRasterForeground | reason=AdmittedRasterSamples | last observed frame={278 + round} drawFence={501 + round} (advancing)")),
+        });
+    }
+
+    private static void Measure(string name, InterfacePage page, Func<int, InterfaceContent> show)
+    {
+        var composer = new InterfaceComposer(Pictures.ReadArt());
         var times = new double[4_000];
         for (var round = -1_000; round < times.Length; round++)
         {
-            var state = content with { Compass = Compass with { Heading = (round + 1_000) * 0.37 % 360 } };
+            var state = show(round + 1_000);
             var started = Stopwatch.GetTimestamp();
-            composer.Compose(state, Page);
+            composer.Compose(state, page);
             if (round >= 0)
                 times[round] = Stopwatch.GetElapsedTime(started).TotalMicroseconds;
         }
+        var last = show(0);
         var allocated = GC.GetAllocatedBytesForCurrentThread();
-        composer.Compose(content, Page);
+        composer.Compose(last, page);
         allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
         Array.Sort(times);
         Console.WriteLine(FormattableString.Invariant(
-            $"INTERFACE COMPOSE quads={composer.List!.Count} median={times[times.Length / 2]:F1}us p99={times[times.Length * 99 / 100]:F1}us allocated={allocated}B"));
+            $"INTERFACE COMPOSE {name} quads={composer.List!.Count} median={times[times.Length / 2]:F1}us p99={times[times.Length * 99 / 100]:F1}us allocated={allocated}B"));
     }
 }

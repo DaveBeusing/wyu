@@ -57,6 +57,34 @@ internal static class RainTests
             "It rains above the clouds.");
     }
 
+    internal static void GroundSoaksInRainAndDriesSlowly()
+    {
+        Check(ReferenceWetGround.Step(0, 1, 60) is > 0 and < .05f && ReferenceWetGround.Step(0, 1, 60 * 60) == 1, "Full rain soaks the ground at once or never.");
+        Check(ReferenceWetGround.Step(0, .1f, 60_000) == 0, "Drizzle makes puddles.");
+        Check(ReferenceWetGround.Step(1, 0, 120 * 60) is > .49f and < .51f && ReferenceWetGround.Step(1, 0, 241 * 60) == 0, "Ground does not dry within four minutes.");
+
+        var planet = new ReferencePlanet(Id, 351);
+        var weather = new ReferenceWeather(planet);
+        var ground = planet.FindSpawnCandidates().First();
+        // A player who watches a shower and one who lands after it see the same ground.
+        float seen = 0, worst = 0, wettest = 0;
+        for (ulong tick = ReferenceWeather.InitialTick, end = tick + 3600 * 60; tick < end; tick += 15)
+        {
+            if (tick % 3600 == 0 && tick > ReferenceWeather.InitialTick + 300 * 60)
+                worst = Math.Max(worst, Math.Abs(seen - ReferenceWetGround.Evaluate(weather, planet, ground, tick)));
+            seen = ReferenceWetGround.Step(seen, ReferenceWetGround.Rain(weather, planet, ground, tick), 15);
+            wettest = Math.Max(wettest, seen);
+        }
+        Check(wettest > .7f, $"An hour with heavy rain wets the ground only to {wettest}.");
+        Check(worst < .1f, $"A landing changes how wet the ground is by {worst}.");
+        long allocated = GC.GetAllocatedBytesForCurrentThread();
+        var clock = Stopwatch.StartNew();
+        for (ulong look = 0; look < 200; look++) ReferenceWetGround.Evaluate(weather, planet, ground, ReferenceWeather.InitialTick + look * 977);
+        var each = clock.Elapsed.TotalMicroseconds / 200;
+        Check((allocated = GC.GetAllocatedBytesForCurrentThread() - allocated) == 0, $"Wet ground allocated {allocated} bytes.");
+        Console.WriteLine(FormattableString.Invariant($"Wet ground: landing differs by {worst:F3}, {each:F0} us for the first look"));
+    }
+
     internal static void RoofsCavesAndHolesDecideWhereRainEnds()
     {
         var foot = new PlanetVector(0, 4096, 0);
@@ -118,6 +146,22 @@ internal static class RainTests
         }
         Check((allocated = GC.GetAllocatedBytesForCurrentThread() - allocated) == 0, $"Walking allocated {allocated} bytes.");
         Console.WriteLine(FormattableString.Invariant($"Rain map: {clock.Elapsed.TotalMicroseconds / 2_000:F1} us per step without the terrain rays"));
+    }
+
+    internal static void ALongWalkKeepsTheMapKnown()
+    {
+        var foot = new PlanetVector(0, 4096, 0);
+        // A long walk moves the fixed point of the map. The ground around the player stays known, also below a roof.
+        var walked = Settle(new World { Roof = 140, RoofHeight = 5 }, foot, out var roofed);
+        var tops = new float[RainShelter.Columns];
+        for (var x = 0d; x < 135; x += .07)
+        {
+            walked.Update(new(x, 4096, 0), 1, 16, ref roofed);
+            if (x < 1) continue;
+            walked.ReadTops(tops);
+            Check(tops.Count(float.IsNaN) <= RainShelter.Width * 3, $"The map forgot {tops.Count(float.IsNaN)} columns after {x:F1} m.");
+            Check(walked.TopAbove(new(x, 4096, 0)) is { } carried && Math.Abs(carried - 5) < .2, $"The roof moved to {walked.TopAbove(new(x, 4096, 0))} m after {x:F1} m.");
+        }
     }
 
     internal static void HeightsForThePictureFollowTheMap()

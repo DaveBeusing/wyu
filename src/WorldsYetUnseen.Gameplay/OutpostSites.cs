@@ -5,14 +5,18 @@ namespace WorldsYetUnseen.Gameplay;
 
 /// <param name="Number">Place of the outpost in its world. Saved changes name it.</param>
 /// <param name="Anchor">The origin on the ground. Parts use its frame.</param>
-public sealed record OutpostSite(int Number, ConstructionAnchor Anchor, ConstructionFrame Frame, OutpostPlan Plan);
+public sealed record OutpostSite(int Number, ConstructionAnchor Anchor, ConstructionFrame Frame, OutpostPlan Plan)
+{
+    /// <summary>What weather and plants did to it since it was left.</summary>
+    public RuinWear Wear { get; init; } = RuinWear.None;
+}
 
 /// <summary>
 /// The abandoned outposts of one world. Possible places are spread evenly over the planet, and each is decided by its own number,
 /// the seed and the natural ground. So an outpost is the same from every direction and after every load. All members can be
 /// called from several threads.
 /// </summary>
-public sealed class OutpostSites
+public sealed class OutpostSites : IRuinSites
 {
     /// <summary>Mean distance of neighboring places. Steep, wet or icy ground leaves about half of them empty.</summary>
     public const double SpacingMeters = 1000;
@@ -28,6 +32,8 @@ public sealed class OutpostSites
     private readonly double _radius;
     private readonly ulong _seed;
     private readonly Lazy<PlanetVector?> _start;
+    private readonly ReferenceBiomes _biomes;
+    private readonly ReferenceCover _cover;
     private readonly ConcurrentDictionary<int, Lazy<OutpostSite?>> _sites = new();
 
     public OutpostSites(ReferencePlanet planet)
@@ -36,9 +42,12 @@ public sealed class OutpostSites
         _planet = planet;
         _radius = planet.Descriptor.RadiusMeters;
         _seed = new OutpostRandom(planet.Descriptor.Seed ^ 0x6F7574706F737473UL).Next();
-        Count = (int)Math.Round(4 * Math.PI * _radius * _radius / (SpacingMeters * SpacingMeters));
+        Count = PlacesOf(_radius);
         _start = new(planet.PredictSpawn);
+        (_biomes, _cover) = (new(planet), new(planet.Descriptor.Seed, _radius));
     }
+
+    internal static int PlacesOf(double radius) => (int)Math.Round(4 * Math.PI * radius * radius / (SpacingMeters * SpacingMeters));
 
     /// <summary>Number of possible places.</summary>
     public int Count { get; }
@@ -59,6 +68,8 @@ public sealed class OutpostSites
             if (ConstructionMath.Dot(Direction(number), up) >= least)
                 yield return number;
     }
+
+    public IEnumerable<OutpostSite> FindNear(PlanetVector position, double meters) => FindPlaces(position, meters).Select(Get).OfType<OutpostSite>();
 
     private (int First, int Last, PlanetVector Up, double Least) Search(PlanetVector position, double meters)
     {
@@ -116,9 +127,25 @@ public sealed class OutpostSites
             if (!IsLikely(candidate) || Ground.TryCreate(_planet, candidate) is not { } ground)
                 continue;
             if (OutpostPlanner.Create(random.Next(), ground.Heights) is { } plan)
-                return new(number, ground.Anchor, ground.Anchor.Frame, plan);
+                return new(number, ground.Anchor, ground.Anchor.Frame, plan) { Wear = Age(plan, ground) };
         }
         return null;
+    }
+
+    private RuinWear Age(OutpostPlan plan, Ground ground)
+    {
+        var frame = ground.Anchor.Frame;
+        var climate = _biomes.Climate(ground.Anchor.Position);
+        // The sun moves around the X axis, so walls that face the nearer pole stay damp, and most of all close to it.
+        var high = frame.YAxis.X;
+        var shade = new PlanetVector(frame.XAxis.X * high, 0, frame.ZAxis.X * high);
+        return RuinWear.Create(plan, climate, ground.Heights.At, shade, (x, z, hash) =>
+        {
+            var up = ConstructionMath.Normalize(frame.ToWorld(new(x, 0, z)));
+            var place = ConstructionMath.Scale(up, _radius);
+            var height = _planet.WaterLevel(place) is { } water ? ConstructionMath.Length(ground.Anchor.Position) - _radius - water : ReferencePlants.InlandMeters;
+            return _cover.Choose(climate, up, height, lake: false, level: 1, hash);
+        });
     }
 
     // Costs a fraction of the exact ground and rules out most of the sea and the mountains.
@@ -128,7 +155,7 @@ public sealed class OutpostSites
         if (_start.Value is { } start && ConstructionMath.Length(ConstructionMath.Subtract(ConstructionMath.Scale(up, _radius),
                 ConstructionMath.Scale(ConstructionMath.Normalize(start), _radius))) < StartClearance)
             return false;
-        if (!ConstructionAnchor.TryCreate(ConstructionMath.Scale(up, _radius), out var anchor))
+        if (_planet.IsNearCrash(place) || !ConstructionAnchor.TryCreate(ConstructionMath.Scale(up, _radius), out var anchor))
             return false;
         var frame = anchor.Frame;
         var (low, high) = (double.MaxValue, double.MinValue);
@@ -149,45 +176,20 @@ public sealed class OutpostSites
         internal static Ground? TryCreate(ReferencePlanet planet, PlanetVector place)
         {
             var radius = planet.Descriptor.RadiusMeters;
-            var known = new Dictionary<LatticeCoordinate, double>(4096);
+            var surface = new GroundSurface(planet);
             var up = ConstructionMath.Normalize(place);
-            if (!ConstructionAnchor.TryCreate(ConstructionMath.Scale(up, radius + Height(up)), out var anchor))
+            if (!ConstructionAnchor.TryCreate(ConstructionMath.Scale(up, radius + surface.Height(up)), out var anchor))
                 return null;
             var frame = anchor.Frame;
             var wet = false;
             var heights = new OutpostGround((x, z) =>
             {
                 var direction = ConstructionMath.Normalize(frame.ToWorld(new(x, 0, z)));
-                var height = Height(direction);
+                var height = surface.Height(direction);
                 wet |= height - (planet.WaterLevel(ConstructionMath.Scale(direction, radius)) ?? double.MinValue) < LowestAboveWater;
                 return frame.ToLocal(ConstructionMath.Scale(direction, radius + height)).Y;
             });
             return wet ? null : new(anchor, heights);
-
-            // The mesh crosses the cells between the heights of their corners, so this follows it closely.
-            double Height(PlanetVector direction)
-            {
-                var height = planet.DistantHeight(ConstructionMath.Scale(direction, radius));
-                for (var pass = 0; pass < 2; pass++)
-                {
-                    var point = ConstructionMath.Scale(direction, radius + height);
-                    var (x, y, z) = (Math.Floor(point.X), Math.Floor(point.Y), Math.Floor(point.Z));
-                    var (u, v, w) = (point.X - x, point.Y - y, point.Z - z);
-                    height = 0;
-                    for (var corner = 0; corner < 8; corner++)
-                    {
-                        var (i, j, k) = (corner & 1, corner >> 1 & 1, corner >> 2);
-                        var share = (i == 0 ? 1 - u : u) * (j == 0 ? 1 - v : v) * (k == 0 ? 1 - w : w);
-                        if (share == 0)
-                            continue;
-                        var vertex = new LatticeCoordinate((long)x + i, (long)y + j, (long)z + k);
-                        if (!known.TryGetValue(vertex, out var elevation))
-                            known[vertex] = elevation = planet.Field.SampleLandform(vertex).Elevation / (double)PlanetDensityField.UnitsPerCell;
-                        height += share * elevation;
-                    }
-                }
-                return height;
-            }
         }
     }
 }

@@ -5,7 +5,7 @@ using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>The outposts around the player with what the player left of them. A new object means that something changed.</summary>
+/// <summary>The outposts and wrecks around the player with what the player left of them. A new object means that something changed.</summary>
 internal sealed record OutpostScene(ImmutableArray<OutpostSite> Sites, OutpostState Changes)
 {
     // Blocks count up from 1 and never reach the upper half.
@@ -43,11 +43,12 @@ internal sealed record OutpostScene(ImmutableArray<OutpostSite> Sites, OutpostSt
     }
 }
 
-/// <summary>Keeps the outposts around the player ready. They are designed in the background long before the player sees them.</summary>
-internal sealed class NearOutposts(OutpostSites sites)
+/// <summary>Keeps the outposts and wrecks around the player ready. They are designed in the background long before the player sees them.</summary>
+internal sealed class NearOutposts(IRuinSites sites)
 {
-    /// <summary>Most outposts that are close enough at the same time. Their places are about 1 km apart.</summary>
-    internal const int Maximum = 4;
+    /// <summary>Most sites that are close enough at the same time. Outposts are about 1 km and wrecks about 1.3 km apart, so
+    /// two of each can be within the reach. In 20 worlds there were never more than four sites.</summary>
+    internal const int Maximum = 5;
     internal const double ReachMeters = 600;
     private const double RefreshMeters = 100, LatestMeters = 300;
     private PlanetVector? _center;
@@ -81,7 +82,7 @@ internal sealed class NearOutposts(OutpostSites sites)
     }
 
     private (PlanetVector, ImmutableArray<OutpostSite>) Search(PlanetVector position) => (position,
-        [.. sites.FindPlaces(position, ReachMeters).Select(sites.Get).OfType<OutpostSite>()
+        [.. sites.FindNear(position, ReachMeters)
             .Select(site => (Site: site, Meters: Length(Subtract(site.Anchor.Position, position))))
             .Where(static near => near.Meters < ReachMeters).OrderBy(static near => near.Meters).ThenBy(static near => near.Site.Number)
             .Take(Maximum).Select(static near => near.Site)]);

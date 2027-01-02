@@ -96,7 +96,7 @@ internal sealed partial class VolumeWorldSlot
     }
 
     // The same terrain under a new identity. It is not listed yet.
-    private VolumeWorldSlot ReserveCopy() => Reserve(root, Seed, Profile, terrainWorld, HasOutposts);
+    private VolumeWorldSlot ReserveCopy() => Reserve(root, Seed, Profile, terrainWorld, Ruins);
 
     // Commits a verified cut as the first save of this new and still unlisted slot.
     private bool TryCommitCopy(VolumeCheckpoint cut) =>

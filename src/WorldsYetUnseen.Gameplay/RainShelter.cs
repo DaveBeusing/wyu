@@ -32,7 +32,11 @@ public sealed class RainShelter
         .Select(index => (X: index % Width - Width / 2, Y: index / Width - Width / 2))
         .OrderBy(cell => cell.X * cell.X + cell.Y * cell.Y).ThenBy(cell => cell.Y).ThenBy(cell => cell.X)];
 
-    private readonly Column[] _columns = new Column[Columns];
+    // A version that no caller reaches, so a carried height stays only until its column is measured again.
+    private const ulong Carried = ulong.MaxValue;
+
+    private Column[] _columns = new Column[Columns];
+    private Column[] _carried = new Column[Columns];
     private PlanetVector _origin, _up, _east, _north;
     private bool _anchored;
     private ulong _version;
@@ -145,8 +149,12 @@ public sealed class RainShelter
         return _exposure;
     }
 
+    // The new frame leans against the old one, so its columns differ. They start with the old heights at their place,
+    // or the surroundings would be unknown for half a second.
     private void Anchor(PlanetVector foot)
     {
+        var (carries, oldOrigin, oldUp, oldEast, oldNorth) = (_anchored, _origin, _up, _east, _north);
+        (_columns, _carried) = (_carried, _columns);
         _anchored = true;
         _up = Scale(foot, 1 / Math.Sqrt(Dot(foot, foot)));
         var side = Math.Abs(_up.Y) < .9 ? new PlanetVector(0, 1, 0) : new PlanetVector(1, 0, 0);
@@ -158,6 +166,17 @@ public sealed class RainShelter
         _cursor = 0;
         Array.Clear(_columns);
         Revision++;
+        if (!carries) return;
+        foreach (var (x, y) in NearestFirst)
+        {
+            var offset = Subtract(Add(Add(_origin, Scale(_east, x + .5)), Scale(_north, y + .5)), oldOrigin);
+            double oldX = Dot(offset, oldEast), oldY = Dot(offset, oldNorth);
+            ref readonly var old = ref _carried[Index((int)Math.Floor(oldX), (int)Math.Floor(oldY))];
+            if (old.X != (int)Math.Floor(oldX) || old.Y != (int)Math.Floor(oldY) || old.State == RainColumn.Unknown) continue;
+            var surface = Add(oldOrigin, Add(Add(Scale(oldEast, oldX), Scale(oldNorth, oldY)), Scale(oldUp, old.Top)));
+            var top = old.State == RainColumn.Covered ? Dot(Subtract(surface, _origin), _up) : double.NegativeInfinity;
+            _columns[Index(x, y)] = new(x, y, old.State, Carried, top, 0);
+        }
     }
 
     private (double X, double Y, double Height) Local(PlanetVector position)

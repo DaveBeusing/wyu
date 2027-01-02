@@ -20,6 +20,7 @@ internal sealed class InterfaceComposer
     private readonly ConsoleView _console;
     private readonly MenuView _menu;
     private readonly LoadingView _loading;
+    private readonly Dictionary<IInterfaceView, InterfaceDrawing.Layer> _layers = [];
     private InterfaceContent _content;
     private InterfacePage _page;
 
@@ -70,14 +71,15 @@ internal sealed class InterfaceComposer
                 if (common is { Width: > 0, Height: > 0 })
                     compass = default;
             }
+            // In a small window both need the same place. What the game says to the player stays on top.
+            if (content.Performance is { } performance)
+                Add(_performance, performance, page);
             Add(_compass, compass, page);
             Add(_instruments, content.Instruments, page);
             if (content.Hud is { } hud)
                 Add(_hud, hud, page);
             else
                 Add(_reticle, content.Reticle, page);
-            if (content.Performance is { } performance)
-                Add(_performance, performance, page);
             if (content.Sidebar is { Length: > 0 } text)
                 Add(_sidebar, new(text, compass.IsVisible), page);
         }
@@ -88,8 +90,11 @@ internal sealed class InterfaceComposer
         void Add<TState>(InterfaceView<TState> view, TState state, in InterfacePage page) where TState : IEquatable<TState>
         {
             view.Update(state, page);
-            _drawing.Add(view.Marks, page.Scale);
             count += view.Marks.Length;
+            // Most pictures change only the compass or a number. Text that stays the same is not set again.
+            if (!_layers.TryGetValue(view, out var layer))
+                _layers.Add(view, layer = new());
+            _drawing.Add(view.Marks, page.Scale, layer);
         }
     }
 }

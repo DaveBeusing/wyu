@@ -34,6 +34,8 @@ internal static class Program
             (nameof(ViewTests.TextBelowTheSmallestSizeIsRefused), ViewTests.TextBelowTheSmallestSizeIsRefused),
             (nameof(ViewTests.EveryIconHasAPathInsideItsField), ViewTests.EveryIconHasAPathInsideItsField),
             (nameof(ComposerTests.InstrumentsStayUntilTheNextScreen), ComposerTests.InstrumentsStayUntilTheNextScreen),
+            (nameof(ComposerTests.DiagnosticsStayBehindTheWordsOfTheGame), ComposerTests.DiagnosticsStayBehindTheWordsOfTheGame),
+            (nameof(ComposerTests.KeptPartsLookLikeNewOnes), ComposerTests.KeptPartsLookLikeNewOnes),
             (nameof(ComposerTests.EveryKindOfScreenIsPrepared), ComposerTests.EveryKindOfScreenIsPrepared),
             (nameof(CompassTests.DirectionsAreRightInAllQuadrants), CompassTests.DirectionsAreRightInAllQuadrants),
             (nameof(CompassTests.LettersFadeAtBothPoles), CompassTests.LettersFadeAtBothPoles),

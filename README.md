@@ -175,7 +175,7 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Exploration | [Procedural worlds](docs/wp11-exploration.md) · [Reference planet](docs/wp11-reference-planet.md) · [Summit Sea](docs/summit-sea.md) · [Caves](docs/wp12-caves.md) · [Connected relief](docs/wp17-connected-relief.md) · [Swimming](docs/swimming.md) |
 | Gameplay systems | [Inventory recovery](docs/issue-75-save-fault-evidence.md) · [Construction](docs/issue-76-construction-evidence.md) · [Modular craft](docs/issue-112-modular-craft.md) |
 | Flight and saves | [Procedural flight](docs/wp11-flight.md) · [Terrain editing and saves](docs/wp11-volume-save.md) · [Installed playtest](docs/wp11-installed-playtest.md) |
-| Visual systems | [Biomes](docs/wp13-biomes.md) · [Climate zones](docs/climate-zones.md) · [Weather and fog](docs/package-e-weather.md) · [Sky](docs/package-g-sky.md) · [Sunlight](docs/wp15-sunlight.md) · [Props](docs/wp16-props.md) · [Outposts](docs/outposts.md) |
+| Visual systems | [Biomes](docs/wp13-biomes.md) · [Climate zones](docs/climate-zones.md) · [Weather and fog](docs/package-e-weather.md) · [Sky](docs/package-g-sky.md) · [Sunlight](docs/wp15-sunlight.md) · [Props](docs/wp16-props.md) · [Outposts](docs/outposts.md) · [Wrecks](docs/wrecks.md) |
 | Development tools | [Console and diagnostics](docs/developer-console.md) · [Build guide](docs/build-bootstrap.md) · [Engineering tooling](scripts/README.md) |
 | Qualification | [Reference measurement policy](docs/reference-measurement-policy.md) · [Installed R09 measurements](docs/wp11-r09-installed.md) · [Orbital renderer qualification](docs/gpu-driven-orbit-qualification.md) · [Qualification records](docs/qualification) |
 
@@ -192,10 +192,11 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Sunlit and shaded sides on plants and rocks | On by default with sunlight; `WYU_PROP_SUNLIGHT=off` disables it; visual approval and GPU time open |
 | Warm sunlight and blue skylight | On by default with sunlight; `WYU_SUN_COLOR=off` restores gray light; visual approval open |
 | Fine structure on ground and cave walls | On by default with sunlight; `WYU_TERRAIN_GRAIN=off` disables it |
+| Ribs, ledges and broken faces on rock walls | On by default with the fine structure; `WYU_TERRAIN_CLIFFS=off` disables it |
 | Props and vegetation | Integrated; solid trees and rocks, fading and natural plant shapes are on by default; CPU time in the dense scene passed; GPU and streaming qualification open; textured rocks, scree and gravel remain opt-in |
 | Mining, building and power | Stone and power supply checked in the game on the reference laptop; coal seams passed the game check; workbench and modules not yet |
 | Saving, navigation and settings | Scanner, waypoints, key choice and full screen checked in the game on the reference laptop; copying and deleting worlds not yet |
-| Night sky, clouds, aurora, ground fog, distant hills and rain | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open |
+| Night sky, clouds, aurora, ground fog, distant hills and rain with wet ground | Opt-in previews under **Settings → Sky and hills**; visual approval and GPU qualification open |
 | Health, death, temperature and heater | In the game; checked by automated tests, look and play on the reference laptop not yet |
 | Summit Sea: seas, lakes, mountains, climate zones and snow | Separately selected, unqualified preview; native runs with one seed passed; climate color preparation is within its CPU limit; waves stay off because they miss their GPU limit; new worlds have mountains of up to 870 m, not yet checked on the reference laptop |
 | Interface inside the game picture | Opt-in with `--game-interface`; the earlier text panels stay the standard until acceptance; not yet checked in a real window |

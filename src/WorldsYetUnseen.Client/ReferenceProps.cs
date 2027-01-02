@@ -431,6 +431,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
                 elevation - climate.WaterLevel(up), ordinal, hash, out var tree);
             if (tree > 0)
                 size = tree;
+            size *= Growth(up);
             return kind != (int)ReferencePlant.None;
         }
         var biome = _biomes.Evaluate(foot).Dominant;
@@ -440,6 +441,9 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         kind = Dress(kind, up, hash);
         return true;
     }
+
+    /// <summary>Plants came back after the fire of a crash. They are younger the closer they stand.</summary>
+    private float Growth(PlanetVector up) => 1 - .75f * (float)planet.Scorch(up);
 
     // The place on the reference radius decides, so a tree is the same on the hills and in the window.
     private int Dress(int kind, PlanetVector up, ulong hash) => !plants || planet.Climate is not null ? kind
@@ -488,8 +492,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
         ? planet.PredictSpawn() is { } start && Length(Subtract(foot, start)) < 6
         : Math.Abs(foot.X - 16) < 6 && Math.Abs(foot.Z - 16) < 6 && foot.Y > 0;
 
-    /// <summary>Abandoned outposts that plants and rocks stay away from, or null for a world without any.</summary>
-    internal OutpostSites? Outposts { get; init; }
+    /// <summary>Outposts and wrecks that plants and rocks stay away from, or null for a world without any.</summary>
+    internal IRuinSites? Outposts { get; init; }
 
     private bool StaysClear(PlanetVector foot) => ClearsLandingPad(foot) || Outposts?.Covers(foot) == true;
 

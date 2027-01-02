@@ -249,7 +249,7 @@ internal sealed partial class ReferenceProps
                 var owner = DistantGroup(key);
                 if (!groups.TryGetValue(owner, out var group))
                     groups.Add(owner, group = []);
-                group.Add((DistantMember(key) * Candidates + (uint)ordinal, kind, size > 0 ? size : Size(hash), hash, up, foot, normal));
+                group.Add((DistantMember(key) * Candidates + (uint)ordinal, kind, (size > 0 ? size : Size(hash)) * Growth(up), hash, up, foot, normal));
             }
         }
 
