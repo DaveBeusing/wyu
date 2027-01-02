@@ -200,6 +200,13 @@ internal static class InventoryCheckpointVerification
         var weatherLength = ProceduralLanding.Write(confirmed, player, 5, 456, weather);
         Check(InventoryCheckpoint.Read(Checkpoint(planet, player, weather[..weatherLength]), out _, out landing, out tick)
             == SaveGameValidation.Valid && landing == confirmed && tick == 456, "legacy touchdown or weather discarded");
+        // The flight over the high mountains of Summit Sea takes about 36,100 steps.
+        foreach (var (steps, expected) in new[] { (36_100, SaveGameValidation.Valid), (ProceduralFlight.StepLimit, SaveGameValidation.Valid),
+            (ProceduralFlight.StepLimit + 1, SaveGameValidation.Malformed), (0, SaveGameValidation.Malformed) })
+        {
+            weatherLength = ProceduralLanding.Write(confirmed with { FlightTick = steps }, player, 5, 456, weather);
+            Check(InventoryCheckpoint.Validate(Checkpoint(planet, player, weather[..weatherLength])) == expected, $"a touchdown after {steps} steps is not {expected}");
+        }
         Check(InventoryCheckpoint.Read(Checkpoint(planet, player, "WYUVOL01"u8), out _, out landing, out tick)
             == SaveGameValidation.Valid && landing is null && tick == ReferenceWeather.InitialTick, "old reference save rejected");
     }

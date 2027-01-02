@@ -150,7 +150,7 @@ internal sealed partial class VolumeExploration
             while (flight.Phase != ProceduralFlightPhase.Landed)
             {
                 token.ThrowIfCancellationRequested();
-                if (flight.Tick >= 30_000)
+                if (flight.Tick >= ProceduralFlight.StepLimit)
                     throw new InvalidOperationException("The procedural flight exceeded its fixed-step horizon.");
                 var hostFrameBegin = FullFrameReceipts.Begin();
                 var input = window.Capture();
