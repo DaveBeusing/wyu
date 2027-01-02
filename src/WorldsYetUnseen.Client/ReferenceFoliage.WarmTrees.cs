@@ -33,7 +33,9 @@ internal static partial class ReferenceFoliage
     ];
 
     /// <summary>A forked trunk below a wide flat crown, as it stands in savannas.</summary>
-    internal static RenderMesh Acacia(int lod)
+    internal static RenderMesh Acacia(int lod) => Plain(AcaciaCorners(lod));
+
+    private static List<Corner> AcaciaCorners(int lod)
     {
         var near = lod == 0;
         var corners = new List<Corner>();
@@ -44,6 +46,7 @@ internal static partial class ReferenceFoliage
         {
             var end = new Vector3(pad.X * 0.85f, pad.Y - 0.10f, pad.Z * 0.85f);
             var bend = Vector3.Lerp(fork, end, 0.5f) + new Vector3(pad.X, -0.9f, pad.Z) * 0.14f;
+            var first = corners.Count;
             if (near)
             {
                 Limb(corners, fork, bend, 0.085f, 0.055f, 4, 0.2f, AcaciaBark);
@@ -51,6 +54,7 @@ internal static partial class ReferenceFoliage
             }
             else
                 corners.AddRange([Tone(fork - 0.10f * Vector3.UnitY, AcaciaBark * 0.35f), Tone(end, AcaciaBark * 0.3f), Tone(fork + 0.10f * Vector3.UnitY, AcaciaBark * 0.4f)]);
+            Hang(corners, first, Branch(pad));
         }
 
         // Far away a ragged dome closes each pad.
@@ -72,8 +76,11 @@ internal static partial class ReferenceFoliage
             var place = new Vector3(pad.X, pad.Y + rise * pad.W, pad.Z) + outward * (pad.W * (0.92f + 0.16f * Random(seed + 2)));
             var tilt = new Vector3(Random(seed + 3) - 0.5f, 2.2f, Random(seed + 4) - 0.5f) + outward * 0.7f;
             Leaf(corners, place, tilt, seed + 5, near ? 0.140f : 0.40f, (near ? 1 : 0.86f) * (above ? 0.70f + 0.30f * (1 - share) : 0.34f) * (0.82f + 0.18f * Random(seed + 2)));
+            HangLeaves(corners, corners.Count - 3, Branch(pad));
         }
-        return Plain(corners);
+        return corners;
+
+        SwayBranch Branch(Vector4 pad) => SwayBranch.Reaching(fork, new(pad.X, pad.Y, pad.Z), 1.9f);
 
         static Corner Rim(int pad, int side)
         {
@@ -85,7 +92,9 @@ internal static partial class ReferenceFoliage
     }
 
     /// <summary>A slender ringed trunk with a crown of hanging fronds.</summary>
-    internal static RenderMesh Palm(int lod)
+    internal static RenderMesh Palm(int lod) => Plain(PalmCorners(lod));
+
+    private static List<Corner> PalmCorners(int lod)
     {
         var near = lod == 0;
         var corners = new List<Corner>();
@@ -109,6 +118,7 @@ internal static partial class ReferenceFoliage
             var rise = 1.05f - 1.35f * age;
             var length = 2.1f * (0.85f + 0.25f * Random(seed + 1));
             var tone = (age > 0.9f ? new Vector3(1.25f, 0.85f, 0.8f) * 0.7f : Vector3.One) * (0.72f + 0.28f * Random(seed + 2));
+            var first = corners.Count;
             for (var step = 0; step < steps; step++)
             {
                 var (from, to) = (Rib((float)step / steps), Rib((step + 1f) / steps));
@@ -126,6 +136,9 @@ internal static partial class ReferenceFoliage
                 }
             }
 
+            // Each leaflet turns on its rib.
+            HangLeaves(corners, first, SwayBranch.Between(crown, Rib(1), 0.5f + 0.5f * age));
+
             // Far away one folded blade has the outline of all leaflets.
             for (var side = -1; !near && side <= 1; side += 2)
             {
@@ -139,7 +152,7 @@ internal static partial class ReferenceFoliage
             Vector3 Rib(float share) => crown + outward * (length * (share - 0.10f * share * share)) +
                 Vector3.UnitY * (length * (rise * share - (0.55f + 0.45f * age) * share * share));
         }
-        return Plain(corners);
+        return corners;
     }
 
     // Color of bark over the color of leaves, like the other trees.
