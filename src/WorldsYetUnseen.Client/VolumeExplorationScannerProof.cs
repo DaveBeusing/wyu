@@ -297,9 +297,9 @@ internal sealed partial class VolumeExploration
     }
 
     private async Task<BarrierStamp> PublishScanTerrainAsync(VolumeStreamingCoordinator terrain, PlanetVector position, CancellationToken token,
-        ulong revision = 1)
+        ulong revision = 1, int supportCells = 8)
     {
-        var selection = SelectTerrain(position, East);
+        var selection = SelectTerrain(position, East, supportCells: supportCells);
         Check(terrain.View.Frame.TryRebase(position, out var frame), "Scan fixture frame refused.");
         var view = terrain.ChangeView(frame, 1);
         Check(terrain.ConfirmMask(view), "Scan fixture mask refused.");

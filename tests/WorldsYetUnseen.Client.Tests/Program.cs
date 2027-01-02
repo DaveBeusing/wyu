@@ -88,6 +88,8 @@ internal static class Program
             (nameof(PlayCheckTests.PanelTextsAreRead), PlayCheckTests.PanelTextsAreRead),
             (nameof(PlayCheckTests.AimFindsAThingBesideTheFirstView), PlayCheckTests.AimFindsAThingBesideTheFirstView),
             (nameof(PlayCheckTests.CopiedWorldsKeepEmptyFolders), PlayCheckTests.CopiedWorldsKeepEmptyFolders),
+            (nameof(FlightCheckTests.OutlinesAreFollowedButLightIsIgnored), FlightCheckTests.OutlinesAreFollowedButLightIsIgnored),
+            (nameof(FlightCheckTests.FlightsAreJudged), FlightCheckTests.FlightsAreJudged),
             (nameof(AutosaveScheduleTests.WaitsForIntervalAndQuietMoment), AutosaveScheduleTests.WaitsForIntervalAndQuietMoment),
             (nameof(AutosaveScheduleTests.SavesAndRetriesRestartTheWait), AutosaveScheduleTests.SavesAndRetriesRestartTheWait),
             (nameof(SaveTimeTests.MissionUsesNewestCommittedSave), SaveTimeTests.MissionUsesNewestCommittedSave),

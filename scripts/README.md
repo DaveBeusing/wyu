@@ -71,6 +71,8 @@ starts single runs. `fog`, `brightness`, `waypoints` and `power` use the world o
 so the run takes almost six. `viewpoints` also starts only by name. It needs about two and a half minutes and stores a picture
 and the GPU time per frame (median and 95th percentile of four seconds) of each [fixed viewpoint](../docs/scene-views.md#fixed-viewpoints-for-image-checks).
 
+`--flight` judges a [recorded flight](../docs/recorded-flight.md) or compares two. It starts no game.
+
 - The game needs the foreground. The tool first waits for 60 seconds without input. When somebody uses the computer it stops
   the run, waits again and repeats it once. The second time it ends. Mouse movements up to 8 pixels about once a minute are ignored.
 - It waits while another WYU client or ForgeLine runs, and closes only the game it started.

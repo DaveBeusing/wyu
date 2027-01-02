@@ -179,6 +179,16 @@ internal static class Program
                 return await RunExplorationAsync(["--new-world"], null, sceneView: sceneView).ConfigureAwait(false);
             args = sceneView.Arguments;
         }
+        if (args is ["--flight-recording", ..])
+        {
+            sceneView = FlightRecorder.Parse(args);
+            if (sceneView is null)
+            {
+                Console.Error.WriteLine(FlightRecorder.Usage);
+                return 2;
+            }
+            args = sceneView.Arguments;
+        }
         if (args is ["--volume-aurora-contract-proof"])
             return VolumeAuroraProof.Run();
         if (args is ["--volume-aurora", ..])

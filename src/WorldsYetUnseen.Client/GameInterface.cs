@@ -18,6 +18,7 @@ internal sealed class GameInterface : IPageView
     private InterfaceSettings _look = InterfaceSettings.Standard;
     private bool _drawing;
     private bool _failed;
+    private bool _silent;
 
     private GameInterface(InterfaceComposer composer, AlphaDiagnostics? diagnostics) => (_composer, _diagnostics) = (composer, diagnostics);
 
@@ -66,6 +67,14 @@ internal sealed class GameInterface : IPageView
     internal void SetReticle(bool visible) { lock (_gate) _content = _content with { Reticle = visible }; }
     internal void SetConsole(ConsoleState? state) { lock (_gate) _content = _content with { Console = state }; }
     internal void SetCompass(in CompassState state) { lock (_gate) _content = _content with { Compass = state }; }
+
+    /// <summary>Draws nothing, for pictures of the world alone.</summary>
+    internal void SetSilent(bool silent)
+    {
+        lock (_gate)
+            _silent = silent;
+        Publish();
+    }
 
     /// <summary>The look from the settings. It shows with the next <see cref="Update"/>.</summary>
     internal InterfaceSettings Look
@@ -143,7 +152,7 @@ internal sealed class GameInterface : IPageView
             return false;
         try
         {
-            return _composer.Compose(_content, _page);
+            return _composer.Compose(_silent ? default : _content, _page);
         }
         catch (Exception error)
         {

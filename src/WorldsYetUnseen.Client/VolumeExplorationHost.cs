@@ -169,7 +169,7 @@ internal static partial class GameHost
                     throw new InvalidDataException($"The requested Aurora world could not continue ({opened.Status}). Its files were kept.");
             }
             else if (!scripted && sceneView is not null)
-                slot = await Task.Run(() => VolumeWorldSlot.Create(SceneView.SaveRoot, sceneView.Seed,
+                slot = await Task.Run(() => VolumeWorldSlot.Create(sceneView.Recorder?.WorldRoot ?? SceneView.SaveRoot, sceneView.Seed,
                     sceneView.World), token).ConfigureAwait(false);
             else if (!scripted && overlay!.Interface is { HasFailed: false } drawn && (start is not null || !modularCraft && !looseBodies && !twilightPreview &&
                 volumeAurora is null && walkingPreview is null))
