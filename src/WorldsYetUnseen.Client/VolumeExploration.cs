@@ -440,7 +440,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 continue;
             }
             if (!drawable || (!scripted && !focused))
+            {
+                InterruptPages();
                 continue;
+            }
             if (!scripted && HoldClosedTerrain(terrain))
                 continue;
 

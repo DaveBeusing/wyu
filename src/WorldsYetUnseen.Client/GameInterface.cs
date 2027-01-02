@@ -6,7 +6,7 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>Draws the interface inside the picture of the game. Any thread may set its parts. The thread of the panels publishes
 /// them about 30 times a second, and the game does it itself before a frame that must fit its camera.</summary>
-internal sealed class GameInterface
+internal sealed class GameInterface : IPageView
 {
     internal const string Argument = "--game-interface";
     private readonly Lock _gate = new();
@@ -48,7 +48,7 @@ internal sealed class GameInterface
     internal bool IsDrawing => Volatile.Read(ref _drawing);
 
     /// <summary>True after a failure or a refusal. The present panels stay for the rest of the session.</summary>
-    internal bool HasFailed { get { lock (_gate) return _failed; } }
+    public bool HasFailed { get { lock (_gate) return _failed; } }
 
     internal ConsoleRoom ConsoleRoom
     {
@@ -60,7 +60,7 @@ internal sealed class GameInterface
 
     internal void SetHud(in HudFrame frame) { lock (_gate) _content = _content with { Hud = frame, Sidebar = null }; }
     /// <summary>A page of a menu, or null to show the game again.</summary>
-    internal void SetMenu(MenuState? state) { lock (_gate) _content = _content with { Menu = state }; }
+    public void SetMenu(MenuState? state) { lock (_gate) _content = _content with { Menu = state }; }
     /// <summary>Covers the window until a world is there, or null to show it.</summary>
     internal void SetLoading(LoadingState? state) { lock (_gate) _content = _content with { Loading = state }; }
     internal void SetReticle(bool visible) { lock (_gate) _content = _content with { Reticle = visible }; }
@@ -75,7 +75,7 @@ internal sealed class GameInterface
     }
 
     /// <summary>The page of the last picture, which the places of the mouse belong to. Before the first one, a usual window.</summary>
-    internal InterfacePage Page
+    public InterfacePage Page
     {
         get { lock (_gate) return _page == default ? InterfacePage.Fit(1280, 720) : _page; }
     }
@@ -123,7 +123,7 @@ internal sealed class GameInterface
         }
     }
 
-    internal void Publish()
+    public void Publish()
     {
         lock (_gate)
         {
