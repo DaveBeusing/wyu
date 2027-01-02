@@ -1006,6 +1006,8 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
             {
                 RequireFeature(contains("orbit-horizon"), "This build has no fixed viewpoints.");
                 var table = Path.Combine(data, $"frames-{view}.csv");
+                // An interrupted run starts again with the same names.
+                File.Delete(table);
                 using var game = start(["--scene-view", view], new() { ["WYU_DIAG_GPU"] = table });
                 if (view.StartsWith("orbit", StringComparison.Ordinal))
                 {

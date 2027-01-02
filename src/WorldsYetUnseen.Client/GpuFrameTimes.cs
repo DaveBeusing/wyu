@@ -5,7 +5,7 @@ using Groundwork.Rendering.D3D12;
 namespace WorldsYetUnseen.Client;
 
 /// <summary>WYU_DIAG_GPU=&lt;file&gt; writes the GPU and CPU time of every drawn frame to a table when the game ends. Without it
-/// the renderer takes no time stamps.</summary>
+/// the renderer takes no time stamps. The table holds the first 65,536 frames, and its first line counts those left out.</summary>
 internal static class GpuFrameTimes
 {
     private static readonly string? File = Environment.GetEnvironmentVariable("WYU_DIAG_GPU") is { Length: > 0 } file ? file : null;
@@ -17,7 +17,7 @@ internal static class GpuFrameTimes
             return;
         using var process = Process.GetCurrentProcess();
         var start = Stopwatch.GetTimestamp() - (long)((DateTime.Now - process.StartTime).TotalSeconds * Stopwatch.Frequency);
-        using var output = new StreamWriter(File!, append: true);
+        using var output = new StreamWriter(File!, append: false);
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"seconds;gpu_ms;sequence;status;cpu_ms;dropped={Trace.DroppedCount}"));
         while (Trace.TryRead(out var row))
         {

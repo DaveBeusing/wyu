@@ -104,6 +104,19 @@ internal static class SummitSeaViewpointTests
         Check(shown > boxes.Length * .95, $"Only {shown} of {boxes.Length} blocks are in view.");
     }
 
+    internal static void FrameTimesUseTheEndOfTheLastGame()
+    {
+        const string head = "seconds;gpu_ms;sequence;status;cpu_ms;dropped=0";
+        // 100 frames per second: six slow seconds, then four with 1 to 100 ms. The last frame has no time stamp.
+        string[] game = [head, .. Enumerable.Range(0, 1000).Select(static frame =>
+            FormattableString.Invariant($"{frame / 100d};{(frame < 600 ? 500 : frame % 100 + 1)};{frame};Complete;1")), "9.995;-1;1000;Replaced;1"];
+        var expected = new PlayCheck.FrameTimes(400, 50, 95, 100);
+        Check(PlayCheck.FrameTimes.Read(game) == expected, $"Wrong frame times: {PlayCheck.FrameTimes.Read(game)}.");
+        // An interrupted run may leave a table of an earlier game in the same file.
+        Check(PlayCheck.FrameTimes.Read([head, "99;7;1;Complete;1", .. game]) == expected, "An earlier game changed the frame times.");
+        Check(PlayCheck.FrameTimes.Read([]) == default && PlayCheck.FrameTimes.Read([head]) == default, "An empty table has frame times.");
+    }
+
     private static (PlanetVector Foot, PlanetVector Heading) Find(SummitSeaViewpoint view) =>
         Planet.FindViewpoint(view) ?? throw new InvalidOperationException("Summit Sea has no viewpoints.");
 
