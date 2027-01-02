@@ -267,6 +267,7 @@ internal static class Program
             (nameof(GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership), GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership),
             (nameof(GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct), GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct),
             (nameof(GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion), GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion),
+            (nameof(GameplayAudioRecipesTests.EngineFollowsThrustAndAir), GameplayAudioRecipesTests.EngineFollowsThrustAndAir),
             (nameof(GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt), GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt),
         ];
         (string Name, Action Run)[] tests = args.Contains("--cave-fallback-first-witness", StringComparer.Ordinal)
