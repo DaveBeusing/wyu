@@ -292,7 +292,7 @@ internal static partial class GameHost
                 shown.OutpostsEnabled = true;
             exploration = new VolumeExploration(world, planet, window, overlay, mouse, slot, diagnostics, freeTestWorld, orbitDemo, volumeAurora)
             {
-                Loading = scripted || slot is null ? null : DescribeLoading(slot, ""),
+                Loading = overlay?.Interface is null || slot is null ? null : DescribeLoading(slot, ""),
                 LooseBodySession = looseBodies,
                 Outposts = outposts,
                 LooseBodyReferenceTerrain = scripted && looseBodies && LooseBodyGate.Enabled && LooseBodyGate.ReferenceMesh,
