@@ -1,8 +1,9 @@
 namespace WorldsYetUnseen.Gameplay;
 
 public enum GameplaySound { BasaltFootstep, OchreStoneFootstep, CraftThruster, ExteriorAir, CaveAir,
-    TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep, RainWash, RainPatter, SnowFootstep, WadeFootstep }
-public enum GameplayAudioBus { Footsteps, Machinery, Environment, Actions }
+    TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep, RainWash, RainPatter, SnowFootstep, WadeFootstep,
+    ThunderCrack, ThunderRoll, ThunderRumble }
+public enum GameplayAudioBus { Footsteps, Machinery, Environment, Actions, Thunder }
 public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loop);
 
 /// <summary>
@@ -12,7 +13,7 @@ public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loo
 /// </summary>
 public static class GameplayAudioRecipes
 {
-    public const string ContentRecipe = "wyu.original-audio.v6";
+    public const string ContentRecipe = "wyu.original-audio.v7";
 
     // Material IDs belong to the existing reference world's published material catalogue.
     // Missing/stale publication and unknown materials must not invent a footstep sound.
@@ -35,6 +36,7 @@ public static class GameplayAudioRecipes
         GameplaySound.ExteriorAir or GameplaySound.CaveAir or GameplaySound.RainWash or GameplaySound.RainPatter => new(GameplayAudioBus.Environment, true),
         GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockPlace or GameplaySound.BlockDismantle =>
             new(GameplayAudioBus.Actions, false),
+        GameplaySound.ThunderCrack or GameplaySound.ThunderRoll or GameplaySound.ThunderRumble => new(GameplayAudioBus.Thunder, false),
         _ => throw new ArgumentOutOfRangeException(nameof(sound)),
     };
 
@@ -56,6 +58,8 @@ public static class GameplayAudioRecipes
         var recipe = Describe(sound);
         if (sampleRate is < 8_000 or > 192_000)
             throw new ArgumentOutOfRangeException(nameof(sampleRate));
+        if (recipe.Bus == GameplayAudioBus.Thunder)
+            return CreateThunder(sound, sampleRate);
         int count = sound switch
         {
             GameplaySound.BasaltFootstep => sampleRate / 8,
@@ -111,6 +115,46 @@ public static class GameplayAudioRecipes
             // Every clip has silent endpoints; short fades also bound looping joins.
             int fade = Math.Min(32, Math.Min(frame, count - frame - 1));
             samples[frame] = (signal * fade / 32) / 131072f;
+        }
+        return samples;
+    }
+
+    // Each sound is noise below a cutoff that rises and falls in claps, because every part of the long bolt is heard at another time.
+    private static float[] CreateThunder(GameplaySound sound, int rate)
+    {
+        // Claps come this often. Each rises and then fades to a third within the given times.
+        var (seconds, cutoff, clapsPerSecond, riseMilliseconds, fadeMilliseconds) = sound switch
+        {
+            GameplaySound.ThunderCrack => (1, 3000, 9, 1, 45),
+            GameplaySound.ThunderRoll => (4, 420, 3, 25, 350),
+            _ => (7, 110, 2, 120, 600),
+        };
+        var signal = new int[seconds * rate];
+        uint random = 0x57595531u + (uint)sound;
+        // Two filters in a row, in 1/256 of a step. The factor is two pi times the cutoff over the sample rate.
+        int first = 0, second = 0, peak = 1;
+        long pass = Math.Min(65536, (long)cutoff * 411_775 / rate), clap = 32768L << 16, level = 0;
+        for (var frame = 0; frame < signal.Length; frame++)
+        {
+            random ^= random << 13; random ^= random >> 17; random ^= random << 5;
+            int noise = ((int)(random & 65535) - 32768) * 256;
+            first += (int)((noise - (long)first) * pass >> 16);
+            second += (int)(((long)first - second) * pass >> 16);
+            clap -= clap * 1000 / ((long)fadeMilliseconds * rate);
+            if ((random >> 8) % (uint)(rate / clapsPerSecond) == 0)
+                clap = Math.Max(clap, 12_000 + (random >> 18) << 16);
+            level += (clap - level) * 1000 / ((long)riseMilliseconds * rate);
+            long rest = signal.Length - frame - 1;
+            var value = (int)((long)(second >> 8) * (level >> 16) / 32768 * rest / signal.Length);
+            signal[frame] = value;
+            peak = Math.Max(peak, Math.Abs(value));
+        }
+        var samples = new float[signal.Length];
+        for (var frame = 0; frame < signal.Length; frame++)
+        {
+            // Quiet parts gain most, so the later claps stay audible next to the loudest one.
+            long loud = (long)signal[frame] * 196_602 / peak;
+            samples[frame] = (int)(loud * 38_228 / (32_768 + Math.Abs(loud)) * Math.Min(frame, 32) / 32) / 131072f;
         }
         return samples;
     }

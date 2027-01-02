@@ -168,8 +168,29 @@ internal sealed partial class VolumeExploration
         _rainStrength = null;
         ObserveRain(terrain, state.Position);
         Check(See() is { Strength: > .6f } && _rainLevel == 0, "Rain without sound is invisible.");
+        HearThunder();
         Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         return FormattableString.Invariant($"rain on Far Horizon: level {open:F2} in the open, {hut:F2} under a roof, silent in dry weather and pauses. The map takes {usual} per tick, {full} with {ConstructionState.MaximumBlocks} blocks.");
+
+        // The thunder that the rules promise for this place reaches the mixer at its tick.
+        void HearThunder()
+        {
+            var rules = new Thunder(new(world), background: false);
+            var tick = Weather(rain: true);
+            while (rules.Update(tick, state.Position) is null)
+                Check(++tick < 7200 * 60, "This world has no thunder.");
+            using var mixer = new GameplayAudioRuntime(openDevice: false);
+            mixer.SetLevels(1, 1, 1, false);
+            mixer.ObserveListener(state);
+            for (_environmentTick = tick - 20; _environmentTick <= tick; _environmentTick++)
+            {
+                Check(mixer.StatisticsProof().StartedVoices == 0, "Thunder comes too early.");
+                ObserveThunder(mixer, state.Position);
+                SpinWait.SpinUntil(() => !_thunder!.Searching);
+                mixer.RenderProof(samples);
+            }
+            Check(mixer.StatisticsProof().StartedVoices is >= 1 and <= 3, "Thunder is silent.");
+        }
 
         // Every tick measures new columns, as if the ground changed all the time.
         string Measure()
