@@ -160,6 +160,7 @@ internal sealed partial class VolumeExploration
                 if (ReadHealthyRenderer(renderHost.Active).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
                     !scripted && !window.Read().Focused)
                 {
+                    SuspendAudio();
                     await Task.Delay(16, token).ConfigureAwait(false);
                     continue;
                 }
@@ -325,6 +326,7 @@ internal sealed partial class VolumeExploration
                         break;
                     }
                 }
+                ObserveFlightAudio(flight, player.Heading);
                 var frameStarted = far && flight.Phase == ProceduralFlightPhase.Orbit ? BiomeMeasurements.Start() : 0;
                 var sequence = ++_sequence;
                 var renderer = renderHost.Active;
@@ -526,6 +528,7 @@ internal sealed partial class VolumeExploration
         }
         finally
         {
+            EndFlightAudio();
             _flightRenderHost = null;
             _flightPad = null;
             overlay?.Interface?.SetInstruments(default);
