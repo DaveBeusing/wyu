@@ -200,6 +200,39 @@ internal static class CaveExitTests
         static float Curve(float value) => value > 0.008856f ? MathF.Cbrt(value) : 7.787f * value + 16f / 116;
     }
 
+    /// <summary>A flight over a cave world shows ground that changes. Around the pad it has the color of the cave window.</summary>
+    internal static void TheGlobeShowsChangingGround()
+    {
+        const double radius = CavePlanet.Radius;
+        var pad = CavePlanet.SurfaceProbe;
+        var up = FlightVector.Unit(pad);
+        var plain = CavePlanet.GlobeColor(CavePlanet.ShallowRock);
+        var (darkest, brightest) = (255u, 0u);
+        for (var angle = 0; angle < 360; angle += 15)
+        {
+            Check(Ground(angle, 140) == plain, "The ground around the pad has another color than the cave window.");
+            for (var distance = 200; distance <= 20_000; distance += 100)
+            {
+                var green = Ground(angle, distance) >> 8 & 255;
+                (darkest, brightest) = (Math.Min(darkest, green), Math.Max(brightest, green));
+            }
+        }
+        Check(brightest > 1.25 * darkest, $"The globe has one color, green from {darkest} to {brightest}.");
+        Check(CavePlanet.GlobeColor(FlightVector.Scale(up, -radius), CavePlanet.Coal, pad) == CavePlanet.GlobeColor(CavePlanet.Coal),
+            "Coal changes its color on the globe.");
+
+        uint Ground(double degrees, double distance)
+        {
+            var side = FlightVector.Unit(FlightVector.Subtract(new(0, 1, 0), FlightVector.Scale(up, up.Y)));
+            PlanetVector other = new(up.Y * side.Z - up.Z * side.Y, up.Z * side.X - up.X * side.Z, up.X * side.Y - up.Y * side.X);
+            var (sine, cosine) = Math.SinCos(degrees * Math.PI / 180);
+            var along = FlightVector.Add(FlightVector.Scale(side, cosine), FlightVector.Scale(other, sine));
+            var (rise, level) = Math.SinCos(distance / radius);
+            return CavePlanet.GlobeColor(FlightVector.Scale(FlightVector.Add(FlightVector.Scale(up, level), FlightVector.Scale(along, rise)), radius),
+                CavePlanet.ShallowRock, pad);
+        }
+    }
+
     /// <summary>Ore runs out into the slate around it, but a player still tells each piece of it from slate.</summary>
     internal static void OreRunsIntoTheRockAroundIt()
     {

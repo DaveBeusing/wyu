@@ -19,10 +19,10 @@ internal static partial class ProceduralGlobe
 
     /// <summary>Replaces the coarse globe around the landing pad by the hills that the ground shows there. Globe cells are
     /// about 100 m wide and miss ridges, which moved the horizon when the view changed.</summary>
-    private static RenderMeshPair AddHills(RenderMeshPair globe, PlanetDistantTerrain hills, ReferencePlanet planet,
-        ReferenceBiomes? biomes, CancellationToken token)
+    private static RenderMeshPair AddHills(RenderMeshPair globe, PlanetDistantTerrain hills, ReferencePlanet? planet,
+        ReferenceBiomes? biomes, CancellationToken token, CavePlanet? cave = null, PlanetVector pad = default)
     {
-        var descriptor = planet.Descriptor;
+        var descriptor = hills.Descriptor;
         var half = hills.Width * PlanetDescriptor.BrickEdge / 2d;
         var low = hills.Minimum.Vertex(0, 0, 0);
         var up = Unit(new(low.X + half, low.Y + half, low.Z + half));
@@ -87,7 +87,8 @@ internal static partial class ProceduralGlobe
             {
                 positions.Add(Float(position));
                 // The same rock on the same slopes as on the ground.
-                colors.Add(biomes?.Color(position, normal, surface) ?? SurfaceColor(position, surface, null));
+                colors.Add(biomes?.Color(position, normal, surface) ??
+                    (cave is null ? SurfaceColor(position, surface, null) : CavePlanet.GlobeColor(position, surface, pad)));
                 return (uint)positions.Count - 1;
             }
 
@@ -104,14 +105,17 @@ internal static partial class ProceduralGlobe
                 {
                     var direction = Unit(Add3(Scale(up, descriptor.RadiusMeters),
                         Scale(east, (index % lines - lines / 2) * WindowSpacingMeters), Scale(north, (index / lines - lines / 2) * WindowSpacingMeters)));
-                    samples[index] = Sample(descriptor, planet.Field.SampleLandform, planet.Field.SampleMaterial, direction, biomes,
-                        planet.HasSea ? 0 : WindowSpacingMeters);
+                    samples[index] = cave is null
+                        ? Sample(descriptor, planet!.Field.SampleLandform, planet.Field.SampleMaterial, direction, biomes, planet.HasSea ? 0 : WindowSpacingMeters)
+                        : Sample(descriptor, cave.Field.SampleLandform, cave.Field.SampleMaterial, direction, null, WindowSpacingMeters);
+                    if (cave is not null)
+                        samples[index] = samples[index] with { Color = CavePlanet.GlobeColor(samples[index].Position, samples[index].Material, pad) };
                 }
                 for (var index = 0; index < samples.Length; index++)
                 {
                     var (position, material, color) = samples[index];
                     var depth = WindowDepthMeters;
-                    if (planet.WaterLevel(position) is { } water)
+                    if (planet?.WaterLevel(position) is { } water)
                     {
                         depth = Math.Clamp(Math.Abs(Length(position) - descriptor.RadiusMeters - water) - WindowShoreMeters, 0, depth);
                         // The patches on a shore are wider than these cells, so they show as on the ground.

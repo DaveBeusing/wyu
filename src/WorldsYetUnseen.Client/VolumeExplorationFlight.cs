@@ -122,8 +122,7 @@ internal sealed partial class VolumeExploration
         {
             var buildSample = BiomeMeasurements.StartBuild();
             var globe = cave is { } geology
-                ? ProceduralGlobe.Build(Descriptor, geology.Field.SampleLandform, geology.Field.SampleMaterial, pad, null, token,
-                    mode: globeMode)
+                ? ProceduralGlobe.Build(geology, pad, token, globeMode, hills)
                 : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials, globeMode, hills);
             BiomeMeasurements.WriteBuild("globe-build", buildSample);
             return globe;
@@ -723,6 +722,8 @@ internal sealed partial class VolumeExploration
         ulong tick, double fraction) => camera.Sky is not null || orbitDemo || (reference is not null && ReferenceSky.Enabled)
         ? ProceduralGlobe.Frame(sequence, camera.Sky is { } sky && volumeAurora is not null
             ? camera with { Sky = VolumeAuroraProfile.OverGlobe(sky, volumeAurora) } : camera)
+        : cave is not null && ReferenceSky.Enabled
+        ? ProceduralGlobe.CaveFrame(sequence, camera, (Length(craft) - FlightBoundary(craft)) / (Descriptor.RadiusMeters + OrbitMeters - FlightBoundary(craft)))
         : LegacyGlobeFrame(sequence, craft, heading, FlightPresentationClock((tick, fraction), _previewTime));
 
     private RenderFrame LegacyGlobeFrame(ulong sequence, PlanetVector craft, PlanetVector heading,

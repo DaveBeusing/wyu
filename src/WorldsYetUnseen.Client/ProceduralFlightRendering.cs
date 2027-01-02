@@ -552,6 +552,16 @@ internal static partial class ProceduralGlobe
         return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
     }
 
+    internal static Geometry Build(CavePlanet cave, PlanetVector pad, CancellationToken token, MeshMode mode = MeshMode.Baseline,
+        PlanetDistantTerrain? hills = null)
+    {
+        var globe = Build(cave.Descriptor, cave.Field.SampleLandform, cave.Field.SampleMaterial, pad, null, token, mode: mode);
+        if (hills is null || mode != MeshMode.Baseline)
+            return globe;
+        var pair = AddHills(globe.Meshes, hills, null, null, token, cave, pad);
+        return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
+    }
+
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
         Func<LatticeCoordinate, ushort> material, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
         bool textured = false, MeshMode mode = MeshMode.Baseline)
@@ -567,7 +577,11 @@ internal static partial class ProceduralGlobe
             var start = batch * batchSize;
             var end = Math.Min(start + batchSize, samples.Length);
             for (var i = start; i < end; i++)
-                samples[i] = Sample(descriptor, landform, material, plan.Directions[i], biomes, CellWidth(descriptor));
+            {
+                var sample = Sample(descriptor, landform, material, plan.Directions[i], biomes, CellWidth(descriptor));
+                samples[i] = biomes is null && CavePlanet.SupportsMaterial(sample.Material)
+                    ? sample with { Color = CavePlanet.GlobeColor(sample.Position, sample.Material, pad) } : sample;
+            }
         });
 
         if (biomes is not null)
@@ -827,6 +841,14 @@ internal static partial class ProceduralGlobe
                 Matrix4x4.CreateLookTo(Float(camera.Position), camera.Forward, camera.Up), FieldOfView, 1f, 10_000f)
             { Sunlight = camera.Sunlight, Water = camera.Water })
         { Sky = camera.Sky };
+
+    /// <summary>The globe of a cave world with the view of the ground. Its colors already contain the light.</summary>
+    /// <param name="rise">0 where the globe replaces the ground and 1 in orbit. The sky darkens with it.</param>
+    internal static RenderFrame CaveFrame(ulong sequence, VolumeCamera camera, double rise) =>
+        Frame(sequence, camera with { Tint = Vector4.One, Sunlight = null }) with
+        {
+            ClearColor = Vector4.Lerp(camera.ClearColor, Space, (float)Math.Clamp(rise, 0, 1)),
+        };
 
     internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere)
     {

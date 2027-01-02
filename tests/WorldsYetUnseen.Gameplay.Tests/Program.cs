@@ -172,6 +172,7 @@ internal static class Program
             (nameof(CaveMouthTests.DrawnSeedsHaveAWayIn), CaveMouthTests.DrawnSeedsHaveAWayIn),
             (nameof(CaveExitTests.RockColorsShowMaterialAndShape), CaveExitTests.RockColorsShowMaterialAndShape),
             (nameof(CaveExitTests.CaveFloorsAndCeilingsDiffer), CaveExitTests.CaveFloorsAndCeilingsDiffer),
+            (nameof(CaveExitTests.TheGlobeShowsChangingGround), CaveExitTests.TheGlobeShowsChangingGround),
             (nameof(CaveExitTests.OreRunsIntoTheRockAroundIt), CaveExitTests.OreRunsIntoTheRockAroundIt),
             (nameof(CaveExitTests.RocksRunIntoEachOther), CaveExitTests.RocksRunIntoEachOther),
             (nameof(CaveExitTests.OpenPitsKeepTheDaylight), CaveExitTests.OpenPitsKeepTheDaylight),

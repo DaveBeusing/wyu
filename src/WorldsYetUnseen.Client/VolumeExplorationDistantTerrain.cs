@@ -2,6 +2,7 @@ using Groundwork.Rendering;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
 
@@ -21,6 +22,8 @@ internal sealed partial class VolumeExploration
     private const float HorizonFarPlane = 24_000;
     // The support radius of a load without a flight.
     private const int WalkSupportCells = 8;
+    // Two bricks below the ground. The window follows the player to within half a brick.
+    private const double DeepMeters = 32;
     private PlanetDistantTerrain? _distantTerrain;
     // Keeps the far ground between windows.
     private PlanetHorizon? _horizon;
@@ -28,7 +31,7 @@ internal sealed partial class VolumeExploration
 
     private sealed record DistantTerrainAhead(LatticeBrick Minimum, int Width, double RangeMeters, Task<PlanetDistantTerrain> Build);
 
-    private bool DrawsDistantTerrain => volumeAurora?.PreviewDistantTerrain == true && reference is not null;
+    private bool DrawsDistantTerrain => cave is not null ? !LooseBodySession : volumeAurora?.PreviewDistantTerrain == true && reference is not null;
 
     // The composite shows haze only where a depth lies surely in front of the far plane. With a near plane of 8 cm it is
     // no longer sure near the far plane: at 920 m, hills beyond 580 m stayed without haze. Three times the farthest hills
@@ -43,11 +46,21 @@ internal sealed partial class VolumeExploration
     internal static double FlightDistantTerrainRange(ReferencePlanet? planet) => planet?.HasSea == true
         ? SummitFlightDistantTerrainRangeMeters : FlightDistantTerrainRangeMeters;
 
+    /// <summary>Whether a terrain window lies so deep in a cave that nobody sees the ground around it.</summary>
+    private bool IsDeep(VolumeStreamingSelection selection)
+    {
+        if (cave is null)
+            return false;
+        var half = selection.Width * PlanetDescriptor.BrickEdge / 2d;
+        var low = selection.Minimum.Vertex(0, 0, 0);
+        return cave.Depth(Scale(new(low.X + half, low.Y + half, low.Z + half), Descriptor.CellSizeMeters)) > DeepMeters;
+    }
+
     /// <summary>Builds the drawn hills around a terrain window beside its terrain work, or reuses them for the same window.</summary>
     private Task<PlanetDistantTerrain>? PrepareDistantTerrain(VolumeStreamingSelection selection, int supportCells,
         CancellationToken token)
     {
-        if (!DrawsDistantTerrain)
+        if (!DrawsDistantTerrain || IsDeep(selection))
             return null;
         _ = Props?.PrepareDistant(selection, token);
         var range = DistantTerrainRange(supportCells);
@@ -60,7 +73,7 @@ internal sealed partial class VolumeExploration
     /// <summary>Builds the hills of the next terrain window and their trees and rocks while the player walks. It keeps at most one window.</summary>
     private void PrepareDistantAhead(VolumeStreamingSelection selection, CancellationToken token)
     {
-        if (MeasureR09 || !DrawsDistantTerrain)
+        if (MeasureR09 || !DrawsDistantTerrain || IsDeep(selection))
             return;
         Props?.PrepareDistantAhead(selection, token);
         if (_distantTerrain?.Surrounds(Descriptor, selection.Minimum, selection.Width) == true)
