@@ -155,6 +155,6 @@ The flight loses its orbital speed above the air and then sinks with about 12 m/
 would never show. `CraftEntry` (`wyu.craft-entry.v1`) therefore follows the energy that the engines take from the orbit: none in the
 climb, in orbit and in the descent, the most in the middle of braking. It reads the accepted steps and changes neither flight nor saves.
 
-Seven streams of hot gas start on an arc below the bow and join to one layer below the cabin. The upper half of the picture stays
-free. The engine draws them as plumes (`RenderScene.Plumes`), which need the scene color output. Their time follows the flight, so they
+Seven streams of hot gas start on an arc below the bow and join to one layer below the cabin. The upper third of the picture stays
+free, and the layer hides less than half of the ground below it. The engine draws them as plumes (`RenderScene.Plumes`), which need the scene color output. Their time follows the flight, so they
 stand still in a pause. `--night-sky-contract-proof` checks the glow over whole flights on both sizes of planets.
