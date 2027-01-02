@@ -10,6 +10,9 @@ internal enum ProceduralFlightPhase { Ascent, Injection, Orbit, Brake, Descent, 
 // A bounded controller tracks the powered legs. Orbit is an unpowered Verlet integration.
 internal sealed class ProceduralFlight
 {
+    /// <summary>No flight takes as many steps. Over high mountains one takes about 36,100, elsewhere less than 30,000. A longer one
+    /// does not end, and a save that tells of one is damaged.</summary>
+    internal const int StepLimit = 45_000;
     private const double Dt = PlanetSurfaceWalker.StepSeconds;
     private const double MaximumThrust = PlanetFlight.MaximumThrust;
     private readonly double _mu;
