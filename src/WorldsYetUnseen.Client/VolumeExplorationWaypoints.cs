@@ -12,12 +12,28 @@ internal sealed partial class VolumeExploration
     /// <summary>Whether a list holds the player in place and owns the sidebar.</summary>
     private bool PanelOpen => _pack.IsOpen || _waypoints.IsOpen || _workbench.Device != 0;
 
+    private void ClosePages()
+    {
+        _pack.Close();
+        _workbench.Close();
+        _waypoints.Close();
+        _pages.Close();
+    }
+
+    /// <summary>The release of a held button never arrives while the window has no focus.</summary>
+    private void InterruptPages()
+    {
+        _pack.Handle([], Keys, interrupted: true);
+        _workbench.Handle([], Keys, interrupted: true);
+        _waypoints.Handle([], Keys, interrupted: true);
+    }
+
     private async Task<bool> HandleWaypointsAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player,
         InputSnapshot input, CancellationToken token)
     {
         if (_waypoints.IsOpen)
         {
-            if (_waypoints.Handle(MenuKeys.Read(input, _waypoints.IsTyping), Keys, input.TransitionLoss) is { } command)
+            if (_waypoints.Handle(_pages.Read(input, _waypoints.IsTyping), Keys, _pages.IsInterrupted(input)) is { } command)
                 _waypoints.Tell(await ChangeWaypointsAsync(terrain, command, player.Position, token).ConfigureAwait(false));
         }
         else if (Keys.Pressed(input, GameKey.Waypoints))
@@ -29,12 +45,13 @@ internal sealed partial class VolumeExploration
         {
             var world = new WaypointWorld(ReadInventory()?.Waypoints ?? WaypointState.Empty, player.Position, ReadLookDirection(player), FindHome(),
                 slot?.ReadOnly == true ? "This world is read-only." : null, _caveExitWaypoint >= 0);
-            var state = _waypoints.Show(world, Keys, PanelRoom);
+            var state = _waypoints.Show(world, Keys, _pages.Room);
             if (!ReferenceEquals(state, _waypointsShown.State) || Keys != _waypointsShown.Keys)
                 _waypointsShown = (state, Keys, WaypointScreen.Panel(state, Keys));
+            _pages.Show(state, _waypointsShown.Text, _waypoints.IsTyping);
         }
-        if (overlay is not null)
-            overlay.Menu = _waypoints.IsOpen ? _waypointsShown.Text : null;
+        else
+            _pages.Close();
         return true;
     }
 
