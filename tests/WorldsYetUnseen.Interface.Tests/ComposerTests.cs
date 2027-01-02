@@ -187,26 +187,42 @@ internal static class ComposerTests
         Console.WriteLine(FormattableString.Invariant($"INTERFACE START warm={warm} preparation={preparation:F0}ms"));
     }
 
-    /// <summary>Time for a full display while the player turns, so the compass changes in every frame.</summary>
+    /// <summary>Time for a full display while the player turns, so the compass changes in every frame, and while the player walks with
+    /// diagnostics, so the place in their text changes too.</summary>
     internal static void Measure()
     {
-        var composer = new InterfaceComposer(Pictures.ReadArt());
-        var content = new InterfaceContent(null, new("Seed 42\nFrame 9.1 ms\nX 1.0 Y 2.0 Z 3.0"), Compass: Compass,
+        var page = InterfacePage.Fit(1440, 810, 1.5f);
+        var display = new InterfaceContent(null, new("Seed 42\nFrame 9.1 ms\nX 1.0 Y 2.0 Z 3.0"), Compass: Compass,
             Hud: HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame);
+        Measure("turning", Page, round => display with { Compass = Compass with { Heading = round * 0.37 % 360 } });
+        Measure("walking", page, round => display with
+        {
+            Compass = Compass with { Heading = round * 0.37 % 360 },
+            Performance = new(FormattableString.Invariant($"Test World | Far Horizon\nBuild 0.1.1+73fde1f3576581bb83e2081bac0435f12dcb26e5\nF2 test actions\nSeed 18 / gen 1\n8 regions / LOD 1/2 64/0\nCPU 184.2 / GPU 64.0 MiB\n") +
+                FormattableString.Invariant($"Frame 15.0 ms / Clear\nX {98 + round * .1:F1} Y 4097.0 Z 199.7 / origin 2\nRegional weather · fog 0% at 60 m · clock 06:47\nAir 25 °C\n") +
+                "Aurora world schedule + cloud sky requested (full light) + tree cutouts requested + terrain fog requested | foreground optics admitted (terrain fog coverage may be partial) | " +
+                FormattableString.Invariant($"ReadyRasterForeground | reason=AdmittedRasterSamples | last observed frame={278 + round} drawFence={501 + round} (advancing)")),
+        });
+    }
+
+    private static void Measure(string name, InterfacePage page, Func<int, InterfaceContent> show)
+    {
+        var composer = new InterfaceComposer(Pictures.ReadArt());
         var times = new double[4_000];
         for (var round = -1_000; round < times.Length; round++)
         {
-            var state = content with { Compass = Compass with { Heading = (round + 1_000) * 0.37 % 360 } };
+            var state = show(round + 1_000);
             var started = Stopwatch.GetTimestamp();
-            composer.Compose(state, Page);
+            composer.Compose(state, page);
             if (round >= 0)
                 times[round] = Stopwatch.GetElapsedTime(started).TotalMicroseconds;
         }
+        var last = show(0);
         var allocated = GC.GetAllocatedBytesForCurrentThread();
-        composer.Compose(content, Page);
+        composer.Compose(last, page);
         allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
         Array.Sort(times);
         Console.WriteLine(FormattableString.Invariant(
-            $"INTERFACE COMPOSE quads={composer.List!.Count} median={times[times.Length / 2]:F1}us p99={times[times.Length * 99 / 100]:F1}us allocated={allocated}B"));
+            $"INTERFACE COMPOSE {name} quads={composer.List!.Count} median={times[times.Length / 2]:F1}us p99={times[times.Length * 99 / 100]:F1}us allocated={allocated}B"));
     }
 }
