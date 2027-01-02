@@ -5,7 +5,11 @@ namespace WorldsYetUnseen.Gameplay;
 
 /// <param name="Number">Place of the outpost in its world. Saved changes name it.</param>
 /// <param name="Anchor">The origin on the ground. Parts use its frame.</param>
-public sealed record OutpostSite(int Number, ConstructionAnchor Anchor, ConstructionFrame Frame, OutpostPlan Plan);
+public sealed record OutpostSite(int Number, ConstructionAnchor Anchor, ConstructionFrame Frame, OutpostPlan Plan)
+{
+    /// <summary>What weather and plants did to it since it was left.</summary>
+    public RuinWear Wear { get; init; } = RuinWear.None;
+}
 
 /// <summary>
 /// The abandoned outposts of one world. Possible places are spread evenly over the planet, and each is decided by its own number,
@@ -28,6 +32,8 @@ public sealed class OutpostSites : IRuinSites
     private readonly double _radius;
     private readonly ulong _seed;
     private readonly Lazy<PlanetVector?> _start;
+    private readonly ReferenceBiomes _biomes;
+    private readonly ReferenceCover _cover;
     private readonly ConcurrentDictionary<int, Lazy<OutpostSite?>> _sites = new();
 
     public OutpostSites(ReferencePlanet planet)
@@ -38,6 +44,7 @@ public sealed class OutpostSites : IRuinSites
         _seed = new OutpostRandom(planet.Descriptor.Seed ^ 0x6F7574706F737473UL).Next();
         Count = PlacesOf(_radius);
         _start = new(planet.PredictSpawn);
+        (_biomes, _cover) = (new(planet), new(planet.Descriptor.Seed, _radius));
     }
 
     internal static int PlacesOf(double radius) => (int)Math.Round(4 * Math.PI * radius * radius / (SpacingMeters * SpacingMeters));
@@ -120,9 +127,25 @@ public sealed class OutpostSites : IRuinSites
             if (!IsLikely(candidate) || Ground.TryCreate(_planet, candidate) is not { } ground)
                 continue;
             if (OutpostPlanner.Create(random.Next(), ground.Heights) is { } plan)
-                return new(number, ground.Anchor, ground.Anchor.Frame, plan);
+                return new(number, ground.Anchor, ground.Anchor.Frame, plan) { Wear = Age(plan, ground) };
         }
         return null;
+    }
+
+    private RuinWear Age(OutpostPlan plan, Ground ground)
+    {
+        var frame = ground.Anchor.Frame;
+        var climate = _biomes.Climate(ground.Anchor.Position);
+        // The sun moves around the X axis, so walls that face the nearer pole stay damp, and most of all close to it.
+        var high = frame.YAxis.X;
+        var shade = new PlanetVector(frame.XAxis.X * high, 0, frame.ZAxis.X * high);
+        return RuinWear.Create(plan, climate, ground.Heights.At, shade, (x, z, hash) =>
+        {
+            var up = ConstructionMath.Normalize(frame.ToWorld(new(x, 0, z)));
+            var place = ConstructionMath.Scale(up, _radius);
+            var height = _planet.WaterLevel(place) is { } water ? ConstructionMath.Length(ground.Anchor.Position) - _radius - water : ReferencePlants.InlandMeters;
+            return _cover.Choose(climate, up, height, lake: false, level: 1, hash);
+        });
     }
 
     // Costs a fraction of the exact ground and rules out most of the sea and the mountains.

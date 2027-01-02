@@ -50,13 +50,13 @@ internal static class WreckModels
         new(new(model, 5, Extent(shape).Length() * 1.00001f, Last, Near, Far), Get(shape).Near, Get(shape).Far);
 
     /// <summary>AABBGGRR. Fire and weather left every part in another state.</summary>
-    internal static uint Tint(OutpostPartKind kind, uint id)
+    internal static uint Tint(OutpostPartKind kind, uint id, Vector3 age)
     {
         var hash = id * 0x9E3779B1u;
         var (light, rust) = ((hash >> 24) / 255f, (hash >> 16 & 255) / 255f);
         if (kind == OutpostPartKind.Trunk)
-            return ConstructionModels.Pack(new(0.75f + 0.25f * light));
-        return ConstructionModels.Pack(Vector3.Lerp(Vector3.One, new(0.70f, 0.46f, 0.33f), 0.08f + 0.5f * rust * rust) * (0.55f + 0.45f * light));
+            return ConstructionModels.Pack(new Vector3(0.75f + 0.25f * light) * age);
+        return ConstructionModels.Pack(Vector3.Lerp(Vector3.One, new(0.70f, 0.46f, 0.33f), 0.08f + 0.5f * rust * rust) * (0.55f + 0.45f * light) * age);
     }
 
     private static RenderMesh Build(OutpostPartKind kind, bool near)

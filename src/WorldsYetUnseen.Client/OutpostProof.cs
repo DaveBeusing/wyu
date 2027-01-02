@@ -164,6 +164,21 @@ internal static class OutpostProof
             ConstructionModelProof.CheckFlicker(kind, OutpostModels.Get(found).Near);
             Check(OutpostModels.Get(found).Near.Indices.Length <= 3 * ConstructionModels.MaximumNearTriangles, $"{kind} has too many triangles.");
         }
+        // Patches lie with their rim in the surface, and nothing reaches far enough to hide a window.
+        foreach (var kind in new[] { WearKind.Layer, WearKind.Drift })
+        {
+            var (near, far) = WearModels.Get(WearModels.Find(kind));
+            foreach (var mesh in new[] { near, far })
+            {
+                Check(mesh.Positions.ToArray().All(static point => point.Y is > -.05f and < .5f && MathF.Abs(point.X) < .75f), $"{kind} is too large.");
+                for (var index = 0; index < mesh.Indices.Length; index += 3)
+                {
+                    var (a, b, c) = (mesh.Positions[(int)mesh.Indices[index]], mesh.Positions[(int)mesh.Indices[index + 1]], mesh.Positions[(int)mesh.Indices[index + 2]]);
+                    Check(Vector3.Cross(b - a, c - a).Y >= 0 == TopCounts(), $"{kind} shows its lower side.");
+                }
+            }
+            Check(far.Indices.Length * 2 < near.Indices.Length && near.Indices.Length <= 3 * 200, $"{kind} has too many triangles.");
+        }
         // The same turn puts the shape and the box of a part into the same place.
         for (byte quarter = 0; quarter < 4; quarter++)
         {
@@ -172,6 +187,14 @@ internal static class OutpostProof
             Check(Vector3.Distance(turned, new((float)box.HalfExtent.X, (float)box.HalfExtent.Y, (float)box.HalfExtent.Z)) < 1e-4f, "A turned wall leaves its box.");
         }
         Console.WriteLine("PASS: every part of an outpost or a wreck fills its box.");
+    }
+
+    // Whether the order of the triangles on top of a block counts as up.
+    private static bool TopCounts()
+    {
+        var block = ConstructionVisuals.BuildMesh(Vector3.One);
+        var (a, b, c) = (block.Positions[(int)block.Indices[0]], block.Positions[(int)block.Indices[1]], block.Positions[(int)block.Indices[2]]);
+        return Vector3.Dot(Vector3.Cross(b - a, c - a), a + b + c) > 0;
     }
 
     // A torn part has holes in its outline, but it reaches every side of its box.
@@ -404,19 +427,20 @@ internal sealed partial class VolumeExploration
         var visuals = new ConstructionVisuals { CraftEnabled = true, LooseBodiesEnabled = true, OutpostsEnabled = true };
         foreach (var distant in new[] { false, true })
             foreach (var stones in new[] { false, true })
-                visuals.CreateStream(new ReferenceProps(planet, texturedStones: stones, distant: distant) { Fade = ReferenceProps.GameFade, Outposts = Outposts });
+                visuals.CreateStream(new ReferenceProps(planet, texturedStones: stones, distant: distant, plants: true) { Fade = ReferenceProps.GameFade, Outposts = Outposts });
         visuals.CreateStream();
         var scene = CurrentOutposts()!;
         Check(visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, outposts: scene), "The outposts cannot be drawn.");
-        Check(visuals.StagedOutpostCells == scene.Sites.Sum(static near => (near.Plan.Parts.Length + 23) / 24), "A part of an outpost is not drawn.");
+        Check(visuals.StagedOutpostCells == scene.Sites.Sum(static near => (near.Plan.Parts.Length + 23) / 24 + (near.Wear.Patches.Length + 23) / 24), "A part of an outpost is not drawn.");
         // One part less restages its cell and nothing else.
         var part = Enumerable.Range(0, site.Plan.Parts.Length).Last(part => !scene.Changes.IsTaken(site.Number, part));
         var less = OutpostOperations.TakeDown(scene.Changes, InventoryState.Empty, site, part, allowOverload: true);
         Check(visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, outposts: scene with { Changes = less.Outposts }) &&
-            visuals.StagedOutpostCells == 1, $"One part less drew {visuals.StagedOutpostCells} cells again.");
+            visuals.StagedOutpostCells == (site.Wear.Patches.Any(patch => patch.Part == part) ? 2 : 1), $"One part less drew {visuals.StagedOutpostCells} cells again.");
         Check(visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction), "The outposts cannot go out of view.");
         var models = scene.Sites.SelectMany(static near => near.Plan.Parts).Select(static part => part.Kind).Distinct().Count();
         // Each model is drawn once near, once far and once for each shadow map.
+        models += scene.Sites.SelectMany(static near => near.Wear.Patches).Select(static patch => (patch.Kind, patch.Plant)).Distinct().Count();
         Check(4 * models <= 150, $"Outposts need up to {4 * models} draws.");
         if (site.Plan.Parts[0].Pose is not null)
         {

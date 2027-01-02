@@ -58,9 +58,11 @@ internal sealed class ConstructionVisuals
     private const int LooseLayer = 10;
     private const int OutpostLayer = 11;
     // Neighboring parts share a cell, so one that is taken down restages few others.
+    private const int WearLayer = 12;
     private const int OutpostCellParts = 24;
     private const int OutpostCells = (NearOutposts.Maximum - 1) * ((OutpostPlan.MaximumParts + OutpostCellParts - 1) / OutpostCellParts) +
-        (WreckPlanner.MaximumParts + OutpostCellParts - 1) / OutpostCellParts;
+        (WreckPlanner.MaximumParts + OutpostCellParts - 1) / OutpostCellParts +
+        (NearOutposts.Maximum - 1) * ((RuinWear.MaximumPatches + OutpostCellParts - 1) / OutpostCellParts);
     private OutpostScene? _outposts;
     /// <summary>Adds the models of old outposts. Worlds without any keep their stream as it was.</summary>
     internal bool OutpostsEnabled { get; set; }
@@ -80,7 +82,7 @@ internal sealed class ConstructionVisuals
     {
         var decorativeAssets = props is not null ? props.RenderAssets : caveProps is null ? [] : CaveStones.Assets;
         var assets = new D3D12PropAsset[decorativeAssets.Length + PlainExtents.Length + GhostExtents.Length + CableLengths.Length +
-            ConstructionModels.Shapes.Length + (OutpostsEnabled ? OutpostModels.Count + WreckModels.Count : 0) + (LooseBodiesEnabled ? 1 : 0)];
+            ConstructionModels.Shapes.Length + (OutpostsEnabled ? OutpostModels.Count + WreckModels.Count + WearModels.Count : 0) + (LooseBodiesEnabled ? 1 : 0)];
         decorativeAssets.CopyTo(assets);
         _firstModel = decorativeAssets.Length;
         _colorGain = caveProps is not null && ReferenceSunlight.Enabled ? ConstructionModels.CaveGain : Vector3.One;
@@ -109,6 +111,8 @@ internal sealed class ConstructionVisuals
             assets[FirstOutpostModel + shape] = OutpostModels.Asset(FirstModelId + (uint)(FirstOutpostModel - _firstModel + shape), shape);
         for (var shape = 0; OutpostsEnabled && shape < WreckModels.Count; shape++)
             assets[FirstWreckModel + shape] = WreckModels.Asset(FirstModelId + (uint)(FirstWreckModel - _firstModel + shape), shape);
+        for (var shape = 0; OutpostsEnabled && shape < WearModels.Count; shape++)
+            assets[FirstWearModel + shape] = WearModels.Asset(FirstModelId + (uint)(FirstWearModel - _firstModel + shape), shape);
 
         if (LooseBodiesEnabled)
         {
@@ -237,10 +241,10 @@ internal sealed class ConstructionVisuals
         var outpostsToStage = new List<int>();
         for (var i = 0; i < outpostCells.Count; i++)
         {
-            var (site, first) = outpostCells[i];
-            var key = new PropCellKey(site.Number, first / OutpostCellParts, OutpostLayer);
+            var (site, first, worn) = outpostCells[i];
+            var key = new PropCellKey(site.Number, first / OutpostCellParts, worn ? WearLayer : OutpostLayer);
             required[outpostStart + i] = key;
-            if (!newCut && _ready && IsShownOutpostCell(site, first, outposts!.Changes)) continue;
+            if (!newCut && _ready && IsShownOutpostCell(site, first, worn, outposts!.Changes)) continue;
             invalidated.Add(key);
             outpostsToStage.Add(i);
         }
@@ -277,10 +281,11 @@ internal sealed class ConstructionVisuals
                 return false;
         foreach (var i in outpostsToStage)
         {
-            var (site, first) = outpostCells[i];
+            var (site, first, worn) = outpostCells[i];
             // An outpost that comes near appears gradually. One that lost a part stays in view.
-            if (!TryStageOutpost(stream, required[outpostStart + i], site, first, outposts!.Changes,
-                    fadeIn: shownOutposts?.Sites.Contains(site) != true))
+            var fadeIn = shownOutposts?.Sites.Contains(site) != true;
+            if (!(worn ? TryStageWear(stream, required[outpostStart + i], site, first, outposts!.Changes, fadeIn) :
+                    TryStageOutpost(stream, required[outpostStart + i], site, first, outposts!.Changes, fadeIn)))
                 return false;
         }
         if (restagePreview && preview is { } box && !TryStage(stream, PreviewCell, box, preview: true, previewColor))
@@ -399,23 +404,35 @@ internal sealed class ConstructionVisuals
 
     private int FirstOutpostModel => FirstShapeModel + ConstructionModels.Shapes.Length;
     private int FirstWreckModel => FirstOutpostModel + OutpostModels.Count;
+    private int FirstWearModel => FirstWreckModel + WreckModels.Count;
 
-    private static List<(OutpostSite Site, int First)> PlanOutpostCells(OutpostScene? outposts)
+    private static List<(OutpostSite Site, int First, bool Worn)> PlanOutpostCells(OutpostScene? outposts)
     {
-        var cells = new List<(OutpostSite, int)>();
+        var cells = new List<(OutpostSite, int, bool)>();
         foreach (var site in outposts?.Sites ?? [])
+        {
             for (var first = 0; first < site.Plan.Parts.Length; first += OutpostCellParts)
-                cells.Add((site, first));
+                cells.Add((site, first, false));
+            for (var first = 0; first < site.Wear.Patches.Length; first += OutpostCellParts)
+                cells.Add((site, first, true));
+        }
         return cells;
     }
 
-    private bool IsShownOutpostCell(OutpostSite site, int first, OutpostState changes)
+    private bool IsShownOutpostCell(OutpostSite site, int first, bool worn, OutpostState changes)
     {
         if (_outposts?.Sites.Contains(site) != true)
             return false;
         var (before, after) = (_outposts.Changes.Find(site.Number), changes.Find(site.Number));
         if (before == after)
             return true;
+        if (worn)
+        {
+            foreach (var patch in site.Wear.Patches.AsSpan(first..Math.Min(first + OutpostCellParts, site.Wear.Patches.Length)))
+                if ((before?.IsTaken(patch.Part) == true) != (after?.IsTaken(patch.Part) == true))
+                    return false;
+            return true;
+        }
         // A searched crate looks different.
         if (before?.Opened != after?.Opened)
             return false;
@@ -445,8 +462,38 @@ internal sealed class ConstructionVisuals
             var searched = item.Kind == OutpostPartKind.Crate && changes.IsOpened(site.Number, OutpostOperations.CrateOf(site.Plan, part));
             placements[count++] = new((uint)(part - first), model, Narrow(FlightVector.Subtract(box.Center, origin)),
                 (item.Kind == OutpostPartKind.Ramp || item.Pose is not null ? Orientation(box) : Quaternion.Normalize(FrameOrientation(site.Frame) * OutpostModels.Turn(item.Turn))) * turn,
-                1, WreckModels.Find(item.Kind) >= 0 ? WreckModels.Tint(item.Kind, OutpostScene.PartId(site.Number, part)) :
-                    OutpostModels.Tint(item.Kind, OutpostScene.PartId(site.Number, part), searched));
+                1, WreckModels.Find(item.Kind) >= 0 ? WreckModels.Tint(item.Kind, OutpostScene.PartId(site.Number, part), site.Wear.Colors[part]) :
+                    OutpostModels.Tint(item.Kind, OutpostScene.PartId(site.Number, part), searched, site.Wear.Colors[part]));
+        }
+        if (stream.TryRequest(key, OutpostCellParts, out var request) != PropCellResult.Accepted)
+            return false;
+        if (stream.TryStage(request, new(origin.X, origin.Y, origin.Z), placements[..count], fadeIn) == PropCellResult.Accepted)
+            return true;
+        stream.CompleteWorker(request);
+        return false;
+    }
+
+    private bool TryStageWear(D3D12PropCells stream, PropCellKey key, OutpostSite site, int first, OutpostState changes, bool fadeIn)
+    {
+        Span<PropPlacement> placements = stackalloc PropPlacement[OutpostCellParts];
+        var origin = site.Frame.ToWorld(site.Wear.Patches[first].Place);
+        var turn = FrameOrientation(site.Frame);
+        var (count, change) = (0, changes.Find(site.Number));
+        for (var number = first; number < Math.Min(first + OutpostCellParts, site.Wear.Patches.Length); number++)
+        {
+            var patch = site.Wear.Patches[number];
+            if (change?.IsTaken(patch.Part) == true)
+                continue;
+            var place = site.Frame.ToWorld(patch.Place);
+            var (model, tint) = (0, 0u);
+            if (patch.Kind != WearKind.Plant)
+                (model, tint) = (FirstWearModel + WearModels.Find(patch.Kind), ConstructionModels.Pack(patch.Color));
+            else if (_props?.Plant(patch.Plant, place, site.Plan.Seed ^ (ulong)number * 0x9E3779B97F4A7C15UL) is { } plant)
+                (model, tint) = plant;
+            else
+                continue;
+            placements[count++] = new((uint)(number - first), model, Narrow(FlightVector.Subtract(place, origin)),
+                Quaternion.Normalize(turn * Orientation(new(default, patch.Along, patch.Up, patch.Across, default))), patch.Scale, tint);
         }
         if (stream.TryRequest(key, OutpostCellParts, out var request) != PropCellResult.Accepted)
             return false;

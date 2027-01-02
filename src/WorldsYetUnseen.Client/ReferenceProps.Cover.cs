@@ -123,6 +123,10 @@ internal sealed partial class ReferenceProps
         }
     }
 
+    /// <summary>Model and color of a plant that grows on an old building, or null where this world has none.</summary>
+    internal (int Model, uint Tint)? Plant(ReferenceCoverKind kind, PlanetVector foot, ulong hash) => !GrowsCover || !Cover ? null :
+        (CoverModel(kind), CoverTint(kind, _biomes.Climate(foot), foot, Unit(foot), hash));
+
     private static int CoverModel(ReferenceCoverKind kind) =>
         FirstCoverModel + (int)(kind == ReferenceCoverKind.Reeds ? ReferenceCoverKind.TallGrass : kind);
 

@@ -57,7 +57,10 @@ public sealed class WreckSites : IRuinSites
             var direction = ConstructionMath.Normalize(frame.ToWorld(new(east, 0, north)));
             return frame.ToLocal(ConstructionMath.Scale(direction, radius + surface.Height(direction))).Y;
         }, (x / length, z / length), Trees(crash));
-        return new(crash.Number, anchor, frame, plan);
+        return new(crash.Number, anchor, frame, plan)
+        {
+            Wear = RuinWear.Create(plan, _planet.Climate!.Evaluate(anchor.Position), static (_, _) => 0, default, static (_, _, _) => ReferenceCoverKind.None),
+        };
     }
 
     // As many as stood there.

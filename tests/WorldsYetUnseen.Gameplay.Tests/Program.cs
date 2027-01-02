@@ -32,6 +32,8 @@ internal static class Program
         ];
         (string Name, Action Run)[] outposts =
         [
+            (nameof(RuinWearTests.WearStaysAtItsParts), RuinWearTests.WearStaysAtItsParts),
+            (nameof(RuinWearTests.EachClimateAgesInItsOwnWay), RuinWearTests.EachClimateAgesInItsOwnWay),
             (nameof(OutpostTests.TenThousandSeedsStandAndCanBeWalked), OutpostTests.TenThousandSeedsStandAndCanBeWalked),
             (nameof(OutpostTests.BrokenOutpostsAreNoticed), OutpostTests.BrokenOutpostsAreNoticed),
             (nameof(OutpostTests.EveryDirectionFindsTheSameOutposts), OutpostTests.EveryDirectionFindsTheSameOutposts),
