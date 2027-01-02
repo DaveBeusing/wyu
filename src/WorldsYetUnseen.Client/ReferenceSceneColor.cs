@@ -13,7 +13,8 @@ internal static class ReferenceSceneColor
         Environment.GetEnvironmentVariable("WYU_SCENE_COLOR"), Environment.GetEnvironmentVariable("WYU_SCENE_EXPOSURE"),
         Environment.GetEnvironmentVariable("WYU_SCENE_SMOOTH_EDGES"),
         Environment.GetEnvironmentVariable("GROUNDWORK_SKY_LOOKUP_PROTOTYPE") == "1" ||
-            Environment.GetEnvironmentVariable("GROUNDWORK_SKY_SCATTERING_ATLAS") == "1"));
+            Environment.GetEnvironmentVariable("GROUNDWORK_SKY_SCATTERING_ATLAS") == "1",
+        Environment.GetEnvironmentVariable("WYU_SCENE_TEMPORAL")));
 
     internal static D3D12SceneColorOutput? Requested => Selected.Value;
 
@@ -30,12 +31,12 @@ internal static class ReferenceSceneColor
 
     internal static string Describe(D3D12SceneColorOutput? selected) => selected is { } output
         ? string.Create(CultureInfo.InvariantCulture,
-            $"Scene color: on (exposure {output.Exposure:0.###}, edges {(output.SmoothEdges ? "on" : "off")}).")
+            $"Scene color: on (exposure {output.Exposure:0.###}, edges {(output.SmoothEdges ? "on" : "off")}, steady {(output.TemporalAntialiasing ? "on" : "off")}).")
         : "Scene color: off.";
 
     // The precomputed sky routes write display values, so asking for one keeps the display route unless scene color is explicit.
     internal static D3D12SceneColorOutput? Parse(string? request, string? exposure, string? smoothEdges = null,
-        bool precomputedSky = false)
+        bool precomputedSky = false, string? temporal = null)
     {
         var enabled = request switch
         {
@@ -52,16 +53,23 @@ internal static class ReferenceSceneColor
             "0" => false,
             _ => throw new InvalidOperationException("WYU_SCENE_SMOOTH_EDGES must be 0 or 1."),
         };
+        // Off until the owner has compared the picture in motion.
+        var steady = temporal switch
+        {
+            null or "" or "0" => false,
+            "1" => true,
+            _ => throw new InvalidOperationException("WYU_SCENE_TEMPORAL must be 0 or 1."),
+        };
         var value = 1f;
         if (!string.IsNullOrEmpty(exposure) &&
             (!float.TryParse(exposure, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value) ||
                 value is not (> 0 and <= MaximumExposure)))
             throw new InvalidOperationException("WYU_SCENE_EXPOSURE must be a number above 0 and at most 64, for example 0.8.");
-        return Output(value, filter);
+        return Output(value, filter, steady);
     }
 
-    private static D3D12SceneColorOutput Output(float exposure = 1, bool smoothEdges = true) =>
-        new(exposure, smoothEdges, MaximumScenePixels);
+    private static D3D12SceneColorOutput Output(float exposure = 1, bool smoothEdges = true, bool temporal = false) =>
+        new(exposure, smoothEdges, MaximumScenePixels) { TemporalAntialiasing = temporal };
 
     internal static void Verify()
     {
@@ -80,6 +88,11 @@ internal static class ReferenceSceneColor
             Parse("1", "0.8", "1") == Parse("1", "0.8", "") &&
             Parse("1", "0.8", "1") == Parse("1", "0.8"),
             "Edge filtering must be independently selectable without changing exposure or its default.");
+        Require(Parse(null, null, temporal: "1") == Output(temporal: true) && Parse(null, null, temporal: "0") == Output() &&
+            Parse(null, null, temporal: "") == Output() && Parse("0", null, temporal: "1") is null &&
+            Parse("1", "0.8", "0", temporal: "1") == Output(0.8f, false, true),
+            "Steady geometry must be off by default and selectable without changing the other settings.");
+        Require(ForBrightness(Output(temporal: true), false, 50) == Output(0.5f, temporal: true), "Brightness turned steady geometry off.");
         var standard = Output(1, false);
         Require(ForBrightness(standard, false, 100) == standard && ForBrightness(standard, false, 50) == Output(0.5f, false) &&
             ForBrightness(standard, false, 200) == Output(2, false),
@@ -97,6 +110,12 @@ internal static class ReferenceSceneColor
             try { _ = Parse("1", null, filter); }
             catch (InvalidOperationException) { continue; }
             throw new InvalidOperationException($"Scene color output accepted the invalid edge setting {filter}.");
+        }
+        foreach (var temporal in new[] { "on", "off", "2", "-1", "true", " 1", "0 " })
+        {
+            try { _ = Parse("1", null, temporal: temporal); }
+            catch (InvalidOperationException) { continue; }
+            throw new InvalidOperationException($"Scene color output accepted the invalid steady geometry setting {temporal}.");
         }
         foreach (var exposure in new[] { "0", "-1", "65", "0,8", "NaN", "Infinity", "bright" })
         {

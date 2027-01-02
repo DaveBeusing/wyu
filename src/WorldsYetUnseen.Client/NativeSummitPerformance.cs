@@ -24,7 +24,7 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, IncludeFields = true };
     private static readonly string[] ConflictingModes = ["WYU_R09_LATENCY", "WYU_ORBIT_NATIVE_CAPTURE", "WYU_ORBIT_FULL_FRAME_TIMING",
         "WYU_ORBIT_NATIVE_TIMING", "WYU_ORBIT_DEMO_SMOKE", "WYU_PACKAGE_B_MEASURE", "WYU_PACKAGE_E_MEASURE", "WYU_WP15_PROBE", "WYU_HOST_RETRY_SMOKE"];
-    private static readonly string[] ProfileOverrides = ["WYU_SCENE_COLOR", "WYU_SCENE_EXPOSURE", "WYU_SCENE_SMOOTH_EDGES",
+    private static readonly string[] ProfileOverrides = ["WYU_SCENE_COLOR", "WYU_SCENE_EXPOSURE", "WYU_SCENE_SMOOTH_EDGES", "WYU_SCENE_TEMPORAL",
         "GROUNDWORK_TWILIGHT_PREVIEW"];
     private static readonly Dictionary<string, string> EngineHashes = new(StringComparer.Ordinal)
     {

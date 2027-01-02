@@ -8,6 +8,7 @@ The previous display route wrote linear light to the screen without the sRGB enc
 $env:WYU_SCENE_COLOR = '0' # optional, 0 selects the previous display route, default 1
 $env:WYU_SCENE_EXPOSURE = '0.8' # optional, above 0 and at most 64, default 1
 $env:WYU_SCENE_SMOOTH_EDGES = '1' # optional, 0 or 1, default 1
+$env:WYU_SCENE_TEMPORAL = '1' # optional, 0 or 1, default 0
 WorldsYetUnseen.Client.exe --new-world
 ```
 
@@ -27,6 +28,12 @@ camera, clock and exposure in both runs. This isolates the existing spatial
 filter while retaining the same exposure, tone curve and sRGB encode. The
 console reports both exposure and the edge setting. This option is ignored
 when scene color is off; it is not saved.
+
+`WYU_SCENE_TEMPORAL=1` keeps thin and distant geometry steady while the camera moves. It blends each frame with the last one
+and then replaces the edge filter. See the
+[engine contract](https://github.com/DaveBeusing/Groundwork/blob/master/docs/architecture/temporal-antialiasing.md). The option
+is off by default until the owner has compared both pictures in motion. In that comparison, also look at ground edges in front
+of smoke and at plants in the wind: edges can still change there from frame to frame, and plants can get softer.
 
 - In a window with more than 1920 x 1080 pixels, the world is drawn at this number of pixels and then enlarged. Clouds, aurora and ground fog need this limit and were missing in large windows before. The image is slightly softer there. Smaller windows are unchanged.
 - Biome, fog and material colors were tuned for the darker route and look brighter. Adjust the exposure before changing content.
