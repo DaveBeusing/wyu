@@ -74,7 +74,7 @@ internal sealed partial class VolumeExploration
                 if (renderer.Read() is { Lifecycle: Groundwork.Rendering.RendererLifecycle.Stopping or Groundwork.Rendering.RendererLifecycle.Stopped }) return;
                 bool focused = surface.Focused && !input.TransitionLoss;
                 bool drawable = RequireHealthyRenderer(renderer.Read()).Surface == Groundwork.Rendering.RenderSurfaceState.Drawable;
-                if (session.Menu.IsOpen || !scripted && PrototypeMenu.Pressed(input, InputControl.Escape))
+                if (session.IsOpen || !scripted && PrototypeMenu.Pressed(input, InputControl.Escape))
                 {
                     if (await HandleSessionMenuAsync(session, terrain, input, drawable && focused, token).ConfigureAwait(false)) return;
                     continue;

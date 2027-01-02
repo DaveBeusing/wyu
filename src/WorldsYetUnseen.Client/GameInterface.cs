@@ -15,6 +15,7 @@ internal sealed class GameInterface
     private InterfaceContent _content;
     private InterfacePage _page;
     private D3D12Renderer? _renderer;
+    private InterfaceSettings _look = InterfaceSettings.Standard;
     private bool _drawing;
     private bool _failed;
 
@@ -46,6 +47,9 @@ internal sealed class GameInterface
     /// after a failure.</summary>
     internal bool IsDrawing => Volatile.Read(ref _drawing);
 
+    /// <summary>True after a failure or a refusal. The present panels stay for the rest of the session.</summary>
+    internal bool HasFailed { get { lock (_gate) return _failed; } }
+
     internal ConsoleRoom ConsoleRoom
     {
         get { lock (_gate) return _composer.ConsoleRoom; }
@@ -55,9 +59,24 @@ internal sealed class GameInterface
     internal void SetSidebar(string? text) { lock (_gate) _content = _content with { Sidebar = text, Hud = null }; }
 
     internal void SetHud(in HudFrame frame) { lock (_gate) _content = _content with { Hud = frame, Sidebar = null }; }
+    /// <summary>A page of a menu, or null to show the game again.</summary>
+    internal void SetMenu(MenuState? state) { lock (_gate) _content = _content with { Menu = state }; }
     internal void SetReticle(bool visible) { lock (_gate) _content = _content with { Reticle = visible }; }
     internal void SetConsole(ConsoleState? state) { lock (_gate) _content = _content with { Console = state }; }
     internal void SetCompass(in CompassState state) { lock (_gate) _content = _content with { Compass = state }; }
+
+    /// <summary>The look from the settings. It shows with the next <see cref="Update"/>.</summary>
+    internal InterfaceSettings Look
+    {
+        get => Volatile.Read(ref _look);
+        set => Volatile.Write(ref _look, value);
+    }
+
+    /// <summary>The page of the last picture, which the places of the mouse belong to. Before the first one, a usual window.</summary>
+    internal InterfacePage Page
+    {
+        get { lock (_gate) return _page == default ? InterfacePage.Fit(1280, 720) : _page; }
+    }
 
     /// <summary>Instruments take the place of the compass and of the display on foot.</summary>
     internal void SetInstruments(in InstrumentState state)
@@ -87,8 +106,11 @@ internal sealed class GameInterface
     }
 
     /// <summary>Takes over the size of the window and the diagnostics, and publishes.</summary>
-    internal void Update(in InterfacePage page, string? performance, InterfaceCost? cost)
+    /// <param name="displayScale">Windows scaling, 1 for 100 %.</param>
+    internal void Update(int width, int height, float displayScale, string? performance, InterfaceCost? cost)
     {
+        var look = Look;
+        var page = InterfacePage.Fit(width, height, displayScale, look.Size / 100f, look.HighContrast, look.Opacity);
         lock (_gate)
         {
             _page = page;

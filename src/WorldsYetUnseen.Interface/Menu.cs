@@ -78,6 +78,9 @@ public sealed class Menu
     /// <summary>True while typed characters are wanted.</summary>
     public bool WantsText => _mode == MenuMode.Edit;
 
+    /// <summary>True while the mouse holds a slider. Its row must not move then, so a change of the size has to wait.</summary>
+    public bool IsSliding => _sliding;
+
     public MenuMode Mode => _mode;
 
     /// <summary>The id of the selected entry that the actions belong to, as far as the input came.</summary>
