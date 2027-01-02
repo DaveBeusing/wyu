@@ -603,6 +603,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             {
                 ObserveSwimming(draft!.Result);
                 ObserveRain(terrain, draft.Result.State.Position);
+                ObserveWind(terrain, draft.Result.State.Position);
                 ObserveCaveSky(terrain, draft.Result.State.Position);
                 if (!consoleInput) ObserveWalkingAudio(terrain, state, draft.Result);
             }

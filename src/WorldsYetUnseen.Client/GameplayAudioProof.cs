@@ -71,6 +71,7 @@ internal static class GameplayAudioProof
             GameHost.VerifyGameplayActionAudio();
             VerifyRain(player);
             VerifyThunder(player);
+            VerifyWind(player);
             GameHost.VerifyRainAudio();
             GameHost.VerifySnowfall();
             Console.WriteLine("PASS: CPU-only game audio mixer command fixture: original PCM, mute, suspension, machinery, canonical stride and discontinuity guards. Native/publication/save acceptance remains open.");
@@ -178,6 +179,26 @@ internal static class GameplayAudioProof
         {
             audio.SetLevels(1,1,1,false); audio.ObserveListener(player); audio.Thunder(clap,Thunder.Mix(300,1)); audio.RenderProof(samples);
             Check(audio.StatisticsProof().StartedVoices==1,"Thunder is sharp in a cave");
+        }
+    }
+    private static void VerifyWind(PlanetWalkState player)
+    {
+        using var audio=new GameplayAudioRuntime(openDevice:false);
+        var samples=new float[512];
+        audio.SetLevels(1,1,1,false); audio.Wind(.5f); audio.ObserveListener(player); audio.Wind(0); audio.RenderProof(samples);
+        Check(!Nonzero(samples) && audio.StatisticsProof().StartedVoices==0,"Calm air or a pause started a wind voice");
+        double weak=Level(.2f), strong=Level(1);
+        Check(audio.StatisticsProof().StartedVoices==2 && strong>10*weak && weak>0,"The wind does not follow its strength");
+        audio.SaturateQueueProof(); audio.Wind(0);
+        for(int i=0;i<2;i++) { audio.RenderProof(samples); audio.Wind(0); }
+        audio.RenderProof(samples); audio.RenderProof(samples);
+        Check(!Nonzero(samples),"Wind kept sounding after a full queue");
+
+        double Level(float level)
+        {
+            double sum=0;
+            for(int i=0;i<40;i++) { audio.Wind(level); audio.RenderProof(samples); sum+=Energy(samples,0); }
+            return sum;
         }
     }
     private static void VerifyListenerStereo()

@@ -102,6 +102,8 @@ internal sealed partial class VolumeExploration
         Check(terrain.Statistics.Generations == generations, "Rain requested terrain.");
         Check(_rainShelter!.TopAbove(state.Position) is { } ground && Math.Abs(ground) < .5, "The ground under the player is not the highest surface.");
 
+        Check(WindShelter(terrain, state.Position) == 1, "The open ground keeps the wind off.");
+
         // The picture takes the strength of the sound and the same map.
         var visible = See();
         Check(visible is { } seen && seen.Strength == _rainFall && seen.Strength == ReferenceRain.Strength(_opticalWeather!, Descriptor, state.Position, _environmentTick, 0),
@@ -169,8 +171,34 @@ internal sealed partial class VolumeExploration
         ObserveRain(terrain, state.Position);
         Check(See() is { Strength: > .6f } && _rainLevel == 0, "Rain without sound is invisible.");
         HearThunder();
+        var wind = HearWind();
         Finish(await SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
-        return FormattableString.Invariant($"rain on Far Horizon: level {open:F2} in the open, {hut:F2} under a roof, silent in dry weather and pauses. The map takes {usual} per tick, {full} with {ConstructionState.MaximumBlocks} blocks.");
+        return FormattableString.Invariant($"rain on Far Horizon: level {open:F2} in the open, {hut:F2} under a roof, silent in dry weather and pauses. The map takes {usual} per tick, {full} with {ConstructionState.MaximumBlocks} blocks. Wind takes {wind}.");
+
+        // The roof over the player and the rock below keep the wind off. Returns the cost of a tick.
+        string HearWind()
+        {
+            using var mixer = _audio = new GameplayAudioRuntime(openDevice: false);
+            Check(WindShelter(terrain, state.Position) is > 0 and < .5f && WindShelter(terrain, Subtract(state.Position, Scale(up, 40))) == 0,
+                "Roof and rock do not keep the wind off.");
+            var (times, reads, roofs) = (new List<double>(), new List<double>(), new List<double>());
+            var committed = _tick;
+            for (var pass = 0; pass < 1_200; pass++)
+            {
+                _environmentTick++;
+                _tick++;
+                var start = Stopwatch.GetTimestamp();
+                ObserveWind(terrain, state.Position);
+                (_tick % WindTicks == WindTicks / 2 ? roofs : _tick % WindTicks == 0 ? reads : times).Add(Stopwatch.GetElapsedTime(start).TotalMicroseconds);
+            }
+            _tick = committed;
+            Check(_windLevel is > 0 and < .5f, $"The wind under the roof is {_windLevel}.");
+            _audio = null;
+            times.Sort();
+            reads.Sort();
+            roofs.Sort();
+            return FormattableString.Invariant($"{times[times.Count / 2]:F1} us per tick, {reads[reads.Count / 2]:F0} us (p95 {reads[reads.Count * 95 / 100]:F0} us) for the weather and {roofs[roofs.Count / 2]:F0} us (p95 {roofs[roofs.Count * 95 / 100]:F0} us) for the roof once in {WindTicks} ticks");
+        }
 
         // The thunder that the rules promise for this place reaches the mixer at its tick.
         void HearThunder()

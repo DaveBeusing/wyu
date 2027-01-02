@@ -37,7 +37,7 @@ internal static class GameplayAudioRecipesTests
         {
             var first = GameplayAudioRecipes.CreatePcm(sound, rate);
             var second = GameplayAudioRecipes.CreatePcm(sound, rate);
-            Check(first.Length is > 0 && first.Length <= (GameplayAudioRecipes.Describe(sound).Bus == GameplayAudioBus.Thunder ? 7 : 1) * rate, "Clip is too long");
+            Check(first.Length is > 0 && first.Length <= (sound >= GameplaySound.ThunderCrack ? 7 : 1) * rate, "Clip is too long");
             Check(MemoryMarshal.AsBytes(first.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(second.AsSpan())), "PCM bytes changed across preparations");
             Check(first[0] == 0 && first[^1] == 0, "Clip endpoints are not silent");
             Check(first.All(sample => float.IsFinite(sample) && Math.Abs(sample) <= 0.25f), "PCM amplitude is invalid");

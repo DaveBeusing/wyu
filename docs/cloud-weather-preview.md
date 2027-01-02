@@ -122,10 +122,26 @@ Thunder belongs to the rain and needs the same switches. The picture of the bolt
   strokes in a bolt, no second holds more than three flashes, which is the limit of WCAG 2.3.1.
 - A stormy world has about 20 to 45 bolts in its busiest ten minutes.
 - `Thunder` lets the sound travel at 343 m/s from the nearest point of the bolt. It ends at 1,500 m. A save between a bolt and
-  its thunder keeps both.
+  its thunder keeps both. Only a far bolt, from about 384 m, can change if the player crossed the middle of a cube just before.
 - Up to 450 m a sharp crack starts the thunder, up to 850 m it rolls, and beyond that only a low rumble is left. Roofs,
   caves and water leave only the rumble, at half the loudness. All three sounds are computed like the others.
 - A worker thread searches each bolt one period ahead, because the weather of Summit Sea can take 2 ms.
+
+### Wind
+
+`ReferenceWind` (`wyu.wind.v1`) derives the wind from the same slow weather. It saves nothing and only changes what the
+player hears. Moving plants follow with the engine pass for wind, which takes the same values.
+
+- The wind blows the way the clouds drift, along the ground. Around the two points where that way leads into the sky or
+  the ground, the air is calm.
+- A breeze picks a new regional target every three minutes. It fades in the morning while mist stands. From a cloudiness
+  of 0.5 the wind rises, so it comes before the first rain at 0.7, and a thunderstorm has the strongest.
+- Summits get up to a third more and valleys a third less, compared with the ground 150 m around. Woods keep up to half off.
+- Gusts are four waves of 47 to 113 m that travel at 8 m/s. They are those of `RenderWind.Gust` in the engine
+  (DaveBeusing/Groundwork#656), so plants and sound will move together.
+- Under a roof the wind is quieter. It is silent 15 m below the ground and under water.
+- The sound is two computed loops. The high one grows with the square of the strength, so a strong wind also sounds sharper.
+  It needs the audio preview and follows **Environment** in the settings.
 
 ## First world-start attempt and interpolation correction
 
