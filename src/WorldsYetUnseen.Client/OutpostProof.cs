@@ -113,15 +113,20 @@ internal static class OutpostProof
             var allowed = profile is VolumeWorldSlot.WorldProfile.Reference or VolumeWorldSlot.WorldProfile.SummitSea;
             var (before, after) = (Manifest(old.Id), Manifest(created.Id));
             Check(!old.HasOutposts && before.Length == 49 && before.AsSpan().StartsWith("WYUVOL05"u8), $"The older kind of {profile} world changed.");
-            Check(created.HasOutposts == allowed && after.Length == (allowed ? 50 : 49) && after.AsSpan().StartsWith(allowed ? "WYUVOL06"u8 : "WYUVOL05"u8),
+            var wrecks = profile == VolumeWorldSlot.WorldProfile.SummitSea;
+            Check(created.HasOutposts == allowed && created.HasWrecks == wrecks && after.Length == (wrecks ? 51 : allowed ? 50 : 49) &&
+                after.AsSpan().StartsWith(wrecks ? "WYUVOL07"u8 : allowed ? "WYUVOL06"u8 : "WYUVOL05"u8),
                 $"A new {profile} world has the wrong manifest.");
             if (!allowed)
                 continue;
-            var other = after.ToArray();
-            other[49]++;
-            File.WriteAllBytes(Path.Combine(root, $"{created.Id:N}.wyu"), other);
-            Check(VolumeWorldSlot.Open(root, created.Id, out var status) is null && status == VolumeSlotStatus.Incompatible,
-                "A world with outposts of another version opened.");
+            foreach (var version in wrecks ? new[] { 49, 50 } : [49])
+            {
+                var other = after.ToArray();
+                other[version]++;
+                File.WriteAllBytes(Path.Combine(root, $"{created.Id:N}.wyu"), other);
+                Check(VolumeWorldSlot.Open(root, created.Id, out var status) is null && status == VolumeSlotStatus.Incompatible,
+                    "A world with outposts or wrecks of another version opened.");
+            }
             File.WriteAllBytes(Path.Combine(root, $"{created.Id:N}.wyu"), after);
         }
         Console.WriteLine("PASS: worlds from before the outposts keep their manifest; only new worlds on planets with open land have outposts.");
@@ -134,6 +139,11 @@ internal static class OutpostProof
         foreach (var kind in Enum.GetValues<OutpostPartKind>())
         {
             var found = OutpostModels.Find(kind, out var turn);
+            if (WreckModels.Find(kind) is >= 0 and var torn)
+            {
+                VerifyWreckShape(kind, torn);
+                continue;
+            }
             if (found < 0)
             {
                 Check(OutpostPart.BlockType(kind) is not null, $"{kind} has no shape.");
@@ -161,7 +171,26 @@ internal static class OutpostProof
             var turned = Vector3.Abs(Vector3.Transform(new(.5f, 1.25f, .125f), OutpostModels.Turn(quarter)));
             Check(Vector3.Distance(turned, new((float)box.HalfExtent.X, (float)box.HalfExtent.Y, (float)box.HalfExtent.Z)) < 1e-4f, "A turned wall leaves its box.");
         }
-        Console.WriteLine("PASS: every part of an outpost fills its box.");
+        Console.WriteLine("PASS: every part of an outpost or a wreck fills its box.");
+    }
+
+    // A torn part has holes in its outline, but it reaches every side of its box.
+    private static void VerifyWreckShape(OutpostPartKind kind, int shape)
+    {
+        var size = OutpostPart.Size(kind);
+        var extent = new Vector3(size.X, size.Y, size.Z) / 8;
+        Check(Vector3.Distance(extent, WreckModels.Extent(shape)) < 1e-6f, $"{kind} has another size than its box.");
+        var (near, far) = WreckModels.Get(shape);
+        foreach (var mesh in new[] { near, far })
+        {
+            var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
+            foreach (var position in mesh.Positions)
+                (low, high) = (Vector3.Min(low, position), Vector3.Max(high, position));
+            var (below, above) = (low + extent, extent - high);
+            Check(Vector3.Min(below, above) is { X: > -1e-5f, Y: > -1e-5f, Z: > -1e-5f } && Vector3.Max(below, above) is { X: < .08f, Y: < .08f, Z: < .08f },
+                $"{kind} does not fill its box: {low} to {high}.");
+        }
+        Check(near.Indices.Length <= 3 * WreckModels.MaximumTriangles && far.Indices.Length * 3 <= near.Indices.Length * 2, $"{kind} has {near.Indices.Length / 3} and {far.Indices.Length / 3} triangles.");
     }
 }
 
@@ -173,17 +202,17 @@ internal static partial class GameHost
         OutpostProof.VerifySaves();
         OutpostProof.VerifyShapes();
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-        foreach (var profile in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea })
+        foreach (var (profile, wrecks) in new[] { (ReferenceWorld.FarHorizon, false), (ReferenceWorld.SummitSea, false), (ReferenceWorld.SummitSea, true) })
         {
-            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42, profile);
+            var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42, profile, wrecks);
             var saved = RunEditProofWorld(world => VolumeExploration.ProveOutpostAsync(world, planet, null, cancel.Token),
                 initialState: static id => new CaveInventory(id, InventoryState.Empty));
             Check(InventoryCheckpoint.Read(saved, out var items, out var blocks, out _, out _, out _, out _, out _, out _, out var life, out var changes) ==
-                SaveGameValidation.Valid && changes.Changes is [{ Opened: not 0, Taken.Length: > 0 }], "The save lost a change of an outpost.");
+                SaveGameValidation.Valid && changes.Changes is [{ Opened: not 0, Taken.Length: > 0 }], "The save lost a change of a site.");
             var again = RunEditProofWorld(world => VolumeExploration.ProveOutpostAsync(world, planet, saved, cancel.Token), saved.Tick,
                 id => new CaveInventory(id, items!) { Construction = blocks!, Life = life, Outposts = changes });
-            Check(again.Game.SequenceEqual(saved.Game), "Continue changed an outpost or an item.");
-            Console.WriteLine($"PASS: {planet.Name}: a searched crate and a wall that was taken down stay so after Continue.");
+            Check(again.Game.SequenceEqual(saved.Game), "Continue changed a site or an item.");
+            Console.WriteLine($"PASS: {planet.Name}: a searched crate and a {(wrecks ? "hull panel" : "wall")} that was taken down stay so after Continue.");
         }
     }
 
@@ -192,17 +221,18 @@ internal static partial class GameHost
     {
         OutpostProof.VerifyManifests(Path.Combine(fixtureRoot, "outposts", "manifests", "v2"));
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        foreach (var outposts in new[] { false, true })
+        foreach (var ruins in Enum.GetValues<VolumeWorldSlot.WorldRuinSet>())
         {
-            var root = Path.Combine(fixtureRoot, "outposts", outposts ? "new" : "old", "v2");
+            var (outposts, wrecks) = (ruins >= VolumeWorldSlot.WorldRuinSet.Outposts, ruins >= VolumeWorldSlot.WorldRuinSet.OutpostsAndWrecks);
+            var root = Path.Combine(fixtureRoot, "outposts", ruins.ToString(), "v2");
             Guid id;
-            using (var slot = VolumeWorldSlot.Create(root, 42, VolumeWorldSlot.WorldProfile.Reference, outposts))
+            using (var slot = VolumeWorldSlot.Create(root, 42, wrecks ? VolumeWorldSlot.WorldProfile.SummitSea : VolumeWorldSlot.WorldProfile.Reference, ruins))
             {
                 id = slot.Id;
                 _ = RunEditProofWorld(world => VolumeExploration.ProveBiomeCheckpoint(world, slot, cancel.Token));
                 slot.EnableAutosave();
                 using var autosave = slot.ReserveAutosave();
-                Check(autosave.HasOutposts == outposts, "An autosave has other outposts than its world.");
+                Check(autosave.HasOutposts == outposts && autosave.HasWrecks == wrecks, "An autosave has other outposts than its world.");
                 autosave.RemoveUnused();
             }
             var copied = VolumeWorldSlot.CopyWorld(root, id).World ?? throw new InvalidOperationException("The world cannot be copied.");
@@ -211,7 +241,8 @@ internal static partial class GameHost
                 using var opened = VolumeWorldSlot.Open(root, world, out var status);
                 using var chosen = VolumeWorldSlot.OpenForCatalogue(root, world, out var chosenStatus);
                 Check(status == VolumeSlotStatus.Loaded && chosenStatus == VolumeSlotStatus.Loaded && opened!.HasOutposts == outposts &&
-                    chosen!.HasOutposts == outposts, "A continued or copied world has other outposts.");
+                    chosen!.HasOutposts == outposts && opened.HasWrecks == wrecks && chosen.HasWrecks == wrecks &&
+                    opened.Planet!.Crashes.SequenceEqual(chosen.Planet!.Crashes) && opened.Planet.Crashes.IsEmpty != wrecks, "A continued or copied world has other outposts.");
             }
         }
     }
@@ -222,11 +253,14 @@ internal sealed partial class VolumeExploration
     /// <param name="earlier">The save of a session that changed the outpost, or null for an untouched one.</param>
     internal static async Task<VolumeCheckpoint> ProveOutpostAsync(WorldSafetyPorts world, ReferencePlanet planet, VolumeCheckpoint? earlier, CancellationToken token)
     {
-        var sites = new OutpostSites(planet);
+        var (outposts, wrecks) = (new OutpostSites(planet), new WreckSites(planet));
+        // A world with wrecks proves one of them. Its outposts are the same as in any other world.
+        var sites = planet.Crashes.IsEmpty ? (IRuinSites)outposts : new WorldRuins(outposts, wrecks);
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null) { UnsavedPlanet = true, Outposts = sites };
         using var terrain = exploration.CreateTerrain(restore: false);
         exploration._tick = earlier?.Tick ?? 0;
-        var site = Enumerable.Range(0, sites.Count).Select(sites.Get).OfType<OutpostSite>().First(static site => site.Plan.Parts.Any(static part => part.Kind == OutpostPartKind.Crate));
+        var candidates = planet.Crashes.IsEmpty ? Enumerable.Range(0, outposts.Count).Select(outposts.Get) : Enumerable.Range(0, wrecks.Crashes.Length).Select(wrecks.Get);
+        var site = candidates.OfType<OutpostSite>().First(static site => site.Plan.Parts.Any(static part => part.Kind == OutpostPartKind.Crate));
         await exploration.PublishScanTerrainAsync(terrain, site.Anchor.Position, token).ConfigureAwait(false);
         exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, token).ConfigureAwait(false));
         exploration.ObserveOutposts(site.Anchor.Position);
@@ -243,6 +277,7 @@ internal sealed partial class VolumeExploration
     private async Task ProveOutpostAsync(VolumeStreamingCoordinator terrain, OutpostSite site, ReferencePlanet planet, bool continued, CancellationToken token)
     {
         ulong sequence = 0;
+        var (light, flat) = planet.Crashes.IsEmpty ? (OutpostPartKind.Wall, OutpostPartKind.Plate) : (OutpostPartKind.HullPanel, OutpostPartKind.HullPlate);
         var crate = PartOf(OutpostPartKind.Crate);
         var player = await StandBesideAsync(crate).ConfigureAwait(false);
         var blocks = Collision(World().Construction);
@@ -251,7 +286,7 @@ internal sealed partial class VolumeExploration
         {
             Check(IsSearched(World(), site, crate) && await UseAsync(crate).ConfigureAwait(false) == "Old crate\nEmpty.\n\nB, then X take apart for materials", "A searched crate is full again.");
             Check(Enumerable.Range(0, site.Plan.Parts.Length).Single(part => CurrentOutposts()!.Find(OutpostScene.PartId(site.Number, part)) is null) ==
-                PartOf(OutpostPartKind.Wall), "Another part is gone.");
+                PartOf(light), "Another part is gone.");
             ProveOutpostVisuals(terrain, site, planet);
             return;
         }
@@ -280,15 +315,15 @@ internal sealed partial class VolumeExploration
 
         // A searched crate that stays is what Continue has to find.
         await CommitChangeAsync(World() with { Outposts = searched.Outposts, Items = searched.Items }).ConfigureAwait(false);
-        var wall = PartOf(OutpostPartKind.Wall);
+        var wall = PartOf(light);
         var taken = OutpostOperations.TakeDown(World().Outposts, World().Items, site, wall);
-        Check(taken.Status == ConstructionStatus.Applied, "A wall cannot be taken down.");
+        Check(taken.Status == ConstructionStatus.Applied, $"A {light} cannot be taken down.");
         await CommitChangeAsync(World() with { Outposts = taken.Outposts, Items = taken.Inventory }).ConfigureAwait(false);
         Check(Collision(World().Construction).Intersects(site.Plan.Parts[wall].Box(site.Frame) with { HalfExtent = new(.05, .05, .05) }) == false,
-            "A wall that was taken down still blocks.");
+            $"A {light} that was taken down still blocks.");
 
         // New blocks do not fit into a part, and the ground cannot be filled over one.
-        var box = site.Plan.Parts[PartOf(OutpostPartKind.Plate)].Box(site.Frame);
+        var box = site.Plan.Parts[PartOf(flat)].Box(site.Frame);
         Check(ConstructionAnchor.TryCreate(box.Center, out var anchor), "The outpost has no grid.");
         await CommitChangeAsync(World() with { Items = InventoryOperations.Acquire(World().Items, [new(InventoryItem.Stone, 10), new(InventoryItem.Tool, 1)]).State }).ConfigureAwait(false);
         await CommitChangeAsync(World() with { Items = InventoryOperations.Equip(World().Items,
@@ -298,7 +333,7 @@ internal sealed partial class VolumeExploration
             var target = new ConstructionTarget(anchor, 0, 0, 0, ConstructionBlockType.StoneCube, 0);
             var command = new BuildCommand(_buildSession, ++sequence, World(), _published, target, 0, false);
             _ = PlanConstruction(lease!, World(), player with { Position = Add(target.Box.Center, Scale(Unit(player.Position), 1)) }, command, out var hold, CurrentOutposts());
-            Check(hold == "A part of the old outpost is in the way.", $"A block stands in a floor: {hold}");
+            Check(hold == "An old part is in the way.", $"A block stands in a floor: {hold}");
         }
         Check(BuriedHold(Descriptor.SampleAt(box.Center).Vertex) is not null, "Ground can be filled over an outpost.");
 
@@ -312,11 +347,16 @@ internal sealed partial class VolumeExploration
         async Task<PlanetWalkState> StandBesideAsync(int part)
         {
             var bounds = site.Plan.Parts[part].Bounds;
+            if (site.Plan.Parts[part].Pose is { } pose)
+                bounds = new((int)(pose.X * 4) - 1, 0, (int)(pose.Z * 4) - 1, (int)(pose.X * 4) + 1, 1, (int)(pose.Z * 4) + 1);
             var obstacles = Collision(World().Construction);
             for (var x = bounds.MinX - 4; x <= bounds.MaxX + 4; x++)
                 for (var z = bounds.MinZ - 4; z <= bounds.MaxZ + 4; z++)
                 {
                     var place = site.Frame.ToWorld(new(x * .25, bounds.MinY * .25 + .02, z * .25));
+                    // Around a crate of a wreck is no floor.
+                    if (site.Plan.Parts[part].Pose is not null)
+                        place = Scale(Unit(place), planet.Descriptor.RadiusMeters + planet.GroundHeight(place) + .05);
                     var state = new PlanetWalkState(place, LevelHeading(East, Unit(place)), default);
                     var (eye, goal) = (WalkingEye(place), site.Plan.Parts[part].Box(site.Frame).Center);
                     if (obstacles.Intersects(ConstructionCollision.Body(state)) ||
@@ -378,6 +418,11 @@ internal sealed partial class VolumeExploration
         var models = scene.Sites.SelectMany(static near => near.Plan.Parts).Select(static part => part.Kind).Distinct().Count();
         // Each model is drawn once near, once far and once for each shadow map.
         Check(4 * models <= 150, $"Outposts need up to {4 * models} draws.");
+        if (site.Plan.Parts[0].Pose is not null)
+        {
+            var wreck = 4 * site.Plan.Parts.Select(static part => part.Kind).Distinct().Count();
+            Check(wreck <= 100, $"A wreck needs up to {wreck} draws.");
+        }
     }
 
     /// <summary>A player runs 1.2 km over two outposts. Searches stay in the background, and no step waits for one.</summary>
@@ -387,7 +432,7 @@ internal sealed partial class VolumeExploration
         {
             var sites = new OutpostSites(new(Guid.NewGuid(), 42, world));
             var site = Enumerable.Range(0, sites.Count).Select(sites.Get).OfType<OutpostSite>().First();
-            var near = new NearOutposts(new(new(Guid.NewGuid(), 42, world)));
+            var near = new NearOutposts(new OutpostSites(new(Guid.NewGuid(), 42, world)));
             var (slowest, seen) = (TimeSpan.Zero, 0d);
             for (var step = 0; step <= 2400; step++)
             {

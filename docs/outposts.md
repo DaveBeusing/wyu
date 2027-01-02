@@ -13,7 +13,8 @@ that was created before this feature have none.
 
 ## Saves
 
-`VolumeWorldSlot.CreateNew` writes the planner version into the manifest. A manifest without it means a world without
+`VolumeWorldSlot.CreateNew` writes the planner version into the manifest. New Summit Sea worlds also have
+[wrecks](wrecks.md), which share the list of changes. A manifest without it means a world without
 outposts. A save keeps only what the player took or opened, in at most 640 bytes, and names parts by their number in the
 plan.
 

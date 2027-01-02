@@ -1,0 +1,88 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using Groundwork.Voxels;
+
+namespace WorldsYetUnseen.Gameplay;
+
+/// <summary>The abandoned places of a world that parts stand on: outposts and wrecks. All members can be called from several threads.</summary>
+public interface IRuinSites
+{
+    /// <summary>All sites whose origin could be closer than a distance. The first call for a site designs it, which takes a few
+    /// milliseconds.</summary>
+    IEnumerable<OutpostSite> FindNear(PlanetVector position, double meters);
+
+    /// <summary>Whether trees and rocks stay away from this ground.</summary>
+    bool Covers(PlanetVector ground);
+}
+
+/// <summary>The wrecks of one world. Its planet already has their craters, and this adds the parts.</summary>
+public sealed class WreckSites : IRuinSites
+{
+    private readonly ReferencePlanet _planet;
+    private readonly ConcurrentDictionary<int, Lazy<OutpostSite?>> _sites = new();
+
+    public WreckSites(ReferencePlanet planet)
+    {
+        ArgumentNullException.ThrowIfNull(planet);
+        _planet = planet;
+    }
+
+    public ImmutableArray<WreckCrash> Crashes => _planet.Crashes;
+
+    /// <param name="index">Place in <see cref="Crashes"/>.</param>
+    public OutpostSite? Get(int index) => _sites.GetOrAdd(index, static (key, sites) => new(() => sites.Create(sites.Crashes[key])), this).Value;
+
+    public IEnumerable<OutpostSite> FindNear(PlanetVector position, double meters)
+    {
+        var up = ConstructionMath.Normalize(position);
+        var least = Math.Cos(Math.Min(Math.PI, meters / _planet.Descriptor.RadiusMeters));
+        for (var index = 0; index < Crashes.Length; index++)
+            if (ConstructionMath.Dot(Crashes[index].Up, up) >= least && Get(index) is { } site)
+                yield return site;
+    }
+
+    public bool Covers(PlanetVector ground) => _planet.Scorch(ground) > .6;
+
+    private OutpostSite? Create(WreckCrash crash)
+    {
+        var radius = _planet.Descriptor.RadiusMeters;
+        var surface = new GroundSurface(_planet);
+        if (!ConstructionAnchor.TryCreate(ConstructionMath.Scale(crash.Up, radius + surface.Height(crash.Up)), out var anchor))
+            return null;
+        var frame = anchor.Frame;
+        var (x, z) = (ConstructionMath.Dot(crash.Heading, frame.XAxis), ConstructionMath.Dot(crash.Heading, frame.ZAxis));
+        var length = Math.Sqrt(x * x + z * z);
+        var plan = WreckPlanner.Create(crash, (east, north) =>
+        {
+            var direction = ConstructionMath.Normalize(frame.ToWorld(new(east, 0, north)));
+            return frame.ToLocal(ConstructionMath.Scale(direction, radius + surface.Height(direction))).Y;
+        }, (x / length, z / length), Trees(crash));
+        return new(crash.Number, anchor, frame, plan);
+    }
+
+    // As many as stood there.
+    private int Trees(WreckCrash crash)
+    {
+        var most = _planet.Climate!.Evaluate(ConstructionMath.Scale(crash.Up, _planet.Descriptor.RadiusMeters)).Dominant switch
+        {
+            ClimateZone.Taiga or ClimateZone.TemperateForest or ClimateZone.TropicalForest => 7,
+            ClimateZone.Meadow or ClimateZone.Savanna => 2,
+            _ => 0,
+        };
+        return most == 0 ? 0 : most / 2 + (int)(crash.Seed % (ulong)most);
+    }
+}
+
+/// <summary>Several kinds of sites as one.</summary>
+public sealed class WorldRuins(params ImmutableArray<IRuinSites> kinds) : IRuinSites
+{
+    public IEnumerable<OutpostSite> FindNear(PlanetVector position, double meters) => kinds.SelectMany(kind => kind.FindNear(position, meters));
+
+    public bool Covers(PlanetVector ground)
+    {
+        foreach (var kind in kinds)
+            if (kind.Covers(ground))
+                return true;
+        return false;
+    }
+}

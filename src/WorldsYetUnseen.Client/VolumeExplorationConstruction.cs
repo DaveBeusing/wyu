@@ -412,7 +412,7 @@ internal sealed partial class VolumeExploration
         }
         if (outposts?.Intersects(box) == true)
         {
-            hold = "A part of the old outpost is in the way.";
+            hold = "An old part is in the way.";
             return null;
         }
         foreach (var owner in current.Items.Containers)

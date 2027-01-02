@@ -9,8 +9,8 @@ internal sealed partial class VolumeExploration
     private NearOutposts? _nearOutposts;
     private OutpostScene? _outposts;
 
-    /// <summary>The abandoned outposts of this world, or null for a world without any.</summary>
-    internal OutpostSites? Outposts { get; init; }
+    /// <summary>The outposts and wrecks of this world, or null for a world without any.</summary>
+    internal IRuinSites? Outposts { get; init; }
 
     /// <summary>Makes the outposts around a position the ones that hold, block and can be seen.</summary>
     private void ObserveOutposts(PlanetVector position)
@@ -105,10 +105,16 @@ internal sealed partial class VolumeExploration
             OutpostPartKind.Generator => Old("generator", Broken),
             OutpostPartKind.Battery => Old("battery", Broken),
             OutpostPartKind.Junction => Old("junction", Broken),
+            OutpostPartKind.Capsule => Wreck("Crashed capsule", "The hatch is open."),
+            OutpostPartKind.Section => Wreck("Broken hull", "Torn off by an impact."),
+            OutpostPartKind.Engine => Wreck("Burned engine", Broken),
+            OutpostPartKind.Tank => Wreck("Burst tank", "Empty."),
             _ => null,
         };
 
-        HudTarget Old(string name, string state) => new(HudTargetKind.Device, $"Old {name}",
+        HudTarget Old(string name, string state) => Wreck($"Old {name}", state);
+
+        HudTarget Wreck(string name, string state) => new(HudTargetKind.Device, name,
             [new(HudActionKind.Take, $"{Keys.Name(GameKey.Build)}, then {Keys.Name(GameKey.Dismantle)}", "take apart for materials")], state);
     }
 }

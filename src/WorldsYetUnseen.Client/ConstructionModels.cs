@@ -62,15 +62,22 @@ internal static class ConstructionModels
         var shape = Array.IndexOf(Types, type);
         if (shape < 0)
             return -1;
+        return TryTurn(Shapes[shape].Extent, extent, out rotation) ? shape : throw new ArgumentException("No device has this size.", nameof(extent));
+    }
+
+    /// <summary>The turn in the grid that gives a box another extent. One that keeps its top up comes first.</summary>
+    internal static bool TryTurn(Vector3 from, Vector3 to, out Quaternion rotation)
+    {
+        rotation = Quaternion.Identity;
         foreach (var orientation in Orientations)
         {
-            if (Vector3.Abs(Turn(orientation, Shapes[shape].Extent)) != extent)
+            if (Vector3.Abs(Turn(orientation, from)) != to)
                 continue;
             var (x, y, z) = (Turn(orientation, Vector3.UnitX), Turn(orientation, Vector3.UnitY), Turn(orientation, Vector3.UnitZ));
             rotation = Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1));
-            return shape;
+            return true;
         }
-        throw new ArgumentException("No device has this size.", nameof(extent));
+        return false;
     }
 
     /// <summary>The shape of a device or a bed that stands as it was made.</summary>

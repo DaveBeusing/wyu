@@ -252,7 +252,7 @@ public sealed partial class ReferencePlanet
             var supplied = HasOreAndCoal(candidate);
             scenic &= supplied;
             var rest = sea ? supplied ? coast : bareCoast : supplied ? plain : barePlain;
-            if (!scenic && rest.Count == 16 || !IsLevelGround(candidate))
+            if (!scenic && rest.Count == 16 || IsNearCrash(candidate) || !IsLevelGround(candidate))
                 continue;
             if (supplied && !CanWalkToOreAndCoal(candidate))
             {
@@ -304,7 +304,7 @@ public sealed partial class ReferencePlanet
             if (DistantHeight(rough) is < LowestStart or > HighestStart || !HasOreAndCoal(rough) || coast && FindWater(rough) is null)
                 continue;
             var candidate = Settle(rough);
-            if (IsMild(candidate) && (!coast || FindWater(candidate) is not null) && IsLevelGround(candidate) && CanWalkToOreAndCoal(candidate))
+            if (IsMild(candidate) && !IsNearCrash(candidate) && (!coast || FindWater(candidate) is not null) && IsLevelGround(candidate) && CanWalkToOreAndCoal(candidate))
                 yield return candidate;
         }
     }
@@ -366,7 +366,7 @@ public sealed partial class ReferencePlanet
     private bool IsShore(PlanetVector candidate) =>
         double.IsFinite(candidate.X) && double.IsFinite(candidate.Y) && double.IsFinite(candidate.Z) &&
         Math.Abs(Math.Sqrt(Dot(candidate, candidate)) - SummitSeaRadiusMeters) <= HighestStart &&
-        Math.Abs(Height(candidate) - GroundHeight(candidate)) < 1 && IsMild(candidate) && IsLevelGround(candidate);
+        Math.Abs(Height(candidate) - GroundHeight(candidate)) < 1 && IsMild(candidate) && !IsNearCrash(candidate) && IsLevelGround(candidate);
 
     private double Height(PlanetVector place) => Math.Sqrt(Dot(place, place)) - Descriptor.RadiusMeters;
 

@@ -97,7 +97,7 @@ internal sealed partial class ReferenceProps
             var water = climate?.WaterLevel(up) ?? found - ReferencePlants.InlandMeters;
             var sample = _biomes.Climate(foot);
             var (height, lake, level) = (found - water, climate is not null && water > 0, Dot(up, ground));
-            var size = .8f + (hash >> 16 & 255) / 640f;
+            var size = (.8f + (hash >> 16 & 255) / 640f) * Growth(up);
             int model;
             uint tint;
             if (index < ReferenceCover.Places)
