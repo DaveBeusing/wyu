@@ -32,7 +32,7 @@ A recording needs a directory that does not exist yet, room for a window of 1920
 - **Same picture**: 95 % of the outlines move by at most 2 pixels at a change, at most 5 % of them are lost, and the mean color changes by at most 2 % of white. Outlines are followed in blocks of 32 pixels up to 8 pixels far, so a larger movement counts as lost. The largest movement is reported too, because the issue asks for every outline.
 - **Mean color**: at most 2 % of white between two frames, in any third of the picture. A third also shows missing ground.
 - **Held picture**: no frame of a timed recording takes longer than 100 ms, the two changes included.
-- **Frame times**: with an earlier timed recording, median and 95 % of each phase are at most 1.0 ms longer.
+- **Frame times**: with an earlier timed recording, median and 95 % of each phase are at most 1.0 ms longer. The renderer presents in step with the display, so at 60 Hz the times are multiples of about 16.7 ms. This check finds missed frames, but not more GPU work that still fits into the same frame. The limit of #508 therefore also needs measured GPU times, which a recording does not contain yet.
 - Small pictures of two recordings are shown where they differ most. They are judged by eye.
 
 The flight returns to its own landing pad. A landing at another coast needs a new flight path and a route on a world with a sea.

@@ -627,6 +627,7 @@ internal static class Program
         }
         catch (Exception error)
         {
+            sceneView?.Recorder?.Fail(error);
             if (error is OperationCanceledException cancelled)
                 Console.Error.WriteLine(ExplorationCancellation.Describe(guardAllowance.TotalMilliseconds,
                     System.Diagnostics.Stopwatch.GetElapsedTime(guardStarted).TotalMilliseconds,

@@ -112,7 +112,7 @@ internal static class FlightCheck
             foreach (var (section, times) in Sections(flight))
                 if (before.TryGetValue(section, out var old))
                     Add(report, $"Frame times {section}", At(times, .5) <= At(old, .5) + FrameLimit && At(times, .95) <= At(old, .95) + FrameLimit,
-                        FormattableString.Invariant($"median and 95 % at most {FrameLimit:0.0} ms above the earlier flight"),
+                        FormattableString.Invariant($"median and 95 % at most {FrameLimit:0.0} ms above the earlier flight, display rate included"),
                         FormattableString.Invariant($"median {At(old, .5):0.0} to {At(times, .5):0.0} ms, 95 % {At(old, .95):0.0} to {At(times, .95):0.0} ms, longest {old[^1]:0.0} to {times[^1]:0.0} ms"));
             return;
         }
