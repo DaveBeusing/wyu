@@ -187,6 +187,7 @@ See [build and package verification](docs/build-bootstrap.md) and the [engine in
 | Volumetric exploration and flight | Workstation integration verified; reference performance qualification remains open |
 | Underground geology | Installed cave route verified; sun and head lamp light the cave worlds, visual approval open |
 | Biomes, fog and atmosphere | Workstation integration verified |
+| Filtered ground textures | On by default where the ground shows the bundled maps; `WYU_TERRAIN_FILTERING=off` disables it; visual approval and GPU time open |
 | Sunlight and shadows | On by default on Far Horizon worlds; `WYU_WP15=off` disables them |
 | Sunlit and shaded sides on plants and rocks | On by default with sunlight; `WYU_PROP_SUNLIGHT=off` disables it; visual approval and GPU time open |
 | Warm sunlight and blue skylight | On by default with sunlight; `WYU_SUN_COLOR=off` restores gray light; visual approval open |
