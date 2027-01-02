@@ -2,7 +2,7 @@ namespace WorldsYetUnseen.Gameplay;
 
 public enum GameplaySound { BasaltFootstep, OchreStoneFootstep, CraftThruster, ExteriorAir, CaveAir,
     TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep, RainWash, RainPatter, SnowFootstep, WadeFootstep,
-    ThunderCrack, ThunderRoll, ThunderRumble, WindLow, WindHigh }
+    ThunderCrack, ThunderRoll, ThunderRumble, WindLow, WindHigh, EngineRumble, EngineRoar }
 public enum GameplayAudioBus { Footsteps, Machinery, Environment, Actions, Thunder }
 public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loop);
 
@@ -13,7 +13,7 @@ public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loo
 /// </summary>
 public static class GameplayAudioRecipes
 {
-    public const string ContentRecipe = "wyu.original-audio.v8";
+    public const string ContentRecipe = "wyu.original-audio.v9";
 
     // Material IDs belong to the existing reference world's published material catalogue.
     // Missing/stale publication and unknown materials must not invent a footstep sound.
@@ -32,7 +32,7 @@ public static class GameplayAudioRecipes
     {
         GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep or GameplaySound.SlateFootstep or
             GameplaySound.SnowFootstep or GameplaySound.WadeFootstep => new(GameplayAudioBus.Footsteps, false),
-        GameplaySound.CraftThruster => new(GameplayAudioBus.Machinery, true),
+        GameplaySound.CraftThruster or GameplaySound.EngineRumble or GameplaySound.EngineRoar => new(GameplayAudioBus.Machinery, true),
         GameplaySound.ExteriorAir or GameplaySound.CaveAir or GameplaySound.RainWash or GameplaySound.RainPatter or
             GameplaySound.WindLow or GameplaySound.WindHigh => new(GameplayAudioBus.Environment, true),
         GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockPlace or GameplaySound.BlockDismantle =>
@@ -61,8 +61,8 @@ public static class GameplayAudioRecipes
             throw new ArgumentOutOfRangeException(nameof(sampleRate));
         if (recipe.Bus == GameplayAudioBus.Thunder)
             return CreateThunder(sound, sampleRate);
-        if (sound is GameplaySound.WindLow or GameplaySound.WindHigh)
-            return CreateWind(sound, sampleRate);
+        if (sound is GameplaySound.WindLow or GameplaySound.WindHigh or GameplaySound.EngineRumble or GameplaySound.EngineRoar)
+            return CreateBand(sound, sampleRate);
         int count = sound switch
         {
             GameplaySound.BasaltFootstep => sampleRate / 8,
@@ -162,11 +162,17 @@ public static class GameplayAudioRecipes
         return samples;
     }
 
-    // Steady noise in a band. The gusts come from the weather, so the loops themselves must not rise and fall.
-    private static float[] CreateWind(GameplaySound sound, int rate)
+    // Steady noise in a band. Gusts and throttle come from the game, so the loops themselves must not rise and fall.
+    private static float[] CreateBand(GameplaySound sound, int rate)
     {
-        // Together the two loops repeat only after 35 seconds.
-        var (seconds, upper, lower) = sound == GameplaySound.WindLow ? (5, 260, 50) : (7, 900, 450);
+        // Two loops always play together. Those of the wind repeat only after 35 seconds, those of an engine after 6.
+        var (seconds, upper, lower) = sound switch
+        {
+            GameplaySound.WindLow => (5, 260, 50),
+            GameplaySound.WindHigh => (7, 900, 450),
+            GameplaySound.EngineRumble => (2, 90, 35),
+            _ => (3, 1400, 180),
+        };
         // The end of the noise runs on under the start of the loop, which hides the seam.
         int count = seconds * rate, seam = rate / 4;
         var signal = new int[count + seam];

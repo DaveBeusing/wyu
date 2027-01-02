@@ -66,6 +66,7 @@ internal sealed partial class VolumeExploration : IDisposable
             var (direction, cameraUp) = WalkingView(after.Position, after.Heading);
             audio.ObserveListener(after, Vector3.Cross(direction, cameraUp));
             // Below the surface the wind is gone, as in a cave.
+            audio.Engine(default);
             audio.Ambience(cave?.Enclosure(after.Position) ?? (IsUnderWater(after.Position) ? 1 : 0));
             if (RainEnabled) audio.Rain(_rainLevel);
             audio.Wind(_windLevel);
@@ -95,6 +96,7 @@ internal sealed partial class VolumeExploration : IDisposable
         try
         {
             audio.ObserveCommittedCraft(player, craft, active, Vector3.Cross(direction, up));
+            audio.Engine(default);
             if (RainEnabled) audio.Rain(_rainLevel);
             audio.Wind(_windLevel);
             ObserveThunder(audio, player.Position);
@@ -107,9 +109,9 @@ internal sealed class GameplayAudioRuntime : IDisposable
     private readonly SpatialAudioMixer mixer;
     private readonly WindowsAudioOutput? output;
     private readonly GameplayAudioEvidence? evidence;
-    private AudioVoiceId machine, exterior, cave, rainWash, rainPatter, windLow, windHigh;
-    private const int RainBus = 4, ThunderBus = 5, WindLowBus = 6, WindHighBus = 7;
-    private bool rainAudible, windAudible;
+    private AudioVoiceId machine, exterior, cave, rainWash, rainPatter, windLow, windHigh, engineRumble, engineRoar;
+    private const int RainBus = 4, ThunderBus = 5, WindLowBus = 6, WindHighBus = 7, RumbleBus = 8, RoarBus = 9;
+    private bool rainAudible, windAudible, engineAudible;
     private const int ActionCapacity = 8;
     private readonly (GameplaySound Sound, PlanetVector Position)[] actions = new (GameplaySound, PlanetVector)[ActionCapacity];
     private int actionCount;
@@ -126,7 +128,7 @@ internal sealed class GameplayAudioRuntime : IDisposable
     {
         this.evidence = evidence;
         var clips=Enum.GetValues<GameplaySound>().Select(s=>new PcmClip(GameplayAudioRecipes.CreatePcm(s,48_000),48_000)).ToArray();
-        mixer=new SpatialAudioMixer(new(32,48_000,256,256,WindHighBus + 1),clips);
+        mixer=new SpatialAudioMixer(new(32,48_000,256,256,RoarBus + 1),clips);
         mixer.SetOutputSilenced(true);
         mixer.TrySetMasterGain(0); if (openDevice) output=new WindowsAudioOutput(mixer);
     }
@@ -272,6 +274,33 @@ internal sealed class GameplayAudioRuntime : IDisposable
             mixer.TrySetPosition(windHigh, listener);
         }
         evidence?.Observe(AudioCommandKind.Wind, low && high, first: level * environment);
+    }
+    /// <summary>The main engine around the crew. Silence starts no voice and sends no command.</summary>
+    internal void Engine(EngineMix mix)
+    {
+        bool running = mix.Rumble > 0 || mix.Roar > 0;
+        if (suspended || !running && !engineAudible) return;
+        bool rumble = mixer.TrySetBusGain(RumbleBus, mix.Rumble * effects);
+        bool roar = mixer.TrySetBusGain(RoarBus, mix.Roar * effects);
+        // A refused gain keeps the last one, so silence has to be sent again.
+        engineAudible = running || !rumble || !roar;
+        if (running && rumble && roar)
+        {
+            if (engineRumble.Value == 0) mixer.TryPlay((int)GameplaySound.EngineRumble, listener, 100, 1, RumbleBus, 192, true, out engineRumble);
+            if (engineRoar.Value == 0) mixer.TryPlay((int)GameplaySound.EngineRoar, listener, 100, 1, RoarBus, 192, true, out engineRoar);
+            mixer.TrySetPosition(engineRumble, listener);
+            mixer.TrySetPosition(engineRoar, listener);
+        }
+        evidence?.Observe(AudioCommandKind.Engine, rumble && roar, first: mix.Rumble * effects, second: mix.Roar * effects);
+    }
+    /// <summary>The cabin of a flying craft. It keeps out air, rain and wind, which return with the first step on the ground.</summary>
+    internal void Cabin()
+    {
+        if (suspended) return;
+        mixer.TrySetBusGain(2, 0);
+        mixer.TrySetBusGain(3, 0);
+        Rain(0);
+        Wind(0);
     }
     /// <summary>Plays the thunder of one bolt from its direction. The mix already holds the loss over the distance.</summary>
     internal void Thunder(in ThunderClap clap, in ThunderMix mix)
