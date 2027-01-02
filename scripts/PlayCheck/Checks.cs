@@ -35,6 +35,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         new("solid", 24, static checks => checks.SolidTrees()),
         new("ridge-layers", 13, static checks => checks.Viewpoint("ridge-layers", measure: false)),
         new("autosave", 340, static checks => checks.AutosaveAfterLanding(), OnRequest: true),
+        new("viewpoints", 150, static checks => checks.FixedViewpoints(), OnRequest: true),
     ];
 
     internal const string WorldName = "testwelt";
@@ -997,6 +998,37 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         report.AddPicture(name, shows, picture);
         game.Close();
         return picture;
+    }
+
+    /// <summary>One picture and the frame times of each view whose clock stands still. Two builds can be compared by them.</summary>
+    private void FixedViewpoints()
+    {
+        string[] views = ["cave-mouth", "gorge", "forest-floor", "lake", "coast", "snow-night", "base-night", "orbit", "orbit-horizon"];
+        Directory.CreateDirectory(data);
+        foreach (var view in views)
+            Check($"Fixed viewpoint {view}", 504, Invariant($"a scene that is not blank and {FrameTimes.FewestFrames} measured frames. The times have no limit"), () =>
+            {
+                RequireFeature(contains("orbit-horizon"), "This build has no fixed viewpoints.");
+                var table = Path.Combine(data, $"frames-{view}.csv");
+                using var game = start(["--scene-view", view], new() { ["WYU_DIAG_GPU"] = table });
+                if (view.StartsWith("orbit", StringComparison.Ordinal))
+                {
+                    game.UntilText("Flight: Orbit", 90);
+                    game.Until(() => !game.Sidebar.Contains("Flight:", StringComparison.Ordinal), "the held orbit", 30);
+                }
+                else
+                    game.UntilText("F3 console", 60);
+                // The wait for the notice also lets plants, distant hills and clouds settle.
+                var picture = game.CaptureView();
+                report.AddPicture(view, $"Fixed viewpoint {view}, {picture.Width}x{picture.Height}", picture);
+                game.Wait(FrameTimes.Seconds * 1000 + 500);
+                game.Close();
+                var times = FrameTimes.Read(File.ReadLines(table));
+                var (mean, deviation) = picture.Brightness(new(.3, .1, .95, .95));
+                var seen = Invariant($"GPU median {times.Median:F2} ms, p95 {times.High:F2} ms, {times.PerSecond:F0} pictures per second, {times.Frames} frames, brightness {mean:F0} ± {deviation:F1}");
+                Require(deviation >= 1 && times.Frames >= FrameTimes.FewestFrames, seen);
+                return seen;
+            });
     }
 
     /// <summary>Records one result. A failed check does not stop the run: what follows restores its own menu state or fails too.</summary>

@@ -171,7 +171,7 @@ internal sealed partial class VolumeExploration
                 string? transition = null;
                 ulong? handoffTick = null;
                 SkyPixels[]? beforeSky = null;
-                for (var step = 0; step < steps; step++)
+                for (var step = 0; step < steps && !HoldsFlight(flight); step++)
                 {
                     var next = flight.Propose();
                     if (far && Length(next.Position) <= FlightBoundary(next.Position))
@@ -377,7 +377,10 @@ internal sealed partial class VolumeExploration
                 var routeSubmit = route is null ? 0 : Stopwatch.GetTimestamp();
                 long routeObserved = 0;
                 // Flight and camera stand at the same step, so the numbers belong to this frame.
-                if (!scripted)
+                // A picture of the held view shows no text.
+                if (!scripted && HoldsFlight(flight) && returnTerrain?.Generated.IsCompleted == true)
+                    HideInstruments();
+                else if (!scripted)
                     ShowInstruments(ReadFlight(flight));
                 try
                 {
@@ -1041,7 +1044,7 @@ internal sealed partial class VolumeExploration
             return ApplyAtmosphere(new(view, legacyEye, legacyForward, legacyUp, 0.95f,
                 0.08f, FlightViewFarPlane, Vector4.One, Sky), Atmosphere(legacyEye, visualClock.Tick, visualClock.Fraction));
         }
-        var (forward, up) = ProceduralGlobe.ViewBasis(position, heading);
+        var (forward, up) = ProceduralGlobe.ViewBasis(position, heading, _sceneView?.Orbit?.Tilt ?? ProceduralGlobe.FlightTilt);
         var eye = FlightEye(position);
         var weather = Atmosphere(eye, visualClock.Tick, visualClock.Fraction);
         var camera = ApplySky(ApplyAtmosphere(new(view, eye, forward, up, ProceduralGlobe.FieldOfView,

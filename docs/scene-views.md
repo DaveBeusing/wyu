@@ -43,13 +43,41 @@ orbit from there passes through the clouds.
 
 The two `rain-` views add `--preview-rain`. Their showers last about 20 seconds, so take a picture early.
 
-- The clock runs on from the given tick. Take a picture soon after the start; the light changes visibly within half a minute.
+- The clock runs on from the given tick, except in the fixed viewpoints below. Take a picture soon after the start; the light changes visibly within half a minute.
 - Every start creates a new free test world under `%LOCALAPPDATA%\WorldsYetUnseen\SceneViews`. Other saves are never opened. The folder can be deleted at any time.
 - The usual controls work, including F2 and F3. For a comparison, change one setting, for example `WYU_SCENE_COLOR` or `WYU_NIGHT_SKY_CATALOGUE`, and start the same view again.
 - Clouds, aurora and fog still need the renderer's admission. The status line on screen says whether they are drawn.
 
 `--volume-aurora-contract-proof` checks without a GPU that each view has the promised weather, light and aurora phase at
 the first start candidate. The game confirms the start place against its collision and may choose the next candidate.
+
+## Fixed viewpoints for image checks
+
+Refs #504. These nine views are the one set that later image checks compare by name. Place, clock, weather and camera stand
+still, so two builds draw the same scene for as long as the game runs.
+
+| View | Shows | World | Tick | Heading / pitch (rad) |
+| --- | --- | --- | ---: | --- |
+| `cave-mouth` | mouth of the caves at close range | Ember Caves, seed 42 | 9,000 | 0 / -0.30 |
+| `gorge` | gorge with walls of about 40 degrees on both sides | Summit Sea, seed 22 | 81,600 | 4.97 / 0.12 |
+| `forest-floor` | dense forest at high sun, a trunk and a rock within 3 m and more up to 30 m away | Summit Sea, seed 22 | 84,600 | 2.79 / -0.12 |
+| `lake` | mountain lake below a slope, low evening sun | Summit Sea, seed 22 | 126,600 | 3.40 / -0.08 |
+| `coast` | flat beach in the sun, 32 m from the water, open sea up to the horizon | Summit Sea, seed 22 | 124,200 | 1.31 / -0.05 |
+| `snow-night` | snowy ground below a ridge at night while it snows | Summit Sea, seed 22 | 634,200 | 1.31 / 0 |
+| `base-night` | shelter with generator, battery, smelter, workbench, heater, bed and cables at night | Summit Sea, seed 22 | 63,900 | -1.66 / 0 |
+| `orbit` | the planet from orbit by day, with the camera of the flight | Summit Sea, seed 22 | 41,000 | flight step 3,000 |
+| `orbit-horizon` | the same place in orbit, looking over the horizon | Summit Sea, seed 22 | 41,000 | flight step 3,000 |
+
+- Heading 0 looks towards the sunrise and a quarter turn towards the cold pole. The caves have no clock of the day.
+- The views on Summit Sea use everything that the settings menu offers: cloud layers, ground fog, distant hills and shadows of trees and rocks.
+- The orbit views take off by themselves and stop about six seconds after the start of the flight. The text of the flight disappears when the picture is ready.
+- The clouds are still sampled over several frames, so pictures of the same build differ by a little noise.
+- The base has no lamps yet. They belong into `ViewpointBase` once the game has them.
+- Worlds with a new landscape recipe need new places. The gameplay tests (`--viewpoints-only`) and
+  `--volume-aurora-contract-proof` fail when a place loses its walls, water, snow, trees, light or weather.
+
+`scripts/PlayCheck` takes a picture and the frame times of all nine with `--only viewpoints`. `WYU_DIAG_GPU=<file>` writes
+the GPU time of every frame to a table when the game ends. It works with every view and every start of the game.
 
 ## Distant terrain opt-in
 

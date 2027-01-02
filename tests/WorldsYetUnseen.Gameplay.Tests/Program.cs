@@ -189,6 +189,10 @@ internal static class Program
             (nameof(ReferenceViewpointTests.SteepGroundStillStopsThePlayer), ReferenceViewpointTests.SteepGroundStillStopsThePlayer),
             (nameof(ReferenceViewpointTests.SteepEdgesDoNotFreezeThePlayer), ReferenceViewpointTests.SteepEdgesDoNotFreezeThePlayer),
             (nameof(ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer), ReferenceViewpointTests.CaveSurfaceDoesNotHoldThePlayer),
+            (nameof(SummitSeaViewpointTests.ViewpointsAreConfirmedStarts), SummitSeaViewpointTests.ViewpointsAreConfirmedStarts),
+            (nameof(SummitSeaViewpointTests.ViewpointsShowTheirLandscape), SummitSeaViewpointTests.ViewpointsShowTheirLandscape),
+            (nameof(SummitSeaViewpointTests.LightAndWeatherFitTheViewpoints), SummitSeaViewpointTests.LightAndWeatherFitTheViewpoints),
+            (nameof(SummitSeaViewpointTests.BaseStandsInFrontOfItsViewpoint), SummitSeaViewpointTests.BaseStandsInFrontOfItsViewpoint),
             (nameof(WalkingGapTests.SteepGroundAndWallsDoNotTrapThePlayer), WalkingGapTests.SteepGroundAndWallsDoNotTrapThePlayer),
             (nameof(WalkingGapTests.LeaningWallsAreNotClimbed), WalkingGapTests.LeaningWallsAreNotClimbed),
         ];

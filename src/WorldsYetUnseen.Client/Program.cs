@@ -175,6 +175,8 @@ internal static class Program
                 Console.Error.WriteLine(SceneView.Usage);
                 return 2;
             }
+            if (sceneView.World == VolumeWorldSlot.WorldProfile.Cave)
+                return await RunExplorationAsync(["--new-world"], null, sceneView: sceneView).ConfigureAwait(false);
             args = sceneView.Arguments;
         }
         if (args is ["--volume-aurora-contract-proof"])
@@ -183,7 +185,7 @@ internal static class Program
         {
             try
             {
-                var options = VolumeAuroraOptions.Parse(args[1..]);
+                var options = VolumeAuroraOptions.Parse(args[1..]) with { GlobeSky = sceneView?.Orbit is not null };
                 if (options.PreviewTreeCutouts) VolumeTreeMaterialPreview.Configure(args);
                 Console.WriteLine(options.PreviewActivity.HasValue
                     ? "Playable Aurora: explicit visual activity preview; saved clock and hazard schedule remain unchanged."
@@ -612,7 +614,7 @@ internal static class Program
             await GameHost.RunExplorationAsync(seed, warp, diagnostics, stop.Token,
                 settingsDirectory: previewData is not null ? Path.Combine(previewData, "Settings") : null,
                 saveRoot: saveRoot,
-                saveSmoke: saveSmoke || flightSmoke ? args[1] : null, flightSmoke: flightSmoke, freeTestWorld: freeTestWorld || treeMaterialPreview || volumeAurora?.FreeTestWorld == true,
+                saveSmoke: saveSmoke || flightSmoke ? args[1] : null, flightSmoke: flightSmoke, freeTestWorld: freeTestWorld || treeMaterialPreview || volumeAurora?.FreeTestWorld == true || sceneView is not null,
                 constructionContinue: constructionContinue, constructionMotion: constructionMotion, constructionMeasure: constructionMeasure,
                 terrainEditProof: terrainEditProof, twilightPreview: previewData is not null, treeMaterialPreview: treeMaterialPreview,
                 volumeAurora: volumeAurora, sceneView: sceneView)
