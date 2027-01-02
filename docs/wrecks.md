@@ -15,7 +15,7 @@ generator cannot change the ground. Cave worlds and every world that was created
   Every part is partly in the ground, and no two are inside each other. Parts have a free position, not the grid of an
   outpost.
 - `ReferencePlanet.Scorch` says how much fire reached a place. The ground is darker there, trees and stones stay away
-  from the middle, and plants around it are smaller, because they are younger.
+  from the middle and from every part, and plants around it are smaller, because they are younger.
 - Wrecks have no names and no text that decides a story.
 
 A player can walk against a wreck, search its crates and take its parts apart, as in an outpost.
@@ -37,7 +37,7 @@ needs a new `WreckPlanner.Version`, and worlds of the old version need the old r
 
 - Outposts and wrecks share 640 bytes for changes. That is enough for about 50 of them. Then a part stays where it is, and
   the game says so.
-- At most 72 parts for one wreck, and never more than one wreck within 600 m.
+- At most 72 parts for one wreck. Wrecks are about 1.3 km apart, and the closest two in 20 worlds 988 m.
 - A stream of props has at most 64 models. Wrecks add eight, which left no room in worlds with distant plants. Ghosts of
   blocks that are turns of each other therefore share one model.
 

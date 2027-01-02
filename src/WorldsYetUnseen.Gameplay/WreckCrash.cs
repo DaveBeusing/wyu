@@ -175,14 +175,17 @@ internal sealed class WreckMap
     }
 
     /// <summary>The crash whose impact is closer than <see cref="WreckCrash.ClearanceMeters"/>, or null.</summary>
-    internal WreckCrash? Find(PlanetVector place)
+    internal WreckCrash? Find(PlanetVector place) => FindIndex(place) is >= 0 and var index ? _crashes[index] : null;
+
+    /// <summary>The same as a place in the list of crashes, or -1.</summary>
+    internal int FindIndex(PlanetVector place)
     {
         var flat = ConstructionMath.Scale(place, _radius / ConstructionMath.Length(place));
         var near = _cells[Place(Cell(flat.X), Cell(flat.Y), Cell(flat.Z))];
         if (near.First == 0)
-            return null;
+            return -1;
         var (first, second) = (Away(near.First), near.Second == 0 ? double.MaxValue : Away(near.Second));
-        return Math.Min(first, second) >= WreckCrash.ClearanceMeters ? null : _crashes[(first <= second ? near.First : near.Second) - 1];
+        return Math.Min(first, second) >= WreckCrash.ClearanceMeters ? -1 : (first <= second ? near.First : near.Second) - 1;
 
         double Away(ushort entry) => ConstructionMath.Length(ConstructionMath.Subtract(ConstructionMath.Scale(_crashes[entry - 1].Up, _radius), flat));
     }

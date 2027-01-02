@@ -19,7 +19,9 @@ public interface IRuinSites
 public sealed class WreckSites : IRuinSites
 {
     private readonly ReferencePlanet _planet;
-    private readonly ConcurrentDictionary<int, Lazy<OutpostSite?>> _sites = new();
+    private readonly ConcurrentDictionary<int, Lazy<Wreck?>> _sites = new();
+
+    private sealed record Wreck(OutpostSite Site, ImmutableArray<Footprint> Ground);
 
     public WreckSites(ReferencePlanet planet)
     {
@@ -30,7 +32,9 @@ public sealed class WreckSites : IRuinSites
     public ImmutableArray<WreckCrash> Crashes => _planet.Crashes;
 
     /// <param name="index">Place in <see cref="Crashes"/>.</param>
-    public OutpostSite? Get(int index) => _sites.GetOrAdd(index, static (key, sites) => new(() => sites.Create(sites.Crashes[key])), this).Value;
+    public OutpostSite? Get(int index) => Find(index)?.Site;
+
+    private Wreck? Find(int index) => _sites.GetOrAdd(index, static (key, sites) => new(() => sites.Create(sites.Crashes[key])), this).Value;
 
     public IEnumerable<OutpostSite> FindNear(PlanetVector position, double meters)
     {
@@ -41,9 +45,52 @@ public sealed class WreckSites : IRuinSites
                 yield return site;
     }
 
-    public bool Covers(PlanetVector ground) => _planet.Scorch(ground) > .6;
+    public bool Covers(PlanetVector ground)
+    {
+        // Every plant asks this, so it allocates nothing.
+        var index = _planet.FindCrash(ground);
+        if (index < 0)
+            return false;
+        if (Crashes[index].Scorch(ground, _planet.Descriptor.RadiusMeters) > .6)
+            return true;
+        if (Find(index) is not { } wreck)
+            return false;
+        var local = wreck.Site.Frame.ToLocal(ground);
+        foreach (ref readonly var part in wreck.Ground.AsSpan())
+            if (part.Covers(local.X, local.Z))
+                return true;
+        return false;
+    }
 
-    private OutpostSite? Create(WreckCrash crash)
+    /// <summary>Ground below a part, as a rectangle along its longer side.</summary>
+    private readonly record struct Footprint(double X, double Z, double AlongX, double AlongZ, double Length, double Width)
+    {
+        // Radius of the largest stone, so that none beside a part reaches into it.
+        private const double PlantMargin = 1.2;
+
+        internal static Footprint Of(ConstructionBox box)
+        {
+            var (a, b, c) = (Side(box.XAxis, box.HalfExtent.X), Side(box.YAxis, box.HalfExtent.Y), Side(box.ZAxis, box.HalfExtent.Z));
+            var longest = Square(a) >= Square(b) && Square(a) >= Square(c) ? a : Square(b) >= Square(c) ? b : c;
+            var size = Math.Sqrt(Square(longest));
+            var (x, z) = (longest.X / size, longest.Z / size);
+            return new(box.Center.X, box.Center.Z, x, z, Reach(x, z) + PlantMargin, Reach(-z, x) + PlantMargin);
+
+            double Reach(double x, double z) => Math.Abs(a.X * x + a.Z * z) + Math.Abs(b.X * x + b.Z * z) + Math.Abs(c.X * x + c.Z * z);
+            static (double X, double Z) Side(PlanetVector axis, double half) => (axis.X * half, axis.Z * half);
+            static double Square((double X, double Z) side) => side.X * side.X + side.Z * side.Z;
+        }
+
+        internal bool Covers(double x, double z)
+        {
+            (x, z) = (x - X, z - Z);
+            return Math.Abs(x * AlongX + z * AlongZ) < Length && Math.Abs(z * AlongX - x * AlongZ) < Width;
+        }
+    }
+
+    private static readonly ConstructionFrame Flat = new(default, new(1, 0, 0), new(0, 1, 0), new(0, 0, 1));
+
+    private Wreck? Create(WreckCrash crash)
     {
         var radius = _planet.Descriptor.RadiusMeters;
         var surface = new GroundSurface(_planet);
@@ -57,10 +104,8 @@ public sealed class WreckSites : IRuinSites
             var direction = ConstructionMath.Normalize(frame.ToWorld(new(east, 0, north)));
             return frame.ToLocal(ConstructionMath.Scale(direction, radius + surface.Height(direction))).Y;
         }, (x / length, z / length), Trees(crash));
-        return new(crash.Number, anchor, frame, plan)
-        {
-            Wear = RuinWear.Create(plan, _planet.Climate!.Evaluate(anchor.Position), static (_, _) => 0, default, static (_, _, _) => ReferenceCoverKind.None),
-        };
+        var wear = RuinWear.Create(plan, _planet.Climate!.Evaluate(anchor.Position), static (_, _) => 0, default, static (_, _, _) => ReferenceCoverKind.None);
+        return new(new(crash.Number, anchor, frame, plan) { Wear = wear }, [.. plan.Parts.Select(static part => Footprint.Of(part.Box(Flat)))]);
     }
 
     // As many as stood there.

@@ -98,6 +98,9 @@ public sealed partial class ReferencePlanet
     /// <summary>Whether an impact is so close that no game begins and no outpost stands here.</summary>
     public bool IsNearCrash(PlanetVector place) => _wrecks?.Find(place) is not null;
 
+    /// <summary>Place in <see cref="Crashes"/> of the crash that is as close, or -1.</summary>
+    internal int FindCrash(PlanetVector place) => _wrecks?.FindIndex(place) ?? -1;
+
     /// <summary>How much fire and impact of a crash left at a place, from 0 to 1.</summary>
     public double Scorch(PlanetVector place) => _wrecks?.Find(place) is { } crash ? crash.Scorch(place, Descriptor.RadiusMeters) : 0;
 
