@@ -55,7 +55,8 @@ internal sealed partial class VolumeExploration
         if (overlay is null)
             return;
         overlay.Mirror = _hudText;
-        if (overlay.Interface is not { } shown)
+        // The page that covers the window says more. Behind it, a hold would fade out over the first picture of the world.
+        if (overlay.Interface is not { } shown || Loading is not null)
             return;
         var waits = state.Hold?.IsExclusive == true;
         var look = AudioSettings.Look;

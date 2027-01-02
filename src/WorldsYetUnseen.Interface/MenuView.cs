@@ -307,8 +307,11 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
         if (to > 0 && to < state.Draft.Length && char.IsLowSurrogate(state.Draft[to]))
             to--;
         var caret = box.Left + 4 + sketch.Measure(state.Draft[from..state.Caret], TextStyle.Body).Width;
-        Middle(sketch, box with { Left = box.Left + 4 }, state.Draft[from..to], One, palette.Paper);
-        sketch.Fill(new(caret, box.Top, caret + 2, box.Bottom), palette.Signal);
+        if (state.IsMarked)
+            sketch.Fill(new(box.Left + 2, box.Top, caret + 2, box.Bottom), palette.Signal, Metrics.Corner);
+        Middle(sketch, box with { Left = box.Left + 4 }, state.Draft[from..to], One, state.IsMarked ? palette.Ink : palette.Paper);
+        if (!state.IsMarked)
+            sketch.Fill(new(caret, box.Top, caret + 2, box.Bottom), palette.Signal);
     }
 
     private static void Details(MenuState state, Box box, bool compact, Palette palette, Sketch sketch)
@@ -525,7 +528,7 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string Words(MenuState state, MenuControl control) => state.Asking?.Id == control.Id && state.Mode == MenuMode.Edit
-        ? state.Draft.Insert(state.Caret, "|")
+        ? state.IsMarked ? $"[{state.Draft}]" : state.Draft.Insert(state.Caret, "|")
         : state.Asking?.Id == control.Id && state.Mode == MenuMode.Listen ? "Press a key" : control switch
         {
             MenuAmount amount => Number(amount.Amount),
