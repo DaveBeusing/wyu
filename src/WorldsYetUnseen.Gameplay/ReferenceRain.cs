@@ -25,7 +25,7 @@ public static class ReferenceRain
         var radius = (float)planet.RadiusMeters;
         var biome = weather.EvaluateCloudBiome(position);
         if (!ReferenceCloudWeather.TryEvaluate(planet.Seed, radius, tick, fraction, cloudiness, biome, out var clouds) ||
-            !ReferenceCloudLayers.TryEvaluate(planet.Seed, radius, tick, fraction, cloudiness, biome, out var layers))
+            !ReferenceCloudLayers.TryEvaluate(planet.Seed, radius, tick, fraction, cloudiness, biome, out var layers, weather.HasHighMountains))
             return 0;
         var altitude = Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z) - planet.RadiusMeters;
         return Strength(cloudiness, clouds.Stratus.Weight + clouds.Cumulonimbus.Weight) *

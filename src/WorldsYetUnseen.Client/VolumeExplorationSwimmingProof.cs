@@ -24,7 +24,7 @@ internal sealed partial class VolumeExploration
     /// Each takes one window.</summary>
     internal static async Task<string> VerifySwimmingAsync(WorldSafetyPorts world, ulong seed, bool lake, bool landing, CancellationToken token)
     {
-        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.SummitSea);
+        var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), seed, ReferenceWorld.AlpineSummitSea);
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null, freeTestWorld: true);
         using var terrain = exploration.CreateTerrain(restore: false);
         var (level, name) = (0d, "the sea");
@@ -143,7 +143,8 @@ internal sealed partial class VolumeExploration
                 items = InventoryOperations.Equip(items, tool).State;
             inventory = inventory with { Items = items };
             var diver = state with { Position = Scale(up, planet.Descriptor.RadiusMeters + level - 2) };
-            Check(ConstructionAnchor.TryCreate(Add(diver.Position, Scale(heading, 2.5)), out var anchor), "The water has no grid.");
+            // Away from the shore, where the ground falls.
+            Check(ConstructionAnchor.TryCreate(Add(diver.Position, Scale(heading, -2.5)), out var anchor), "The water has no grid.");
             using var lease = terrain.TryRead() ?? throw new InvalidOperationException("The ground below the water cannot be read.");
             BaseChange? Plan(PlanetVector body) => PlanConstruction(lease, inventory, diver with { Position = body },
                 new(exploration._buildSession, 1, inventory, exploration._published, new(anchor, 0, 0, 0, ConstructionBlockType.Cube, 0), 0, false), out reason);
@@ -219,11 +220,21 @@ internal sealed partial class VolumeExploration
             throw new InvalidOperationException("The lake has no bank.");
         }
 
-        // Water of this depth with land behind it.
+        // Water of this depth with land behind it, in front of the start or else at the nearest gentle coast.
+        // The start can look at a mountain, with the sea behind it.
         (PlanetVector Deep, PlanetVector Shore, double Distance) FindBeach(double water)
         {
             var start = planet.FindSpawnCandidates().First();
-            var ahead = planet.StartHeading(start);
+            if (FindWay(start, planet.StartHeading(start), water) is { } seen)
+                return seen;
+            foreach (var coast in FindBeaches(planet).Where(static coast => coast.Steepest < .9).OrderBy(coast => Length(Subtract(coast.Land, start))))
+                if (FindWay(coast.Land, Unit(Subtract(coast.Deep, coast.Land)), water) is { } beach)
+                    return beach;
+            throw new InvalidOperationException("The planet has no beach.");
+        }
+
+        (PlanetVector Deep, PlanetVector Shore, double Distance)? FindWay(PlanetVector start, PlanetVector ahead, double water)
+        {
             PlanetVector? land = null;
             for (var meters = 0; meters < 600; meters++)
             {
@@ -234,7 +245,7 @@ internal sealed partial class VolumeExploration
                 if (height < -water && land is { } beach)
                     return (place, beach, Length(Subtract(place, beach)));
             }
-            throw new InvalidOperationException("The start has no beach.");
+            return null;
         }
     }
 }

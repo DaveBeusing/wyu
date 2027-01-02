@@ -95,7 +95,7 @@ internal sealed partial class VolumeExploration
         _rainFall = first || Math.Abs(gap) < RainSettled ? _rainStrength.Value : _rainFall + gap * RainEase;
         var change = _rainSnowTarget - _rainSnow;
         _rainSnow = first || Math.Abs(change) < RainSettled ? _rainSnowTarget : _rainSnow + change * RainEase;
-        if (_rainFall > 0) UpdateRainShelter(terrain, foot);
+        if (_rainFall > 0 || _thunder?.Pending == true) UpdateRainShelter(terrain, foot);
         if (_audio is null) return;
         // Snow falls without a sound.
         var target = _rainFall > 0 ? _rainFall * (1 - _rainSnow) * _rainShelter!.Exposure(foot) : 0;

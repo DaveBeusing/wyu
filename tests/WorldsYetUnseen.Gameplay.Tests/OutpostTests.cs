@@ -90,7 +90,7 @@ internal static class OutpostTests
     /// <summary>Places, plans and contents depend on the seed alone, never on the order in which a player meets them.</summary>
     internal static void EveryDirectionFindsTheSameOutposts()
     {
-        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea })
+        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea, ReferenceWorld.AlpineSummitSea })
         {
             var (first, second) = (Sites(world, 42), Sites(world, 42));
             var start = new ReferencePlanet(Guid.NewGuid(), 42, world).PredictSpawn()!.Value;
@@ -133,10 +133,11 @@ internal static class OutpostTests
     internal static void PlansStayTheSameUnderTheirVersion()
     {
         const int Version = 1;
-        const string Flat = "F9776FC0CABE38F3", FarHorizon = "85C37584F0269837", SummitSea = "DA3821DF4D3FC629";
+        const string Flat = "F9776FC0CABE38F3", FarHorizon = "85C37584F0269837", SummitSea = "DA3821DF4D3FC629",
+            AlpineSummitSea = "68D8B1F9CD728A53";
         var level = new OutpostGround(static (_, _) => 0);
         var flat = Hash(Enumerable.Range(0, 200).Select(seed => Describe(OutpostPlanner.Create((ulong)seed, level))));
-        var worlds = new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea }.Select(static world => Hash(new ulong[] { 42, 7 }.SelectMany(seed =>
+        var worlds = new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea, ReferenceWorld.AlpineSummitSea }.Select(static world => Hash(new ulong[] { 42, 7 }.SelectMany(seed =>
         {
             var sites = Sites(world, seed);
             var start = new ReferencePlanet(Guid.NewGuid(), seed, world).PredictSpawn()!.Value;
@@ -144,8 +145,8 @@ internal static class OutpostTests
                 ? FormattableString.Invariant($"{number} {site.Anchor.Position.X:F2} {site.Anchor.Position.Y:F2} {site.Anchor.Position.Z:F2} {Describe(site.Plan)}")
                 : FormattableString.Invariant($"{number} empty"));
         }))).ToArray();
-        Check(OutpostPlanner.Version == Version && flat == Flat && worlds[0] == FarHorizon && worlds[1] == SummitSea,
-            $"The plans of version {OutpostPlanner.Version} are {flat}, {worlds[0]} and {worlds[1]}.");
+        Check(OutpostPlanner.Version == Version && flat == Flat && worlds[0] == FarHorizon && worlds[1] == SummitSea && worlds[2] == AlpineSummitSea,
+            $"The plans of version {OutpostPlanner.Version} are {flat}, {string.Join(" and ", worlds)}.");
 
         static string Describe(OutpostPlan? plan) => plan is null ? "none" : string.Join(';', plan.Parts.Select((part, index) =>
         {
@@ -242,7 +243,7 @@ internal static class OutpostTests
     /// <summary>A player walks on the published ground from outside into every room, with the movement and the collision of the game.</summary>
     internal static void APlayerWalksIntoEveryRoom()
     {
-        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea })
+        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea, ReferenceWorld.AlpineSummitSea })
         {
             var planet = new ReferencePlanet(Guid.NewGuid(), 42, world);
             var sites = new OutpostSites(planet);

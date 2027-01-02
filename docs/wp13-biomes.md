@@ -102,6 +102,15 @@ The first frames after loading run code that nothing has called before. In ten r
 
 `WYU_PREPARE_CODE=off` restores the previous start for comparisons. With `WYU_WP13_MEASURE=on`, `prepare-code` measures the background work and `first-steps` the time from the loaded terrain to the third step, with the methods compiled in it.
 
+The plant models, the globe plan and the tables of the planet recipe are the same for every planet. They are built in the background at the same time, so opening a world no longer builds them. `WYU_PREPARE_CODE=off` turns this off too. Container with four cores and no GPU, five new processes each, from creating the planet to the first planned step with 600 ms of waiting in place of the graphics start:
+
+| Median (range) in ms, seed 42 | Before | Prepared |
+| --- | ---: | ---: |
+| Far Horizon | 859 (856 to 871) | 756 (749 to 759) |
+| Summit Sea | 980 (969 to 986) | 771 (761 to 777) |
+
+The background work takes about 205 ms there. With `WYU_WP13_MEASURE=on`, `prepare-world` measures it, `world-setup` the time from the chosen world to the graphics start, and `graphics-start` the start itself. The gain on the reference machine is not measured yet.
+
 ## Globe build without a window
 
 After a Release build of the client, this command times the production globe build without a window or GPU, with `40` as the number of pairs:
