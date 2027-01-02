@@ -56,12 +56,13 @@ internal sealed partial class Checks
             game.Close();
         }
         InterfaceStays();
-        Check("The interface never vanishes between walking and flying", 496, $"no empty picture among at least {FewestPictures}", () =>
+        Check("The interface never vanishes between walking and flying", 496, $"a display, instruments or a text in each of at least {FewestPictures} pictures", () =>
         {
             var times = new InterfaceTable(File.ReadLines(table));
-            var shown = times.Column("timestamp").Zip(times.Column("quads")).Where(row => row.First >= entered && row.First <= landed).ToArray();
+            var shown = times.Column("timestamp").Zip(times.Column("screen")).Where(row => row.First >= entered && row.First <= landed).ToArray();
+            // Diagnostics and the reticle are drawn all the time, so the number of quads would hide a gap.
             var empty = shown.Count(static row => row.Second == 0);
-            var seen = $"{empty} empty of {shown.Length} pictures";
+            var seen = $"{empty} of {shown.Length} pictures have none";
             Require(shown.Length >= FewestPictures && empty == 0, seen);
             return seen;
         });

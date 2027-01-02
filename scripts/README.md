@@ -72,7 +72,7 @@ so the run takes almost six.
 
 `--game-interface` starts every run with the interface inside the game instead of the separate panels. Each run then also
 fails when the game goes back to the panels. `--only interface` measures that interface in about three minutes, with or
-without this option: one flight from takeoff to landing without an empty picture, the CPU time of each new picture, and the
+without this option: one flight from takeoff to landing without a picture that lacks its display or instruments, the CPU time of each new picture, and the
 GPU time of four games with and without it. The GPU part needs a build that knows `WYU_DIAG_GPU`. The CPU times come from
 `WYU_DIAG_INTERFACE=<file>`, which also works without the play check.
 

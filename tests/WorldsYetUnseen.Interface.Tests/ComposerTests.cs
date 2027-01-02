@@ -78,6 +78,13 @@ internal static class ComposerTests
         Check(InterfaceScreens.Latest(menu) == menu with { Instruments = default }, "The instruments stay beside a menu");
         var walking = foot with { Instruments = default };
         Check(InterfaceScreens.Latest(walking) == walking, "The display on foot changes without a vehicle");
+        // Everything that stays visible while a screen is missing. Counting it would hide the gap.
+        var gap = new InterfaceContent("", new("Frame 9.1 ms"), Reticle: true, Compass: Compass);
+        Check(!InterfaceScreens.HasScreen(gap), "Diagnostics count as a screen");
+        foreach (var screen in new[] { gap with { Hud = display }, gap with { Instruments = flight.Instruments }, gap with { Sidebar = "WYU paused" },
+            gap with { Loading = new("Summit Sea", "Shaping the ground") }, gap with { Console = new("", 0, 0, ["Ready"]) },
+            gap with { Menu = new Menu().Show(PausePages.PausePage(new()), Page) } })
+            Check(InterfaceScreens.HasScreen(screen), "A screen does not count");
     }
 
     internal static void LongTextFitsBelowTheCompass()

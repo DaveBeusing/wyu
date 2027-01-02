@@ -83,12 +83,12 @@ internal static class PlayCheckTests
         {
             var times = new InterfaceTimes(file);
             var started = Stopwatch.GetTimestamp();
-            times.Add(started, 400);
-            times.Add(started + 1, 0);
+            times.Add(started, 400, true);
+            times.Add(started + 1, 40, false);
             times.Write();
             var table = new InterfaceTable(File.ReadLines(file));
             Require(table.Column("timestamp").SequenceEqual([started, started + 1]), "The time stamps must survive.");
-            Require(table.Column("quads").SequenceEqual([400, 0]), "An empty picture must be visible in the table.");
+            Require(table.Column("quads").SequenceEqual([400, 40]) && table.Column("screen").SequenceEqual([1, 0]), "A picture without a screen must be visible in the table.");
             Require(table.Column("cpu_ms").All(static time => time is >= 0 and < 10_000), "The times must be milliseconds.");
             try { table.Column("gpu_ms"); }
             catch (CheckFailedException) { table = null; }

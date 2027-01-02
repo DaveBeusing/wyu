@@ -8,18 +8,19 @@ namespace WorldsYetUnseen.Client;
 internal sealed class InterfaceTimes(string file)
 {
     private const int Capacity = 65_536;
-    private readonly List<(long At, long Ticks, int Quads)> _rows = new(Capacity);
+    private readonly List<(long At, long Ticks, int Quads, bool Screen)> _rows = new(Capacity);
     private int _dropped;
 
     internal static InterfaceTimes? Requested { get; } =
         Environment.GetEnvironmentVariable("WYU_DIAG_INTERFACE") is { Length: > 0 } file ? new(file) : null;
 
     /// <param name="started">Time stamp before the work.</param>
-    /// <param name="quads">Size of the picture. Zero means that no interface is visible.</param>
-    internal void Add(long started, int quads)
+    /// <param name="quads">Size of the picture.</param>
+    /// <param name="screen">Whether it holds a screen and not only diagnostics.</param>
+    internal void Add(long started, int quads, bool screen)
     {
         if (_rows.Count < Capacity)
-            _rows.Add((started, Stopwatch.GetTimestamp() - started, quads));
+            _rows.Add((started, Stopwatch.GetTimestamp() - started, quads, screen));
         else
             _dropped++;
     }
@@ -38,8 +39,8 @@ internal sealed class InterfaceTimes(string file)
     {
         using var output = new StreamWriter(file, append: false);
         // The time stamps of all processes on a computer have the same origin.
-        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"timestamp;cpu_ms;quads;dropped={_dropped}"));
-        foreach (var (at, ticks, quads) in _rows)
-            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{at};{ticks * 1000d / Stopwatch.Frequency:F4};{quads}"));
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"timestamp;cpu_ms;quads;screen;dropped={_dropped}"));
+        foreach (var (at, ticks, quads, screen) in _rows)
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{at};{ticks * 1000d / Stopwatch.Frequency:F4};{quads};{(screen ? 1 : 0)}"));
     }
 }

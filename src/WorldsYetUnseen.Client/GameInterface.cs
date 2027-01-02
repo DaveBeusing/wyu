@@ -148,7 +148,7 @@ internal sealed class GameInterface
             var started = Stopwatch.GetTimestamp();
             var changed = _composer.Compose(_content, _page);
             if (changed)
-                InterfaceTimes.Requested?.Add(started, _composer.List?.Count ?? 0);
+                InterfaceTimes.Requested?.Add(started, _composer.List?.Count ?? 0, InterfaceScreens.HasScreen(_content));
             return changed;
         }
         catch (Exception error)

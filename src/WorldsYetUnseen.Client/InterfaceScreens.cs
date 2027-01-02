@@ -10,4 +10,9 @@ internal static class InterfaceScreens
         : content.Hud is not null || content.Sidebar is { Length: > 0 } ? content with { Instruments = default }
         // The compass of the first step on foot arrives before its display.
         : content with { Compass = default };
+
+    /// <summary>Whether the player sees a screen of the game. Diagnostics, the reticle and the compass alone are none.</summary>
+    internal static bool HasScreen(in InterfaceContent content) =>
+        content.Hud is not null || content.Instruments != default || content.Sidebar is { Length: > 0 } ||
+        content.Menu is not null || content.Loading is not null || content.Console is not null;
 }
