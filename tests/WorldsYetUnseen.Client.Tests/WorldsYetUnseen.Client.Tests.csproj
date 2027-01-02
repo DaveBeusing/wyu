@@ -26,6 +26,7 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/TerrainImageHold.cs" Link="TerrainImageHold.cs" />
     <Compile Include="../../scripts/PlayCheck/Aim.cs" Link="Aim.cs" />
     <Compile Include="../../scripts/PlayCheck/Game.cs" Link="Game.cs" />
+    <Compile Include="../../scripts/PlayCheck/GameMenus.cs" Link="GameMenus.cs" />
     <Compile Include="../../scripts/PlayCheck/InputGuard.cs" Link="InputGuard.cs" />
     <Compile Include="../../scripts/PlayCheck/InterfaceTable.cs" Link="InterfaceTable.cs" />
     <Compile Include="../../scripts/PlayCheck/MenuText.cs" Link="MenuText.cs" />

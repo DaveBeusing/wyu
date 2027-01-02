@@ -36,7 +36,9 @@ use the two existing cascades, so they reach as far as the terrain shadows and v
 `WYU_WP15=off`. The meshes keep their darkened foot in both states. The limits of the engine and its measurements are
 in `docs/wp15-cascades.md` of Groundwork (DaveBeusing/Groundwork#113). Frame time in the game on the reference machine
 is NOT RUN. `WYU_WP16_DRAW_PEAK=1` also prints the most props and draws in the shadow maps, and `--scene-view
-open-valley-shadows` shows the same picture as `open-valley` with these shadows.
+open-valley-shadows` shows the same picture as `open-valley` with these shadows. They are easier to see in
+`valley-morning-shadows`, where the sun stands higher, and with `WYU_GROUND_COVER=off`: tall grass hides most of the ground
+that receives them.
 
 ## Sunlight on plants and rocks
 
