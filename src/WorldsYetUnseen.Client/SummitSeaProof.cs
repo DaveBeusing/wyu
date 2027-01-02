@@ -17,7 +17,7 @@ internal static partial class GameHost
         var world = new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678");
         foreach (var seed in new[] { 42UL, 20261110UL })
         {
-            var planet = new ReferencePlanet(world, seed, ReferenceWorld.SummitSea);
+            var planet = new ReferencePlanet(world, seed, ReferenceWorld.AlpineSummitSea);
             var start = planet.PredictSpawn() ?? throw new InvalidOperationException("Summit Sea has no start.");
             Fly(planet, start);
             LookUp(planet, start);
@@ -67,7 +67,7 @@ internal static partial class GameHost
     // The whole planned flight, without terrain. The orbit must clear every mountain below it.
     private static void Fly(ReferencePlanet planet, PlanetVector pad)
     {
-        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, planet.StartHeading(pad));
+        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, planet.StartHeading(pad), planet.OrbitMeters);
         var clearance = double.MaxValue;
         while (flight.Phase != ProceduralFlightPhase.Landed)
         {
@@ -79,7 +79,7 @@ internal static partial class GameHost
             if (orbiting && flight.Tick % 12 == 0)
                 clearance = Math.Min(clearance, Length(next.Position) - planet.Descriptor.RadiusMeters - planet.FlightFloor(next.Position));
         }
-        if (!flight.CompletedOrbit || flight.Tick > 30_000 || clearance < 100)
+        if (!flight.CompletedOrbit || flight.Tick > (planet.HasHighMountains ? 40_000 : 30_000) || clearance < 100)
             throw new InvalidOperationException($"The flight of seed {planet.Descriptor.Seed} passes {clearance:0} m above the ground in {flight.Tick} steps.");
         Console.WriteLine(FormattableString.Invariant(
             $"PASS: Summit Sea flight seed {planet.Descriptor.Seed}: {flight.Tick / 60} s, at least {clearance:0} m above the ground."));
@@ -156,7 +156,9 @@ internal static partial class GameHost
     {
         var biomes = new ReferenceBiomes(planet);
         var (plain, mountain) = (Rock(start), Rock(summit));
-        if (plain > .25 || mountain is < .1 or > .6 || mountain < plain)
+        // A start may lie at the foot of a high wall, and high summits are mostly steep.
+        var (most, least, highest) = planet.HasHighMountains ? (.4, .5, .9) : (.25, .1, .6);
+        if (plain > most || mountain < least || mountain > highest || mountain < plain)
             throw new InvalidOperationException($"Rock covers {plain:P1} of the ground at the start and {mountain:P1} at the summit.");
         LookFromSpace();
         var watch = Stopwatch.StartNew();
@@ -202,7 +204,8 @@ internal static partial class GameHost
             }
             near /= all;
             var (with, without) = (Vector3.Distance(near, globe), Vector3.Distance(near, plain));
-            if (!(with < 12 && with < without))
+            // Snow covers steep and level ground alike, so a snowy summit may look right either way.
+            if (!(with < 12 && (with < without || without < 6)))
                 throw new InvalidOperationException($"The globe differs from the ground around the summit by {with:0.0} of 255 steps, {without:0.0} without its slopes.");
             Console.WriteLine(FormattableString.Invariant(
                 $"PASS: globe of seed {planet.Descriptor.Seed} differs from the ground around the summit by {with:0.0} of 255 steps, {without:0.0} without its slopes."));
@@ -228,7 +231,8 @@ internal static partial class GameHost
                 var color = biomes.Color(place, vertex.Normal, vertex.Material);
                 var flat = biomes.Color(place, vertex.Material);
                 // Level ground has no earth and no rock. Bare rock is gray, a little blue in the cold and red in hot dry land.
-                if (level > .98 && color != flat || level < .6 && (color & 0xff) - (long)(color >> 16 & 0xff) is < -8 or > 64)
+                // Snow holds on steeper slopes of high mountains.
+                if (level > .98 && color != flat || level < (planet.HasHighMountains ? .48 : .6) && (color & 0xff) - (long)(color >> 16 & 0xff) is < -8 or > 64)
                     throw new InvalidOperationException($"Ground with a level of {level:0.00} has the color {color:x8}.");
             }
             return rock / all;
@@ -247,7 +251,7 @@ internal static partial class GameHost
             {
                 var eye = Add(start, Scale(up, height));
                 var sky = ReferenceSky.Create(eye, ProceduralGlobe.Float(look), ProceduralGlobe.Float(up), 1, planet.Descriptor.Seed, tick, 0, 0,
-                    radius: planet.Descriptor.RadiusMeters) with { Celestial = null };
+                    radius: planet.Descriptor.RadiusMeters, air: planet.AirScale) with { Celestial = null };
                 sky = VolumeAuroraProfile.Apply(VolumeAuroraProfile.SelectBackground(sky, tick, 0), planet.Descriptor.Seed, tick, 0, options);
                 sky = VolumeExploration.PrepareFlightCaptureSky(sky, eye, planet.Descriptor.Seed, (tick, 0), (tick, 0), weather, options, null);
                 if (!VolumeCloudProfile.ValidSky(sky) || sky.CloudLayers is null || height < 2 && sky.GroundFog is null)
@@ -265,7 +269,7 @@ internal static partial class GameHost
         {
             var eye = Scale(up, planet.Descriptor.RadiusMeters + height);
             var sky = ReferenceSky.Create(eye, Vector3.UnitZ, ProceduralGlobe.Float(up), 1, planet.Descriptor.Seed,
-                tick, fraction, 0, radius: planet.Descriptor.RadiusMeters);
+                tick, fraction, 0, radius: planet.Descriptor.RadiusMeters, air: planet.AirScale);
             return ReferenceWater.Create(planet, eye, sky, clouds, tick, fraction);
         }
 

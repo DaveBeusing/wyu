@@ -17,6 +17,8 @@ source, its color function and its start. The globe has its own tool:
 | `far-horizon` | The recipe of the game |
 | `summit-sea` | The world with sea and climate zones, walking from its start at a coast |
 | `summit-sea-peak` | The same world, walking down from its highest summit. The worst place known |
+| `high-mountains` | The same world with mountains of up to 870 m, as new games get it, from its start |
+| `high-mountains-peak` | That world, walking down from its highest summit |
 | `high-relief` | Relief of up to 496 m instead of 96 m. It prices mountains and sea floors and is not a proposal for their shape |
 | `caves` | Connected cave world |
 | `sampled-only` | Far Horizon through `SampleDensity` and `SampleMaterial` alone |
@@ -79,6 +81,22 @@ with mountain lakes and the terrain color with a normal. Three seeds, p50 / p95 
 - Its bricks cost less to sample than those of Far Horizon. The time goes into the mesh: steep
   ground has 68,000 triangles in the window instead of 20,000.
 - The globe is not measured yet.
+
+## High mountains, measured on 1 January 2027
+
+A Linux container with four processors, one case after another, against a local build of the engine with the
+relief maps and the faster relief. Three seeds, p50 / p95 in milliseconds. Times compare within this table only.
+
+| Work | Low mountains, highest summit | High mountains, start | High mountains, highest summit |
+| --- | ---: | ---: | ---: |
+| Window at the start | 95 / 127 | 54 / 75 | 54 / 88 |
+| Window for takeoff and landing | 59 / 69 | 63 / 68 | 58 / 76 |
+| Next window after 12.5 m, moved bricks | 71 / 102 | 48 / 68 | 58 / 114 |
+| Distant hills, 400 m | 33 / 48 | 29 / 31 | 33 / 43 |
+| Distant hills, 800 m | 65 / 90 | 58 / 61 | 62 / 81 |
+| Colors of the near window | 17 / 22 | 6 / 7 | 6 / 13 |
+
+The ground from there to the horizon comes on top of this on a worker. Its patches are kept between windows.
 
 ## Proposed budgets
 
