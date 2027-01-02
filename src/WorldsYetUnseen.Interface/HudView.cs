@@ -41,7 +41,8 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
             if (strip.Left < content.Left + side + Gap)
                 bottom = strip.Top - Gap;
             // Between the reticle and the strip is the preview, so the notices go to the top.
-            column = column with { Top = content.Top + CompassSpace, Bottom = page.Height / 2 - ReticleSpace };
+            // The last notice keeps one more gap, so an error with its reason and its next step fits also at double size.
+            column = column with { Top = content.Top + CompassSpace, Bottom = page.Height / 2 - Gap };
         }
         Vitals(pen, state, new(content.Left, content.Top, content.Left + side, bottom));
         Pack(pen, state, new(content.Right - side, content.Top, content.Right, bottom));
@@ -207,7 +208,13 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
         var head = Math.Max(pen.Line(title), pen.Line(number));
         var said = Math.Max(Metrics.Icon, words.Length == 0 ? 0 : sketch.Measure(words, reason, inside - Metrics.Icon - Gap).Height);
         // The names of the blocks need a second line. In a small window the picture and the key are enough, and the head names the choice.
-        var cell = Metrics.Icon + 10 + (compact ? 0 : pen.Line(small));
+        // Only long keys, such as those of the number pad, take the line there.
+        var step = (inside + Gap / 2) / Math.Max(1, build.Blocks.Count);
+        var shift = compact ? .36f : .5f;
+        var longKeys = false;
+        foreach (var block in compact ? build.Blocks.Span : default)
+            longKeys |= sketch.Measure(block.Key, number).Width + 1 > (step - Gap / 2 - Metrics.Icon) * shift - 8;
+        var cell = Metrics.Icon + 10 + (compact && !longKeys ? 0 : pen.Line(small));
         var keys = pen.Keys(build.Actions, default, inside, false, 0).Height;
         var space = compact ? Gap / 2 : Gap;
         var edge = compact ? Gap : Inner;
@@ -250,7 +257,6 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
         }
 
         top += said + space;
-        var step = (inside + Gap / 2) / Math.Max(1, build.Blocks.Count);
         for (var index = 0; index < build.Blocks.Count; index++)
         {
             var block = build.Blocks[index];
@@ -262,14 +268,15 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
                 sketch.Outline(place, Pen.Fade(palette.Muted, opacity), 1, Metrics.Corner);
             var ink = Pen.Fade(chosen ? palette.Ink : block.Affordable > 0 ? palette.Paper : palette.Muted, opacity);
             // The place of the picture is fixed, so its two neighbours never push it. A narrow cell leaves more room to the number.
-            var middle = place.Left + (place.Width - Metrics.Icon) * (compact ? .36f : .5f);
+            var middle = place.Left + (place.Width - Metrics.Icon) * shift;
             var row = new Box(place.Left + 6, place.Top + 4, middle - 2, place.Top + 6 + Metrics.Icon);
-            sketch.Write(row, block.Key, number, ink);
+            if (!longKeys)
+                sketch.Write(row, block.Key, number, ink);
             sketch.Draw(block.Icon, middle, place.Top + 5, ink);
             sketch.Write(row with { Left = middle + Metrics.Icon + 2, Right = place.Right - 6 }, string.Create(CultureInfo.InvariantCulture, $"×{Math.Min(block.Affordable, 99)}"),
                 number with { Alignment = TextAlignment.Right }, ink);
-            if (!compact)
-                sketch.Write(new(place.Left + 2, place.Top + 6 + Metrics.Icon, place.Right - 2, place.Bottom), block.Name.ToUpperInvariant(), small, ink);
+            if (!compact || longKeys)
+                sketch.Write(new(place.Left + 2, place.Top + 6 + Metrics.Icon, place.Right - 2, place.Bottom), compact ? block.Key : block.Name.ToUpperInvariant(), small, ink);
         }
         top += cell + space;
         pen.Keys(build.Actions, new(left, top, right, top + keys), inside, true, opacity);
@@ -524,6 +531,11 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
             var tone = bar.Level switch { HudLevel.Danger => Palette.Danger, HudLevel.Warning => Palette.Signal, _ => Palette.Paper };
             var number = Math.Min(Sketch.Measure(bar.Number, style).Width + 1, room.Width);
             Write(room with { Left = room.Right - number }, bar.Number, style with { Alignment = TextAlignment.Right }, tone, opacity);
+            if (bar.Level >= HudLevel.Warning && room.Width - number > Metrics.Icon * 2)
+            {
+                number += Metrics.Icon + Gap / 2;
+                Sketch.Draw(bar.Level == HudLevel.Danger ? Icon.Error : Icon.Warning, room.Right - number, room.Top, Fade(tone, opacity));
+            }
             if (room.Width - number > Metrics.Icon)
                 Write(room with { Right = room.Right - number - Gap / 2 }, bar.Name, style, Palette.Muted, opacity);
             var line = room with { Top = room.Bottom - BarHeight };

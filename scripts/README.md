@@ -72,6 +72,12 @@ so the run takes almost six.
 
 `--flight` judges a [recorded flight](../docs/recorded-flight.md) or compares two. It starts no game.
 
+`--game-interface` starts every run with the interface inside the game instead of the separate panels. Each run then also
+fails when the game goes back to the panels. `--only interface` measures that interface in about three minutes, with or
+without this option: one flight from takeoff to landing without a picture that lacks its display or instruments, the CPU time of each new picture, and the
+GPU time of four games with and without it. The GPU part needs a build that knows `WYU_DIAG_GPU`. The CPU times come from
+`WYU_DIAG_INTERFACE=<file>`, which also works without the play check.
+
 - The game needs the foreground. The tool first waits for 60 seconds without input. When somebody uses the computer it stops
   the run, waits again and repeats it once. The second time it ends. Mouse movements up to 8 pixels about once a minute are ignored.
 - It waits while another WYU client or ForgeLine runs, and closes only the game it started.

@@ -136,3 +136,15 @@ frame-time and general visual parity require separate evidence.
 ## GPU-driven Orbit follow-up
 
 See the [GPU-driven Orbit qualification plan](gpu-driven-orbit-qualification.md) for the fixed-group reference, compute/indirect and optional meshlet comparisons, and adaptive LOD. Existing flight and collision authority and the verification evidence above remain unchanged. Track integration in #114, #121 and #115.
+
+## Engine sound
+
+`ProceduralFlight.Thrust` and `Throttle` give the thrust of the last accepted step. They are read only and do not change the flight.
+`CraftExhaust` (`wyu.craft-exhaust.v1`) turns them into sound, and later into flames.
+
+- The air pressure falls from 1 at the sea to 0 in orbit. It follows the squeezed heights of the clouds, where 148 m on Far
+  Horizon stand for 11.5 km.
+- The crew hears a rumble through the hull at any height and a roar from outside that needs air. Hovering takes about a third
+  of the thrust. In orbit and on the ground the engine is silent.
+- The cabin keeps out air, rain and wind. They return with the first step after the landing.
+- The sound needs the audio preview (`--preview-spatial-audio`).

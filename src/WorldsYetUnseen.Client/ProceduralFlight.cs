@@ -10,6 +10,9 @@ internal enum ProceduralFlightPhase { Ascent, Injection, Orbit, Brake, Descent, 
 // A bounded controller tracks the powered legs. Orbit is an unpowered Verlet integration.
 internal sealed class ProceduralFlight
 {
+    /// <summary>No flight takes as many steps. Over high mountains one takes about 36,100, elsewhere less than 30,000. A longer one
+    /// does not end, and a save that tells of one is damaged.</summary>
+    internal const int StepLimit = 45_000;
     private const double Dt = PlanetSurfaceWalker.StepSeconds;
     private const double MaximumThrust = PlanetFlight.MaximumThrust;
     private readonly double _mu;
@@ -24,18 +27,23 @@ internal sealed class ProceduralFlight
     private int _legTick;
     private double _angle, _orbitStart, _brakeStart, _brakeRadius;
     private int _brakeTicks;
+    private PlanetVector _proposedThrust;
 
+    // Climb and descent take 24 s, and longer to a high orbit, so that the thrust suffices.
+    private readonly int _climbTicks;
+
+    /// <param name="orbitMeters">See <see cref="ReferencePlanet.OrbitMeters"/>.</param>
     /// <param name="landing">Ends the flight above this place on the ground, on the shortest way from the pad after one full orbit.
     /// The heading then follows that way. Without it the craft returns to its pad.</param>
-    internal ProceduralFlight(double radius, PlanetVector pad, PlanetVector heading, PlanetVector? landing = null)
+    internal ProceduralFlight(double radius, PlanetVector pad, PlanetVector heading, double orbitMeters, PlanetVector? landing = null)
     {
         _padRadius = Length(pad);
         _up = Unit(pad);
         var course = landing ?? heading;
         _east = Unit(Subtract(course, Scale(_up, Dot(_up, course))));
         _mu = PlanetSurfaceWalker.GravityStrength * radius * radius;
-        // 160 m on Far Horizon. A larger planet has higher mountains and more air.
-        _orbitRadius = radius + 160 * (radius / ReferencePlanet.RadiusMeters);
+        _orbitRadius = radius + orbitMeters;
+        _climbTicks = orbitMeters > 1000 ? 2400 : 1440;
         _angularSpeed = Math.Sqrt(_mu / _orbitRadius / _orbitRadius / _orbitRadius);
         (_landingUp, _landingRadius, _landingAngle) = (_up, _padRadius, 2 * Math.Tau);
         if (landing is { } place)
@@ -53,6 +61,10 @@ internal sealed class ProceduralFlight
     internal int Tick { get; private set; }
     internal bool CompletedOrbit { get; private set; }
     internal double OrbitDrift { get; private set; }
+    /// <summary>Acceleration by the engines in the last accepted step. Zero while the craft coasts and after the touchdown.</summary>
+    internal PlanetVector Thrust { get; private set; }
+    /// <summary>Share of the full thrust in that step.</summary>
+    internal float Throttle => (float)Math.Min(1, Length(Thrust) / MaximumThrust);
     internal double Height => Length(State.Position) - (Phase >= ProceduralFlightPhase.Descent ? _landingRadius : _padRadius);
 
     /// <summary>The place whose weather surrounds the craft. It moves from the pad to the landing place during the orbit.</summary>
@@ -74,12 +86,12 @@ internal sealed class ProceduralFlight
         var tick = _legTick + 1;
         return Phase switch
         {
-            ProceduralFlightPhase.Ascent => Track(Scale(_up, Mix(_padRadius, _orbitRadius, Smooth(tick / 1440d)))),
+            ProceduralFlightPhase.Ascent => Track(Scale(_up, Mix(_padRadius, _orbitRadius, Smooth(tick / (double)_climbTicks)))),
             ProceduralFlightPhase.Injection => Track(Circle(_orbitRadius, _angularSpeed * 20 * RampIntegral(tick / 1200d))),
             ProceduralFlightPhase.Orbit => Coast(),
             ProceduralFlightPhase.Brake => Track(Circle(Mix(_brakeRadius, _orbitRadius, Smooth(tick / (double)_brakeTicks)),
                 Mix(_brakeStart, _landingAngle, 2 * (tick / (double)_brakeTicks - RampIntegral(tick / (double)_brakeTicks))))),
-            ProceduralFlightPhase.Descent => Track(Scale(_landingUp, Mix(_orbitRadius, _landingRadius + 2.0, Smooth(tick / 1440d)))),
+            ProceduralFlightPhase.Descent => Track(Scale(_landingUp, Mix(_orbitRadius, _landingRadius + 2.0, Smooth(tick / (double)_climbTicks)))),
             ProceduralFlightPhase.FinalApproach => Track(Add(State.Position, Scale(_landingUp, -0.45 * Dt))),
             _ => throw new InvalidOperationException("The craft has landed.")
         };
@@ -91,11 +103,12 @@ internal sealed class ProceduralFlight
         var delta = Math.IEEERemainder(Angle(next.Position) - previous, Math.Tau);
         _angle += delta;
         State = next;
+        Thrust = next.Grounded ? default : _proposedThrust;
         Tick++;
         _legTick++;
         switch (Phase)
         {
-            case ProceduralFlightPhase.Ascent when _legTick == 1440:
+            case ProceduralFlightPhase.Ascent when _legTick == _climbTicks:
                 Change(ProceduralFlightPhase.Injection);
                 break;
             case ProceduralFlightPhase.Injection when _legTick == 1200:
@@ -120,7 +133,7 @@ internal sealed class ProceduralFlight
             case ProceduralFlightPhase.Brake when _legTick == _brakeTicks:
                 Change(ProceduralFlightPhase.Descent);
                 break;
-            case ProceduralFlightPhase.Descent when _legTick == 1440:
+            case ProceduralFlightPhase.Descent when _legTick == _climbTicks:
                 Change(ProceduralFlightPhase.FinalApproach);
                 break;
             case ProceduralFlightPhase.FinalApproach when next.Grounded:
@@ -134,12 +147,14 @@ internal sealed class ProceduralFlight
         var gravity = Gravity(State.Position);
         var velocity = Scale(Subtract(target, State.Position), 1 / Dt);
         var thrust = Limit(Subtract(Scale(Subtract(velocity, State.Velocity), 1 / Dt), gravity), MaximumThrust);
+        _proposedThrust = thrust;
         velocity = Add(State.Velocity, Scale(Add(gravity, thrust), Dt));
         return new(Add(State.Position, Scale(velocity, Dt)), velocity, State.Orientation);
     }
 
     private PlanetFlightState Coast()
     {
+        _proposedThrust = default;
         var first = Gravity(State.Position);
         var position = Add(State.Position, Add(Scale(State.Velocity, Dt), Scale(first, 0.5 * Dt * Dt)));
         var velocity = Add(State.Velocity, Scale(Add(first, Gravity(position)), 0.5 * Dt));

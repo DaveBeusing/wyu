@@ -17,7 +17,7 @@ internal static partial class GameHost
         string? saveRoot = null, string? saveSmoke = null, bool flightSmoke = false, string? caveSmoke = null, bool freeTestWorld = false,
         bool constructionContinue = false, bool constructionMotion = false, bool constructionMeasure = false,
         TerrainEditFeedbackMode terrainEditProof = TerrainEditFeedbackMode.None, bool twilightPreview = false, bool modularCraft = false, bool looseBodies = false, bool treeMaterialPreview = false,
-        VolumeAuroraOptions? volumeAurora = null, WalkingPreviewOptions? walkingPreview = null, SceneView? sceneView = null)
+        VolumeAuroraOptions? volumeAurora = null, WalkingPreviewOptions? walkingPreview = null, SceneView? sceneView = null, StartRequest? start = null)
     {
         walkingPreview?.RequireHostMode(volumeAurora, settingsDirectory, saveRoot, freeTestWorld,
             smokeSeed.HasValue || useWarp || saveSmoke is not null || flightSmoke || caveSmoke is not null ||
@@ -63,6 +63,7 @@ internal static partial class GameHost
             _ when treeMaterialPreview => TreeCutoutMaterials.Enabled
                 ? "Worlds Yet Unseen Tree Cutout Preview (Unqualified)"
                 : "Worlds Yet Unseen Tree Material Preview (Unqualified)",
+            _ when start is not null => "Worlds Yet Unseen",
             _ when walkingPreview is not null => WalkingPreviewOptions.Title,
             _ when volumeAurora?.PreviewGroundFog == true => "Worlds Yet Unseen - Terrain fog preview (Unqualified)",
             _ when volumeAurora?.PreviewPropMips == true => "Worlds Yet Unseen - Filtered tree materials preview (Unqualified)",
@@ -115,7 +116,7 @@ internal static partial class GameHost
                 !AlphaWindowSize.TryApplyPixels((1920, 1080)))
                 throw new InvalidOperationException("The renderer probe requires a 1920x1080 client area.");
             watchClose = WatchWindowCloseAsync(window, stage);
-            var settings = settingsDirectory is null ? AlphaSettings.Defaults : new AlphaSettingsStore(settingsDirectory).Load().Value;
+            var (settings, settingsNotice) = settingsDirectory is null ? (AlphaSettings.Defaults, null) : new AlphaSettingsStore(settingsDirectory).Load();
             renderHost.SceneColor = ReferenceSceneColor.ForBrightness(settings.Brightness);
             if (!scripted)
             {
@@ -126,8 +127,23 @@ internal static partial class GameHost
                 else
                     overlay.Interface?.Refuse("It needs scene color, which is off.");
                 _ = VolumeExploration.PrepareFirstStepsAsync(token);
+                if (start is not null && overlay.Interface is not { HasFailed: false })
+                {
+                    // Without its fonts or scene color the game keeps the menus that need neither.
+                    GameInterface.Requested = false;
+                    reason = HostStopReason.ExternalCancellation;
+                    return;
+                }
                 _ = VolumeExploration.PrepareWorldAsync();
-                AlphaWindow.TryOpen(ref settings);
+                var wanted = settings;
+                if (!AlphaWindow.TryOpen(ref settings) && settings.SizeIndex != 0 && start is not null)
+                {
+                    settings = settings with { SizeIndex = 0 };
+                    settingsNotice = "Saved window size does not fit this display";
+                    AlphaWindow.TryApply(settings.Window);
+                }
+                else if (settings != wanted)
+                    settingsNotice = "Full screen is not available; using a window";
             }
             if (constructionContinue || terrainEditFeedback || NativeSummitPerformance.Current is not null)
             {
@@ -155,6 +171,20 @@ internal static partial class GameHost
             else if (!scripted && sceneView is not null)
                 slot = await Task.Run(() => VolumeWorldSlot.Create(sceneView.Recorder?.WorldRoot ?? SceneView.SaveRoot, sceneView.Seed,
                     sceneView.World), token).ConfigureAwait(false);
+            else if (!scripted && overlay!.Interface is { HasFailed: false } drawn && (start is not null || !modularCraft && !looseBodies && !twilightPreview &&
+                volumeAurora is null && walkingPreview is null))
+            {
+                var store = settingsDirectory is null ? null : new AlphaSettingsStore(settingsDirectory);
+                var target = new SettingsTarget(() => settings, applied => settings = applied, store is null ? null : store.Publish);
+                using var games = new StartLibrary(interactiveRoot, Path.Combine(FreeTestWorldRoot(), "v2"), freeTestWorld, start?.MissionFolder, () => settings);
+                var screens = new StartScreens(games, start is null ? null : target, KeyInput.Name,
+                    start is null ? "" : start.Notice.Length > 0 ? start.Notice : settingsNotice ?? "");
+                (slot, freeTestWorld) = await RunStartScreensAsync(window, overlay, screens, new(window, drawn, timing, runtimeQuota),
+                    () => settings, start, diagnostics, token).ConfigureAwait(false);
+                slot?.EnableAutosave();
+                // The device of the world is not there yet, so a new brightness still counts.
+                renderHost.SceneColor = ReferenceSceneColor.ForBrightness(settings.Brightness);
+            }
             else if (!scripted)
             {
                 slot = await ChooseVolumeSlotAsync(window, overlay!, interactiveRoot,
@@ -264,6 +294,7 @@ internal static partial class GameHost
                 shown.OutpostsEnabled = true;
             exploration = new VolumeExploration(world, planet, window, overlay, mouse, slot, diagnostics, freeTestWorld, orbitDemo, volumeAurora)
             {
+                Loading = overlay?.Interface is null || slot is null ? null : DescribeLoading(slot, ""),
                 LooseBodySession = looseBodies,
                 Outposts = outposts,
                 LooseBodyReferenceTerrain = scripted && looseBodies && LooseBodyGate.Enabled && LooseBodyGate.ReferenceMesh,
@@ -341,7 +372,8 @@ internal static partial class GameHost
                 var imported = await exploration.ImportInventoryAsync(terrain, renderer, token).ConfigureAwait(false);
                 if (imported.Slot is not { } importedSlot)
                 {
-                    overlay!.Menu = $"Import stopped\n{imported.Reason ?? imported.Status.ToString()}\nThe original slot was kept.\nEsc to return";
+                    overlay!.Interface?.SetLoading(null);
+                    overlay.Menu = $"Import stopped\n{imported.Reason ?? imported.Status.ToString()}\nThe original slot was kept.\nEsc to return";
                     while (!PrototypeMenu.Pressed(window.Capture(), InputControl.Escape))
                         await Task.Delay(16, token).ConfigureAwait(false);
                     reason = HostStopReason.ExternalCancellation;

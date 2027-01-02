@@ -39,6 +39,8 @@ internal sealed partial class VolumeExploration
     // The pad of another landing place is known only after its ground is loaded. Two metres of slow approach allow for this.
     private const double ArrivalTolerance = 1;
 
+    private double OrbitMeters => reference?.OrbitMeters ?? 160 * Descriptor.RadiusMeters / ReferencePlanet.RadiusMeters;
+
     private static FlightReadings ReadFlight(ProceduralFlight flight, bool aborted = false) =>
         new((FlightLeg)flight.Phase, flight.Height, Length(flight.State.Velocity), aborted);
 
@@ -116,7 +118,7 @@ internal sealed partial class VolumeExploration
         var orbitalHorizon = false;
         // Only a recorded route names another place. A player always returns to the pad.
         var landingPlace = _sceneView?.Landing;
-        var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading, landingPlace);
+        var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading, OrbitMeters, landingPlace);
         var (arrival, arrivalCenter, arrivalAnchor) = (player, center, anchor);
         if (landingPlace is { } place)
             (arrival, arrivalCenter, arrivalAnchor) = (player with { Position = place },
@@ -158,7 +160,7 @@ internal sealed partial class VolumeExploration
             while (flight.Phase != ProceduralFlightPhase.Landed)
             {
                 token.ThrowIfCancellationRequested();
-                if (flight.Tick >= 30_000)
+                if (flight.Tick >= ProceduralFlight.StepLimit)
                     throw new InvalidOperationException("The procedural flight exceeded its fixed-step horizon.");
                 var hostFrameBegin = FullFrameReceipts.Begin();
                 var input = window.Capture();
@@ -170,6 +172,7 @@ internal sealed partial class VolumeExploration
                 if (ReadHealthyRenderer(renderHost.Active).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
                     !scripted && Recorder is null && !window.Read().Focused)
                 {
+                    SuspendAudio();
                     await Task.Delay(16, token).ConfigureAwait(false);
                     continue;
                 }
@@ -352,6 +355,7 @@ internal sealed partial class VolumeExploration
                 }
                 if (landingPlace is not null)
                     _flightPad = flight.WeatherPlace;
+                ObserveFlightAudio(flight, player.Heading);
                 var frameStarted = far && flight.Phase == ProceduralFlightPhase.Orbit ? BiomeMeasurements.Start() : 0;
                 var sequence = ++_sequence;
                 var renderer = renderHost.Active;
@@ -559,9 +563,9 @@ internal sealed partial class VolumeExploration
         }
         finally
         {
+            EndFlightAudio();
             _flightRenderHost = null;
             _flightPad = null;
-            overlay?.Interface?.SetInstruments(default);
             renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {
@@ -959,8 +963,8 @@ internal sealed partial class VolumeExploration
     }
 
     // The exact ground costs about ten microseconds, and a world can have 65,536 edited cells. Neighbors share one look:
-    // the ground falls by less than this many metres for each metre to the side.
-    private const double SteepestGround = 4;
+    // the ground falls by less than this many metres for each metre to the side. The walls of high mountains fall by up to 10.
+    private double SteepestGround => reference?.HasHighMountains == true ? 16 : 4;
 
     private bool IsAboveClearance(PlanetVector vertex, ref PlanetVector known, ref double floor)
     {

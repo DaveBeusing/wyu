@@ -12,6 +12,7 @@
     <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.53213892804.1]" />
     <Compile Include="../../src/WorldsYetUnseen.Client/InterfaceComposer.cs" Link="InterfaceComposer.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/InterfaceDrawing.cs" Link="InterfaceDrawing.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/InterfaceScreens.cs" Link="InterfaceScreens.cs" />
     <None Include="../../src/WorldsYetUnseen.Client/Assets/Interface/interface.gwui;../../src/WorldsYetUnseen.Client/Assets/Interface/manifest.json;../../scripts/InterfaceArt/recipe.json"
           Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

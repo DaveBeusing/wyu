@@ -5,9 +5,11 @@ using WorldsYetUnseen.PlayCheck;
 const int QuietSeconds = 60, QuietLimitSeconds = 600, BusyLimitSeconds = 900;
 if (args is ["--flight", ..])
     return FlightCheck.Run(args[1..]);
+var gameInterface = args.Contains(Checks.InterfaceOption, StringComparer.Ordinal);
+args = [.. args.Where(static value => value != Checks.InterfaceOption)];
 if (args is not ([_, _] or [_, _, "--only", _]))
 {
-    Console.Error.WriteLine("Usage: PlayCheck <WorldsYetUnseen.Client.exe> <new output directory> [--only run,run]");
+    Console.Error.WriteLine("Usage: PlayCheck <WorldsYetUnseen.Client.exe> <new output directory> [--only run,run] [--game-interface]");
     Console.Error.WriteLine(FlightCheck.Usage);
     foreach (var run in Checks.All)
         Console.Error.WriteLine($"  {run.Name,-14} about {run.Seconds} s{(run.OnRequest ? ", only with --only" : "")}");
@@ -32,8 +34,14 @@ Native.SetProcessDpiAwarenessContext(-4);
 var report = new Report(output);
 var log = Path.Combine(output, "client.log");
 using var watch = new InputWatch();
-var checks = new Checks(report, Path.Combine(output, "data"),
-    (arguments, environment) => new GameWindow(client, arguments, environment, watch, log), BuildContains(client));
+var contains = BuildContains(client);
+if (gameInterface && !contains(Checks.InterfaceOption))
+{
+    Console.Error.WriteLine("This build does not draw its interface in the game.");
+    return 2;
+}
+var checks = new Checks(report, Path.Combine(output, "data"), contains, gameInterface,
+    (arguments, environment) => new GameWindow(client, arguments, environment, watch, log));
 var foreground = new Stopwatch();
 var interrupted = false;
 foreach (var run in Checks.All.Where(run => names.Contains(run.Name)))

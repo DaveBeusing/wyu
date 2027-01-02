@@ -78,6 +78,9 @@ public sealed class Menu
     /// <summary>True while typed characters are wanted.</summary>
     public bool WantsText => _mode == MenuMode.Edit;
 
+    /// <summary>True while the mouse holds a slider. Its row must not move then, so a change of the size has to wait.</summary>
+    public bool IsSliding => _sliding;
+
     public MenuMode Mode => _mode;
 
     /// <summary>The id of the selected entry that the actions belong to, as far as the input came.</summary>
@@ -159,6 +162,7 @@ public sealed class Menu
     /// <summary>Opens a text field of the page that was shown last, when the page is there only to ask for this text. Show the page again after it.</summary>
     public void Type(string item)
     {
+        Select(item);
         if (_state is not null && _mode == MenuMode.Browse && Find(Page, item) is MenuTextField { Unavailable: null } field)
             Use(field, []);
     }

@@ -8,6 +8,8 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        if (args is ["--previews", var pictures])
+            return GamePagePictures.Write(pictures);
         (string Name, Action Run)[] inventory =
         [
             (nameof(InventoryTests.LoadAndRecovery), InventoryTests.LoadAndRecovery),
@@ -226,8 +228,12 @@ internal static class Program
             (nameof(WorkScreenTests.WaypointsAreNamedFollowedAndDeleted), WorkScreenTests.WaypointsAreNamedFollowedAndDeleted),
             (nameof(WorkScreenTests.WaypointsNameEveryRefusal), WorkScreenTests.WaypointsNameEveryRefusal),
             (nameof(WorkScreenTests.TheMouseWorksBothScreens), WorkScreenTests.TheMouseWorksBothScreens),
+            (nameof(GamePagePictures.EveryPageWorksWithOneDeviceAlone), GamePagePictures.EveryPageWorksWithOneDeviceAlone),
             (nameof(WorkScreenTests.EveryPageFitsEveryWindow), WorkScreenTests.EveryPageFitsEveryWindow),
             (nameof(WorkScreenTests.UnchangedScreensDoNoWork), WorkScreenTests.UnchangedScreensDoNoWork),
+            (nameof(GamePagesTests.TheMouseMovesAStack), GamePagesTests.TheMouseMovesAStack),
+            (nameof(GamePagesTests.NamesTakeTypedCharacters), GamePagesTests.NamesTakeTypedCharacters),
+            (nameof(GamePagesTests.WithoutTheInterfaceOnlyWordsAndKeysStay), GamePagesTests.WithoutTheInterfaceOnlyWordsAndKeysStay),
             (nameof(BuildStripTests.DevicesShowTheirValuesAsBars), BuildStripTests.DevicesShowTheirValuesAsBars),
             (nameof(BuildStripTests.TheStripCountsWhatIsMissing), BuildStripTests.TheStripCountsWhatIsMissing),
             (nameof(BuildStripTests.TheSidebarKeepsTheWordsOfBuilding), BuildStripTests.TheSidebarKeepsTheWordsOfBuilding),
@@ -243,11 +249,25 @@ internal static class Program
             (nameof(AuroraScheduleTests.TimeSkipsAndTravelKeepTheEventPhase), AuroraScheduleTests.TimeSkipsAndTravelKeepTheEventPhase),
             (nameof(AuroraScheduleTests.InvalidInputsAreRejected), AuroraScheduleTests.InvalidInputsAreRejected),
         ];
+        (string Name, Action Run)[] lightning =
+        [
+            (nameof(LightningTests.OnlyStormsHaveLightningAndItStaysBelowTheFlashLimit), LightningTests.OnlyStormsHaveLightningAndItStaysBelowTheFlashLimit),
+            (nameof(LightningTests.BoltsStandStillInTheWorldAndPreferHighGround), LightningTests.BoltsStandStillInTheWorldAndPreferHighGround),
+            (nameof(LightningTests.ThunderArrivesAfterItsBoltAndSurvivesALoad), LightningTests.ThunderArrivesAfterItsBoltAndSurvivesALoad),
+            (nameof(LightningTests.ThunderIsSharpNearbyAndDullFarAwayAndInCaves), LightningTests.ThunderIsSharpNearbyAndDullFarAwayAndInCaves),
+        ];
+        (string Name, Action Run)[] wind =
+        [
+            (nameof(WindTests.WindFollowsWeatherAndStaysTheSameAfterALoad), WindTests.WindFollowsWeatherAndStaysTheSameAfterALoad),
+            (nameof(WindTests.ReliefForestAndMorningCalmTheAir), WindTests.ReliefForestAndMorningCalmTheAir),
+            (nameof(WindTests.GustsTravelWithTheWind), WindTests.GustsTravelWithTheWind),
+        ];
         (string Name, Action Run)[] audio =
         [
             (nameof(GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership), GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership),
             (nameof(GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct), GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct),
             (nameof(GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion), GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion),
+            (nameof(GameplayAudioRecipesTests.EngineFollowsThrustAndAir), GameplayAudioRecipesTests.EngineFollowsThrustAndAir),
             (nameof(GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt), GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt),
         ];
         (string Name, Action Run)[] tests = args.Contains("--cave-fallback-first-witness", StringComparer.Ordinal)
@@ -259,6 +279,8 @@ internal static class Program
             args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
             args.Contains("--connected-only", StringComparer.Ordinal) ? connected :
             args.Contains("--viewpoints-only", StringComparer.Ordinal) ? viewpoints :
+            args.Contains("--wind-only", StringComparer.Ordinal) ? wind :
+            args.Contains("--lightning-only", StringComparer.Ordinal) ? lightning :
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
@@ -301,6 +323,8 @@ internal static class Program
             .. aurora,
             .. clouds,
             .. audio,
+            .. lightning,
+            .. wind,
             (nameof(ReferencePlanetTests.SeedAudit), ReferencePlanetTests.SeedAudit),
             (nameof(ReferencePlanetTests.ChartContinuity), ReferencePlanetTests.ChartContinuity),
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),

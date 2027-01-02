@@ -6,11 +6,12 @@ namespace WorldsYetUnseen.Gameplay;
 public sealed partial class ReferencePlanet
 {
     public const string SummitSeaRecipeId = "wyu.summit-sea.v1";
+    public const string AlpineSummitSeaRecipeId = "wyu.summit-sea.v2";
     public const string SummitSeaName = "Summit Sea";
     public const int SummitSeaRadiusMeters = 8192;
     public static Guid SummitSeaId { get; } = new("7c1e53a4-0d0e-4f6b-9a52-3a6f0c1b8d27");
 
-    private static readonly PlanetLandscapeRecipe Landscape = new(new()
+    private static readonly PlanetLandscapeShape Smooth = new()
     {
         ContinentScaleCells = 6144,
         RangeScaleCells = 3072,
@@ -29,10 +30,23 @@ public sealed partial class ReferencePlanet
         LakeScaleCells = 448,
         LakeWidthCells = 112,
         LakeDepthCells = 14,
-    }, 48, (ushort)ReferenceTerrainMaterial.Basalt, (ushort)ReferenceTerrainMaterial.OchreStone);
+    };
+
+    // Saved worlds keep the recipe they began with. Each of them has its own hash and is never changed.
+    private static readonly PlanetDepositRecipe SmoothGround = AddDeposits(Smooth);
+    // One metre stands for 2.8 m of the real massifs, 800 m for 2,250 m. Spurs stand 900 m apart at their feet.
+    private static readonly Lazy<PlanetDepositRecipe> AlpineGround = new(static () => AddDeposits(Smooth with
+    {
+        RidgeScaleCells = 900,
+        MountainPermille = 450,
+        MountainHeightCells = 800,
+        ReliefScaleCells = 1280,
+        Reliefs = ReferenceReliefs.All,
+    }));
 
     // Ore belongs to the mountains and coal to the plains, so a base needs both kinds of land. Beaches have neither.
-    private static readonly PlanetDepositRecipe Ground = new(Landscape,
+    private static PlanetDepositRecipe AddDeposits(PlanetLandscapeShape shape) => new(
+        new(shape, 48, (ushort)ReferenceTerrainMaterial.Basalt, (ushort)ReferenceTerrainMaterial.OchreStone),
         new()
         {
             Material = (ushort)ReferenceTerrainMaterial.EmberOre,
@@ -72,12 +86,21 @@ public sealed partial class ReferencePlanet
     private const double LowestStart = 3, HighestStart = 40;
 
     /// <summary>No ground of this world is higher, in metres above the sea.</summary>
-    public const int SummitSeaHighestGround = 160;
+    public const int SummitSeaHighestGround = 870;
+
+    /// <summary>Whether the mountains of this world rise to 800 m instead of 150 m. Its air, clouds, climate and flights leave room for them.</summary>
+    public bool HasHighMountains => World is ReferenceWorld.AlpineSummitSea;
+
+    /// <summary>Height of a flight around the planet, above its air and its mountains.</summary>
+    public double OrbitMeters => HasHighMountains ? 1900 : 160 * Descriptor.RadiusMeters / RadiusMeters;
+
+    /// <summary>Height of the air and everything in it, as a multiple of that on Far Horizon.</summary>
+    public double AirScale => HasHighMountains ? 16 : Descriptor.RadiusMeters / RadiusMeters;
 
     public ReferenceWorld World { get; }
     public string Name => HasSea ? SummitSeaName : DisplayName;
     /// <summary>The sea lies at the reference radius. Far Horizon has none, its valleys below that radius are dry.</summary>
-    public bool HasSea => World == ReferenceWorld.SummitSea;
+    public bool HasSea => World is ReferenceWorld.SummitSea or ReferenceWorld.AlpineSummitSea;
     /// <summary>Height of the water at a place in metres above the reference radius: that of a mountain lake, or 0 for the sea.
     /// Water fills every place below it. Null for a world without water.</summary>
     public double? WaterLevel(PlanetVector place) => HasSea ? Climate!.WaterLevel(place) : null;
@@ -136,8 +159,8 @@ public sealed partial class ReferencePlanet
             return true;
 
         var seen = new bool[width * width];
-        var open = new Queue<(int X, int Y)>();
-        open.Enqueue((0, 0));
+        var open = new Queue<(int X, int Y, double Height)>();
+        open.Enqueue((0, 0, Ground(0, 0)));
         seen[reach * width + reach] = true;
         while (open.TryDequeue(out var at))
         {
@@ -155,9 +178,12 @@ public sealed partial class ReferencePlanet
                 ref var known = ref seen[(y + reach) * width + x + reach];
                 if (known)
                     continue;
+                var height = Ground(x, y);
+                // A wall may have a way around it, so only reached places are known.
+                if (!CanStep(at.Height, height, 1))
+                    continue;
                 known = true;
-                if (IsDry(x, y))
-                    open.Enqueue((x, y));
+                open.Enqueue((x, y, height));
             }
         }
         return false;
@@ -165,16 +191,26 @@ public sealed partial class ReferencePlanet
         bool IsStraightWayDry(int x, int y)
         {
             var count = Math.Max(Math.Abs(x), Math.Abs(y));
+            var last = Ground(0, 0);
             for (var part = 1; part <= count; part++)
-                if (!IsDry(x * (double)part / count, y * (double)part / count))
+            {
+                var (dx, dy) = (x * (double)part / count, y * (double)part / count);
+                var next = Ground(dx, dy);
+                if (!CanStep(last, next, Math.Sqrt(x * x + y * y) / count))
                     return false;
+                last = next;
+            }
             return true;
         }
 
-        bool IsDry(double x, double y)
+        // Walking ends at 45 degrees. The low mountains are never that steep for long, and their starts must not change.
+        bool CanStep(double from, double to, double steps) => to > double.NegativeInfinity && (!HasHighMountains || Math.Abs(to - from) < .8 * step * steps);
+
+        double Ground(double x, double y)
         {
             var ground = Move(Move(place, east, x * step), north, y * step);
-            return DistantHeight(ground) - WaterLevel(ground) > -.5;
+            var height = DistantHeight(ground);
+            return height - WaterLevel(ground) > -.5 ? height : double.NegativeInfinity;
         }
     }
 
@@ -204,13 +240,13 @@ public sealed partial class ReferencePlanet
     /// mountains are higher than the whole take-off of Far Horizon.</summary>
     public double FlightFloor(PlanetVector place) => HasSea ? Math.Max(0, Height(Settle(place))) : 0;
 
-    /// <summary>Direction of the first look. On Summit Sea it leads to the water.</summary>
+    /// <summary>Direction of the first look. On Summit Sea it leads to a high mountain or else to the water.</summary>
     public PlanetVector StartHeading(PlanetVector foot)
     {
         if (!HasSea)
             return new(1, 0, 0);
         var (_, east, north) = Axes(foot);
-        return FindWater(foot) is { } angle ? Turn(east, north, angle) : east;
+        return ((HasHighMountains ? FindMountain(foot) : null) ?? FindWater(foot)) is { } angle ? Turn(east, north, angle) : east;
     }
 
     /// <summary>Searches the start of Summit Sea in the background, so that it is known when the terrain, the plants or the home
@@ -248,7 +284,8 @@ public sealed partial class ReferencePlanet
             if (!IsMild(candidate))
                 continue;
             var sea = FindWater(candidate) is not null;
-            var scenic = sea && HasMountainsNear(candidate);
+            // A high mountain is the better first view. The sea may lie behind the player.
+            var scenic = (sea || HasHighMountains) && HasMountainsNear(candidate);
             var supplied = HasOreAndCoal(candidate);
             scenic &= supplied;
             var rest = sea ? supplied ? coast : bareCoast : supplied ? plain : barePlain;
@@ -266,15 +303,19 @@ public sealed partial class ReferencePlanet
             else
                 rest.Add(candidate);
         }
-        // About one seed of seven has no such place at the sea. A finer search finds one for most of them.
+        // About one seed of five has no such place in front of a high mountain, and one of seven none at the sea. A finer search
+        // finds one for most of them.
+        if (HasHighMountains)
+            foreach (var candidate in FindSuppliedAnywhere(HasMountainsNear))
+                yield return candidate;
         if (coast.Count == 0)
-            foreach (var candidate in FindSuppliedAnywhere(coast: true))
+            foreach (var candidate in FindSuppliedAnywhere(place => FindWater(place) is not null))
                 yield return candidate;
         foreach (var candidate in coast.Concat(plain))
             yield return candidate;
         // About one seed of a thousand has ore and coal together only in a few places between those above.
         if (coast.Count == 0 && plain.Count == 0)
-            foreach (var candidate in FindSuppliedAnywhere(coast: false))
+            foreach (var candidate in FindSuppliedAnywhere(null))
                 yield return candidate;
         foreach (var candidate in bareCoast.Concat(barePlain))
             yield return candidate;
@@ -293,7 +334,7 @@ public sealed partial class ReferencePlanet
     }
 
     // Eight times as many places. The deposits rule out most of them before the exact ground, which costs much more.
-    private IEnumerable<PlanetVector> FindSuppliedAnywhere(bool coast)
+    private IEnumerable<PlanetVector> FindSuppliedAnywhere(Func<PlanetVector, bool>? hasView)
     {
         const int places = Places * 8;
         for (var index = 0; index < places; index++)
@@ -301,10 +342,10 @@ public sealed partial class ReferencePlanet
             if (!TryPickDirection(index, places, out var direction))
                 continue;
             var rough = Move(default, direction, Descriptor.RadiusMeters);
-            if (DistantHeight(rough) is < LowestStart or > HighestStart || !HasOreAndCoal(rough) || coast && FindWater(rough) is null)
+            if (DistantHeight(rough) is < LowestStart or > HighestStart || !HasOreAndCoal(rough) || hasView?.Invoke(rough) == false)
                 continue;
             var candidate = Settle(rough);
-            if (IsMild(candidate) && (!coast || FindWater(candidate) is not null) && IsLevelGround(candidate) && CanWalkToOreAndCoal(candidate))
+            if (IsMild(candidate) && hasView?.Invoke(candidate) != false && IsLevelGround(candidate) && CanWalkToOreAndCoal(candidate))
                 yield return candidate;
         }
     }
@@ -355,12 +396,33 @@ public sealed partial class ReferencePlanet
 
     private bool HasMountainsNear(PlanetVector place)
     {
+        if (HasHighMountains)
+            return FindMountain(place) is not null;
         var (_, east, north) = Axes(place);
         for (var distance = 400; distance <= 1200; distance += 400)
         for (var turn = 0; turn < 12; turn++)
             if (DistantHeight(Move(place, Turn(east, north, turn * Math.Tau / 12), distance)) > 60)
                 return true;
         return false;
+    }
+
+    // Angle from east to the ground that stands highest in the view, if it fills a good part of it: 14 degrees above the horizon.
+    private double? FindMountain(PlanetVector place)
+    {
+        const int turns = 24;
+        var (_, east, north) = Axes(place);
+        var own = DistantHeight(place);
+        var highest = .25;
+        double? found = null;
+        for (var distance = 800; distance <= 3200; distance += 200)
+        for (var turn = 0; turn < turns; turn++)
+        {
+            var angle = turn * Math.Tau / turns;
+            var rise = (DistantHeight(Move(place, Turn(east, north, angle), distance)) - own) / distance - distance / (2 * Descriptor.RadiusMeters);
+            if (rise > highest)
+                (highest, found) = (rise, angle);
+        }
+        return found;
     }
 
     private bool IsShore(PlanetVector candidate) =>

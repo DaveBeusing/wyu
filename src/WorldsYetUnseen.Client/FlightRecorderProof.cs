@@ -48,7 +48,7 @@ internal sealed partial class VolumeExploration
         Check(anchor != default,
             $"Route {route.Name} cannot take off: {blocked}.");
 
-        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, state.Heading, route.Landing);
+        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, state.Heading, planet.OrbitMeters, route.Landing);
         var (far, usedFar, lowestSun, weatherStep) = (false, false, 1f, 0d);
         var weather = flight.WeatherPlace;
         Check(Length(Subtract(weather, pad)) < 1e-6, $"Route {route.Name} starts in the weather of another place.");
