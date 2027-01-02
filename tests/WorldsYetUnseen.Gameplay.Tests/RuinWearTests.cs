@@ -11,7 +11,7 @@ internal static class RuinWearTests
     internal static void WearStaysAtItsParts()
     {
         var (most, patches, sites) = (0, 0, 0);
-        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea })
+        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea, ReferenceWorld.AlpineSummitSea })
         {
             var (first, second) = (new OutpostSites(new(Guid.NewGuid(), 7, world)), new OutpostSites(new(Guid.NewGuid(), 7, world)));
             foreach (var site in Enumerable.Range(0, first.Count).AsParallel().Select(first.Get).OfType<OutpostSite>().Where(static site => site.Number % 3 == 0).ToArray())
