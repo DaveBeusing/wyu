@@ -161,13 +161,32 @@ internal sealed class WorldLibrary(string root, bool test = false) : IWorldLibra
         for (var page = reader.ReadNext(); ; page = reader.ReadNext())
         {
             foreach (var world in page.Slots)
-                if (SaveTime.NewestOfWorld(root, world) is { } saved && !(newest?.Saved >= saved))
+                if (FindNewestFile(root, world) is { } saved && !(newest?.Saved >= saved))
                     newest = (world, saved);
             if (!page.HasMore)
                 break;
         }
         return newest is { } last
             ? (last.Id.ToString("N"), new WorldEntry(last.Id.ToString("N"), WorldName.Read(root, last.Id) ?? "").Title, last.Saved) : null;
+    }
+
+    // After a crash the last progress may be only in an autosave, also in a world that was never saved by hand.
+    private static DateTimeOffset? FindNewestFile(string folder, Guid world)
+    {
+        var newest = SaveTime.NewestOfWorld(folder, world);
+        try
+        {
+            var autosaves = VolumeWorldSlot.AutosaveRoot(folder, world);
+            if (Directory.Exists(autosaves))
+                foreach (var autosave in VolumeWorldSlot.List(autosaves))
+                    if (SaveTime.NewestOfWorld(autosaves, autosave) is { } saved && !(newest >= saved))
+                        newest = saved;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The time only sorts. Opening the world reports what cannot be read.
+        }
+        return newest;
     }
 
     private string Folder(bool deleted) => deleted ? WorldTrash.Root(root) : root;
@@ -196,8 +215,8 @@ internal sealed class WorldLibrary(string root, bool test = false) : IWorldLibra
         return new(
         [
             // The last save is what the player looks for. Identities alone have no order that means something.
-            .. page.Slots.Select(world => (World: world, Saved: SaveTime.NewestOfWorld(folder, world))).OrderByDescending(static entry => entry.Saved)
-                .Select(entry => new WorldEntry(entry.World.ToString("N"), WorldName.Read(folder, entry.World) ?? "") { Saved = Format(entry.Saved) }),
+            .. page.Slots.OrderByDescending(world => FindNewestFile(folder, world))
+                .Select(world => new WorldEntry(world.ToString("N"), WorldName.Read(folder, world) ?? "") { Saved = Format(SaveTime.NewestOfWorld(folder, world)) }),
         ], page.HasMore, !deleted && WorldTrash.HasWorlds(root), page.Status == WorldCatalogueScanStatus.Unavailable
             ? $"The {(deleted ? "deleted worlds are" : "world list is")} unavailable. Check storage access, then refresh." : "");
     }

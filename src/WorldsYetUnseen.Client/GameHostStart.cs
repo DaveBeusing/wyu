@@ -76,10 +76,14 @@ internal static partial class GameHost
         var events = new MenuEvents();
         var performance = new AlphaPerformance(overlay);
         MenuState? shown = null;
+        VolumeWorldSlot? slot = null;
+        diagnostics?.Enter("GraphicsStartup");
         try
         {
-            // The files are read while the graphics start, so Continue costs no time of its own.
-            await Task.WhenAll(renderer.StartAsync(token), screens.FindLastAsync()).ConfigureAwait(false);
+            // The files are already read while the graphics start, so Continue costs no time of its own.
+            await renderer.StartAsync(token).ConfigureAwait(false);
+            diagnostics?.Enter("StartMenu");
+            await screens.FindLastAsync().ConfigureAwait(false);
             _ = window.Capture();
             _ = screens.Handle([]);
             var typing = false;
@@ -116,33 +120,45 @@ internal static partial class GameHost
                         return default;
                     case StartAction.World:
                         var library = (WorldLibrary)screens.Library;
-                        var slot = library.Take();
-                        // Everything below may fail, and then nobody else would close the world.
-                        try
-                        {
-                            drawn.Look = settings().Look;
-                            var loading = DescribeLoading(slot, "Starting the graphics");
-                            overlay.Mirror = $"Loading {loading.World}\nSeed {loading.Seed}\n{loading.Step}";
-                            drawn.SetLoading(loading);
-                            drawn.SetMenu(null);
-                            drawn.Publish();
-                            await renderer.DrawLastAsync(token).ConfigureAwait(false);
-                        }
-                        catch
-                        {
-                            slot.Dispose();
-                            throw;
-                        }
+                        slot = library.Take();
+                        drawn.Look = settings().Look;
+                        var loading = DescribeLoading(slot, "Starting the graphics");
+                        overlay.Mirror = $"Loading {loading.World}\nSeed {loading.Seed}\n{loading.Step}";
+                        drawn.SetLoading(loading);
+                        drawn.SetMenu(null);
+                        drawn.Publish();
+                        await renderer.DrawLastAsync(token).ConfigureAwait(false);
                         return (slot, library.IsTest);
                 }
             }
+        }
+        catch
+        {
+            // The caller never gets the world, so nobody else would close it.
+            slot?.Dispose();
+            throw;
         }
         finally
         {
             window.SetTextInput(false);
             drawn.SetMenu(null);
             try { await screens.SettleAsync().ConfigureAwait(false); }
-            finally { await renderer.DisposeAsync().ConfigureAwait(false); }
+            finally { await StopMenuRendererAsync().ConfigureAwait(false); }
+        }
+
+        async Task StopMenuRendererAsync()
+        {
+            try { await renderer.DisposeAsync().ConfigureAwait(false); }
+            catch
+            {
+                slot?.Dispose();
+                throw;
+            }
+            finally
+            {
+                if (renderer.HasFailed)
+                    diagnostics?.MarkGraphicsFailure();
+            }
         }
     }
 

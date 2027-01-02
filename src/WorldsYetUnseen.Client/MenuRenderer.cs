@@ -16,6 +16,9 @@ internal sealed class MenuRenderer(WindowsHostModule window, GameInterface drawn
     private D3D12Renderer? _renderer;
     private ulong _sequence;
 
+    /// <summary>True after the graphics device or its cleanup failed.</summary>
+    internal bool HasFailed { get; private set; }
+
     internal async Task StartAsync(CancellationToken token)
     {
         using var reservation = _budget.TryReserveRuntime(quota) ?? throw new InvalidOperationException("The menu has no graphics runtime.");
@@ -52,7 +55,10 @@ internal sealed class MenuRenderer(WindowsHostModule window, GameInterface drawn
         (_runtime, _renderer) = (null, null);
         var deadline = runtime.StopControl.RequestStop(HostStopReason.ExternalCancellation);
         if (renderer is not null)
-            await renderer.DisposeAsync().ConfigureAwait(false);
+        {
+            try { await renderer.DisposeAsync().ConfigureAwait(false); }
+            finally { HasFailed = renderer.Read() is not { FirstFault: null, FirstCleanupFault: null }; }
+        }
         var settlement = runtime.SettleStop();
         while (settlement == ShutdownSettlement.Pending && deadline.GetRemainingForSettlement(TimeProvider.System) > TimeSpan.Zero)
         {

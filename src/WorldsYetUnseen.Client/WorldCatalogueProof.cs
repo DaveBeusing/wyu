@@ -626,6 +626,11 @@ internal static class WorldCatalogueProof
         Check(library.Restore(copy).Id == copy && library.List(deleted: false, copy).Worlds.Count == 3 && library.Restore(copy).Id.Length == 0, "the world did not come back, or came back twice");
 
         Autosave(older, older.Planet).Write(3);
+        Check(library.FindNewest()?.Id == second && library.List(deleted: false, "").Worlds[0].Id == second, "a newer autosave does not count as the last save");
+        var unsaved = Create(root, "library-unsaved");
+        Autosave(unsaved, unsaved.Planet).Write(1);
+        using (var only = new WorldLibrary(unsaved.Root))
+            Check(only.FindNewest()?.Id == unsaved.Id.ToString("N"), "Continue misses a world that has only an autosave");
         bool old;
         using (var slot = VolumeWorldSlot.OpenForCatalogue(older.Root, older.Id, out _))
             old = slot!.NeedsInventoryImport;
