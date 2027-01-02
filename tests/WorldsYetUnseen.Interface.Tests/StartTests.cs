@@ -102,9 +102,9 @@ internal static class StartTests
         var page = StartPages.RenamePage("World 01234567", "Ab");
         var menu = new Menu();
         menu.Show(page, Wide);
-        menu.Edit("unknown");
+        menu.Type("unknown");
         Check(!menu.WantsText, "An unknown field opens");
-        menu.Edit(StartPages.Name);
+        menu.Type(StartPages.Name);
         Check(menu.Show(page, Wide) is { Mode: MenuMode.Edit, Draft: "Ab", Caret: 2 } && menu.WantsText, "The field is not open");
         menu.Handle([MenuEvent.Type(new('c'))]);
         menu.Show(page, Wide);

@@ -147,7 +147,7 @@ internal sealed partial class VolumeExploration
     {
         var target = new SettingsTarget(() => AudioSettings, ApplySettings,
             AudioSettingsStore is { } store ? store.Publish : null, skyStatus: ReadSkyEffectsStatus);
-        return new(new SessionMenu(target, controls), overlay?.Interface is null ? null : new PauseScreens(target, KeyInput.Name), token);
+        return new(new SessionMenu(target, controls), overlay?.Interface is { HasFailed: false } ? new PauseScreens(target, KeyInput.Name) : null, token);
     }
 
     private void ApplySettings(AlphaSettings value)

@@ -161,7 +161,7 @@ internal sealed class StartScreens
             if (_edit is { } field)
             {
                 _edit = null;
-                _menu.Edit(field);
+                _menu.Type(field);
                 continue;
             }
             // The page depends on the selected row, which only the menu knows.

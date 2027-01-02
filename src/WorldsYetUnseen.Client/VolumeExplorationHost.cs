@@ -121,11 +121,15 @@ internal static partial class GameHost
             if (!scripted)
             {
                 overlay = new AlphaOverlay(activateOwner: true, GameInterface.TryCreate(diagnostics));
-                renderHost.Interface = overlay.Interface;
+                // Menus send no scene. Without scene color they would stay invisible.
+                if (renderHost.DrawsInterfaceAlone)
+                    renderHost.Interface = overlay.Interface;
+                else
+                    overlay.Interface?.Refuse("It needs scene color, which is off.");
                 _ = VolumeExploration.PrepareFirstStepsAsync(token);
-                if (start is not null && overlay.Interface is null)
+                if (start is not null && overlay.Interface is not { HasFailed: false })
                 {
-                    // Without its fonts the game keeps the menus that need none.
+                    // Without its fonts or scene color the game keeps the menus that need neither.
                     GameInterface.Requested = false;
                     reason = HostStopReason.ExternalCancellation;
                     return;
@@ -166,7 +170,7 @@ internal static partial class GameHost
             else if (!scripted && sceneView is not null)
                 slot = await Task.Run(() => VolumeWorldSlot.Create(SceneView.SaveRoot, sceneView.Seed,
                     VolumeWorldSlot.WorldProfile.Reference), token).ConfigureAwait(false);
-            else if (!scripted && overlay!.Interface is { } drawn && (start is not null || !modularCraft && !looseBodies && !twilightPreview &&
+            else if (!scripted && overlay!.Interface is { HasFailed: false } drawn && (start is not null || !modularCraft && !looseBodies && !twilightPreview &&
                 volumeAurora is null && walkingPreview is null))
             {
                 var store = settingsDirectory is null ? null : new AlphaSettingsStore(settingsDirectory);

@@ -5,16 +5,8 @@ namespace WorldsYetUnseen.Client;
 
 // A display name kept beside the world manifest. It is presentation only: manifests, checkpoints and
 // world identity never depend on it, so a missing or damaged name leaves the world unnamed but usable.
-internal static class WorldName
+internal static partial class WorldName
 {
-    internal const int MaximumLength = 24;
-    internal const int MaximumBytes = MaximumLength * 3;
-    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-
-    // Rejects the menu separators and control characters, so a file cannot add lines to the selector.
-    internal static bool Accepts(char character) =>
-        char.IsLetterOrDigit(character) || character is ' ' or '.' or ',' or '-';
-
     internal static string? Read(string root, Guid id)
     {
         try
@@ -26,19 +18,6 @@ internal static class WorldName
             return count > MaximumBytes ? null : Decode(bytes[..count]);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
-        {
-            return null;
-        }
-    }
-
-    internal static string? Decode(ReadOnlySpan<byte> bytes)
-    {
-        try
-        {
-            var name = Utf8.GetString(bytes);
-            return IsValid(name) ? name : null;
-        }
-        catch (DecoderFallbackException)
         {
             return null;
         }
@@ -76,9 +55,6 @@ internal static class WorldName
             return false;
         }
     }
-
-    internal static bool IsValid(string name) => name.Length is > 0 and <= MaximumLength &&
-        name[0] != ' ' && name[^1] != ' ' && name.All(Accepts);
 }
 
 internal enum WorldNameAction { None, Cancel, Accept }

@@ -6,6 +6,7 @@ namespace WorldsYetUnseen.Interface;
 /// <summary>Draws every page of every menu, so the same control looks the same everywhere.</summary>
 public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(measure)
 {
+    private static readonly float LineHeight = TextStyle.Secondary.Size * 1.3f;
     private static readonly TextStyle One = TextStyle.Body with { MaximumLines = 1 };
     private static readonly TextStyle Small = TextStyle.Secondary with { MaximumLines = 1 };
     private static readonly TextStyle Key = TextStyle.Label with { MaximumLines = 1 };
@@ -15,7 +16,7 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(sketch);
         var (palette, menu) = (page.Palette, state.Page);
-        var layout = new MenuLayout(menu, page, state.First);
+        var layout = new MenuLayout(menu, page, state.First, state.FirstBeside, state.BesideInUse);
         sketch.Fill(layout.Panel, palette.Menu, Metrics.Corner);
         using var clip = sketch.Clip(layout.Panel);
 
@@ -25,27 +26,109 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
 
         for (var index = 0; index < menu.Tabs.Count; index++)
             Tab(state, layout.Tab(index), menu.Tabs[index], index, palette, sketch);
-        if (menu.Items.Count == 0)
-            sketch.Write(layout.List, menu.Empty, TextStyle.Body with { MaximumLines = 3 }, palette.Muted);
-        for (var index = layout.First; index < layout.End; index++)
-            Row(state, layout.Item(index), menu.Items[index], MenuRegion.Items, new(MenuSpot.Item, index), palette, sketch);
+        if (menu.Heading is { } heading)
+            Heading(state, layout.ItemsHeading, heading, layout.ShowsItems, palette, sketch);
+        if (layout.ShowsItems)
+        {
+            if (menu.Items.Count == 0)
+                sketch.Write(layout.List, menu.Empty, TextStyle.Body with { MaximumLines = 3 }, palette.Muted);
+            for (var index = layout.First; index < layout.End; index++)
+                Row(state, layout.Item(index), menu.Items[index], MenuRegion.Items, new(MenuSpot.Item, index), palette, sketch);
+            if (layout.Scrolls)
+                ScrollBar(layout.List, layout.Item(layout.End - 1).Bottom, layout.First, layout.End, menu.Items.Count, palette, sketch);
+        }
+        if (menu.Beside is { } beside)
+        {
+            Heading(state, layout.BesideHeading, beside.Heading, layout.ShowsBeside, palette, sketch);
+            if (layout.ShowsBeside && beside.Items.Count == 0)
+                sketch.Write(layout.BesideList, beside.Empty, TextStyle.Body with { MaximumLines = 3 }, palette.Muted);
+            for (var index = layout.FirstBeside; layout.ShowsBeside && index < layout.BesideEnd; index++)
+                Row(state, layout.Beside(index), beside.Items[index], MenuRegion.Beside, new(MenuSpot.Beside, index), palette, sketch);
+            if (layout.ShowsBeside && layout.BesideScrolls)
+                ScrollBar(layout.BesideList, layout.Beside(layout.BesideEnd - 1).Bottom, layout.FirstBeside, layout.BesideEnd, beside.Items.Count, palette, sketch);
+        }
+        for (var index = 0; index < menu.Slots.Count; index++)
+            Slot(state, layout.Slot(index), menu.Slots[index], index, palette, sketch);
+        for (var index = 0; index < menu.Gauges.Count; index++)
+            Gauge(layout.Gauge(index), menu.Gauges[index], palette, sketch);
         for (var index = 0; index < menu.Actions.Count; index++)
             Row(state, layout.Action(index), menu.Actions[index], MenuRegion.Actions, new(MenuSpot.Action, index), palette, sketch);
-        if (layout.Scrolls)
-        {
-            var bar = new Box(layout.List.Right - 8, layout.List.Top, layout.List.Right - 2, layout.Item(layout.End - 1).Bottom);
-            sketch.Fill(bar, palette.Muted.WithOpacity(0.35f), Metrics.Corner);
-            sketch.Fill(bar with
-            {
-                Top = bar.Top + bar.Height * layout.First / menu.Items.Count,
-                Bottom = bar.Top + bar.Height * layout.End / menu.Items.Count,
-            }, palette.Paper, Metrics.Corner);
-        }
-
         Details(state, layout.Details, page.IsCompact, palette, sketch);
         if (state is { Mode: MenuMode.Ask, Asking: MenuButton { Question: { } question } })
             Ask(state, layout, question, palette, sketch);
         Hints(state, layout.Hints, palette, sketch);
+    }
+
+    private static void ScrollBar(Box list, float bottom, int first, int end, int count, Palette palette, Sketch sketch)
+    {
+        var bar = new Box(list.Right - 8, list.Top, list.Right - 2, bottom);
+        sketch.Fill(bar, palette.Muted.WithOpacity(0.35f), Metrics.Corner);
+        sketch.Fill(bar with { Top = bar.Top + bar.Height * first / count, Bottom = bar.Top + bar.Height * end / count }, palette.Paper, Metrics.Corner);
+    }
+
+    private static void Heading(MenuState state, Box box, MenuHeading heading, bool open, Palette palette, Sketch sketch)
+    {
+        var width = Math.Min(sketch.Measure(heading.Title, Key).Width + 1, box.Width);
+        Middle(sketch, box with { Right = box.Left + width }, heading.Title, Key, open ? palette.Paper : palette.Muted);
+        if (box.Width - width > 60 && heading.Note.Length > 0)
+        {
+            var note = box with { Left = box.Left + width + Metrics.Step * 2 };
+            if (heading.IsWarning)
+            {
+                note = note with { Left = Math.Max(note.Left + 32, note.Right - sketch.Measure(heading.Note, Small).Width - 1) };
+                sketch.Draw(Icon.Warning, note.Left - 32, box.Top + 2, palette.Signal);
+            }
+            Middle(sketch, note, heading.Note, Small with { Alignment = TextAlignment.Right }, heading.IsWarning ? palette.Paper : palette.Muted);
+        }
+        if (open)
+            sketch.Fill(new(box.Left, box.Bottom - 2, box.Right, box.Bottom), palette.Muted);
+        else if (state.Hover.Spot == MenuSpot.Heading)
+            sketch.Outline(box, palette.Paper, corner: Metrics.Corner);
+    }
+
+    private static void Slot(MenuState state, Box box, MenuButton slot, int index, Palette palette, Sketch sketch)
+    {
+        var focused = state.Region == MenuRegion.Slots && state.Focus == index && state.Mode != MenuMode.Ask;
+        if (focused)
+            sketch.Fill(box, palette.Signal, Metrics.Corner);
+        // An empty slot has a thin dark frame and no icon.
+        var selected = !focused && state.Source == MenuRegion.Slots && state.Selection == index;
+        sketch.Outline(box, selected ? palette.Signal : state.Hover == new MenuTarget(MenuSpot.Slot, index) || slot.Icon != Icon.None ? palette.Paper : palette.Muted, corner: Metrics.Corner);
+        if (slot.Icon != Icon.None)
+            sketch.Draw(slot.Icon, box.Left + 10, box.Top + 10, focused ? palette.Ink : palette.Paper);
+    }
+
+    /// <summary>The filled part is the value. The frame around its end is the change of the selected action.</summary>
+    private static void Gauge(Box box, MenuGauge gauge, Palette palette, Sketch sketch)
+    {
+        var line = box with { Bottom = box.Top + 28 };
+        var over = Math.Max(gauge.Value, gauge.Planned) > 1;
+        if (over)
+        {
+            sketch.Draw(Icon.Warning, line.Left, line.Top + 2, palette.Signal);
+            line = line with { Left = line.Left + 32 };
+        }
+        var width = Math.Min(sketch.Measure(gauge.Text, TextStyle.Number).Width + 1, line.Width * 0.75f);
+        Middle(sketch, line with { Right = line.Right - width - Metrics.Step }, gauge.Label, Key, palette.Muted);
+        Middle(sketch, line with { Left = line.Right - width }, gauge.Text, TextStyle.Number with { MaximumLines = 1, Alignment = TextAlignment.Right }, palette.Paper);
+
+        var bar = new Box(box.Left, box.Bottom - 12, box.Right, box.Bottom - 2);
+        sketch.Fill(bar, palette.Muted.WithOpacity(0.35f));
+        sketch.Fill(bar with { Right = At(Math.Min(gauge.Value, gauge.Planned)) }, palette.Paper);
+        var (from, to) = (At(Math.Min(gauge.Value, gauge.Planned)), At(Math.Max(gauge.Value, gauge.Planned)));
+        if (to > from)
+        {
+            if (gauge.Planned > gauge.Value)
+                sketch.Fill(bar with { Left = from, Right = to }, palette.Signal);
+            else
+                sketch.Outline(bar with { Left = from, Right = to }, palette.Paper);
+        }
+        if (gauge.IsProgress)
+            return;
+        // A dark edge keeps the mark of 100 % visible on every filling.
+        sketch.Fill(new(At(1) - 3, bar.Top, At(1) + 3, bar.Bottom), palette.Ink);
+        sketch.Fill(new(At(1) - 1, bar.Top - 4, At(1) + 1, bar.Bottom + 2), palette.Signal);
+        float At(float value) => bar.Left + bar.Width * Math.Clamp(gauge.IsProgress ? value : value / MenuGauge.End, 0, 1);
     }
 
     private static void Back(MenuState state, Box box, Palette palette, Sketch sketch)
@@ -77,8 +160,8 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
     {
         var focused = state.Region == region && state.Focus == target.Index && state.Mode != MenuMode.Ask;
         var tone = Frame(state, box, focused, target, control.Unavailable is not null, palette, sketch);
-        // The actions belong to this item, so it stays marked while one of them has the focus.
-        if (region == MenuRegion.Items && state.Region == MenuRegion.Actions && state.Row == target.Index)
+        // The actions belong to this row, so it stays marked while one of them has the focus.
+        if (state.Region == MenuRegion.Actions && state.Source == region && state.Selection == target.Index)
             sketch.Fill(new(box.Left + 4, box.Top + 8, box.Left + 8, box.Bottom - 8), palette.Signal);
         var left = box.Left + 16;
         if (Sign(control) is var icon and not Icon.None)
@@ -100,7 +183,33 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             Value(state, MenuLayout.Value(box) with { Right = right }, box, control, focused, tone, palette, sketch);
             return;
         }
-        if (button.Value.Length > 0)
+        if (button is MenuAmount amount)
+        {
+            var (less, more) = MenuLayout.Steps(box);
+            Middle(sketch, box with { Left = left, Right = less.Left - Metrics.Step }, control.Label, One, tone);
+            Step(less, amount.Less, "-");
+            Step(more, amount.More, "+");
+            Middle(sketch, box with { Left = less.Right + 2, Right = more.Left - 2 }, Number(amount.Amount),
+                TextStyle.Number with { MaximumLines = 1, Alignment = TextAlignment.Center }, tone);
+            return;
+
+            void Step(Box place, MenuShortcut? key, string sign)
+            {
+                sketch.Outline(place, tone, corner: Metrics.Corner);
+                Middle(sketch, place, key is { Name.Length: 1 } known ? known.Name : sign, Key with { Alignment = TextAlignment.Center }, tone);
+            }
+        }
+        if (button.Columns.Count > 0)
+        {
+            // The name keeps its room before the numbers.
+            const float Count = 48, Column = 84;
+            Middle(sketch, box with { Left = right - Count, Right = right }, button.Value, TextStyle.Number with { MaximumLines = 1, Alignment = TextAlignment.Right }, tone);
+            right -= Count;
+            var name = sketch.Measure(control.Label, One).Width + 1;
+            for (var index = button.Columns.Count - 1; index >= 0 && right - Column - left >= name; index--, right -= Column)
+                Middle(sketch, box with { Left = right - Column, Right = right }, button.Columns[index], Small with { Alignment = TextAlignment.Right }, tone);
+        }
+        else if (button.Value.Length > 0)
         {
             var width = Math.Min(sketch.Measure(button.Value, TextStyle.Number).Width, (right - left) / 2);
             Middle(sketch, box with { Left = right - width, Right = right }, button.Value, TextStyle.Number with { MaximumLines = 1 }, tone);
@@ -205,7 +314,6 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
     private static void Details(MenuState state, Box box, bool compact, Palette palette, Sketch sketch)
     {
         var control = Explained(state);
-        var line = TextStyle.Secondary.Size * 1.3f;
         var top = box.Top;
         // What is wrong with the row comes first, because a message can also be about something else.
         if (control?.Error is { } error)
@@ -214,13 +322,13 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             Explain(reason, Icon.Locked, palette.Muted, compact ? 1 : 5);
         if (state.Page.Notice.Length > 0)
             Explain(state.Page.Notice, Icon.Hint, palette.Paper, 5);
-        var rest = (int)((box.Bottom - top) / line);
+        var rest = (int)((box.Bottom - top) / LineHeight);
         if (rest > 0 && control is not null)
             sketch.Write(box with { Top = top }, compact ? control.Detail.Replace("\n", " · ", StringComparison.Ordinal) : control.Detail, TextStyle.Secondary with { MaximumLines = rest }, palette.Paper);
 
         void Explain(string text, Icon icon, Tone tone, int most)
         {
-            var room = (int)((box.Bottom - top) / line);
+            var room = (int)((box.Bottom - top) / LineHeight);
             if (room < 1)
                 return;
             sketch.Draw(icon, box.Left, top, tone);
@@ -272,11 +380,13 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
                 MenuSwitch or MenuSlider or MenuChoice or MenuTab => ("← →", "Change"),
                 MenuTextField => ("Enter", "Type"),
                 MenuKeyField => ("Enter", "Choose a key"),
+                MenuAmount => ("Enter", "One, half, all"),
+                MenuButton button => ("Enter", button.Verb),
                 _ => ("Enter", "Select"),
             };
         }
         yield return ("↑ ↓", "Move");
-        var regions = (state.Page.Tabs.Count > 0 ? 1 : 0) + (state.Page.Items.Count > 0 ? 1 : 0) + (state.Page.Actions.Count > 0 ? 1 : 0);
+        var regions = Enum.GetValues<MenuRegion>().Count(region => Menu.Controls(state.Page, region).Count > 0);
         // A page may use Tab for one of its actions.
         if (regions > 1 && !state.Page.Actions.Concat<MenuControl>(state.Page.Items).Any(entry => entry.Shortcut?.Name == "Tab"))
             yield return ("Tab", "Next area");
@@ -352,15 +462,28 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             return;
         }
         Region(MenuRegion.Tabs);
+        Title(page.Heading);
         Region(MenuRegion.Items);
         if (page.Items.Count == 0 && page.Empty.Length > 0)
             text.Append('\n').Append(page.Empty).Append('\n');
+        if (page.Beside is { } beside)
+        {
+            Title(beside.Heading);
+            Region(MenuRegion.Beside);
+            if (beside.Items.Count == 0)
+                text.Append('\n').Append(beside.Empty).Append('\n');
+        }
+        Region(MenuRegion.Slots);
         Region(MenuRegion.Actions);
+        if (page.Gauges.Count > 0)
+            text.Append('\n');
+        foreach (var gauge in page.Gauges)
+            text.Append(gauge.Label).Append(": ").Append(gauge.Text).Append('\n');
         if (state.Focused is { } focused)
         {
             text.Append('\n');
-            if (state.Region == MenuRegion.Items)
-                text.Append(CultureInfo.InvariantCulture, $"{state.Focus + 1} of {page.Items.Count}\n");
+            if (state.Region is MenuRegion.Items or MenuRegion.Beside)
+                text.Append(CultureInfo.InvariantCulture, $"{state.Focus + 1} of {Menu.Controls(page, state.Region).Count}\n");
             if (Explained(state) is { Detail.Length: > 0 } explained)
                 text.Append(explained.Detail).Append('\n');
         }
@@ -368,6 +491,12 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             text.Append('\n').Append(page.Notice).Append('\n');
         if (state.Mode is MenuMode.Edit or MenuMode.Listen || page.Back.Length > 0)
             text.Append("Esc ").Append(state.Mode is MenuMode.Edit or MenuMode.Listen ? "Cancel" : page.Back).Append('\n');
+
+        void Title(MenuHeading? heading)
+        {
+            if (heading is not null)
+                text.Append('\n').Append(heading.Title).Append(heading.Note.Length > 0 ? ": " : "").Append(heading.Note).Append('\n');
+        }
 
         void Region(MenuRegion region)
         {
@@ -377,7 +506,7 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             for (var index = 0; index < controls.Count; index++)
             {
                 var control = controls[index];
-                text.Append(region == state.Region && index == state.Focus ? "> " : "  ").Append(control.Label);
+                text.Append(region == state.Region && index == state.Focus ? "> " : region == state.Source && index == state.Selection && page.Beside is not null ? "* " : "  ").Append(control.Label);
                 if (control is MenuTab && control.Id == page.ActiveTab)
                     text.Append(" (open)");
                 if (Words(state, control) is { Length: > 0 } value)
@@ -393,10 +522,14 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
         }
     }
 
+    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
     private static string Words(MenuState state, MenuControl control) => state.Asking?.Id == control.Id && state.Mode == MenuMode.Edit
         ? state.Draft.Insert(state.Caret, "|")
         : state.Asking?.Id == control.Id && state.Mode == MenuMode.Listen ? "Press a key" : control switch
         {
+            MenuAmount amount => Number(amount.Amount),
+            MenuButton { Columns.Count: > 0 } button => $"{string.Join(", ", button.Columns)}, {button.Value}",
             MenuButton button => button.Value,
             MenuSwitch { On: var on } => on ? "On" : "Off",
             MenuSlider slider => slider.Text,

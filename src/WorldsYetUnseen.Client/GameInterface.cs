@@ -47,6 +47,9 @@ internal sealed class GameInterface
     /// after a failure.</summary>
     internal bool IsDrawing => Volatile.Read(ref _drawing);
 
+    /// <summary>True after a failure or a refusal. The present panels stay for the rest of the session.</summary>
+    internal bool HasFailed { get { lock (_gate) return _failed; } }
+
     internal ConsoleRoom ConsoleRoom
     {
         get { lock (_gate) return _composer.ConsoleRoom; }
@@ -55,8 +58,7 @@ internal sealed class GameInterface
     /// <summary>Shows the words of another screen in place of the display on foot.</summary>
     internal void SetSidebar(string? text) { lock (_gate) _content = _content with { Sidebar = text, Hud = null }; }
 
-    /// <param name="panel">Words of an open panel that has no view of its own, or null.</param>
-    internal void SetHud(in HudFrame frame, string? panel) { lock (_gate) _content = _content with { Hud = frame, Sidebar = panel }; }
+    internal void SetHud(in HudFrame frame) { lock (_gate) _content = _content with { Hud = frame, Sidebar = null }; }
     /// <summary>A page of a menu, or null to show the game again.</summary>
     internal void SetMenu(MenuState? state) { lock (_gate) _content = _content with { Menu = state }; }
     /// <summary>Covers the window until a world is there, or null to show it.</summary>
@@ -149,6 +151,13 @@ internal sealed class GameInterface
             Fail(error.ToString());
             return false;
         }
+    }
+
+    /// <summary>Keeps the present panels for the whole session.</summary>
+    internal void Refuse(string reason)
+    {
+        lock (_gate)
+            Fail(reason);
     }
 
     private void Fail(string reason)
