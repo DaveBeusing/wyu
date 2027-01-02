@@ -638,7 +638,8 @@ internal static class Program
                     System.Diagnostics.Stopwatch.GetElapsedTime(guardStarted).TotalMilliseconds,
                     guard.Token, consoleCancellation.Token, cancelled.CancellationToken));
             Console.Error.WriteLine(error);
-            if (terrainEditFeedback)
+            // Nobody watches a recording, so it ends without a dialog.
+            if (terrainEditFeedback || sceneView?.Recorder is not null)
                 diagnostics?.Write("fault", error.ToString());
             else
                 diagnostics?.Report(error);

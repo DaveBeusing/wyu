@@ -47,12 +47,15 @@ internal sealed partial class VolumeExploration
     private double FlightFloor(PlanetVector place) => cave is null ? planet.FlightFloor(place) : 0;
     private double FlightBoundary(PlanetVector place) => Descriptor.RadiusMeters + FlightFloor(place) + LandingFootprint.OuterHeight;
 
+    // A player exists from the first step on. A recording flies before that, from the confirmed start of a new world. It must not
+    // take the step: ground without the player is refused, and a coast route loads the ground of another coast.
+    private bool HasFlightPlayer => Recorder is not null || _ports.Committed.Read().Root is VolumeWorldRoot { Player: not null };
+
     private async Task<(PlanetWalkState Player, bool Quit)> FlyAsync(VolumeStreamingCoordinator terrain,
         ProceduralRenderHost renderHost, PlanetWalkState player, PlanetVector? scriptedAnchor, bool scripted,
         CancellationToken token, bool abortAtFar = false)
     {
-        if (slot is null || slot.ReadOnly ||
-            _ports.Committed.Read().Root is not VolumeWorldRoot { Player: not null })
+        if (slot is null || slot.ReadOnly || !HasFlightPlayer)
         {
             Notice("Flight needs a writable world and a verified player pose.", HudTopic.Flight, HudSeverity.Warning);
             return (player, false);

@@ -38,15 +38,20 @@ internal sealed partial class VolumeExploration
             route.World == VolumeWorldSlot.WorldProfile.SummitSea ? ReferenceWorld.SummitSea : ReferenceWorld.FarHorizon);
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
         using var terrain = exploration.CreateTerrain(restore: false);
-        var foot = route.Starts(planet).First();
+        // The game starts at the first place whose ground is level, which is not always the first candidate.
+        var foot = planet.PredictSpawn()!.Value;
         var state = new PlanetWalkState(foot, route.Landing is { } course ? LevelHeading(course, Unit(foot)) : planet.StartHeading(foot), default);
         var center = LandingFootprint.CoverageCenter(planet.Descriptor, foot, exploration.FlightFloor(foot));
         await exploration.PublishScanTerrainAsync(terrain, center, default, supportCells: LandingFootprint.SupportCells).ConfigureAwait(false);
         exploration._selection = exploration.SelectTerrain(center, East, supportCells: LandingFootprint.SupportCells);
+        Check(planet.TryConfirmSpawn(terrain, foot, out var site), $"Route {route.Name} starts at a place that the game refuses.");
+        state = state with { Position = site.Foot };
         var (pad, blocked) = (default(PlanetVector), "");
         var anchor = LandingFootprint.Anchors(state).FirstOrDefault(anchor => exploration.TryFlightPad(terrain, anchor, out pad, out _, out blocked));
         Check(anchor != default,
             $"Route {route.Name} cannot take off: {blocked}.");
+        // As in the game, no step was taken before the flight. Only a recording may start like this.
+        Check(!exploration.HasFlightPlayer, $"Route {route.Name} starts with a player, so the next check is empty.");
 
         var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, state.Heading, planet.OrbitMeters, route.Landing);
         var (far, usedFar, lowestSun, weatherStep) = (false, false, 1f, 0d);
@@ -57,6 +62,8 @@ internal sealed partial class VolumeExploration
         var picture = new SkyPixels(16, 12, [.. Enumerable.Range(0, 16 * 12 * 4).Select(static index => (byte)(index / 4 / 64 * 100))]);
         using (var recorder = FlightRecorder.Parse(["--flight-recording", route.Name, directory])!.Recorder!)
         {
+            exploration._sceneView = route with { Recorder = recorder };
+            Check(exploration.HasFlightPlayer, $"Route {route.Name} is refused before the first step.");
             while (flight.Phase != ProceduralFlightPhase.Landed)
             {
                 for (var step = 0; step < 12 && flight.Phase != ProceduralFlightPhase.Landed; step++)
@@ -97,6 +104,14 @@ internal sealed partial class VolumeExploration
             $"Route {route.Name} lands {distance:F1} m from its pad.");
         // At most a quarter of the smallest cell of the weather in one second.
         Check(weatherStep * 60 < 128, $"The weather of route {route.Name} moves {weatherStep:F2} m in one step.");
+        if (route.Landing is null)
+        {
+            exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, default).ConfigureAwait(false));
+            var landed = await exploration.PublishLandingAsync(terrain, state, new(flight.State.Position, exploration._published.TerrainRevision, flight.Tick), default).ConfigureAwait(false);
+            Check(exploration._ports.Committed.Read().Root is VolumeWorldRoot { Player: { } player } && player == landed,
+                $"Route {route.Name} does not store its landing.");
+        }
+
         var lines = File.ReadAllLines(Path.Combine(directory, FlightRecorder.FramesFile));
         Check(lines[0] == FlightRecorder.Header && lines.All(static line => line.Count(static letter => letter == ',') == 15), "The frames have another layout.");
         Check(lines.Count(static line => line.Contains(",to-", StringComparison.Ordinal)) == 2 &&

@@ -27,7 +27,7 @@ A recording needs a directory that does not exist yet, room for a window of 1920
 | `to-ground-before.bmp`, `-after.bmp` | the same for the way back |
 | `tick-<step>.bmp` | one small picture per second of flight |
 | `flight.json` | written only after the landing |
-| `error.txt` | the exception that stopped the flight |
+| `error.txt` | the exception that stopped the flight. The client then ends with code 1 and shows no dialog |
 
 ## Judgement
 
