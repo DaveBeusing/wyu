@@ -56,6 +56,11 @@ internal static class Program
             (nameof(HeaterTests.ALongRoomIsTheSameFromEveryPlace), HeaterTests.ALongRoomIsTheSameFromEveryPlace),
             (nameof(HeaterTests.AWallOnAnotherGridStaysClosed), HeaterTests.AWallOnAnotherGridStaysClosed),
             (nameof(HeaterTests.TheSearchKeepsItsBudget), HeaterTests.TheSearchKeepsItsBudget),
+            (nameof(LampTests.ALampFollowsTheNetworkAndItsSwitch), LampTests.ALampFollowsTheNetworkAndItsSwitch),
+            (nameof(LampTests.LampsBalanceForAnyCallLength), LampTests.LampsBalanceForAnyCallLength),
+            (nameof(LampTests.LightComesFromTheLampsInAFixedOrder), LampTests.LightComesFromTheLampsInAFixedOrder),
+            (nameof(LampTests.ALampLooksAwayFromItsWall), LampTests.ALampLooksAwayFromItsWall),
+            (nameof(LampTests.TwoHundredLampsKeepTheirBudget), LampTests.TwoHundredLampsKeepTheirBudget),
         ];
         (string Name, Action Run)[] swimming =
         [

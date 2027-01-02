@@ -7,13 +7,14 @@ namespace WorldsYetUnseen.Client;
 
 /// <summary>
 /// Save section of the power supply: revision, devices in ID order, then cables as pairs of device indices. Version 2
-/// adds workbenches with their recipe and version 3 heaters. Every supply keeps the lowest version that holds its devices.
+/// adds workbenches with their recipe, version 3 heaters and version 4 lamps. Every supply keeps the lowest version that holds its devices.
 /// </summary>
 internal static class PowerCheckpoint
 {
     private const ushort Version = 1;
     private const ushort WorkbenchVersion = 2;
     private const ushort HeaterVersion = 3;
+    private const ushort LampVersion = 4;
     private const int HeaderBytes = 12;
     private const int DeviceBytes = 12;
     private const int CableBytes = 2;
@@ -61,7 +62,7 @@ internal static class PowerCheckpoint
         if (bytes.Length < HeaderBytes)
             return SaveGameValidation.Malformed;
         var version = ReadUInt16LittleEndian(bytes);
-        if (version is not (Version or WorkbenchVersion or HeaterVersion))
+        if (version is not (Version or WorkbenchVersion or HeaterVersion or LampVersion))
             return SaveGameValidation.Unsupported;
         var (deviceCount, cableCount) = (bytes[2], bytes[3]);
         if (deviceCount is 0 or > PowerState.MaximumDevices || cableCount > PowerState.MaximumCables ||
@@ -99,6 +100,7 @@ internal static class PowerCheckpoint
 
     private static ushort VersionOf(PowerDeviceKind kind) => kind switch
     {
+        PowerDeviceKind.WallLamp or PowerDeviceKind.FloorLamp => LampVersion,
         PowerDeviceKind.Heater => HeaterVersion,
         PowerDeviceKind.Workbench => WorkbenchVersion,
         _ => Version

@@ -131,17 +131,20 @@ public static class PowerOperations
             InventoryOperations.Acquire(inventory, [new(item, moved)], allowOverload));
     }
 
-    /// <summary>Switches a heater on or off. A new one is on.</summary>
+    /// <summary>Switches a heater or a lamp on or off. A new one is on.</summary>
     public static PowerChangeStatus Switch(PowerState power, uint id, out PowerState changed)
     {
         changed = power;
         if (!power.TryGetDevice(id, out var device))
             return PowerChangeStatus.NotFound;
-        if (!CanEdit(power) || device.Kind != PowerDeviceKind.Heater)
+        if (!CanEdit(power) || !HasSwitch(device.Kind))
             return PowerChangeStatus.Invalid;
         changed = Replace(power, device, device with { Input = (byte)(1 - device.Input) });
         return PowerChangeStatus.Applied;
     }
+
+    /// <summary>A device with a switch is off while its input is one. It holds no items.</summary>
+    public static bool HasSwitch(PowerDeviceKind kind) => kind is PowerDeviceKind.Heater or PowerDeviceKind.WallLamp or PowerDeviceKind.FloorLamp;
 
     private static InventoryItem? InputOf(PowerDeviceKind kind) => kind switch
     {

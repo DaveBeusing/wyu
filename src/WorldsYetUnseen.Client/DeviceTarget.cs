@@ -35,6 +35,10 @@ internal static class DeviceTarget
                 text.Append(device.Input != 0 ? "Off" : FormattableString.Invariant($"Uses {DeviceWork.Kilowatts(-flow.Watts)} of {DeviceWork.Kilowatts(PowerRules.HeaterWatts)} kW"))
                     .Append(FormattableString.Invariant($"\nHeat {Math.Floor(100 * RoomHeat.Level(device)):0} %\n{(room is null ? "" : $"{room}\n")}"));
                 break;
+            case PowerDeviceKind.WallLamp or PowerDeviceKind.FloorLamp:
+                text.Append(device.Input != 0 ? "Off\n" : FormattableString.Invariant(
+                    $"Uses {DeviceWork.Kilowatts(-flow.Watts)} of {DeviceWork.Kilowatts(LampRules.Of(device.Kind)!.Watts)} kW\nLight {Math.Floor(100 * BaseLamps.LevelOf(device, flow)):0} %\n"));
+                break;
         }
         if (!power.Cables.Any(cable => cable.First == device.Id || cable.Second == device.Id))
             text.Append(FormattableString.Invariant($"Not connected. Press {keys.Name(GameKey.Build)}, then {keys.Name(GameKey.Cable)} to lay a cable."));
@@ -46,13 +50,12 @@ internal static class DeviceTarget
             if (network.IsShort)
                 text.Append(FormattableString.Invariant($"\nPOWER SHORTAGE: {DeviceWork.Kilowatts(network.Demand - network.Supplied)} kW missing"));
         }
-        var name = DeviceWork.Name(device.Kind);
-        return new(HudTargetKind.Device, $"{char.ToUpperInvariant(name[0])}{name.AsSpan(1)}", device.Kind switch
+        return new(HudTargetKind.Device, DeviceWork.CapitalName(device.Kind), device.Kind switch
         {
             PowerDeviceKind.FuelGenerator => [Use("add coal"), Take("take coal")],
             PowerDeviceKind.Smelter => [Use("add ore"), Take("take metal or ore")],
             PowerDeviceKind.Workbench => [Use("recipes"), Take("take finished")],
-            PowerDeviceKind.Heater => [Use(device.Input == 0 ? "switch off" : "switch on")],
+            PowerDeviceKind.Heater or PowerDeviceKind.WallLamp or PowerDeviceKind.FloorLamp => [Use(device.Input == 0 ? "switch off" : "switch on")],
             _ => [],
         }, text.ToString(), ReadValues(power, device, keys, room, flow, network));
 
@@ -90,6 +93,10 @@ internal static class DeviceTarget
             case PowerDeviceKind.Heater:
                 state = (device.Input != 0 ? "Off" : $"Uses {Of(used, PowerRules.HeaterWatts)}") + (string.IsNullOrEmpty(room) ? "" : $"\n{room}");
                 bars.Add(Percent("HEAT", RoomHeat.Level(device)));
+                break;
+            case PowerDeviceKind.WallLamp or PowerDeviceKind.FloorLamp:
+                state = device.Input != 0 ? "Off" : $"Uses {Of(used, LampRules.Of(device.Kind)!.Watts)}";
+                bars.Add(Percent("LIGHT", BaseLamps.LevelOf(device, flow)));
                 break;
         }
         if (!connected)

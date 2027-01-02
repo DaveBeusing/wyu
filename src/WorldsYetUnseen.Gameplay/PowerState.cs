@@ -9,7 +9,9 @@ public enum PowerDeviceKind : byte
     Smelter = 3,
     Junction = 4,
     Workbench = 5,
-    Heater = 6
+    Heater = 6,
+    WallLamp = 7,
+    FloorLamp = 8
 }
 
 /// <summary>
@@ -47,7 +49,7 @@ public static class PowerRules
 
 /// <param name="Id">Construction block that this device belongs to.</param>
 /// <param name="Energy">Rest of the burning coal, battery charge, progress of the current metal or piece, or heat of a heater.</param>
-/// <param name="Input">Coal of a generator or ore of a smelter, or unfinished pieces of a workbench. One for a heater that is switched off.</param>
+/// <param name="Input">Coal of a generator or ore of a smelter, or unfinished pieces of a workbench. One for a heater or a lamp that is switched off.</param>
 /// <param name="Output">Finished metal of a smelter or finished pieces of a workbench.</param>
 /// <param name="Recipe">What a workbench makes, as long as it holds a piece.</param>
 public readonly record struct PowerDevice(uint Id, PowerDeviceKind Kind, int Energy = 0, byte Input = 0, byte Output = 0,
@@ -65,6 +67,7 @@ public readonly record struct PowerDevice(uint Id, PowerDeviceKind Kind, int Ene
         PowerDeviceKind.Workbench => Input + Output <= PowerRules.WorkbenchPieces &&
             (Input == 0 ? Energy == 0 && WorkbenchRecipes.EnergyOf(Recipe) != 0 : Energy < WorkbenchRecipes.EnergyOf(Recipe)),
         PowerDeviceKind.Heater => Energy <= PowerRules.HeaterCapacity && Input <= 1 && Output == 0,
+        PowerDeviceKind.WallLamp or PowerDeviceKind.FloorLamp => Energy == 0 && Input <= 1 && Output == 0,
         _ => false
     };
 }

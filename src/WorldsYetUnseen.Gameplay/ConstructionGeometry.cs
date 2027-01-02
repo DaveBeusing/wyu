@@ -18,7 +18,9 @@ public enum ConstructionBlockType : byte
     StoneLong = 8,
     Workbench = 9,
     Heater = 10,
-    Bed = 11
+    Bed = 11,
+    WallLamp = 12,
+    FloorLamp = 13
 }
 
 public readonly record struct ConstructionAnchor(uint Id, long XMillimeters, long YMillimeters, long ZMillimeters,
@@ -114,6 +116,20 @@ public static class ConstructionOrientation
             x.Z * vector.X + y.Z * vector.Y + z.Z * vector.Z);
     }
 
+    /// <summary>The orientation that turns the front of a block, its Z side, towards a direction of the grid and keeps its top as
+    /// high as possible.</summary>
+    public static byte Facing(PlanetVector direction)
+    {
+        byte best = 0;
+        for (byte orientation = 1; orientation < Count; orientation++)
+        {
+            var (front, lead) = (ConstructionMath.Dot(Orientations[orientation].Z, direction), ConstructionMath.Dot(Orientations[best].Z, direction));
+            if (front > lead || front == lead && Orientations[orientation].Y.Y > Orientations[best].Y.Y)
+                best = orientation;
+        }
+        return best;
+    }
+
     private static Axes[] BuildOrientations()
     {
         var result = new List<Axes>(Count);
@@ -188,6 +204,7 @@ public readonly record struct ConstructionBox(PlanetVector Center, PlanetVector 
 
 internal static class ConstructionMath
 {
+    internal static PlanetVector Add(PlanetVector a, PlanetVector b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
     internal static PlanetVector Subtract(PlanetVector a, PlanetVector b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
     internal static PlanetVector Scale(PlanetVector value, double amount) => new(value.X * amount, value.Y * amount, value.Z * amount);
     internal static double Dot(PlanetVector a, PlanetVector b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;

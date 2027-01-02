@@ -28,6 +28,10 @@ internal static class BuildStripTests
             empty.Bars[5] is { Name: "USED", Level: HudLevel.Warning, Value: 0 }, "A shortage has no warning.");
         Check(Device(Grid(Smelter), 3).Reading is { Warning: "Not connected. Press B, then C to lay a cable.", Bars.Count: 3 }, "A loose device shows a network.");
         Check(Device(Grid(Generator, Heater with { Input = 1 }), 5, "Air here 4 °C").Reading!.State == "Off\nAir here 4 °C", "A heater that is off");
+        var lamp = Device(Grid(Battery, WallLamp, FloorLamp), 6);
+        Check(lamp is { Name: "Wall lamp", Reading: { State: "Uses 0.1 of 0.1 kW", Warning: null } lit } && lamp.Actions[0].Label == "switch off" &&
+            lit.Bars[0] == new HudBar("LIGHT", "100 %", 1) && lit.Bars[1].Name == "STORED", $"A lamp shows {lamp.Details}");
+        Check(Device(Grid(Battery, WallLamp with { Input = 1 }), 6) is { Reading.State: "Off" } off && off.Actions[0].Label == "switch on" && off.Details!.StartsWith("Off\n", StringComparison.Ordinal), "A lamp that is off");
     }
 
     internal static void TheStripCountsWhatIsMissing()
@@ -47,6 +51,21 @@ internal static class BuildStripTests
                 Check(build.Blocks[index].Affordable == fits && fits > 0 == (build.Cost.Span.ToArray().Sum(static cost => cost.Missing) == 0), $"{type}: {build.Blocks[index]}");
             }
         Check(Build(Rich, ConstructionBlockType.Bed, null).Actions[3].Key == "R" && Build(Rich, ConstructionBlockType.Battery, null).Actions[3].Key != "R", "A bed only turns level.");
+
+        // Both lamps share the last key. Every other key keeps its block.
+        for (var index = 0; index < BuildStrip.Types.Length; index++)
+        {
+            var first = BuildStrip.Choose(index, index == 0 ? ConstructionBlockType.Bed : ConstructionBlockType.StoneCube);
+            var again = BuildStrip.Choose(index, first);
+            Check(first == BuildStrip.Types[index] && BuildStrip.Choose(index, again) == first &&
+                again == (first == ConstructionBlockType.WallLamp ? ConstructionBlockType.FloorLamp : first), $"Key {index + 1} gives {first} and {again}.");
+        }
+        var floor = Build(Rich, ConstructionBlockType.FloorLamp, null);
+        Check(floor is { Name: "floor lamp", Chosen: 9 } && floor.Blocks[9] is { Key: "0", Name: "lamp", Icon: Icon.FloorLamp, Affordable: 4 } && floor.Cost.Count == 2 &&
+            floor.Actions.Span.ToArray().Any(static action => action is { Kind: HudActionKind.Other, Key: "0", Label: "wall lamp" }), $"The floor lamp is shown as {floor.Blocks[9]}.");
+        foreach (var (type, snap, turns) in new[] { (ConstructionBlockType.WallLamp, true, false), (ConstructionBlockType.WallLamp, false, true), (ConstructionBlockType.FloorLamp, true, true) })
+            Check(Build(Rich, type, null, snap: snap).Actions.Span.ToArray().Any(static action => action.Kind == HudActionKind.Turn) == turns, $"{type} offers a turn that does nothing, or none.");
+        Check(Build(Rich, ConstructionBlockType.Bed, null).Actions.Span.ToArray().All(static action => action.Kind != HudActionKind.Other), "A bed has no other form.");
     }
 
     internal static void TheSidebarKeepsTheWordsOfBuilding()
