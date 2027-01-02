@@ -83,6 +83,13 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
         return new(controls);
     }
 
+    internal KeyBindings WithStandard(GameKey key)
+    {
+        var controls = (InputControl[])_controls.Clone();
+        controls[(int)key] = Actions[(int)key].Standard;
+        return new(controls);
+    }
+
     /// <summary>The first other action that would react to the same key press.</summary>
     internal GameKey? FindConflict(GameKey key)
     {
