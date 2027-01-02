@@ -169,7 +169,8 @@ internal sealed partial class VolumeExploration
             var floor = await PlaceAsync(ConstructionBlockType.FloorLamp, 12).ConfigureAwait(false);
             Check(World().Items.OreCount == ore - 3 && World().Items.Count(InventoryItem.Metal) == metal - 3, "The floor lamp has another price.");
             var lamps = new BaseLamps();
-            Check(lamps.Update(World().Construction, World().Power).IsEmpty, "A lamp without a cable gives light.");
+            var origin = Add(World().Construction.Anchors[0].Position, new(8, -3, 5));
+            Check(lamps.Update(World().Construction, World().Power).IsEmpty && VisibleLamps(origin).IsEmpty, "A lamp without a cable gives light.");
 
             Check(await CommitStateAsync(terrain, World(), World() with { Power = World().Power with { Devices = World().Power.Devices.Replace(Device(battery),
                 Device(battery) with { Energy = 3 * LampRules.Wall.Watts * PowerCommitSteps }) } }, token).ConfigureAwait(false), "The fixture cannot charge the battery.");
@@ -183,14 +184,35 @@ internal sealed partial class VolumeExploration
             }
             var lit = lamps.Update(World().Construction, World().Power).ToArray();
             Check(lit is [{ Level: 1 }, { Level: 1 }] && lit[0].Id == wall && lit[1].Id == floor, "Both lamps are not lit.");
+            CheckLight(lit);
             Check(DescribePowerDevice(World().Power, Device(floor), KeyBindings.Standard).StartsWith("Floor lamp\nUses 0.2 of 0.2 kW\nLight 100 %\n", StringComparison.Ordinal),
                 $"The floor lamp shows: {DescribePowerDevice(World().Power, Device(floor), KeyBindings.Standard)}");
             await UseAsync(floor, "Floor lamp off.").ConfigureAwait(false);
             Check(lamps.Update(World().Construction, World().Power) is [{ Level: 1 } left] && left.Id == wall, "The switch does not reach the light.");
             await UseAsync(floor, "Floor lamp on.").ConfigureAwait(false);
             await RunAsync(PowerCommitSteps).ConfigureAwait(false);
-            Check(Device(battery).Energy == 0 && lamps.Update(World().Construction, World().Power).IsEmpty, "The lamps shine without power.");
+            Check(Device(battery).Energy == 0 && lamps.Update(World().Construction, World().Power).IsEmpty && VisibleLamps(origin).IsEmpty, "The lamps shine without power.");
             Check(CurrentNotice == "Power shortage. Refuel a generator or build another one.", $"Dark lamps report: {CurrentNotice}");
+
+            void CheckLight(LampLight[] lit)
+            {
+                var light = VisibleLamps(origin);
+                Check(light is [{ ConeDegrees: 130, InnerConeDegrees: 90 }, { ConeDegrees: 0, InnerConeDegrees: 0 }], "The cones have other angles.");
+                for (var index = 0; index < lit.Length; index++)
+                {
+                    var (rule, drawn) = (lit[index].Rule, light[index]);
+                    var away = FlightVector.Subtract(FlightVector.Subtract(lit[index].Position, origin), new(drawn.Position.X, drawn.Position.Y, drawn.Position.Z));
+                    Check(drawn.Id == lit[index].Id && drawn.CastsShadow && drawn.Color == rule.Color && drawn.RangeMeters == rule.RangeMeters &&
+                        FlightVector.Length(away) < 0.001, "The engine gets another lamp.");
+                }
+                var before = GC.GetAllocatedBytesForCurrentThread();
+                for (var frame = 0; frame < 100; frame++)
+                    Check(VisibleLamps(origin) == light, "A frame without a change makes new lamps.");
+                Check(GC.GetAllocatedBytesForCurrentThread() == before, "A frame without a change allocates.");
+                var moved = VisibleLamps(Add(origin, new(8, 0, 0)));
+                Check(moved.Length == light.Length && moved.Zip(light).All(static pair => Math.Abs(pair.Second.Position.X - pair.First.Position.X - 8) < 0.001f),
+                    "The lamps do not follow the origin of the view.");
+            }
         }
 
         async Task ProveWorkbenchAsync()

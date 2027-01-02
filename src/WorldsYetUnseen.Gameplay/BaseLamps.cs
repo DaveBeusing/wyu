@@ -10,7 +10,11 @@ namespace WorldsYetUnseen.Gameplay;
 /// <param name="InnerDegrees">Full light up to this angle from the direction of the lamp.</param>
 /// <param name="OuterDegrees">No light beyond this angle. 180 shines all around.</param>
 /// <param name="Source">Place of the light in the block before it is turned, in metres from its middle.</param>
-public sealed record LampRule(int Watts, Vector3 Color, float RangeMeters, float InnerDegrees, float OuterDegrees, PlanetVector Source);
+public sealed record LampRule(int Watts, Vector3 Color, float RangeMeters, float InnerDegrees, float OuterDegrees, PlanetVector Source)
+{
+    /// <summary>The head of a lamp ends nearer to its light than this, in every orientation, so it must not cast a shadow.</summary>
+    public const float BodyMeters = 0.22f;
+}
 
 /// <summary>Starting values of both lamps. Only their building costs stand elsewhere, in <see cref="ConstructionBlocks"/>.</summary>
 public static class LampRules

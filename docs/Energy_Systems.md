@@ -136,7 +136,7 @@ Die Regeln stehen in `RoomHeat`, `RoomSearch` und `PowerRules`. Die Suche vertei
 
 ### Lampen
 
-**Vorgeschlagen, noch nicht beschlossen:** alle Werte dieses Abschnitts.
+**Beschlossen am 2. Januar 2027:** alle Werte dieses Abschnitts.
 
 | | Wandlampe | Stehlampe |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ Die Regeln stehen in `RoomHeat`, `RoomSearch` und `PowerRules`. Die Suche vertei
 - **Anzahl:** Lampen zählen zu den höchstens 48 Geräten und 96 Kabeln einer Welt.
 - **Anzeige:** Der Blick auf die Lampe zeigt Verbrauch und Licht in Prozent.
 
-Die Werte stehen in `LampRules`, nur die Baukosten in `ConstructionBlocks`. `BaseLamps` gibt alle leuchtenden Lampen in der Reihenfolge ihrer Nummern aus. Im Spiel beleuchten sie noch nichts, denn dafür fehlen lokale Lichter in Groundwork (DaveBeusing/Groundwork#624).
+Die Werte stehen in `LampRules`, nur die Baukosten in `ConstructionBlocks`. `BaseLamps` gibt alle leuchtenden Lampen in der Reihenfolge ihrer Nummern aus. `VolumeExplorationLamps` reicht sie an die lokalen Lichter von Groundwork weiter, zu Fuß und im Flug nahe am Boden. Die Engine zeigt bis zu 256 Lampen, und die vier stärksten werfen Schatten. Wasser spiegelt das Licht der Lampen nicht, und das Glas einer Lampe leuchtet selbst noch nicht.
 
 ## 6. Technologische Einordnung
 

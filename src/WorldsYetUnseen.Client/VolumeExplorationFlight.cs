@@ -1049,7 +1049,7 @@ internal sealed partial class VolumeExploration
         var weather = Atmosphere(eye, visualClock.Tick, visualClock.Fraction);
         var camera = ApplySky(ApplyAtmosphere(new(view, eye, forward, up, ProceduralGlobe.FieldOfView,
             0.08f, FlightViewFarPlane, Vector4.One, Sky), weather), visualClock.Tick, visualClock.Fraction, weather, actualClock);
-        return camera with { Water = VisibleWater(camera, actualClock) };
+        return camera with { Water = VisibleWater(camera, actualClock), Lamps = VisibleLamps(view.Frame.Origin) };
     }
 
     private async Task<SkyPixels[]> CaptureFlightSkyAsync(D3D12Renderer renderer, VolumeViewIdentity view,

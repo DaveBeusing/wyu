@@ -1179,7 +1179,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         var (tick, fraction) = _previewTime is { } preview ? (preview, 0d) : actualClock;
         var camera = ApplyNearEnvironment(new(view, eye, direction, up, _fieldOfView, 0.08f, NearViewFarPlane, Vector4.One, Sky),
             tick, fraction, actualClock);
-        return camera with { Rain = VisibleRain(camera, actualClock), Water = VisibleWater(camera, actualClock) };
+        return camera with { Rain = VisibleRain(camera, actualClock), Water = VisibleWater(camera, actualClock), Lamps = VisibleLamps(view.Frame.Origin) };
     }
 
     private (Vector3 Direction, Vector3 Up) WalkingView(PlanetVector foot, PlanetVector heading)
