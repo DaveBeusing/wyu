@@ -127,7 +127,9 @@ internal static class Program
             (nameof(ReferenceGroundMistTests.InvalidInputsAreRejected), ReferenceGroundMistTests.InvalidInputsAreRejected),
             (nameof(RainTests.ShowersStayOccasionalAndSoft), RainTests.ShowersStayOccasionalAndSoft),
             (nameof(RainTests.RainFallsOnlyFromRainCloudsAndBelowThem), RainTests.RainFallsOnlyFromRainCloudsAndBelowThem),
+            (nameof(RainTests.GroundSoaksInRainAndDriesSlowly), RainTests.GroundSoaksInRainAndDriesSlowly),
             (nameof(RainTests.RoofsCavesAndHolesDecideWhereRainEnds), RainTests.RoofsCavesAndHolesDecideWhereRainEnds),
+            (nameof(RainTests.ALongWalkKeepsTheMapKnown), RainTests.ALongWalkKeepsTheMapKnown),
             (nameof(RainTests.HeightsForThePictureFollowTheMap), RainTests.HeightsForThePictureFollowTheMap),
             (nameof(RainTests.UnknownPlacesStayDryAndWorkStaysBounded), RainTests.UnknownPlacesStayDryAndWorkStaysBounded)];
         (string Name, Action Run)[] climate =

@@ -179,6 +179,16 @@ The player [wades, swims and dives](swimming.md).
 - **Flakes:** a flake takes at least the light of level white ground, so it stays visible in front of snow by day and at night. Rain keeps the light of the clouds.
 - **Ground:** snowfall brightens upward-facing terrain near the measured top of the existing 24 m shelter map. The eased strength and frozen share of the shower control the blend; it fades at the map edge and leaves distant and orbital climate colors unchanged. Unknown ground stays unchanged. Construction intersecting the local map conservatively disables the effect for that map, including its outdoor ground, so even low roofs cannot brighten terrain below them. Buildings outside the map do not disable it. The effect also stays off near water and while the resident terrain mesh contains ore or coal, preserving shallow floors and the deliberately bare deposit colors. These exclusions cover dry ground nearby as well. Natural overhangs rely on the measured-top height mask; this is not a per-pixel exposure test. The effect adds no accumulation, terrain edits or checkpoint data. Warm rain and worlds without a climate do not enable it.
 
+## Wet ground
+
+*Rain* in *Sky and hills* also makes open ground dark and shiny, with puddles in the hollows of flat ground. `WYU_WET_GROUND=off` before the start leaves the ground dry.
+
+- **Time:** full rain soaks dry ground in 40 seconds, and it dries within four minutes. `ReferenceWetGround` derives the wetness from the weather of the last eight minutes, so no save holds it, and a landing after a shower finds wet ground.
+- **Snow:** snow does not wet the ground, and falling snow covers the puddles.
+- **Shelter:** below a roof the ground stays dry within 12 m of the camera, as the map of the rain knows it. Further away all ground counts as open. Where the whole map has a roof, as in a cave, nothing is wet.
+- **Limits:** plants, stones, buildings and the globe stay dry. Puddles show the color of the sky and no scene.
+- **Cost:** about 0.08 ms of GPU time in the terrain pass on the reference machine, measured with the engine alone. The limit is 0.1 ms.
+
 ## Checks
 
 - `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them. Each of them must have ore and coal within 300 m, eight of ten must look at a high mountain and 95 of 100 at a mountain or the water.
