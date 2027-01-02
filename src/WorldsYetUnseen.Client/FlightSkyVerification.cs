@@ -45,7 +45,7 @@ internal static class FlightSkyVerification
         var seed = planet.Descriptor.Seed;
         var weather = new ReferenceWeather(planet);
         var clouds = new ReferenceWeather(planet);
-        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, heading);
+        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, heading, planet.OrbitMeters);
         if (planet.HasSea)
             Surface();
         var previous = Look(weather, clouds, Raise(pad, 1.65), null, start);
@@ -101,7 +101,7 @@ internal static class FlightSkyVerification
             var forward = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitX));
             var air = ReferenceCloudWeather.EvaluateAtmosphere(near, eye, now);
             var sky = ReferenceSky.Create(eye, forward, up, ProceduralGlobe.FieldOfView, seed, now, 0, air.FogOpacity,
-                radius: planet.Descriptor.RadiusMeters);
+                radius: planet.Descriptor.RadiusMeters, air: planet.AirScale);
             sky = VolumeAuroraProfile.Apply(VolumeAuroraProfile.SelectBackground(sky, now, 0), seed, now, 0, Options);
             var place = VolumeExploration.WeatherPosition(eye, flightPad);
             Require(VolumeCloudProfile.TryApply(sky, seed, now, 0, (float)ReferenceCloudWeather.EvaluateCloudiness(slow, place, now, 0),
@@ -143,7 +143,7 @@ internal static class FlightSkyVerification
     private static bool Steady(CloudLayer a, CloudLayer b, float limit) =>
         Math.Abs(a.Coverage * Math.Min(1, a.OpticalDepth) - b.Coverage * Math.Min(1, b.OpticalDepth)) < limit;
 
-    // From the start down to the first ground that lies less than a metre above the sea.
+    // From the start down to the first ground that lies less than a metre above the sea, or else the nearest gentle coast.
     internal static (PlanetVector Pad, PlanetVector Heading) FindBeach(ReferencePlanet planet)
     {
         var start = planet.FindSpawnCandidates().First();
@@ -154,7 +154,13 @@ internal static class FlightSkyVerification
             if (planet.GroundHeight(place) is > .3 and < 1 and var height)
                 return (Raise(place, height), heading);
         }
-        throw new InvalidOperationException($"No beach lies in front of the start of seed {planet.Descriptor.Seed}.");
+        foreach (var coast in VolumeExploration.FindBeaches(planet).Where(static coast => coast.Steepest < .9).OrderBy(coast => Length(Subtract(coast.Land, start))))
+            if (planet.GroundHeight(coast.Land) is > .3 and < 1 and var level)
+            {
+                var (up, water) = (Unit(coast.Land), Subtract(coast.Deep, coast.Land));
+                return (Raise(coast.Land, level), Unit(Subtract(water, Scale(up, Dot(water, up)))));
+            }
+        throw new InvalidOperationException($"No beach lies at the sea of seed {planet.Descriptor.Seed}.");
     }
 
     // The first step after the first hour of a day at which the sun passes this height, as a sine.
@@ -162,7 +168,7 @@ internal static class FlightSkyVerification
     {
         var up = Vector3.Normalize(ProceduralGlobe.Float(pad));
         double Sun(ulong tick) => Vector3.Dot(up, ReferenceSky.Create(pad, Vector3.Normalize(Vector3.Cross(up, Vector3.UnitX)), up, 1,
-            planet.Descriptor.Seed, tick, 0, 0, radius: planet.Descriptor.RadiusMeters).SunDirection);
+            planet.Descriptor.Seed, tick, 0, 0, radius: planet.Descriptor.RadiusMeters, air: planet.AirScale).SunDirection);
         for (var tick = 3_600UL; tick < 2 * 36_000; tick += 60)
             if (Sun(tick) < height != Sun(tick + 60) < height && Sun(tick) < Sun(tick + 60) == rising)
                 return tick;

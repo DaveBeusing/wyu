@@ -106,6 +106,12 @@ internal static class ConsoleTests
         view.Update(new("mu", 2, 2, []) { SearchingHistory = true, Hint = "Match: audio mute" }, page);
         Check(view.Mirror == "History search: mu▏ | Match: audio mute", view.Mirror);
 
+        // Scripts read the same rows in the title of a window.
+        var state = new ConsoleState("", 0, 0, ["one", "two", "three", "four"]);
+        Check(state.Words(ConsoleRoom.For(4, 2)) == "three | four | > ▏", state.Words(ConsoleRoom.For(4, 2)));
+        Check((state with { Scroll = 1 }).Words(ConsoleRoom.For(4, 2)) == "two | three | > ▏", "The words do not scroll");
+        Check(state.Words(ConsoleRoom.For(4, 9)) == "one | two | three | four | > ▏", "Rows are missing in a tall console");
+
         // An old measurement must leave the text, or a script would take it for the new one.
         string[] lines = ["> profile", "Observed FPS: 10", .. Output(30)];
         view.Update(new("", 0, 0, lines), page);

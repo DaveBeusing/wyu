@@ -110,7 +110,8 @@ internal static class OutpostProof
             var seed = profile == VolumeWorldSlot.WorldProfile.Cave ? CavePlanet.Seed : 42;
             using var old = VolumeWorldSlot.Create(root, seed, profile);
             using var created = VolumeWorldSlot.CreateNew(root, seed, profile);
-            var allowed = profile is VolumeWorldSlot.WorldProfile.Reference or VolumeWorldSlot.WorldProfile.SummitSea;
+            var allowed = profile is VolumeWorldSlot.WorldProfile.Reference or VolumeWorldSlot.WorldProfile.SummitSea or
+                VolumeWorldSlot.WorldProfile.AlpineSummitSea;
             var (before, after) = (Manifest(old.Id), Manifest(created.Id));
             Check(!old.HasOutposts && before.Length == 49 && before.AsSpan().StartsWith("WYUVOL05"u8), $"The older kind of {profile} world changed.");
             Check(created.HasOutposts == allowed && after.Length == (allowed ? 50 : 49) && after.AsSpan().StartsWith(allowed ? "WYUVOL06"u8 : "WYUVOL05"u8),
@@ -173,7 +174,7 @@ internal static partial class GameHost
         OutpostProof.VerifySaves();
         OutpostProof.VerifyShapes();
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-        foreach (var profile in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea })
+        foreach (var profile in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea, ReferenceWorld.AlpineSummitSea })
         {
             var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42, profile);
             var saved = RunEditProofWorld(world => VolumeExploration.ProveOutpostAsync(world, planet, null, cancel.Token),
@@ -383,7 +384,7 @@ internal sealed partial class VolumeExploration
     /// <summary>A player runs 1.2 km over two outposts. Searches stay in the background, and no step waits for one.</summary>
     internal static void VerifyOutpostWalk()
     {
-        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea })
+        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea, ReferenceWorld.AlpineSummitSea })
         {
             var sites = new OutpostSites(new(Guid.NewGuid(), 42, world));
             var site = Enumerable.Range(0, sites.Count).Select(sites.Get).OfType<OutpostSite>().First();

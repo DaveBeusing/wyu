@@ -12,6 +12,7 @@ internal static class ReferenceClimateTests
         foreach (var seed in Seeds)
         {
             var climate = new ReferenceClimate(seed, Radius);
+            var alps = new ReferenceClimate(seed, Radius, highMountains: true);
             double equator = 0, middle = 0, pole = 0;
             const int count = 400;
             for (var i = 0; i < count; i++)
@@ -28,6 +29,9 @@ internal static class ReferenceClimateTests
                 var high = climate.Evaluate(At(45, i, 100, 130));
                 // Small patches differ by up to 2.2 °C between two heights.
                 Require(Math.Abs(low.Temperature - high.Temperature - 130 * ReferenceClimate.LossPerMeter) < 2.3, "Height did not cool the air as documented.");
+                // High mountains are as cold at 416 m, so their snow lies higher.
+                var alpine = alps.Evaluate(At(45, i, 100, 130 * ReferenceClimate.LossPerMeter / ReferenceClimate.HighMountainLossPerMeter));
+                Require(Math.Abs(alpine.Temperature - high.Temperature) < 2.3, "High mountains did not cool the air as documented.");
                 Require(climate.Evaluate(At(0, i, 100, 1)).Snow == 0, "Snow lay on warm low ground.");
             }
             Require(Enumerable.Range(0, 100).All(i => climate.Evaluate(At(88, i, 100, 40)).Snow > .5), "A pole had no snow.");

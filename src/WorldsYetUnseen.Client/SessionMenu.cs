@@ -3,8 +3,6 @@ using static WorldsYetUnseen.Client.MenuInput;
 
 namespace WorldsYetUnseen.Client;
 
-internal enum SessionMenuAction { None, Resume, Save, SaveAndLeave, Leave, CancelPendingLeave }
-
 /// <param name="settings">Receives settings changed during the session.</param>
 /// <param name="controls">The keys that work in this session, shown under Controls.</param>
 internal sealed class SessionMenu(SettingsTarget settings, Func<string> controls)

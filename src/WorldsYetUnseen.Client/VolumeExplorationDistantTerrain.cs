@@ -14,10 +14,17 @@ internal sealed partial class VolumeExploration
     private const double FlightDistantTerrainRangeMeters = 800;
     // Summit Sea has a farther horizon and higher mountains. This is the largest range of the engine.
     private const double SummitFlightDistantTerrainRangeMeters = PlanetDistantTerrain.MaximumRangeCells;
+    // High mountains show from several kilometres away, so the ground continues to the horizon. Together with the sheet and
+    // the near window it fits the memory of one terrain generation.
+    private const int SheetTriangles = 45_000, HorizonTriangles = 160_000;
+    // Behind the farthest ground that can rise over the horizon.
+    private const float HorizonFarPlane = 24_000;
     // The support radius of a load without a flight.
     private const int WalkSupportCells = 8;
     private DistantGround? _distantTerrain;
     private ReferenceBiomes? _distantBiomes;
+    // Keeps the far ground between windows.
+    private PlanetHorizon? _horizon;
     private DistantTerrainAhead? _distantAhead;
 
     /// <summary>The generated ground around a window, and the same ground with the color and the height of its forests. Lakes need the first,
@@ -31,7 +38,7 @@ internal sealed partial class VolumeExploration
     // The composite shows haze only where a depth lies surely in front of the far plane. With a near plane of 8 cm it is
     // no longer sure near the far plane: at 920 m, hills beyond 580 m stayed without haze. Three times the farthest hills
     // is enough on both worlds.
-    private float DistantTerrainFarPlane => 3 * (float)FlightDistantTerrainRange(reference);
+    private float DistantTerrainFarPlane => reference?.HasHighMountains == true ? HorizonFarPlane : 3 * (float)FlightDistantTerrainRange(reference);
     private float NearViewFarPlane => DrawsDistantTerrain ? DistantTerrainFarPlane : 150;
     private float FlightViewFarPlane => DrawsDistantTerrain ? DistantTerrainFarPlane : 210;
 
@@ -72,7 +79,17 @@ internal sealed partial class VolumeExploration
         _distantAhead is { Build: { IsFaulted: false, IsCanceled: false } build } ahead && ahead.RangeMeters >= range &&
         ahead.Minimum == selection.Minimum && ahead.Width == selection.Width
             ? build
-            : Task.Run(() => Dress(PlanetDistantTerrain.Build(Field, selection, range, token), token), token);
+            : Task.Run(() => Dress(BuildDistantTerrain(reference, Field, ref _horizon, selection, range, token), token), token);
+
+    internal static PlanetDistantTerrain BuildDistantTerrain(ReferencePlanet? planet, IPlanetBrickSource field, ref PlanetHorizon? horizon,
+        VolumeStreamingSelection selection, double range, CancellationToken token)
+    {
+        if (planet?.HasHighMountains != true)
+            return PlanetDistantTerrain.Build(field, selection, range, token);
+        if (Volatile.Read(ref horizon) is not { } patches)
+            patches = Interlocked.CompareExchange(ref horizon, patches = new(field, hasSea: true), null) ?? patches;
+        return PlanetDistantTerrain.Build(patches, selection, range, SheetTriangles, HorizonTriangles, token);
+    }
 
     // Single trees end 400 m from the window. Behind them the ground takes the color and the height of their crowns.
     private DistantGround Dress(PlanetDistantTerrain ground, CancellationToken token)

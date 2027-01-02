@@ -3,6 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.53176899773.1]" />
+    <EmbeddedResource Include="Assets/Relief/*.relief.br" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.53278983089.1]" />
   </ItemGroup>
 </Project>

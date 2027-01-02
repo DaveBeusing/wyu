@@ -12,6 +12,10 @@ internal static class Program
     internal static string? NativeSummitProofRoot { get; private set; }
     internal static bool NativeSummitContinue { get; private set; }
 
+    /// <returns>False when the sound preview has no folder of its own or comes with another mode.</returns>
+    internal static bool IsAudioPreviewAlone(string[] args) => !args.Contains("--spatial-audio-preview", StringComparer.Ordinal) ||
+        args is ["--spatial-audio-preview", var root] && !string.IsNullOrWhiteSpace(root) && !root.StartsWith("--", StringComparison.Ordinal);
+
     private static async Task<int> Main(string[] args)
     {
         WindowDpi.UsePhysicalPixels();
@@ -119,9 +123,10 @@ internal static class Program
         if (args is ["--walking-preview-proof"]) return WalkingPreviewProof.Run();
         if (args is ["--feature-soak-proof", var soakSessions]) return GameHost.RunFeatureSoak(soakSessions);
         if (args is ["--spatial-audio-proof"]) return GameplayAudioProof.Run();
-        if (args.Contains("--spatial-audio-preview", StringComparer.Ordinal) &&
-            (args.Length != 2 || args[0] != "--spatial-audio-preview" ||
-             string.IsNullOrWhiteSpace(args[1]) || args[1].StartsWith("--", StringComparison.Ordinal)))
+        // The new interface works with every mode, so it goes before the modes count their arguments.
+        if (GameInterface.TakeArgument(ref args))
+            GameInterface.Requested = true;
+        if (!IsAudioPreviewAlone(args))
         {
             Console.Error.WriteLine("Usage: --spatial-audio-preview <preview-root>; do not combine preview modes.");
             return 2;

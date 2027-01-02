@@ -71,6 +71,10 @@ internal static class NativeOrbitFalseRejectionOracle
     internal const string ReviewedSteadyImageOrdinaryRenderer = "0.1.0+fb2bfa4db6ef3bbc569c4da7c52f4edd84835920";
     // Up to 64 prop models and a faster shadow caster table; see docs/qualification/native-orbit-renderer-3b08-2027-01-01.md.
     internal const string ReviewedPropModelOrdinaryRenderer = "0.1.0+3b08b3b483dea206667b654fb1532f34736ecfaf";
+    // User interface pass, sea waves, cloud shadows and a lamp; see docs/qualification/native-orbit-renderer-bb60-2027-01-01.md.
+    internal const string ReviewedInterfacePassOrdinaryRenderer = "0.1.0+bb609e714191dace99af72eba3d483c0829b8076";
+    // Wet ground, ambient occlusion and light on plants; see docs/qualification/native-orbit-renderer-022b-2027-01-02.md.
+    internal const string ReviewedWetGroundOrdinaryRenderer = "0.1.0+022b0388134b62b75c75cdfb2508cd762f25a5ee";
 
     // Classify once from the actual assembly identity (or the provenance-bound inventory).
     // Legacy eligibility is deliberately unchanged; the reviewed successor is path-restricted.
@@ -101,6 +105,8 @@ internal static class NativeOrbitFalseRejectionOracle
         string.Equals(renderer, ReviewedTerrainBuildOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedSteadyImageOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedPropModelOrdinaryRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, ReviewedInterfacePassOrdinaryRenderer, StringComparison.Ordinal) ||
+        string.Equals(renderer, ReviewedWetGroundOrdinaryRenderer, StringComparison.Ordinal) ||
         string.Equals(renderer, ReviewedNaturalCloudOrdinaryRenderer, StringComparison.Ordinal) ?
             NativeOrbitVertexTransformProfile.ReviewedFrameTerrain : NativeOrbitVertexTransformProfile.Unsupported;
 

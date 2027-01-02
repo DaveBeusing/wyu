@@ -151,7 +151,7 @@ internal sealed partial class VolumeExploration
                 }
                 else if (preview.Status != InventoryChangeStatus.Applied)
                 {
-                    Notice($"Mining blocked. Terrain retained.\n{InventoryResultText(preview, InventoryAction.Transfer)}{SmallHoleAdvice(target.HalfWidth)}", HudTopic.Terrain, HudSeverity.Warning,
+                    Notice($"Mining blocked. Terrain retained.\n{PackText.Result(preview, InventoryAction.Transfer)}{SmallHoleAdvice(target.HalfWidth)}", HudTopic.Terrain, HudSeverity.Warning,
                         SmallHoleAdvice(target.HalfWidth).TrimStart());
                     return true;
                 }
@@ -409,9 +409,9 @@ internal sealed partial class VolumeExploration
         if (!terrain.Statistics.Stopped)
             return false;
         SuspendAudio();
-        _testMenu = _inventoryOpen = _constructionOpen = false;
-        CloseWaypoints();
-        _workbench = 0;
+        _testMenu = false;
+        CloseConstruction();
+        ClosePages();
         Notice(TerrainClosedNotice, HudTopic.Terrain, HudSeverity.Error);
         return true;
     }

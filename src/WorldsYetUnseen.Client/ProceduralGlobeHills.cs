@@ -28,7 +28,8 @@ internal static partial class ProceduralGlobe
         var up = Unit(new(low.X + half, low.Y + half, low.Z + half));
         // Central projection keeps straight edges straight, so a triangle with three covered corners is covered.
         var coveredCosine = Math.Cos(Math.Atan((hills.RangeMeters - HillsEdgeMeters) / descriptor.RadiusMeters));
-        var triangles = hills.Mesh.Triangles;
+        // Ground beyond the sheet was chosen for an eye at the pad. From higher up its gaps would show.
+        var triangles = hills.Mesh.Triangles[..hills.SheetTriangles];
         // One mesh cannot hold half a globe and the whole sheet.
         var split = triangles.Length / 2;
         var first = Rebuild(globe.First, triangles[..split], window: true);

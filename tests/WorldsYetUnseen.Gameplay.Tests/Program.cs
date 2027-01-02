@@ -8,6 +8,8 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        if (args is ["--previews", var pictures])
+            return GamePagePictures.Write(pictures);
         (string Name, Action Run)[] inventory =
         [
             (nameof(InventoryTests.LoadAndRecovery), InventoryTests.LoadAndRecovery),
@@ -107,6 +109,9 @@ internal static class Program
             (nameof(ModularCraftTests.ManualActuatorsProducePhysicalWrenches), ModularCraftTests.ManualActuatorsProducePhysicalWrenches),
             (nameof(ModularCraftTests.CompletionStagesMotionAndDebitTogether), ModularCraftTests.CompletionStagesMotionAndDebitTogether),
             (nameof(ModularCraftTests.InvalidAndInsufficientReserveStayBounded), ModularCraftTests.InvalidAndInsufficientReserveStayBounded),
+            (nameof(InstrumentReadingTests.TurnRatesFollowTheKeys), InstrumentReadingTests.TurnRatesFollowTheKeys),
+            (nameof(InstrumentReadingTests.ChargeNamesWhatTheDrivesCanDo), InstrumentReadingTests.ChargeNamesWhatTheDrivesCanDo),
+            (nameof(InstrumentReadingTests.EveryLegHasItsName), InstrumentReadingTests.EveryLegHasItsName),
         ];
         (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock),
             (nameof(ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions), ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions),
@@ -150,6 +155,7 @@ internal static class Program
         [
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),
             (nameof(ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre), ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre),
+            (nameof(ConnectedPlanetTests.OnlyEditsAboveThePlayerMoveTheStartOfTheLook), ConnectedPlanetTests.OnlyEditsAboveThePlayerMoveTheStartOfTheLook),
             (nameof(ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo), ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo),
             (nameof(ConnectedPlanetTests.PublishedSpawnWalkAndLanding), ConnectedPlanetTests.PublishedSpawnWalkAndLanding),
             (nameof(CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole), CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole),
@@ -193,6 +199,11 @@ internal static class Program
             (nameof(ReferenceDaylightTests.ClockAndRestoreParity), ReferenceDaylightTests.ClockAndRestoreParity),
             (nameof(ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather), ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather),
         ];
+        (string Name, Action Run)[] compass =
+        [
+            (nameof(CompassBearingTests.CompassAgreesWithTheBearingInWords), CompassBearingTests.CompassAgreesWithTheBearingInWords),
+            (nameof(CompassBearingTests.TheSunRisesInTheEast), CompassBearingTests.TheSunRisesInTheEast),
+        ];
         (string Name, Action Run)[] console =
         [
             (nameof(WorldConsoleTests.KeysEditCompleteAndRecall), WorldConsoleTests.KeysEditCompleteAndRecall),
@@ -200,6 +211,36 @@ internal static class Program
             (nameof(WorldConsoleTests.PastedLinesWaitForEnter), WorldConsoleTests.PastedLinesWaitForEnter),
             (nameof(WorldConsoleTests.UnsuitableTextIsRefusedWhole), WorldConsoleTests.UnsuitableTextIsRefusedWhole),
             (nameof(WorldConsoleTests.PagesScrollWithinTheText), WorldConsoleTests.PagesScrollWithinTheText),
+        ];
+        (string Name, Action Run)[] pack =
+        [
+            (nameof(PackScreenTests.EveryActionHasItsKey), PackScreenTests.EveryActionHasItsKey),
+            (nameof(PackScreenTests.AnOverloadIsConfirmedForWhatWasShown), PackScreenTests.AnOverloadIsConfirmedForWhatWasShown),
+            (nameof(PackScreenTests.TheSelectionStaysWithItsStack), PackScreenTests.TheSelectionStaysWithItsStack),
+            (nameof(PackScreenTests.EveryContainerInReachCanBeChosen), PackScreenTests.EveryContainerInReachCanBeChosen),
+            (nameof(PackScreenTests.TheMouseSelectsAndMoves), PackScreenTests.TheMouseSelectsAndMoves),
+            (nameof(PackScreenTests.ThePresentPanelShowsTheSelection), PackScreenTests.ThePresentPanelShowsTheSelection),
+            (nameof(PackScreenTests.NoOrderOfKeysLosesAThing), PackScreenTests.NoOrderOfKeysLosesAThing),
+            (nameof(PackScreenTests.AnUnchangedPackDoesNoWork), PackScreenTests.AnUnchangedPackDoesNoWork),
+        ];
+        (string Name, Action Run)[] work =
+        [
+            (nameof(WorkScreenTests.OrdersAreMadeTakenAndCanceled), WorkScreenTests.OrdersAreMadeTakenAndCanceled),
+            (nameof(WorkScreenTests.ModulesAreFittedAndRemoved), WorkScreenTests.ModulesAreFittedAndRemoved),
+            (nameof(WorkScreenTests.AFullBenchAndAShortageSayWhatHelps), WorkScreenTests.AFullBenchAndAShortageSayWhatHelps),
+            (nameof(WorkScreenTests.WaypointsAreNamedFollowedAndDeleted), WorkScreenTests.WaypointsAreNamedFollowedAndDeleted),
+            (nameof(WorkScreenTests.WaypointsNameEveryRefusal), WorkScreenTests.WaypointsNameEveryRefusal),
+            (nameof(WorkScreenTests.TheMouseWorksBothScreens), WorkScreenTests.TheMouseWorksBothScreens),
+            (nameof(GamePagePictures.EveryPageWorksWithOneDeviceAlone), GamePagePictures.EveryPageWorksWithOneDeviceAlone),
+            (nameof(WorkScreenTests.EveryPageFitsEveryWindow), WorkScreenTests.EveryPageFitsEveryWindow),
+            (nameof(WorkScreenTests.UnchangedScreensDoNoWork), WorkScreenTests.UnchangedScreensDoNoWork),
+            (nameof(GamePagesTests.TheMouseMovesAStack), GamePagesTests.TheMouseMovesAStack),
+            (nameof(GamePagesTests.NamesTakeTypedCharacters), GamePagesTests.NamesTakeTypedCharacters),
+            (nameof(GamePagesTests.WithoutTheInterfaceOnlyWordsAndKeysStay), GamePagesTests.WithoutTheInterfaceOnlyWordsAndKeysStay),
+            (nameof(BuildStripTests.DevicesShowTheirValuesAsBars), BuildStripTests.DevicesShowTheirValuesAsBars),
+            (nameof(BuildStripTests.TheStripCountsWhatIsMissing), BuildStripTests.TheStripCountsWhatIsMissing),
+            (nameof(BuildStripTests.TheSidebarKeepsTheWordsOfBuilding), BuildStripTests.TheSidebarKeepsTheWordsOfBuilding),
+            (nameof(BuildStripTests.EveryStateFitsEveryWindow), BuildStripTests.EveryStateFitsEveryWindow),
         ];
         (string Name, Action Run)[] aurora =
         [
@@ -211,11 +252,25 @@ internal static class Program
             (nameof(AuroraScheduleTests.TimeSkipsAndTravelKeepTheEventPhase), AuroraScheduleTests.TimeSkipsAndTravelKeepTheEventPhase),
             (nameof(AuroraScheduleTests.InvalidInputsAreRejected), AuroraScheduleTests.InvalidInputsAreRejected),
         ];
+        (string Name, Action Run)[] lightning =
+        [
+            (nameof(LightningTests.OnlyStormsHaveLightningAndItStaysBelowTheFlashLimit), LightningTests.OnlyStormsHaveLightningAndItStaysBelowTheFlashLimit),
+            (nameof(LightningTests.BoltsStandStillInTheWorldAndPreferHighGround), LightningTests.BoltsStandStillInTheWorldAndPreferHighGround),
+            (nameof(LightningTests.ThunderArrivesAfterItsBoltAndSurvivesALoad), LightningTests.ThunderArrivesAfterItsBoltAndSurvivesALoad),
+            (nameof(LightningTests.ThunderIsSharpNearbyAndDullFarAwayAndInCaves), LightningTests.ThunderIsSharpNearbyAndDullFarAwayAndInCaves),
+        ];
+        (string Name, Action Run)[] wind =
+        [
+            (nameof(WindTests.WindFollowsWeatherAndStaysTheSameAfterALoad), WindTests.WindFollowsWeatherAndStaysTheSameAfterALoad),
+            (nameof(WindTests.ReliefForestAndMorningCalmTheAir), WindTests.ReliefForestAndMorningCalmTheAir),
+            (nameof(WindTests.GustsTravelWithTheWind), WindTests.GustsTravelWithTheWind),
+        ];
         (string Name, Action Run)[] audio =
         [
             (nameof(GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership), GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership),
             (nameof(GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct), GameplayAudioRecipesTests.OriginalPcmIsBoundedRepeatableAndDistinct),
             (nameof(GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion), GameplayAudioRecipesTests.CaveEnvelopeIsContinuousAndDoesNotChooseARegion),
+            (nameof(GameplayAudioRecipesTests.EngineFollowsThrustAndAir), GameplayAudioRecipesTests.EngineFollowsThrustAndAir),
             (nameof(GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt), GameplayAudioRecipesTests.CaveEnclosureFollowsTheGroundAboveIt),
         ];
         (string Name, Action Run)[] tests = args.Contains("--cave-fallback-first-witness", StringComparer.Ordinal)
@@ -227,10 +282,15 @@ internal static class Program
             args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
             args.Contains("--connected-only", StringComparer.Ordinal) ? connected :
             args.Contains("--viewpoints-only", StringComparer.Ordinal) ? viewpoints :
+            args.Contains("--wind-only", StringComparer.Ordinal) ? wind :
+            args.Contains("--lightning-only", StringComparer.Ordinal) ? lightning :
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
+            args.Contains("--compass-only", StringComparer.Ordinal) ? compass :
             args.Contains("--console-only", StringComparer.Ordinal) ? console :
+            args.Contains("--pack-only", StringComparer.Ordinal) ? pack :
+            args.Contains("--work-only", StringComparer.Ordinal) ? work :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--outposts-only", StringComparer.Ordinal) ? outposts :
@@ -260,10 +320,14 @@ internal static class Program
             (nameof(ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase), ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase),
             .. climate,
             .. twilight,
+            .. compass,
             .. console,
+            .. pack, .. work,
             .. aurora,
             .. clouds,
             .. audio,
+            .. lightning,
+            .. wind,
             (nameof(ReferencePlanetTests.SeedAudit), ReferencePlanetTests.SeedAudit),
             (nameof(ReferencePlanetTests.ChartContinuity), ReferencePlanetTests.ChartContinuity),
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),

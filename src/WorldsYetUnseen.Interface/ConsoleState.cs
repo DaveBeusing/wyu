@@ -30,6 +30,14 @@ public sealed record ConsoleState(string Input, int Cursor, int Anchor, IReadOnl
     /// <summary>The line below the input in words.</summary>
     public string HintText => Hint ?? (Suggestions.Count == 0 ? "help [cmd] · clear" : string.Join("  ·  ", Suggestions));
 
+    /// <summary>The visible rows and the input. Test scripts read this form.</summary>
+    public string Words(ConsoleRoom room)
+    {
+        ArgumentNullException.ThrowIfNull(room);
+        var visible = Lines.Count - room.MaximumScroll;
+        return $"{string.Join(" | ", Lines.Skip(room.First(this)).Take(visible))} | {Prompt}";
+    }
+
     /// <summary>Input with its cursor. Test scripts look for this form.</summary>
     public string Prompt
     {

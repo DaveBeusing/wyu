@@ -25,6 +25,21 @@ internal static class ReferenceCloudLayersTests
             Require(altitude > previous && altitude is >= 82 and < 148.01f);
             previous = altitude;
         }
+        // Above high mountains the clouds lie in front of the peaks, and the air and the orbit above everything.
+        previous = 0;
+        for (var meters = 500; meters <= 11_500; meters += 100)
+        {
+            var altitude = ReferenceCloudLayers.GameAltitude(meters, 2 * Radius, highMountains: true);
+            Require(altitude > previous && altitude is >= 450 and < 1300.1f);
+            previous = altitude;
+        }
+        var alpine = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42, ReferenceWorld.AlpineSummitSea);
+        Require(ReferencePlanet.SummitSeaHighestGround < previous && previous < 112 * alpine.AirScale && 112 * alpine.AirScale < alpine.OrbitMeters);
+        // The clouds over a place do not change while a craft climbs away from it.
+        var weather = new ReferenceWeather(alpine);
+        var low = ReferenceCloudWeather.EvaluateCloudiness(weather, new(0, 8200, 0), 9_000, 0);
+        foreach (var height in new[] { 8500, 9000, 10_000 })
+            Require(Math.Abs(ReferenceCloudWeather.EvaluateCloudiness(weather, new(0, height, 0), 9_000, 0) - low) < 1e-9);
     }
 
     internal static void EachWeatherHasItsSky()

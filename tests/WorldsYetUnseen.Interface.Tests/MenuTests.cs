@@ -92,7 +92,7 @@ internal static class MenuTests
                         Check(player.Take() is { Kind: MenuRequestKind.Change, Value: 2 } && player.Press(MenuKey.Left).Take() is { Value: 0 }, "Choice");
                         break;
                     case MenuTextField:
-                        Check(player.Send(Type(new('!'))).Press(MenuKey.Enter).Take() is { Kind: MenuRequestKind.Type, Text: "Summit Sea!" }, "Text");
+                        Check(player.Press(MenuKey.End).Send(Type(new('!'))).Press(MenuKey.Enter).Take() is { Kind: MenuRequestKind.Type, Text: "Summit Sea!" }, "Text");
                         break;
                     case MenuKeyField:
                         Check(player.Send(MenuEvent.Press(MenuKey.Other, 7)).Take() is { Kind: MenuRequestKind.Key, Value: 7 }, "Key");
@@ -145,6 +145,7 @@ internal static class MenuTests
                         break;
                     case MenuTextField:
                         Check(player.State.Mode == MenuMode.Edit, "A click starts typing");
+                        Check(player.State.IsMarked && !player.Click(row).State.IsMarked && player.State.Mode == MenuMode.Edit, "A second click goes on with the text");
                         player.Send(Type(new('!')));
                         Check(player.Click(player.Layout.Hints).Take() is { Kind: MenuRequestKind.Type, Text: "Summit Sea!" }, "A click elsewhere accepts the text");
                         break;
@@ -171,6 +172,12 @@ internal static class MenuTests
             mouse.Send(mouse.At(mouse.Layout.Action(0), 0.5f, Down)).Send(mouse.At(mouse.Layout.Action(1), 0.5f, Up));
             Check(mouse.Take() is null, "A button that is left does nothing");
         }
+    }
+
+    internal static void EveryPageWorksWithOneDeviceAlone()
+    {
+        foreach (var (name, page, _) in StartSpecimen.Pages().Concat(SettingsSpecimen.Pages()).Append(("controls", MenuSpecimen.Controls, null)))
+            PageUse.Works(name, page);
     }
 
     internal static void EnterConfirmsOnlyWhatWasDrawn()
@@ -301,6 +308,7 @@ internal static class MenuTests
         static bool NoDigit(Rune character) => !Rune.IsDigit(character);
         var player = new Player(new("name", "Name") { Items = [new MenuTextField("text", "Name", "Ab", 6) { Accepts = NoDigit }] }, Wide);
         Check(!player.Menu.WantsText && player.Press(MenuKey.Enter).Menu.WantsText, "The host learns when to send characters");
+        player.Press(MenuKey.End);
         player.Send(Type(new(0x1F600)), Type(new('7')), Type(new('\n')), Type(new('ö')), Type(new(0x1F600)));
         Check(player.State is { Draft: "Ab😀ö", Caret: 5 }, "A pair needs two places, digits are refused");
         player.Press(MenuKey.Left, MenuKey.Left);
@@ -398,7 +406,26 @@ internal static class MenuTests
         player.Send(MenuEvent.Press(MenuKey.Other, 18), Type(new('r')));
         Check(player.State is { Mode: MenuMode.Edit, Draft: "Ab" }, "The key only opens the field");
         player.Send(Type(new('c')), Type(new('d')));
-        Check(player.State.Draft == "Abcd", "Fast typing keeps every character");
+        Check(player.State.Draft == "cd", "Fast typing keeps every character");
+    }
+
+    internal static void AnotherTextTakesThePlaceOfAMarkedOne()
+    {
+        static Player Open(string? error = null, int length = 4)
+        {
+            var player = new Player(new("name", "Name") { Items = [new MenuTextField("text", "Name", "Abcd", length) { Error = error, Accepts = static character => !Rune.IsDigit(character) }] }, Wide);
+            return player.Press(MenuKey.Enter);
+        }
+
+        Check(Open().State is { IsMarked: true, Draft: "Abcd" } && Open().Press(MenuKey.Enter).Take() is { Text: "Abcd" }, "Enter keeps the text");
+        Check(Open().Send(Type(new('7'))).State is { IsMarked: true, Draft: "Abcd" }, "A refused character keeps it too");
+        Check(Open().Send(Type(new('x')), Type(new('y'))).State is { IsMarked: false, Draft: "xy", Caret: 2 }, "Typing replaces a full text");
+        foreach (var key in new[] { MenuKey.Backspace, MenuKey.Delete })
+            Check(Open().Press(key).State is { IsMarked: false, Draft: "", Caret: 0 }, $"{key} clears it");
+        foreach (var (key, caret) in new[] { (MenuKey.Left, 0), (MenuKey.Home, 0), (MenuKey.Right, 4), (MenuKey.End, 4) })
+            Check(Open().Press(key).State is { IsMarked: false, Draft: "Abcd" } state && state.Caret == caret, $"{key} goes on with it");
+        Check(Open("In use.", 8).Send(Type(new('e'))).State is { Draft: "Abcde" }, "A wrong text is corrected");
+        Check(!Open().Press(MenuKey.Escape, MenuKey.Enter, MenuKey.End, MenuKey.Escape).State.IsMarked, "Nothing stays marked");
     }
 
     internal static void AQuestionEndsOrStartsAgainWhenItChanges()
@@ -414,6 +441,37 @@ internal static class MenuTests
             Check(player.State is { OnConfirm: false } state && state.Mode == (asks ? MenuMode.Ask : MenuMode.Browse), "Nobody has seen the new question");
             Check(!asks || player.Press(MenuKey.Enter).Take() is null, "It starts on the safe answer");
         }
+    }
+
+    internal static void TwoListsShareOneFocus()
+    {
+        var page = new MenuPage("two", "Two lists")
+        {
+            Heading = new("LEFT"), Items = List(12).Items, Slots = [new("slot0", "Slot"), new("slot1", "Slot")],
+            Beside = new(new("RIGHT")) { Items = [.. Enumerable.Range(0, 12).Select(index => new MenuButton($"beside{index}", $"Row {index}") { NeedsDoubleClick = true })] },
+            Actions = [new MenuAmount("amount", "Amount", 4, 9) { Less = new(1, "-"), More = new(2, "+") }, new("use", "Use")],
+        };
+        foreach (var room in new[] { Wide, Compact, Large })
+        {
+            var player = new Player(page, room);
+            Check(player.Press(MenuKey.Right, MenuKey.Down).State is { Source: MenuRegion.Beside, Selected.Id: "beside1" }, "Right goes to the other list");
+            Check(player.Press(MenuKey.Right).State is { Focused.Id: "amount", Selected.Id: "beside1" }, "The selection stays while an action has the focus");
+            Check(player.Press(MenuKey.Right).Take() is { Id: "amount", Value: 5 } && player.Send(Press(MenuKey.Other, 1), Press(MenuKey.Other, 1)).Take() is { Value: 2 }, "Every press of an amount counts");
+            Check(player.Press(MenuKey.Up).Focus == "beside1" && player.Press(MenuKey.Left).Focus == "row0", "Up and left lead back to the lists in use");
+            Check(player.Press(MenuKey.Left).Focus == "slot0" && player.Press(MenuKey.Right, MenuKey.Right).Focus == "row0", "The slots close the circle");
+            Check(player.Press(MenuKey.End, MenuKey.Down, MenuKey.Down, MenuKey.Down).Focus == "slot1" && player.Press(MenuKey.Up, MenuKey.Up, MenuKey.Up).Focus == "row11", "Actions and slots lie below the list in use");
+
+            // Every row of the second list is in view when it is selected, in every window.
+            player.Press(MenuKey.Right, MenuKey.End);
+            var layout = new MenuLayout(page, room, player.State.First, player.State.FirstBeside, besideInUse: true);
+            Check(player.Focus == "beside11" && layout.BesideEnd == 12 && layout.ShowsItems != room.IsCompact, "The last row is out of view");
+            var place = player.At(layout.Beside(11), 0.5f, Down);
+            player.Send(place).Send(player.At(layout.Beside(11), 0.5f, Up));
+            Check(player.Take() is null, "One click uses the row");
+            player.Send(player.At(layout.Beside(11), 0.5f, DownTwice)).Send(player.At(layout.Beside(11), 0.5f, Up));
+            Check(player.Take() is { Kind: MenuRequestKind.Activate, Id: "beside11" }, "A double click does not");
+        }
+        Refused<ArgumentException>(() => new Menu().Show(page with { Slots = [.. Enumerable.Range(0, 7).Select(index => new MenuButton($"s{index}", "Slot"))] }, Wide), "Too many slots");
     }
 
     internal static void InvalidPagesAreRefused()

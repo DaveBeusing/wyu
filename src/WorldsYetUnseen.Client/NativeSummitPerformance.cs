@@ -28,18 +28,18 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
         "GROUNDWORK_TWILIGHT_PREVIEW"];
     private static readonly Dictionary<string, string> EngineHashes = new(StringComparer.Ordinal)
     {
-        ["Groundwork.Audio"] = "2FA7C8837273FFB24A02E9DA184987137C4AB09D7150CF880FAD982B6D534538",
-        ["Groundwork.Core"] = "6AD8535916ED29A53824BB572B6218D62F652721EAA09829C6E1261504D1CB44",
-        ["Groundwork.Diagnostics"] = "384C34589D0E0F0666EF62AD8315D7FABA103F0A36CB1823C3EA17C87E3CDD11",
-        ["Groundwork.Ecs"] = "6042487BF2C3C39C23786137DE29B2A2E97BB59A84F25A6AED805572A5ADF8F2",
-        ["Groundwork.Jobs"] = "2909F1516E1BFCD683D77AA40ED2C493D1C76AEF80E75F99B5283E506C93596C",
-        ["Groundwork.Persistence"] = "35F58820D93067093137E72ADC97429AC8409B4DE7A60044A6B09FB590E40E34",
-        ["Groundwork.Physics.Bepu"] = "BCA2758B4DDCCBC3ABE722C6E53D390F53540D3B8E7106113068B348FA2E5579",
-        ["Groundwork.Platform.Windows"] = "ABB3846CF2DA3FAE1FADB075447966F3E0DD900E87A8A0FCD788B573B76D570D",
-        ["Groundwork.Rendering"] = "BEE0BCEA34A74A04680E0891E4E8C8736C08E95A02CE74BAB9FE66D8617704DB",
-        ["Groundwork.Rendering.D3D12"] = "58FEE014A0E3C237978394947FCCEEFEE1BC82558B0CA02C612FB846E37A5196",
-        ["Groundwork.Simulation"] = "7A8775D251914BF7AD6A9574DB530BEF9A7B131741109CDEE22BA9E4F30C36AD",
-        ["Groundwork.Voxels"] = "06BB010F554164F51BDFAB7C34706483F9C66E4572D9DE3A1CC8F3D3B0B1397D"
+        ["Groundwork.Audio"] = "D16A0D0E4290A77CE820929FE6B69F7605A892462AAC452C008D50377FA0245D",
+        ["Groundwork.Core"] = "A4C9B1B971E40B2BAA332EC4A9F4F135B541F000CD2B88030CF1E7540E281211",
+        ["Groundwork.Diagnostics"] = "C0BEAA0F2C39AADA2D1410DB259D2D08C08F1005D1CFD38B52E12069DA4FDC7E",
+        ["Groundwork.Ecs"] = "132FB85458B363B409654D59B5BC95B57A84B476BCD27CAA90BF976BA96A8A36",
+        ["Groundwork.Jobs"] = "EAA15985715CA42D6648F48FD73D4F5A7D45DF8AC1F93BF105A5A5AD7BB7721F",
+        ["Groundwork.Persistence"] = "828038135B6806969E81055213DB30612B15468CBDF028C5F62CDFCEA8DE7AEA",
+        ["Groundwork.Physics.Bepu"] = "A5ADBADBE38A4669093055BE9EBBB3BBA0B514F086A0D66BED258D87799CCE1B",
+        ["Groundwork.Platform.Windows"] = "E453445734FB9F0BAFB1E5CD7D0AED6CDFA80C91DBF72CFCCE2610ADF6E957D3",
+        ["Groundwork.Rendering"] = "C2CDEB6864CD5BB2AE20356A55D814472C01CD60500683B5FE10F8DDF5ACAC40",
+        ["Groundwork.Rendering.D3D12"] = "DF311A8312E7E6FD5E4FDDB3C5C9FA304C0E139A1EE1235DD522D52A8E010530",
+        ["Groundwork.Simulation"] = "FC1A2ACD5E3D2C79E45ABEE18C49702138565C88B55348558FC1EAF34163D14D",
+        ["Groundwork.Voxels"] = "828EDFC9AC6BFFD4769E4BA40C8C3B6A3BA3F5E09EA15588F0279718F49B70A5"
     };
 
     internal void Attach(D3D12Renderer renderer)
@@ -196,7 +196,7 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
                 sha256 = Hash(assembly.Location) }).ToArray();
         if (assemblies.Where(assembly => assembly.name.StartsWith("Groundwork.", StringComparison.Ordinal))
             .Any(assembly => !EngineHashes.TryGetValue(assembly.name, out var expected) || assembly.sha256 != expected))
-            throw new InvalidOperationException("The original 53176899773.1 engine binaries do not match.");
+            throw new InvalidOperationException("The original 53278983089.1 engine binaries do not match.");
         var packages = RequirePinnedCohort();
         return new { process = Environment.ProcessId, adapter, assemblies, packages,
             scope = "scripted fixed production cameras; diagnostic serialized pass timer; no installed or physical-input claim" };
@@ -211,9 +211,9 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
         using var deps = JsonDocument.Parse(File.ReadAllText(Path.ChangeExtension(typeof(Program).Assembly.Location, ".deps.json")));
         var packages = deps.RootElement.GetProperty("libraries").EnumerateObject().Select(item => item.Name)
             .Where(name => name.StartsWith("Groundwork.", StringComparison.Ordinal)).ToArray();
-        if (!packages.Order(StringComparer.Ordinal).SequenceEqual(EngineHashes.Keys.Select(name => name + "/0.1.0-dev.53176899773.1")
+        if (!packages.Order(StringComparer.Ordinal).SequenceEqual(EngineHashes.Keys.Select(name => name + "/0.1.0-dev.53278983089.1")
             .Order(StringComparer.Ordinal), StringComparer.Ordinal))
-            throw new InvalidOperationException("The consumer dependency identities must retain package 53176899773.1.");
+            throw new InvalidOperationException("The consumer dependency identities must retain package 53278983089.1.");
         return packages;
     }
 
@@ -222,7 +222,7 @@ internal sealed class NativeSummitPerformance(string scene, string fixture, stri
         var directory = Path.GetDirectoryName(typeof(Program).Assembly.Location)!;
         foreach (var item in EngineHashes)
             if (Hash(Path.Combine(directory, item.Key + ".dll")) != item.Value)
-                throw new InvalidOperationException("The original 53176899773.1 engine binaries do not match.");
+                throw new InvalidOperationException("The original 53278983089.1 engine binaries do not match.");
     }
     private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
 }

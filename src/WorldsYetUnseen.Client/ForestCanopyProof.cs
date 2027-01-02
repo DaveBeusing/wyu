@@ -45,6 +45,7 @@ internal static class ForestCanopyProof
         var planet = new ReferencePlanet(Guid.NewGuid(), 42, ReferenceWorld.SummitSea);
         new ReferenceProps(planet, distant: true, plants: true).VerifyCanopy();
         VerifyDistantGround(planet);
+        VerifyDistantGround(new(Guid.NewGuid(), 42, ReferenceWorld.AlpineSummitSea));
         Console.WriteLine("PASS: the canopy of a forest has the cover, height and color of its trees.");
         return 0;
     }
@@ -55,6 +56,7 @@ internal static class ForestCanopyProof
         var biomes = new ReferenceBiomes(planet);
         var radius = planet.Descriptor.RadiusMeters;
         var random = new Random(3);
+        PlanetHorizon? horizon = null;
         var (windows, higher, build, dress, near) = (0, 0, 0d, 0d, 0d);
         while (windows < 6)
         {
@@ -65,7 +67,7 @@ internal static class ForestCanopyProof
             var aside = Math.Abs(up.X) < .8 ? new PlanetVector(1, 0, 0) : new PlanetVector(0, 1, 0);
             var selection = VolumeStreamingSelection.Select(planet.Descriptor, foot, Unit(Subtract(aside, Scale(up, Dot(aside, up)))));
             var started = Stopwatch.GetTimestamp();
-            var ground = PlanetDistantTerrain.Build(planet.Field, selection, VolumeExploration.FlightDistantTerrainRange(planet));
+            var ground = VolumeExploration.BuildDistantTerrain(planet, planet.Field, ref horizon, selection, VolumeExploration.FlightDistantTerrainRange(planet), default);
             var built = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             started = Stopwatch.GetTimestamp();
             var drawn = VolumeExploration.WithForests(ground, biomes, null, default);
@@ -93,7 +95,7 @@ internal static class ForestCanopyProof
             uint Color(in VolumeVertex vertex) => biomes.Color(Place(ground, vertex), vertex.Normal, vertex.Material);
         }
         Check(higher > 1000, "Forests do not rise behind the single trees.");
-        Console.WriteLine($"Distant ground of {windows} forests: {build:F0} ms, its forests {dress:F0} ms on {Environment.ProcessorCount} threads. " +
+        Console.WriteLine($"Distant ground of {windows} forests of {planet.World}: {build:F0} ms, its forests {dress:F0} ms on {Environment.ProcessorCount} threads. " +
             $"They replace {near:F0} ms on the thread of the renderer.");
 
         static PlanetVector Place(PlanetDistantTerrain ground, in VolumeVertex vertex)

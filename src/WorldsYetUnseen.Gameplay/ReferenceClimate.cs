@@ -32,6 +32,8 @@ public sealed class ReferenceClimate
     public const int Zones = 9;
     /// <summary>Loss of the yearly mean per metre above the sea. The planet is small, so its mountains cool faster than real ones.</summary>
     public const double LossPerMeter = .16;
+    /// <summary>The same for mountains of up to 800 m. In mild land snow starts near 300 m and covers everything from 400 m.</summary>
+    public const double HighMountainLossPerMeter = .05;
     public const double RainLoss = 4;
     /// <summary>Below this mean the ground starts to turn white. It is white throughout six degrees lower.</summary>
     public const double SnowStart = 1;
@@ -58,7 +60,8 @@ public sealed class ReferenceClimate
         (byte)Math.Round(255 * (value <= 10 ? value / 255d / 12.92 : Math.Pow((value / 255d + .055) / 1.055, 2.4))))];
 
     private readonly uint _seed;
-    private readonly double _radius;
+    private readonly double _radius, _lossPerMeter, _layerMeters;
+    private readonly bool _highMountains;
     private readonly ReferenceGroves _groves;
     private readonly Func<PlanetVector, double>? _inland;
     private readonly Func<PlanetVector, double, PlanetLake[]?>? _lakes;
@@ -68,13 +71,18 @@ public sealed class ReferenceClimate
 
     /// <param name="inland">0 at the coast and 1 deep inside a continent. Called from several threads for a sparse grid.</param>
     /// <param name="lakes">Lakes that come closer to a place than a distance in metres, or null. Called like the first one.</param>
+    /// <param name="highMountains">Mountains of several hundred metres: the air cools less with the height, and their walls have
+    /// thicker layers of rock with slopes of fallen stones below them.</param>
     public ReferenceClimate(ulong seed, double radiusMeters, Func<PlanetVector, double>? inland = null,
-        Func<PlanetVector, double, PlanetLake[]?>? lakes = null)
+        Func<PlanetVector, double, PlanetLake[]?>? lakes = null, bool highMountains = false)
     {
         if (!double.IsFinite(radiusMeters) || radiusMeters < 256)
             throw new ArgumentOutOfRangeException(nameof(radiusMeters));
         _seed = unchecked((uint)Mix(seed ^ 0x434C494D415445UL));
         _radius = radiusMeters;
+        _highMountains = highMountains;
+        _lossPerMeter = highMountains ? HighMountainLossPerMeter : LossPerMeter;
+        _layerMeters = highMountains ? 48 : 15;
         _groves = new(seed, radiusMeters);
         _inland = inland;
         _lakes = lakes;
@@ -218,19 +226,21 @@ public sealed class ReferenceClimate
             PaintShore(position, temperature, height, level, wide, ref red, ref green, ref blue, ref grain);
         // Rock shows from a slope of 26 degrees and covers everything from 41 degrees.
         var edge = level;
-        if (!wide && level is > .6 and < .97)
+        if (!wide && level > (_highMountains ? .45 : .6) && level < .97)
             edge += .05 * Noise(position.X * (1 / 11d), position.Y * (1 / 11d), position.Z * (1 / 11d), 9);
         if (edge < RockStart)
         {
             var rock = Smooth((RockStart - edge) / RockRange);
             PaintRock(position, temperature, moisture, height + water, wide, out var r, out var g, out var b);
+            if (_highMountains)
+                PaintScree(position, edge, height, wide, ref r, ref g, ref b);
             Blend(ref red, ref green, ref blue, r, g, b, rock);
             grain += (1 - grain) * rock;
         }
         // Waves keep the lowest metre almost free of snow.
         if (temperature < SnowStart && height > .4)
         {
-            var snow = Snow(temperature) * Smooth((level - .62) / .16) * Smooth((height - .4) / 2.4);
+            var snow = Snow(temperature) * (_highMountains ? Smooth((edge - .53) / .17) : Smooth((level - .62) / .16)) * Smooth((height - .4) / 2.4);
             Blend(ref red, ref green, ref blue, 236, 241, 248, snow);
             grain += (SnowGrain - grain) * snow;
         }
@@ -267,17 +277,39 @@ public sealed class ReferenceClimate
         var warm = Smooth((temperature - 12) / 12) * Smooth((.62 - moisture) / .3);
         var cold = Smooth((6 - temperature) / 10);
         (red, green, blue) = (110 + 38 * warm - 12 * cold, 105 + 3 * warm - 5 * cold, 99 - 21 * warm + 5 * cold);
+        // Gneiss and granite, dark beside the snow.
+        if (_highMountains)
+            (red, green, blue) = (.78 * red, .78 * green, .80 * blue);
         if (wide)
             return;
         var fold = Noise(position.X * (1 / 90d), position.Y * (1 / 90d), position.Z * (1 / 90d), 10);
         // One layer after the other, each with its own tone.
-        var layer = height * (1 / 15d) + 1.4 * fold;
+        var layer = height / _layerMeters + 1.4 * fold;
         var tone = Noise(layer, .5, .5, 13) + .4 * Noise(layer * 2.6, .5, .5, 14);
         // The same direction from the planet center has the same stain at every height.
         var scale = _radius / (height + _radius) / 9;
         var stain = Noise(position.X * scale, position.Y * scale, position.Z * scale, 15);
         var light = 1 + .34 * tone - .18 * Smooth(stain);
         (red, green, blue) = (red * light * (1 + .05 * tone), green * light, blue * light * (1 - .05 * tone));
+    }
+
+    // Stones that fell from the walls lie at 28 to 38 degrees, paler than the wall because they broke a short time ago.
+    // Streaks run down the slope, the same direction from the planet center has the same one.
+    private void PaintScree(PlanetVector position, double level, double height, bool wide, ref double red, ref double green, ref double blue)
+    {
+        var scree = Smooth((level - .76) / .06) * Smooth((height - 30) / 40);
+        if (scree <= 0)
+            return;
+        var light = 1d;
+        if (!wide)
+        {
+            var scale = _radius / (height + _radius);
+            light += .13 * Noise(position.X * scale / 5, position.Y * scale / 5, position.Z * scale / 5, 16) +
+                .09 * Noise(position.X * scale / 31, position.Y * scale / 31, position.Z * scale / 31, 17);
+        }
+        var mean = (red + green + blue) / 3;
+        // Most of the pattern of the wall is gone. Its tint stays.
+        Blend(ref red, ref green, ref blue, (112 + .25 * (red - mean)) * light, (108 + .25 * (green - mean)) * light, (102 + .25 * (blue - mean)) * light, .75 * scree);
     }
 
     // Sand from the sea to about two metres above it, colder shores are gravel. More would cover whole plains, because flat
@@ -354,7 +386,7 @@ public sealed class ReferenceClimate
         float tx = (float)(x - fx), ty = (float)(y - fy), tz = (float)(z - fz);
         var cell = Read((int)fx, (int)fy, (int)fz);
         water = LakeLevel(cell, position, scale);
-        temperature = Join(cell.Temperature, tx, ty, tz) - LossPerMeter * Math.Max(0, height);
+        temperature = Join(cell.Temperature, tx, ty, tz) - _lossPerMeter * Math.Max(0, height);
         moisture = Join(cell.Moisture, tx, ty, tz);
         // Small patches break up the snow line and the edges of the zones.
         var patches = Noise(position.X * (1 / 23d), position.Y * (1 / 23d), position.Z * (1 / 23d), 3);
