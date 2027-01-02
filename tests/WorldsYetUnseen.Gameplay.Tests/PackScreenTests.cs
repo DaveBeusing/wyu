@@ -141,6 +141,13 @@ internal static class PackScreenTests
                     pack.Send(MenuEvent.DownTwice(x, y)).Send(MenuEvent.Up(x, y));
             }
 
+            // Without a chest in reach, the first thing to do with clothes and tools is to put them on.
+            var alone = new PackExample(Pack([Stack(0, InventoryItem.Coal, 5), Stack(1, InventoryItem.Tool)], [])) { Room = room }.Open();
+            var tool = new MenuLayout(alone.Show().Page, room, 0).Item(1);
+            foreach (var press in new Func<float, float, MenuEvent>[] { MenuEvent.Down, MenuEvent.Up, MenuEvent.DownTwice, MenuEvent.Up })
+                alone.Send(press((tool.Left + tool.Right) / 2 * room.Scale, (tool.Top + tool.Bottom) / 2 * room.Scale));
+            Check(alone.Items.Equipped is [{ Item: InventoryItem.Tool }] && alone.Items.Carried.Length == 1, $"A double click puts the tool on: {alone.Show().Page.Notice}");
+
             Click(Layout().Item(1));
             Check(pack.Show().Selected?.Label == "Ore" && pack.Command is null, "A click only selects");
             var amount = pack.Show().Page.Actions.ToList().FindIndex(static action => action is MenuAmount);

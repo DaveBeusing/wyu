@@ -25,6 +25,8 @@ public sealed record MenuState(MenuPage Page)
     /// <summary>The text while it is edited, and the place of the next character in it.</summary>
     public string Draft { get; init; } = "";
     public int Caret { get; init; }
+    /// <summary>The whole text is marked, so the next character takes its place.</summary>
+    public bool IsMarked { get; init; }
     /// <summary>True when the focus of a question is on the answer that cannot be undone.</summary>
     public bool OnConfirm { get; init; }
 
@@ -56,6 +58,8 @@ public sealed class Menu
     private bool _sliding, _selecting;
     private string _draft = "";
     private int _caret, _turn;
+    // A new question for a text marks it, so that the player can write another one at once. A refused text is corrected instead.
+    private bool _marked;
     private bool _onConfirm;
     // False after every change until the page shows again. Enter must not confirm what nobody has seen.
     private bool _seen;
@@ -140,7 +144,7 @@ public sealed class Menu
         {
             Mode = _mode, Region = place.Region, Focus = Controls(page, place.Region).Count == 0 ? -1 : place.Indices[(int)place.Region],
             Source = place.Source, Selection = Controls(page, place.Source).Count == 0 ? -1 : place.Indices[(int)place.Source],
-            Asking = asking, First = place.First, FirstBeside = place.FirstBeside, BesideInUse = place.Beside, Draft = _draft, Caret = _caret, OnConfirm = _onConfirm,
+            Asking = asking, First = place.First, FirstBeside = place.FirstBeside, BesideInUse = place.Beside, Draft = _draft, Caret = _caret, IsMarked = _marked, OnConfirm = _onConfirm,
         };
         if (_pointer is { } pointer)
             state = state with { Hover = layout.Find(pointer.X / room.Scale, pointer.Y / room.Scale, _mode == MenuMode.Ask) };
@@ -263,7 +267,7 @@ public sealed class Menu
         _ => control is MenuKeyField,
     };
 
-    private void Browse() => (_mode, _asking, _draft, _caret, _onConfirm, _seen) = (MenuMode.Browse, null, "", 0, false, false);
+    private void Browse() => (_mode, _asking, _draft, _caret, _marked, _onConfirm, _seen) = (MenuMode.Browse, null, "", 0, false, false, false);
 
     private void Step(in MenuEvent entry, List<MenuRequest> requests)
     {
@@ -496,7 +500,7 @@ public sealed class Menu
                 break;
             case MenuTextField field:
                 Ask(MenuMode.Edit, control);
-                (_draft, _caret) = (field.Text, field.Text.Length);
+                (_draft, _caret, _marked) = (field.Text, field.Text.Length, field.Text.Length > 0 && field.Error is null);
                 break;
             case MenuKeyField:
                 Ask(MenuMode.Listen, control);
@@ -583,16 +587,17 @@ public sealed class Menu
         {
             case MenuKey.Escape: Browse(); break;
             case MenuKey.Enter when _seen: Accept(requests); break;
-            case MenuKey.Left: Caret(Before(_caret)); break;
-            case MenuKey.Right: Caret(After(_caret)); break;
+            case MenuKey.Left: Caret(_marked ? 0 : Before(_caret)); break;
+            case MenuKey.Right: Caret(_marked ? _draft.Length : After(_caret)); break;
             case MenuKey.Home: Caret(0); break;
             case MenuKey.End: Caret(_draft.Length); break;
+            case MenuKey.Backspace or MenuKey.Delete when _marked: Remove(0, _draft.Length); break;
             case MenuKey.Backspace: Remove(Before(_caret), _caret); break;
             case MenuKey.Delete: Remove(_caret, After(_caret)); break;
         }
 
-        void Caret(int caret) => (_caret, _seen) = (caret, false);
-        void Remove(int from, int to) => (_draft, _caret, _seen) = (_draft.Remove(from, to - from), from, false);
+        void Caret(int caret) => (_caret, _marked, _seen) = (caret, false, false);
+        void Remove(int from, int to) => (_draft, _caret, _marked, _seen) = (_draft.Remove(from, to - from), from, false, false);
         // Never into the middle of a pair.
         int Before(int at) => at > 1 && char.IsSurrogatePair(_draft[at - 2], _draft[at - 1]) ? at - 2 : Math.Max(0, at - 1);
         int After(int at) => at + 1 < _draft.Length && char.IsSurrogatePair(_draft[at], _draft[at + 1]) ? at + 2 : Math.Min(_draft.Length, at + 1);
@@ -601,8 +606,10 @@ public sealed class Menu
     private void Insert(Rune character)
     {
         if (!_typing || Find(Page, _asking!) is not MenuTextField field || Rune.IsControl(character) ||
-            _draft.Length + character.Utf16SequenceLength > field.MaximumLength || field.Accepts?.Invoke(character) == false)
+            (_marked ? 0 : _draft.Length) + character.Utf16SequenceLength > field.MaximumLength || field.Accepts?.Invoke(character) == false)
             return;
+        if (_marked)
+            (_draft, _caret, _marked) = ("", 0, false);
         (_draft, _caret, _seen) = (_draft.Insert(_caret, character.ToString()), _caret + character.Utf16SequenceLength, false);
     }
 
@@ -658,7 +665,11 @@ public sealed class Menu
         {
             // A click elsewhere ends the question and does nothing else.
             if (_mode == MenuMode.Edit && target.Spot == MenuSpot.Item && Page.Items[target.Index].Id == _asking)
+            {
+                // A click into the text goes on with it, at its end.
+                (_marked, _seen) = (false, false);
                 return;
+            }
             _pressed = default;
             if (_mode == MenuMode.Listen || target.Spot == MenuSpot.Back)
                 Browse();

@@ -65,6 +65,7 @@ public sealed class HudDisplay
     private long _packChanged, _gained, _held, _guided;
     private HudGain _collected;
     private HudGuideKind? _guideKind;
+    private bool _guideWaits;
     private string? _world;
 
     public HudFrame Update(in HudState state, HudMode mode, bool reducedMotion, long now)
@@ -103,8 +104,11 @@ public sealed class HudDisplay
 
         var hold = touching ? null : state.Hold;
         if (_guideKind != advice?.Kind)
-            (_guideKind, _guided) = (advice?.Kind, now);
-        var guide = advice is { } place && (mode == HudMode.Always || place.Kind == HudGuideKind.Swimming || now - _guided < ChangeMilliseconds) ? place : null;
+            (_guideKind, _guided, _guideWaits) = (advice?.Kind, now, true);
+        // The notices of the start can take all the room. The time of the advice begins when they have left.
+        if (_guideWaits && (_guideWaits = exclusive || state.Notices.Count > 0))
+            _guided = now;
+        var guide = advice is { } place && (mode == HudMode.Always || place.Kind == HudGuideKind.Swimming || !_guideWaits && now - _guided < ChangeMilliseconds) ? place : null;
         var target = seen is { } aim && (mode == HudMode.Always || aim.Kind is not (HudTargetKind.Ground or HudTargetKind.OutOfReach)) ? aim : null;
         var quiet = exclusive || mode == HudMode.Essential;
         var refusal = exclusive ? null : StayAtItsTarget(FindRefusal(state), seen);

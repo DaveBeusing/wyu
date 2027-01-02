@@ -369,11 +369,13 @@ internal sealed partial class VolumeExploration
                     Math.Clamp(Stopwatch.GetElapsedTime(acceptedAt).TotalSeconds * 60, 0, 1);
                 var presentationTick = fraction == 1 ? tick : tick - 1;
                 var subTick = fraction == 1 ? 0 : fraction;
-                var camera = FlightCamera(terrain.View, flight.State.Position, player.Heading, presentationTick, subTick);
+                // The fixed heading of the player would point up or down a quarter of the planet later, and the view would turn around.
+                var heading = flight.Heading;
+                var camera = FlightCamera(terrain.View, flight.State.Position, heading, presentationTick, subTick);
                 var nearCamera = ApplyFlightSunlight(camera, presentationTick, subTick);
                 var orbitCamera = texturedOrbit ? nearCamera : nearCamera.Sunlight is { } sun
                     ? camera with { Tint = ReferenceSunlight.GlobeTint(camera.Position, sun) } : camera;
-                var orbit = GlobeFrame(sequence, orbitCamera, flight.State.Position, player.Heading, presentationTick, subTick);
+                var orbit = GlobeFrame(sequence, orbitCamera, flight.State.Position, heading, presentationTick, subTick);
                 if (scripted && _weather is not null)
                 {
                     if (camera.Fog is not { } fog || (far && fog.MaxOpacity != 0))

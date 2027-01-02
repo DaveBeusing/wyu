@@ -81,6 +81,9 @@ internal sealed class ProceduralFlight
         }
     }
 
+    /// <summary>Direction of travel along the orbit, level at the craft. Above the pad it is the heading of the takeoff.</summary>
+    internal PlanetVector Heading => Unit(Subtract(Scale(_east, Dot(State.Position, _up)), Scale(_up, Dot(State.Position, _east))));
+
     internal PlanetFlightState Propose()
     {
         var tick = _legTick + 1;

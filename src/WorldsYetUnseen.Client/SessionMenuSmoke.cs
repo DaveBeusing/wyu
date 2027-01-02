@@ -24,6 +24,7 @@ internal static class SessionMenuSmoke
         VerifyControls();
         VerifyKeys();
         VerifyMenuEvents();
+        VerifyInterfaceArgument();
         VerifySkyEffects();
         VerifySkyEffectsMode();
         VerifyGlobeSky();
@@ -495,6 +496,25 @@ internal static class SessionMenuSmoke
         foreach (var line in lines)
             if (!shown.Contains(line, StringComparer.Ordinal))
                 throw new InvalidOperationException($"Session menu must show '{line}': {menu.Caption(null)}");
+    }
+
+    private static void VerifyInterfaceArgument()
+    {
+        const string preview = "--spatial-audio-preview", look = GameInterface.Argument;
+        Require([preview, "root"], false, true, preview, "root");
+        Require([look, preview, "root"], true, true, preview, "root");
+        Require([preview, "root", look], true, true, preview, "root");
+        Require([look], true, true);
+        Require([look, preview], true, false, preview);
+        Require([preview, look, "--demo"], true, false, preview, "--demo");
+        Require([preview, "root", "--demo"], false, false, preview, "root", "--demo");
+
+        static void Require(string[] args, bool taken, bool valid, params string[] left)
+        {
+            var given = string.Join(' ', args);
+            if (GameInterface.TakeArgument(ref args) != taken || !args.SequenceEqual(left) || Program.IsAudioPreviewAlone(args) != valid)
+                throw new InvalidOperationException($"'{given}' left '{string.Join(' ', args)}' for the modes of the game.");
+        }
     }
 
     // The pages of the new interface have their own tests. Only the way from the window to them needs the types of the engine.
