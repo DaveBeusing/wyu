@@ -15,6 +15,7 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/CavePlanet.cs" Link="CavePlanet.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CaveSky.cs" Link="CaveSky.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/ConstructionCollision.cs" Link="ConstructionCollision.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/CraftInstruments.cs" Link="CraftInstruments.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/FlightVector.cs" Link="FlightVector.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/HomeBeacon.cs" Link="HomeBeacon.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyBindings.cs" Link="KeyBindings.cs" />
@@ -30,6 +31,7 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/WorldNameRules.cs" Link="WorldNameRules.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/HudSurvival.cs" Link="HudSurvival.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PlanetBearing.cs" Link="PlanetBearing.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/ProceduralFlight.cs" Link="ProceduralFlight.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SolidProps.cs" Link="SolidProps.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SurfaceSites.cs" Link="SurfaceSites.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/WorldConsole.cs" Link="WorldConsole.cs" />

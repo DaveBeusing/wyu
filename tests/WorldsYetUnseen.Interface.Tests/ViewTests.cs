@@ -31,6 +31,13 @@ internal static partial class ViewTests
                 view.Update(state, page);
                 return view;
             });
+        foreach (var (name, state) in InstrumentTests.Examples())
+            yield return (name, page =>
+            {
+                var view = new InstrumentView(new WideMeasure());
+                view.Update(state, page);
+                return view;
+            });
         yield return ("specimen", page =>
         {
             var view = new SpecimenView(new WideMeasure());
