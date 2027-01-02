@@ -6,7 +6,7 @@ using WorldsYetUnseen.Interface.Tests;
 namespace WorldsYetUnseen.Gameplay.Tests;
 
 /// <summary>Pack, workbench, waypoints and building with values of the real rules.</summary>
-internal static class GamePages
+internal static class GamePagePictures
 {
     private static IEnumerable<(string Name, Func<InterfacePage, MenuState> Show)> Menus() =>
         PackExample.All().Select(static example => ($"pack-{example.Name}", example.Show))
