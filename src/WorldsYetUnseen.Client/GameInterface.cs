@@ -129,6 +129,13 @@ internal sealed class GameInterface
         }
     }
 
+    /// <summary>Keeps the present panels for the whole session.</summary>
+    internal void Refuse(string reason)
+    {
+        lock (_gate)
+            Fail(reason);
+    }
+
     private void Fail(string reason)
     {
         _failed = true;
