@@ -157,7 +157,7 @@ internal sealed partial class VolumeExploration
                 Check(cover is not null, "No ground fits above the bed.");
                 await FillAsync(cover!.Value).ConfigureAwait(false);
                 // A place with plenty of room over ground must be taken. A tight one is up to the engine.
-                var free = game.FindBedPlaces(World).Any(place => HasRoom(place, 0.6));
+                var free = HasPlaceAtBed();
                 var mouth = _mouth;
                 _mouth = null;
                 await DieAndWakeAsync(atBed: free ? true : null).ConfigureAwait(false);
@@ -168,6 +168,20 @@ internal sealed partial class VolumeExploration
                         await EditAsync(center, VolumeBrushOperation.Remove).ConfigureAwait(false);
             }
 
+            bool HasPlaceAtBed()
+            {
+                using var lease = terrain.TryRead() ?? throw new InvalidOperationException("The terrain cannot be read.");
+                return game.FindBedPlaces(World).Any(place => HasRoom(place, 0.6) && HasFloor(lease, place));
+            }
+
+            // The player sinks by up to one metre and cannot stand on steep ground.
+            static bool HasFloor(VolumeStreamingLease lease, PlanetVector place)
+            {
+                Span<VolumeRayHit> hits = stackalloc VolumeRayHit[1];
+                var up = Unit(place);
+                return lease.Raycast(Add(place, Scale(up, 0.5)), Add(place, Scale(up, -0.9)), hits).Count > 0 && Dot(hits[0].Normal, up) > 0.8;
+            }
+
             // A room without another way in: the player dies and wakes in it.
             async Task CloseInAsync()
             {
@@ -175,7 +189,8 @@ internal sealed partial class VolumeExploration
                     Check(await EditAsync(pit[0], VolumeBrushOperation.Add).ConfigureAwait(false), "The room with the bed stays open.");
                 var mouth = _mouth;
                 _mouth = null;
-                await DieAndWakeAsync(atBed: true, relocate: false).ConfigureAwait(false);
+                // A deep room can be too narrow or too steep to stand beside the bed. The player then wakes at the start.
+                await DieAndWakeAsync(atBed: HasPlaceAtBed() ? true : null, relocate: false).ConfigureAwait(false);
                 _mouth = mouth;
                 await EditAsync(pit[0], VolumeBrushOperation.Remove).ConfigureAwait(false);
             }
@@ -299,7 +314,7 @@ internal sealed partial class VolumeExploration
                 return;
             var look = new FeatureSoakLedger { Start = ledger.Start, Camp = ledger.Camp };
             var (count, devices) = (FeatureSoakLedger.Count(World), World.Power.Devices);
-            GameHost.ReopenSoak(planet is null ? VolumeWorldSlot.WorldProfile.Seamed : planet.HasSea ? VolumeWorldSlot.WorldProfile.SummitSea : VolumeWorldSlot.WorldProfile.Reference,
+            GameHost.ReopenSoak(GameHost.SoakProfile(planet),
                 saved, look, token);
             Check(look.Found == (count, string.Join('|', devices)) && look.BedWakes == 1, $"A death after loading left {look.Found}, but the world has {(count, string.Join('|', devices))}.");
             ledger.BedsReopened++;

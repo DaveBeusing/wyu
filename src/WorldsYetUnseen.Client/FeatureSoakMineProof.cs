@@ -102,9 +102,22 @@ internal sealed partial class VolumeExploration
             Span<PlanetDeposit> found = stackalloc PlanetDeposit[32];
             PlanetDeposit? best = null;
             foreach (ref readonly var deposit in found[..planet!.FindDeposits(ledger.Camp, 1_000, found)])
-                if (deposit.Material == wanted && (best is not { } other || Rank(deposit).CompareTo(Rank(other)) < 0))
+                if (deposit.Material == wanted && CanStandAbove(deposit) && (best is not { } other || Rank(deposit).CompareTo(Rank(other)) < 0))
                     best = deposit;
             return best ?? throw new InvalidOperationException($"The start has no deposit of material {wanted}.");
+
+            // No way leads over the walls of the high mountains.
+            bool CanStandAbove(in PlanetDeposit deposit)
+            {
+                if (!planet.HasHighMountains)
+                    return true;
+                var top = OnGround(new(deposit.X, deposit.Y, deposit.Z));
+                var up = Unit(top);
+                var ahead = planet.StartHeading(top);
+                var side = CraftPose.Cross(up, ahead);
+                return new[] { Scale(ahead, 6), Scale(ahead, -6), Scale(side, 6), Scale(side, -6) }
+                    .All(way => Math.Abs(Length(OnGround(Add(top, way))) - Length(top)) < 3);
+            }
 
             // Every deposit gets a second visit before the next one is opened.
             (int, double) Rank(PlanetDeposit deposit) => (ledger.Visits.GetValueOrDefault(deposit) switch { 1 => 0, 0 => 1, var visits => visits },
