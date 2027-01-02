@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Groundwork.Rendering;
+using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 using static WorldsYetUnseen.Client.FlightVector;
@@ -18,9 +19,9 @@ internal static partial class ProceduralGlobe
     private const double WindowShoreMeters = 3;
 
     /// <summary>Replaces the coarse globe around the landing pad by the hills that the ground shows there. Globe cells are
-    /// about 100 m wide and miss ridges, which moved the horizon when the view changed.</summary>
-    private static RenderMeshPair AddHills(RenderMeshPair globe, PlanetDistantTerrain hills, ReferencePlanet planet,
-        ReferenceBiomes? biomes, CancellationToken token)
+    /// about 100 m wide and miss ridges, which moved the horizon when the view changed. Returns null if the textures do not fit.</summary>
+    private static RenderMeshPair? AddHills(GlobeSource globe, PlanetDistantTerrain hills, ReferencePlanet planet,
+        ReferenceBiomes? biomes, bool textured, CancellationToken token)
     {
         var descriptor = planet.Descriptor;
         var half = hills.Width * PlanetDescriptor.BrickEdge / 2d;
@@ -32,16 +33,18 @@ internal static partial class ProceduralGlobe
         var triangles = hills.Mesh.Triangles[..hills.SheetTriangles];
         // One mesh cannot hold half a globe and the whole sheet.
         var split = triangles.Length / 2;
-        var first = Rebuild(globe.First, triangles[..split], window: true);
+        if (Rebuild(globe.Meshes.First, globe.First, triangles[..split], window: true) is not { } first)
+            return null;
         token.ThrowIfCancellationRequested();
-        return new(first, Rebuild(globe.Second, triangles[split..], window: false));
+        return Rebuild(globe.Meshes.Second, globe.Second, triangles[split..], window: false) is { } second ? new(first, second) : null;
 
-        RenderMeshInstance Rebuild(RenderMeshInstance source, ReadOnlySpan<VolumeTriangle> sheet, bool window)
+        RenderMeshInstance? Rebuild(RenderMeshInstance source, ushort[] globeMaterials, ReadOnlySpan<VolumeTriangle> sheet, bool window)
         {
             var mesh = source.Mesh;
             var positions = new List<Vector3>(mesh.Positions.Length + sheet.Length);
             var colors = new List<uint>(positions.Capacity);
             var indices = new List<uint>(mesh.Indices.Length + 3 * sheet.Length);
+            var materials = new List<ushort>(globeMaterials);
             positions.AddRange(mesh.Positions);
             colors.AddRange(mesh.Colors);
 
@@ -68,8 +71,19 @@ internal static partial class ProceduralGlobe
                     continue;
                 indices.AddRange(original.Slice(i, 3));
             }
-            return new(RenderMesh.Create(CollectionsMarshal.AsSpan(positions), CollectionsMarshal.AsSpan(indices),
-                CollectionsMarshal.AsSpan(colors)), source.Translation);
+            var result = RenderMesh.Create(CollectionsMarshal.AsSpan(positions), CollectionsMarshal.AsSpan(indices),
+                CollectionsMarshal.AsSpan(colors));
+            if (textured)
+            {
+                // The textures repeat every few metres, so the rounded position of a vertex is exact enough for them.
+                var canonical = new PlanetVector[positions.Count];
+                for (var i = 0; i < canonical.Length; i++)
+                    canonical[i] = new(positions[i].X, positions[i].Y, positions[i].Z);
+                if (!D3D12Renderer.TryBuildOrbitalTerrainMesh(result, canonical, CollectionsMarshal.AsSpan(materials), out var mapped))
+                    return null;
+                result = mapped;
+            }
+            return new(result, source.Translation);
 
             bool IsMarker(int index) => !window && index >= mesh.Indices.Length - 6;
 
@@ -88,6 +102,8 @@ internal static partial class ProceduralGlobe
                 positions.Add(Float(position));
                 // The same rock on the same slopes as on the ground.
                 colors.Add(biomes?.Color(position, normal, surface) ?? SurfaceColor(position, surface, null));
+                if (textured)
+                    materials.Add(surface);
                 return (uint)positions.Count - 1;
             }
 
@@ -119,6 +135,8 @@ internal static partial class ProceduralGlobe
                     }
                     positions.Add(Float(Subtract(position, Scale(Unit(position), depth))));
                     colors.Add(color);
+                    if (textured)
+                        materials.Add(material);
                 }
                 for (var row = 0u; row + 1 < lines; row++)
                 for (var column = 0u; column + 1 < lines; column++)

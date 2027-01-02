@@ -57,34 +57,40 @@ internal static class GlobeHorizonVerification
         PlanetHorizon? horizon = null;
         var hills = VolumeExploration.BuildDistantTerrain(planet, planet.Field, ref horizon, selection,
             VolumeExploration.FlightDistantTerrainRange(planet), CancellationToken.None);
-        var globe = ProceduralGlobe.Build(planet, pad, null, CancellationToken.None, hills: hills).Meshes;
-
-        // The ground decides inside the terrain window. Less than 20 cm of sand or water is no coast that anyone sees.
-        var random = new Random(7);
-        var (places, moved) = (0, 0);
-        while (places < 600)
+        // The game shows the globe with textures, whose meshes need more vertices.
+        foreach (var textured in new[] { false, true })
         {
-            var direction = Unit(Add(Scale(up, radius), new((random.NextDouble() * 2 - 1) * 55, (random.NextDouble() * 2 - 1) * 55,
-                (random.NextDouble() * 2 - 1) * 55)));
-            var ground = planet.GroundHeight(Scale(direction, radius));
-            if (Math.Abs(ground) < .2)
-                continue;
-            places++;
-            var drawn = Math.Max(Surface(globe.First.Mesh, direction, 0), Surface(globe.Second.Mesh, direction, 6)) - radius;
-            moved += drawn > 0 != ground > 0 ? 1 : 0;
-        }
+            var geometry = ProceduralGlobe.Build(planet, pad, null, CancellationToken.None, textured, hills: hills);
+            Require(geometry.Textured == textured, "The globe of Summit Sea has lost its textures.");
+            var globe = geometry.Meshes;
 
-        // Below its horizon the sea hides all land.
-        var sea = -Math.Sqrt(1 - radius / Length(eye) * (radius / Length(eye))) / (radius / Length(eye));
-        var near = new Horizon(eye, 3_000, sea);
-        foreach (ref readonly var triangle in hills.Mesh.Triangles)
-            near.Add(Point(triangle.A), Point(triangle.B), Point(triangle.C));
-        var change = Compare(near, OfGlobe(eye, globe, 3_000, sea));
-        var line = FormattableString.Invariant($"seed={planet.Descriptor.Seed} coast={moved}/{places} horizon median={change.Median:F2} p95={change.High:F2} px");
-        // The globe shows mountains beyond the largest range of the hills more coarsely. High ones can fill most of the horizon,
-        // where half of it may move by less than one pixel.
-        Require(moved < places / 20 && change.Median < (planet.HasHighMountains ? .5 : .1) && change.High < 32, $"Coast or horizon of Summit Sea move between ground and globe: {line}.");
-        Console.WriteLine("Beach change " + line);
+            // The ground decides inside the terrain window. Less than 20 cm of sand or water is no coast that anyone sees.
+            var random = new Random(7);
+            var (places, moved) = (0, 0);
+            while (places < 600)
+            {
+                var direction = Unit(Add(Scale(up, radius), new((random.NextDouble() * 2 - 1) * 55, (random.NextDouble() * 2 - 1) * 55,
+                    (random.NextDouble() * 2 - 1) * 55)));
+                var ground = planet.GroundHeight(Scale(direction, radius));
+                if (Math.Abs(ground) < .2)
+                    continue;
+                places++;
+                var drawn = Math.Max(Surface(globe.First.Mesh, direction, 0), Surface(globe.Second.Mesh, direction, 6)) - radius;
+                moved += drawn > 0 != ground > 0 ? 1 : 0;
+            }
+
+            // Below its horizon the sea hides all land.
+            var sea = -Math.Sqrt(1 - radius / Length(eye) * (radius / Length(eye))) / (radius / Length(eye));
+            var near = new Horizon(eye, 3_000, sea);
+            foreach (ref readonly var triangle in hills.Mesh.Triangles)
+                near.Add(Point(triangle.A), Point(triangle.B), Point(triangle.C));
+            var change = Compare(near, OfGlobe(eye, globe, 3_000, sea));
+            var line = FormattableString.Invariant($"seed={planet.Descriptor.Seed} textured={textured} vertices={globe.First.Mesh.Positions.Length}+{globe.Second.Mesh.Positions.Length} coast={moved}/{places} horizon median={change.Median:F2} p95={change.High:F2} px");
+            // The globe shows mountains beyond the largest range of the hills more coarsely. High ones can fill most of the horizon,
+            // where half of it may move by less than one pixel.
+            Require(moved < places / 20 && change.Median < (planet.HasHighMountains ? .5 : .1) && change.High < 32, $"Coast or horizon of Summit Sea move between ground and globe: {line}.");
+            Console.WriteLine("Beach change " + line);
+        }
 
         PlanetVector Point(in VolumeVertex vertex) => new(hills.Mesh.Origin.X + (double)vertex.Position.X,
             hills.Mesh.Origin.Y + (double)vertex.Position.Y, hills.Mesh.Origin.Z + (double)vertex.Position.Z);

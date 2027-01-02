@@ -492,11 +492,16 @@ internal static partial class ProceduralGlobe
         // Only the legacy path and existing CPU readback oracle need the two-half representation.
         internal RenderMeshPair Meshes => Legacy.Value;
         internal PlanetDescriptor? Descriptor { get; init; }
+        /// <summary>The surface below the textures, until hills were added.</summary>
+        internal GlobeSource? Source { get; init; }
         internal OrbitalOccluderReason HorizonAdmission { get; init; } = OrbitalOccluderReason.NotRequested;
         internal OrbitalOccluderAdmission Admission { get; init; }
         internal double HorizonInnerRadius { get; init; }
         internal double HorizonOuterRadius { get; init; }
     }
+
+    /// <summary>A globe without textures and, for textures, the material of each vertex in both halves.</summary>
+    internal sealed record GlobeSource(RenderMeshPair Meshes, ushort[] First, ushort[] Second);
 
     internal static Geometry BindOccluder(Geometry geometry, OrbitalOccluderAdmission admission, PlanetDescriptor descriptor,
         VolumePublicationInfo? current, ulong destinationEpoch, OrbitalTerrainProfile profile)
@@ -545,11 +550,11 @@ internal static partial class ProceduralGlobe
         bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null)
     {
         var globe = Build(planet.Descriptor, planet.SampleDistantLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
-        // The textured and the grouped globe have their own bounds and keep the plain surface.
-        if (hills is null || textured || mode != MeshMode.Baseline)
+        // The grouped globe has its own bounds and keeps the plain surface.
+        if (hills is null || mode != MeshMode.Baseline)
             return globe;
-        var pair = AddHills(globe.Meshes, hills, planet, biomes, token);
-        return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
+        var pair = AddHills(globe.Source ?? new(globe.Meshes, [], []), hills, planet, biomes, globe.Textured, token);
+        return globe with { Legacy = pair is null ? globe.Legacy : new Lazy<RenderMeshPair>(() => pair), Source = null };
     }
 
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
@@ -575,8 +580,8 @@ internal static partial class ProceduralGlobe
         token.ThrowIfCancellationRequested();
         if (mode == MeshMode.Baseline)
         {
-            var pair = BuildLegacy(plan, samples, pad, textured, out var mapped);
-            return new(new Lazy<RenderMeshPair>(() => pair), mapped, null, mode) { Descriptor = descriptor };
+            var pair = BuildLegacy(plan, samples, pad, textured, out var source);
+            return new(new Lazy<RenderMeshPair>(() => pair), source is not null, null, mode) { Descriptor = descriptor, Source = source };
         }
 
         // A base proxy is not a current-world proof. Horizon is bound later using a charged committed lease.
@@ -588,14 +593,13 @@ internal static partial class ProceduralGlobe
     }
 
     private static RenderMeshPair BuildLegacy(SamplingPlan plan, GlobeSample[] samples, PlanetVector pad, bool textured,
-        out bool mapped)
+        out GlobeSource? source)
     {
-        var first = BuildHalf(plan.First, samples, pad, marker: false, textured, out var texturedFirst);
-        var second = BuildHalf(plan.Second, samples, pad, marker: true, textured, out var texturedSecond);
-        mapped = texturedFirst is not null && texturedSecond is not null;
-        return mapped
-            ? new(new(texturedFirst!, Vector3.Zero), new(texturedSecond!, Vector3.Zero))
-            : new(new(first, Vector3.Zero), new(second, Vector3.Zero));
+        var first = BuildHalf(plan.First, samples, pad, marker: false, textured, out var texturedFirst, out var firstMaterials);
+        var second = BuildHalf(plan.Second, samples, pad, marker: true, textured, out var texturedSecond, out var secondMaterials);
+        var plain = new RenderMeshPair(new(first, Vector3.Zero), new(second, Vector3.Zero));
+        source = texturedFirst is null || texturedSecond is null ? null : new(plain, firstMaterials, secondMaterials);
+        return source is null ? plain : new(new(texturedFirst!, Vector3.Zero), new(texturedSecond!, Vector3.Zero));
     }
 
     private static RenderMeshRegion BuildGrouped(SamplingPlan plan, GlobeSample[] samples, PlanetVector pad,
@@ -695,13 +699,13 @@ internal static partial class ProceduralGlobe
     }
 
     private static RenderMesh BuildHalf(HalfPlan half, GlobeSample[] samples, PlanetVector pad, bool marker,
-        bool textured, out RenderMesh? mapped)
+        bool textured, out RenderMesh? mapped, out ushort[] materials)
     {
         var count = half.SampleIndices.Length;
         var vertices = new Vector3[count + (marker ? 4 : 0)];
         var colors = new uint[vertices.Length];
         var canonical = textured ? new PlanetVector[vertices.Length] : [];
-        var materials = textured ? new ushort[vertices.Length] : [];
+        materials = textured ? new ushort[vertices.Length] : [];
         for (var i = 0; i < count; i++)
         {
             var sample = samples[half.SampleIndices[i]];
