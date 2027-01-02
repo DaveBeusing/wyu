@@ -11,10 +11,11 @@ internal sealed class OrbitTerrainMaterials
 {
     static OrbitTerrainMaterials() { }
     internal const ushort OrbitalMarkerMaterial = 3;
-    // Unqualified startup preview: complete terrain mip tails, trilinear filtering and at most two projection planes.
+    // Complete terrain mip tails, trilinear filtering and at most two projection planes. On by default: with a single level,
+    // ochre stone turns into single light and dark pixels from about 60 m on. WYU_TERRAIN_FILTERING=off restores that level.
     internal static readonly bool FilteringRequested = IsFilteringRequested(Environment.GetEnvironmentVariable("WYU_TERRAIN_FILTERING"));
 
-    internal static bool IsFilteringRequested(string? value) => value == "1";
+    internal static bool IsFilteringRequested(string? value) => value is not ("off" or "0");
 
     // Startup preview for the textured Far Horizon world: gravel instead of Rocks Ground 05 on ochre stone.
     internal static readonly bool GravelRequested = IsGravelRequested(Environment.GetEnvironmentVariable("WYU_GRAVEL_GROUND"));

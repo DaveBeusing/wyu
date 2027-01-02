@@ -34,11 +34,11 @@ $variants = @(
     @{ Name='boulder'; Pbr='off'; Boulder='on'  },
     @{ Name='both';    Pbr='on';  Boulder='on'  }
 )
-# Same scene and maps in both arms; only the opt-in terrain filtering differs.
+# Same scene and maps in both arms; only the terrain filtering differs.
 if ($CompareFiltering) {
     $variants = @(
-        @{ Name='default';  Pbr='on'; Boulder='on' },
-        @{ Name='filtered'; Pbr='on'; Boulder='on'; Filtering='1' }
+        @{ Name='unfiltered'; Pbr='on'; Boulder='on'; Filtering='off' },
+        @{ Name='filtered'; Pbr='on'; Boulder='on'; Filtering='on' }
     )
 }
 $environment = @{

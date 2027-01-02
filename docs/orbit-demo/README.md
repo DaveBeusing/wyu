@@ -107,14 +107,18 @@ Use `WYU_ORBIT_PBR=off` to compare the same scene with its previous material pat
 
 ### Filtered terrain textures
 
-`WYU_TERRAIN_FILTERING=1` selects the engine's unqualified filtered terrain textures at startup. It is off by default and not saved. It applies wherever terrain uses the bundled PBR maps: the Orbit Demo, the tree previews and Far Horizon with `--preview-tree-cutouts`. Each map then keeps its complete mip tail, distant ground is filtered instead of point sampled, and the shader reads at most two projection planes. The existing texture credits still apply, and a tail that does not fit keeps its predecessor or the fallback. R09 receipts ignore the option. In the console, `render textures` reports `on (filtered preview)`.
+Ground textures are filtered wherever terrain uses the bundled PBR maps: the Orbit Demo, the tree previews and Far Horizon with `--preview-tree-cutouts`. Each map keeps its complete mip tail, distant ground is filtered instead of point sampled, and the shader reads at most two projection planes. With a single level, ochre stone turned into a pattern of single light and dark pixels from about 60 m on, most visible as dotted triangles at the entry into orbit. The existing texture credits still apply, and a tail that does not fit keeps its predecessor or the fallback. R09 receipts keep the single level.
+
+`WYU_TERRAIN_FILTERING=off` before the start restores the single level for comparisons. In the console, `render textures` then reports `on (not filtered)`.
 
 ```powershell
-$env:WYU_TERRAIN_FILTERING = '1'
+$env:WYU_TERRAIN_FILTERING = 'off'
 WorldsYetUnseen.Client.exe --volume-aurora --free-test-world --preview-tree-cutouts
 ```
 
-`Measure-OrbitTerrainPbr.ps1 -CompareFiltering` alternates the default and filtered paths in the same textured Orbit scene. Pass `-PresentMon` as well to record GPU busy time. The integrated comparison is NOT RUN.
+`--tree-cutout-material-contract-proof` checks the credits and that distant ground changes by less than a quarter when the view moves by half a pixel. Pictures in the game and GPU time in the game are NOT RUN. In the isolated terrain pass of DaveBeusing/Groundwork#416 the filtered path was not slower than the single level.
+
+`Measure-OrbitTerrainPbr.ps1 -CompareFiltering` alternates the unfiltered and filtered paths in the same textured Orbit scene. Pass `-PresentMon` as well to record GPU busy time. The integrated comparison is NOT RUN.
 
 ### Gravel ground
 

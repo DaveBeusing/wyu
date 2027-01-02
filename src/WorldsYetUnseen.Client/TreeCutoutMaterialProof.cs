@@ -19,9 +19,7 @@ public static class TreeCutoutMaterialProof
             "The cutout palette is missing its explicit exact alpha binding.");
         var appearance = OrbitTerrainMaterials.LoadWithPropMaterials(true, true);
         VolumeTreeMaterialProof.VerifyAppearance(appearance, asset);
-        Require(!OrbitTerrainMaterials.IsFilteringRequested(null) && !OrbitTerrainMaterials.IsFilteringRequested("on") &&
-            OrbitTerrainMaterials.IsFilteringRequested("1"), "Terrain filtering must stay an explicit startup selection.");
-        appearance.VerifyFilteredTierBudgets();
+        DistantGroundProof.Verify(appearance);
         GravelGroundProof.Verify(appearance);
         ReferenceSceneColor.Verify();
         ReferenceSunlight.Verify();
