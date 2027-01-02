@@ -113,13 +113,14 @@ internal sealed partial class VolumeExploration
             FlightTrace("launch", flight, revision, digest);
         // The globe shows the same hills as the ground, so the horizon stays in place when the view changes.
         var hills = DrawsDistantTerrain ? _distantTerrain : null;
+        Func<PlanetVector, bool>? treeless = Props is { } plants ? plants.StaysClear : null;
         var globeTask = Task.Run(() =>
         {
             var buildSample = BiomeMeasurements.StartBuild();
             var globe = cave is { } geology
                 ? ProceduralGlobe.Build(Descriptor, geology.Field.SampleLandform, geology.Field.SampleMaterial, pad, null, token,
                     mode: globeMode)
-                : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials, globeMode, hills);
+                : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials, globeMode, hills, treeless);
             BiomeMeasurements.WriteBuild("globe-build", buildSample);
             return globe;
         }, token);

@@ -20,7 +20,7 @@ internal static partial class ProceduralGlobe
     /// <summary>Replaces the coarse globe around the landing pad by the hills that the ground shows there. Globe cells are
     /// about 100 m wide and miss ridges, which moved the horizon when the view changed.</summary>
     private static RenderMeshPair AddHills(RenderMeshPair globe, PlanetDistantTerrain hills, ReferencePlanet planet,
-        ReferenceBiomes? biomes, CancellationToken token)
+        ReferenceBiomes? biomes, Func<PlanetVector, bool>? treeless, CancellationToken token)
     {
         var descriptor = planet.Descriptor;
         var half = hills.Width * PlanetDescriptor.BrickEdge / 2d;
@@ -85,8 +85,7 @@ internal static partial class ProceduralGlobe
             uint Add(PlanetVector position, Vector3 normal, ushort surface)
             {
                 positions.Add(Float(position));
-                // The same rock on the same slopes as on the ground.
-                colors.Add(biomes?.Color(position, normal, surface) ?? SurfaceColor(position, surface, null));
+                colors.Add(biomes is null ? SurfaceColor(position, surface, null) : Wooded(biomes, position, normal, surface));
                 return (uint)positions.Count - 1;
             }
 
@@ -114,7 +113,7 @@ internal static partial class ProceduralGlobe
                     {
                         depth = Math.Clamp(Math.Abs(Length(position) - descriptor.RadiusMeters - water) - WindowShoreMeters, 0, depth);
                         // The patches on a shore are wider than these cells, so they show as on the ground.
-                        color = biomes?.Color(position, Normal(index), material) ?? color;
+                        color = biomes is null ? color : Wooded(biomes, position, Normal(index), material);
                     }
                     positions.Add(Float(Subtract(position, Scale(Unit(position), depth))));
                     colors.Add(color);
@@ -137,6 +136,10 @@ internal static partial class ProceduralGlobe
                 }
             }
         }
+
+        // The same rock on the same slopes as on the ground, with the crowns of the trees that this view leaves out.
+        uint Wooded(ReferenceBiomes colors, PlanetVector position, Vector3 normal, ushort surface) =>
+            treeless?.Invoke(position) == true ? colors.Color(position, normal, surface) : colors.WoodedColor(position, normal, surface);
 
         bool Covered(Vector3 position)
         {

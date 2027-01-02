@@ -13,6 +13,8 @@ public static class ReferencePlants
     public const double ShoreMeters = 1.6;
     /// <summary>A height above the water at which no shore is near.</summary>
     public const double InlandMeters = 100;
+    /// <summary>Cosine of the steepest slope that holds plants and stones.</summary>
+    public const double SteepestLevel = .75;
     private const uint GrassPlaces = 5, BoulderPlace = 5;
 
     // Chances in the order of the zones: ice, tundra, taiga, steppe, meadow, forest, desert, savanna, rain forest.
@@ -71,19 +73,28 @@ public static class ReferencePlants
     /// It changes neither place nor trunk, so it may change in a later version.</summary>
     private static ReferencePlant Crown(in ClimateSample climate, double height, ulong hash)
     {
-        var (dry, wet) = (climate.Weights[(int)ClimateZone.Savanna] / 255d, climate.Weights[(int)ClimateZone.TropicalForest] / 255d);
-        if (dry + wet == 0)
+        var (acacias, palms) = WarmCrowns(climate.Weights, height);
+        if (acacias + palms == 0)
             return ReferencePlant.Broadleaf;
         var chance = (ReferenceGroves.Mix(hash ^ 0x63726f776eUL) & 0xffff) / 65536d;
-        var coast = Math.Clamp((9 - height) / 4, 0, 1);
-        var palms = wet * (.22 + .58 * coast) + dry * .45 * coast;
         if (chance < palms)
             return ReferencePlant.Palm;
-        return chance < palms + .85 * dry * (1 - .45 * coast) ? ReferencePlant.Acacia : ReferencePlant.Broadleaf;
+        return chance < palms + acacias ? ReferencePlant.Acacia : ReferencePlant.Broadleaf;
     }
 
+    /// <summary>Parts of the broadleaf trees with a flat crown and with that of a palm.</summary>
+    internal static (double Acacias, double Palms) WarmCrowns(in ClimateWeights weights, double height)
+    {
+        var (dry, wet) = (weights[(int)ClimateZone.Savanna] / 255d, weights[(int)ClimateZone.TropicalForest] / 255d);
+        var coast = Math.Clamp((9 - height) / 4, 0, 1);
+        return (.85 * dry * (1 - .45 * coast), wet * (.22 + .58 * coast) + dry * .45 * coast);
+    }
+
+    /// <summary>Share of broadleaf trees that a climate allows, from 0 to 1.</summary>
+    internal static double BroadleafShare(in ClimateWeights weights) => Share(weights, Broadleaves);
+
     /// <summary>Share of trees that a climate allows, from 0 to 1.</summary>
-    internal static double TreeShare(in ClimateWeights weights) => Share(weights, Trees);
+    public static double TreeShare(in ClimateWeights weights) => Share(weights, Trees);
 
     private static double Share(in ClimateSample climate, ReadOnlySpan<double> chances) => Share(climate.Weights, chances);
 

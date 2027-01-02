@@ -308,6 +308,8 @@ internal static class Program
         }
         if (args is ["--world-inspector-proof"]) return WorldInspectionProof.Run();
         if (args is ["--world-inspector-proof", var inspectorOutput]) return WorldInspectionProof.Run(inspectorOutput);
+        if (args is ["--forest-canopy-proof"])
+            return ForestCanopyProof.Run();
         if (args is ["--world-catalogue-proof"])
             return WorldCatalogueProof.Run();
 

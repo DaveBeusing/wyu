@@ -21,7 +21,7 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     private const int StoneModelIndex = 1;
     // The sampling ray reaches this far above and below the expected ground.
     private const double SampleReach = 7;
-    private const double MinimumSlope = 0.75;
+    private const double MinimumSlope = ReferencePlants.SteepestLevel;
     internal const int RenderCellCapacity = CellCount;
     internal const int RenderInstancesPerCell = Candidates;
     private static readonly Lazy<D3D12PropAsset[]> Assets = new(CreateAssets);
@@ -491,7 +491,8 @@ internal sealed partial class ReferenceProps(ReferencePlanet planet, bool orbitB
     /// <summary>Abandoned outposts that plants and rocks stay away from, or null for a world without any.</summary>
     internal OutpostSites? Outposts { get; init; }
 
-    private bool StaysClear(PlanetVector foot) => ClearsLandingPad(foot) || Outposts?.Covers(foot) == true;
+    /// <summary>Whether no plant or stone stands here in any climate. Reads only immutable data.</summary>
+    internal bool StaysClear(PlanetVector foot) => ClearsLandingPad(foot) || Outposts?.Covers(foot) == true;
 
     private PropPlacement Place(uint ordinal, int kind, float scale, ulong hash, PlanetVector up, PlanetVector foot, PlanetVector origin,
         PlanetVector ground)

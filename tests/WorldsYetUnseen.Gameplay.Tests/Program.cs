@@ -78,6 +78,8 @@ internal static class Program
             (nameof(SummitSeaTests.PlantsFollowTheClimate), SummitSeaTests.PlantsFollowTheClimate),
             (nameof(SummitSeaTests.GroundCoverFollowsTheClimate), SummitSeaTests.GroundCoverFollowsTheClimate),
             (nameof(SummitSeaTests.SmallThingsFollowTheClimate), SummitSeaTests.SmallThingsFollowTheClimate),
+            (nameof(ReferenceCanopyTests.CanopiesHaveTheMeanOfTheirTrees), ReferenceCanopyTests.CanopiesHaveTheMeanOfTheirTrees),
+            (nameof(ReferenceCanopyTests.CanopiesLeaveWaterWallsAndTreelessLandFree), ReferenceCanopyTests.CanopiesLeaveWaterWallsAndTreelessLandFree),
             (nameof(ReferenceGrovesTests.TreesFormGroupsAndClearings), ReferenceGrovesTests.TreesFormGroupsAndClearings),
         ];
         (string Name, Action Run)[] survival =

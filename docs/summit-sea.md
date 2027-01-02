@@ -61,6 +61,14 @@ Between the trees stand patches of ferns, at the edges of groups more bushes, an
 | Bush | 150 / 40 | 80 m |
 | Fallen trunk | 41 / 12 | 96 m |
 
+### Forests from far away
+
+The globe in flight draws no trees. `ReferenceCanopy` gives its hills and its ground the crowns instead: which part of the ground they hide, their mean color and how far they stand above it. It reads the same shares, groups and sizes as the placement and places nothing, so it can change without moving a tree. Clearings stay free, as do slopes that hold no trees, the first metres above the water, landing pads and outposts. The ground between the cells of the hills takes the mean of its groups and clearings.
+
+Crowns hide far more ground from the side than from above. The rule uses a view 34 degrees below the horizon, which is the middle of the picture in flight. The size and color of each kind of crown are measured on the near models, and `--forest-canopy-proof` measures them again. Where trees cover at least 5 % of the ground, cover, height and color stay within 7 % of the placed trees. Ground that a player has edited still counts as forest in the globe. The means of groups and clearings are worked out once, on the worker that builds the first globe, in about 75 ms.
+
+The hills within 400 m draw single trees, and the ground behind them in the same mesh shows no forest yet. Both take their color from one callback that must not depend on the camera, so crowns there would also color the ground under near trees.
+
 ### Ground cover
 
 Patches of low growth fill the ground between these plants within 42 m of the player. `ReferenceCover` chooses one of seven kinds for each of twelve places on 64 m², from the climate, the water, the slope and the groups of trees. Borders of two climates mix their covers. Flowers stand in drifts, tall grass marks savannas and steppes, heath cold land, low leaves the floor of a forest, pebbles deserts and beaches, reeds some of the lake shores. Snow, steep rock and the landing pad stay free.
@@ -159,6 +167,7 @@ The player [wades, swims and dives](swimming.md).
 ## Checks
 
 - `dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --summit-sea-only` confirms the starts of 256 seeds against published collision. The whole suite takes 48 of them. Each of them must have ore and coal within 300 m, and nine of ten must look at the water.
+- `--forest-canopy-proof` places the real trees on patches of every climate zone, draws them from above and from the view in flight, and compares their cover, height and color with the canopy that the globe shows.
 - `--action-feedback-contract-proof` follows the scanner to a deposit, mines every cell of it, reads the save again and finds nothing left.
 - The world catalogue verification of the client flies the planned route on two seeds, finds pads on the coast and on a summit, refuses one in shallow water, checks clouds, mist and the light of the sea over a whole day, compares coast and horizon at the change to the globe, follows sun, light, clouds, mist and sea from below the surface through a whole flight at sunrise, noon and sunset, holds the shores of the lakes against the mesh of the hills and places the plants on the hills. The hills around eight dense forests must stay within the limit of 6,144 trees and stones. It also saves and continues an edited world.
 - The same gameplay run compares the distant form that the globe samples with the exact ground at 4,000 places of two seeds. It does not cover the drawn globe with its cells of about 200 m. 10 and 13 of them change between land and sea, all within half a metre of the water, and none between snow and bare ground. Orders and threads do not change climate or color. The rounding of another render origin moves a place by about a micrometre, which changes no zone and no color.

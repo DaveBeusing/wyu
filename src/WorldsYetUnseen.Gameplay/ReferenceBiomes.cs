@@ -106,9 +106,15 @@ public sealed class ReferenceBiomes
     public uint Surface(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
         ? climate.SurfaceColor(position, normal, material) : Color(position, material);
 
-    /// <summary>Like <see cref="Color(PlanetVector, ushort)"/>, for the globe, whose cells are wider than the patches on a shore.</summary>
+    /// <summary>Like <see cref="Color(PlanetVector, ushort)"/>, for hills in the globe, whose cells are wider than the patches on a shore. It shows
+    /// the crowns of trees.</summary>
     public uint GlobeColor(PlanetVector position, ushort material) => _climate is { } climate
-        ? climate.WideColor(position, material) : Color(position, material);
+        ? climate.WoodedColor(position, material, 1, wide: true) : Color(position, material);
+
+    /// <summary>Like <see cref="Color(PlanetVector, Vector3, ushort)"/>, with the crowns of the trees of a world with a climate. For views from
+    /// far away that draw no trees.</summary>
+    public uint WoodedColor(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
+        ? climate.WoodedColor(position, material, ReferenceClimate.Level(position, normal), wide: false) : Color(position, material);
 
     /// <summary>Mean color of a wide piece of ground, as one vertex of the globe shows it. Its triangles are wider than most slopes,
     /// so the slopes come from the distant height of the generator.</summary>

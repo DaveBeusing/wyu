@@ -319,6 +319,12 @@ jobs:
           dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --night-sky-credits
           if ($LASTEXITCODE -ne 0) { throw 'Night sky attribution is missing.' }
 
+      - name: Verify the canopy of distant forests without a GPU
+        if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
+        run: |
+          dotnet artifacts/bin/WorldsYetUnseen.Client/release/WorldsYetUnseen.Client.dll --forest-canopy-proof
+          if ($LASTEXITCODE -ne 0) { throw 'The canopy does not match its trees.' }
+
       - name: Verify deterministic modular craft without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'
         run: |

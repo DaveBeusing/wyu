@@ -11,6 +11,8 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
     private const double Spacing = 40, DetailSpacing = 15;
     // The same for the kind of the trees. It changes inside a group as well.
     private const double KindSpacing = 55;
+    // Part of that choice that the place decides. The rest is chance.
+    private const double KindWidth = .6;
     // Width of the edge of a group in values of the noise.
     private const double Border = .16;
     // Part of the tree places that keep a tree in a clearing.
@@ -37,12 +39,30 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
         if (chance >= (treePlace ? 1 : FilledShare * trees))
             return 0;
         var density = Density(up, trees);
-        if (chance >= (treePlace ? Math.Min(1, 3 * trees) * (ClearingShare + (GroupShare - ClearingShare) * density) : FilledShare * trees * density))
+        if (chance >= TreeChance(trees, density, treePlace))
             return 0;
         // Young trees stand mostly at the edge of a group, the largest ones inside.
         var age = (own >> 16 & 0xffff) / 65536d;
-        var young = .55 - .3 * density;
+        var young = YoungShare(density);
         return (float)(age < young ? .35 + .4 * age / young : 1 + .5 * density * (age - young) / (1 - young));
+    }
+
+    /// <summary>How likely a place holds a tree, from 0 to 1.</summary>
+    /// <param name="density">See <see cref="Density"/>.</param>
+    public static double TreeChance(double trees, double density, bool treePlace) => treePlace
+        ? Math.Min(1, 3 * trees) * (ClearingShare + (GroupShare - ClearingShare) * density) : FilledShare * trees * density;
+
+    private static double YoungShare(double density) => .55 - .3 * density;
+
+    /// <summary>Mean of the second or third power of <see cref="TreeSize"/> over the trees of a place. Crowns cover ground by the second.</summary>
+    public static double MeanSize(double density, int power)
+    {
+        // The sizes of young trees spread evenly from .35 to .75, those of grown trees from 1 to this.
+        var (young, largest) = (YoungShare(density), 1 + .5 * density);
+        return young * Mean(.35, .75) + (1 - young) * Mean(1, largest);
+
+        double Mean(double low, double high) => power == 2
+            ? (low * low + low * high + high * high) / 3 : (low + high) * (low * low + high * high) / 4;
     }
 
     /// <summary>Whether the tree at a place is broadleaf. Trees of one kind stand together, with some of the other between them.</summary>
@@ -53,8 +73,15 @@ public readonly struct ReferenceGroves(ulong seed, double radius)
         if (share is <= 0 or >= 1)
             return share > 0;
         var chance = (Mix(hash ^ 0x6c656166UL) & 0xffff) / 65536d;
-        return .6 * Noise(up, radius / KindSpacing, seed ^ 0x6b696e64UL) + .4 * chance < share;
+        return KindWidth * Noise(up, radius / KindSpacing, seed ^ 0x6b696e64UL) + (1 - KindWidth) * chance < share;
     }
+
+    /// <summary>Part of the trees around a place that are broadleaf.</summary>
+    /// <param name="place">Any place on the line from the planet center.</param>
+    /// <param name="share">Share of broadleaf trees that the climate allows, from 0 to 1.</param>
+    internal double BroadleafShare(PlanetVector place, double share) => share is <= 0 or >= 1 ? Math.Clamp(share, 0, 1)
+        : Math.Clamp((share - KindWidth * Noise(place, radius / (KindSpacing * Math.Sqrt(place.X * place.X + place.Y * place.Y + place.Z * place.Z)),
+            seed ^ 0x6b696e64UL)) / (1 - KindWidth), 0, 1);
 
     /// <summary>What grows or lies between the trees at a place without a tree: ferns inside a group, bushes mostly at its
     /// edge, and few fallen trunks on tree places. None leaves the place to grass or stones.</summary>
