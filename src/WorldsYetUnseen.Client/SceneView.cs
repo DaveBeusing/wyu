@@ -34,6 +34,9 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
         // One world: the two places are 110 m apart.
         new("open-valley", "Open valley with several ridges behind it, low morning sun on the right", ReferenceViewpoints.OpenValley, Ridges),
         new("open-valley-shadows", "The same place and camera with shadows of trees and rocks", ReferenceViewpoints.OpenValley, [.. Ridges, "--preview-prop-shadows"]),
+        // At 900 the sun is so low that the shadows are faint. Here it stands higher, and the crowns shade the near ground.
+        new("valley-morning", "The place and camera of open-valley, later in the morning", ReferenceViewpoints.OpenValley with { Tick = 2_200 }, Ridges),
+        new("valley-morning-shadows", "The same with shadows of trees and rocks", ReferenceViewpoints.OpenValley with { Tick = 2_200 }, [.. Ridges, "--preview-prop-shadows"]),
         new("ridge-layers", "Ridges behind each other up to the horizon, a walk away from open-valley", ReferenceViewpoints.RidgeLayers, Ridges),
         new("valley-dawn", "Moist lowland at sunrise, dense mist", 33, Day, Sunrise, .05f, Scene),
         new("valley-noon", "The same place and camera at noon", 33, Noon, Sunrise, .05f, Scene),

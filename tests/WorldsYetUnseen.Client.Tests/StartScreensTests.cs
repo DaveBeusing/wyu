@@ -9,7 +9,7 @@ internal static class StartScreensTests
     private const string Time = "2027-01-01 20:15";
     private static readonly InterfacePage Room = InterfacePage.Fit(1920, 1080);
 
-    private sealed class Library(params WorldEntry[] worlds) : IWorldLibrary
+    internal sealed class Library(params WorldEntry[] worlds) : IWorldLibrary
     {
         private int _running;
         internal List<WorldEntry> Here { get; } = [.. worlds];
@@ -22,7 +22,7 @@ internal static class StartScreensTests
         private int _read;
 
         public string Title { get; init; } = "Worlds";
-        public ValueList<WorldKind> Kinds => StartSpecimen.Kinds;
+        public ValueList<WorldKind> Kinds { get; init; } = StartSpecimen.Kinds;
 
         // Two calls at the same time could meet at the files of one world.
         private T Call<T>(string name, Func<T> work)
@@ -230,6 +230,7 @@ internal static class StartScreensTests
         player.Press(MenuKey.Escape);
         Check(player.Page == "worlds" && worlds.Log.Length == 0, "Escape keeps the name");
         player.Press(MenuKey.Other, InputControl.F2);
+        player.Press(MenuKey.End);
         player.Type(" 2");
         Check(worlds.Log == "rename:b:Beta 2" && player.Page == "worlds" && player.State.Page.Notice == "World name saved.", $"The name is saved: {worlds.Log}");
         Check(player.State.Selected?.Id == StartPages.RowOf("b"), "The world stays selected");

@@ -16,6 +16,11 @@ internal static class Program
             ComposerTests.Measure();
             return 0;
         }
+        if (args is ["--measure-start", ("cold" or "warm") and var start])
+        {
+            ComposerTests.MeasureStart(warm: start == "warm");
+            return 0;
+        }
         (string Name, Action Run)[] tests =
         [
             (nameof(PageTests.ScaleFollowsDisplayWindowAndPlayer), PageTests.ScaleFollowsDisplayWindowAndPlayer),
@@ -29,6 +34,7 @@ internal static class Program
             (nameof(ViewTests.TextBelowTheSmallestSizeIsRefused), ViewTests.TextBelowTheSmallestSizeIsRefused),
             (nameof(ViewTests.EveryIconHasAPathInsideItsField), ViewTests.EveryIconHasAPathInsideItsField),
             (nameof(ComposerTests.InstrumentsStayUntilTheNextScreen), ComposerTests.InstrumentsStayUntilTheNextScreen),
+            (nameof(ComposerTests.EveryKindOfScreenIsPrepared), ComposerTests.EveryKindOfScreenIsPrepared),
             (nameof(CompassTests.DirectionsAreRightInAllQuadrants), CompassTests.DirectionsAreRightInAllQuadrants),
             (nameof(CompassTests.LettersFadeAtBothPoles), CompassTests.LettersFadeAtBothPoles),
             (nameof(CompassTests.TargetsWithoutADirectionStayVisible), CompassTests.TargetsWithoutADirectionStayVisible),
@@ -83,6 +89,7 @@ internal static class Program
             (nameof(MenuTests.FastSteppingCountsEveryPress), MenuTests.FastSteppingCountsEveryPress),
             (nameof(MenuTests.AKeyEndsAHeldMouseButton), MenuTests.AKeyEndsAHeldMouseButton),
             (nameof(MenuTests.AShortcutIsNotTypedIntoItsField), MenuTests.AShortcutIsNotTypedIntoItsField),
+            (nameof(MenuTests.AnotherTextTakesThePlaceOfAMarkedOne), MenuTests.AnotherTextTakesThePlaceOfAMarkedOne),
             (nameof(MenuTests.AQuestionEndsOrStartsAgainWhenItChanges), MenuTests.AQuestionEndsOrStartsAgainWhenItChanges),
             (nameof(MenuTests.TwoListsShareOneFocus), MenuTests.TwoListsShareOneFocus),
             (nameof(MenuTests.InvalidPagesAreRefused), MenuTests.InvalidPagesAreRefused),
@@ -110,6 +117,7 @@ internal static class Program
             (nameof(HudViewTests.AStillHudAllocatesNothing), HudViewTests.AStillHudAllocatesNothing),
             (nameof(HudViewTests.TheMirrorKeepsTheSidebar), HudViewTests.TheMirrorKeepsTheSidebar),
             (nameof(HudViewTests.ErrorsAreNeverCrowdedOut), HudViewTests.ErrorsAreNeverCrowdedOut),
+            (nameof(HudViewTests.AdviceAboutAPlaceIsWholeOrWaits), HudViewTests.AdviceAboutAPlaceIsWholeOrWaits),
             (nameof(HudViewTests.ARefusalStaysAtItsTarget), HudViewTests.ARefusalStaysAtItsTarget),
             (nameof(HudViewTests.ATouchedWallChangesNothing), HudViewTests.ATouchedWallChangesNothing),
             (nameof(HudViewTests.ASessionStartsQuiet), HudViewTests.ASessionStartsQuiet),

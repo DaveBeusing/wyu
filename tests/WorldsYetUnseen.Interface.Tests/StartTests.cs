@@ -105,11 +105,11 @@ internal static class StartTests
         menu.Type("unknown");
         Check(!menu.WantsText, "An unknown field opens");
         menu.Type(StartPages.Name);
-        Check(menu.Show(page, Wide) is { Mode: MenuMode.Edit, Draft: "Ab", Caret: 2 } && menu.WantsText, "The field is not open");
+        Check(menu.Show(page, Wide) is { Mode: MenuMode.Edit, Draft: "Ab", Caret: 2, IsMarked: true } && menu.WantsText, "The field is not open");
         menu.Handle([MenuEvent.Type(new('c'))]);
         menu.Show(page, Wide);
         var requests = menu.Handle([MenuEvent.Press(MenuKey.Enter)]);
-        Check(requests is [{ Kind: MenuRequestKind.Type, Id: StartPages.Name, Text: "Abc" }] && !menu.WantsText, "The name is lost");
+        Check(requests is [{ Kind: MenuRequestKind.Type, Id: StartPages.Name, Text: "c" }] && !menu.WantsText, "The name is lost");
     }
 
     internal static void LoadingInventsNoProgress()

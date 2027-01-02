@@ -260,7 +260,7 @@ internal sealed class WaypointScreen
         if (page.Id == NamePage)
         {
             var field = (MenuTextField)page.Items[0];
-            var draft = state.Mode == MenuMode.Edit ? state.Draft.Insert(state.Caret, "_") : field.Text;
+            var draft = state.Mode != MenuMode.Edit ? field.Text : state.IsMarked ? $"[{state.Draft}]" : state.Draft.Insert(state.Caret, "_");
             return $"{page.Title}\n\n> {draft}\n\n{field.Error ?? field.Detail}\n\nEnter to save · Backspace to edit\nEsc to go back";
         }
         var text = new StringBuilder(Title).Append(' ').Append(page.Heading!.Note).Append("\n\n");

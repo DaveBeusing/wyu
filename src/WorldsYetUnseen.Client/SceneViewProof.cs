@@ -32,10 +32,15 @@ internal static class SceneViewProof
         var (valley, ridges) = (SceneView.Find("open-valley")!, SceneView.Find("ridge-layers")!);
         Require(valley.Seed == ridges.Seed && valley.Tick == ridges.Tick && valley.Options.SequenceEqual(ridges.Options) &&
             VolumeAuroraOptions.Parse(valley.Arguments[1..]).PreviewDistantTerrain, "The ridge views must share one world, time and distant terrain.");
-        var shadowed = SceneView.Find("open-valley-shadows")!;
-        Require(shadowed with { Name = valley.Name, Shows = valley.Shows, Options = valley.Options } == valley &&
-            VolumeAuroraOptions.Parse(shadowed.Arguments[1..]) == VolumeAuroraOptions.Parse(valley.Arguments[1..]) with { PreviewPropShadows = true },
-            "The shadow view may differ from open-valley only by the shadows.");
+        foreach (var name in new[] { "open-valley", "valley-morning" })
+        {
+            var (plain, shadowed) = (SceneView.Find(name)!, SceneView.Find(name + "-shadows")!);
+            Require(shadowed with { Name = plain.Name, Shows = plain.Shows, Options = plain.Options } == plain &&
+                VolumeAuroraOptions.Parse(shadowed.Arguments[1..]) == VolumeAuroraOptions.Parse(plain.Arguments[1..]) with { PreviewPropShadows = true },
+                $"The shadow view may differ from {name} only by the shadows.");
+        }
+        Require(Elevation(Sample("valley-morning")) is > .35f and < .55f && Sample("valley-morning").GroundFog!.Value.Density <= .3f,
+            "The shadows need a higher sun and little mist.");
         foreach (var name in new[] { "open-valley", "ridge-layers" })
             Require(Elevation(Sample(name)) is > .1f and < .3f && Sample(name).GroundFog!.Value.Density <= .3f,
                 $"{name} needs a low sun and little mist over the valley: {Sample(name).GroundFog!.Value.Density}.");
