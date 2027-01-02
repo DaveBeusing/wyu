@@ -69,6 +69,7 @@ internal static class Program
             (nameof(MenuTests.AKeyEndsAHeldMouseButton), MenuTests.AKeyEndsAHeldMouseButton),
             (nameof(MenuTests.AShortcutIsNotTypedIntoItsField), MenuTests.AShortcutIsNotTypedIntoItsField),
             (nameof(MenuTests.AQuestionEndsOrStartsAgainWhenItChanges), MenuTests.AQuestionEndsOrStartsAgainWhenItChanges),
+            (nameof(MenuTests.TwoListsShareOneFocus), MenuTests.TwoListsShareOneFocus),
             (nameof(MenuTests.InvalidPagesAreRefused), MenuTests.InvalidPagesAreRefused),
             (nameof(StartTests.ContinueComesFirstWhenThereIsASave), StartTests.ContinueComesFirstWhenThereIsASave),
             (nameof(StartTests.ActionsBelongToTheSelectedWorld), StartTests.ActionsBelongToTheSelectedWorld),

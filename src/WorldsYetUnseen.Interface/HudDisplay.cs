@@ -36,7 +36,7 @@ public readonly record struct HudGauge(Icon Icon, string Name, int Value, string
 /// <param name="Notices">Opacity of each notice of the state, in its order.</param>
 public readonly record struct HudFrame(HudState State, HudPart<HudGauge> Health, HudPart<HudGauge> Warmth, HudPart<HudGauge> Air,
     HudPart<HudTarget> Target, HudPart<HudNotice> Refusal, HudPart<HudHold> Hold, HudPart<HudGuide> Guide,
-    (float First, float Second, float Third) Notices, float Tool, HudPart<HudGain> Gain);
+    (float First, float Second, float Third) Notices, float Tool, HudPart<HudGain> Gain, HudPart<HudBuild> Build);
 
 /// <summary>Decides when each part of the HUD appears and leaves. The caller gives the time in milliseconds, and calls
 /// <see cref="Reset"/> or takes a new display for each session, because two worlds can have the same name.</summary>
@@ -54,6 +54,7 @@ public sealed class HudDisplay
     private Fader<HudHold> _hold;
     private Fader<HudGuide> _guide;
     private Fader<HudGain> _gain;
+    private Fader<HudBuild> _build;
     private Fader<bool> _tool;
     private readonly Fader<HudNotice>[] _notices = new Fader<HudNotice>[Enum.GetValues<HudTopic>().Length];
     private (long Number, HudTargetKind? Kind, string? Name, bool Moved) _refusal;
@@ -96,7 +97,7 @@ public sealed class HudDisplay
             vitals.Air.Level >= HudLevel.Warning ? _rise.Read(advice) : null, _airPulse.Observe(vitals.Air.Level, reducedMotion, now));
 
         ObservePack(state, now);
-        var toolShown = state.Tool.Kind == HudToolKind.Build || state.Load.Level != HudLevel.Normal || _packChanged != 0 && now - _packChanged < ChangeMilliseconds;
+        var toolShown = state.Load.Level != HudLevel.Normal || _packChanged != 0 && now - _packChanged < ChangeMilliseconds;
         if (now - _gained >= ChangeMilliseconds)
             _collected = default;
 
@@ -119,7 +120,8 @@ public sealed class HudDisplay
             _guide.Show(!quiet && guide is not null, guide, reducedMotion, now),
             (Read(state.Notices, 0), Read(state.Notices, 1), Read(state.Notices, 2)),
             _tool.Show(!exclusive && (mode == HudMode.Always || toolShown && (mode != HudMode.Essential || state.Load.Level != HudLevel.Normal)), true, reducedMotion, now).Opacity,
-            _gain.Show(!quiet && !_collected.IsEmpty, _collected, reducedMotion, now));
+            _gain.Show(!quiet && !_collected.IsEmpty, _collected, reducedMotion, now),
+            _build.Show(!exclusive && state.Build is not null, state.Build, reducedMotion, now));
 
         float Read(HudList<HudNotice> notices, int index) =>
             exclusive || index >= notices.Count || notices[index] == refusal || mode == HudMode.Essential && notices[index].Severity == HudSeverity.Hint
@@ -135,7 +137,7 @@ public sealed class HudDisplay
     private void Begin(string world, long now)
     {
         _world = world;
-        (_health, _warmth, _air, _target, _hold, _guide, _gain, _tool) = (default, default, default, default, default, default, default, default);
+        (_health, _warmth, _air, _target, _hold, _guide, _gain, _tool, _build) = (default, default, default, default, default, default, default, default, default);
         (_healthPulse, _warmthPulse, _airPulse) = (default, default, default);
         (_pack, _packChanged, _collected, _guideKind, _held) = (null, 0, default, null, now);
         (_refusal, _lastTarget, _lastGuide) = (default, null, null);

@@ -54,8 +54,7 @@ internal sealed class GameInterface
     /// <summary>Shows the words of another screen in place of the display on foot.</summary>
     internal void SetSidebar(string? text) { lock (_gate) _content = _content with { Sidebar = text, Hud = null }; }
 
-    /// <param name="panel">Words of an open panel that has no view of its own, or null.</param>
-    internal void SetHud(in HudFrame frame, string? panel) { lock (_gate) _content = _content with { Hud = frame, Sidebar = panel }; }
+    internal void SetHud(in HudFrame frame) { lock (_gate) _content = _content with { Hud = frame, Sidebar = null }; }
     internal void SetReticle(bool visible) { lock (_gate) _content = _content with { Reticle = visible }; }
     internal void SetConsole(ConsoleState? state) { lock (_gate) _content = _content with { Console = state }; }
     internal void SetCompass(in CompassState state) { lock (_gate) _content = _content with { Compass = state }; }
