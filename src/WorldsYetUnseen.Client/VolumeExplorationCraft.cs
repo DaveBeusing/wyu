@@ -57,7 +57,7 @@ internal sealed partial class VolumeExploration
         int attempts = 0, accepted = 0;
         string status = "Ready";
         var mode = CraftMode.Ready;
-        using var instruments = new InstrumentScope(this);
+        using var instruments = new InstrumentScope(overlay);
         CraftSolverStep lastStep = default;
         bool heldReported = false;
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
@@ -138,10 +138,10 @@ internal sealed partial class VolumeExploration
             if (ConstructionRenderer is { } visuals)
                 visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, craft: current,
                     power: ReadInventory()!.Power, outposts: CurrentOutposts());
-            RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
-                SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
             ShowInstruments(CraftInstruments.Read(current, mode == CraftMode.Ready ? command : ModularCraftCommand.None, refused, mode,
                 mode == CraftMode.Held ? status : null, CraftControls));
+            RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
+                SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
             attempts++;
             if (scripted && attempts >= 240)
             {

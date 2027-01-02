@@ -21,67 +21,42 @@ internal static partial class ViewTests
         protected override void Describe(SpecimenState state, StringBuilder text) => text.Append(state.Title).Append('\n');
     }
 
-    /// <summary>Every view of the game with a typical state. Add new views here.</summary>
-    private static IEnumerable<(string Name, Func<InterfacePage, IInterfaceView> Show)> Views()
-    {
-        foreach (var (name, state) in CompassTests.Examples())
-            yield return (name, page =>
-            {
-                var view = new CompassView(new WideMeasure());
-                view.Update(state, page);
-                return view;
-            });
-        foreach (var (name, state) in InstrumentTests.Examples())
-            yield return (name, page =>
-            {
-                var view = new InstrumentView(new WideMeasure());
-                view.Update(state, page);
-                return view;
-            });
-        yield return ("specimen", page =>
+    /// <summary>The catalogue and the examples of the tests.</summary>
+    internal static IReadOnlyList<ViewCatalogue.Entry> All { get; } =
+    [
+        .. ViewCatalogue.All,
+        .. ConsoleTests.Examples().Select(example => new ViewCatalogue.Entry(example.Name, (measure, page) =>
         {
-            var view = new SpecimenView(new WideMeasure());
-            view.Update(new("Anzeigen und Schrift"), page);
+            var view = new ConsoleView(measure);
+            view.Update(example.State, page);
             return view;
-        });
-        foreach (var (name, state) in ConsoleTests.Examples())
-            yield return (name, page =>
-            {
-                var view = new ConsoleView(new WideMeasure());
-                view.Update(state, page);
-                return view;
-            });
-        foreach (var (name, state) in PerformanceTests.Examples())
-            yield return (name, page =>
-            {
-                var view = new PerformanceView(new WideMeasure());
-                view.Update(state, page);
-                return view;
-            });
-        foreach (var (name, state) in MenuSpecimen.States())
-            yield return ($"menu-{name}", page =>
-            {
-                var view = new MenuView(new WideMeasure());
-                view.Update(MenuSpecimen.InView(state, page), page);
-                return view;
-            });
-        foreach (var (name, menu, row) in StartSpecimen.Pages().Concat(SettingsSpecimen.Pages()))
-            yield return ($"page-{name}", page =>
-            {
-                var view = new MenuView(new WideMeasure());
-                view.Update(StartSpecimen.Show(menu, row, page), page);
-                return view;
-            });
-        foreach (var (name, state) in StartSpecimen.Loading())
-            yield return ($"start-{name}", page =>
-            {
-                var view = new LoadingView(new WideMeasure());
-                view.Update(state, page);
-                return view;
-            });
-        foreach (var (name, frame) in HudViewTests.Frames())
-            yield return ($"hud {name}", page => Show(new HudView(new WideMeasure()), frame, page));
-    }
+        })),
+        .. PerformanceTests.Examples().Select(example => new ViewCatalogue.Entry(example.Name, (measure, page) =>
+        {
+            var view = new PerformanceView(measure);
+            view.Update(example.State, page);
+            return view;
+        })),
+        new("sidebar", (measure, page) =>
+        {
+            var view = new SidebarView(measure);
+            view.Update(new("Paused | > Resume | Settings | Save | Save and leave\n\nUp / Down / Enter", BelowCompass: true), page);
+            return view;
+        }),
+        .. CompassTests.Examples().Select(example => new ViewCatalogue.Entry(example.Name, (measure, page) =>
+        {
+            var view = new CompassView(measure);
+            view.Update(example.State, page);
+            return view;
+        })),
+        .. InstrumentTests.Examples().Select(example => new ViewCatalogue.Entry(example.Name, (measure, page) =>
+        {
+            var view = new InstrumentView(measure);
+            view.Update(example.State, page);
+            return view;
+        })),
+        .. HudViewTests.Frames().Select(example => new ViewCatalogue.Entry($"hud {example.Name}", (measure, page) => Show(new HudView(measure), example.Frame, page))),
+    ];
 
     internal static ITextMeasure Wide { get; } = new WideMeasure();
 
@@ -93,8 +68,8 @@ internal static partial class ViewTests
 
     internal static void EveryViewFitsEveryWindow()
     {
-        foreach (var (name, show) in Views())
-            Fits(name, show);
+        foreach (var (name, show) in All)
+            Fits(name, page => show(new WideMeasure(), page));
     }
 
     internal static void UnchangedViewsDoNoWork()

@@ -118,13 +118,6 @@ jobs:
           dotnet run --project tests/WorldsYetUnseen.Client.Tests -c Release -p:RestoreLockedMode=true
           if ($LASTEXITCODE -ne 0) { throw 'Settings robustness verification failed.' }
 
-      - name: Verify interface layout, contrast and text
-        # The complete verified bootstrap already executes these tests on dispatch.
-        if: github.event_name == 'pull_request' && steps.scope.outputs.consumer == 'true'
-        run: |
-          dotnet run --project tests/WorldsYetUnseen.Interface.Tests -c Release -p:RestoreLockedMode=true
-          if ($LASTEXITCODE -ne 0) { throw 'Interface verification failed.' }
-
       - name: Validate Groundwork CI run identity
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.consumer == 'true'
         run: |
@@ -309,6 +302,14 @@ jobs:
           }
           & dotnet @arguments
           if ($LASTEXITCODE -ne 0) { throw 'Affected gameplay contract verification failed.' }
+
+      - name: Verify interface layout, contrast and text
+        # The complete verified bootstrap already executes these tests on dispatch.
+        if: github.event_name == 'pull_request' && steps.scope.outputs.consumer == 'true'
+        run: |
+          $env:GROUNDWORK_NUGET_FEED = $env:GROUNDWORK_ARTIFACT_DIR
+          dotnet run --project tests/WorldsYetUnseen.Interface.Tests -c Release -p:RestoreLockedMode=true
+          if ($LASTEXITCODE -ne 0) { throw 'Interface verification failed.' }
 
       - name: Verify deterministic night-sky observer without a GPU
         if: github.event_name == 'workflow_dispatch' || steps.scope.outputs.runtime-proofs == 'true'

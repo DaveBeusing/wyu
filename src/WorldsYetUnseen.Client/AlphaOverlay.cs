@@ -27,8 +27,12 @@ internal sealed partial class AlphaOverlay : IDisposable
     private volatile bool _reticle;
     private volatile bool _consoleFits = true;
 
-    internal AlphaOverlay(bool activateOwner)
+    /// <summary>Draws the same content inside the game, or null. These panels then stay away, and <see cref="TextMirror"/> has the text.</summary>
+    internal GameInterface? Interface { get; }
+
+    internal AlphaOverlay(bool activateOwner, GameInterface? gameInterface = null)
     {
+        Interface = gameInterface;
         using var process = Process.GetCurrentProcess();
         var owner = process.MainWindowHandle;
         if (owner == 0)
@@ -51,9 +55,26 @@ internal sealed partial class AlphaOverlay : IDisposable
         }
     }
 
-    internal string? Menu { set => _menu = value; }
+    internal string? Menu
+    {
+        set
+        {
+            _menu = value;
+            Interface?.SetSidebar(value);
+        }
+    }
+
+    /// <summary>The words of a screen that <see cref="Interface"/> draws in another form.</summary>
+    internal string? Mirror { set => _menu = value; }
     internal string? Performance { set => _performance = value; }
-    internal bool Reticle { set => _reticle = value; }
+    internal bool Reticle
+    {
+        set
+        {
+            _reticle = value;
+            Interface?.SetReticle(value);
+        }
+    }
     internal bool ConsoleFits => _consoleFits;
 
     internal bool AllowFocusHandoff() =>
@@ -70,6 +91,7 @@ internal sealed partial class AlphaOverlay : IDisposable
     {
         nint sidebar = 0, telemetry = 0, reticle = 0, terminal = 0;
         (Point Origin, int Size)? reticleDrawn = null;
+        using var mirror = new TextMirror(owner);
         var cost = new InterfaceCostMeter(TimeProvider.System);
         PerformanceState? diagnostics = null;
         string? diagnosticsText = null;
@@ -99,12 +121,30 @@ internal sealed partial class AlphaOverlay : IDisposable
                     metrics.Hide();
                     console.Hide();
                     HideReticle();
+                    mirror.Update();
                     _consoleFits = false;
                     continue;
                 }
                 var display = WindowDpi.Of(owner);
                 var (unitWidth, unitHeight) = (display.Units(bounds.Right), display.Units(bounds.Bottom));
                 _consoleFits = WorldConsole.Fits(unitWidth, unitHeight);
+                Interface?.Update(InterfacePage.Fit(Math.Max(1, bounds.Right), Math.Max(1, bounds.Bottom), display.Factor), _performance, cost.Last);
+                if (Interface is { IsDrawing: true } drawn)
+                {
+                    menu.Hide();
+                    metrics.Hide();
+                    console.Hide();
+                    HideReticle();
+                    _consoleRoom = drawn.ConsoleRoom;
+                    if (_console is not { } open)
+                        mirror.Update(_menu, ReadDiagnostics());
+                    else if (GetForegroundWindow() == owner && _consoleFits)
+                        mirror.Update(console: open.Words(_consoleRoom));
+                    else
+                        mirror.Update();
+                    continue;
+                }
+                mirror.Update();
                 var origin = new Point();
                 if (ClientToScreen(owner, ref origin) == 0 || bounds.Right <= 0 || bounds.Bottom <= 0)
                     continue;

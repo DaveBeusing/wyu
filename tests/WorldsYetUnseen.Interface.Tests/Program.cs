@@ -2,13 +2,32 @@ namespace WorldsYetUnseen.Interface.Tests;
 
 internal static class Program
 {
-    private static int Main()
+    private static int Main(string[] args)
     {
+        if (args is ["--previews", var directory])
+            return Previews.Write(directory);
+        if (args is ["--recipe", var recipe])
+        {
+            File.WriteAllText(recipe, Previews.Recipe());
+            return 0;
+        }
+        if (args is ["--measure"])
+        {
+            ComposerTests.Measure();
+            return 0;
+        }
         (string Name, Action Run)[] tests =
         [
             (nameof(PageTests.ScaleFollowsDisplayWindowAndPlayer), PageTests.ScaleFollowsDisplayWindowAndPlayer),
             (nameof(PageTests.CompactLayoutAppliesBelowItsLimit), PageTests.CompactLayoutAppliesBelowItsLimit),
             (nameof(PageTests.InvalidWindowsAreRefused), PageTests.InvalidWindowsAreRefused),
+            (nameof(PaletteTests.EveryTextIsReadableOverWhiteAndBlack), PaletteTests.EveryTextIsReadableOverWhiteAndBlack),
+            (nameof(ViewTests.EveryViewFitsEveryWindow), ViewTests.EveryViewFitsEveryWindow),
+            (nameof(ViewTests.UnchangedViewsDoNoWork), ViewTests.UnchangedViewsDoNoWork),
+            (nameof(ViewTests.AFailedDrawingIsRepeated), ViewTests.AFailedDrawingIsRepeated),
+            (nameof(ViewTests.ClipsInsideEachOtherKeepTheirCommonPart), ViewTests.ClipsInsideEachOtherKeepTheirCommonPart),
+            (nameof(ViewTests.TextBelowTheSmallestSizeIsRefused), ViewTests.TextBelowTheSmallestSizeIsRefused),
+            (nameof(ViewTests.EveryIconHasAPathInsideItsField), ViewTests.EveryIconHasAPathInsideItsField),
             (nameof(CompassTests.DirectionsAreRightInAllQuadrants), CompassTests.DirectionsAreRightInAllQuadrants),
             (nameof(CompassTests.LettersFadeAtBothPoles), CompassTests.LettersFadeAtBothPoles),
             (nameof(CompassTests.TargetsWithoutADirectionStayVisible), CompassTests.TargetsWithoutADirectionStayVisible),
@@ -18,17 +37,10 @@ internal static class Program
             (nameof(CompassTests.TurningBuildsNoText), CompassTests.TurningBuildsNoText),
             (nameof(CompassTests.TheTextNamesEveryTarget), CompassTests.TheTextNamesEveryTarget),
             (nameof(CompassTests.TheStripHidesWithoutATarget), CompassTests.TheStripHidesWithoutATarget),
-            (nameof(PaletteTests.EveryTextIsReadableOverWhiteAndBlack), PaletteTests.EveryTextIsReadableOverWhiteAndBlack),
             (nameof(InstrumentTests.OnlyOneInstrumentIsShown), InstrumentTests.OnlyOneInstrumentIsShown),
             (nameof(InstrumentTests.EveryTextHasItsOwnPlace), InstrumentTests.EveryTextHasItsOwnPlace),
             (nameof(InstrumentTests.DigitsDoNotFlicker), InstrumentTests.DigitsDoNotFlicker),
             (nameof(InstrumentTests.TheTextKeepsItsWords), InstrumentTests.TheTextKeepsItsWords),
-            (nameof(ViewTests.EveryViewFitsEveryWindow), ViewTests.EveryViewFitsEveryWindow),
-            (nameof(ViewTests.UnchangedViewsDoNoWork), ViewTests.UnchangedViewsDoNoWork),
-            (nameof(ViewTests.AFailedDrawingIsRepeated), ViewTests.AFailedDrawingIsRepeated),
-            (nameof(ViewTests.ClipsInsideEachOtherKeepTheirCommonPart), ViewTests.ClipsInsideEachOtherKeepTheirCommonPart),
-            (nameof(ViewTests.TextBelowTheSmallestSizeIsRefused), ViewTests.TextBelowTheSmallestSizeIsRefused),
-            (nameof(ViewTests.EveryIconHasAPathInsideItsField), ViewTests.EveryIconHasAPathInsideItsField),
             (nameof(ConsoleTests.EveryRowCanBeReached), ConsoleTests.EveryRowCanBeReached),
             (nameof(ConsoleTests.LongLinesContinueInTheNextRow), ConsoleTests.LongLinesContinueInTheNextRow),
             (nameof(ConsoleTests.TheCursorAndTheSelectionStayVisible), ConsoleTests.TheCursorAndTheSelectionStayVisible),
@@ -78,6 +90,11 @@ internal static class Program
             (nameof(HudNoticeTests.NoticesEndOnTime), HudNoticeTests.NoticesEndOnTime),
             (nameof(HudNoticeTests.WarningsNameTheNextStep), HudNoticeTests.WarningsNameTheNextStep),
             (nameof(HudNoticeTests.TrendsShowTheDirection), HudNoticeTests.TrendsShowTheDirection),
+            (nameof(Previews.TheAtlasHasTheIconsOfTheCode), Previews.TheAtlasHasTheIconsOfTheCode),
+            (nameof(Previews.TextKeepsItsLinesAtEveryScale), Previews.TextKeepsItsLinesAtEveryScale),
+            (nameof(Previews.PicturesAreFixedAndUseEveryGlyph), Previews.PicturesAreFixedAndUseEveryGlyph),
+            (nameof(ComposerTests.OnlyVisiblePartsAreDrawn), ComposerTests.OnlyVisiblePartsAreDrawn),
+            (nameof(ComposerTests.LongTextFitsBelowTheCompass), ComposerTests.LongTextFitsBelowTheCompass),
             (nameof(HudViewTests.NothingCoversAnything), HudViewTests.NothingCoversAnything),
             (nameof(HudViewTests.AHealthyPlayerSeesOnlyTheReticle), HudViewTests.AHealthyPlayerSeesOnlyTheReticle),
             (nameof(HudViewTests.LostHealthIsAlwaysExplained), HudViewTests.LostHealthIsAlwaysExplained),
