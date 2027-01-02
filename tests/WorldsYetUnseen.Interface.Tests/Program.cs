@@ -105,6 +105,7 @@ internal static class Program
             (nameof(HudViewTests.AStillHudAllocatesNothing), HudViewTests.AStillHudAllocatesNothing),
             (nameof(HudViewTests.TheMirrorKeepsTheSidebar), HudViewTests.TheMirrorKeepsTheSidebar),
             (nameof(HudViewTests.ErrorsAreNeverCrowdedOut), HudViewTests.ErrorsAreNeverCrowdedOut),
+            (nameof(HudViewTests.AdviceAboutAPlaceIsWholeOrWaits), HudViewTests.AdviceAboutAPlaceIsWholeOrWaits),
             (nameof(HudViewTests.ARefusalStaysAtItsTarget), HudViewTests.ARefusalStaysAtItsTarget),
             (nameof(HudViewTests.ATouchedWallChangesNothing), HudViewTests.ATouchedWallChangesNothing),
             (nameof(HudViewTests.ASessionStartsQuiet), HudViewTests.ASessionStartsQuiet),

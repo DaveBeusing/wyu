@@ -314,8 +314,12 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
             free += height - shown[index].Height;
         }
         foreach (var card in others)
-            if (!Place(card.Trim(pen, width, free)))
+        {
+            var fitting = card.Trim(pen, width, free);
+            // The advice about a place ends with what to do. Without that part it waits for more room.
+            if (card.Icon == Icon.Hint && card.Text is not null && card.Text == state.Guide.Value?.Text && fitting != card || !Place(fitting))
                 break;
+        }
 
         var bottom = room.Bottom;
         if (state.Build.IsVisible)

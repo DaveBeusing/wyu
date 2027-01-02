@@ -203,6 +203,21 @@ internal static class HudViewTests
         }
     }
 
+    internal static void AdviceAboutAPlaceIsWholeOrWaits()
+    {
+        var mouth = new HudGuide(HudGuideKind.CaveMouth, [], "Cave mouth 3.1 m\nFollow the ramp ahead | W to walk");
+        foreach (var (width, height) in new[] { (960, 540), (1280, 720), (1920, 1080) })
+        for (var count = 0; count <= Long.Length; count++)
+        foreach (var target in new[] { null, Workbench })
+        {
+            var view = ViewTests.Show(new HudView(ViewTests.Wide), Still(Calm with { Guide = mouth, Target = target }, notices: Long[^count..]), InterfacePage.Fit(width, height));
+            var shown = view.Marks.ToArray().Where(static mark => mark.Text.StartsWith("Cave mouth", StringComparison.Ordinal)).ToArray();
+            var place = $"{width} x {height} with {count} notices{(target is null ? "" : " and a target")}";
+            Check(shown.Length == 1 || shown.Length == 0 && (count > 0 || target is not null), $"The advice is missing in {place}.");
+            Check(shown.All(static mark => mark.Style.MaximumLines == 0), $"The advice is cut in {place}.");
+        }
+    }
+
     internal static void ARefusalStaysAtItsTarget()
     {
         var display = new HudDisplay();
