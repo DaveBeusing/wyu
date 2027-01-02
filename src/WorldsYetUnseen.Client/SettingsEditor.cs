@@ -13,22 +13,23 @@ namespace WorldsYetUnseen.Client;
 /// <param name="skyStatus">The sky effects of the running world. Null outside of worlds that can show them.</param>
 internal sealed class SettingsTarget(Func<AlphaSettings> read, Action<AlphaSettings> accept, Action<AlphaSettings>? publish,
     Func<(int Width, int Height), bool>? fits = null, Func<WindowLayout, bool>? resize = null,
-    Func<string>? skyStatus = null)
+    Func<string>? skyStatus = null) : ISettingsTarget
 {
     private readonly Func<WindowLayout, bool> _resize = resize ?? AlphaWindow.TryApply;
 
-    internal AlphaSettings Current => read();
+    public AlphaSettings Current => read();
     private bool _skyChanged;
     private bool _brightnessChanged;
 
     // The renderer reads these settings at startup, so a running world keeps its own.
-    internal string AppliedNotice => publish is null ? "Settings applied to this session only" :
+    public string AppliedNotice => publish is null ? "Settings applied to this session only" :
         _brightnessChanged ? $"Settings saved. Brightness{(_skyChanged ? ", sky and hills change" : " changes")} when you next open a world" :
         _skyChanged ? "Settings saved. Sky and hills change when you next open a Far Horizon or Summit Sea world" : "Settings saved";
-    internal string? SkyStatus => skyStatus?.Invoke();
-    internal bool Fits((int Width, int Height) size) => (fits ?? AlphaWindowSize.Fits)(size);
+    public string? SkyStatus => skyStatus?.Invoke();
+    public string? BrightnessNote => ReferenceSceneColor.BrightnessNote;
+    public bool Fits((int Width, int Height) size) => (fits ?? AlphaWindowSize.Fits)(size);
 
-    internal bool TryApply(AlphaSettings draft, out string? error)
+    public bool TryApply(AlphaSettings draft, out string? error)
     {
         var previous = read();
         var resized = draft.Window != previous.Window;

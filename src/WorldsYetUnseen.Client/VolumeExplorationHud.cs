@@ -58,8 +58,9 @@ internal sealed partial class VolumeExploration
         if (overlay.Interface is not { } shown)
             return;
         var waits = state.Hold?.IsExclusive == true;
+        var look = AudioSettings.Look;
         // No frame follows while the game waits, so nothing could finish a transition.
-        shown.SetHud(_hudDisplay.Update(state, HudMode.Contextual, reducedMotion: waits, Environment.TickCount64));
+        shown.SetHud(_hudDisplay.Update(state, look.Hud, reducedMotion: waits || look.ReducedMotion, Environment.TickCount64));
         if (waits)
             shown.SetCompass(default);
     }

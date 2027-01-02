@@ -38,6 +38,7 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
             AlphaWindow.TryApply(Settings.Window);
         }
 
+        overlay.Look = Settings.Look;
         var continueLabel = "Continue" + (missionSavedAt(0) is { } saved ? $" · {SaveTime.Format(saved)}" : "");
         var selected = 0;
         var visible = true;
@@ -169,7 +170,11 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
 
     private async Task EditSettingsAsync(CancellationToken cancellationToken)
     {
-        var target = new SettingsTarget(() => Settings, applied => Settings = applied, store.Publish);
+        var target = new SettingsTarget(() => Settings, applied =>
+        {
+            Settings = applied;
+            overlay.Look = applied.Look;
+        }, store.Publish);
         var editor = new SettingsEditor(target);
         do
         {
