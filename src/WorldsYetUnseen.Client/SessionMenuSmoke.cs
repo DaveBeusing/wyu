@@ -510,6 +510,8 @@ internal static class SessionMenuSmoke
         ], [], new(70, 80), false));
         Require([MenuEvent.Wheel(-120)], new(6, [Mouse(InputEventKind.WheelScrolled, InputControl.WheelVertical, delta: -120), Mouse(InputEventKind.WheelScrolled, InputControl.WheelHorizontal, delta: 120)], [], null, false));
         Require([MenuEvent.Press(MenuKey.Enter, (int)InputControl.NumpadEnter), MenuEvent.Press(MenuKey.Other, (int)InputControl.K)], Keys(InputControl.NumpadEnter, InputControl.K));
+        Require([MenuEvent.Press(MenuKey.Other, (int)InputControl.K), MenuEvent.Type(new('ä'))], new(7,
+            [.. Keys(InputControl.K).Events, Mouse(InputEventKind.CharacterTyped, InputControl.None) with { Device = InputDevice.Keyboard, Character = new('ä') }], [], null, false));
         Require([MenuEvent.Press(MenuKey.Next, (int)InputControl.Tab)], Keys(InputControl.Tab));
         Require([MenuEvent.Press(MenuKey.Other, (int)InputControl.RightShift), MenuEvent.Press(MenuKey.Previous, (int)InputControl.Tab)], Keys(InputControl.RightShift, InputControl.Tab));
         Require([MenuEvent.Press(MenuKey.Previous, (int)InputControl.Tab)], Keys(InputControl.Tab) with { HeldControls = [InputControl.LeftShift, InputControl.Tab] });
