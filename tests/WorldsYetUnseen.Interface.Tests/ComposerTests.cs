@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using Groundwork.Rendering.UserInterface;
 using WorldsYetUnseen.Client;
 using static WorldsYetUnseen.Interface.Tests.Program;
@@ -66,6 +67,14 @@ internal static class ComposerTests
         Check(composer.List is null, "The interface stays after its last part is gone");
     }
 
+    internal static void EveryKindOfScreenIsPrepared()
+    {
+        InterfaceContent[] screens = [.. InterfaceWarmUp.Screens(Page)];
+        foreach (var part in typeof(InterfaceContent).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(part => part.CanWrite))
+            Check(screens.Any(screen => !Equals(part.GetValue(screen), part.GetValue(default(InterfaceContent)))), $"Nothing prepares {part.Name}");
+        InterfaceWarmUp.Run(Pictures.ReadArt());
+    }
+
     internal static void InstrumentsStayUntilTheNextScreen()
     {
         var flight = new InterfaceContent(Reticle: true, Instruments: new FlightReadings(FlightLeg.FinalApproach, 0, 0));
@@ -99,6 +108,26 @@ internal static class ComposerTests
             view.Update(new(text), page);
             Check(page.Content.Contains(view.Marks[0].Box) && view.Mirror == text, "A long text leaves the page");
         }
+    }
+
+    /// <summary>Time of the first drawing of each screen. Only a fresh process with the settings of the game shows it:
+    /// DOTNET_TieredCompilation=1, DOTNET_TC_QuickJitForLoops=0 and DOTNET_TC_CallCountingDelayMs=0.</summary>
+    internal static void MeasureStart(bool warm)
+    {
+        var art = Pictures.ReadArt();
+        var started = Stopwatch.GetTimestamp();
+        if (warm)
+            InterfaceWarmUp.Run(art);
+        var preparation = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        var examples = Examples().ToArray();
+        var composer = new InterfaceComposer(art);
+        foreach (var (name, content) in examples)
+        {
+            started = Stopwatch.GetTimestamp();
+            composer.Compose(content, Page);
+            Console.WriteLine(FormattableString.Invariant($"{name}: {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F2} ms"));
+        }
+        Console.WriteLine(FormattableString.Invariant($"INTERFACE START warm={warm} preparation={preparation:F0}ms"));
     }
 
     /// <summary>Time for a full display while the player turns, so the compass changes in every frame.</summary>

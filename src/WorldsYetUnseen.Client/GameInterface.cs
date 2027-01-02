@@ -35,13 +35,22 @@ internal sealed class GameInterface : IPageView
                 ?? throw new InvalidDataException("The fonts of the interface are missing.");
             var file = new byte[stream.Length];
             stream.ReadExactly(file);
-            return new(new(InterfaceArt.Read(file)), diagnostics);
+            var art = InterfaceArt.Read(file);
+            _ = Task.Run(() => WarmUp(art, diagnostics));
+            return new(new(art), diagnostics);
         }
         catch (Exception error) when (error is InvalidDataException or IOException)
         {
             Report(diagnostics, error.Message);
             return null;
         }
+    }
+
+    // Only the time of the first drawings depends on it. A fault in a screen shows again when the game draws it.
+    private static void WarmUp(InterfaceArt art, AlphaDiagnostics? diagnostics)
+    {
+        try { InterfaceWarmUp.Run(art); }
+        catch (Exception error) { diagnostics?.Write("interface-warm-up", error.ToString()); }
     }
 
     /// <summary>True from the first renderer on, also between two renderers, where the window keeps its last picture. False
