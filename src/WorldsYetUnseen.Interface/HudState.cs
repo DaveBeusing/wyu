@@ -66,7 +66,7 @@ public sealed record HudHold(HudHoldKind Kind, string Title, string? Details = n
 
 public enum HudActionKind
 {
-    Use, Take, Mine, HoleSize, Fill, Scan, Dive, Rise, Menu, Save, SaveAndLeave, Place, Dismantle, Cable, Turn, Snap, NewGrid, Close, Confirm, Cancel
+    Use, Take, Mine, HoleSize, Fill, Scan, Dive, Rise, Menu, Save, SaveAndLeave, Place, Dismantle, Cable, Turn, Snap, NewGrid, Other, Close, Confirm, Cancel
 }
 
 /// <param name="Key">Name of the key or keys.</param>

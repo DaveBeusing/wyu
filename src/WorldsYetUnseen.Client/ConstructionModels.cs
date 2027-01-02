@@ -34,12 +34,13 @@ internal static class ConstructionModels
     private static readonly Vector3 Coil = new(0.40f, 0.15f, 0.06f);
     private static readonly Vector3 Ember = new(0.20f, 0.055f, 0.025f);
     private static readonly Vector3 Blanket = new(0.11f, 0.20f, 0.36f);
+    private static readonly Vector3 Glass = new(0.74f, 0.66f, 0.48f);
     private static readonly Vector3 Linen = new(0.62f, 0.59f, 0.52f);
 
     private static readonly ConstructionBlockType[] Types =
     [
         ConstructionBlockType.FuelGenerator, ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction,
-        ConstructionBlockType.Workbench, ConstructionBlockType.Heater, ConstructionBlockType.Bed,
+        ConstructionBlockType.Workbench, ConstructionBlockType.Heater, ConstructionBlockType.Bed, ConstructionBlockType.WallLamp, ConstructionBlockType.FloorLamp,
     ];
 
     internal readonly record struct Part(Vector3 Low, Vector3 High, Vector3 Color, bool Detail);
@@ -62,15 +63,36 @@ internal static class ConstructionModels
         var shape = Array.IndexOf(Types, type);
         if (shape < 0)
             return -1;
+        return TryTurn(Shapes[shape].Extent, extent, out rotation) ? shape : throw new ArgumentException("No device has this size.", nameof(extent));
+    }
+
+    /// <summary>The turn in the grid that gives a box another extent. One that keeps its top up comes first.</summary>
+    internal static bool TryTurn(Vector3 from, Vector3 to, out Quaternion rotation)
+    {
+        rotation = Quaternion.Identity;
         foreach (var orientation in Orientations)
         {
-            if (Vector3.Abs(Turn(orientation, Shapes[shape].Extent)) != extent)
+            if (Vector3.Abs(Turn(orientation, from)) != to)
                 continue;
-            var (x, y, z) = (Turn(orientation, Vector3.UnitX), Turn(orientation, Vector3.UnitY), Turn(orientation, Vector3.UnitZ));
-            rotation = Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1));
-            return shape;
+            rotation = Rotation(orientation);
+            return true;
         }
-        throw new ArgumentException("No device has this size.", nameof(extent));
+        return false;
+    }
+
+    /// <summary>The shape of a placed block. Only what hangs shows its front where it was turned to.</summary>
+    internal static int Find(ConstructionBlock block, Vector3 extent, out Quaternion rotation)
+    {
+        var shape = Find(block.Type, extent, out rotation);
+        if (ConstructionBlocks.TryGet(block.Type, out var definition) && definition.Hangs)
+            rotation = Rotation(block.Orientation);
+        return shape;
+    }
+
+    private static Quaternion Rotation(byte orientation)
+    {
+        var (x, y, z) = (Turn(orientation, Vector3.UnitX), Turn(orientation, Vector3.UnitY), Turn(orientation, Vector3.UnitZ));
+        return Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1));
     }
 
     /// <summary>The shape of a device or a bed that stands as it was made.</summary>
@@ -191,6 +213,27 @@ internal static class ConstructionModels
                 Add(-0.40f, -0.02f, -0.48f, 0.94f, 0.19f, 0.48f, Blanket);
                 Add(-0.50f, 0.00f, -0.475f, -0.40f, 0.195f, 0.475f, Linen, detail: true);
                 Add(-0.88f, 0.15f, -0.32f, -0.56f, 0.235f, 0.32f, new(0.72f, 0.70f, 0.64f));
+                break;
+            case ConstructionBlockType.WallLamp:
+                // The plate hangs on the wall and the glass looks along Z.
+                Add(-h.X, -h.Y, -h.Z, h.X, h.Y, -0.085f, Steel);
+                Add(-0.09f, -0.09f, -0.085f, 0.09f, 0.09f, 0.06f, Glass);
+                Add(-0.11f, 0.09f, -0.085f, 0.11f, 0.11f, h.Z, Dark);
+                Add(-0.11f, -0.11f, -0.085f, 0.11f, -0.09f, h.Z, Dark);
+                Add(-0.11f, -0.09f, -0.085f, -0.09f, 0.09f, 0.085f, Dark);
+                Add(0.09f, -0.09f, -0.085f, 0.11f, 0.09f, 0.085f, Dark);
+                Add(-0.09f, -0.01f, 0.06f, 0.09f, 0.01f, 0.085f, Dark, detail: true);
+                break;
+            case ConstructionBlockType.FloorLamp:
+                Add(-h.X, -h.Y, -h.Z, h.X, -0.82f, h.Z, Dark);
+                Add(-0.02f, -0.85f, -0.02f, 0.02f, 0.62f, 0.02f, Steel);
+                Add(-0.06f, -0.82f, -0.06f, 0.06f, -0.76f, 0.06f, Bright, detail: true);
+                Add(-h.X, 0.62f, -h.Z, h.X, 0.65f, h.Z, Dark);
+                Add(-0.10f, 0.65f, -0.10f, 0.10f, 0.84f, 0.10f, Glass);
+                Add(-h.X, 0.84f, -h.Z, h.X, h.Y, h.Z, Dark);
+                foreach (var x in new[] { -1, 1 })
+                    foreach (var z in new[] { -1, 1 })
+                        Add(x * 0.11f - 0.01f, 0.65f, z * 0.11f - 0.01f, x * 0.11f + 0.01f, 0.84f, z * 0.11f + 0.01f, Steel);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(type));

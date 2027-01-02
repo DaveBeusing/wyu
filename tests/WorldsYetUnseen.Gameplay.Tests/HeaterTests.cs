@@ -33,7 +33,7 @@ internal static class HeaterTests
         Applied(PowerOperations.Switch(off, Heater, out var on));
         Require(on.Devices.SequenceEqual(power.Devices) && on.Revision == power.Revision + 2, "Switching twice changes nothing else.");
         Require(PowerOperations.Switch(power, Generator, out var same) == PowerChangeStatus.Invalid && ReferenceEquals(same, power) &&
-            PowerOperations.Switch(power, 99, out _) == PowerChangeStatus.NotFound, "Only a heater has a switch.");
+            PowerOperations.Switch(power, 99, out _) == PowerChangeStatus.NotFound, "A generator has no switch.");
         var removed = PowerOperations.Remove(off, InventoryState.Empty, Heater, []);
         Require(removed.Status == PowerChangeStatus.Applied && ReferenceEquals(removed.Inventory, InventoryState.Empty), "A heater that is off holds no items.");
         foreach (var damaged in new PowerDevice[] { new(1, PowerDeviceKind.Heater, PowerRules.HeaterCapacity + 1), new(1, PowerDeviceKind.Heater, -1),

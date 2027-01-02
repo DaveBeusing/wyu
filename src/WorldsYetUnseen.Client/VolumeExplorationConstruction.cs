@@ -166,7 +166,7 @@ internal sealed partial class VolumeExploration
         while (chosen >= 0 && !Pressed(GameKey.Block1 + chosen))
             chosen--;
         var changed = chosen >= 0 || Pressed(GameKey.Turn) || Pressed(GameKey.Snap) || Pressed(GameKey.NewGrid);
-        if (chosen >= 0) _buildType = BuildStrip.Types[chosen];
+        if (chosen >= 0) _buildType = BuildStrip.Choose(chosen, _buildType);
         if (Pressed(GameKey.Snap)) _constructionSnap = !_constructionSnap;
         if (Pressed(GameKey.NewGrid)) { _buildAnchorId = 0; _forceNewAnchor = true; }
         var level = ConstructionBlocks.TryGet(_buildType, out var type) && type.StaysLevel;
@@ -284,7 +284,7 @@ internal sealed partial class VolumeExploration
         {
             if (!ConstructionAnchor.TryCreate(point, out anchor))
                 return new(null, null, false, "The construction anchor is outside the world grid.");
-            target = new(anchor, 0, 0, 0, _buildType, _buildOrientation);
+            target = new(anchor, 0, 0, 0, _buildType, Orient(anchor.Frame, _constructionSnap && hit is { } on ? on.Normal : default));
             if (_constructionSnap && hit is { } neighbour)
             {
                 var box = target.Box;
@@ -308,7 +308,8 @@ internal sealed partial class VolumeExploration
         target = default;
         var frame = anchor.Frame;
         var local = frame.ToLocal(Add(point, Scale(face, 0.00001)));
-        var box = new ConstructionTarget(anchor, 0, 0, 0, _buildType, _buildOrientation);
+        var orientation = Orient(frame, face);
+        var box = new ConstructionTarget(anchor, 0, 0, 0, _buildType, orientation);
         if (!box.TryGetGridBounds(out var shape))
             return false;
         var nx = Dot(face, frame.XAxis); var ny = Dot(face, frame.YAxis); var nz = Dot(face, frame.ZAxis);
@@ -321,9 +322,14 @@ internal sealed partial class VolumeExploration
         if (x is < short.MinValue or > short.MaxValue || y is < short.MinValue or > short.MaxValue ||
             z is < short.MinValue or > short.MaxValue)
             return false;
-        target = new(anchor, (short)x, (short)y, (short)z, _buildType, _buildOrientation);
+        target = new(anchor, (short)x, (short)y, (short)z, _buildType, orientation);
         return target.TryGetGridBounds(out _);
     }
+
+    /// <summary>A lamp for the wall looks away from the surface in view. Everything else, and a lamp in free placement, is turned by key.</summary>
+    private byte Orient(ConstructionFrame frame, PlanetVector face) =>
+        face != default && ConstructionBlocks.TryGet(_buildType, out var block) && block.Hangs
+            ? ConstructionOrientation.Facing(new(Dot(face, frame.XAxis), Dot(face, frame.YAxis), Dot(face, frame.ZAxis))) : _buildOrientation;
 
     private static BuildHit? AimConstruction(VolumeStreamingLease lease, ConstructionCollision blocks,
         PlanetVector origin, PlanetVector direction, out VolumeQueryStatus status)

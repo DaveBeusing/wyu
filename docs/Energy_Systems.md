@@ -69,6 +69,8 @@ Die Basisübersicht zeigt bei fehlender Kommunikation ausdrücklich veraltete/of
 | Schmelzofen | 1 kW, macht mit 2 kWh aus 2 Erz 1 Metall |
 | Werkbank | 1 kW, hält bis zu 8 Stück eines Rezepts |
 | Heizgerät | 1 kW, solange es an ist |
+| Wandlampe | 0,1 kW, solange sie an ist |
+| Stehlampe | 0,2 kW, solange sie an ist |
 
 - Eine kWh zählt in Spielzeit. Eine Spielstunde hat 1.500 Simulationsschritte oder 25 Sekunden.
 - Ein Generator verbrennt nur, was Verbraucher und Batterien abnehmen. Verbraucher gehen vor.
@@ -85,13 +87,15 @@ Die Regeln stehen in `PowerRules`, `PowerGrid` und `PowerOperations`. `BaseOpera
 | Verteiler | 0,25 × 0,25 × 0,25 m |
 | Werkbank | 1,00 × 1,00 × 0,75 m |
 | Heizgerät | 0,50 × 0,75 × 0,50 m |
+| Wandlampe | 0,25 × 0,25 × 0,25 m |
+| Stehlampe | 0,25 × 1,75 × 0,25 m |
 
 Ein Kabel zählt von Mitte zu Mitte der beiden Geräte. Der Abbau gibt die vollen Baukosten, das Erz der Kabel und den Inhalt zurück.
 
 Bedienung im Spiel:
 
-- **B** öffnet das Bauen, **1** bis **8** wählen das Bauteil. **C** markiert ein Gerät, **C** am zweiten Gerät legt das Kabel oder entfernt es. Fels und andere Blöcke dürfen nicht im Weg sein. Was später dazwischen gebaut wird, trennt ein Kabel nicht.
-- Der Blick auf ein Gerät bis 4 m Entfernung zeigt Leistung, Ladung, Inhalt und einen Mangel. **U** füllt Kohle oder Erz ein, **Umschalt+U** nimmt Metall, sonst Kohle oder Erz. An der Werkbank öffnet **U** die Rezepte, **Umschalt+U** nimmt fertige Stücke. Ein Heizgerät schaltet **U** aus und ein.
+- **B** öffnet das Bauen, **1** bis **9** und **0** wählen das Bauteil. **0** wählt die Lampen, und noch einmal **0** wechselt zwischen Wand- und Stehlampe. **C** markiert ein Gerät, **C** am zweiten Gerät legt das Kabel oder entfernt es. Fels und andere Blöcke dürfen nicht im Weg sein. Was später dazwischen gebaut wird, trennt ein Kabel nicht.
+- Der Blick auf ein Gerät bis 4 m Entfernung zeigt Leistung, Ladung, Inhalt und einen Mangel. **U** füllt Kohle oder Erz ein, **Umschalt+U** nimmt Metall, sonst Kohle oder Erz. An der Werkbank öffnet **U** die Rezepte, **Umschalt+U** nimmt fertige Stücke. Ein Heizgerät und eine Lampe schaltet **U** aus und ein.
 - Die Anlage läuft mit jedem Schritt des Spielers und nach einem Flug um dessen Dauer weiter. In Menüs, Listen und geschlossener Welt steht sie still. Der Weltzustand übernimmt sie einmal pro Sekunde, ein Spielstand kann also bis zu einer Sekunde Arbeit auslassen.
 - Kohle liegt in den Höhlen von **Ember Seams**, der Welt hinter **New World**. **E** baut sie ab, **F** zeigt die nächste im Umkreis von 5 m, mit dem Scanner-Modul von 10 m. Sie nimmt etwa ein Zwanzigstel des Schiefers ab 10 m Tiefe ein und wächst nicht nach.
 - Vorhandene Welten behalten ihren Boden und bekommen keine Kohle. In Testwelten hilft dort die Konsole mit `give coal`.
@@ -129,6 +133,26 @@ Die Regeln stehen in `WorkbenchRecipes` und `WorkbenchOperations`.
 - **Anzeige:** Der Blick auf das Gerät zeigt Verbrauch, Wärme, Lufttemperatur und den Grund, falls der Raum nicht warm wird.
 
 Die Regeln stehen in `RoomHeat`, `RoomSearch` und `PowerRules`. Die Suche verteilt sich auf mehrere Schritte und beginnt neu, wenn sich Gelände oder Blöcke ändern. Der Spielstand hält nur die Wärme und den Schalter des Geräts, der Raum wird immer neu bestimmt.
+
+### Lampen
+
+**Vorgeschlagen, noch nicht beschlossen:** alle Werte dieses Abschnitts.
+
+| | Wandlampe | Stehlampe |
+| --- | --- | --- |
+| Baukosten | 1 Erz, 1 Metall | 2 Erz, 2 Metall |
+| Verbrauch | 0,1 kW | 0,2 kW |
+| 1 Kohle reicht für | 40 Spielstunden | 20 Spielstunden |
+| Licht | Kegel, voll bis 45° und Ende bei 65° neben der Mitte | nach allen Seiten |
+| Reichweite | 10 m | 12 m |
+| Helligkeit in 1 m, Maßstab des Sonnenlichts | 2 | 3 |
+
+- **Licht:** Eine Lampe ist so hell wie der Anteil ihres Bedarfs, den das Netz gerade liefert. Ohne Strom, ohne Kabel und ausgeschaltet ist sie dunkel. Das Bild folgt dem Netz, nie umgekehrt.
+- **Aufhängen:** Die Wandlampe leuchtet immer von der Fläche weg, an der sie hängt, auch an Decke und Boden. Beim freien Setzen dreht **R** sie. Die Stehlampe steht immer aufrecht.
+- **Anzahl:** Lampen zählen zu den höchstens 48 Geräten und 96 Kabeln einer Welt.
+- **Anzeige:** Der Blick auf die Lampe zeigt Verbrauch und Licht in Prozent.
+
+Die Werte stehen in `LampRules`, nur die Baukosten in `ConstructionBlocks`. `BaseLamps` gibt alle leuchtenden Lampen in der Reihenfolge ihrer Nummern aus. Im Spiel beleuchten sie noch nichts, denn dafür fehlen lokale Lichter in Groundwork (DaveBeusing/Groundwork#624).
 
 ## 6. Technologische Einordnung
 

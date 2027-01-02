@@ -8,7 +8,7 @@ internal enum GameKey
 {
     MoveForward, MoveBack, MoveLeft, MoveRight, Climb, Second,
     Dig, Fill, FirstMaterial, SecondMaterial, Scan, HoleSize, Inventory, Waypoints, Build, UseDevice, Flight,
-    Place, Dismantle, Cable, Turn, Snap, NewGrid, Block1, Block2, Block3, Block4, Block5, Block6, Block7, Block8, Block9,
+    Place, Dismantle, Cable, Turn, Snap, NewGrid, Block1, Block2, Block3, Block4, Block5, Block6, Block7, Block8, Block9, Block10,
     NextContainer, LessAmount, MoreAmount, Transfer, MoveAll, Drop, Equip, PlaceChest, DismantleChest, SetDown,
     TakePieces, CancelOrder, FitModule,
     NewWaypoint, RenameWaypoint, DeleteWaypoint, ViewUp, ViewDown,
@@ -208,7 +208,7 @@ internal sealed class KeyBindings : IEquatable<KeyBindings>
             (GameKey.Block3, InputControl.Digit3, "Generator"), (GameKey.Block4, InputControl.Digit4, "Battery"),
             (GameKey.Block5, InputControl.Digit5, "Smelter"), (GameKey.Block6, InputControl.Digit6, "Junction"),
             (GameKey.Block7, InputControl.Digit7, "Workbench"), (GameKey.Block8, InputControl.Digit8, "Heater"),
-            (GameKey.Block9, InputControl.Digit9, "Bed"));
+            (GameKey.Block9, InputControl.Digit9, "Bed"), (GameKey.Block10, InputControl.Digit0, "Lamp"));
         Add(Inventory, KeyPlaces.Inventory, (GameKey.NextContainer, InputControl.Tab, "Nearby container"),
             (GameKey.LessAmount, InputControl.Minus, "Smaller amount"), (GameKey.MoreAmount, InputControl.Equals, "Larger amount"),
             (GameKey.Transfer, InputControl.T, "Transfer"), (GameKey.MoveAll, InputControl.A, "Move all"), (GameKey.Drop, InputControl.G, "Drop"),

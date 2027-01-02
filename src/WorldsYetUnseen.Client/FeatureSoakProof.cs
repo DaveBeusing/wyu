@@ -63,7 +63,7 @@ internal sealed class FeatureSoakLedger
             if (device.Kind == PowerDeviceKind.Workbench && WorkbenchRecipes.TryGet(device.Recipe, out var recipe))
                 foreach (var cost in recipe.Cost)
                     Add(cost.Item, (long)cost.Quantity * device.Input);
-            else if (device.Input != 0 && device.Kind != PowerDeviceKind.Heater)
+            else if (device.Input != 0 && !PowerOperations.HasSwitch(device.Kind))
                 Add(device.Kind == PowerDeviceKind.Smelter ? InventoryItem.Ore : InventoryItem.Coal, device.Input);
             if (PowerOperations.OutputOf(device) is { } product)
                 Add(product, device.Output);

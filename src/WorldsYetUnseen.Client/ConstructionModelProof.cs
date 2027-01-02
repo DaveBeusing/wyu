@@ -33,6 +33,12 @@ internal static class ConstructionModelProof
                     CheckMesh(type, RenderMesh.Create([.. mesh.Positions.ToArray().Select(position => Vector3.Transform(position, rotation))],
                         mesh.Indices, mesh.Colors), extent);
                 Check(!ConstructionOrientation.IsLevel(orientation) || Vector3.Transform(Vector3.UnitY, rotation).Y > 0.99f, $"{type} does not stand upright.");
+                if (ConstructionBlocks.TryGet(type, out var definition) && definition.Hangs)
+                {
+                    var front = ConstructionOrientation.Transform(orientation, new(0, 0, 1));
+                    _ = ConstructionModels.Find(new ConstructionBlock(1, 1, 0, 0, 0, type, orientation), extent, out var turned);
+                    Check(Vector3.Distance(Vector3.Transform(Vector3.UnitZ, turned), new((float)front.X, (float)front.Y, (float)front.Z)) < 1e-4f, $"{type} shows its front somewhere else.");
+                }
                 CheckFlicker(type, shape.Near);
                 Check(shape.Near.Indices.Length <= 3 * ConstructionModels.MaximumNearTriangles &&
                     shape.Far.Indices.Length <= 3 * ConstructionModels.MaximumFarTriangles && shape.Far.Indices.Length <= shape.Near.Indices.Length,

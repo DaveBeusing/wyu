@@ -139,6 +139,7 @@ internal sealed partial class VolumeExploration
             World().Power is { Devices.Length: 2, Cables.Length: 1 } && BaseOperations.Matches(World().Construction, World().Power), "Dismantling lost something.");
         await ProveWorkbenchAsync().ConfigureAwait(false);
         await ProveHeaterAsync().ConfigureAwait(false);
+        await ProveLampsAsync().ConfigureAwait(false);
         _pitch = 1.5f;
         Check(await UsePressAsync(take: false).ConfigureAwait(false) == "Aim at a device or a bed within 4 m to use it.", "A device out of view was used.");
 
@@ -156,6 +157,40 @@ internal sealed partial class VolumeExploration
                 $"The heater shows: {DescribePowerDevice(World().Power, Device(heater), KeyBindings.Standard)}");
             await UseAsync(heater, "Heater on.", take: true).ConfigureAwait(false);
             Check(Device(heater) == new PowerDevice(heater, PowerDeviceKind.Heater), "Switching changed something else.");
+        }
+
+        async Task ProveLampsAsync()
+        {
+            await GiveAsync(InventoryItem.Ore, 6).ConfigureAwait(false);
+            await GiveAsync(InventoryItem.Metal, 3).ConfigureAwait(false);
+            var (ore, metal) = (World().Items.OreCount, World().Items.Count(InventoryItem.Metal));
+            var wall = await PlaceAsync(ConstructionBlockType.WallLamp, 10).ConfigureAwait(false);
+            Check(World().Items.OreCount == ore - 1 && World().Items.Count(InventoryItem.Metal) == metal - 1, "The wall lamp has another price.");
+            var floor = await PlaceAsync(ConstructionBlockType.FloorLamp, 12).ConfigureAwait(false);
+            Check(World().Items.OreCount == ore - 3 && World().Items.Count(InventoryItem.Metal) == metal - 3, "The floor lamp has another price.");
+            var lamps = new BaseLamps();
+            Check(lamps.Update(World().Construction, World().Power).IsEmpty, "A lamp without a cable gives light.");
+
+            Check(await CommitStateAsync(terrain, World(), World() with { Power = World().Power with { Devices = World().Power.Devices.Replace(Device(battery),
+                Device(battery) with { Energy = 3 * LampRules.Wall.Watts * PowerCommitSteps }) } }, token).ConfigureAwait(false), "The fixture cannot charge the battery.");
+            // The devices stand in a row, so the cables go from one to the next. None of the others uses power.
+            var heater = World().Power.Devices.First(static device => device.Kind == PowerDeviceKind.Heater).Id;
+            await UseAsync(heater, "Heater off.").ConfigureAwait(false);
+            foreach (var (from, to) in new[] { (floor, wall), (wall, heater), (heater, smelter) })
+            {
+                var laid = await CableAsync(from, to).ConfigureAwait(false);
+                Check(laid == "Cable connected.", $"A lamp takes no cable: {laid}");
+            }
+            var lit = lamps.Update(World().Construction, World().Power).ToArray();
+            Check(lit is [{ Level: 1 }, { Level: 1 }] && lit[0].Id == wall && lit[1].Id == floor, "Both lamps are not lit.");
+            Check(DescribePowerDevice(World().Power, Device(floor), KeyBindings.Standard).StartsWith("Floor lamp\nUses 0.2 of 0.2 kW\nLight 100 %\n", StringComparison.Ordinal),
+                $"The floor lamp shows: {DescribePowerDevice(World().Power, Device(floor), KeyBindings.Standard)}");
+            await UseAsync(floor, "Floor lamp off.").ConfigureAwait(false);
+            Check(lamps.Update(World().Construction, World().Power) is [{ Level: 1 } left] && left.Id == wall, "The switch does not reach the light.");
+            await UseAsync(floor, "Floor lamp on.").ConfigureAwait(false);
+            await RunAsync(PowerCommitSteps).ConfigureAwait(false);
+            Check(Device(battery).Energy == 0 && lamps.Update(World().Construction, World().Power).IsEmpty, "The lamps shine without power.");
+            Check(CurrentNotice == "Power shortage. Refuel a generator or build another one.", $"Dark lamps report: {CurrentNotice}");
         }
 
         async Task ProveWorkbenchAsync()
@@ -331,6 +366,7 @@ internal sealed partial class VolumeExploration
             Check(visuals.Update(terrain.WorldIdentity, _published, world.Construction, power: world.Power), "The devices cannot be drawn.");
             Check(visuals.Update(terrain.WorldIdentity, _published, world.Construction, power: world.Power with { Revision = 99, Cables = [world.Power.Cables[0]] }) &&
                 visuals.Update(terrain.WorldIdentity, _published, world.Construction, Target(ConstructionBlockType.Battery, 8).Target!.Value.Box, power: world.Power) &&
+                visuals.Update(terrain.WorldIdentity, _published, world.Construction, Target(ConstructionBlockType.FloorLamp, 8).Target!.Value.Box, power: world.Power) &&
                 visuals.Update(terrain.WorldIdentity, _published, ConstructionState.Empty), "A changed supply cannot be drawn.");
         }
     }

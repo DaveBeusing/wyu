@@ -57,7 +57,7 @@ internal sealed partial class VolumeExploration
     }
 
     /// <summary>U puts coal or ore into the device in view. Shift+U takes finished metal, or else the coal or ore.
-    /// At a workbench U opens its recipes and Shift+U takes finished pieces. A heater is switched on and off.</summary>
+    /// At a workbench U opens its recipes and Shift+U takes finished pieces. A heater or a lamp is switched on and off.</summary>
     private async Task<bool> HandlePowerAsync(VolumeStreamingCoordinator terrain, PlanetWalkState player, InputSnapshot input,
         CancellationToken token)
     {
@@ -122,7 +122,7 @@ internal sealed partial class VolumeExploration
         if (!current.Power.TryGetDevice(_cableFrom, out _))
             _cableFrom = 0;
         if (hit is not { BlockId: > 0 } aimed || !current.Power.TryGetDevice(aimed.BlockId, out _))
-            Notice(hold ?? "Aim at a generator, battery, smelter, workbench, heater or junction within 4 m.", HudTopic.Build, HudSeverity.Warning);
+            Notice(hold ?? "Aim at a generator, battery, smelter, workbench, heater, lamp or junction within 4 m.", HudTopic.Build, HudSeverity.Warning);
         else if (_cableFrom == aimed.BlockId)
         {
             _cableFrom = 0;

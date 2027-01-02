@@ -13,7 +13,7 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
     public const float ReticleSpace = 28;
     /// <summary>Free space at the top for the compass while the notices stand there.</summary>
     private const float CompassSpace = 104;
-    private const float Gap = Metrics.Step, Inner = 12, SegmentHeight = 8, Arrow = 14, BarHeight = 5, BarsWidth = 480, StripWidth = 1000;
+    private const float Gap = Metrics.Step, Inner = 12, SegmentHeight = 8, Arrow = 14, BarHeight = 5, BarsWidth = 480, StripWidth = 1120;
 
     protected override void Draw(HudFrame state, in InterfacePage page, Sketch sketch)
     {
@@ -184,7 +184,7 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
         }
     }
 
-    /// <summary>Block, cost, reason, the nine blocks and the keys along the lower edge. A question takes the place of all of it.</summary>
+    /// <summary>Block, cost, reason, the blocks and the keys along the lower edge. A question takes the place of all of it.</summary>
     private static Box Strip(Pen pen, in HudFrame state, HudBuild build, Box content, bool compact)
     {
         var opacity = state.Build.Opacity;

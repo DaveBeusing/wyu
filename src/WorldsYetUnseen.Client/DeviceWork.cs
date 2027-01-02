@@ -64,9 +64,9 @@ internal static class DeviceWork
     {
         if (device.Kind == PowerDeviceKind.Workbench)
             return device.Output == 0 ? (null, "Nothing is finished yet.") : Take(power, items, device, PowerOperations.OutputOf(device)!.Value, device.Output);
-        if (device.Kind == PowerDeviceKind.Heater)
+        if (PowerOperations.HasSwitch(device.Kind))
             return PowerOperations.Switch(power, device.Id, out var switched) == PowerChangeStatus.Applied
-                ? (new(PowerChangeStatus.Applied, switched, items), $"Heater {(device.Input == 0 ? "off" : "on")}.") : (null, "The heater cannot be switched now.");
+                ? (new(PowerChangeStatus.Applied, switched, items), $"{CapitalName(device.Kind)} {(device.Input == 0 ? "off" : "on")}.") : (null, $"The {Name(device.Kind)} cannot be switched now.");
         if (device.Kind is not (PowerDeviceKind.FuelGenerator or PowerDeviceKind.Smelter))
             return (null, $"The {Name(device.Kind)} holds no items.");
         var input = device.Kind == PowerDeviceKind.Smelter ? InventoryItem.Ore : InventoryItem.Coal;
@@ -130,8 +130,16 @@ internal static class DeviceWork
         PowerDeviceKind.Smelter => "smelter",
         PowerDeviceKind.Workbench => "workbench",
         PowerDeviceKind.Heater => "heater",
+        PowerDeviceKind.WallLamp => "wall lamp",
+        PowerDeviceKind.FloorLamp => "floor lamp",
         _ => "junction"
     };
+
+    internal static string CapitalName(PowerDeviceKind kind)
+    {
+        var name = Name(kind);
+        return $"{char.ToUpperInvariant(name[0])}{name.AsSpan(1)}";
+    }
 
     internal static string LowerName(InventoryItem item) => PackText.Name(item).ToLowerInvariant();
 
