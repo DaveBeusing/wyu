@@ -199,6 +199,18 @@ internal static class Program
             (nameof(WorldConsoleTests.UnsuitableTextIsRefusedWhole), WorldConsoleTests.UnsuitableTextIsRefusedWhole),
             (nameof(WorldConsoleTests.PagesScrollWithinTheText), WorldConsoleTests.PagesScrollWithinTheText),
         ];
+        (string Name, Action Run)[] pack =
+        [
+            (nameof(PackScreenTests.EveryActionHasItsKey), PackScreenTests.EveryActionHasItsKey),
+            (nameof(PackScreenTests.AnOverloadIsConfirmedForWhatWasShown), PackScreenTests.AnOverloadIsConfirmedForWhatWasShown),
+            (nameof(PackScreenTests.TheSelectionStaysWithItsStack), PackScreenTests.TheSelectionStaysWithItsStack),
+            (nameof(PackScreenTests.EveryContainerInReachCanBeChosen), PackScreenTests.EveryContainerInReachCanBeChosen),
+            (nameof(PackScreenTests.TheMouseSelectsAndMoves), PackScreenTests.TheMouseSelectsAndMoves),
+            (nameof(PackScreenTests.ThePresentPanelShowsTheSelection), PackScreenTests.ThePresentPanelShowsTheSelection),
+            (nameof(PackScreenTests.EveryPackFitsEveryWindow), PackScreenTests.EveryPackFitsEveryWindow),
+            (nameof(PackScreenTests.NoOrderOfKeysLosesAThing), PackScreenTests.NoOrderOfKeysLosesAThing),
+            (nameof(PackScreenTests.AnUnchangedPackDoesNoWork), PackScreenTests.AnUnchangedPackDoesNoWork),
+        ];
         (string Name, Action Run)[] aurora =
         [
             (nameof(AuroraScheduleTests.CadenceAndStrength), AuroraScheduleTests.CadenceAndStrength),
@@ -229,6 +241,7 @@ internal static class Program
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
             args.Contains("--console-only", StringComparer.Ordinal) ? console :
+            args.Contains("--pack-only", StringComparer.Ordinal) ? pack :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--outposts-only", StringComparer.Ordinal) ? outposts :
@@ -259,6 +272,7 @@ internal static class Program
             .. climate,
             .. twilight,
             .. console,
+            .. pack,
             .. aurora,
             .. clouds,
             .. audio,

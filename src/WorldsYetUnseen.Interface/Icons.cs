@@ -2,7 +2,8 @@ namespace WorldsYetUnseen.Interface;
 
 public enum Icon : byte
 {
-    None, Health, Warmth, Air, Hunger, Radiation, Injury, Load, Home, Waypoint, Bundle, Warning, Error, Hint, Done, Locked, Tool
+    None, Health, Warmth, Air, Hunger, Radiation, Injury, Load, Home, Waypoint, Bundle, Warning, Error, Hint, Done, Locked, Tool,
+    Backpack, Coat, Weapon, Module, Ore, Coal, Stone, Metal, Chest
 }
 
 /// <summary>Icons as SVG path data. Single lines of two units in a field of 24 x 24, with round ends.</summary>
@@ -30,6 +31,15 @@ public static class Icons
         Icon.Done => "M4 13 L9 18 L20 6",
         Icon.Locked => "M5 11 H19 V21 H5 Z M8 11 V8 A4 4 0 0 1 16 8 V11",
         Icon.Tool => "M4 20 L13 11 M5 7 C10 3 16 5 20 12 M13 11 L16 8",
+        Icon.Backpack => "M6 20 V9 A6 5 0 0 1 18 9 V20 Z M9 15 H15 M10 4 V3 H14 V4",
+        Icon.Coat => "M9 4 L4 7 L2 12 L6 13 V20 H18 V13 L22 12 L20 7 L15 4 A3 3 0 0 1 9 4 Z",
+        Icon.Weapon => "M3 8 H21 V12 H12 L10 15 H8 L6 20 H3 L5 12 H3 Z",
+        Icon.Module => "M7 7 H17 V17 H7 Z M10 10 H14 V14 H10 Z M9 7 V4 M15 7 V4 M9 20 V17 M15 20 V17 M7 9 H4 M7 15 H4 M20 9 H17 M20 15 H17",
+        Icon.Ore => "M8 4 L17 5 L21 12 L16 20 L7 19 L3 11 Z M8 4 L11 12 L21 12 M11 12 L7 19",
+        Icon.Coal => "M4 12 L8 6 H16 L20 11 L17 18 H7 Z M4 12 L11 11 L16 6 M11 11 L13 18",
+        Icon.Stone => "M3 17 L6 10 L12 6 L18 9 L21 17 Z",
+        Icon.Metal => "M7 8 H17 L21 17 H3 Z M7 8 L8 13 H16 L17 8",
+        Icon.Chest => "M4 11 V8 A3 3 0 0 1 7 5 H17 A3 3 0 0 1 20 8 V11 M3 11 H21 V19 H3 Z M10 11 V14 H14 V11",
         _ => throw new ArgumentOutOfRangeException(nameof(icon)),
     };
 }

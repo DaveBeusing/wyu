@@ -286,12 +286,7 @@ internal sealed partial class VolumeExploration
         _ => "junction"
     };
 
-    private static string ItemName(InventoryItem item) => item switch
-    {
-        InventoryItem.ScannerModule => "Scanner module",
-        InventoryItem.DigModule => "Dig module",
-        _ => item.ToString()
-    };
+    private static string ItemName(InventoryItem item) => PackText.Name(item);
 
     private static string LowerName(InventoryItem item) => ItemName(item).ToLowerInvariant();
 

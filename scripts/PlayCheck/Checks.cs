@@ -869,11 +869,11 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     {
         game.Press(Key.I);
         game.UntilText("Inventory · Carried");
-        for (var row = 0; row < 8 && !game.Sidebar.Contains(" Tool ×", StringComparison.Ordinal); row++)
+        for (var row = 0; row < 8 && !game.Sidebar.Contains("> Tool ×", StringComparison.Ordinal); row++)
             game.Press(Key.Down);
-        game.UntilText(" Tool ×");
+        game.UntilText("> Tool ×");
         game.Press(Key.E);
-        game.UntilText("Inventory updated.");
+        game.UntilText("Put on: Tool ×1.");
         game.Press(Key.I);
         game.Until(() => !game.Sidebar.Contains("Inventory", StringComparison.Ordinal), "the closed inventory");
     }

@@ -15,7 +15,7 @@ internal sealed partial class VolumeExploration
     private int? _waypointRenamed;
 
     /// <summary>Whether a list holds the player in place and owns the sidebar.</summary>
-    private bool PanelOpen => _inventoryOpen || _waypointsOpen || _workbench != 0;
+    private bool PanelOpen => _pack.IsOpen || _waypointsOpen || _workbench != 0;
 
     private void CloseWaypoints()
     {
