@@ -119,7 +119,12 @@ internal static partial class GameHost
             renderHost.SceneColor = ReferenceSceneColor.ForBrightness(settings.Brightness);
             if (!scripted)
             {
-                overlay = new AlphaOverlay(activateOwner: true);
+                overlay = new AlphaOverlay(activateOwner: true, GameInterface.TryCreate(diagnostics));
+                // Menus send no scene. Without scene color they would stay invisible.
+                if (renderHost.DrawsInterfaceAlone)
+                    renderHost.Interface = overlay.Interface;
+                else
+                    overlay.Interface?.Refuse("It needs scene color, which is off.");
                 _ = VolumeExploration.PrepareFirstStepsAsync(token);
                 AlphaWindow.TryOpen(ref settings);
             }

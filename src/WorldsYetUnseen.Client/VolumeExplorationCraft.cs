@@ -6,6 +6,7 @@ using Groundwork.Platform.Windows;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static WorldsYetUnseen.Client.FlightVector;
 
 namespace WorldsYetUnseen.Client;
@@ -55,6 +56,8 @@ internal sealed partial class VolumeExploration
         bool paused = false;
         int attempts = 0, accepted = 0;
         string status = "Ready";
+        var mode = CraftMode.Ready;
+        using var instruments = new InstrumentScope(overlay);
         CraftSolverStep lastStep = default;
         bool heldReported = false;
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
@@ -86,6 +89,7 @@ internal sealed partial class VolumeExploration
                 continue;
             }
             var command = scripted ? ScriptedCraftCommand(attempts) : ReadCraftCommand(input);
+            bool refused = false;
             bool tickPaused = paused || scripted && attempts is >= 120 and < 130;
             var expected = ReadInventory() ?? throw new InvalidOperationException("Craft root missing.");
             var state = expected.Craft ?? throw new InvalidOperationException("Craft state missing.");
@@ -94,6 +98,7 @@ internal sealed partial class VolumeExploration
                 // Insufficient fixture charge disables propulsion; gravity and inertial coasting remain active.
                 if (!ModularCraftOperations.TryPlan(state, command, out var plan))
                 {
+                    refused = command != ModularCraftCommand.None;
                     command = ModularCraftCommand.None;
                     if (!ModularCraftOperations.TryPlan(state, command, out plan))
                         throw new InvalidDataException("Invalid committed craft state.");
@@ -119,24 +124,24 @@ internal sealed partial class VolumeExploration
                     {
                         ObserveRain(terrain, player.Position);
                         ObserveCraftAudio(player, candidate, command != ModularCraftCommand.None && plan.DebitMilliJoules > 0);
-                        accepted++; status = "Ready";
+                        accepted++; status = "Ready"; mode = CraftMode.Ready;
                         if (cave is null) _environmentTick = checked(_environmentTick + 1);
                     }
-                    else { SuspendAudio(); status = "Publication rejected; state and charge held"; }
+                    else { SuspendAudio(); status = "Publication rejected; state and charge held"; mode = CraftMode.Held; }
                 }
-                else { SuspendAudio(); Finish(cut); status = $"Held: {step.Status}"; }
+                else { SuspendAudio(); Finish(cut); status = step.Status.ToString(); mode = CraftMode.Held; }
                 _audioEvidence?.EndCoreTick(audioCoreTick, _tick, _tick > audioTickBefore);
             }
-            else { SuspendAudio(); status = "Paused"; }
+            else { SuspendAudio(); status = "Paused"; mode = CraftMode.Paused; }
             var current = ReadInventory()!.Craft!.Value;
             Props?.Pump(); Drain(terrain);
             if (ConstructionRenderer is { } visuals)
                 visuals.Update(terrain.WorldIdentity, _published, ReadInventory()!.Construction, craft: current,
                     power: ReadInventory()!.Power, outposts: CurrentOutposts());
+            ShowInstruments(CraftInstruments.Read(current, mode == CraftMode.Ready ? command : ModularCraftCommand.None, refused, mode,
+                mode == CraftMode.Held ? status : null, CraftControls));
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, ++_sequence,
                 SkyMeasurements.Submit(Camera(terrain.View, player.Position, player.Heading))));
-            if (overlay is not null)
-                overlay.Menu = $"Modular craft pilot · manual · {status}\nCharge: {current.EnergyMilliJoules} mJ | accepted step {current.Body.Tick}\n{CraftControls}\nNo stabilization or Flight Computer. Releasing thrust coasts.";
             attempts++;
             if (scripted && attempts >= 240)
             {

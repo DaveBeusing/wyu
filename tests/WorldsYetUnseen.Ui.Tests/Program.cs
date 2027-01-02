@@ -116,7 +116,7 @@ if (args.Contains("--preview", StringComparer.Ordinal))
     owner.Show();
     Application.DoEvents();
     using var panels = (IDisposable)Activator.CreateInstance(overlay, BindingFlags.Instance | BindingFlags.NonPublic,
-        null, [true], null)!;
+        null, [true, null], null)!;
     var menu = overlay.GetProperty("Menu", BindingFlags.Instance | BindingFlags.NonPublic)!;
     overlay.GetProperty("Performance", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(panels,
         "Optional diagnostics\nFrame and memory statistics");
