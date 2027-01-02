@@ -13,7 +13,8 @@ The LICENSE digest remains `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B
 This handoff carries Groundwork #524, #580, #587, #591, #608, #657, #658, #659, #664, #665,
 #669, #673, #675, #676 and #680. One change shows without a switch: with temporal cloud
 layers the ground of the globe and pixels at edges take their clouds from the last frames.
-The optional parts are wet ground in rain, ribs and ledges on steep rock, ambient occlusion,
+WYU shows its ribs and ledges on steep rock, see [fine structure](wp15-sunlight.md#fine-structure).
+The other optional parts are wet ground in rain, ambient occlusion,
 light of sky and ground on plants, shadows on plants and rocks, craters, arches and carved
 shapes in landscapes, distant ground with its own color and height, rougher small mips for
 normal maps, and an interface that keeps moving while the window holds the image of the
