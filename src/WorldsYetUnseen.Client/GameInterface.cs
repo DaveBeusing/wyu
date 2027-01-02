@@ -47,6 +47,9 @@ internal sealed class GameInterface
     /// after a failure.</summary>
     internal bool IsDrawing => Volatile.Read(ref _drawing);
 
+    /// <summary>True after a failure or a refusal. The present panels stay for the rest of the session.</summary>
+    internal bool HasFailed { get { lock (_gate) return _failed; } }
+
     internal ConsoleRoom ConsoleRoom
     {
         get { lock (_gate) return _composer.ConsoleRoom; }
