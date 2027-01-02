@@ -24,6 +24,15 @@ internal sealed class GameInterface : IPageView
 
     internal static bool Requested { get; set; }
 
+    /// <summary>Removes the argument, so that the modes of the game see only their own.</summary>
+    /// <returns>Whether it was there.</returns>
+    internal static bool TakeArgument(ref string[] args)
+    {
+        var count = args.Length;
+        args = [.. args.Where(value => value != Argument)];
+        return args.Length < count;
+    }
+
     /// <returns>Null when nobody asked for it or when its fonts cannot be read. The present panels then stay.</returns>
     internal static GameInterface? TryCreate(AlphaDiagnostics? diagnostics)
     {
@@ -35,13 +44,22 @@ internal sealed class GameInterface : IPageView
                 ?? throw new InvalidDataException("The fonts of the interface are missing.");
             var file = new byte[stream.Length];
             stream.ReadExactly(file);
-            return new(new(InterfaceArt.Read(file)), diagnostics);
+            var art = InterfaceArt.Read(file);
+            _ = Task.Run(() => WarmUp(art, diagnostics));
+            return new(new(art), diagnostics);
         }
         catch (Exception error) when (error is InvalidDataException or IOException)
         {
             Report(diagnostics, error.Message);
             return null;
         }
+    }
+
+    // Only the time of the first drawings depends on it. A fault in a screen shows again when the game draws it.
+    private static void WarmUp(InterfaceArt art, AlphaDiagnostics? diagnostics)
+    {
+        try { InterfaceWarmUp.Run(art); }
+        catch (Exception error) { diagnostics?.Write("interface-warm-up", error.ToString()); }
     }
 
     /// <summary>True from the first renderer on, also between two renderers, where the window keeps its last picture. False

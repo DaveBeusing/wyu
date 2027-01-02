@@ -203,6 +203,31 @@ internal static class HudViewTests
         }
     }
 
+    internal static void AdviceAboutAPlaceIsWholeOrWaits()
+    {
+        var mouth = new HudGuide(HudGuideKind.CaveMouth, [], "Cave mouth 3.1 m\nFollow the ramp ahead | W to walk");
+        foreach (var (width, height) in new[] { (960, 540), (1280, 720), (1920, 1080) })
+        for (var count = 0; count <= Long.Length; count++)
+        foreach (var target in new[] { null, Workbench })
+        {
+            var view = ViewTests.Show(new HudView(ViewTests.Wide), Still(Calm with { Guide = mouth, Target = target }, HudMode.Always, Long[^count..]), InterfacePage.Fit(width, height));
+            var shown = view.Marks.ToArray().Where(static mark => mark.Text.StartsWith("Cave mouth", StringComparison.Ordinal)).ToArray();
+            var place = $"{width} x {height} with {count} notices{(target is null ? "" : " and a target")}";
+            Check(shown.Length == 1 || shown.Length == 0 && (count > 0 || target is not null), $"The advice is missing in {place}.");
+            Check(shown.All(static mark => mark.Style.MaximumLines == 0), $"The advice is cut in {place}.");
+        }
+
+        // A new world starts beside the mouth, together with a long notice about the keys.
+        var display = new HudDisplay();
+        var notices = new HudNotices();
+        notices.Raise("W A S D to explore | E mine | F fill\nEsc session menu | F5 save | F10 save and leave\nI inventory · B build", HudTopic.General, HudSeverity.Hint, 1);
+        long first = 0, last = 0;
+        for (var now = 1L; now < 15_000; now += 100)
+            if (display.Update(Calm with { Guide = mouth, Notices = notices.Read(now), Latest = notices.Latest(now) }, HudMode.Contextual, false, now).Guide.Opacity == 1)
+                (first, last) = (first == 0 ? now : first, now);
+        Check(first is > HudNotices.LifetimeMilliseconds and < HudNotices.LifetimeMilliseconds + 500 && last - first is > 3_500 and < 4_500, $"The advice shows from {first} to {last} ms.");
+    }
+
     internal static void ARefusalStaysAtItsTarget()
     {
         var display = new HudDisplay();
