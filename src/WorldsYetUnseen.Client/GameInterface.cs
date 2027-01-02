@@ -23,6 +23,15 @@ internal sealed class GameInterface : IPageView
 
     internal static bool Requested { get; set; }
 
+    /// <summary>Removes the argument, so that the modes of the game see only their own.</summary>
+    /// <returns>Whether it was there.</returns>
+    internal static bool TakeArgument(ref string[] args)
+    {
+        var count = args.Length;
+        args = [.. args.Where(value => value != Argument)];
+        return args.Length < count;
+    }
+
     /// <returns>Null when nobody asked for it or when its fonts cannot be read. The present panels then stay.</returns>
     internal static GameInterface? TryCreate(AlphaDiagnostics? diagnostics)
     {
