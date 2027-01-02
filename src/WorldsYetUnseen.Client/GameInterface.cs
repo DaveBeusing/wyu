@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Groundwork.Rendering.D3D12;
 using Groundwork.Rendering.UserInterface;
 using WorldsYetUnseen.Interface;
@@ -84,7 +85,7 @@ internal sealed class GameInterface : IPageView
     internal void SetInstruments(in InstrumentState state)
     {
         lock (_gate)
-            _content = state == default ? _content with { Instruments = default } : _content with { Instruments = state, Compass = default, Sidebar = null, Hud = null };
+            _content = _content with { Instruments = state, Compass = default, Sidebar = null, Hud = null };
     }
 
     /// <summary>A new renderer shows the present interface from its first frame on.</summary>
@@ -143,7 +144,12 @@ internal sealed class GameInterface : IPageView
             return false;
         try
         {
-            return _composer.Compose(_content, _page);
+            _content = InterfaceScreens.Latest(_content);
+            var started = Stopwatch.GetTimestamp();
+            var changed = _composer.Compose(_content, _page);
+            if (changed)
+                InterfaceTimes.Requested?.Add(started, _composer.List?.Count ?? 0, InterfaceScreens.HasScreen(_content));
+            return changed;
         }
         catch (Exception error)
         {

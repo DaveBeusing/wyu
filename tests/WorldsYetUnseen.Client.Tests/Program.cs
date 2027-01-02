@@ -84,6 +84,7 @@ internal static class Program
             (nameof(PropRevealTests.LongFrameShowsMissedWavesAtOnce), PropRevealTests.LongFrameShowsMissedWavesAtOnce),
             (nameof(PropRevealTests.SmallPlacementsKeepTheirOrder), PropRevealTests.SmallPlacementsKeepTheirOrder),
             (nameof(PlayCheckTests.GuardToleratesOnlyTheJiggler), PlayCheckTests.GuardToleratesOnlyTheJiggler),
+            (nameof(PlayCheckTests.InterfaceTimesAreWrittenAndRead), PlayCheckTests.InterfaceTimesAreWrittenAndRead),
             (nameof(PlayCheckTests.PicturesAreMeasuredAndWritten), PlayCheckTests.PicturesAreMeasuredAndWritten),
             (nameof(PlayCheckTests.PanelTextsAreRead), PlayCheckTests.PanelTextsAreRead),
             (nameof(PlayCheckTests.AimFindsAThingBesideTheFirstView), PlayCheckTests.AimFindsAThingBesideTheFirstView),

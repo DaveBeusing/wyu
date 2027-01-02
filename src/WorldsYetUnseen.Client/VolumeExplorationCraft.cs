@@ -57,7 +57,6 @@ internal sealed partial class VolumeExploration
         int attempts = 0, accepted = 0;
         string status = "Ready";
         var mode = CraftMode.Ready;
-        using var instruments = new InstrumentScope(overlay);
         CraftSolverStep lastStep = default;
         bool heldReported = false;
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));

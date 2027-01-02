@@ -533,7 +533,6 @@ internal sealed partial class VolumeExploration
             EndFlightAudio();
             _flightRenderHost = null;
             _flightPad = null;
-            overlay?.Interface?.SetInstruments(default);
             renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {
