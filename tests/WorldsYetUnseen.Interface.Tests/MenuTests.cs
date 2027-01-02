@@ -173,6 +173,12 @@ internal static class MenuTests
         }
     }
 
+    internal static void EveryPageWorksWithOneDeviceAlone()
+    {
+        foreach (var (name, page, _) in StartSpecimen.Pages().Concat(SettingsSpecimen.Pages()).Append(("controls", MenuSpecimen.Controls, null)))
+            PageUse.Works(name, page);
+    }
+
     internal static void EnterConfirmsOnlyWhatWasDrawn()
     {
         var enter = MenuEvent.Press(MenuKey.Enter);
