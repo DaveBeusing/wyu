@@ -27,8 +27,10 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
     internal bool LooseBodySession { get; init; }
     private long MeshBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? ReferenceMeshBytes :
         LooseBodySession ? LooseBodyMemory.CaveMeshBytes : 32 * 1024 * 1024;
-    private long NativeBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 8 * 1024 * 1024 : 32 * 1024 * 1024;
-    private long PackingBytes => volumeAurora is not null ? VolumeAuroraProfile.MeshBudgetBytes : cave is null ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
+    // Ground to the horizon is part of the same geometry and is packed with a second copy.
+    private long DrawnMeshBytes => (reference?.HasHighMountains == true ? 2 : 1) * VolumeAuroraProfile.MeshBudgetBytes;
+    private long NativeBytes => volumeAurora is not null ? DrawnMeshBytes : cave is null ? 8 * 1024 * 1024 : 32 * 1024 * 1024;
+    private long PackingBytes => volumeAurora is not null ? DrawnMeshBytes : cave is null ? 16 * 1024 * 1024 : 32 * 1024 * 1024;
     private const int RouteSteps = 480;
     // Changed terrain points of one world. This is the engine's limit for a checkpoint. Each point needs 32 bytes in a save.
     private const int OverlayLimit = VolumeStreamingCoordinator.MaximumOverlaySamples;
@@ -1249,7 +1251,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (!RenderSkyEnabled) return camera;
         var sky = ReferenceSky.Create(camera.Position, camera.Forward, camera.Up, camera.FieldOfView,
             Descriptor.Seed, tick, fraction, weather?.FogOpacity ?? 0,
-            orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo, Descriptor.RadiusMeters);
+            orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : null, orbitDemo, Descriptor.RadiusMeters,
+            reference?.AirScale);
         if (volumeAurora is not null)
         {
             sky = VolumeAuroraProfile.SelectBackground(sky, tick, fraction, orbitDemo);

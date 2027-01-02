@@ -54,7 +54,9 @@ internal static class GlobeHorizonVerification
         var eye = Scale(up, radius + planet.FlightFloor(pad) + LandingFootprint.OuterHeight + 2.6);
         var selection = VolumeAuroraProfile.Select(planet.Descriptor, LandingFootprint.CoverageCenter(planet.Descriptor, pad, planet.FlightFloor(pad)),
             heading, LandingFootprint.SupportCells);
-        var hills = PlanetDistantTerrain.Build(planet.Field, selection, VolumeExploration.FlightDistantTerrainRange(planet));
+        PlanetHorizon? horizon = null;
+        var hills = VolumeExploration.BuildDistantTerrain(planet, planet.Field, ref horizon, selection,
+            VolumeExploration.FlightDistantTerrainRange(planet), CancellationToken.None);
         var globe = ProceduralGlobe.Build(planet, pad, null, CancellationToken.None, hills: hills).Meshes;
 
         // The ground decides inside the terrain window. Less than 20 cm of sand or water is no coast that anyone sees.
@@ -79,8 +81,9 @@ internal static class GlobeHorizonVerification
             near.Add(Point(triangle.A), Point(triangle.B), Point(triangle.C));
         var change = Compare(near, OfGlobe(eye, globe, 3_000, sea));
         var line = FormattableString.Invariant($"seed={planet.Descriptor.Seed} coast={moved}/{places} horizon median={change.Median:F2} p95={change.High:F2} px");
-        // Mountains beyond the largest range of the hills still appear with the globe.
-        Require(moved < places / 20 && change.Median < .1 && change.High < 32, $"Coast or horizon of Summit Sea move between ground and globe: {line}.");
+        // The globe shows mountains beyond the largest range of the hills more coarsely. High ones can fill most of the horizon,
+        // where half of it may move by less than one pixel.
+        Require(moved < places / 20 && change.Median < (planet.HasHighMountains ? .5 : .1) && change.High < 32, $"Coast or horizon of Summit Sea move between ground and globe: {line}.");
         Console.WriteLine("Beach change " + line);
 
         PlanetVector Point(in VolumeVertex vertex) => new(hills.Mesh.Origin.X + (double)vertex.Position.X,
