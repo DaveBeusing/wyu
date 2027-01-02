@@ -23,11 +23,22 @@ internal static class GlobeHorizonVerification
         for (var step = 1; step <= 100; step++)
             Require(Math.Abs(Below(step / 100d) - Below((step - 1) / 100d)) < 0.01, "The view jumps while the craft climbs.");
 
+        // Near the ground the background has the color of the ground. That is right as long as no corner reaches the horizon.
+        var place = Scale(Unit(CavePlanet.SurfaceProbe), CavePlanet.Radius + LandingFootprint.OuterHeight + 10);
+        var (forward, up) = VolumeExploration.LegacyGroundView(place, CavePlanet.Heading);
+        var right = Vector3.Normalize(Vector3.Cross(forward, up));
+        var half = MathF.Tan(VolumeExploration.LegacyGroundFieldOfView / 2);
+        var corner = Vector3.Normalize(forward + half * Vector3.Cross(right, forward) + half * 32 / 9 * right);
+        Require(-Math.Asin(Vector3.Dot(corner, up)) > Math.Acos(CavePlanet.Radius / Length(place)) + 0.05,
+            "The view near the ground reaches the horizon, where the background must be sky.");
+        Require(ProceduralGlobe.LegacyFrame(1, place, CavePlanet.Heading, null, Vector4.One, 0).ClearColor == Vector4.One,
+            "The sky over the ground changes its color with the view.");
+
         // Angle between the middle of the view and the level.
         static double Below(double rise)
         {
             var up = Unit(CavePlanet.SurfaceProbe);
-            var view = ProceduralGlobe.LegacyFrame(1, Scale(up, orbit), CavePlanet.Heading, null, rise).Scene!.Value.View;
+            var view = ProceduralGlobe.LegacyFrame(1, Scale(up, orbit), CavePlanet.Heading, null, Vector4.One, rise).Scene!.Value.View;
             return Math.Asin(Vector3.Dot(new(view.M13, view.M23, view.M33), ProceduralGlobe.Float(up)));
         }
     }

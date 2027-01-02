@@ -725,7 +725,7 @@ internal sealed partial class VolumeExploration
 
     private RenderFrame LegacyGlobeFrame(ulong sequence, PlanetVector craft, PlanetVector heading,
         (ulong Tick, double Fraction) clock) =>
-        ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), clock.Tick, clock.Fraction),
+        ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), clock.Tick, clock.Fraction), Sky,
             (Length(craft) - FlightBoundary(craft)) / (Descriptor.RadiusMeters + OrbitMeters - FlightBoundary(craft)));
 
     // Without a sky the camera carries no sun direction, so the light must use the same clock as the flight camera.
@@ -1030,6 +1030,14 @@ internal sealed partial class VolumeExploration
         return obstacles.Sweep(LandingFootprint.GearBody(start, up), LandingFootprint.GearBody(end, up)).Status == VolumeQueryStatus.Clear;
     }
 
+    internal const float LegacyGroundFieldOfView = 0.95f;
+
+    internal static (Vector3 Forward, Vector3 Up) LegacyGroundView(PlanetVector position, PlanetVector heading)
+    {
+        var up = Vector3.Normalize(ProceduralGlobe.Float(position));
+        return (Vector3.Normalize(-up + ProceduralGlobe.Float(heading) * 0.35f), up);
+    }
+
     private VolumeCamera FlightCamera(VolumeViewIdentity view, PlanetVector position, PlanetVector heading, ulong tick,
         double fraction = 0)
     {
@@ -1037,11 +1045,11 @@ internal sealed partial class VolumeExploration
         var visualClock = FlightPresentationClock(actualClock, _previewTime);
         if (!ReferenceSky.Enabled && !RenderSkyEnabled)
         {
-            var legacyUp = Vector3.Normalize(ProceduralGlobe.Float(position));
-            var legacyForward = Vector3.Normalize(-legacyUp + ProceduralGlobe.Float(heading) * 0.35f);
+            var (legacyForward, legacyUp) = LegacyGroundView(position, heading);
             var legacyEye = FlightEye(position);
-            return ApplyAtmosphere(new(view, legacyEye, legacyForward, legacyUp, 0.95f,
-                0.08f, FlightViewFarPlane, Vector4.One, Sky), Atmosphere(legacyEye, visualClock.Tick, visualClock.Fraction));
+            // Only the ground around the pad is loaded. This view never reaches the horizon, so beyond that ground lies more of it.
+            return ApplyAtmosphere(new(view, legacyEye, legacyForward, legacyUp, LegacyGroundFieldOfView,
+                0.08f, FlightViewFarPlane, Vector4.One, cave is null ? Sky : CavePlanet.GlobeGround), Atmosphere(legacyEye, visualClock.Tick, visualClock.Fraction));
         }
         var (forward, up) = ProceduralGlobe.ViewBasis(position, heading);
         var eye = FlightEye(position);

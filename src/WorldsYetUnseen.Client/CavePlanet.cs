@@ -142,6 +142,11 @@ internal sealed class CavePlanet
     internal static uint GlobeColor(ushort material) => Pack(GlobeGain *
         (material is Ore or Coal ? Albedo(material) : Vector3.Lerp(Albedo(material), DustTone(0.5f), DustShare)));
 
+    /// <summary>The same color for the ground that is not loaded below a flight.</summary>
+    internal static Vector4 GlobeGround { get; } = ToColor(GlobeColor(ShallowRock));
+
+    private static Vector4 ToColor(uint packed) => new Vector4(packed & 255, packed >> 8 & 255, packed >> 16 & 255, 255) / 255;
+
     /// <summary>The color of the globe at one place. Wide patches with more or less dust let a flight show the movement over the ground.
     /// Around the landing pad the color stays at the mean, so it does not jump when the globe replaces the ground.</summary>
     internal static uint GlobeColor(PlanetVector position, ushort material, PlanetVector pad)

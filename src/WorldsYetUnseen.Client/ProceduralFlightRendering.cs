@@ -832,14 +832,16 @@ internal static partial class ProceduralGlobe
             { Sunlight = camera.Sunlight, Water = camera.Water })
         { Sky = camera.Sky };
 
+    /// <param name="sky">The sky over the ground. It darkens on the way to orbit.</param>
     /// <param name="rise">0 where the globe replaces the ground and 1 in orbit. The view rises with it from the ground below to the
     /// horizon. Looking down all the time, an orbit over even ground filled the window with one color.</param>
     internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere,
-        double rise)
+        Vector4 sky, double rise)
     {
         rise = Math.Clamp(rise, 0, 1);
-        var (forward, up) = ViewBasis(position, heading, (float)(0.65 + 0.85 * rise * rise * (3 - 2 * rise)));
-        return new(sequence, atmosphere?.Sky ?? Space, new RenderScene(Matrix4x4.Identity, atmosphere?.Tint ?? Vector4.One,
+        var share = (float)(rise * rise * (3 - 2 * rise));
+        var (forward, up) = ViewBasis(position, heading, 0.65f + 0.85f * share);
+        return new(sequence, atmosphere?.Sky ?? Vector4.Lerp(sky, Space, share), new RenderScene(Matrix4x4.Identity, atmosphere?.Tint ?? Vector4.One,
             Matrix4x4.CreateLookTo(Float(position), forward, up), FieldOfView, 1f, 10_000f));
     }
 
