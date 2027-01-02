@@ -188,16 +188,20 @@ public static class GameplayAudioRecipes
             slow += (int)(((long)second - slow) * down >> 16);
             // The filters settle before the first sample counts.
             if (frame >= 0)
-                peak = Math.Max(peak, Math.Abs(signal[frame] = (second - slow) >> 8));
+                peak = Math.Max(peak, Math.Abs(signal[frame] = second - slow));
         }
+        for (var frame = 0; frame < seam; frame++)
+            signal[frame] = (int)(((long)signal[frame] * frame + (long)signal[count + frame] * (seam - frame)) / seam);
+        // A short fade is a click in a sound as low as the rumble, so that loop starts where the signal crosses zero.
+        var start = 0;
+        if (sound == GameplaySound.EngineRumble)
+            for (start = 1; signal[start - 1] >= 0 || signal[start] < 0;)
+                start++;
         var samples = new float[count];
         for (var frame = 0; frame < count; frame++)
         {
-            long value = signal[frame];
-            if (frame < seam)
-                value = (value * frame + (long)signal[count + frame] * (seam - frame)) / seam;
-            int fade = Math.Min(32, Math.Min(frame, count - frame - 1));
-            samples[frame] = (int)(value * 32_767 / peak * fade / 32) / 131072f;
+            int fade = start > 0 ? 32 : Math.Min(32, Math.Min(frame, count - frame - 1));
+            samples[frame] = (int)((long)signal[(start + frame) % count] * 32_767 / peak * fade / 32) / 131072f;
         }
         return samples;
     }
