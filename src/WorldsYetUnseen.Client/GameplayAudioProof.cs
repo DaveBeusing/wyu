@@ -70,6 +70,9 @@ internal static class GameplayAudioProof
             VerifyActions(player);
             GameHost.VerifyGameplayActionAudio();
             VerifyRain(player);
+            VerifyThunder(player);
+            VerifyWind(player);
+            VerifyEngine();
             GameHost.VerifyRainAudio();
             GameHost.VerifySnowfall();
             Console.WriteLine("PASS: CPU-only game audio mixer command fixture: original PCM, mute, suspension, machinery, canonical stride and discontinuity guards. Native/publication/save acceptance remains open.");
@@ -156,6 +159,82 @@ internal static class GameplayAudioProof
         for(int i=0;i<2;i++) { audio.RenderProof(samples); audio.Rain(0); }
         audio.RenderProof(samples); audio.RenderProof(samples);
         Check(!Nonzero(samples),"Rain kept sounding after a full queue");
+    }
+    private static void VerifyThunder(PlanetWalkState player)
+    {
+        var samples=new float[512];
+        var source=new PlanetVector(300,4096,0);
+        var clap=new ThunderClap(new(0,1,source,source),source,300);
+        using(var audio=new GameplayAudioRuntime(openDevice:false))
+        {
+            audio.SetLevels(1,1,1,false); audio.Thunder(clap,Thunder.Mix(300,0)); audio.RenderProof(samples);
+            Check(audio.StatisticsProof().StartedVoices==0,"Thunder sounds during a pause");
+            audio.ObserveListener(player,Vector3.UnitX); audio.Thunder(clap,Thunder.Mix(300,0));
+            // The roll swells within a tenth of a second.
+            for(int i=0;i<30;i++) audio.RenderProof(samples);
+            Check(audio.StatisticsProof().StartedVoices==3 && Energy(samples,1)>Energy(samples,0)*4,"Thunder does not come from its bolt");
+            audio.SetLevels(1,1,0,false); audio.RenderProof(samples);
+            Check(!Nonzero(samples),"Thunder ignored the environment level");
+        }
+        using(var audio=new GameplayAudioRuntime(openDevice:false))
+        {
+            audio.SetLevels(1,1,1,false); audio.ObserveListener(player); audio.Thunder(clap,Thunder.Mix(300,1)); audio.RenderProof(samples);
+            Check(audio.StatisticsProof().StartedVoices==1,"Thunder is sharp in a cave");
+        }
+    }
+    private static void VerifyWind(PlanetWalkState player)
+    {
+        using var audio=new GameplayAudioRuntime(openDevice:false);
+        var samples=new float[512];
+        audio.SetLevels(1,1,1,false); audio.Wind(.5f); audio.ObserveListener(player); audio.Wind(0); audio.RenderProof(samples);
+        Check(!Nonzero(samples) && audio.StatisticsProof().StartedVoices==0,"Calm air or a pause started a wind voice");
+        double weak=Level(.2f), strong=Level(1);
+        Check(audio.StatisticsProof().StartedVoices==2 && strong>10*weak && weak>0,"The wind does not follow its strength");
+        audio.SaturateQueueProof(); audio.Wind(0);
+        for(int i=0;i<2;i++) { audio.RenderProof(samples); audio.Wind(0); }
+        audio.RenderProof(samples); audio.RenderProof(samples);
+        Check(!Nonzero(samples),"Wind kept sounding after a full queue");
+
+        double Level(float level)
+        {
+            double sum=0;
+            for(int i=0;i<40;i++) { audio.Wind(level); audio.RenderProof(samples); sum+=Energy(samples,0); }
+            return sum;
+        }
+    }
+    // The whole planned flight without terrain, heard from the cabin.
+    private static void VerifyEngine()
+    {
+        var radius=(double)ReferencePlanet.RadiusMeters;
+        var pad=new PlanetVector(0,radius+20,0);
+        var flight=new ProceduralFlight(radius,pad,new(1,0,0),160);
+        using var audio=new GameplayAudioRuntime(openDevice:false);
+        var samples=new float[512];
+        audio.SetLevels(1,1,1,false); audio.ObserveListener(new(pad,new(1,0,0),default));
+        audio.Rain(1); audio.Wind(1); audio.RenderProof(samples);
+        audio.Cabin(); audio.RenderProof(samples); audio.RenderProof(samples);
+        Check(!Nonzero(samples),"Rain and wind reach into the cabin");
+        float hover=0, highest=0, thin=1;
+        while(flight.Phase!=ProceduralFlightPhase.Landed)
+        {
+            var next=flight.Propose();
+            if(flight.Phase==ProceduralFlightPhase.FinalApproach && FlightVector.Length(next.Position)<=FlightVector.Length(pad))
+                next=next with { Position=pad, Grounded=true };
+            var orbiting=flight.Phase==ProceduralFlightPhase.Orbit;
+            flight.Accept(next);
+            Check(!orbiting || flight.Throttle==0,"The engine burns while the craft coasts");
+            highest=Math.Max(highest,flight.Throttle);
+            if(flight.Phase==ProceduralFlightPhase.FinalApproach) hover=flight.Throttle;
+            var pressure=CraftExhaust.AirPressure(FlightVector.Length(flight.State.Position)-radius,1,160);
+            thin=Math.Min(thin,pressure);
+            if(flight.Tick%12!=0) continue;
+            audio.Engine(CraftExhaust.Sound(flight.Throttle,pressure)); audio.RenderProof(samples); audio.RenderProof(samples);
+            Check(Nonzero(samples)==flight.Throttle>0,$"The engine does not sound like its thrust in {flight.Phase} at tick {flight.Tick}");
+        }
+        Check(flight.Throttle==0 && hover is >.2f and <.5f && highest<=1 && thin<.01f,$"Thrust {hover} above the pad, {highest} at most, air {thin} in orbit");
+        audio.Engine(default); audio.RenderProof(samples); audio.RenderProof(samples);
+        Check(!Nonzero(samples) && audio.StatisticsProof().StartedVoices==6,"The engine keeps running after the touchdown");
+        Console.WriteLine(FormattableString.Invariant($"PASS: engine of a flight of {flight.Tick/60} s: {hover:F2} of the thrust above the pad, {highest:F2} at most, silent in orbit and on the ground."));
     }
     private static void VerifyListenerStereo()
     {

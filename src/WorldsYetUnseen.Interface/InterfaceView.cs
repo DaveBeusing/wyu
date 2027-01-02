@@ -25,30 +25,41 @@ public abstract class InterfaceView<TState>(ITextMeasure measure) : IInterfaceVi
     private readonly StringBuilder _text = new();
     private TState? _state;
     private InterfacePage _page;
-    private bool _described;
+    private bool _drawn;
+    private string? _mirror;
 
     public ReadOnlySpan<Mark> Marks => _sketch.Marks;
-    public string Mirror { get; private set; } = "";
+    // A view that moves with the camera changes in every frame, but few ask for its text.
+    public string Mirror
+    {
+        get
+        {
+            if (_mirror is not null || !_drawn)
+                return _mirror ?? "";
+            _text.Clear();
+            Describe(_state!, _text);
+            return _mirror = _text.ToString().TrimEnd();
+        }
+    }
+
     public int Revision { get; private set; }
 
     /// <returns>False when nothing changed.</returns>
     public bool Update(TState state, in InterfacePage page)
     {
-        ArgumentNullException.ThrowIfNull(state);
-        var sameState = _described && state.Equals(_state);
+        // ThrowIfNull would box a struct in every frame.
+        if (state is null)
+            throw new ArgumentNullException(nameof(state));
+        var sameState = _drawn && state.Equals(_state);
         if (sameState && page == _page)
             return false;
         // An error in a view must not leave its half drawing behind as if it were current.
-        _described = false;
+        _drawn = false;
         _sketch.Clear();
         Draw(state, page, _sketch);
         if (!sameState)
-        {
-            _text.Clear();
-            Describe(state, _text);
-            Mirror = _text.ToString().TrimEnd();
-        }
-        (_state, _page, _described) = (state, page, true);
+            _mirror = null;
+        (_state, _page, _drawn) = (state, page, true);
         Revision++;
         return true;
     }

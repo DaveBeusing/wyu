@@ -75,7 +75,7 @@ internal readonly record struct ProceduralLanding(PlanetVector Foot, ulong Revis
         var radius = Length(foot);
         if (!double.IsFinite(radius) || Math.Abs(radius - checkpoint.Planet.RadiusMeters) >
                 (checkpoint.Planet.PlanetId == ReferencePlanet.SummitSeaId ? ReferencePlanet.SummitSeaHighestGround + 8 : 64) ||
-            revision != checkpoint.TerrainRevision || tick is <= 0 or > 30_000 ||
+            revision != checkpoint.TerrainRevision || tick is <= 0 or > ProceduralFlight.StepLimit ||
             Length(Subtract(foot, checkpoint.Player.Value.Position)) > 16)
             return SaveGameValidation.Malformed;
         landed = new(foot, revision, tick);

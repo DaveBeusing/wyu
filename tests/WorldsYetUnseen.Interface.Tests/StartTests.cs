@@ -97,6 +97,21 @@ internal static class StartTests
             page.Actions[1].Unavailable is null == page.Items[2].Error is null && page.Actions[1].Unavailable is null;
     }
 
+    internal static void RenamingStartsInTheField()
+    {
+        var page = StartPages.RenamePage("World 01234567", "Ab");
+        var menu = new Menu();
+        menu.Show(page, Wide);
+        menu.Type("unknown");
+        Check(!menu.WantsText, "An unknown field opens");
+        menu.Type(StartPages.Name);
+        Check(menu.Show(page, Wide) is { Mode: MenuMode.Edit, Draft: "Ab", Caret: 2, IsMarked: true } && menu.WantsText, "The field is not open");
+        menu.Handle([MenuEvent.Type(new('c'))]);
+        menu.Show(page, Wide);
+        var requests = menu.Handle([MenuEvent.Press(MenuKey.Enter)]);
+        Check(requests is [{ Kind: MenuRequestKind.Type, Id: StartPages.Name, Text: "c" }] && !menu.WantsText, "The name is lost");
+    }
+
     internal static void LoadingInventsNoProgress()
     {
         var unknown = Draw(new("Summit Sea", "Starting the graphics"));

@@ -35,19 +35,29 @@ The Long Dark works in a similar way: [most elements are contextual, color is us
 | Top center | Compass with home, waypoint and bundle | while a target is set |
 | Bottom left | Health, warmth, air, later hunger, radiation and injuries | while not normal |
 | Lower center | Up to three notices, flight instruments | 4.5 s, or as long as the cause lasts |
-| Bottom right | Tool, load, gained items | 4 s after a change, while building or overloaded |
+| Bottom right | Tool, load, gained items | 4 s after a change or while overloaded |
+| Lower edge | Building strip | while building |
 
 HUD setting: **contextual** (standard), **always on**, **reticle and warnings only**. Warnings about lost health cannot be turned off.
+
+A device in view shows its own values first and then its network, two bars in a row: what it holds, the progress of the next piece, the power that is made and used, and the stored charge. Each bar has a name and a number. Made and used share one scale. A shortage or a missing cable stands below in words. In a small window the network goes first, then the description, and the keys and the warning stay.
+
+The building strip names the block, what the player carries and needs of each material and how much is missing, then why the preview can or cannot be placed, then the nine keys with the number of blocks that the carried material pays for. The space between reticle and strip stays free for the preview, so notices stand at the top below the compass while the strip is open, and health and load step above it where the window is narrow. In the compact layout the nine keys show only their picture, and a long key name, such as Num 1, takes the line of the block name.
 
 Menus share one frame: tabs at the top, lists on the left, details and actions on the right, keys at the place where they work. The world stays visible and darkened behind them. Whether it pauses follows the rules of today.
 
 All menus use the same controls and the same behavior, `Menu` in the Interface project:
 
 - There is one focus for arrow keys, Tab and mouse. It is a filled row with a bar, so it does not depend on the color. Each page keeps its focus while another page lies on top.
-- The pointer only outlines what it is over. A press moves the focus.
+- The pointer only outlines what it is over, and a thing that always has a frame gets a thicker one. A press moves the focus.
 - An entry that cannot be used stays in the list with a lock, can take the focus and says why.
 - The wheel moves the list, and the selected row stays in view.
-- What cannot be undone asks first, and the question starts on the safe answer.
+- What cannot be undone asks first, and the question starts on the safe answer. A warning about something that can be undone starts on the other one, so Enter goes on.
+- A page can have a second list beside the first one, a row of slots and up to two bars. The actions belong to the last entry that was selected in a list or slot, and this entry stays marked. In the compact layout only the list in use shows, and its heading and the other one lead back and forth.
+- Rows that move something are only selected by a click. Enter or a double click uses them.
+- Bars of a limit end at 120 % and mark 100 %. Bars of progress end at 100 % without a mark. The change of the selected action shows before it happens: filled behind a dark gap when it adds, as a frame when it takes away.
+- The note beside a heading gets a warning sign when it names a shortage. Missing things show as a number for each item.
+- A page that only asks for a name starts in its text field. A wrong name keeps the text and says why.
 - Enter and mouse presses only count for what has already been drawn. Escape goes one step back.
 
 ## Colors
@@ -65,7 +75,7 @@ Contrast on the panel, in front of a black and in front of a white scene:
 | Heat | `#FF9A5C` | Heat | 8.9 or more | 5.9 |
 | Good | `#8FD19E` | Done, recovering | 10.4 or more | 7.0 |
 
-The black column is measured on solid Ink. A panel over a black scene is darker still. Selected rows are Signal with Ink as text. Color is never the only sign: each state also has an icon, a name and a shape. High contrast uses solid panels and brings every text to at least 7:1, so Danger, Signal, Muted, Cold and Heat need lighter values there where the panel alone is not enough.
+The black column is measured on solid Ink. A panel over a black scene is darker still. Selected rows are Signal with Ink as text. Color is never the only sign: each state also has an icon, a name or a shape. `StateSignTests` takes all colors away and compares the states, and the previews show every view as people with protanopia, deuteranopia and tritanopia see it. High contrast uses solid panels and brings every text to at least 7:1, so Danger, Signal, Muted, Cold and Heat need lighter values there where the panel alone is not enough.
 
 ## Type and size
 

@@ -44,7 +44,7 @@ public static class PausePages
                 },
                 new MenuButton(Settings, "Settings") { Unavailable = busy },
                 new MenuButton(Controls, "Controls") { Unavailable = busy, Detail = "See and change the keys." },
-                new MenuButton(Leave, "Leave") { Unavailable = busy, Detail = "Back to the start menu." },
+                new MenuButton(Leave, "Leave") { Unavailable = busy, Detail = "End the game." },
             ],
             Notice = state.Saving switch
             {

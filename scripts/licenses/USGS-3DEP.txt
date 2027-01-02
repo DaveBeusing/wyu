@@ -1,0 +1,15 @@
+Mountain relief of Summit Sea
+
+Map services and data available from U.S. Geological Survey, National Geospatial Program.
+
+The mountains are made from the 1/3 arc-second digital elevation models of the
+3D Elevation Program, which are in the public domain: tiles n44w111, n49w122,
+n38w120, n37w119 and n49w114.
+
+Changes: parts of 12.5 km were cut out, resampled to points 28 m apart, scaled in
+height, sharpened and reduced to 13 bits. The game shrinks, turns, mixes and
+reshapes them. They no longer show the real ground and must not be used for
+navigation or any other real purpose.
+
+The U.S. Geological Survey has neither approved nor endorsed these changes or this
+game. It gives no warranty for the data.

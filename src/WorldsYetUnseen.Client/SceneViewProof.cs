@@ -106,7 +106,7 @@ internal static class SceneViewProof
             "Both orbit views must hold the same craft.");
         planet = Planet(orbit);
         var pad = orbit.Starts(planet).First();
-        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, orbit.StartHeading(planet, pad));
+        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, orbit.StartHeading(planet, pad), planet.OrbitMeters);
         while (flight.Tick < orbit.Orbit!.Value.FlightTick)
             flight.Accept(flight.Propose());
         var up = Vector3.Normalize(ProceduralGlobe.Float(flight.State.Position));

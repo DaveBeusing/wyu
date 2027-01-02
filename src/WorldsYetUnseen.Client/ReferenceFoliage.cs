@@ -41,7 +41,11 @@ internal static partial class ReferenceFoliage
     internal static readonly Vector2 SolidNeedles = new(77.0f / 128, 68.0f / 128);
     internal const float SolidNeedlesExtent = 2.5f / 128;
 
-    private readonly record struct Corner(Vector3 Position, Vector3 Normal, Vector3 Color, Vector2 Uv);
+    private readonly record struct Corner(Vector3 Position, Vector3 Normal, Vector3 Color, Vector2 Uv)
+    {
+        internal SwayBranch Branch { get; init; }
+        internal Vector3? LeafRoot { get; init; }
+    }
 
     private static readonly Lazy<D3D12PropAsset> LazyTexturedTree = new(CreateTexturedTree);
 
@@ -283,11 +287,13 @@ internal static partial class ReferenceFoliage
             var reach = Reach(share) * length + 0.12f;
             var foot = CrownHeight(share) + reach * 0.34f;
             var width = reach * 2.6f / branches;
+            var first = corners.Count;
             Twig(0.05f, 0.30f, Along(1), 0.52f, 1, 0.60f);
             Twig(0.08f, 0.65f, Along(0.62f) + Side(-1), 0.62f, 0.90f, 0.60f);
             Twig(0.08f, 0.65f, Along(0.62f) + Side(1), 0.62f, 0.90f, -0.60f);
             var hand = (branches + (int)(angle * 7) & 1) * 2 - 1;
             Twig(0.48f, 0.72f, Along(0.90f) + 0.62f * Side(hand), 0.75f, 0.96f, 0);
+            Hang(corners, first, SwayBranch.Between(Along(0), Along(1), 1 - 0.5f * share));
 
             void Twig(float from, float to, Vector3 tip, float inside, float outside, float broad)
             {
@@ -308,6 +314,7 @@ internal static partial class ReferenceFoliage
             var reach = Reach(share) * length + 0.06f;
             var height = CrownHeight(share);
             var width = reach * 2.6f / branches;
+            var first = corners.Count;
             // The upper branches rise, the lower ones hang.
             var root = Vector3.UnitY * (height + reach * 0.40f);
             // The sun already shades a mapped branch.
@@ -325,6 +332,7 @@ internal static partial class ReferenceFoliage
             corners.AddRange([innerTop, outerTop, leftTop, innerTop, rightTop, outerTop]);
             var inner = innerTop with { Position = root - Vector3.UnitY * (reach * 0.32f) };
             corners.AddRange([Below(inner), Below(leftTop), Below(outerTop), Below(inner), Below(outerTop), Below(rightTop)]);
+            Hang(corners, first, SwayBranch.Between(root, tip, 1 - 0.5f * share));
 
             Corner Below(Corner corner) => corner with
             {

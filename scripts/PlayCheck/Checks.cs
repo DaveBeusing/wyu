@@ -8,13 +8,16 @@ namespace WorldsYetUnseen.PlayCheck;
 /// <param name="OnRequest">A long run that starts only when it is named.</param>
 internal sealed record PlayRun(string Name, int Seconds, Action<Checks> Body, bool OnRequest = false);
 
-/// <param name="start">Starts the game with arguments and environment variables.</param>
 /// <param name="contains">Whether the checked build contains a name. For features that no panel shows.</param>
-internal sealed class Checks(Report report, string data, Func<string[], Dictionary<string, string>, IGame> start, Func<string, bool> contains)
+/// <param name="gameInterface">All runs use the interface inside the game instead of the separate panels.</param>
+/// <param name="launch">Starts the game with exactly these arguments and environment variables.</param>
+internal sealed partial class Checks(Report report, string data, Func<string, bool> contains, bool gameInterface,
+    Func<string[], Dictionary<string, string>, IGame> launch)
 {
     // The most telling runs come first, so an early stop loses little. Later runs may use the world of an earlier one.
     internal static readonly PlayRun[] All =
     [
+        new("interface", 190, static checks => checks.InterfaceInTheGame(), OnRequest: true),
         new("menus", 12, static checks => checks.Menus()),
         new("name", 45, static checks => checks.NameAndEffects()),
         new("open-valley", 20, static checks =>
@@ -54,6 +57,8 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     private static readonly Region ShadowArea = new(Left, .5, Right, .95);
     // An estimate until the first run on the reference machine: one near tree shadow alone covers more.
     private const double ShadowLevels = 8, MinimumShadowShare = .02;
+    private readonly Func<string[], Dictionary<string, string>, IGame> start =
+        gameInterface ? (arguments, environment) => launch([.. arguments, InterfaceOption], environment) : launch;
     private string _run = "";
 
     private string Worlds => Path.Combine(data, "horizon");
@@ -62,7 +67,10 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     internal void Run(PlayRun run)
     {
         _run = run.Name;
+        _logStart = File.Exists(GameLog) ? new FileInfo(GameLog).Length : 0;
         run.Body(this);
+        if (gameInterface)
+            InterfaceStays();
     }
 
     private void Menus()
@@ -388,7 +396,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         Check($"Fading plants stay within the draw limit at {view}", 44, Invariant($"at most {MaximumFadeDraws:0} draws while the world appears and while walking"), () =>
         {
             RequireFeature(contains(FadeOption), "This build does not fade plants.");
-            var draws = MenuText.PeakPropDraws(File.ReadAllText(Path.Combine(report.Root, "client.log")));
+            var draws = MenuText.PeakPropDraws(File.ReadAllText(GameLog));
             Require(draws is > 0 and <= MaximumFadeDraws, Invariant($"{draws ?? 0:0} draws"));
             return Invariant($"{draws:0} draws");
         });
@@ -718,6 +726,10 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
                 Require(row.EndsWith("· shown", StringComparison.Ordinal) && MenuText.NumberAfter(row, "Waypoint 1 · ") is { } seen &&
                     Math.Abs(seen - away) <= 5, Invariant($"\"{row}\", {away:F1} m before"));
                 game.Press(Key.X);
+                game.UntilText("> Cancel");
+                game.Press(Key.Right);
+                game.UntilText("> Delete");
+                game.Press(Key.Enter);
                 game.UntilText("Waypoint 1 deleted.");
                 game.UntilText("Waypoints 0/16");
                 return $"{row}, then deleted";
@@ -870,11 +882,11 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
     {
         game.Press(Key.I);
         game.UntilText("Inventory · Carried");
-        for (var row = 0; row < 8 && !game.Sidebar.Contains(" Tool ×", StringComparison.Ordinal); row++)
+        for (var row = 0; row < 8 && !game.Sidebar.Contains("> Tool ×", StringComparison.Ordinal); row++)
             game.Press(Key.Down);
-        game.UntilText(" Tool ×");
+        game.UntilText("> Tool ×");
         game.Press(Key.E);
-        game.UntilText("Inventory updated.");
+        game.UntilText("Put on: Tool ×1.");
         game.Press(Key.I);
         game.Until(() => !game.Sidebar.Contains("Inventory", StringComparison.Ordinal), "the closed inventory");
     }
@@ -951,7 +963,7 @@ internal sealed class Checks(Report report, string data, Func<string[], Dictiona
         });
         Check(counted, 44, "at least one prop in the shadow maps", () =>
         {
-            var props = MenuText.PeakPropShadows(File.ReadAllText(Path.Combine(report.Root, "client.log")));
+            var props = MenuText.PeakPropShadows(File.ReadAllText(GameLog));
             Require(props is > 0, "none");
             return Invariant($"at most {props:0} in one frame");
         });

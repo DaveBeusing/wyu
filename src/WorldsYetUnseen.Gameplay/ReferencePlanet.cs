@@ -14,7 +14,14 @@ public enum ReferenceTerrainMaterial : ushort
 public readonly record struct ReferenceSpawn(PlanetVector Foot, VolumePublicationInfo Terrain);
 
 /// <summary>Worlds without caves. The first one is Far Horizon, whose ground never changes.</summary>
-public enum ReferenceWorld : byte { FarHorizon, SummitSea }
+public enum ReferenceWorld : byte
+{
+    FarHorizon,
+    /// <summary>Summit Sea with low, smooth mountains, as older worlds keep it.</summary>
+    SummitSea,
+    /// <summary>Summit Sea as new games get it, with mountains of up to 800 m after the relief of real ones.</summary>
+    AlpineSummitSea,
+}
 
 public sealed partial class ReferencePlanet
 {
@@ -50,12 +57,13 @@ public sealed partial class ReferencePlanet
         World = world;
         // The search reads many places, and the beacon, the plants and the start all ask for it.
         _shore = new(() => FindShores().Cast<PlanetVector?>().FirstOrDefault());
-        if (world == ReferenceWorld.SummitSea)
+        if (HasSea)
         {
+            var ground = world == ReferenceWorld.SummitSea ? SmoothGround : AlpineGround.Value;
             Descriptor = new(worldId, SummitSeaId, seed, PlanetDensityField.DepositGeneratorVersion,
-                PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, Ground.ParameterSha256, SummitSeaRadiusMeters);
-            Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, Ground);
-            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes);
+                PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, ground.ParameterSha256, SummitSeaRadiusMeters);
+            Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, ground);
+            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes, HasHighMountains);
             return;
         }
         if (world != ReferenceWorld.FarHorizon)

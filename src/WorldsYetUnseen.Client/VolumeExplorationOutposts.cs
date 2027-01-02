@@ -64,7 +64,7 @@ internal sealed partial class VolumeExploration
                 {
                     Items = searched.Inventory, Outposts = searched.Outposts, OreApproval = null
                 }, token).ConfigureAwait(false)
-                    ? ($"Found {string.Join(" and ", searched.Received.Select(static found => $"{found.Quantity} {LowerName(found.Item)}"))}.", HudSeverity.Hint)
+                    ? ($"Found {string.Join(" and ", searched.Received.Select(static found => $"{found.Quantity} {DeviceWork.LowerName(found.Item)}"))}.", HudSeverity.Hint)
                     : ("The change was held. Nothing changed. Try again.", HudSeverity.Warning),
                 ConstructionStatus.SaveBudget => ("This world cannot keep more changes of old outposts.", HudSeverity.Warning),
                 _ => ("Your load is full. Make room first.", HudSeverity.Warning),

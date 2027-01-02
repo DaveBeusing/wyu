@@ -11,6 +11,9 @@ internal readonly record struct DisplayScale(uint Dpi)
     // Windows reports zero for a window that is already gone.
     private uint Effective => Dpi == 0 ? StandardDpi : Dpi;
 
+    /// <summary>Pixels for one unit.</summary>
+    internal float Factor => Effective / (float)StandardDpi;
+
     internal int Pixels(int units) => (int)Math.Round(units * (double)Effective / StandardDpi);
     internal (int Width, int Height) Pixels((int Width, int Height) units) => (Pixels(units.Width), Pixels(units.Height));
 
