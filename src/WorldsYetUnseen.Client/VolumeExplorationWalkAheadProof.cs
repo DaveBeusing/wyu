@@ -232,7 +232,9 @@ internal sealed partial class VolumeExploration
             var ready = build.IsCompletedSuccessfully;
             var taken = await build.ConfigureAwait(false);
             var started = Stopwatch.GetTimestamp();
-            var full = PlanetDistantTerrain.Build(exploration.Field, selection, taken.RangeMeters, token);
+            // New patches too, so that the kept ones are compared with the field.
+            PlanetHorizon? patches = null;
+            var full = BuildDistantTerrain(planet, exploration.Field, ref patches, selection, taken.RangeMeters, token);
             if (!known)
             {
                 hillWindows++;

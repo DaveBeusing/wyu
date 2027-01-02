@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "licenseUrl": "https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map",
+  "acknowledgment": "Map services and data available from U.S. Geological Survey, National Geospatial Program.",
+  "assets": [
+    {
+      "file": "teton.relief.br",
+      "sourceUrl": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n44w111/USGS_13_n44w111.tif",
+      "license": "Public domain (U.S. Government work)",
+      "sourceSha256": "4b2b5a46a724e8b0f1324d0b74089be62ec09e4e0791ff0f52cd43829579b12f",
+      "outputSha256": "acf97e136739af53497fb9bbffb0210b7e6c859069a6c6736b0bea060edf7906"
+    },
+    {
+      "file": "shuksan.relief.br",
+      "sourceUrl": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n49w122/USGS_13_n49w122.tif",
+      "license": "Public domain (U.S. Government work)",
+      "sourceSha256": "f0c67d4ee5e2ee67e652bd512c590f609ce3c5766a6d38a23fd460abb6804d73",
+      "outputSha256": "fefa55b2f0f7b9b8ac7e8bfad535ccc6d170859544fe33ef89fd2ebed0bb2151"
+    },
+    {
+      "file": "yosemite.relief.br",
+      "sourceUrl": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n38w120/USGS_13_n38w120.tif",
+      "license": "Public domain (U.S. Government work)",
+      "sourceSha256": "a87398160cbf7afe39e6a6cc83358a6d3be7fa9cc83a3656a83ee7ebcb504e17",
+      "outputSha256": "1f0352368aab0b7dd784acc2175cf8f3c951d7da4c543520c9eaaea8332b4085"
+    },
+    {
+      "file": "whitney.relief.br",
+      "sourceUrl": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n37w119/USGS_13_n37w119.tif",
+      "license": "Public domain (U.S. Government work)",
+      "sourceSha256": "c8be4fc0bd3e017a25cb5806ea3637d926dc3a878c21fd354664868361b9e3d7",
+      "outputSha256": "625ab4ea81e6334f403287e4b3f17aee9af09d9150a773caad2dadae6c81f53d"
+    },
+    {
+      "file": "glacier.relief.br",
+      "sourceUrl": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n49w114/USGS_13_n49w114.tif",
+      "license": "Public domain (U.S. Government work)",
+      "sourceSha256": "a87d8a0f6a79083a9cdabe9b67227229a7f8154433170be985105fd9167b61a9",
+      "outputSha256": "70350370d76c712ffa7bce3d41b69a9478a1de1e0c57ba8ada082a1e2ab0357e"
+    }
+  ]
+}
