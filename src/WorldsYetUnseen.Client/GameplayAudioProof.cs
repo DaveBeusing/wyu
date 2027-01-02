@@ -207,7 +207,7 @@ internal static class GameplayAudioProof
     {
         var radius=(double)ReferencePlanet.RadiusMeters;
         var pad=new PlanetVector(0,radius+20,0);
-        var flight=new ProceduralFlight(radius,pad,new(1,0,0));
+        var flight=new ProceduralFlight(radius,pad,new(1,0,0),160);
         using var audio=new GameplayAudioRuntime(openDevice:false);
         var samples=new float[512];
         audio.SetLevels(1,1,1,false); audio.ObserveListener(new(pad,new(1,0,0),default));
