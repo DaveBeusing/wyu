@@ -46,15 +46,16 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
     private const string DistantProps = "DistantInstanceCapacity";
     private const string FadeOption = "WYU_WP16_FADE", DrawPeakOption = "WYU_WP16_DRAW_PEAK";
     private const string GravelOption = "WYU_GRAVEL_GROUND", ShadowOption = "--preview-prop-shadows", ShadowRow = "Tree and rock shadows";
+    private const string ShadowView = "valley-morning-shadows", CoverOption = "WYU_GROUND_COVER";
     private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
     // The engine drops the fade above 2,048 fading runs. Every run is one draw, so this keeps a margin.
     private const double MaximumFadeDraws = 1500;
     // Text panels cover the left side, at 150 % display scale up to 56 % of the width. Pictures are measured to the right of them.
     private const double Left = .58, Right = .98;
     private static readonly Region View = new(Left, .1, Right, .95), GroundArea = new(Left, .7, Right, .95);
-    // Trees and rocks stand in the lower half of open-valley, and the low sun throws their shadows towards the eye.
+    // Trees and rocks stand in the lower half of valley-morning, and the sun throws their shadows towards the eye.
     private static readonly Region ShadowArea = new(Left, .5, Right, .95);
-    // An estimate until the first run on the reference machine: one near tree shadow alone covers more.
+    // Traced on the CPU from the terrain and plants of the game, the shadows darken 21 to 24 % of this region.
     private const double ShadowLevels = 8, MinimumShadowShare = .02;
     private readonly Func<string[], Dictionary<string, string>, IGame> start =
         gameInterface ? (arguments, environment) => launch([.. arguments, InterfaceOption], environment) : launch;
@@ -952,8 +953,15 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
             Check(shown, 44, limit, () => throw new FeatureMissingException("This build has no shadows of trees and rocks."));
             return;
         }
-        var without = Show("open-valley", "shadows-off", "Trees and rocks without shadows, the default", []);
-        var with = Show("open-valley-shadows", "shadows-on", "The same place with shadows of trees and rocks", new() { [DrawPeakOption] = "1" });
+        if (!contains(ShadowView))
+        {
+            Check(shown, 44, limit, () => throw new FeatureMissingException("This build has no view for these shadows."));
+            return;
+        }
+        // Grass and ground cover receive no shadows and hide almost half of the ground, so both pictures leave the cover out.
+        var without = Show("valley-morning", "shadows-off", "Trees and rocks without shadows, the default", new() { [CoverOption] = "off" });
+        var with = Show(ShadowView, "shadows-on", "The same place with shadows of trees and rocks",
+            new() { [CoverOption] = "off", [DrawPeakOption] = "1" });
         Check(shown, 44, limit, () =>
         {
             var share = with.Darkened(without, ShadowArea, ShadowLevels);
