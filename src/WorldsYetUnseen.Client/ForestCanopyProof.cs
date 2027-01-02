@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Groundwork.Rendering;
 using Groundwork.Voxels;
@@ -41,10 +42,65 @@ internal static class ForestCanopyProof
                 return (area * edge * edge / turns, color / (float)area, height / area);
             }
         }
-        foreach (var seed in new ulong[] { 42 })
-            new ReferenceProps(new(Guid.NewGuid(), seed, ReferenceWorld.SummitSea), distant: true, plants: true).VerifyCanopy();
+        var planet = new ReferencePlanet(Guid.NewGuid(), 42, ReferenceWorld.SummitSea);
+        new ReferenceProps(planet, distant: true, plants: true).VerifyCanopy();
+        VerifyDistantGround(planet);
         Console.WriteLine("PASS: the canopy of a forest has the cover, height and color of its trees.");
         return 0;
+    }
+
+    // The ground around windows in forests, as the game builds it.
+    private static void VerifyDistantGround(ReferencePlanet planet)
+    {
+        var biomes = new ReferenceBiomes(planet);
+        var radius = planet.Descriptor.RadiusMeters;
+        var random = new Random(3);
+        var (windows, higher, build, dress, near) = (0, 0, 0d, 0d, 0d);
+        while (windows < 6)
+        {
+            var up = Unit(new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5));
+            var foot = Scale(up, radius + planet.DistantHeight(Scale(up, radius)));
+            if (Length(foot) < radius + 5 || ReferencePlants.TreeShare(planet.Climate!.Evaluate(foot).Weights) < .9)
+                continue;
+            var aside = Math.Abs(up.X) < .8 ? new PlanetVector(1, 0, 0) : new PlanetVector(0, 1, 0);
+            var selection = VolumeStreamingSelection.Select(planet.Descriptor, foot, Unit(Subtract(aside, Scale(up, Dot(aside, up)))));
+            var started = Stopwatch.GetTimestamp();
+            var ground = PlanetDistantTerrain.Build(planet.Field, selection, VolumeExploration.FlightDistantTerrainRange(planet));
+            var built = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            started = Stopwatch.GetTimestamp();
+            var drawn = VolumeExploration.WithForests(ground, biomes, null, default);
+            var dressed = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            var bare = ground.Mesh.Triangles;
+            var wooded = drawn.Mesh.Triangles;
+            Check(bare.Length == wooded.Length, "A forest changes the triangles of the ground.");
+            // The renderer colors each corner of each triangle if the ground has no colors.
+            started = Stopwatch.GetTimestamp();
+            var sum = 0u;
+            foreach (ref readonly var triangle in bare)
+                sum += Color(triangle.A) + Color(triangle.B) + Color(triangle.C);
+            var colored = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            for (var index = 0; index < bare.Length; index++)
+            {
+                var rise = Length(Place(drawn, wooded[index].A)) - Length(Place(ground, bare[index].A));
+                Check(rise is > -.01 and < 8, $"Forest ground rises by {rise} m.");
+                higher += rise > .3 ? 1 : 0;
+            }
+            // The first window also prepares the tables.
+            if (windows++ > 0)
+                (build, dress, near) = (build + built / 5, dress + dressed / 5, near + colored / 5);
+            GC.KeepAlive(sum);
+
+            uint Color(in VolumeVertex vertex) => biomes.Color(Place(ground, vertex), vertex.Normal, vertex.Material);
+        }
+        Check(higher > 1000, "Forests do not rise behind the single trees.");
+        Console.WriteLine($"Distant ground of {windows} forests: {build:F0} ms, its forests {dress:F0} ms on {Environment.ProcessorCount} threads. " +
+            $"They replace {near:F0} ms on the thread of the renderer.");
+
+        static PlanetVector Place(PlanetDistantTerrain ground, in VolumeVertex vertex)
+        {
+            var origin = ground.Mesh.Origin;
+            return new(origin.X + vertex.Position.X, origin.Y + vertex.Position.Y, origin.Z + vertex.Position.Z);
+        }
     }
 
     internal static bool Near(double expected, double actual, double limit) => Math.Abs(expected - actual) <= limit * Math.Abs(actual);
@@ -132,6 +188,9 @@ internal sealed partial class ReferenceProps
         var climate = planet.Climate!;
         var meshes = new Dictionary<ReferencePlant, Groundwork.Rendering.RenderMesh>();
         var sums = new Dictionary<ClimateZone, (int Count, double[] Trees, double[] Places)>();
+        // Size of the trees that the hills leave out at a distance, and what the canopy holds instead.
+        double[] rings = [113, 150, 180, 220, 300, 380, 420];
+        var (all, gone, held) = (0d, new double[rings.Length], new double[rings.Length]);
         for (var patch = 0; patch < patches; patch++)
         {
             var middle = Scale(Unit(new(random.NextDouble() - .5, random.NextDouble() - .5, random.NextDouble() - .5)), radius);
@@ -157,6 +216,16 @@ internal sealed partial class ReferenceProps
                     var kind = ReferencePlants.Choose(climate.Evaluate(Scale(up, radius + height)), _groves, up, height, ordinal, hash, out var size);
                     if (!ReferencePlants.IsTree(kind))
                         continue;
+                    var (weight, local) = (size * size, climate.Evaluate(Scale(up, radius + height)).Weights);
+                    var (allowed, density) = (ReferencePlants.TreeShare(local), _groves.Density(up, ReferencePlants.TreeShare(local)));
+                    all += weight;
+                    for (var ring = 0; ring < rings.Length; ring++)
+                    {
+                        var distance = rings[ring];
+                        gone[ring] += distance > (ordinal < 5 ? DistantFilledRangeMeters : DistantTreeRangeMeters) ||
+                            Rank(hash) * distance * distance > DistantFullDensityMeters * DistantFullDensityMeters ? weight : 0;
+                        held[ring] += weight * ReferenceCanopy.Missing(allowed, density, distance);
+                    }
                     if (!meshes.TryGetValue(kind, out var mesh))
                         meshes.Add(kind, mesh = ForestCanopyProof.Mesh(kind));
                     foreach (var map in maps)
@@ -177,6 +246,11 @@ internal sealed partial class ReferenceProps
                 Sum(sum.Places, ReferenceCanopy.At(own.Weights, share, _groves, up, height, 1), 1d / (steps * steps));
             }
             sums[sample.Dominant] = sum with { Count = sum.Count + 1 };
+        }
+        for (var ring = 0; ring < rings.Length; ring++)
+        {
+            Console.WriteLine(FormattableString.Invariant($"{rings[ring]} m: {gone[ring] / all:F3} of the trees are missing, the canopy holds {held[ring] / all:F3}"));
+            ForestCanopyProof.Check(Math.Abs(gone[ring] - held[ring]) < .02 * all, $"The canopy does not stand for the trees that are missing at {rings[ring]} m.");
         }
         var checkedZones = 0;
         foreach (var (zone, sum) in sums.OrderBy(pair => pair.Key))

@@ -67,7 +67,7 @@ The globe in flight draws no trees. `ReferenceCanopy` gives its hills and its gr
 
 Crowns hide far more ground from the side than from above. The rule uses a view 34 degrees below the horizon, which is the middle of the picture in flight. The size and color of each kind of crown are measured on the near models, and `--forest-canopy-proof` measures them again. Where trees cover at least 5 % of the ground, cover, height and color stay within 7 % of the placed trees. Ground that a player has edited still counts as forest in the globe. The means of groups and clearings are worked out once, on the worker that builds the first globe, in about 75 ms.
 
-The hills within 400 m draw single trees, and the ground behind them in the same mesh shows no forest yet. Both take their color from one callback that must not depend on the camera, so crowns there would also color the ground under near trees.
+On foot the hills draw single trees up to 400 m from the middle of the terrain window. They thin out beyond 112 m, and beyond 200 m the trees on grass places are missing. `VolumeExploration.WithForests` gives the ground there the crowns of exactly those trees that are missing, so trees and ground together keep the same forest at every distance. From 400 to 500 m the ground also rises to the mean height of crowns and gaps, about 1 m. Nearer it stays where it is, or it would bury the last trees. The hills in flight rise in the same way. Cells wider than a group of trees take the mean of groups and clearings. The work runs on the worker that builds the hills, and the renderer no longer asks for the color of each corner of each triangle.
 
 ### Ground cover
 

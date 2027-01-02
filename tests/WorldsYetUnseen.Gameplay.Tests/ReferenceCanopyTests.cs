@@ -49,6 +49,7 @@ internal static class ReferenceCanopyTests
         var groves = new ReferenceGroves(42, planet.Descriptor.RadiusMeters);
         var random = new Random(9);
         var worst = 0f;
+        var (risen, rise) = (0d, 0d);
         int wooded = 0, walls = 0, bare = 0;
         for (var index = 0; index < 20_000; index++)
         {
@@ -79,12 +80,21 @@ internal static class ReferenceCanopyTests
                 var mixed = Vector3.Lerp(Bytes(ground), 255 * canopy.Color, (float)canopy.Cover);
                 worst = Math.Max(worst, Vector3.Distance(Bytes(shown), mixed));
             }
+            // Around the player single trees stand, far behind them only the canopy.
+            var (close, low) = biomes.DistantSurface(place, normal, 1, ReferenceCanopy.FullTreesMeters, 8);
+            var (far, high) = biomes.DistantSurface(place, normal, 1, 5000, 8);
+            Check(close == biomes.Surface(place, normal, 1) && low == 0, "Ground under single trees shows their crowns.");
+            Check((far | 0xff000000) == shown, "Distant ground differs from the canopy.");
+            risen += high;
+            rise += canopy.Rise;
+            Check(biomes.DistantSurface(place, normal, 1, ReferenceCanopy.TreeRangeMeters, 8).Rise == 0, "The ground buries its last trees.");
             // A wall shows its rock.
             var wall = Vector3.Normalize(Vector3.Cross(normal, MathF.Abs(normal.X) < .7f ? Vector3.UnitX : Vector3.UnitY) + .5f * normal);
             walls += biomes.Color(place, wall, 1) == biomes.WoodedColor(place, wall, 1) ? 1 : 0;
         }
         Console.WriteLine($"  {wooded} wooded places, {bare} without trees, {worst:F2} steps from the mean of crowns and ground");
         Check(wooded > 500 && worst < 4 && bare > 1000 && walls == 20_000, $"{wooded} wooded, {worst:F2} steps, {bare} bare, {walls} walls.");
+        Check(rise > 1000 && Math.Abs(risen / rise - 1) < .02, $"Distant ground rises by {risen / rise:F3} of its crowns.");
         var flat = new ReferencePlanet(Guid.NewGuid(), 42);
         var plain = new ReferenceBiomes(flat);
         for (var index = 0; index < 1000; index++)

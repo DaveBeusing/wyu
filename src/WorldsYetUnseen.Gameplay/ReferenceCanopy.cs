@@ -17,6 +17,16 @@ public static class ReferenceCanopy
     /// middle of the picture in flight. Trees hide much more ground from there than from above.</summary>
     public const float Sight = 1.5f;
 
+    /// <summary>Single trees all stand up to this distance from the middle of the terrain window. Farther out their share falls with the
+    /// square of the distance.</summary>
+    public const double FullTreesMeters = 112;
+
+    /// <summary>Trees on grass places only close the groups of a forest. Farther out only those on tree places stand.</summary>
+    public const double FilledTreesMeters = 200;
+
+    /// <summary>No single tree stands farther out.</summary>
+    public const double TreeRangeMeters = 400;
+
     /// <summary>A tree of size 1.</summary>
     /// <param name="Area">Ground in square metres that it hides along <see cref="Sight"/>.</param>
     /// <param name="Color">Mean color of what shows from there.</param>
@@ -52,13 +62,16 @@ public static class ReferenceCanopy
     /// <param name="trees">Share of trees that the climate allows, from 0 to 1.</param>
     /// <param name="height">Metres above the sea or the lake at this place.</param>
     /// <param name="level">1 on level ground, 0 on a wall.</param>
-    public static ForestCanopy At(in ClimateWeights weights, double trees, in ReferenceGroves groves, PlanetVector place, double height, double level)
+    /// <param name="distance">Metres to the middle of the terrain window in a view that draws the trees around it. The canopy holds only the
+    /// trees that are missing there. Without it every tree is missing.</param>
+    public static ForestCanopy At(in ClimateWeights weights, double trees, in ReferenceGroves groves, PlanetVector place, double height, double level,
+        double distance = double.PositiveInfinity)
     {
         var ground = Ground(height, level);
         if (trees <= 0 || ground <= 0)
             return default;
         var density = groves.Density(place, trees);
-        ground *= Spread(place);
+        ground *= Spread(place) * Missing(trees, density, distance);
         var crown = Mean(weights, height, groves.BroadleafShare(place, ReferencePlants.BroadleafShare(weights)));
         var area = ground * Load(trees, density, 2);
         return new(Closed(area * crown.Area), crown.Color, Closed(area * crown.Top) * crown.Height * Load(trees, density, 3) / Load(trees, density, 2));
@@ -94,6 +107,21 @@ public static class ReferenceCanopy
     private static double Load(double trees, double density, int power) =>
         (TreePlaces * ReferenceGroves.TreeChance(trees, density, treePlace: true) + GrassPlaces * ReferenceGroves.TreeChance(trees, density, treePlace: false)) *
         ReferenceGroves.MeanSize(density, power) / CellArea;
+
+    /// <summary>Part of the trees that do not stand as single trees at this distance from the middle of the terrain window.</summary>
+    /// <param name="density">See <see cref="ReferenceGroves.Density"/>.</param>
+    public static double Missing(double trees, double density, double distance)
+    {
+        // Half of the width over which the ground takes over at once. Its cells are up to 20 m wide.
+        const double soft = 12;
+        if (distance <= FullTreesMeters)
+            return 0;
+        var thinned = FullTreesMeters / distance * (FullTreesMeters / distance);
+        var (tree, grass) = (TreePlaces * ReferenceGroves.TreeChance(trees, density, treePlace: true), GrassPlaces * ReferenceGroves.TreeChance(trees, density, treePlace: false));
+        return 1 - thinned * (tree * Before(TreeRangeMeters) + grass * Before(FilledTreesMeters)) / (tree + grass);
+
+        double Before(double range) => 1 - Smooth((distance - range + soft) / (2 * soft));
+    }
 
     /// <summary>The mean tree of a place. Large crowns count more, because they show more.</summary>
     private static Crown Mean(in ClimateWeights weights, double height, double broadleaves)

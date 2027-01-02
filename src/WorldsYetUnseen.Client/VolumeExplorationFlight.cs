@@ -112,7 +112,7 @@ internal sealed partial class VolumeExploration
         if (scripted)
             FlightTrace("launch", flight, revision, digest);
         // The globe shows the same hills as the ground, so the horizon stays in place when the view changes.
-        var hills = DrawsDistantTerrain ? _distantTerrain : null;
+        var hills = DrawsDistantTerrain ? _distantTerrain?.Drawn : null;
         Func<PlanetVector, bool>? treeless = Props is { } plants ? plants.StaysClear : null;
         var globeTask = Task.Run(() =>
         {

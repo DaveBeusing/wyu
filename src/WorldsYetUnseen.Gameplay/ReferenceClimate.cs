@@ -156,18 +156,37 @@ public sealed class ReferenceClimate
     /// <summary>Color for a vertex that stands for a much wider piece of ground than one patch on a shore.
     /// It has the mean of the patches, which would be random spots at such distances.</summary>
     public uint WideColor(PlanetVector position, ushort material, double level = 1) =>
-        ReferencePlanet.IsDeposit(material) ? Color(position, material) : 0xff000000u | Paint(position, material, level, wide: true, Trees.Region);
+        ReferencePlanet.IsDeposit(material) ? Color(position, material) : 0xff000000u | Paint(position, material, level, wide: true, double.PositiveInfinity, region: 1, out _);
 
     /// <summary>Ground color with the crowns of the trees that stand there, for a view that draws no trees. See <see cref="ReferenceCanopy"/>.</summary>
     /// <param name="wide">Without the patches that only near ground can show.</param>
     public uint WoodedColor(PlanetVector position, ushort material, double level, bool wide) =>
-        ReferencePlanet.IsDeposit(material) ? Color(position, material) : 0xff000000u | Paint(position, material, level, wide, Trees.Place);
+        ReferencePlanet.IsDeposit(material) ? Color(position, material) : 0xff000000u | Paint(position, material, level, wide, double.PositiveInfinity, region: 0, out _);
 
-    // What a color shows of a forest: only its floor, also its crowns, or the mean of its groups and clearings with their crowns.
-    private enum Trees { Floor, Place, Region }
-
-    private uint Paint(PlanetVector position, ushort material, double level, bool wide = false, Trees shown = Trees.Floor)
+    /// <summary>Ground behind the single trees of a view: color, with the strength of the fine structure in the top byte, and rise in metres.
+    /// The crowns of the trees that are missing there lie over the color of near ground.</summary>
+    /// <param name="distance">Metres to the middle of the terrain window.</param>
+    /// <param name="cell">Width of the cells of the ground in metres.</param>
+    public (uint Color, float Rise) DistantSurface(PlanetVector position, Vector3 normal, ushort material, double distance, double cell)
     {
+        // Ground below single trees stays where it is, or it would bury them.
+        const double rising = 100;
+        if (ReferencePlanet.IsDeposit(material))
+            return (SurfaceColor(position, normal, material), 0);
+        // Groups of trees are about 40 m wide, so wide cells cannot show them.
+        var color = Paint(position, material, Level(position, normal), wide: false, distance, Smooth((cell - 16) / 32), out var rise);
+        return (color, (float)(rise * Smooth((distance - ReferenceCanopy.TreeRangeMeters) / rising)));
+    }
+
+    private uint Paint(PlanetVector position, ushort material, double level) => Paint(position, material, level, wide: false, 0, 0, out _);
+
+    /// <param name="wide">Without the patches that only near ground can show.</param>
+    /// <param name="distance">Crowns stand for the trees that are missing this far from the middle of the terrain window. None is missing at 0.</param>
+    /// <param name="region">0 shows the groups and clearings of a forest, 1 their mean.</param>
+    /// <param name="rise">Mean height of these crowns in metres.</param>
+    private uint Paint(PlanetVector position, ushort material, double level, bool wide, double distance, double region, out double rise)
+    {
+        rise = 0;
         ReadPlace(position, out var temperature, out var moisture, out var height, out var water);
         height -= water;
         ref readonly var entry = ref Table[Index(temperature, moisture)];
@@ -189,7 +208,8 @@ public sealed class ReferenceClimate
         var trees = height > .4 && level > .62 ? TreeShare(temperature, moisture) : 0;
         if (trees > 0)
         {
-            var density = shown == Trees.Region ? ReferenceCanopy.MeanDensity(trees) : _groves.Density(position, trees);
+            var density = region >= 1 ? 0 : _groves.Density(position, trees);
+            density += region <= 0 ? 0 : (ReferenceCanopy.MeanDensity(trees) - density) * region;
             var shade = FloorShare * Math.Min(1, 2 * trees) * density;
             Blend(ref red, ref green, ref blue, 66, 58, 38, shade);
         }
@@ -216,11 +236,17 @@ public sealed class ReferenceClimate
         }
         if (material == (ushort)ReferenceTerrainMaterial.OchreStone)
             red = Math.Min(255, red + 8);
-        if (shown != Trees.Floor && trees > 0)
+        if (distance > ReferenceCanopy.FullTreesMeters && trees > 0)
         {
             // Crowns stand above everything else, also above snow.
-            var canopy = shown == Trees.Region ? ReferenceCanopy.Mean(entry.Weights, trees, position, height, level)
-                : ReferenceCanopy.At(entry.Weights, trees, _groves, position, height, level);
+            var canopy = region >= 1 ? default : ReferenceCanopy.At(entry.Weights, trees, _groves, position, height, level, distance);
+            if (region > 0)
+            {
+                var mean = ReferenceCanopy.Mean(entry.Weights, trees, position, height, level);
+                canopy = region >= 1 ? mean : new(canopy.Cover + (mean.Cover - canopy.Cover) * region,
+                    Vector3.Lerp(canopy.Color, mean.Color, (float)region), canopy.Rise + (mean.Rise - canopy.Rise) * region);
+            }
+            rise = canopy.Rise;
             return (uint)(255 * grain + .5) << 24 | Under(red, canopy.Cover, canopy.Color.X) | Under(green, canopy.Cover, canopy.Color.Y) << 8 |
                 Under(blue, canopy.Cover, canopy.Color.Z) << 16;
         }

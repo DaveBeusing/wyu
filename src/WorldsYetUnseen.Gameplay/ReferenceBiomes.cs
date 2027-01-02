@@ -116,6 +116,10 @@ public sealed class ReferenceBiomes
     public uint WoodedColor(PlanetVector position, Vector3 normal, ushort material) => _climate is { } climate
         ? climate.WoodedColor(position, material, ReferenceClimate.Level(position, normal), wide: false) : Color(position, material);
 
+    /// <inheritdoc cref="ReferenceClimate.DistantSurface"/>
+    public (uint Color, float Rise) DistantSurface(PlanetVector position, Vector3 normal, ushort material, double distance, double cell) =>
+        _climate is { } climate ? climate.DistantSurface(position, normal, material, distance, cell) : (Color(position, material), 0);
+
     /// <summary>Mean color of a wide piece of ground, as one vertex of the globe shows it. Its triangles are wider than most slopes,
     /// so the slopes come from the distant height of the generator.</summary>
     /// <param name="width">Edge of the piece in metres.</param>

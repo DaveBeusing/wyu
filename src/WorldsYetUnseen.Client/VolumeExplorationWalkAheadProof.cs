@@ -226,21 +226,21 @@ internal sealed partial class VolumeExploration
             // Headless steps are much faster than 60 Hz.
             if (exploration._distantAhead is { } ahead)
                 await ahead.Build.ConfigureAwait(false);
-            var known = exploration._distantTerrain?.Surrounds(planet.Descriptor, selection.Minimum, selection.Width) == true;
+            var known = exploration._distantTerrain?.Ground.Surrounds(planet.Descriptor, selection.Minimum, selection.Width) == true;
             var build = exploration.PrepareDistantTerrain(selection, WalkSupportCells, token)
                 ?? throw new InvalidOperationException("Walk proof has no hills.");
             var ready = build.IsCompletedSuccessfully;
             var taken = await build.ConfigureAwait(false);
             var started = Stopwatch.GetTimestamp();
-            var full = PlanetDistantTerrain.Build(exploration.Field, selection, taken.RangeMeters, token);
+            var full = exploration.Dress(PlanetDistantTerrain.Build(exploration.Field, selection, taken.Ground.RangeMeters, token), token);
             if (!known)
             {
                 hillWindows++;
                 hillsAhead += ready ? 1 : 0;
                 hillsWait.Add(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             }
-            Check(taken.Surrounds(planet.Descriptor, selection.Minimum, selection.Width) &&
-                taken.Mesh.Origin == full.Mesh.Origin && taken.Mesh.Triangles.SequenceEqual(full.Mesh.Triangles),
+            Check(taken.Ground.Surrounds(planet.Descriptor, selection.Minimum, selection.Width) &&
+                taken.Drawn.Mesh.Origin == full.Drawn.Mesh.Origin && taken.Drawn.Mesh.Triangles.SequenceEqual(full.Drawn.Mesh.Triangles),
                 "Hills built ahead of the player differ from a full build.");
             exploration._distantTerrain = taken;
         }
