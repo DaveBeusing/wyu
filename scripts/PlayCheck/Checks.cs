@@ -9,9 +9,9 @@ namespace WorldsYetUnseen.PlayCheck;
 internal sealed record PlayRun(string Name, int Seconds, Action<Checks> Body, bool OnRequest = false);
 
 /// <param name="contains">Whether the checked build contains a name. For features that no panel shows.</param>
-/// <param name="gameInterface">All runs use the interface inside the game instead of the separate panels.</param>
+/// <param name="textPanels">All runs use the separate text panels instead of the interface inside the game.</param>
 /// <param name="launch">Starts the game with exactly these arguments and environment variables.</param>
-internal sealed partial class Checks(Report report, string data, Func<string, bool> contains, bool gameInterface,
+internal sealed partial class Checks(Report report, string data, Func<string, bool> contains, bool textPanels,
     Func<string[], Dictionary<string, string>, IGame> launch)
 {
     // The most telling runs come first, so an early stop loses little. Later runs may use the world of an earlier one.
@@ -58,8 +58,8 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
     // Traced on the CPU from the terrain and plants of the game, the shadows darken 21 to 24 % of this region.
     private const double ShadowLevels = 8, MinimumShadowShare = .02;
     private readonly Func<string[], Dictionary<string, string>, IGame> start =
-        gameInterface ? (arguments, environment) => launch([.. arguments, InterfaceOption], environment) : launch;
-    private readonly GameMenus _menus = gameInterface ? new PageMenus() : new PanelMenus();
+        textPanels ? (arguments, environment) => launch([.. arguments, PanelsOption], environment) : launch;
+    private readonly GameMenus _menus = textPanels ? new PanelMenus() : new PageMenus();
     private string _run = "";
 
     private string Worlds => Path.Combine(data, "horizon");
@@ -70,7 +70,7 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
         _run = run.Name;
         _logStart = File.Exists(GameLog) ? new FileInfo(GameLog).Length : 0;
         run.Body(this);
-        if (gameInterface)
+        if (!textPanels)
             InterfaceStays();
     }
 

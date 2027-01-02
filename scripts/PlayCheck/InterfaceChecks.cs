@@ -5,7 +5,7 @@ namespace WorldsYetUnseen.PlayCheck;
 /// <summary>The interface that the game draws into its own picture.</summary>
 internal sealed partial class Checks
 {
-    internal const string InterfaceOption = "--game-interface";
+    internal const string PanelsOption = "--text-panels";
     private const string InterfaceTimes = "WYU_DIAG_INTERFACE", GpuTimes = "WYU_DIAG_GPU", InterfaceView = "open-valley";
     private const string Fallback = "shows its separate panels instead of the new interface";
     // Limits of #496 and of the engine. Between the two measured sizes the larger limit counts.
@@ -39,7 +39,7 @@ internal sealed partial class Checks
         }
         var table = Path.Combine(data, "interface.csv");
         long entered, landed;
-        using (var game = launch(["--scene-view", InterfaceView, InterfaceOption], new() { [InterfaceTimes] = table }))
+        using (var game = launch(["--scene-view", InterfaceView], new() { [InterfaceTimes] = table }))
         {
             game.EnterWorld();
             entered = Stopwatch.GetTimestamp();
@@ -92,7 +92,7 @@ internal sealed partial class Checks
             // An interrupted run starts again with the same names.
             File.Delete(file);
             string[] view = ["--scene-view", InterfaceView];
-            using var game = launch(inside ? [.. view, InterfaceOption] : view, new() { [GpuTimes] = file });
+            using var game = launch(inside ? view : [.. view, PanelsOption], new() { [GpuTimes] = file });
             game.EnterWorld();
             // Plants, clouds and distant hills settle first.
             game.Wait(6000 + GpuSeconds * 1000);

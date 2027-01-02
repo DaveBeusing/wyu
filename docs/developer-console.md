@@ -30,8 +30,8 @@ each **Enter** runs one line and brings the next one. **Esc** drops the rest. A 
 32 lines of 80 characters.
 
 F1 also shows the time that the interface itself takes for one update, as average and
-worst value of the last second. Until the interface is drawn in the frame of the game
-(#496), this is the time of the thread that draws the panels.
+worst value of the last second. This is the time of the thread that publishes it, about
+30 times a second.
 
 Use **render** to see which rendering features are active. **render sky off**
 skips the sky pass, **render sky on** enables it, and **render sky auto**

@@ -85,7 +85,7 @@ public static class SettingsPages
     private static ValueList<MenuControl> Items(SettingsState state)
     {
         var draft = state.Draft;
-        var skyLater = state.SkyNow.Length > 0 ? $"{SkyLater}\nNow: {state.SkyNow}" : SkyLater;
+        var skyLater = state.SkyNow.Length > 0 ? $"{SkyLater}\n{state.SkyNow}" : SkyLater;
         return state.Tab switch
         {
             Interface =>

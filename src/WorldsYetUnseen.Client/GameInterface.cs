@@ -9,7 +9,10 @@ namespace WorldsYetUnseen.Client;
 /// them about 30 times a second, and the game does it itself before a frame that must fit its camera.</summary>
 internal sealed class GameInterface : IPageView
 {
-    internal const string Argument = "--game-interface";
+    /// <summary>Keeps the earlier text panels over the window.</summary>
+    internal const string PanelsArgument = "--text-panels";
+    // It asked for this interface before that became the standard. Shortcuts may still have it.
+    private const string FormerArgument = "--game-interface";
     private readonly Lock _gate = new();
     private readonly InterfaceComposer _composer;
     private readonly AlphaDiagnostics? _diagnostics;
@@ -22,18 +25,20 @@ internal sealed class GameInterface : IPageView
 
     private GameInterface(InterfaceComposer composer, AlphaDiagnostics? diagnostics) => (_composer, _diagnostics) = (composer, diagnostics);
 
+    /// <summary>True in the game. Proofs leave it out, so their measurements stay comparable, and so does a player who wants the
+    /// panels.</summary>
     internal static bool Requested { get; set; }
 
-    /// <summary>Removes the argument, so that the modes of the game see only their own.</summary>
-    /// <returns>Whether it was there.</returns>
-    internal static bool TakeArgument(ref string[] args)
+    /// <summary>Removes the arguments of the interface, so that the modes of the game see only their own.</summary>
+    /// <returns>Whether the player wants the text panels.</returns>
+    internal static bool TakePanelsArgument(ref string[] args)
     {
-        var count = args.Length;
-        args = [.. args.Where(value => value != Argument)];
-        return args.Length < count;
+        var panels = args.Contains(PanelsArgument, StringComparer.Ordinal);
+        args = [.. args.Where(static value => value is not (PanelsArgument or FormerArgument))];
+        return panels;
     }
 
-    /// <returns>Null when nobody asked for it or when its fonts cannot be read. The present panels then stay.</returns>
+    /// <returns>Null when the player wants the panels or when its fonts cannot be read. The present panels then stay.</returns>
     internal static GameInterface? TryCreate(AlphaDiagnostics? diagnostics)
     {
         if (!Requested)
