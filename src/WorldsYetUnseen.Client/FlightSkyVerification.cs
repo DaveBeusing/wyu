@@ -127,8 +127,7 @@ internal static class FlightSkyVerification
             Math.Abs(before.Sky.Celestial!.Value.StarRadiance - after.Sky.Celestial!.Value.StarRadiance) < 0.1f,
             $"The light or the stars jumped: {place}.");
         var (a, b) = (before.Sky.CloudLayers!.Value, after.Sky.CloudLayers!.Value);
-        // The climb on Summit Sea is twice as high in the same time, so it crosses the regions of the weather twice as fast.
-        var limit = before.Water is null ? 0.05f : 0.1f;
+        const float limit = 0.05f;
         Require(Steady(a.Low, b.Low, limit) && Steady(a.Middle, b.Middle, limit) && Steady(a.High, b.High, limit), $"The clouds jumped: {place}.");
         Require(Math.Abs(before.Sky.GroundFog!.Value.Density - after.Sky.GroundFog!.Value.Density) < 0.05f, $"The mist jumped: {place}.");
         if (before.Water is not { } sea || after.Water is not { } next)
