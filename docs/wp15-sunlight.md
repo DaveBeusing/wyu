@@ -73,6 +73,10 @@ and gravel, and steep ground rock. The engine draws them (`VolumeCamera.GroundTe
 `docs/architecture/terrain-ground-textures.md` in Groundwork). They take 8.4 MB of GPU memory. Shape, collision and saved
 data stay the same.
 
+The height byte is pressed together toward both ends. With `a = (byte - 128) / 127`, a place lies `spread * a / sqrt(1 - a * a)`
+above the middle of its surroundings. The spread is 11.8 mm for grass, 7.3 mm for forest floor, 14.0 mm for rock, 2.4 mm for sand,
+7.7 mm for snow and 9.3 mm for gravel. The slope keeps the broad hills that the height leaves out, so the two differ by their slope.
+
 ## Windows checks
 
 Set WYU_WP15_PROBE=route and run the Release client with
