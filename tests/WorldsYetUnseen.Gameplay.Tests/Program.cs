@@ -155,6 +155,7 @@ internal static class Program
         [
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),
             (nameof(ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre), ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre),
+            (nameof(ConnectedPlanetTests.OnlyEditsAboveThePlayerMoveTheStartOfTheLook), ConnectedPlanetTests.OnlyEditsAboveThePlayerMoveTheStartOfTheLook),
             (nameof(ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo), ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo),
             (nameof(ConnectedPlanetTests.PublishedSpawnWalkAndLanding), ConnectedPlanetTests.PublishedSpawnWalkAndLanding),
             (nameof(CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole), CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole),

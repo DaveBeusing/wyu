@@ -46,18 +46,20 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
     private const string DistantProps = "DistantInstanceCapacity";
     private const string FadeOption = "WYU_WP16_FADE", DrawPeakOption = "WYU_WP16_DRAW_PEAK";
     private const string GravelOption = "WYU_GRAVEL_GROUND", ShadowOption = "--preview-prop-shadows", ShadowRow = "Tree and rock shadows";
+    private const string ShadowView = "valley-morning-shadows", CoverOption = "WYU_GROUND_COVER";
     private const double MinimumWalk = 5, MinimumFps = 50, MinimumFogChange = 8, MinimumGravelChange = 2;
     // The engine drops the fade above 2,048 fading runs. Every run is one draw, so this keeps a margin.
     private const double MaximumFadeDraws = 1500;
     // Text panels cover the left side, at 150 % display scale up to 56 % of the width. Pictures are measured to the right of them.
     private const double Left = .58, Right = .98;
     private static readonly Region View = new(Left, .1, Right, .95), GroundArea = new(Left, .7, Right, .95);
-    // Trees and rocks stand in the lower half of open-valley, and the low sun throws their shadows towards the eye.
+    // Trees and rocks stand in the lower half of valley-morning, and the sun throws their shadows towards the eye.
     private static readonly Region ShadowArea = new(Left, .5, Right, .95);
-    // An estimate until the first run on the reference machine: one near tree shadow alone covers more.
+    // Traced on the CPU from the terrain and plants of the game, the shadows darken 21 to 24 % of this region.
     private const double ShadowLevels = 8, MinimumShadowShare = .02;
     private readonly Func<string[], Dictionary<string, string>, IGame> start =
         gameInterface ? (arguments, environment) => launch([.. arguments, InterfaceOption], environment) : launch;
+    private readonly GameMenus _menus = gameInterface ? new PageMenus() : new PanelMenus();
     private string _run = "";
 
     private string Worlds => Path.Combine(data, "horizon");
@@ -76,68 +78,38 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
     {
         StartFresh(Worlds);
         using var game = Open(Worlds);
-        game.UntilText("Free Test World", 30);
-        game.Select("New Far Horizon World", Key.Up);
-        game.Press(Key.Enter);
-        game.UntilText("Type up to 20 digits");
-        game.Press(Key.Enter);
+        _menus.Create(game, NewWorld.FarHorizon);
         game.EnterWorld();
         var small = game.ClientSize;
 
-        OpenPauseMenu(game);
+        _menus.Pause(game);
         Check("Pause menu lists the keys", 335, "Controls page opens and Esc returns", () =>
         {
-            game.Select("Controls");
-            game.Press(Key.Enter);
-            game.UntilText("WASD move");
-            game.Press(Key.Escape);
-            game.Until(() => MenuText.Selected(game.Sidebar) == "Controls", "the pause menu");
+            _menus.ReadControls(game, fill: "Q");
             return "shown";
         });
-        game.Select("Settings");
-        game.Press(Key.Enter);
-        game.UntilText("Settings | ");
-        game.Adjust("Window", "1280x720");
+        _menus.OpenSettings(game);
+        _menus.ChooseWindow(game, "1280x720");
         Check("Brightness can be set", 346, "150 % is shown", () =>
         {
-            game.Adjust("Brightness", "150%");
-            game.Adjust("Brightness", "100%", Key.Left);
+            _menus.ChooseBrightness(game, 150);
+            _menus.ChooseBrightness(game, 100, Key.Left);
             return "150 % and back to 100 %";
         });
         Check("Sky and hills can be chosen", 343, "Clouds High and Distant hills On are saved", () =>
         {
-            game.Select("Sky and hills");
-            game.Press(Key.Enter);
-            game.UntilText("Night sky");
-            game.Adjust("Clouds", "High");
-            game.Adjust("Distant hills", "On");
-            if (contains(ShadowOption))
-                game.Adjust(ShadowRow, "On");
-            game.Press(Key.Escape);
-            game.UntilText("Sky and hills On");
+            (string, string)[] choices = [("Clouds", "High"), ("Distant hills", "On")];
+            _menus.ChooseSky(game, contains(ShadowOption) ? [.. choices, (ShadowRow, "On")] : choices);
             return "chosen";
         });
         Check("A key can be changed", 379, "filling terrain moves from Q to K", () =>
         {
-            game.Select("Keys");
-            game.Press(Key.Enter);
-            game.UntilText("Page 1/");
-            game.Press(Key.Right);
-            game.UntilText(": World");
-            game.Select("Fill: ");
-            game.Press(Key.Enter);
-            game.UntilText("Press the new key for \"Fill\"");
-            game.Press(Key.K);
-            game.UntilText("> Fill: K");
-            game.Press(Key.Escape);
-            game.UntilText("Keys Changed");
+            _menus.ChangeFillKey(game, Key.K);
             return "K";
         });
-        game.Select("Apply");
-        game.Press(Key.Enter);
         Check("Window size changes in a running world", 335, "client area grows from 960x540 to 1280x720", () =>
         {
-            game.UntilText("Settings saved");
+            GameMenus.Apply(game);
             game.TryUntil(() => game.ClientSize != small, 3);
             var large = game.ClientSize;
             Require(Math.Abs(large.Width / (double)small.Width - 4 / 3d) < .01 && Math.Abs(large.Height / (double)small.Height - 4 / 3d) < .01,
@@ -160,11 +132,7 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
             using var saved = JsonDocument.Parse(File.ReadAllBytes(SettingsFile(Worlds)));
             Require(saved.RootElement.TryGetProperty("keys", out var keys) && keys.TryGetProperty("Fill", out var fill) && fill.GetString() == "K",
                 "settings.json does not contain the changed key");
-            game.Select("Controls");
-            game.Press(Key.Enter);
-            game.UntilText("K add terrain");
-            game.Press(Key.Escape);
-            game.Until(() => MenuText.Selected(game.Sidebar) == "Controls", "the pause menu");
+            _menus.ReadControls(game, fill: "K");
             return "shown";
         });
         Check("Full screen and back without a restart", 378, "the picture covers the monitor, then 1280x720 again", () =>
@@ -182,21 +150,16 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
 
             void ApplyWindow(string value, Key direction)
             {
-                game.Select("Settings", Key.Up);
-                game.Press(Key.Enter);
-                game.UntilText("Settings | ");
-                game.Adjust("Window", value, direction);
-                game.Select("Apply", Key.Up);
-                game.Press(Key.Enter);
-                game.UntilText("Settings saved");
+                _menus.OpenSettings(game, Key.Up);
+                _menus.ChooseWindow(game, value, direction);
+                GameMenus.Apply(game);
             }
 
             // Windows can round sizes by one pixel when it enlarges the picture.
             static bool Covers((int Width, int Height) client, (int Width, int Height) monitor) =>
                 Math.Abs(client.Width - monitor.Width) <= 1 && Math.Abs(client.Height - monitor.Height) <= 1;
         });
-        game.Select("Resume", Key.Up);
-        game.Press(Key.Enter);
+        GameMenus.Resume(game);
         var picture = game.CaptureView();
         Check("The world is drawn in the new size", 335, "picture is not uniform (deviation above 3)", () =>
         {
@@ -205,11 +168,10 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
             return Invariant($"deviation {deviation:F1}");
         });
         report.AddPicture("menu-resized", "After changing the window to 1280x720 in the running world", picture);
-        OpenPauseMenu(game);
+        _menus.Pause(game);
         Check("Save and Leave closes the game", 335, "exit code 0", () =>
         {
-            game.Select("Save and Leave");
-            game.Press(Key.Enter);
+            _menus.SaveAndLeave(game);
             game.ExpectExit();
             return "exit code 0";
         });
@@ -218,39 +180,24 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
     private void NameAndEffects()
     {
         using var game = Open(Worlds);
-        SelectSavedWorld(game);
+        _menus.SelectSaved(game);
         Check("World name is saved", 339, $"file next to the world contains \"{WorldName}\"", () =>
         {
-            game.Press(Key.F2);
-            game.UntilText("Name this world");
-            // A repeated run finds the name of the first attempt.
-            for (var count = 0; count < 24 && !game.Sidebar.Contains("> _", StringComparison.Ordinal); count++)
-                game.Press(Key.Backspace);
-            game.Type(WorldName);
-            game.UntilText($"> {WorldName}_");
-            game.Press(Key.Enter);
-            game.UntilText("World name saved.");
-            game.UntilText($"> Continue {WorldName}");
+            _menus.Rename(game, WorldName);
             var files = Directory.GetFiles(Path.Combine(Worlds, "worlds", "v2"), "*.name");
             Require(files.Length == 1 && File.ReadAllText(files[0]) == WorldName, $"{files.Length} name files");
             return WorldName;
         });
-        SelectSavedWorld(game);
+        _menus.SelectSaved(game);
         game.Press(Key.Enter);
         game.EnterWorld();
         Check("Chosen effects are drawn", 343, "the status names clouds and distant hills as active", () =>
         {
             game.Wait(2000);
-            OpenPauseMenu(game);
-            game.Select("Settings");
-            game.Press(Key.Enter);
-            game.Select("Sky and hills");
-            game.Press(Key.Enter);
-            game.UntilText($"Active now: stars, clouds (high quality), distant hills{(contains(ShadowOption) ? ", tree and rock shadows" : "")}", 10);
-            game.Press(Key.Escape);
-            game.UntilText("Settings | ");
-            game.Press(Key.Escape);
-            game.UntilText("WYU paused");
+            _menus.Pause(game);
+            _menus.OpenSettings(game);
+            _menus.ExpectSky(game, $"stars, clouds (high quality), distant hills{(contains(ShadowOption) ? ", tree and rock shadows" : "")}");
+            _menus.CloseSettings(game);
             game.Press(Key.Escape);
             return "active";
         });
@@ -311,13 +258,10 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
             if (percent == 50)
             {
                 // Older builds ignore the value in the file.
-                OpenPauseMenu(game);
-                game.Select("Settings");
-                game.Press(Key.Enter);
-                game.UntilText("Settings | ");
-                var known = game.Sidebar.Contains("Brightness 50%", StringComparison.Ordinal);
-                game.Press(Key.Escape);
-                game.UntilText("WYU paused");
+                _menus.Pause(game);
+                _menus.OpenSettings(game);
+                var known = _menus.ShowsBrightness(game, percent);
+                _menus.CloseSettings(game);
                 game.Press(Key.Escape);
                 if (!known)
                 {
@@ -404,9 +348,7 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
     {
         StartFresh(Caves);
         using var game = Open(Caves);
-        game.UntilText("Free Test World", 30);
-        game.Select("New Cave World", Key.Up);
-        game.Press(Key.Enter);
+        _menus.Create(game, NewWorld.Cave);
         game.EnterWorld();
         var surface = Radius(game);
         File.WriteAllText(Path.Combine(Caves, "surface.txt"), surface.ToString("R", CultureInfo.InvariantCulture));
@@ -482,7 +424,7 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
             throw new CheckFailedException("The cave run did not leave a saved world.");
         var surface = double.Parse(File.ReadAllText(file), CultureInfo.InvariantCulture);
         using var game = Open(Caves);
-        SelectSavedWorld(game);
+        _menus.SelectSaved(game);
         game.Press(Key.Enter);
         game.EnterWorld();
         var stone = Path.Combine(Caves, "stone.txt");
@@ -524,30 +466,20 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
         {
             RequireFeature(contains(FullResolution), "This build draws in the size that Windows reports.");
             var small = game.ClientSize;
-            OpenPauseMenu(game);
-            game.Select("Settings");
-            game.Press(Key.Enter);
-            game.Adjust("Window", "1280x720");
+            _menus.Pause(game);
+            _menus.OpenSettings(game);
+            _menus.ChooseWindow(game, "1280x720");
             // The menu offers only sizes that fit on the display.
             game.Press(Key.Right);
-            RequireFeature(game.TryUntil(() => game.Sidebar.Contains("Window 1600x900", StringComparison.Ordinal), 1), "1600x900 does not fit on this display.");
-            game.Select("Apply");
-            game.Press(Key.Enter);
-            game.UntilText("Settings saved");
+            RequireFeature(game.TryUntil(() => _menus.ShowsWindow(game, "1600x900"), 1), "1600x900 does not fit on this display.");
+            GameMenus.Apply(game);
             game.Until(() => game.ClientSize.Width > small.Width * 1.6, "the large window");
-            game.Select("Resume", Key.Up);
-            game.Press(Key.Enter);
+            GameMenus.Resume(game);
             game.Wait(2000);
-            OpenPauseMenu(game);
-            game.Select("Settings");
-            game.Press(Key.Enter);
-            game.Select("Sky and hills");
-            game.Press(Key.Enter);
-            game.UntilText("Active now: stars, clouds (high quality)", 10);
-            game.Press(Key.Escape);
-            game.UntilText("Settings | ");
-            game.Press(Key.Escape);
-            game.UntilText("WYU paused");
+            _menus.Pause(game);
+            _menus.OpenSettings(game);
+            _menus.ExpectSky(game, "stars, clouds (high quality)");
+            _menus.CloseSettings(game);
             game.Press(Key.Escape);
             var (width, height) = game.ClientSize;
             RequireFeature(width * height > EffectPixels, Invariant($"active, but {width}x{height} is too small to need the limit"));
@@ -567,12 +499,8 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
         var root = Path.Combine(data, "coal");
         StartFresh(root);
         using var game = Open(root);
-        game.UntilText("Free Test World", 30);
-        game.Select("New Test World", Key.Up);
-        game.Press(Key.Enter);
-        // The offered seed 42 decides where the coal lies.
-        game.UntilText("Type up to 20 digits");
-        game.Press(Key.Enter);
+        // The seed decides where the coal lies.
+        _menus.Create(game, NewWorld.Coal);
         game.EnterWorld();
         Check("The scanner finds coal", 363, "coal within 5 m in a known cave of seed 42", () =>
         {
@@ -599,11 +527,7 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
         var saved = false;
         using (var game = Open(root))
         {
-            game.UntilText("Free Test World", 30);
-            game.Select("New Far Horizon World", Key.Up);
-            game.Press(Key.Enter);
-            game.UntilText("Type up to 20 digits");
-            game.Press(Key.Enter);
+            _menus.Create(game, NewWorld.FarHorizon);
             game.EnterWorld();
             Check("A flight lands again", 381, "\"Touchdown confirmed\" within 90 s", () =>
             {
@@ -621,26 +545,22 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
                 var autosaves = Path.Combine(root, "worlds", "autosave");
                 game.Until(() => Directory.Exists(autosaves) &&
                     Directory.EnumerateFiles(autosaves, "*.wyu", SearchOption.AllDirectories).Any(), "an autosave", DueSeconds + SaveSeconds);
-                OpenPauseMenu(game);
+                _menus.Pause(game);
                 game.UntilText("Autosaved ", 15);
                 saved = true;
                 return "saved";
             });
-            if (!game.Sidebar.Contains("WYU paused", StringComparison.Ordinal))
-                OpenPauseMenu(game);
+            if (!_menus.IsPaused(game))
+                _menus.Pause(game);
             // Leaving without a manual save keeps only the autosave.
-            game.Select("Leave");
-            game.Press(Key.Enter);
-            if (game.TryUntil(() => game.Sidebar.Contains("Leave without saving?", StringComparison.Ordinal), 2))
-                game.Press(Key.Enter);
+            _menus.LeaveUnsaved(game);
             game.ExpectExit();
         }
         if (!saved)
             return;
         using (var game = Open(root))
         {
-            game.UntilText("Free Test World", 30);
-            game.Select("Continue ");
+            _menus.MarkSaved(game);
             game.UntilText("Newer autosave", 10);
             game.Press(Key.Enter);
             game.UntilText("Autosave found", 10);
@@ -952,8 +872,15 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
             Check(shown, 44, limit, () => throw new FeatureMissingException("This build has no shadows of trees and rocks."));
             return;
         }
-        var without = Show("open-valley", "shadows-off", "Trees and rocks without shadows, the default", []);
-        var with = Show("open-valley-shadows", "shadows-on", "The same place with shadows of trees and rocks", new() { [DrawPeakOption] = "1" });
+        if (!contains(ShadowView))
+        {
+            Check(shown, 44, limit, () => throw new FeatureMissingException("This build has no view for these shadows."));
+            return;
+        }
+        // Grass and ground cover receive no shadows and hide almost half of the ground, so both pictures leave the cover out.
+        var without = Show("valley-morning", "shadows-off", "Trees and rocks without shadows, the default", new() { [CoverOption] = "off" });
+        var with = Show(ShadowView, "shadows-on", "The same place with shadows of trees and rocks",
+            new() { [CoverOption] = "off", [DrawPeakOption] = "1" });
         Check(shown, 44, limit, () =>
         {
             var share = with.Darkened(without, ShadowArea, ShadowLevels);
@@ -1047,7 +974,7 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
         var game = Open(Path.Combine(data, name));
         try
         {
-            SelectSavedWorld(game);
+            _menus.SelectSaved(game);
             game.Press(Key.Enter);
             game.EnterWorld();
             return game;
@@ -1057,19 +984,6 @@ internal sealed partial class Checks(Report report, string data, Func<string, bo
             game.Dispose();
             throw;
         }
-    }
-
-    private static void SelectSavedWorld(IGame game)
-    {
-        game.UntilText("Free Test World", 30);
-        game.Select("Continue ");
-        game.UntilText("Checkpoint generation", 10);
-    }
-
-    private static void OpenPauseMenu(IGame game)
-    {
-        game.Press(Key.Escape);
-        game.UntilText("WYU paused");
     }
 
     private static void ShowTestActions(IGame game)
