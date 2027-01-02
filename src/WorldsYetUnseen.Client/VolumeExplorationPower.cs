@@ -1,5 +1,3 @@
-using System.Collections.Immutable;
-using System.Text;
 using Groundwork.Core;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
@@ -12,12 +10,6 @@ internal sealed partial class VolumeExploration
 {
     // The supply runs in simulation steps, but one world change a second is enough to show and save it.
     private const int PowerCommitSteps = 60;
-    private static readonly ImmutableArray<ConstructionBlockType> BuildTypes =
-    [
-        ConstructionBlockType.StoneCube, ConstructionBlockType.StoneLong, ConstructionBlockType.FuelGenerator,
-        ConstructionBlockType.Battery, ConstructionBlockType.Smelter, ConstructionBlockType.Junction, ConstructionBlockType.Workbench,
-        ConstructionBlockType.Heater, ConstructionBlockType.Bed
-    ];
     private int _powerSteps;
     private bool _powerShort;
     private uint _cableFrom;
@@ -116,65 +108,13 @@ internal sealed partial class VolumeExploration
             return _usableTarget = FindBedTarget(terrain, player) ?? FindOutpostTarget(terrain, player);
         var room = device.Kind == PowerDeviceKind.Heater ? DescribeRoom(device.Id) : null;
         var key = (current.Power, device.Id, Keys, room);
-        return _usableTarget = _deviceMemo.TryGet(key, out var known) ? known : _deviceMemo.Set(key, ReadPowerDevice(current.Power, device, Keys, room));
+        return _usableTarget = _deviceMemo.TryGet(key, out var known) ? known : _deviceMemo.Set(key, DeviceTarget.Read(current.Power, device, Keys, room));
     }
 
     private HudMemo<(PowerState, uint, KeyBindings, string?), HudTarget> _deviceMemo;
 
     internal static string DescribePowerDevice(PowerState power, PowerDevice device, KeyBindings keys, string? room = null) =>
-        HudText.Target(ReadPowerDevice(power, device, keys, room));
-
-    private static HudTarget ReadPowerDevice(PowerState power, PowerDevice device, KeyBindings keys, string? room)
-    {
-        var reading = PowerGrid.Read(power);
-        var flow = reading.Devices.First(candidate => candidate.Id == device.Id);
-        var network = reading.Networks.First(candidate => candidate.Id == flow.Network);
-        var text = new StringBuilder();
-        switch (device.Kind)
-        {
-            case PowerDeviceKind.FuelGenerator:
-                text.Append(FormattableString.Invariant(
-                    $"Supplies {DeviceWork.Kilowatts(flow.Watts)} of {DeviceWork.Kilowatts(PowerRules.GeneratorWatts)} kW\nCoal {device.Input}/{PowerRules.CoalCapacity} · {DeviceWork.KilowattHours(device.Energy + (long)device.Input * PowerRules.CoalEnergy)} kWh left\n"));
-                break;
-            case PowerDeviceKind.Battery:
-                text.Append(FormattableString.Invariant($"{DeviceWork.KilowattHours(device.Energy)}/{DeviceWork.KilowattHours(PowerRules.BatteryCapacity)} kWh · "))
-                    .Append(flow.Watts == 0 ? "idle" : FormattableString.Invariant($"{(flow.Watts > 0 ? "supplies" : "charges with")} {DeviceWork.Kilowatts(Math.Abs(flow.Watts))} kW")).Append('\n');
-                break;
-            case PowerDeviceKind.Smelter:
-                text.Append(FormattableString.Invariant(
-                    $"Uses {DeviceWork.Kilowatts(-flow.Watts)} of {DeviceWork.Kilowatts(PowerRules.SmelterWatts)} kW\nOre {device.Input}/{PowerRules.OreCapacity} · metal {device.Output}/{PowerRules.MetalCapacity} · next {100L * device.Energy / PowerRules.MetalEnergy} %\n"));
-                break;
-            case PowerDeviceKind.Workbench:
-                text.Append(FormattableString.Invariant($"Uses {DeviceWork.Kilowatts(-flow.Watts)} of {DeviceWork.Kilowatts(PowerRules.WorkbenchWatts)} kW\n{DeviceWork.DescribeOrder(device)}\n"));
-                break;
-            case PowerDeviceKind.Heater:
-                text.Append(device.Input != 0 ? "Off" : FormattableString.Invariant($"Uses {DeviceWork.Kilowatts(-flow.Watts)} of {DeviceWork.Kilowatts(PowerRules.HeaterWatts)} kW"))
-                    .Append(FormattableString.Invariant($"\nHeat {Math.Floor(100 * RoomHeat.Level(device)):0} %\n{(room is null ? "" : $"{room}\n")}"));
-                break;
-        }
-        if (!power.Cables.Any(cable => cable.First == device.Id || cable.Second == device.Id))
-            text.Append(FormattableString.Invariant($"Not connected. Press {keys.Name(GameKey.Build)}, then {keys.Name(GameKey.Cable)} to lay a cable."));
-        else
-        {
-            text.Append(FormattableString.Invariant($"\nNetwork: {DeviceWork.Kilowatts(network.Generation)} kW made · {DeviceWork.Kilowatts(network.Supplied)} kW used"));
-            if (network.Capacity != 0)
-                text.Append(FormattableString.Invariant($"\nStored {DeviceWork.KilowattHours(network.Stored)}/{DeviceWork.KilowattHours(network.Capacity)} kWh"));
-            if (network.IsShort)
-                text.Append(FormattableString.Invariant($"\nPOWER SHORTAGE: {DeviceWork.Kilowatts(network.Demand - network.Supplied)} kW missing"));
-        }
-        var name = DeviceWork.Name(device.Kind);
-        return new(HudTargetKind.Device, $"{char.ToUpperInvariant(name[0])}{name.AsSpan(1)}", device.Kind switch
-        {
-            PowerDeviceKind.FuelGenerator => [Use("add coal"), Take("take coal")],
-            PowerDeviceKind.Smelter => [Use("add ore"), Take("take metal or ore")],
-            PowerDeviceKind.Workbench => [Use("recipes"), Take("take finished")],
-            PowerDeviceKind.Heater => [Use(device.Input == 0 ? "switch off" : "switch on")],
-            _ => [],
-        }, text.ToString());
-
-        HudAction Use(string label) => new(HudActionKind.Use, keys.Name(GameKey.UseDevice), label);
-        HudAction Take(string label) => new(HudActionKind.Take, $"{keys.Name(GameKey.Second)}+{keys.Name(GameKey.UseDevice)}", label);
-    }
+        HudText.Target(DeviceTarget.Read(power, device, keys, room));
 
     /// <summary>The first C marks a device, the second one lays or removes the cable between both.</summary>
     private BuildCommand? PickCable(CaveInventory current, VolumePublicationInfo terrain, BuildHit? hit, string? hold, ulong input)
@@ -225,11 +165,4 @@ internal sealed partial class VolumeExploration
 
     private static string DeviceName(CaveInventory current, uint id) =>
         current.Power.TryGetDevice(id, out var device) ? DeviceWork.Name(device.Kind) : "device";
-
-    private static string BlockName(ConstructionBlockType type) =>
-        ConstructionBlocks.TryGet(type, out var block) && block.Device is { } device ? DeviceWork.Name(device) :
-            type is ConstructionBlockType.Long or ConstructionBlockType.StoneLong ? "long block" : type == ConstructionBlockType.Bed ? "bed" : "cube";
-
-    private static string BlockCost(ConstructionBlockType type) => ConstructionBlocks.TryGet(type, out var block)
-        ? string.Join(" + ", block.Cost.Select(static cost => FormattableString.Invariant($"{cost.Quantity} {cost.Item.ToString().ToLowerInvariant()}"))) : "";
 }

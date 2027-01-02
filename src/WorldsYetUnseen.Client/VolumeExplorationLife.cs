@@ -234,16 +234,11 @@ internal sealed partial class VolumeExploration
     private void ClosePanels()
     {
         _caveExitWaypoint = -1;
-        _testMenu = _constructionOpen = false;
+        _testMenu = false;
         _pack.Close();
-        _cableFrom = 0;
         _workbench.Close();
-        _buildPreview = null;
-        _buildRefund = null;
-        _buildPanel = null;
         _waypoints.Close();
-        if (overlay is not null)
-            overlay.Reticle = cave is not null;
+        CloseConstruction();
     }
 
     /// <summary>Places to stand at the start, nearest first. The ground there can be dug away or built over.</summary>

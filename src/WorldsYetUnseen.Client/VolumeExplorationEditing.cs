@@ -409,7 +409,8 @@ internal sealed partial class VolumeExploration
         if (!terrain.Statistics.Stopped)
             return false;
         SuspendAudio();
-        _testMenu = _constructionOpen = false;
+        _testMenu = false;
+        CloseConstruction();
         _pack.Close();
         _waypoints.Close();
         _workbench.Close();

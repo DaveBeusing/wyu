@@ -108,10 +108,12 @@ internal sealed partial class VolumeExploration
 
         // An open panel must not trap the player behind the terminal notice.
         _constructionOpen = _testMenu = true;
+        _buildRefund = default(BuildCommand);
+        _buildQuestion = BuildStrip.AskOverload("");
         _pack.Open();
         _notices.Clear();
         Check(HoldClosedTerrain(terrain) && CurrentNotice == TerrainClosedNotice &&
-            !_pack.IsOpen && !_constructionOpen && !_testMenu, "Closed terrain did not hold on its terminal notice.");
+            !_pack.IsOpen && !_constructionOpen && !_testMenu && _buildRefund is null && _buildQuestion is null, "Closed terrain did not hold on its terminal notice.");
 
         Check(terrain.TryReserveCheckpoint(_tick) is null, "Closed terrain reserved a checkpoint.");
         foreach (var sessionMenu in new[] { false, true })

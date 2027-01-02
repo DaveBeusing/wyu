@@ -35,9 +35,14 @@ The Long Dark works in a similar way: [most elements are contextual, color is us
 | Top center | Compass with home, waypoint and bundle | while a target is set |
 | Bottom left | Health, warmth, air, later hunger, radiation and injuries | while not normal |
 | Lower center | Up to three notices, flight instruments | 4.5 s, or as long as the cause lasts |
-| Bottom right | Tool, load, gained items | 4 s after a change, while building or overloaded |
+| Bottom right | Tool, load, gained items | 4 s after a change or while overloaded |
+| Lower edge | Building strip | while building |
 
 HUD setting: **contextual** (standard), **always on**, **reticle and warnings only**. Warnings about lost health cannot be turned off.
+
+A device in view shows its own values first and then its network, two bars in a row: what it holds, the progress of the next piece, the power that is made and used, and the stored charge. Each bar has a name and a number. Made and used share one scale. A shortage or a missing cable stands below in words. In a small window the network goes first, then the description, and the keys and the warning stay.
+
+The building strip names the block, what the player carries and needs of each material and how much is missing, then why the preview can or cannot be placed, then the nine keys with the number of blocks that the carried material pays for. The space between reticle and strip stays free for the preview, so notices stand at the top below the compass while the strip is open, and health and load step above it where the window is narrow. In the compact layout the nine keys show only their picture.
 
 Menus share one frame: tabs at the top, lists on the left, details and actions on the right, keys at the place where they work. The world stays visible and darkened behind them. Whether it pauses follows the rules of today.
 

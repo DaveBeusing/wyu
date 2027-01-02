@@ -31,7 +31,7 @@ internal static partial class ViewTests
             var page = InterfacePage.Fit(width, height, 1, player);
             var window = new Box(0, 0, page.Width, page.Height);
             var view = show(page);
-            Require(view.Marks.Length > 0 && view.Mirror.Length > 0, $"{name} is empty");
+            Require(view.Marks.Length > 0 && (view.Mirror.Length > 0 || name == "hud healthy"), $"{name} is empty");
             foreach (ref readonly var mark in view.Marks)
             {
                 var place = $"{name} at {width} x {height}, {player}: {mark}";

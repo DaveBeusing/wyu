@@ -65,6 +65,16 @@ internal static partial class ViewTests
                 view.Update(state, page);
                 return view;
             });
+        foreach (var (name, frame) in HudViewTests.Frames())
+            yield return ($"hud {name}", page => Show(new HudView(new WideMeasure()), frame, page));
+    }
+
+    internal static ITextMeasure Wide { get; } = new WideMeasure();
+
+    internal static InterfaceView<TState> Show<TState>(InterfaceView<TState> view, TState state, InterfacePage page) where TState : IEquatable<TState>
+    {
+        view.Update(state, page);
+        return view;
     }
 
     internal static void EveryViewFitsEveryWindow()
