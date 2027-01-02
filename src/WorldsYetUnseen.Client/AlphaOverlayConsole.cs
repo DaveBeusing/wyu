@@ -22,7 +22,7 @@ internal sealed partial class AlphaOverlay
     /// <summary>How far the open console can scroll.</summary>
     internal ConsoleRoom ConsoleRoom => _consoleRoom;
 
-    private readonly record struct ConsoleLayout(ConsoleState View, Point Origin, Size Size, DisplayScale Display, bool Hidden);
+    private readonly record struct ConsoleLayout(ConsoleState View, Point Origin, Size Size, DisplayScale Display);
 
     private sealed class ConsolePanel
     {
@@ -46,24 +46,21 @@ internal sealed partial class AlphaOverlay
             _publication.Reset();
         }
 
-        internal void Update(ConsoleState view, Point origin, Size size, DisplayScale display, bool hidden)
+        internal void Update(ConsoleState view, Point origin, Size size, DisplayScale display)
         {
-            _publication.Update(new(view, origin, size, display, hidden));
+            _publication.Update(new(view, origin, size, display));
         }
 
         private bool Draw(ConsoleLayout layout)
         {
             var geometry = LayoutConsole(layout.View, layout.Size.Height);
             var rows = VisibleConsoleRows(layout.View, layout.Size.Height, geometry);
-            return DrawConsole(_handle, layout.View, rows, layout.Origin, layout.Size, geometry, layout.Display, layout.Hidden);
+            return DrawConsole(_handle, layout.View, rows, layout.Origin, layout.Size, geometry, layout.Display);
         }
 
         private int PublishText(ConsoleLayout layout)
         {
-            var view = layout.View;
-            var geometry = LayoutConsole(view, layout.Size.Height);
-            var rows = VisibleConsoleRows(view, layout.Size.Height, geometry);
-            return SetWindowText(_handle, $"{ConsoleTitle} | {string.Join(" | ", rows)} | {view.Prompt}");
+            return SetWindowText(_handle, $"{ConsoleTitle} | {layout.View.Words(MeasureConsole(layout.View, layout.Size.Height))}");
         }
     }
 
@@ -98,8 +95,8 @@ internal sealed partial class AlphaOverlay
         [.. view.Lines.Skip(MeasureConsole(view, height).First(view)).Take(geometry.RowsAt(height))];
 
     private static bool DrawConsole(nint handle, ConsoleState view, string[] rows, Point origin, Size size,
-        ConsoleGeometry geometry, DisplayScale display, bool hidden) =>
-        DrawLayer(handle, origin, new Size(display.Pixels(size.Width), display.Pixels(size.Height)), hidden ? (byte)0 : (byte)247, 2, dc =>
+        ConsoleGeometry geometry, DisplayScale display) =>
+        DrawLayer(handle, origin, new Size(display.Pixels(size.Width), display.Pixels(size.Height)), 247, 2, dc =>
         {
             const uint Background = 0x00251C16;
             const uint Input = 0x00332920;
