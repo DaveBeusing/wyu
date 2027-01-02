@@ -335,7 +335,7 @@ internal sealed partial class VolumeExploration
                 var nearCamera = ApplyFlightSunlight(camera, presentationTick, subTick);
                 var orbitCamera = texturedOrbit ? nearCamera : nearCamera.Sunlight is { } sun
                     ? camera with { Tint = ReferenceSunlight.GlobeTint(camera.Position, sun) } : camera;
-                var orbit = GlobeFrame(sequence, orbitCamera, flight.State.Position, player.Heading, presentationTick, subTick);
+                var orbit = WithEntryGlow(GlobeFrame(sequence, orbitCamera, flight.State.Position, player.Heading, presentationTick, subTick), flight);
                 if (scripted && _weather is not null)
                 {
                     if (camera.Fog is not { } fog || (far && fog.MaxOpacity != 0))

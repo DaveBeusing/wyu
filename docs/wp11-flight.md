@@ -148,3 +148,13 @@ See the [GPU-driven Orbit qualification plan](gpu-driven-orbit-qualification.md)
   of the thrust. In orbit and on the ground the engine is silent.
 - The cabin keeps out air, rain and wind. They return with the first step after the landing.
 - The sound needs the audio preview (`--preview-spatial-audio`).
+
+## Entry glow
+
+The flight loses its orbital speed above the air and then sinks with about 12 m/s on Far Horizon. A glow from speed and air density
+would never show. `CraftEntry` (`wyu.craft-entry.v1`) therefore follows the energy that the engines take from the orbit: none in the
+climb, in orbit and in the descent, the most in the middle of braking. It reads the accepted steps and changes neither flight nor saves.
+
+Seven streams of hot gas start on an arc below the bow and join to one layer below the cabin. The upper half of the picture stays
+free. The engine draws them as plumes (`RenderScene.Plumes`), which need the scene color output. Their time follows the flight, so they
+stand still in a pause. `--night-sky-contract-proof` checks the glow over whole flights on both sizes of planets.
