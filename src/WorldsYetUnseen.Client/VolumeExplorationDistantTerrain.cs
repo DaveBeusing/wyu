@@ -21,12 +21,17 @@ internal sealed partial class VolumeExploration
     private const float HorizonFarPlane = 24_000;
     // The support radius of a load without a flight.
     private const int WalkSupportCells = 8;
-    private PlanetDistantTerrain? _distantTerrain;
+    private DistantGround? _distantTerrain;
+    private ReferenceBiomes? _distantBiomes;
     // Keeps the far ground between windows.
     private PlanetHorizon? _horizon;
     private DistantTerrainAhead? _distantAhead;
 
-    private sealed record DistantTerrainAhead(LatticeBrick Minimum, int Width, double RangeMeters, Task<PlanetDistantTerrain> Build);
+    /// <summary>The generated ground around a window, and the same ground with the color and the height of its forests. Lakes need the first,
+    /// pictures show the second.</summary>
+    private sealed record DistantGround(PlanetDistantTerrain Ground, PlanetDistantTerrain Drawn);
+
+    private sealed record DistantTerrainAhead(LatticeBrick Minimum, int Width, double RangeMeters, Task<DistantGround> Build);
 
     private bool DrawsDistantTerrain => volumeAurora?.PreviewDistantTerrain == true && reference is not null;
 
@@ -44,15 +49,15 @@ internal sealed partial class VolumeExploration
         ? SummitFlightDistantTerrainRangeMeters : FlightDistantTerrainRangeMeters;
 
     /// <summary>Builds the drawn hills around a terrain window beside its terrain work, or reuses them for the same window.</summary>
-    private Task<PlanetDistantTerrain>? PrepareDistantTerrain(VolumeStreamingSelection selection, int supportCells,
+    private Task<DistantGround>? PrepareDistantTerrain(VolumeStreamingSelection selection, int supportCells,
         CancellationToken token)
     {
         if (!DrawsDistantTerrain)
             return null;
         _ = Props?.PrepareDistant(selection, token);
         var range = DistantTerrainRange(supportCells);
-        return _distantTerrain is { } current && current.RangeMeters >= range &&
-            current.Surrounds(Descriptor, selection.Minimum, selection.Width)
+        return _distantTerrain is { } current && current.Ground.RangeMeters >= range &&
+            current.Ground.Surrounds(Descriptor, selection.Minimum, selection.Width)
             ? Task.FromResult(current)
             : BuildDistantTerrain(selection, range, token);
     }
@@ -63,18 +68,18 @@ internal sealed partial class VolumeExploration
         if (MeasureR09 || !DrawsDistantTerrain)
             return;
         Props?.PrepareDistantAhead(selection, token);
-        if (_distantTerrain?.Surrounds(Descriptor, selection.Minimum, selection.Width) == true)
+        if (_distantTerrain?.Ground.Surrounds(Descriptor, selection.Minimum, selection.Width) == true)
             return;
         var range = DistantTerrainRange(WalkSupportCells);
         _distantAhead = new(selection.Minimum, selection.Width, range, BuildDistantTerrain(selection, range, token));
     }
 
     // A load that comes before the hills are finished waits for the rest of the same build.
-    private Task<PlanetDistantTerrain> BuildDistantTerrain(VolumeStreamingSelection selection, double range, CancellationToken token) =>
+    private Task<DistantGround> BuildDistantTerrain(VolumeStreamingSelection selection, double range, CancellationToken token) =>
         _distantAhead is { Build: { IsFaulted: false, IsCanceled: false } build } ahead && ahead.RangeMeters >= range &&
         ahead.Minimum == selection.Minimum && ahead.Width == selection.Width
             ? build
-            : Task.Run(() => BuildDistantTerrain(reference, Field, ref _horizon, selection, range, token), token);
+            : Task.Run(() => Dress(BuildDistantTerrain(reference, Field, ref _horizon, selection, range, token), token), token);
 
     internal static PlanetDistantTerrain BuildDistantTerrain(ReferencePlanet? planet, IPlanetBrickSource field, ref PlanetHorizon? horizon,
         VolumeStreamingSelection selection, double range, CancellationToken token)
@@ -86,8 +91,27 @@ internal sealed partial class VolumeExploration
         return PlanetDistantTerrain.Build(patches, selection, range, SheetTriangles, HorizonTriangles, token);
     }
 
+    // Single trees end 400 m from the window. Behind them the ground takes the color and the height of their crowns.
+    private DistantGround Dress(PlanetDistantTerrain ground, CancellationToken token)
+    {
+        if (reference?.Climate is null)
+            return new(ground, ground);
+        _distantBiomes ??= new(reference);
+        return new(ground, WithForests(ground, _distantBiomes, Props is { } props ? props.StaysClear : null, token));
+    }
+
+    /// <param name="treeless">Places where nothing grows. It may run on several threads.</param>
+    internal static PlanetDistantTerrain WithForests(PlanetDistantTerrain ground, ReferenceBiomes biomes, Func<PlanetVector, bool>? treeless,
+        CancellationToken token) => ground.WithSurface((in PlanetDistantPlace place) =>
+    {
+        var (color, rise) = biomes.DistantSurface(place.PositionMeters, place.Normal, place.Material,
+            treeless?.Invoke(place.PositionMeters) == true ? 0 : place.DistanceMeters, place.CellMeters);
+        // Only frames with fine structure read its strength from the top byte, as on near ground.
+        return new(ReferenceSunlight.Grain ? color : 0xff000000u | color, rise);
+    }, token);
+
     private async Task<MeshReplacementSubmissionResult> StageNearTerrainAsync(D3D12Renderer renderer, ulong generation,
-        PlanetVector position, Task<PlanetDistantTerrain>? distantTerrain)
+        PlanetVector position, Task<DistantGround>? distantTerrain)
     {
         NorthGroundFogFootprint? fog = volumeAurora?.PreviewGroundFog == true &&
             VolumeGroundFogProfile.TryFootprint(position, Descriptor.RadiusMeters, out var footprint) ? footprint : null;
@@ -96,7 +120,7 @@ internal sealed partial class VolumeExploration
             _distantTerrain = await distantTerrain.ConfigureAwait(false);
             if (Props is { } props)
                 await props.DistantReady.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            return renderer.TryStageVolumeTerrain(generation, fog, _distantTerrain, out _);
+            return renderer.TryStageVolumeTerrain(generation, fog, _distantTerrain.Drawn, out _);
         }
         return fog is { } prepared ? renderer.TryStageVolumeTerrain(generation, prepared) : renderer.TryStageVolumeTerrain(generation);
     }

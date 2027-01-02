@@ -542,13 +542,14 @@ internal static partial class ProceduralGlobe
         };
 
     internal static Geometry Build(ReferencePlanet planet, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
-        bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null)
+        bool textured = false, MeshMode mode = MeshMode.Baseline, PlanetDistantTerrain? hills = null,
+        Func<PlanetVector, bool>? treeless = null)
     {
         var globe = Build(planet.Descriptor, planet.SampleDistantLandform, planet.Field.SampleMaterial, pad, biomes, token, textured, mode);
         // The textured and the grouped globe have their own bounds and keep the plain surface.
         if (hills is null || textured || mode != MeshMode.Baseline)
             return globe;
-        var pair = AddHills(globe.Meshes, hills, planet, biomes, token);
+        var pair = AddHills(globe.Meshes, hills, planet, biomes, treeless, token);
         return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
     }
 

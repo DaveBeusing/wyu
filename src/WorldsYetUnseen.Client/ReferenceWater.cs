@@ -196,7 +196,7 @@ internal sealed partial class VolumeExploration
     /// <summary>Only lakes whose whole shore lies on drawn hills. The globe behind them is so coarse that lakes would hang over it.</summary>
     private RenderLakes? VisibleLakes(ReferencePlanet world, PlanetVector eye)
     {
-        var hills = DrawsDistantTerrain ? _distantTerrain : null;
+        var hills = DrawsDistantTerrain ? _distantTerrain?.Ground : null;
         var place = Scale(Unit(eye), world.Descriptor.RadiusMeters);
         if (_visibleLakes is { } known && known.Hills == hills &&
             (hills is not null || Length(Subtract(place, known.Place)) < WindowLakeRefreshMeters))

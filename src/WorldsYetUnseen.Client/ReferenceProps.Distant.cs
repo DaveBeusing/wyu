@@ -11,12 +11,12 @@ namespace WorldsYetUnseen.Client;
 // placement, so a tree keeps its place when the window reaches it. Only its foot changes from landform to mesh.
 internal sealed partial class ReferenceProps
 {
-    internal const double DistantTreeRangeMeters = 400;
+    internal const double DistantTreeRangeMeters = ReferenceCanopy.TreeRangeMeters;
     internal const double DistantStoneRangeMeters = 192;
     // Every candidate stands up to this distance. Farther out the share falls with the square of the distance.
-    internal const double DistantFullDensityMeters = 112;
+    internal const double DistantFullDensityMeters = ReferenceCanopy.FullTreesMeters;
     // Trees on grass places only close the groups of a forest. Farther out the others are enough.
-    internal const double DistantFilledRangeMeters = 200;
+    internal const double DistantFilledRangeMeters = ReferenceCanopy.FilledTreesMeters;
     internal const int DistantInstanceCapacity = 6144;
     internal const int DistantCellCapacity = 576;
     // All cells of one terrain window. The hills begin at its edge, so the near placement has to reach it too.
