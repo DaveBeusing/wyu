@@ -121,18 +121,26 @@ internal static class GameplayAudioRecipesTests
         foreach (var radius in new[] { 4096d, 8192d })
         {
             var scale = radius / 4096;
-            Check(CraftExhaust.AirPressure(-5, radius) == 1 && CraftExhaust.AirPressure(0, radius) == 1, "Air is thin at the sea");
-            Check(CraftExhaust.AirPressure(160 * scale, radius) == 0 && CraftExhaust.AirPressure(1e6, radius) == 0, "The orbit has air");
+            Check(CraftExhaust.AirPressure(-5, scale, 160 * scale) == 1 && CraftExhaust.AirPressure(0, scale, 160 * scale) == 1, "Air is thin at the sea");
+            Check(CraftExhaust.AirPressure(160 * scale, scale, 160 * scale) == 0 && CraftExhaust.AirPressure(1e6, scale, 160 * scale) == 0, "The orbit has air");
             var last = 1f;
             for (var meters = 0; meters <= 160; meters++)
             {
-                var pressure = CraftExhaust.AirPressure(meters * scale, radius);
+                var pressure = CraftExhaust.AirPressure(meters * scale, scale, 160 * scale);
                 Check(pressure <= last && last - pressure < .05f, $"Pressure jumps at {meters} m");
                 last = pressure;
             }
             foreach (var real in new[] { 500f, 800, 2000, 11_500 })
                 Check(Math.Abs(ReferenceCloudLayers.RealAltitude(ReferenceCloudLayers.GameAltitude(real, (float)radius), (float)radius) - real) < .002f * real, "Heights do not come back");
         }
+        // The lowest clouds of the high mountains lie above their summits, so the air there is still dense. It ends at their orbit.
+        var alpine = new ReferencePlanet(Guid.NewGuid(), 42, ReferenceWorld.AlpineSummitSea);
+        var summit = CraftExhaust.AirPressure(ReferencePlanet.SummitSeaHighestGround, alpine.AirScale, alpine.OrbitMeters);
+        Check(summit is > .9f and < 1, $"A pressure of {summit} on the highest summit");
+        Check(CraftExhaust.AirPressure(alpine.OrbitMeters, alpine.AirScale, alpine.OrbitMeters) == 0, "The high orbit has air");
+        for (var meters = 10; meters <= alpine.OrbitMeters; meters += 10)
+            Check(CraftExhaust.AirPressure(meters - 10, alpine.AirScale, alpine.OrbitMeters) - CraftExhaust.AirPressure(meters, alpine.AirScale, alpine.OrbitMeters) is >= 0 and < .05f,
+                $"Pressure jumps at {meters} m over the high mountains");
         Check(CraftExhaust.Sound(0, 1) == default, "An engine without thrust sounds");
         var (hover, full, space) = (CraftExhaust.Sound(.33f, 1), CraftExhaust.Sound(1, 1), CraftExhaust.Sound(1, 0));
         Check(full.Roar > 2 * hover.Roar && full.Rumble > hover.Rumble && hover.Roar > .1f && full.Roar <= 1, $"Hover {hover}, full {full}");
@@ -152,7 +160,7 @@ internal static class GameplayAudioRecipesTests
         Check(seam <= 2 * inside, "The rumble clicks when it repeats");
         Reject(() => CraftExhaust.Sound(1.1f, 1));
         Reject(() => CraftExhaust.Sound(1, float.NaN));
-        Reject(() => CraftExhaust.AirPressure(double.NaN, 4096));
+        Reject(() => CraftExhaust.AirPressure(double.NaN, 1, 160));
     }
 
     private static void Reject(Action action)

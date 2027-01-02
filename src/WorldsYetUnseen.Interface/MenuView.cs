@@ -93,7 +93,11 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             sketch.Fill(box, palette.Signal, Metrics.Corner);
         // An empty slot has a thin dark frame and no icon.
         var selected = !focused && state.Source == MenuRegion.Slots && state.Selection == index;
-        sketch.Outline(box, selected ? palette.Signal : state.Hover == new MenuTarget(MenuSpot.Slot, index) || slot.Icon != Icon.None ? palette.Paper : palette.Muted, corner: Metrics.Corner);
+        // A slot always has a frame, so the pointer makes it thicker.
+        var hover = state.Hover == new MenuTarget(MenuSpot.Slot, index) && state.Mode != MenuMode.Ask;
+        sketch.Outline(box, selected ? palette.Signal : hover || slot.Icon != Icon.None ? palette.Paper : palette.Muted, hover ? 2 * Metrics.Line : Metrics.Line, Metrics.Corner);
+        if (selected)
+            sketch.Fill(new(box.Left + 4, box.Top + 8, box.Left + 8, box.Bottom - 8), palette.Signal);
         if (slot.Icon != Icon.None)
             sketch.Draw(slot.Icon, box.Left + 10, box.Top + 10, focused ? palette.Ink : palette.Paper);
     }
@@ -119,7 +123,12 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
         if (to > from)
         {
             if (gauge.Planned > gauge.Value)
+            {
+                // A dark gap separates what is there from what comes, also for eyes that see both in the same color.
                 sketch.Fill(bar with { Left = from, Right = to }, palette.Signal);
+                if (from > bar.Left)
+                    sketch.Fill(bar with { Left = from, Right = Math.Min(from + Metrics.Line, to) }, palette.Ink);
+            }
             else
                 sketch.Outline(bar with { Left = from, Right = to }, palette.Paper);
         }
@@ -307,8 +316,11 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
         if (to > 0 && to < state.Draft.Length && char.IsLowSurrogate(state.Draft[to]))
             to--;
         var caret = box.Left + 4 + sketch.Measure(state.Draft[from..state.Caret], TextStyle.Body).Width;
-        Middle(sketch, box with { Left = box.Left + 4 }, state.Draft[from..to], One, palette.Paper);
-        sketch.Fill(new(caret, box.Top, caret + 2, box.Bottom), palette.Signal);
+        if (state.IsMarked)
+            sketch.Fill(new(box.Left + 2, box.Top, caret + 2, box.Bottom), palette.Signal, Metrics.Corner);
+        Middle(sketch, box with { Left = box.Left + 4 }, state.Draft[from..to], One, state.IsMarked ? palette.Ink : palette.Paper);
+        if (!state.IsMarked)
+            sketch.Fill(new(caret, box.Top, caret + 2, box.Bottom), palette.Signal);
     }
 
     private static void Details(MenuState state, Box box, bool compact, Palette palette, Sketch sketch)
@@ -324,7 +336,7 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
             Explain(state.Page.Notice, Icon.Hint, palette.Paper, 5);
         var rest = (int)((box.Bottom - top) / LineHeight);
         if (rest > 0 && control is not null)
-            sketch.Write(box with { Top = top }, compact ? control.Detail.Replace("\n", " · ", StringComparison.Ordinal) : control.Detail, TextStyle.Secondary with { MaximumLines = rest }, palette.Paper);
+            sketch.Write(box with { Top = top }, compact ? control.Detail.Replace(".\n", ". ", StringComparison.Ordinal).Replace("\n", " · ", StringComparison.Ordinal) : control.Detail, TextStyle.Secondary with { MaximumLines = rest }, palette.Paper);
 
         void Explain(string text, Icon icon, Tone tone, int most)
         {
@@ -411,7 +423,7 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
                 sketch.Fill(new(box.Left + 4, box.Top + 8, box.Left + 8, box.Bottom - 8), palette.Ink);
             }
             if (!focused || state.Hover.Spot == spot)
-                sketch.Outline(box, state.Hover.Spot == spot ? palette.Paper : palette.Muted, corner: Metrics.Corner);
+                sketch.Outline(box, state.Hover.Spot == spot ? palette.Paper : palette.Muted, state.Hover.Spot == spot ? 2 * Metrics.Line : Metrics.Line, Metrics.Corner);
             Middle(sketch, box with { Left = box.Left + 16, Right = box.Right - 16 }, label, One with { Alignment = TextAlignment.Center }, focused ? palette.Ink : palette.Paper);
         }
     }
@@ -525,7 +537,7 @@ public sealed class MenuView(ITextMeasure measure) : InterfaceView<MenuState>(me
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string Words(MenuState state, MenuControl control) => state.Asking?.Id == control.Id && state.Mode == MenuMode.Edit
-        ? state.Draft.Insert(state.Caret, "|")
+        ? state.IsMarked ? $"[{state.Draft}]" : state.Draft.Insert(state.Caret, "|")
         : state.Asking?.Id == control.Id && state.Mode == MenuMode.Listen ? "Press a key" : control switch
         {
             MenuAmount amount => Number(amount.Amount),

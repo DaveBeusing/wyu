@@ -18,7 +18,7 @@ internal sealed partial class VolumeExploration
 
     private async Task HandleWorkbenchAsync(VolumeStreamingCoordinator terrain, InputSnapshot input, CancellationToken token)
     {
-        if (_workbench.Handle(MenuKeys.Read(input), Keys, input.TransitionLoss) is { } command && ReadInventory() is { } current &&
+        if (_workbench.Handle(_pages.Read(input), Keys, _pages.IsInterrupted(input)) is { } command && ReadInventory() is { } current &&
             current.Power.TryGetDevice(_workbench.Device, out var bench))
         {
             var (change, message) = command.Action switch
@@ -36,15 +36,15 @@ internal sealed partial class VolumeExploration
     private void ShowWorkbench()
     {
         if (ReadInventory() is not { } current || !current.Power.TryGetDevice(_workbench.Device, out _))
-            _workbench.Close();
-        else
         {
-            var state = _workbench.Show(current.Power, current.Items, Keys, PanelRoom);
-            if (!ReferenceEquals(state, _workbenchShown.State) || Keys != _workbenchShown.Keys)
-                _workbenchShown = (state, Keys, WorkbenchScreen.Panel(state, Keys));
+            _workbench.Close();
+            _pages.Close();
+            return;
         }
-        if (overlay is not null)
-            overlay.Menu = _workbench.Device == 0 ? null : _workbenchShown.Text;
+        var state = _workbench.Show(current.Power, current.Items, Keys, _pages.Room);
+        if (!ReferenceEquals(state, _workbenchShown.State) || Keys != _workbenchShown.Keys)
+            _workbenchShown = (state, Keys, WorkbenchScreen.Panel(state, Keys));
+        _pages.Show(state, _workbenchShown.Text);
     }
 
     /// <summary>Commits what a device and the inventory exchange.</summary>

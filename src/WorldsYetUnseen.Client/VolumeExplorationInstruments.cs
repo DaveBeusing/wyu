@@ -13,10 +13,4 @@ internal sealed partial class VolumeExploration
         overlay.Interface?.SetInstruments(state);
         overlay.Interface?.Publish();
     }
-
-    /// <summary>Takes the instruments away when their vehicle is left, also after an error.</summary>
-    private readonly struct InstrumentScope(AlphaOverlay? overlay) : IDisposable
-    {
-        public void Dispose() => overlay?.Interface?.SetInstruments(default);
-    }
 }

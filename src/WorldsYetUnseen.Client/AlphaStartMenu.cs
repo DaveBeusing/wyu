@@ -8,14 +8,6 @@ namespace WorldsYetUnseen.Client;
 internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<PrototypeSave>> loadMission, AlphaSettingsStore store,
     AlphaOverlay overlay, AlphaPerformance performance, Func<int, DateTimeOffset?> missionSavedAt)
 {
-    private string[] Guidance =>
-    [
-        $"Move with {Settings.KeyMap.MoveNames()}. Look and aim with the mouse.",
-        $"Follow the objective marker. Aim at orange stone and press {Settings.KeyMap.Name(GameKey.Dig)} to mine.",
-        $"Follow the build marker. Aim at the marked pad and press {Settings.KeyMap.Name(GameKey.Dig)} to build and activate.",
-        "Esc opens Pause. Select Save to keep progress. Continue resumes it from this menu."
-    ];
-
     private string? _notice;
     internal AlphaSettings Settings { get; private set; } = AlphaSettings.Defaults;
     internal bool FreeTestWorldRequested { get; private set; }
@@ -156,10 +148,10 @@ internal sealed class AlphaStartMenu(WindowsHostModule window, Func<int, Task<Pr
 
     private async Task ShowGuidanceAsync(CancellationToken cancellationToken)
     {
-        var guidance = Guidance;
-        for (var page = 0; IsOpen && page < guidance.Length;)
+        var guidance = StartLibrary.GuideMission(Settings.KeyMap);
+        for (var page = 0; IsOpen && page < guidance.Count;)
         {
-            overlay.Menu = $"WYU | Controls {page + 1}/{guidance.Length} | {guidance[page]} | Enter next / Esc skip";
+            overlay.Menu = $"WYU | Controls {page + 1}/{guidance.Count} | {guidance[page].Detail} | Enter next / Esc skip";
             var input = await ReadAsync(cancellationToken).ConfigureAwait(false);
             if (Pressed(input, InputControl.Escape))
                 return;
