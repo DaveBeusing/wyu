@@ -19,7 +19,9 @@ recipe, atlas and code differ. Leave the line ends of `recipe.json` alone, becau
 
 ```powershell
 dotnet run --project tests/WorldsYetUnseen.Interface.Tests -c Release -- --previews new-directory
+dotnet run --project tests/WorldsYetUnseen.Gameplay.Tests -c Release -- --previews new-directory
 ```
 
-This draws every view of `ViewCatalogue` in the wide and the compact layout, at double size and with high contrast. It
-needs no graphics card and runs on Windows and Linux.
+The first one draws every view of `ViewCatalogue`, the second one pack, workbench, waypoints, devices and building with
+values of the real rules. Each view appears in the wide and the compact layout, at double size, with high contrast and as
+people with protanopia, deuteranopia and tritanopia see it. Both need no graphics card and run on Windows and Linux.

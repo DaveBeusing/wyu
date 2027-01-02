@@ -25,7 +25,7 @@ internal static class ComposerTests
 
     internal static void OnlyVisiblePartsAreDrawn()
     {
-        var composer = new InterfaceComposer(Previews.ReadArt());
+        var composer = new InterfaceComposer(Pictures.ReadArt());
         Check(composer.Compose(default, Page) && composer.List is null, "An empty interface has a list");
         Check(!composer.Compose(default, Page), "An empty interface is drawn twice");
         Check(composer.Compose(new(Sidebar: "Health 80"), Page) && composer.List is not null, "The text is missing");
@@ -83,7 +83,7 @@ internal static class ComposerTests
     /// <summary>Time for a full display while the player turns, so the compass changes in every frame.</summary>
     internal static void Measure()
     {
-        var composer = new InterfaceComposer(Previews.ReadArt());
+        var composer = new InterfaceComposer(Pictures.ReadArt());
         var content = new InterfaceContent(null, new("Seed 42\nFrame 9.1 ms\nX 1.0 Y 2.0 Z 3.0"), Compass: Compass,
             Hud: HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame);
         var times = new double[4_000];
