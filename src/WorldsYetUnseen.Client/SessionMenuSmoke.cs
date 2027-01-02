@@ -500,7 +500,7 @@ internal static class SessionMenuSmoke
 
     private static void VerifyInterfaceArgument()
     {
-        const string preview = "--spatial-audio-preview", look = GameInterface.Argument;
+        const string preview = "--spatial-audio-preview", look = GameInterface.PanelsArgument, former = "--game-interface";
         Require([preview, "root"], false, true, preview, "root");
         Require([look, preview, "root"], true, true, preview, "root");
         Require([preview, "root", look], true, true, preview, "root");
@@ -508,11 +508,13 @@ internal static class SessionMenuSmoke
         Require([look, preview], true, false, preview);
         Require([preview, look, "--demo"], true, false, preview, "--demo");
         Require([preview, "root", "--demo"], false, false, preview, "root", "--demo");
+        Require([former], false, true);
+        Require([former, look], true, true);
 
         static void Require(string[] args, bool taken, bool valid, params string[] left)
         {
             var given = string.Join(' ', args);
-            if (GameInterface.TakeArgument(ref args) != taken || !args.SequenceEqual(left) || Program.IsAudioPreviewAlone(args) != valid)
+            if (GameInterface.TakePanelsArgument(ref args) != taken || !args.SequenceEqual(left) || Program.IsAudioPreviewAlone(args) != valid)
                 throw new InvalidOperationException($"'{given}' left '{string.Join(' ', args)}' for the modes of the game.");
         }
     }

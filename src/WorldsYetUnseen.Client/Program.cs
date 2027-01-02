@@ -123,9 +123,8 @@ internal static class Program
         if (args is ["--walking-preview-proof"]) return WalkingPreviewProof.Run();
         if (args is ["--feature-soak-proof", var soakSessions]) return GameHost.RunFeatureSoak(soakSessions);
         if (args is ["--spatial-audio-proof"]) return GameplayAudioProof.Run();
-        // The new interface works with every mode, so it goes before the modes count their arguments.
-        if (GameInterface.TakeArgument(ref args))
-            GameInterface.Requested = true;
+        // The interface works with every mode, so its argument goes before the modes count theirs.
+        GameInterface.Requested = !GameInterface.TakePanelsArgument(ref args);
         if (!IsAudioPreviewAlone(args))
         {
             Console.Error.WriteLine("Usage: --spatial-audio-preview <preview-root>; do not combine preview modes.");
@@ -548,6 +547,8 @@ internal static class Program
         var terrainEditFeedback = terrainEditProof != TerrainEditFeedbackMode.None;
         var freeTestWorld = args[0] == "--free-test-world" || constructionContinue || terrainEditFeedback;
         var playtest = args[0] == "--planet-playtest" || freeTestWorld;
+        if (constructionContinue || terrainEditFeedback)
+            GameInterface.Requested = false;
         var scripted = !playtest && args.Length >= 3;
         ulong? seed = null;
         if (scripted && !saveSmoke && !flightSmoke)

@@ -69,7 +69,7 @@ function New-Fixture([string]$Name) {
 }
 
 function Start-Planet([string]$Fixture, [string]$Failure = '') {
-    $arguments = @('--planet-playtest', ('"' + $Fixture + '"'))
+    $arguments = @('--text-panels', '--planet-playtest', ('"' + $Fixture + '"'))
     if ($Failure) { $arguments += $Failure }
     Start-Process -FilePath $clientPath -ArgumentList $arguments -PassThru
 }

@@ -69,7 +69,7 @@ function Stop-Client {
 }
 
 try {
-    $arguments = @('--prototype', "`"$slot`"", "`"$settings`"")
+    $arguments = @('--prototype', "`"$slot`"", "`"$settings`"", '--text-panels')
     $process = Start-Process -FilePath $clientPath -ArgumentList $arguments -PassThru
     Wait-Title '*Start test mission*Empty slot*'
     if ($process.MainWindowTitle -like '*Start test mission*') { throw 'Menu leaked into the title bar.' }

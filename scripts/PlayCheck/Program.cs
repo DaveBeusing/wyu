@@ -3,11 +3,11 @@ using System.Text;
 using WorldsYetUnseen.PlayCheck;
 
 const int QuietSeconds = 60, QuietLimitSeconds = 600, BusyLimitSeconds = 900;
-var gameInterface = args.Contains(Checks.InterfaceOption, StringComparer.Ordinal);
-args = [.. args.Where(static value => value != Checks.InterfaceOption)];
+var textPanels = args.Contains(Checks.PanelsOption, StringComparer.Ordinal);
+args = [.. args.Where(static value => value != Checks.PanelsOption)];
 if (args is not ([_, _] or [_, _, "--only", _]))
 {
-    Console.Error.WriteLine("Usage: PlayCheck <WorldsYetUnseen.Client.exe> <new output directory> [--only run,run] [--game-interface]");
+    Console.Error.WriteLine("Usage: PlayCheck <WorldsYetUnseen.Client.exe> <new output directory> [--only run,run] [--text-panels]");
     foreach (var run in Checks.All)
         Console.Error.WriteLine($"  {run.Name,-14} about {run.Seconds} s{(run.OnRequest ? ", only with --only" : "")}");
     Console.Error.WriteLine($"  all other runs: about {Checks.All.Where(static run => !run.OnRequest).Sum(static run => run.Seconds) / 60d:0.0} min in the foreground");
@@ -32,12 +32,12 @@ var report = new Report(output);
 var log = Path.Combine(output, "client.log");
 using var watch = new InputWatch();
 var contains = BuildContains(client);
-if (gameInterface && !contains(Checks.InterfaceOption))
+if (!contains(Checks.PanelsOption))
 {
-    Console.Error.WriteLine("This build does not draw its interface in the game.");
+    Console.Error.WriteLine("This build does not draw its interface in the game by default. Use the play check of its own version.");
     return 2;
 }
-var checks = new Checks(report, Path.Combine(output, "data"), contains, gameInterface,
+var checks = new Checks(report, Path.Combine(output, "data"), contains, textPanels,
     (arguments, environment) => new GameWindow(client, arguments, environment, watch, log));
 var foreground = new Stopwatch();
 var interrupted = false;

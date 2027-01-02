@@ -70,9 +70,9 @@ starts single runs. `fog`, `brightness`, `waypoints` and `power` use the world o
 `sharp` also uses the world of `menus`. `autosave` starts only when it is named: the game saves by itself after five minutes,
 so the run takes almost six.
 
-`--game-interface` starts every run with the interface inside the game instead of the separate panels. Each run then also
-fails when the game goes back to the panels. The checks then use the pages inside the game for worlds, settings and leaving. `--only interface` measures that interface in about three minutes, with or
-without this option: one flight from takeoff to landing without a picture that lacks its display or instruments, the CPU time of each new picture, and the
+The checks use the pages inside the game for worlds, settings and leaving. Each run also fails when the game goes back to
+the separate text panels. `--text-panels` starts every run with these panels instead. `--only interface` measures the
+interface inside the game in about three minutes, with or without this option: one flight from takeoff to landing without a picture that lacks its display or instruments, the CPU time of each new picture, and the
 GPU time of four games with and without it. The GPU part needs a build that knows `WYU_DIAG_GPU`. The CPU times come from
 `WYU_DIAG_INTERFACE=<file>`, which also works without the play check.
 

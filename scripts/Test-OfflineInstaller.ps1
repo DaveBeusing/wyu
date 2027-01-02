@@ -93,7 +93,7 @@ try {
             $overlay = Read-AlphaOverlay $client
             $ready = if ($TwilightPreview) {
                 $client.MainWindowTitle -ceq $shortcutName -and $overlay -like '*Planet worlds*Enter to open*Esc to exit'
-            } else { $overlay -like 'WYU | * | Arrows / Enter' }
+            } else { $overlay -like 'Worlds Yet Unseen*New World*Exit*' }
         } until ($ready)
         $coreclr = @($client.Modules | Where-Object ModuleName -eq 'coreclr.dll')
         if ($coreclr.Count -ne 1 -or $coreclr[0].FileName -ine (Join-Path $app 'coreclr.dll')) {

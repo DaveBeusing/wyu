@@ -71,7 +71,7 @@ function Exit-Flight {
 }
 
 try {
-    $prototypeArgs = @('--prototype', "`"$slot`"", "`"$settings`"")
+    $prototypeArgs = @('--prototype', "`"$slot`"", "`"$settings`"", '--text-panels')
     $process = Start-Client 'fixture' @('--prototype-save-mission-fixture', "`"$slot`"", $id)
     Wait-Exit
 
