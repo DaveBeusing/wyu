@@ -11,6 +11,7 @@ internal sealed partial class VolumeExploration
     private HudState _hud;
     private bool _hudWritten;
     private string? _hudText;
+    private readonly HudDisplay _hudDisplay = new();
     private HudTrendMeter _healthTrend, _warmthTrend, _airTrend;
     private HudMemo<(HudHoldKind, VolumeQueryStatus, KeyBindings), HudHold> _holdMemo;
     private HudMemo<(CaveInventory, bool), HudCarried> _carriedMemo;
@@ -42,7 +43,7 @@ internal sealed partial class VolumeExploration
             ReadCarried(inventory), _notices.Read(now), _notices.Latest(now), ReadWayfinding(state), build);
     }
 
-    /// <summary>Publishes a state to the sidebar. Text is written only when the state has changed.</summary>
+    /// <summary>Publishes a state to the sidebar and to the interface in the game. Text is written only when the state has changed.</summary>
     private void ShowHud(in HudState state)
     {
         if (!_hudWritten || _hud != state)
@@ -51,12 +52,44 @@ internal sealed partial class VolumeExploration
             _hudText = HudText.Sidebar(state);
             _hudWritten = true;
         }
-        if (overlay is not null)
-            overlay.Menu = _hudText;
+        if (overlay is null)
+            return;
+        overlay.Mirror = _hudText;
+        if (overlay.Interface is not { } shown)
+            return;
+        var waits = state.Hold?.IsExclusive == true;
+        // No frame follows while the game waits, so nothing could finish a transition.
+        shown.SetHud(_hudDisplay.Update(state, HudMode.Contextual, reducedMotion: waits, Environment.TickCount64));
+        if (waits)
+            shown.SetCompass(default);
     }
 
     /// <summary>Shows why the world stands still. The next frame on foot ends it.</summary>
     private void ShowHold(HudHold hold) => ShowHud(_hud with { Hold = hold });
+
+    /// <summary>Turns the compass with the camera of the next frame. The places are those of the last state.</summary>
+    private void ShowCompass(PlanetWalkState state)
+    {
+        if (overlay?.Interface is not { } shown)
+            return;
+        var bearing = new CompassBearing(Point(state.Position), Point(ReadLookDirection(state)));
+        CompassMarker? home = null, waypoint = null, bundle = null, mark = null;
+        foreach (ref readonly var place in _hud.Places.Span)
+        {
+            var marker = place.Position is { } position ? bearing.Measure(place.Name, new(position.X, position.Y, position.Z)) : new(place.Name, null);
+            switch (place.Kind)
+            {
+                case HudPlaceKind.Home: home = marker; break;
+                case HudPlaceKind.Waypoint: waypoint = marker; break;
+                case HudPlaceKind.Bundle: bundle = marker; break;
+                default: mark = marker; break;
+            }
+        }
+        shown.SetCompass(new(bearing.Heading, bearing.Letters, home, waypoint, bundle, mark));
+        shown.Publish();
+
+        static GlobePoint Point(PlanetVector vector) => new(vector.X, vector.Y, vector.Z);
+    }
 
     private HudVitals ReadVitals(CaveInventory? inventory, PlanetVector foot, long now)
     {

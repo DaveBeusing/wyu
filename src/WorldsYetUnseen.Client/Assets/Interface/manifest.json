@@ -1,0 +1,276 @@
+{
+  "tool": "Groundwork.InterfaceAtlasCooker",
+  "toolVersion": 1,
+  "formatVersion": 1,
+  "recipeSha256": "9e45a36d9a4c051cabc5d5fbc7c408d17c93ecda06e0cd209b06b1d1ac726481",
+  "outputSha256": "f213455f0da315c528137f468529ac1ab12a873a3281417b34723b159878da6d",
+  "atlas": {
+    "width": 1024,
+    "height": 769,
+    "texelsPerEm": 48,
+    "distanceRange": 6
+  },
+  "fonts": [
+    {
+      "name": "text",
+      "source": "https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/barlow",
+      "license": "OFL-1.1",
+      "sha256": "f8906f762cb73dca441da034bc363b2d8e2e68bc10d5c05e58717646c20cc4b4",
+      "glyphs": 214,
+      "kerningPairs": 3370
+    },
+    {
+      "name": "condensed",
+      "source": "https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/barlowcondensed",
+      "license": "OFL-1.1",
+      "sha256": "262bd143292ce479ee0cd09a42b47ab173fca8e9c6eb5ed0b5c8a845bc371d17",
+      "glyphs": 214,
+      "kerningPairs": 2996
+    },
+    {
+      "name": "fixed",
+      "source": "https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/dmmono",
+      "license": "OFL-1.1",
+      "sha256": "fd327daf461db87b44a87def475d251bf03b997f7c07d9680592d75dbbfaad0b",
+      "glyphs": 215,
+      "kerningPairs": 0
+    }
+  ],
+  "shapes": [
+    {
+      "name": "2190",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2191",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2192",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2193",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2190",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2191",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2192",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2193",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2190",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2191",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2192",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "2193",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "0394",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Health",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Warmth",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Air",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Hunger",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Radiation",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Injury",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Load",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Home",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Waypoint",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Bundle",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Warning",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Error",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Hint",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Done",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Locked",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Tool",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Backpack",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Coat",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Weapon",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Module",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Ore",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Coal",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Stone",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Metal",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Chest",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Block",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "LongBlock",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Generator",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Battery",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Smelter",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Junction",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Workbench",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Heater",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Bed",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    }
+  ]
+}

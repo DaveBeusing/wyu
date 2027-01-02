@@ -57,6 +57,14 @@ public static class ReferenceCloudWeather
             Math.Min((tick % WeatherSlowdown + fraction) / WeatherSlowdown, Math.BitDecrement(1d)));
     }
 
+    /// <summary>Unit vector along which the clouds of a planet drift. It never changes.</summary>
+    public static Vector3 WindAxis(ulong planetSeed)
+    {
+        var seed = unchecked((uint)(planetSeed ^ (planetSeed >> 32) ^ 0x9e3779b9));
+        float angle = (seed & 65535) * (MathF.Tau / 65536);
+        return new(MathF.Cos(angle), 0, MathF.Sin(angle));
+    }
+
     public static bool TryEvaluate(ulong planetSeed, float planetRadiusMeters, ulong tick, double fraction,
         float cloudiness, ReferenceBiomeBlend biome, out CloudWeatherRecipe recipe)
     {
@@ -77,11 +85,11 @@ public static class ReferenceCloudWeather
         float cumulus = remaining - cirrus;
         float coverage = .85f * Smooth(cloudiness);
         var seed = unchecked((uint)(planetSeed ^ (planetSeed >> 32) ^ 0x9e3779b9));
-        float angle = (seed & 65535) * (MathF.Tau / 65536);
+        var axis = WindAxis(planetSeed);
         float speed = Math.Clamp(planetRadiusMeters * .002f, .01f, 64);
         _ = TryAdvectionOffsetCells(planetSeed, tick, fraction, out var offset);
         recipe = new(seed, tick, fraction, tick / 60d + fraction / 60,
-            new(MathF.Cos(angle) * speed, 0, MathF.Sin(angle) * speed),
+            new(axis.X * speed, 0, axis.Z * speed),
             Layer(CloudFormation.Cumulus, cumulus, coverage, .02f, .012f, .03f),
             Layer(CloudFormation.Stratus, stratus, coverage, .028f, .006f, .012f),
             // Thin cirrus already shows in dry weather, where the other formations have almost no coverage.

@@ -1,1 +1,2 @@
 scripts/fixtures/r09-readiness-observer-retry.stdout -text whitespace=cr-at-eol
+scripts/InterfaceArt/recipe.json text eol=lf

@@ -603,6 +603,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             {
                 ObserveSwimming(draft!.Result);
                 ObserveRain(terrain, draft.Result.State.Position);
+                ObserveWind(terrain, draft.Result.State.Position);
                 ObserveCaveSky(terrain, draft.Result.State.Position);
                 if (!consoleInput) ObserveWalkingAudio(terrain, state, draft.Result);
             }
@@ -664,6 +665,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var frame = ++_sequence;
             OrbitMaterialHost?.RetryMaterials(renderer, frame);
             var presentStarted = scripted ? BiomeMeasurements.Start() : 0;
+            ShowCompass(cameraPose);
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, frame, SkyMeasurements.Submit(camera)));
             BiomeQueryCounters.Current?.Frame("ground", _published.View.RendererEpoch, _published.Generation, globeIdle: true);
             var scriptedProps = scripted ? Props : null;
