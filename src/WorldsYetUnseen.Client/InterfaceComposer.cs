@@ -70,14 +70,15 @@ internal sealed class InterfaceComposer
                 if (common is { Width: > 0, Height: > 0 })
                     compass = default;
             }
+            // In a small window both need the same place. What the game says to the player stays on top.
+            if (content.Performance is { } performance)
+                Add(_performance, performance, page);
             Add(_compass, compass, page);
             Add(_instruments, content.Instruments, page);
             if (content.Hud is { } hud)
                 Add(_hud, hud, page);
             else
                 Add(_reticle, content.Reticle, page);
-            if (content.Performance is { } performance)
-                Add(_performance, performance, page);
             if (content.Sidebar is { Length: > 0 } text)
                 Add(_sidebar, new(text, compass.IsVisible), page);
         }

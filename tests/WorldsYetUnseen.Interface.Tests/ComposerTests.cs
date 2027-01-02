@@ -67,6 +67,35 @@ internal static class ComposerTests
         Check(composer.List is null, "The interface stays after its last part is gone");
     }
 
+    internal static void DiagnosticsStayBehindTheWordsOfTheGame()
+    {
+        const int width = 960, height = 540;
+        var page = InterfacePage.Fit(width, height);
+        var composer = new InterfaceComposer(Pictures.ReadArt());
+        var facts = PerformanceTests.Examples().Single(example => example.Name == "performance-longest").State;
+        foreach (var game in new InterfaceContent[] { new(Hud: HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame), new(Instruments: new FlightReadings(FlightLeg.Orbit, 161.2, 42.4)) })
+        {
+            var (alone, both) = (Draw(game), Draw(game with { Performance = facts }));
+            var (bright, lost) = (0, 0);
+            for (var at = 0; at < alone.Length; at += 4)
+                if (Math.Min(alone[at], Math.Min(alone[at + 1], alone[at + 2])) > 200)
+                {
+                    bright++;
+                    if (Math.Min(both[at], Math.Min(both[at + 1], both[at + 2])) <= 180)
+                        lost++;
+                }
+            Check(bright > 500 && lost == 0, $"The diagnostics cover {lost} of {bright} bright points");
+        }
+
+        byte[] Draw(InterfaceContent content)
+        {
+            composer.Compose(content, page);
+            var pixels = new byte[width * height * 4];
+            InterfaceRasterizer.Draw(composer.List!, pixels, width, height);
+            return pixels;
+        }
+    }
+
     internal static void EveryKindOfScreenIsPrepared()
     {
         InterfaceContent[] screens = [.. InterfaceWarmUp.Screens(Page)];
