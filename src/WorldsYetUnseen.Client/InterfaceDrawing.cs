@@ -89,6 +89,20 @@ internal sealed class InterfaceDrawing : ITextMeasure
         }
     }
 
+    /// <summary>Puts quads over all earlier ones that an earlier <see cref="Add(ReadOnlySpan{Mark}, float)"/> made.</summary>
+    internal void Add(ReadOnlySpan<InterfaceQuad> quads)
+    {
+        if (_quads.Length - _count < quads.Length)
+            Array.Resize(ref _quads, Math.Max(_count + quads.Length, _quads.Length * 2));
+        quads.CopyTo(_quads.AsSpan(_count));
+        _count += quads.Length;
+    }
+
+    /// <summary>The quads since <see cref="Begin"/>, from a place in them on. They stay valid until the next change.</summary>
+    internal ReadOnlySpan<InterfaceQuad> From(int start) => _quads.AsSpan(start, _count - start);
+
+    internal int Count => _count;
+
     /// <summary>The marks as the engine takes them.</summary>
     internal InterfaceList CreateList(ReadOnlySpan<Mark> marks, float scale)
     {

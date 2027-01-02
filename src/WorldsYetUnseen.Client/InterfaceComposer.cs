@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Groundwork.Rendering.UserInterface;
 using WorldsYetUnseen.Interface;
 
@@ -20,6 +21,7 @@ internal sealed class InterfaceComposer
     private readonly ConsoleView _console;
     private readonly MenuView _menu;
     private readonly LoadingView _loading;
+    private readonly Dictionary<IInterfaceView, Layer> _layers = [];
     private InterfaceContent _content;
     private InterfacePage _page;
 
@@ -89,8 +91,33 @@ internal sealed class InterfaceComposer
         void Add<TState>(InterfaceView<TState> view, TState state, in InterfacePage page) where TState : IEquatable<TState>
         {
             view.Update(state, page);
-            _drawing.Add(view.Marks, page.Scale);
             count += view.Marks.Length;
+            ref var layer = ref CollectionsMarshal.GetValueRefOrAddDefault(_layers, view, out _);
+            // Most pictures change only the compass. Text that stays the same is not set again.
+            if (layer.Quads is { } quads && layer.Revision == view.Revision)
+            {
+                _drawing.Add(quads.AsSpan(0, layer.Count));
+                return;
+            }
+            var start = _drawing.Count;
+            _drawing.Add(view.Marks, page.Scale);
+            layer.Keep(_drawing.From(start), view.Revision);
+        }
+    }
+
+    /// <summary>The quads of one view from its last change. A page with another scale is a change too.</summary>
+    private struct Layer
+    {
+        internal InterfaceQuad[]? Quads { get; private set; }
+        internal int Count { get; private set; }
+        internal int Revision { get; private set; }
+
+        internal void Keep(ReadOnlySpan<InterfaceQuad> quads, int revision)
+        {
+            if (Quads is null || Quads.Length < quads.Length)
+                Quads = new InterfaceQuad[Math.Max(quads.Length, 2 * (Quads?.Length ?? 0))];
+            quads.CopyTo(Quads);
+            (Count, Revision) = (quads.Length, revision);
         }
     }
 }

@@ -96,11 +96,39 @@ internal static class ComposerTests
         }
     }
 
+    /// <summary>A part that stays the same is not set again. The picture must not show a difference.</summary>
+    internal static void KeptPartsLookLikeNewOnes()
+    {
+        var pages = new[] { InterfacePage.Fit(960, 540), InterfacePage.Fit(960, 540, 1, 1, highContrast: true), InterfacePage.Fit(1280, 720) };
+        var kept = new InterfaceComposer(Pictures.ReadArt());
+        foreach (var (name, content) in Examples().Concat(Examples().Reverse()))
+            foreach (var page in pages)
+                foreach (var heading in new[] { 40, 220 })
+                {
+                    var state = content.Compass.IsVisible ? content with { Compass = content.Compass with { Heading = heading } } : content;
+                    var fresh = new InterfaceComposer(Pictures.ReadArt());
+                    kept.Compose(state, page);
+                    fresh.Compose(state, page);
+                    Check(Draw(kept, page).AsSpan().SequenceEqual(Draw(fresh, page)), $"{name} keeps an old part at {page}");
+                }
+
+        static byte[] Draw(InterfaceComposer composer, InterfacePage page)
+        {
+            var (width, height) = ((int)MathF.Round(page.Width * page.Scale), (int)MathF.Round(page.Height * page.Scale));
+            var pixels = new byte[width * height * 4];
+            InterfaceRasterizer.Draw(composer.List!, pixels, width, height);
+            return pixels;
+        }
+    }
+
     internal static void EveryKindOfScreenIsPrepared()
     {
         InterfaceContent[] screens = [.. InterfaceWarmUp.Screens(Page)];
         foreach (var part in typeof(InterfaceContent).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(part => part.CanWrite))
             Check(screens.Any(screen => !Equals(part.GetValue(screen), part.GetValue(default(InterfaceContent)))), $"Nothing prepares {part.Name}");
+        foreach (var mode in Enum.GetValues<MenuMode>())
+            Check(screens.Any(screen => screen.Menu?.Mode == mode), $"Nothing prepares a menu in the mode {mode}");
+        Check(screens.Any(static screen => screen.Menu?.Page.Beside is not null), "Nothing prepares two lists beside each other");
         InterfaceWarmUp.Run(Pictures.ReadArt());
     }
 
