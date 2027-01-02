@@ -157,6 +157,7 @@ internal sealed partial class VolumeExploration
             {
                 demo.Adopted();
                 ObserveRain(terrain, player.Position);
+                ObserveWind(terrain, player.Position);
             }
             return committed;
         }

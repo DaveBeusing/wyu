@@ -134,6 +134,7 @@ internal static partial class GameHost
                     reason = HostStopReason.ExternalCancellation;
                     return;
                 }
+                _ = VolumeExploration.PrepareWorldAsync();
                 var wanted = settings;
                 if (!AlphaWindow.TryOpen(ref settings) && settings.SizeIndex != 0 && start is not null)
                 {
@@ -203,6 +204,7 @@ internal static partial class GameHost
                 return;
             }
 
+            var setupStarted = BiomeMeasurements.Start();
             string? skyEffectsReason = null;
             var skyEffectsFromSettings = false;
             if (!scripted && volumeAurora is null)
@@ -359,7 +361,10 @@ internal static partial class GameHost
                 LooseBodyFleetOwner.BodyContactsRequested);
             diagnostics?.Enter("GraphicsStartup");
             diagnostics?.CheckGraphics();
+            BiomeMeasurements.Write("world-setup", setupStarted);
+            var graphicsStarted = BiomeMeasurements.Start();
             await renderHost.NearAsync(terrain, token).ConfigureAwait(false);
+            BiomeMeasurements.Write("graphics-start", graphicsStarted);
             renderer = renderHost.Active;
             diagnostics?.Write("adapter", renderer.ReadDiagnostics().Adapter?.Description);
             if (!scripted && slot?.NeedsInventoryImport == true)
