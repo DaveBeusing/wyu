@@ -55,6 +55,7 @@ public sealed class Thunder(ReferenceLightning lightning, bool background = true
         Pending = false;
         foreach (ref var bolt in _bolts.AsSpan())
         {
+            // A failed search is a bug in the rules, so its exception reaches the game here.
             if (bolt.Heard || bolt.Search is not { IsCompleted: true, Result: { } strike } || strike.Tick > tick)
                 continue;
             var source = Nearest(strike, listener);
