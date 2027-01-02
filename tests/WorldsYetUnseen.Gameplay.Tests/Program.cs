@@ -207,9 +207,19 @@ internal static class Program
             (nameof(PackScreenTests.EveryContainerInReachCanBeChosen), PackScreenTests.EveryContainerInReachCanBeChosen),
             (nameof(PackScreenTests.TheMouseSelectsAndMoves), PackScreenTests.TheMouseSelectsAndMoves),
             (nameof(PackScreenTests.ThePresentPanelShowsTheSelection), PackScreenTests.ThePresentPanelShowsTheSelection),
-            (nameof(PackScreenTests.EveryPackFitsEveryWindow), PackScreenTests.EveryPackFitsEveryWindow),
             (nameof(PackScreenTests.NoOrderOfKeysLosesAThing), PackScreenTests.NoOrderOfKeysLosesAThing),
             (nameof(PackScreenTests.AnUnchangedPackDoesNoWork), PackScreenTests.AnUnchangedPackDoesNoWork),
+        ];
+        (string Name, Action Run)[] work =
+        [
+            (nameof(WorkScreenTests.OrdersAreMadeTakenAndCanceled), WorkScreenTests.OrdersAreMadeTakenAndCanceled),
+            (nameof(WorkScreenTests.ModulesAreFittedAndRemoved), WorkScreenTests.ModulesAreFittedAndRemoved),
+            (nameof(WorkScreenTests.AFullBenchAndAShortageSayWhatHelps), WorkScreenTests.AFullBenchAndAShortageSayWhatHelps),
+            (nameof(WorkScreenTests.WaypointsAreNamedFollowedAndDeleted), WorkScreenTests.WaypointsAreNamedFollowedAndDeleted),
+            (nameof(WorkScreenTests.WaypointsNameEveryRefusal), WorkScreenTests.WaypointsNameEveryRefusal),
+            (nameof(WorkScreenTests.TheMouseWorksBothScreens), WorkScreenTests.TheMouseWorksBothScreens),
+            (nameof(WorkScreenTests.EveryPageFitsEveryWindow), WorkScreenTests.EveryPageFitsEveryWindow),
+            (nameof(WorkScreenTests.UnchangedScreensDoNoWork), WorkScreenTests.UnchangedScreensDoNoWork),
         ];
         (string Name, Action Run)[] aurora =
         [
@@ -242,6 +252,7 @@ internal static class Program
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
             args.Contains("--console-only", StringComparer.Ordinal) ? console :
             args.Contains("--pack-only", StringComparer.Ordinal) ? pack :
+            args.Contains("--work-only", StringComparer.Ordinal) ? work :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--outposts-only", StringComparer.Ordinal) ? outposts :
@@ -272,7 +283,7 @@ internal static class Program
             .. climate,
             .. twilight,
             .. console,
-            .. pack,
+            .. pack, .. work,
             .. aurora,
             .. clouds,
             .. audio,

@@ -236,11 +236,12 @@ internal sealed partial class VolumeExploration
         _caveExitWaypoint = -1;
         _testMenu = _constructionOpen = false;
         _pack.Close();
-        _workbench = _cableFrom = 0;
+        _cableFrom = 0;
+        _workbench.Close();
         _buildPreview = null;
         _buildRefund = null;
         _buildPanel = null;
-        CloseWaypoints();
+        _waypoints.Close();
         if (overlay is not null)
             overlay.Reticle = cave is not null;
     }

@@ -185,17 +185,6 @@ internal static class PackScreenTests
         }
     }
 
-    internal static void EveryPackFitsEveryWindow()
-    {
-        foreach (var (name, show) in PackExample.All())
-            Interface.Tests.ViewTests.Fits(name, page =>
-            {
-                var view = new MenuView(new Interface.Tests.ViewTests.WideMeasure());
-                view.Update(show(page), page);
-                return view;
-            });
-    }
-
     /// <summary>Many keys in any order. The pack never loses or makes a thing, and it moves what its button names.</summary>
     internal static void NoOrderOfKeysLosesAThing()
     {

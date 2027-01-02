@@ -50,7 +50,9 @@ All menus use the same controls and the same behavior, `Menu` in the Interface p
 - What cannot be undone asks first, and the question starts on the safe answer. A warning about something that can be undone starts on the other one, so Enter goes on.
 - A page can have a second list beside the first one, a row of slots and up to two bars. The actions belong to the last entry that was selected in a list or slot, and this entry stays marked. In the compact layout only the list in use shows, and its heading and the other one lead back and forth.
 - Rows that move something are only selected by a click. Enter or a double click uses them.
-- Bars end at 120 % and mark 100 %. The change of the selected action shows before it happens: filled when it adds, as a frame when it takes away.
+- Bars of a limit end at 120 % and mark 100 %. Bars of progress end at 100 % without a mark. The change of the selected action shows before it happens: filled when it adds, as a frame when it takes away.
+- The note beside a heading gets a warning sign when it names a shortage. Missing things show as a number for each item.
+- A page that only asks for a name starts in its text field. A wrong name keeps the text and says why.
 - Enter and mouse presses only count for what has already been drawn. Escape goes one step back.
 
 ## Colors
