@@ -172,9 +172,9 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
         foreach (var candidate in _sceneView?.Starts(planet) ?? planet.FindSpawnCandidates())
         {
-            var heading = planet.StartHeading(candidate);
+            var heading = _sceneView?.StartHeading(planet, candidate) ?? planet.StartHeading(candidate);
             await LoadAsync(terrain, renderer, candidate, heading, PlanetLocalFrame.Create(candidate), token).ConfigureAwait(false);
-            if (planet.TryConfirmSpawn(terrain, candidate, out var site) && site.Terrain == _published)
+            if (planet.TryConfirmSpawn(terrain, candidate, out var site, viewpoint: _sceneView?.Spot is not null) && site.Terrain == _published)
                 return StartAtHome(new(site.Foot, heading, default));
         }
         throw new InvalidOperationException("The seed has no collision-verified spawn.");
@@ -533,7 +533,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                     return;
                 continue;
             }
-            if (!scripted && !_constructionOpen && Keys.Pressed(input, GameKey.Flight) && (cave is null || Connected))
+            if (!scripted && !_constructionOpen && (Keys.Pressed(input, GameKey.Flight) || TakeSceneTakeoff()) && (cave is null || Connected))
             {
                 if (loadHeld)
                 {
@@ -562,7 +562,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var x = Math.Cos(angle) * forward - Math.Sin(angle) * right;
             var z = Math.Sin(angle) * forward + Math.Cos(angle) * right;
             var divisor = Math.Max(1, Math.Sqrt(x * x + z * z));
-            var nextEnvironmentTick = cave is null ? checked(_environmentTick + 1) : _environmentTick;
+            var nextEnvironmentTick = ClockStands ? _environmentTick : checked(_environmentTick + 1);
             if (climb is null)
                 await UpdateAutosaveAsync(terrain, quiet: x == 0 && z == 0, token).ConfigureAwait(false);
             var audioCoreTick = _audioEvidence?.BeginCoreTick(_tick) ?? default;
@@ -654,7 +654,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var cameraPose = comparisonView?.Pose ?? state;
             var camera = Camera(terrain.View, cameraPose.Position, cameraPose.Heading,
                 comparisonView is { } fixedView ? (fixedView.LiveTick, 0d)
-                : prepared is not null && outcome.Status == BarrierStatus.Committed && cave is null
+                : prepared is not null && outcome.Status == BarrierStatus.Committed && !ClockStands
                     ? (_environmentTick - 1, fraction) : null);
             Props?.Pump();
             CaveProps?.Pump();

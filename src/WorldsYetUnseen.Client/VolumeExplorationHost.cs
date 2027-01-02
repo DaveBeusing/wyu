@@ -148,7 +148,7 @@ internal static partial class GameHost
             }
             else if (!scripted && sceneView is not null)
                 slot = await Task.Run(() => VolumeWorldSlot.Create(SceneView.SaveRoot, sceneView.Seed,
-                    VolumeWorldSlot.WorldProfile.Reference), token).ConfigureAwait(false);
+                    sceneView.World), token).ConfigureAwait(false);
             else if (!scripted)
             {
                 slot = await ChooseVolumeSlotAsync(window, overlay!, interactiveRoot,
@@ -201,6 +201,8 @@ internal static partial class GameHost
             if (slot?.Resume is { } checkpoint &&
                 InventoryCheckpoint.Read(checkpoint, out inventory, out construction, out landed, out _, out restoredCraft, out _, out waypoints, out power, out life, out outpostChanges) != SaveGameValidation.Valid)
                 throw new InvalidDataException("The game checkpoint could not be restored.");
+            if (sceneView is not null)
+                (construction, power) = sceneView.Build(slot?.Planet);
             var initial = new CaveInventory(id, inventory!, landed) { Construction = construction!, Craft = restoredCraft, Waypoints = waypoints, Power = power, Life = life, Outposts = outpostChanges,
                 FreeGround = scripted };
             var worldQuota = looseBodies ? LooseBodyFleetOwner.WithPublicationQuota(WorldQuota) : WorldQuota;

@@ -134,13 +134,15 @@ public sealed partial class ReferencePlanet
     /// Confirms the spawn and landing footprint against the coordinator's published collision.
     /// Use the coordinator for this planet's initial terrain and revalidate the returned terrain at spawn publication.
     /// </summary>
-    public bool TryConfirmSpawn(VolumeStreamingCoordinator coordinator, PlanetVector candidate, out ReferenceSpawn spawn)
+    /// <param name="viewpoint">Accepts any climate and a place close to trees or water, for <see cref="FindViewpoint"/>.
+    /// The ground still has to be level and open to the sky.</param>
+    public bool TryConfirmSpawn(VolumeStreamingCoordinator coordinator, PlanetVector candidate, out ReferenceSpawn spawn, bool viewpoint = false)
     {
         ArgumentNullException.ThrowIfNull(coordinator);
         spawn = default;
         using var terrain = coordinator.TryRead();
         if (terrain is null || terrain.EditLineage is { } lineage &&
-            (lineage != Descriptor || terrain.EditOverlayBytes != 8) || !IsStart(candidate))
+            (lineage != Descriptor || terrain.EditOverlayBytes != 8) || !(viewpoint && HasSea ? IsViewpoint(candidate) : IsStart(candidate)))
             return false;
         var key = Descriptor.SampleAt(candidate);
         if (!terrain.TryReadDensity(key, out var density) || density != Field.SampleDensity(key))

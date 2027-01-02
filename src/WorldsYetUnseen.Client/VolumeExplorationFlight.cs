@@ -164,7 +164,7 @@ internal sealed partial class VolumeExploration
                 string? transition = null;
                 ulong? handoffTick = null;
                 SkyPixels[]? beforeSky = null;
-                for (var step = 0; step < steps; step++)
+                for (var step = 0; step < steps && !HoldsFlight(flight); step++)
                 {
                     var next = flight.Propose();
                     if (far && Length(next.Position) <= FlightBoundary(next.Position))
@@ -511,7 +511,8 @@ internal sealed partial class VolumeExploration
                 {
                     if (overlay is not null)
                     {
-                        overlay.Menu = FormattableString.Invariant(
+                        // A picture of the held view shows no text.
+                        overlay.Menu = HoldsFlight(flight) && returnTerrain?.Generated.IsCompleted == true ? null : FormattableString.Invariant(
                             $"Flight: {flight.Phase}\nPad altitude {flight.Height:F1} m\nSpeed {Length(flight.State.Velocity):F1} m/s\nEsc aborts flight");
                         overlay.Performance = AppendAuroraStatus(renderer, null);
                     }
@@ -1032,7 +1033,7 @@ internal sealed partial class VolumeExploration
             return ApplyAtmosphere(new(view, legacyEye, legacyForward, legacyUp, 0.95f,
                 0.08f, FlightViewFarPlane, Vector4.One, Sky), Atmosphere(legacyEye, visualClock.Tick, visualClock.Fraction));
         }
-        var (forward, up) = ProceduralGlobe.ViewBasis(position, heading);
+        var (forward, up) = ProceduralGlobe.ViewBasis(position, heading, _sceneView?.Orbit?.Tilt ?? ProceduralGlobe.FlightTilt);
         var eye = FlightEye(position);
         var weather = Atmosphere(eye, visualClock.Tick, visualClock.Fraction);
         var camera = ApplySky(ApplyAtmosphere(new(view, eye, forward, up, ProceduralGlobe.FieldOfView,

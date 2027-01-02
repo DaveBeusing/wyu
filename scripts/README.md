@@ -68,7 +68,8 @@ dotnet run --project scripts/PlayCheck -c Release -- <WorldsYetUnseen.Client.exe
 Without arguments it lists the runs and their expected time, about 5 minutes in the foreground in total. `--only fog,cave`
 starts single runs. `fog`, `brightness`, `waypoints` and `power` use the world of `menus`; `cave-continue` uses the world of `cave`.
 `sharp` also uses the world of `menus`. `autosave` starts only when it is named: the game saves by itself after five minutes,
-so the run takes almost six.
+so the run takes almost six. `viewpoints` also starts only by name. It needs about two and a half minutes and stores a picture
+and the GPU time per frame (median and 95th percentile of four seconds) of each [fixed viewpoint](../docs/scene-views.md#fixed-viewpoints-for-image-checks).
 
 - The game needs the foreground. The tool first waits for 60 seconds without input. When somebody uses the computer it stops
   the run, waits again and repeats it once. The second time it ends. Mouse movements up to 8 pixels about once a minute are ignored.
