@@ -131,6 +131,7 @@ internal static class WreckTests
         var sites = new WreckSites(world);
         var watch = Stopwatch.StartNew();
         var slowest = 0d;
+        var (beyond, clear) = (0, 0);
         for (var index = 0; index < Math.Min(40, world.Crashes.Length); index++)
         {
             var begin = watch.Elapsed.TotalMilliseconds;
@@ -139,12 +140,35 @@ internal static class WreckTests
             foreach (var (part, number) in site.Plan.Parts.Select(static (part, number) => (part, number)))
             {
                 var box = part.Box(site.Frame);
+                // No tree or stone may stand in a part, also where it flew beyond the burned ground.
+                beyond += world.Scorch(box.Center) <= .6 ? 1 : 0;
+                Check(sites.Covers(box.Center) && Enumerable.Range(0, 8).All(corner => sites.Covers(Corner(box, corner))),
+                    $"A tree can stand in part {number} ({part.Kind}) of crash {site.Number}.");
                 var solid = Enumerable.Range(0, 8).Count(corner => world.Field.SampleDensity(world.Descriptor.SampleAt(Corner(box, corner))) < 0);
                 Check(solid is > 0 and < 8 || Enumerable.Range(0, 8).Select(corner => Corner(box, corner))
                     .Select(point => Length(point) - 8192 - world.GroundHeight(point)).ToArray() is var heights && heights.Min() < .6 && heights.Max() > -.6,
                     $"Part {number} ({part.Kind}) of crash {site.Number} does not touch the ground.");
             }
         }
+        var random = new Random(8);
+        for (var sample = 0; sample < 4000; sample++)
+        {
+            var site = sites.Get(sample % Math.Min(40, world.Crashes.Length))!;
+            var (x, z) = (240 * random.NextDouble() - 120, 240 * random.NextDouble() - 120);
+            var place = site.Frame.ToWorld(new(x, 0, z));
+            var distance = site.Plan.Parts.Min(part => Math.Sqrt(Math.Pow(part.Pose!.X - x, 2) + Math.Pow(part.Pose.Z - z, 2)) - Length(part.Box(Flat).HalfExtent));
+            if (world.Scorch(place) > .6 || distance < 2)
+                continue;
+            clear++;
+            Check(!sites.Covers(place), $"Nothing grows {distance:F0} m away from every part of crash {site.Number}.");
+        }
+        Check(beyond > 50 && clear > 1000, $"Only {beyond} parts beyond the burned ground and {clear} free places.");
+        var nearest = sites.Get(0)!.Anchor.Position;
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        for (var sample = 0; sample < 1000; sample++)
+            _ = sites.Covers(nearest) | sites.Covers(Scale(nearest, -1));
+        Check(GC.GetAllocatedBytesForCurrentThread() == allocated, "Asking for the ground of a wreck allocates.");
+        Console.WriteLine($"{beyond} parts of {world.World} lie beyond the burned ground.");
         var (first, state) = (sites.Get(0)!, OutpostState.Empty);
         var taken = OutpostOperations.TakeDown(state, InventoryState.Empty, first, 0, allowOverload: true);
         Check(taken.Status == ConstructionStatus.Applied && taken.Outposts.IsTaken(first.Number, 0) && !taken.Received.IsEmpty, "A player cannot take a part of a wreck.");

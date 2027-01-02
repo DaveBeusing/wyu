@@ -46,8 +46,8 @@ internal sealed record OutpostScene(ImmutableArray<OutpostSite> Sites, OutpostSt
 /// <summary>Keeps the outposts and wrecks around the player ready. They are designed in the background long before the player sees them.</summary>
 internal sealed class NearOutposts(IRuinSites sites)
 {
-    /// <summary>Most sites that are close enough at the same time. Outposts are about 1 km apart, and there is never more than one
-    /// wreck within the reach.</summary>
+    /// <summary>Most sites that are close enough at the same time. Outposts are about 1 km and wrecks about 1.3 km apart, so
+    /// two of each can be within the reach. In 20 worlds there were never more than four sites.</summary>
     internal const int Maximum = 5;
     internal const double ReachMeters = 600;
     private const double RefreshMeters = 100, LatestMeters = 300;
