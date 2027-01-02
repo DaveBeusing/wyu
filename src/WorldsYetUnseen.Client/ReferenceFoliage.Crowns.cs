@@ -15,7 +15,8 @@ internal static partial class ReferenceFoliage
     }
 
     /// <summary>Covers clumps with leaves. Leaves inside of another clump would never be seen and are left out.</summary>
-    private static void Leaves(List<Corner> corners, ReadOnlySpan<Clump> clumps, int count, float size, uint seeds, Func<Vector3, float, float> light)
+    private static void Leaves(List<Corner> corners, ReadOnlySpan<Clump> clumps, int count, float size, uint seeds, Func<Vector3, float, float> light,
+        ReadOnlySpan<SwayBranch> branches = default)
     {
         // Large leaves lie closer to the clump, so that they do not stick out of it.
         var lift = MathF.Min(0.55f, 0.08f / size);
@@ -45,19 +46,23 @@ internal static partial class ReferenceFoliage
             var tone = light(place, normal.Y) * (0.90f + 0.20f * Random(seed + 7));
             corners.AddRange([Tone(place - across * (0.62f * length) - along * (0.6f * length), new(tone * 0.84f)),
                 Tone(place + across * (0.62f * length) - along * (0.6f * length), new(tone * 0.84f)), Tone(place + along * length, new(tone))]);
+            if (!branches.IsEmpty)
+                HangLeaves(corners, corners.Count - 3, branches[own]);
         }
 
         static float Share(float value) => value - MathF.Floor(value);
     }
 
     /// <summary>The dark inside of the clumps, seen between their leaves. Of all their faces only those farthest out of the other clumps are kept.</summary>
-    private static void Shells(List<Corner> corners, ReadOnlySpan<Clump> clumps, int count, float share, float tone, Func<Vector3, float, float> light)
+    private static void Shells(List<Corner> corners, ReadOnlySpan<Clump> clumps, int count, float share, float tone, Func<Vector3, float, float> light,
+        ReadOnlySpan<SwayBranch> branches = default)
     {
         var (points, triangles) = ReferenceStones.Icosphere(0);
         var faces = new List<(float Free, Corner A, Corner B, Corner C)>();
         for (var own = 0; own < clumps.Length; own++)
         {
             var clump = clumps[own];
+            var branch = branches.IsEmpty ? default : branches[own];
             var turn = Quaternion.CreateFromYawPitchRoll(own * 1.9f, own * 0.7f, 0);
             for (var first = 0; first < triangles.Length; first += 3)
             {
@@ -73,7 +78,7 @@ internal static partial class ReferenceFoliage
                 {
                     var outward = Vector3.Transform(points[triangles[first + corner]], turn);
                     var place = clump.Middle + outward * clump.Radius * share;
-                    return Tone(place, new(tone * light(place, outward.Y)));
+                    return Tone(place, new(tone * light(place, outward.Y))) with { Branch = branch };
                 }
             }
         }

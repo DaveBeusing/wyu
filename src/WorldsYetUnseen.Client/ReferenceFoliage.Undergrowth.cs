@@ -108,7 +108,9 @@ internal static partial class ReferenceFoliage
     ];
 
     /// <summary>A tree whose limbs carry round clumps of leaves. Far away fewer and larger leaves cover the same clumps.</summary>
-    internal static RenderMesh Broadleaf(int lod)
+    internal static RenderMesh Broadleaf(int lod) => Plain(BroadleafCorners(lod));
+
+    private static List<Corner> BroadleafCorners(int lod)
     {
         var near = lod == 0;
         var corners = new List<Corner>();
@@ -121,17 +123,25 @@ internal static partial class ReferenceFoliage
         if (near)
         {
             // The lowest clumps hang free, so their limbs are seen from below.
-            foreach (var clump in BroadleafClumps.AsSpan(5))
-                Limb(corners, new(0, 1.55f, 0), clump.Middle, 0.06f, 0.03f, 3, 0.35f, Bark);
-            Shells(corners, BroadleafClumps, 110, 0.84f, 0.7f, Light);
-            Leaves(corners, BroadleafClumps, BroadleafNearTriangles - corners.Count / 3, 0.15f, 51_000, Light);
+            var branches = new SwayBranch[BroadleafClumps.Length];
+            for (var own = 0; own < branches.Length; own++)
+            {
+                var (root, tip) = (new Vector3(0, own < 5 ? 2 : 1.55f, 0), BroadleafClumps[own].Middle);
+                branches[own] = SwayBranch.Reaching(root, tip, 0.9f);
+                var first = corners.Count;
+                if (own >= 5)
+                    Limb(corners, root, tip, 0.06f, 0.03f, 3, 0.35f, Bark);
+                Hang(corners, first, branches[own]);
+            }
+            Shells(corners, BroadleafClumps, 110, 0.84f, 0.7f, Light, branches);
+            Leaves(corners, BroadleafClumps, BroadleafNearTriangles - corners.Count / 3, 0.15f, 51_000, Light, branches);
         }
         else
         {
             Sprays(corners, BroadleafClumps, 1.20f, 54_000, Light);
             Leaves(corners, BroadleafClumps.AsSpan(1), BroadleafFarTriangles - corners.Count / 3, 0.30f, 53_000, Light);
         }
-        return Plain(corners);
+        return corners;
 
         Corner Wood(int side, float height, float radius)
         {

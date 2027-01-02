@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj" />
@@ -10,6 +11,7 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/GameplayAudioEvidence.cs" Link="GameplayAudioEvidence.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/AlphaSettings.cs" Link="AlphaSettings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyBindings.cs" Link="KeyBindings.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/PauseScreens.cs" Link="PauseScreens.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/FullScreenSwitch.cs" Link="FullScreenSwitch.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/DisplayScale.cs" Link="DisplayScale.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SkyEffects.cs" Link="SkyEffects.cs" />
@@ -17,6 +19,7 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/AutosaveSchedule.cs" Link="AutosaveSchedule.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SaveTime.cs" Link="SaveTime.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PropReveal.cs" Link="PropReveal.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/TextMirror.cs" Link="TextMirror.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/TerrainImageHold.cs" Link="TerrainImageHold.cs" />
     <Compile Include="../../scripts/PlayCheck/Aim.cs" Link="Aim.cs" />
     <Compile Include="../../scripts/PlayCheck/Game.cs" Link="Game.cs" />

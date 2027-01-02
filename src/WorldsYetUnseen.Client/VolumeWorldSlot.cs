@@ -34,7 +34,12 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     internal Guid Id => id;
     internal string Root => root;
     private ulong Seed => (Cave?.Descriptor ?? Planet!.Descriptor).Seed;
-    private WorldProfile Profile => OrbitDemo ? WorldProfile.OrbitDemo : Cave is null ? Planet!.HasSea ? WorldProfile.SummitSea : WorldProfile.Reference :
+    private WorldProfile Profile => OrbitDemo ? WorldProfile.OrbitDemo : Cave is null ? Planet!.World switch
+        {
+            ReferenceWorld.SummitSea => WorldProfile.SummitSea,
+            ReferenceWorld.AlpineSummitSea => WorldProfile.AlpineSummitSea,
+            _ => WorldProfile.Reference,
+        } :
         Cave.HasCoal ? WorldProfile.Seamed : Cave.Connected ? WorldProfile.Connected : WorldProfile.Cave;
     internal bool NeedsInventoryImport => Checkpoint is { } cut && !InventoryCheckpoint.IsCurrent(cut.Game);
     internal string? InventoryImportError => NeedsInventoryImport && Checkpoint is { } cut &&
@@ -45,7 +50,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     internal static WorldProfile DefaultProfile => WorldProfile.Seamed;
 
     /// <summary>The number of a profile is stored in the world manifest and never changes.</summary>
-    internal enum WorldProfile { Reference, Cave, Connected, OrbitDemo, Seamed, SummitSea }
+    internal enum WorldProfile { Reference, Cave, Connected, OrbitDemo, Seamed, SummitSea, AlpineSummitSea }
 
     /// <summary>What a world was created with. Each step has everything of the one before.</summary>
     internal enum WorldRuinSet { None, Outposts, OutpostsAndWrecks }
@@ -54,7 +59,8 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     {
         WorldProfile.OrbitDemo => OrbitDemoPreset.DisplayName,
         WorldProfile.Reference => ReferencePlanet.DisplayName,
-        WorldProfile.SummitSea => ReferencePlanet.SummitSeaName,
+        // A player sees one world. Older ones only keep their smooth mountains.
+        WorldProfile.SummitSea or WorldProfile.AlpineSummitSea => ReferencePlanet.SummitSeaName,
         WorldProfile.Cave => CavePlanet.Name,
         WorldProfile.Connected => CavePlanet.ConnectedName,
         WorldProfile.Seamed => CavePlanet.SeamedName,
@@ -68,7 +74,7 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
     // Only the generator of Summit Sea can put craters into its ground.
     private static WorldRuinSet Allowed(WorldProfile profile) => profile switch
     {
-        WorldProfile.SummitSea => WorldRuinSet.OutpostsAndWrecks,
+        WorldProfile.SummitSea or WorldProfile.AlpineSummitSea => WorldRuinSet.OutpostsAndWrecks,
         WorldProfile.Reference => WorldRuinSet.Outposts,
         _ => WorldRuinSet.None,
     };
@@ -321,8 +327,12 @@ internal sealed partial class VolumeWorldSlot(string root, Guid id, Guid lineage
         var cave = profile is WorldProfile.Cave or WorldProfile.Connected or WorldProfile.Seamed
             ? new CavePlanet(worldIdentity, seed, profile == WorldProfile.Connected, profile == WorldProfile.Seamed) : null;
         return new(root, id, lineage, worldIdentity, cave is null ? new ReferencePlanet(worldIdentity, seed,
-                profile == WorldProfile.SummitSea ? ReferenceWorld.SummitSea : ReferenceWorld.FarHorizon,
-                ruins >= WorldRuinSet.OutpostsAndWrecks) : null,
+                profile switch
+                {
+                    WorldProfile.SummitSea => ReferenceWorld.SummitSea,
+                    WorldProfile.AlpineSummitSea => ReferenceWorld.AlpineSummitSea,
+                    _ => ReferenceWorld.FarHorizon,
+                }, ruins >= WorldRuinSet.OutpostsAndWrecks) : null,
             cave, profile == WorldProfile.OrbitDemo) { Ruins = ruins };
     }
 

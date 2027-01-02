@@ -10,7 +10,14 @@ internal sealed partial class AlphaOverlay
 
     private volatile ConsoleRoom _consoleRoom = ConsoleRoom.None;
 
-    internal ConsoleState? Console { set => _console = value; }
+    internal ConsoleState? Console
+    {
+        set
+        {
+            _console = value;
+            Interface?.SetConsole(value);
+        }
+    }
 
     /// <summary>How far the open console can scroll.</summary>
     internal ConsoleRoom ConsoleRoom => _consoleRoom;
@@ -53,10 +60,7 @@ internal sealed partial class AlphaOverlay
 
         private int PublishText(ConsoleLayout layout)
         {
-            var view = layout.View;
-            var geometry = LayoutConsole(view, layout.Size.Height);
-            var rows = VisibleConsoleRows(view, layout.Size.Height, geometry);
-            return SetWindowText(_handle, $"{ConsoleTitle} | {string.Join(" | ", rows)} | {view.Prompt}");
+            return SetWindowText(_handle, $"{ConsoleTitle} | {layout.View.Words(MeasureConsole(layout.View, layout.Size.Height))}");
         }
     }
 

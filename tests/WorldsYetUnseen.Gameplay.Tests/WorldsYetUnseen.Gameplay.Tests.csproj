@@ -8,19 +8,35 @@
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/WorldsYetUnseen.Client/AlphaSettings.cs" Link="AlphaSettings.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/FullScreenSwitch.cs" Link="FullScreenSwitch.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/SkyEffects.cs" Link="SkyEffects.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CaveExit.cs" Link="CaveExit.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CavePlanet.cs" Link="CavePlanet.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/CaveSky.cs" Link="CaveSky.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/ConstructionCollision.cs" Link="ConstructionCollision.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/CraftInstruments.cs" Link="CraftInstruments.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/FlightVector.cs" Link="FlightVector.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/HomeBeacon.cs" Link="HomeBeacon.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyBindings.cs" Link="KeyBindings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyInput.cs" Link="KeyInput.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/MenuKeys.cs" Link="MenuKeys.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/BuildStrip.cs" Link="BuildStrip.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/DeviceTarget.cs" Link="DeviceTarget.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/DeviceWork.cs" Link="DeviceWork.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/PackScreen.cs" Link="PackScreen.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WaypointScreen.cs" Link="WaypointScreen.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WaypointState.cs" Link="WaypointState.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WorkbenchScreen.cs" Link="WorkbenchScreen.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/WorldNameRules.cs" Link="WorldNameRules.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/HudSurvival.cs" Link="HudSurvival.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PlanetBearing.cs" Link="PlanetBearing.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/ProceduralFlight.cs" Link="ProceduralFlight.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SolidProps.cs" Link="SolidProps.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SurfaceSites.cs" Link="SurfaceSites.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/WorldConsole.cs" Link="WorldConsole.cs" />
+    <!-- The pages of the game are tested here, so the tests of the interface need no Groundwork package. -->
+    <Compile Include="../WorldsYetUnseen.Interface.Tests/ViewFit.cs" Link="ViewFit.cs" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj" />
   </ItemGroup>
