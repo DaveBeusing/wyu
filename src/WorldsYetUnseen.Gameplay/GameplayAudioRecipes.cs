@@ -2,7 +2,7 @@ namespace WorldsYetUnseen.Gameplay;
 
 public enum GameplaySound { BasaltFootstep, OchreStoneFootstep, CraftThruster, ExteriorAir, CaveAir,
     TerrainDig, TerrainFill, BlockPlace, BlockDismantle, SlateFootstep, RainWash, RainPatter, SnowFootstep, WadeFootstep,
-    ThunderCrack, ThunderRoll, ThunderRumble }
+    ThunderCrack, ThunderRoll, ThunderRumble, WindLow, WindHigh }
 public enum GameplayAudioBus { Footsteps, Machinery, Environment, Actions, Thunder }
 public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loop);
 
@@ -13,7 +13,7 @@ public readonly record struct GameplaySoundRecipe(GameplayAudioBus Bus, bool Loo
 /// </summary>
 public static class GameplayAudioRecipes
 {
-    public const string ContentRecipe = "wyu.original-audio.v7";
+    public const string ContentRecipe = "wyu.original-audio.v8";
 
     // Material IDs belong to the existing reference world's published material catalogue.
     // Missing/stale publication and unknown materials must not invent a footstep sound.
@@ -33,7 +33,8 @@ public static class GameplayAudioRecipes
         GameplaySound.BasaltFootstep or GameplaySound.OchreStoneFootstep or GameplaySound.SlateFootstep or
             GameplaySound.SnowFootstep or GameplaySound.WadeFootstep => new(GameplayAudioBus.Footsteps, false),
         GameplaySound.CraftThruster => new(GameplayAudioBus.Machinery, true),
-        GameplaySound.ExteriorAir or GameplaySound.CaveAir or GameplaySound.RainWash or GameplaySound.RainPatter => new(GameplayAudioBus.Environment, true),
+        GameplaySound.ExteriorAir or GameplaySound.CaveAir or GameplaySound.RainWash or GameplaySound.RainPatter or
+            GameplaySound.WindLow or GameplaySound.WindHigh => new(GameplayAudioBus.Environment, true),
         GameplaySound.TerrainDig or GameplaySound.TerrainFill or GameplaySound.BlockPlace or GameplaySound.BlockDismantle =>
             new(GameplayAudioBus.Actions, false),
         GameplaySound.ThunderCrack or GameplaySound.ThunderRoll or GameplaySound.ThunderRumble => new(GameplayAudioBus.Thunder, false),
@@ -60,6 +61,8 @@ public static class GameplayAudioRecipes
             throw new ArgumentOutOfRangeException(nameof(sampleRate));
         if (recipe.Bus == GameplayAudioBus.Thunder)
             return CreateThunder(sound, sampleRate);
+        if (sound is GameplaySound.WindLow or GameplaySound.WindHigh)
+            return CreateWind(sound, sampleRate);
         int count = sound switch
         {
             GameplaySound.BasaltFootstep => sampleRate / 8,
@@ -155,6 +158,40 @@ public static class GameplayAudioRecipes
             // Quiet parts gain most, so the later claps stay audible next to the loudest one.
             long loud = (long)signal[frame] * 196_602 / peak;
             samples[frame] = (int)(loud * 38_228 / (32_768 + Math.Abs(loud)) * Math.Min(frame, 32) / 32) / 131072f;
+        }
+        return samples;
+    }
+
+    // Steady noise in a band. The gusts come from the weather, so the loops themselves must not rise and fall.
+    private static float[] CreateWind(GameplaySound sound, int rate)
+    {
+        // Together the two loops repeat only after 35 seconds.
+        var (seconds, upper, lower) = sound == GameplaySound.WindLow ? (5, 260, 50) : (7, 900, 450);
+        // The end of the noise runs on under the start of the loop, which hides the seam.
+        int count = seconds * rate, seam = rate / 4;
+        var signal = new int[count + seam];
+        uint random = 0x57595531u + (uint)sound;
+        int first = 0, second = 0, slow = 0, peak = 1;
+        long up = Math.Min(65536, (long)upper * 411_775 / rate), down = Math.Min(65536, (long)lower * 411_775 / rate);
+        for (var frame = -seam; frame < signal.Length; frame++)
+        {
+            random ^= random << 13; random ^= random >> 17; random ^= random << 5;
+            int noise = ((int)(random & 65535) - 32768) * 256;
+            first += (int)((noise - (long)first) * up >> 16);
+            second += (int)(((long)first - second) * up >> 16);
+            slow += (int)(((long)second - slow) * down >> 16);
+            // The filters settle before the first sample counts.
+            if (frame >= 0)
+                peak = Math.Max(peak, Math.Abs(signal[frame] = (second - slow) >> 8));
+        }
+        var samples = new float[count];
+        for (var frame = 0; frame < count; frame++)
+        {
+            long value = signal[frame];
+            if (frame < seam)
+                value = (value * frame + (long)signal[count + frame] * (seam - frame)) / seam;
+            int fade = Math.Min(32, Math.Min(frame, count - frame - 1));
+            samples[frame] = (int)(value * 32_767 / peak * fade / 32) / 131072f;
         }
         return samples;
     }

@@ -70,6 +70,7 @@ internal sealed partial class VolumeExploration : IDisposable
             // Below the surface the wind is gone, as in a cave.
             audio.Ambience(cave?.Enclosure(after.Position) ?? (IsUnderWater(after.Position) ? 1 : 0));
             if (RainEnabled) audio.Rain(_rainLevel);
+            audio.Wind(_windLevel);
             ObserveThunder(audio, after.Position);
             if (!audio.AdvanceStride(before.Position,after.Position,result.Status==PlanetWalkStatus.Moved,result.Grounded)) return;
             if (Obstacles(ReadInventory()?.Construction) is { } buildings)
@@ -97,6 +98,7 @@ internal sealed partial class VolumeExploration : IDisposable
         {
             audio.ObserveCommittedCraft(player, craft, active, Vector3.Cross(direction, up));
             if (RainEnabled) audio.Rain(_rainLevel);
+            audio.Wind(_windLevel);
             ObserveThunder(audio, player.Position);
         }
         finally { _audioEvidence?.EndAudioUpdate(audioObservation); }
@@ -107,9 +109,9 @@ internal sealed class GameplayAudioRuntime : IDisposable
     private readonly SpatialAudioMixer mixer;
     private readonly WindowsAudioOutput? output;
     private readonly GameplayAudioEvidence? evidence;
-    private AudioVoiceId machine, exterior, cave, rainWash, rainPatter;
-    private const int RainBus = 4, ThunderBus = 5;
-    private bool rainAudible;
+    private AudioVoiceId machine, exterior, cave, rainWash, rainPatter, windLow, windHigh;
+    private const int RainBus = 4, ThunderBus = 5, WindLowBus = 6, WindHighBus = 7;
+    private bool rainAudible, windAudible;
     private const int ActionCapacity = 8;
     private readonly (GameplaySound Sound, PlanetVector Position)[] actions = new (GameplaySound, PlanetVector)[ActionCapacity];
     private int actionCount;
@@ -126,7 +128,7 @@ internal sealed class GameplayAudioRuntime : IDisposable
     {
         this.evidence = evidence;
         var clips=Enum.GetValues<GameplaySound>().Select(s=>new PcmClip(GameplayAudioRecipes.CreatePcm(s,48_000),48_000)).ToArray();
-        mixer=new SpatialAudioMixer(new(32,48_000,256,256,ThunderBus + 1),clips);
+        mixer=new SpatialAudioMixer(new(32,48_000,256,256,WindHighBus + 1),clips);
         mixer.SetOutputSilenced(true);
         mixer.TrySetMasterGain(0); if (openDevice) output=new WindowsAudioOutput(mixer);
     }
@@ -254,6 +256,24 @@ internal sealed class GameplayAudioRuntime : IDisposable
             mixer.TrySetPosition(rainPatter, listener);
         }
         evidence?.Observe(AudioCommandKind.Rain, admitted, first: level * environment);
+    }
+    /// <summary>Wind around the listener. A strong wind gets higher as well as louder. Calm air starts no voice and sends no command.</summary>
+    internal void Wind(float level)
+    {
+        if (suspended || level <= 0 && !windAudible) return;
+        bool low = mixer.TrySetBusGain(WindLowBus, level * environment);
+        bool high = mixer.TrySetBusGain(WindHighBus, level * level * environment);
+        // A refused gain keeps the last one, so silence has to be sent again.
+        windAudible = level > 0 || !low || !high;
+        // A loop must never start at the gain of a bus that refused its level.
+        if (level > 0 && low && high)
+        {
+            if (windLow.Value == 0) mixer.TryPlay((int)GameplaySound.WindLow, listener, 100, 1, WindLowBus, 32, true, out windLow);
+            if (windHigh.Value == 0) mixer.TryPlay((int)GameplaySound.WindHigh, listener, 100, 1, WindHighBus, 32, true, out windHigh);
+            mixer.TrySetPosition(windLow, listener);
+            mixer.TrySetPosition(windHigh, listener);
+        }
+        evidence?.Observe(AudioCommandKind.Wind, low && high, first: level * environment);
     }
     /// <summary>Plays the thunder of one bolt from its direction. The mix already holds the loss over the distance.</summary>
     internal void Thunder(in ThunderClap clap, in ThunderMix mix)

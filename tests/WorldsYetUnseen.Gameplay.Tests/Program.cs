@@ -256,6 +256,12 @@ internal static class Program
             (nameof(LightningTests.ThunderArrivesAfterItsBoltAndSurvivesALoad), LightningTests.ThunderArrivesAfterItsBoltAndSurvivesALoad),
             (nameof(LightningTests.ThunderIsSharpNearbyAndDullFarAwayAndInCaves), LightningTests.ThunderIsSharpNearbyAndDullFarAwayAndInCaves),
         ];
+        (string Name, Action Run)[] wind =
+        [
+            (nameof(WindTests.WindFollowsWeatherAndStaysTheSameAfterALoad), WindTests.WindFollowsWeatherAndStaysTheSameAfterALoad),
+            (nameof(WindTests.ReliefForestAndMorningCalmTheAir), WindTests.ReliefForestAndMorningCalmTheAir),
+            (nameof(WindTests.GustsTravelWithTheWind), WindTests.GustsTravelWithTheWind),
+        ];
         (string Name, Action Run)[] audio =
         [
             (nameof(GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership), GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership),
@@ -272,6 +278,7 @@ internal static class Program
             args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
             args.Contains("--connected-only", StringComparer.Ordinal) ? connected :
             args.Contains("--viewpoints-only", StringComparer.Ordinal) ? viewpoints :
+            args.Contains("--wind-only", StringComparer.Ordinal) ? wind :
             args.Contains("--lightning-only", StringComparer.Ordinal) ? lightning :
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
@@ -316,6 +323,7 @@ internal static class Program
             .. clouds,
             .. audio,
             .. lightning,
+            .. wind,
             (nameof(ReferencePlanetTests.SeedAudit), ReferencePlanetTests.SeedAudit),
             (nameof(ReferencePlanetTests.ChartContinuity), ReferencePlanetTests.ChartContinuity),
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),
