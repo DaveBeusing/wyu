@@ -19,6 +19,7 @@ internal static class ComposerTests
         yield return ("full", walking with { Hud = HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame });
         yield return ("loading", new(Hud: HudViewTests.Frames().Single(frame => frame.Name == "loading").Frame));
         yield return ("paused", walking with { Menu = new Menu().Show(PausePages.PausePage(new() { LastSave = "2027-01-01 20:15", Unsaved = "12 minutes of play" }), Page) });
+        yield return ("opening", walking with { Loading = new("Summit Sea", "Shaping the ground") { Seed = 7919 } });
         yield return ("orbit", new(Instruments: new FlightReadings(FlightLeg.Orbit, 161.2, 42.4)));
     }
 

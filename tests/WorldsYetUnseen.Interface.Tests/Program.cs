@@ -87,6 +87,7 @@ internal static class Program
             (nameof(StartTests.WithoutAWorldTheActionsSayWhy), StartTests.WithoutAWorldTheActionsSayWhy),
             (nameof(StartTests.EveryWorldSaysWhatIsWrong), StartTests.EveryWorldSaysWhatIsWrong),
             (nameof(StartTests.NewWorldsRefuseWrongSeedsAndNames), StartTests.NewWorldsRefuseWrongSeedsAndNames),
+            (nameof(StartTests.RenamingStartsInTheField), StartTests.RenamingStartsInTheField),
             (nameof(StartTests.LoadingInventsNoProgress), StartTests.LoadingInventsNoProgress),
             (nameof(StartTests.NoExplanationIsCutOff), StartTests.NoExplanationIsCutOff),
             (nameof(SettingsTests.EverySettingCanBeChangedByItsRow), SettingsTests.EverySettingCanBeChangedByItsRow),

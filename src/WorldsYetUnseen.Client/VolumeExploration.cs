@@ -194,6 +194,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
         if (placementGate is not null)
             Props!.PlacementGateForSmoke = placementGate.Task;
         var state = await OpenTerrainAsync(terrain, renderHost.Active, token).ConfigureAwait(false);
+        ShowLoading(null);
         ObserveOutposts(state.Position);
         if (looseBodies)
         {
@@ -829,6 +830,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             : Camera(view, position, heading);
         var holdsImage = TerrainImageHold.Allows(rendererReady is not null, MeasureR09 || timing is not null, relocation is not null,
             Length(Subtract(position, priorOrigin)), PlanetLocalFrame.RebaseDistanceMeters) && renderer.TryHoldTerrainImage(view, mask);
+        ShowLoading("Shaping the ground");
         if (overlay is not null && !holdsImage)
             ShowHold(ActiveCaveClimbHint is { } climbing ? new(HudHoldKind.Loading, climbing) : new(HudHoldKind.Loading, "Loading planet terrain",
                 $"\n{PlanetName}\nSeed {Descriptor.Seed}\nGenerator {Descriptor.GeneratorVersion}\n\nWaiting for safe collision and presentation"));
@@ -906,6 +908,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 return TerrainPublicationOutcome.WorkRejected;
             throw WorldFailure("Terrain generation did not complete.");
         }
+        ShowLoading("Drawing the ground");
         if (!holdsImage)
             await WaitForPresentationAsync(renderer, mask,
                 pauseWhileMinimized: relocation is null, r09Presentation: timing is null ? null :
@@ -1541,7 +1544,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
 
     private static RendererSnapshot ReadHealthyRenderer(D3D12Renderer renderer) => RequireHealthyRenderer(renderer.Read());
 
-    private static RendererSnapshot RequireHealthyRenderer(RendererSnapshot state)
+    internal static RendererSnapshot RequireHealthyRenderer(RendererSnapshot state)
     {
         if (state is { FirstFault: null, FirstCleanupFault: null, Lifecycle: RendererLifecycle.Stopping or RendererLifecycle.Stopped })
             throw new RendererClosedException($"Terrain renderer closed ({state}).");
