@@ -170,7 +170,7 @@ internal sealed class PackScreen
         }
         var source = Source(_menu.Selected);
         // Enter or a double click on a stack or slot does its first action.
-        var action = id == _menu.Selected ? First(_page!.Actions) : _page!.Actions.FirstOrDefault(entry => entry.Id == id);
+        var action = id == _menu.Selected ? First(_page!.Actions, Target(_world!)) : _page!.Actions.FirstOrDefault(entry => entry.Id == id);
         if (action is null)
             return null;
         if (action.Unavailable is { } reason)
@@ -196,12 +196,13 @@ internal sealed class PackScreen
         return Command(operation, source, Target(_world!), selected, asked ?? _world!) with { AllowOverload = asked is not null && action.Question is not null };
     }
 
-    /// <summary>What Enter and a double click do: store or take, and without a chest in reach put on what can be worn.</summary>
-    private static MenuButton? First(IEnumerable<MenuButton> actions)
+    /// <summary>What Enter and a double click do: store or take, and without a chest in reach put on what can be worn. A full chest
+    /// keeps its refusal, so that the same click never does something else.</summary>
+    private static MenuButton? First(IEnumerable<MenuButton> actions, InventoryContainer? target)
     {
         MenuButton? first = null;
         foreach (var action in actions)
-            if (action.Id is Transfer or Equip && (first is null || first.Unavailable is not null && action.Unavailable is null))
+            if (action.Id is Transfer or Equip && (first is null || target?.Kind != InventoryContainerKind.Chest && first.Unavailable is not null && action.Unavailable is null))
                 first = action;
         return first;
     }
@@ -258,7 +259,7 @@ internal sealed class PackScreen
         var source = Source(_menu.Selected);
         var selected = Find(world, _menu.Selected);
         var actions = Actions(world, keys, source, target, selected, out var planned);
-        var main = First(actions);
+        var main = First(actions, target);
         var load = items.Load;
         return _page = new(PageId, Title)
         {

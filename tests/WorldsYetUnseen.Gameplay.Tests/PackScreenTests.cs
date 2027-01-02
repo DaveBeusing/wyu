@@ -142,11 +142,21 @@ internal static class PackScreenTests
             }
 
             // Without a chest in reach, the first thing to do with clothes and tools is to put them on.
-            var alone = new PackExample(Pack([Stack(0, InventoryItem.Coal, 5), Stack(1, InventoryItem.Tool)], [])) { Room = room }.Open();
-            var tool = new MenuLayout(alone.Show().Page, room, 0).Item(1);
-            foreach (var press in new Func<float, float, MenuEvent>[] { MenuEvent.Down, MenuEvent.Up, MenuEvent.DownTwice, MenuEvent.Up })
-                alone.Send(press((tool.Left + tool.Right) / 2 * room.Scale, (tool.Top + tool.Bottom) / 2 * room.Scale));
+            PackExample ClickTool(params InventoryContainer[] near)
+            {
+                var example = new PackExample(Pack([Stack(0, InventoryItem.Coal, 5), Stack(1, InventoryItem.Tool)], [], [.. near])) { Room = room }.Open();
+                var tool = new MenuLayout(example.Show().Page, room, 0).Item(1);
+                foreach (var press in new Func<float, float, MenuEvent>[] { MenuEvent.Down, MenuEvent.Up, MenuEvent.DownTwice, MenuEvent.Up })
+                    example.Send(press((tool.Left + tool.Right) / 2 * room.Scale, (tool.Top + tool.Bottom) / 2 * room.Scale));
+                return example;
+            }
+
+            var alone = ClickTool();
             Check(alone.Items.Equipped is [{ Item: InventoryItem.Tool }] && alone.Items.Carried.Length == 1, $"A double click puts the tool on: {alone.Show().Page.Notice}");
+            Check(ClickTool(Bundle(2, 1, Stack(0, InventoryItem.Coal, 2))).Items.Equipped.Length == 1, "Also beside a bundle, which takes nothing");
+            Check(ClickTool(Chest(1, 2)).Items is { Equipped.IsEmpty: true, Carried.Length: 1 }, "A chest in reach takes the tool");
+            var full = ClickTool(Chest(1, 2, [.. Enumerable.Range(0, InventoryState.ChestSlots).Select(static slot => Stack((ushort)slot, InventoryItem.Tool))]));
+            Check(full.Items is { Equipped.IsEmpty: true, Carried.Length: 2 } && full.Show().Page.Notice.Length > 0, "A full chest refuses it, and the player wears nothing unasked");
 
             Click(Layout().Item(1));
             Check(pack.Show().Selected?.Label == "Ore" && pack.Command is null, "A click only selects");
