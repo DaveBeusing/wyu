@@ -191,6 +191,11 @@ internal static class Program
             (nameof(ReferenceDaylightTests.ClockAndRestoreParity), ReferenceDaylightTests.ClockAndRestoreParity),
             (nameof(ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather), ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather),
         ];
+        (string Name, Action Run)[] compass =
+        [
+            (nameof(CompassBearingTests.CompassAgreesWithTheBearingInWords), CompassBearingTests.CompassAgreesWithTheBearingInWords),
+            (nameof(CompassBearingTests.TheSunRisesInTheEast), CompassBearingTests.TheSunRisesInTheEast),
+        ];
         (string Name, Action Run)[] console =
         [
             (nameof(WorldConsoleTests.KeysEditCompleteAndRecall), WorldConsoleTests.KeysEditCompleteAndRecall),
@@ -254,6 +259,7 @@ internal static class Program
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
+            args.Contains("--compass-only", StringComparer.Ordinal) ? compass :
             args.Contains("--console-only", StringComparer.Ordinal) ? console :
             args.Contains("--pack-only", StringComparer.Ordinal) ? pack :
             args.Contains("--work-only", StringComparer.Ordinal) ? work :
@@ -286,6 +292,7 @@ internal static class Program
             (nameof(ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase), ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase),
             .. climate,
             .. twilight,
+            .. compass,
             .. console,
             .. pack, .. work,
             .. aurora,
