@@ -26,11 +26,16 @@ world without wrecks. The manifest `WYUVOL07` has the version of `WreckPlanner` 
 Older manifests open as before and never get wrecks. Changed wrecks share the list of changes with outposts. Their
 numbers start above all outpost numbers.
 
+The digest covers every bit of a crater, but the last bits of a sine differ between processors. `WreckCrash.Shapes`
+therefore rounds everything to 1/1024 m, so a world opens on every computer.
+
 A crash, crater or plan must never change under its version. `CrashesStayTheSameUnderTheirVersion` notices it. A change
 needs a new `WreckPlanner.Version`, and worlds of the old version need the old rules or a conversion.
 
 ## Limits
 
+- Outposts and wrecks share 640 bytes for changes. That is enough for about 50 of them. Then a part stays where it is, and
+  the game says so.
 - At most 72 parts for one wreck, and never more than one wreck within 600 m.
 - A stream of props has at most 64 models. Wrecks add eight, which left no room in worlds with distant plants. Ghosts of
   blocks that are turns of each other therefore share one model.

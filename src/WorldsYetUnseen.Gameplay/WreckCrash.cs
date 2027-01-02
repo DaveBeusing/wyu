@@ -97,10 +97,22 @@ public readonly record struct WreckCrash(int Number, PlanetVector Up, PlanetVect
     }
 
     /// <summary>The marks in the ground: a trail that becomes deeper, and the crater at its end.</summary>
-    internal IEnumerable<PlanetShape> Shapes(uint first, double radius)
+    /// <remarks>A save compares the digest of every bit of these values. The last bits of a sine differ between processors, so
+    /// everything is rounded to 1/1024 m.</remarks>
+    public ImmutableArray<PlanetShape> Shapes(uint first, double radius)
     {
-        yield return PlanetShape.Crater(first, Place(radius, -Trail, 0), Place(radius, -.6 * Radius, 0), TrailRadius, IsCapsule ? 1.2 : 1.8, .5);
-        yield return PlanetShape.Crater(first + 1, Place(radius, -.3 * Radius, 0), Place(radius, .2 * Radius, 0), Radius, Depth, .35 * Depth);
+        var crash = this;
+        return
+        [
+            PlanetShape.Crater(first, On(-Trail), On(-.6 * Radius), TrailRadius, Round(IsCapsule ? 1.2 : 1.8), .5),
+            PlanetShape.Crater(first + 1, On(-.3 * Radius), On(.2 * Radius), Round(Radius), Round(Depth), Round(.35 * Depth)),
+        ];
+
+        PlanetVector On(double along) => Rounded(crash.Place(radius, along, 0));
+
+        static PlanetVector Rounded(PlanetVector place) => new(Round(place.X), Round(place.Y), Round(place.Z));
+
+        static double Round(double value) => Math.Round(value * 1024) / 1024;
     }
 
     /// <summary>How much the fire and the impact left at a place: 1 in the crater and on the trail, 0 where nothing is left of it.</summary>

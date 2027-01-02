@@ -66,7 +66,7 @@ internal sealed partial class VolumeExploration
                 }, token).ConfigureAwait(false)
                     ? ($"Found {string.Join(" and ", searched.Received.Select(static found => $"{found.Quantity} {LowerName(found.Item)}"))}.", HudSeverity.Hint)
                     : ("The change was held. Nothing changed. Try again.", HudSeverity.Warning),
-                ConstructionStatus.SaveBudget => ("This world cannot keep more changes of old outposts.", HudSeverity.Warning),
+                ConstructionStatus.SaveBudget => ("This world cannot keep more changes of outposts and wrecks.", HudSeverity.Warning),
                 _ => ("Your load is full. Make room first.", HudSeverity.Warning),
             };
             Notice(text, HudTopic.Device, severity);

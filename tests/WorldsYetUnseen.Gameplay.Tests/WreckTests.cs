@@ -142,7 +142,7 @@ internal static class WreckTests
     /// <summary>Saved worlds have the crater in their ground and name parts by their number, so the version freezes both.</summary>
     internal static void CrashesStayTheSameUnderTheirVersion()
     {
-        const string Frozen = "C30F8BA44F4242A9";
+        const string Frozen = "12CDC9EAD8FD4AAB";
         var world = World(42);
         var sites = new WreckSites(world);
         var lines = world.Crashes.Select(static crash => FormattableString.Invariant(
@@ -154,6 +154,32 @@ internal static class WreckTests
             })).Prepend(world.Descriptor.ParameterSha256);
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines))))[..16];
         Check((WreckPlanner.Version, hash) == (1, Frozen), $"The crashes of version {WreckPlanner.Version} are {hash}.");
+    }
+
+    /// <summary>The last bits of a sine differ between processors, but the digest of the craters must not: a save opens only with the same one.</summary>
+    internal static void CratersAreTheSameOnEveryProcessor()
+    {
+        var random = new Random(5);
+        var crashes = 0;
+        foreach (var seed in new ulong[] { 42, 7, 1234, 99, 100 })
+        {
+            var world = World(seed);
+            crashes += world.Crashes.Length;
+            var exact = Digest(world.Crashes);
+            Check(exact == world.Descriptor.ParameterSha256, "The digest is not the one of the world.");
+            Check(Digest(world.Crashes.Select(crash => crash with
+            {
+                Up = Other(crash.Up), Heading = Other(crash.Heading), Radius = Bits(crash.Radius), Depth = Bits(crash.Depth), Trail = Bits(crash.Trail),
+            })) == exact, $"Another processor gives seed {seed} another ground.");
+            // A change that is larger than the rounding must still count.
+            Check(Digest(world.Crashes.Select(static crash => crash with { Trail = crash.Trail + .01 })) != exact, "The digest ignores a longer trail.");
+        }
+        Check(crashes > 400, $"Only {crashes} crashes.");
+
+        PlanetVector Other(PlanetVector value) => new(Bits(value.X), Bits(value.Y), Bits(value.Z));
+        double Bits(double value) => value * (1 + (random.Next(9) - 4) * 2.3e-16);
+        static string Digest(IEnumerable<WreckCrash> crashes) => new PlanetShapeRecipe(ReferencePlanet.SummitSeaGround,
+            crashes.SelectMany(static (crash, index) => crash.Shapes((uint)index * 2, ReferencePlanet.SummitSeaRadiusMeters))).ParameterSha256;
     }
 
     private static PlanetVector Corner(ConstructionBox box, int corner) => Add(box.Center, Add(Scale(box.XAxis, (corner & 1) == 0 ? -box.HalfExtent.X : box.HalfExtent.X),

@@ -31,6 +31,9 @@ public sealed partial class ReferencePlanet
         LakeDepthCells = 14,
     }, 48, (ushort)ReferenceTerrainMaterial.Basalt, (ushort)ReferenceTerrainMaterial.OchreStone);
 
+    /// <summary>The ground of Summit Sea without any crash.</summary>
+    public static PlanetDepositRecipe SummitSeaGround => Ground;
+
     // Ore belongs to the mountains and coal to the plains, so a base needs both kinds of land. Beaches have neither.
     private static readonly PlanetDepositRecipe Ground = new(Landscape,
         new()

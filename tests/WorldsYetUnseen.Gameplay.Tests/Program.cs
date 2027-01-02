@@ -27,6 +27,7 @@ internal static class Program
             (nameof(WreckTests.CrashesLeaveTheRestOfTheWorldAlone), WreckTests.CrashesLeaveTheRestOfTheWorldAlone),
             (nameof(WreckTests.TenThousandSeedsLieInTheGround), WreckTests.TenThousandSeedsLieInTheGround),
             (nameof(WreckTests.SitesLieOnTheirOwnGround), WreckTests.SitesLieOnTheirOwnGround),
+            (nameof(WreckTests.CratersAreTheSameOnEveryProcessor), WreckTests.CratersAreTheSameOnEveryProcessor),
             (nameof(WreckTests.CrashesStayTheSameUnderTheirVersion), WreckTests.CrashesStayTheSameUnderTheirVersion),
         ];
         (string Name, Action Run)[] outposts =
