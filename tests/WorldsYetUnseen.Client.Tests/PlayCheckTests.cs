@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO.Compression;
 using WorldsYetUnseen.PlayCheck;
 
@@ -73,6 +74,30 @@ internal static class PlayCheckTests
         var row = new byte[13];
         rows.ReadExactly(row);
         Require(row.AsSpan().SequenceEqual((byte[])[0, 0, 0, 0, 0, 0, 0, 30, 20, 10, 30, 20, 10]), "Rows must store red, green and blue.");
+    }
+
+    internal static void InterfaceTimesAreWrittenAndRead()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            var times = new InterfaceTimes(file);
+            var started = Stopwatch.GetTimestamp();
+            times.Add(started, 400);
+            times.Add(started + 1, 0);
+            times.Write();
+            var table = new InterfaceTable(File.ReadLines(file));
+            Require(table.Column("timestamp").SequenceEqual([started, started + 1]), "The time stamps must survive.");
+            Require(table.Column("quads").SequenceEqual([400, 0]), "An empty picture must be visible in the table.");
+            Require(table.Column("cpu_ms").All(static time => time is >= 0 and < 10_000), "The times must be milliseconds.");
+            try { table.Column("gpu_ms"); }
+            catch (CheckFailedException) { table = null; }
+            Require(table is null, "A missing column must fail the check.");
+        }
+        finally { File.Delete(file); }
+        double[] values = [.. Enumerable.Range(1, 200).Select(static value => (double)value)];
+        Require(InterfaceTable.Percentile(values, .99) == 198 && InterfaceTable.Percentile(values, .5) == 100 && InterfaceTable.Percentile([7], .99) == 7,
+            "The percentile must be a measured value.");
     }
 
     internal static void PanelTextsAreRead()

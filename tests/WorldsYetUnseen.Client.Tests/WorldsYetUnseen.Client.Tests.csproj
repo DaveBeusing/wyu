@@ -19,11 +19,13 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/AutosaveSchedule.cs" Link="AutosaveSchedule.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SaveTime.cs" Link="SaveTime.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/PropReveal.cs" Link="PropReveal.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/InterfaceTimes.cs" Link="InterfaceTimes.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/TextMirror.cs" Link="TextMirror.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/TerrainImageHold.cs" Link="TerrainImageHold.cs" />
     <Compile Include="../../scripts/PlayCheck/Aim.cs" Link="Aim.cs" />
     <Compile Include="../../scripts/PlayCheck/Game.cs" Link="Game.cs" />
     <Compile Include="../../scripts/PlayCheck/InputGuard.cs" Link="InputGuard.cs" />
+    <Compile Include="../../scripts/PlayCheck/InterfaceTable.cs" Link="InterfaceTable.cs" />
     <Compile Include="../../scripts/PlayCheck/MenuText.cs" Link="MenuText.cs" />
     <Compile Include="../../scripts/PlayCheck/Picture.cs" Link="Picture.cs" />
     <Compile Include="../../scripts/PlayCheck/WorldFolder.cs" Link="WorldFolder.cs" />

@@ -94,6 +94,8 @@ internal sealed partial class AlphaOverlay : IDisposable
     {
         _stop.Set();
         _thread.Join();
+        if (Interface is not null)
+            InterfaceTimes.Requested?.Write();
         _stop.Dispose();
     }
 

@@ -65,6 +65,20 @@ internal static class ComposerTests
         Check(composer.List is null, "The interface stays after its last part is gone");
     }
 
+    internal static void InstrumentsStayUntilTheNextScreen()
+    {
+        var flight = new InterfaceContent(Reticle: true, Instruments: new FlightReadings(FlightLeg.FinalApproach, 0, 0));
+        var display = HudViewTests.Frames().First().Frame;
+        Check(InterfaceScreens.Latest(flight) == flight, "The instruments vanish before the next screen is there");
+        Check(InterfaceScreens.Latest(flight with { Compass = Compass }) == flight, "The compass stands beside the instruments");
+        var foot = flight with { Compass = Compass, Hud = display };
+        Check(InterfaceScreens.Latest(foot) == foot with { Instruments = default }, "The instruments stay beside the display on foot");
+        var menu = flight with { Sidebar = "WYU paused" };
+        Check(InterfaceScreens.Latest(menu) == menu with { Instruments = default }, "The instruments stay beside a menu");
+        var walking = foot with { Instruments = default };
+        Check(InterfaceScreens.Latest(walking) == walking, "The display on foot changes without a vehicle");
+    }
+
     internal static void LongTextFitsBelowTheCompass()
     {
         var text = string.Join('\n', Enumerable.Range(1, 30).Select(line => $"Line {line} of a long menu | with two parts"));
