@@ -51,6 +51,7 @@ public sealed record WorldEntry(string Id, string Name)
 
 public sealed record WorldsState(ValueList<WorldEntry> Worlds)
 {
+    public string Title { get; init; } = "Worlds";
     /// <summary>The world that the actions belong to, from <see cref="MenuState.Selected"/>.</summary>
     public string Selected { get; init; } = "";
     /// <summary>True when the list goes on and the next part is not read yet.</summary>
@@ -79,6 +80,9 @@ public sealed record NewWorldState(ValueList<WorldKind> Kinds, int Kind)
 /// <param name="Saved">When it was saved, or nothing.</param>
 public sealed record MissionEntry(string Id, string Name, string Detail, string Saved = "");
 
+/// <param name="Name">One or two words.</param>
+public sealed record MissionStep(string Name, string Detail);
+
 /// <summary>The choice between an automatic save and the last save by hand.</summary>
 /// <param name="World">Name of the world.</param>
 public sealed record AutosaveState(string World)
@@ -97,11 +101,12 @@ public static class StartPages
     public const string Continue = "continue", NewWorld = "new", Worlds = "worlds", Mission = "mission", Settings = "settings", Controls = "controls", Exit = "exit";
     public const string Rename = "rename", Copy = "copy", Delete = "delete", Deleted = "deleted", Refresh = "refresh", More = "more", Restore = "restore";
     public const string Kind = "kind", Name = "name", Seed = "seed", Random = "random", Create = "create";
-    public const string Autosave = "autosave", LastSave = "last-save", Retry = "retry", Import = "import";
+    public const string Autosave = "autosave", LastSave = "last-save", Retry = "retry", Import = "import", Start = "start", TestWorlds = "test-worlds";
     /// <summary>Stands before the id of a world, so no world can share the id of an action.</summary>
     private const string World = "world:";
     private const string NoWorld = "There is no world here.";
 
+    public const int NameLength = 24;
     /// <summary>The digits of the largest seed.</summary>
     public const int SeedLength = 20;
 
@@ -136,7 +141,7 @@ public static class StartPages
         ArgumentNullException.ThrowIfNull(state);
         var world = state.Worlds.FirstOrDefault(entry => entry.Id == state.Selected);
         var missing = world is null ? state.Worlds.Count == 0 ? NoWorld : "Select a world first." : null;
-        return new("worlds", "Worlds")
+        return new("worlds", state.Title)
         {
             Items = Rows(state, ""),
             Actions =
@@ -184,7 +189,7 @@ public static class StartPages
             Items =
             [
                 new MenuChoice(Kind, "Kind", [.. state.Kinds.Select(entry => entry.Name)], state.Kind) { Detail = kind.Detail },
-                new MenuTextField(Name, "Name", state.Name, 24) { Placeholder = "No name", Detail = "Up to 24 letters, digits, spaces and . , -", Accepts = InName },
+                NameField(state.Name),
                 new MenuTextField(Seed, "Seed", kind.Seed?.ToString(CultureInfo.InvariantCulture) ?? state.Seed, SeedLength)
                 {
                     Placeholder = "Random", Detail = "The same seed always gives the same world.\nLeave it empty for a random one.", Accepts = InSeed,
@@ -200,6 +205,14 @@ public static class StartPages
             Notice = state.Notice,
         };
     }
+
+    /// <summary>One text field. The host opens it with <see cref="Menu.Edit"/>.</summary>
+    /// <param name="world">What the world is called now.</param>
+    /// <param name="name">Its name, or nothing.</param>
+    public static MenuPage RenamePage(string world, string name) => new("rename", "Rename world")
+    {
+        Items = [NameField(name) with { Detail = $"{world}\nUp to {NameLength} letters, digits, spaces and . , -\nLeave it empty to remove the name." }],
+    };
 
     public static MenuPage AutosavePage(AutosaveState state)
     {
@@ -233,6 +246,16 @@ public static class StartPages
     {
         Items = [.. missions.Select(mission => new MenuButton(mission.Id, mission.Name) { Value = mission.Saved, Detail = mission.Detail })],
         Notice = notice,
+    };
+
+    /// <summary>What to do in a mission, before it starts. The ids of the steps are their numbers.</summary>
+    public static MenuPage BriefingPage(string mission, ValueList<MissionStep> steps) => new("briefing", mission)
+    {
+        Items =
+        [
+            new MenuButton(Start, "Start mission") { Detail = "The steps below say what to do." },
+            .. steps.Select((step, index) => new MenuButton(index.ToString(CultureInfo.InvariantCulture), $"{index + 1}  {step.Name}") { Detail = step.Detail }),
+        ],
     };
 
     /// <summary>The world of a row, or null when the row is no world.</summary>
@@ -283,6 +306,11 @@ public static class StartPages
                 text.Append(text.Length > 0 ? "\n" : "").Append(line);
         }
     }
+
+    private static MenuTextField NameField(string name) => new(Name, "Name", name, NameLength)
+    {
+        Placeholder = "No name", Detail = $"Up to {NameLength} letters, digits, spaces and . , -", Accepts = InName,
+    };
 
     // The rule of the names on disk. A space at the edge is removed when the name is saved.
     private static bool InName(Rune character) => Rune.IsLetterOrDigit(character) && character.IsBmp || character.Value is ' ' or '.' or ',' or '-';

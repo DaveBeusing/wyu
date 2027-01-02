@@ -235,9 +235,7 @@ internal sealed partial class VolumeExploration
     {
         _caveExitWaypoint = -1;
         _testMenu = false;
-        _pack.Close();
-        _workbench.Close();
-        _waypoints.Close();
+        ClosePages();
         CloseConstruction();
     }
 

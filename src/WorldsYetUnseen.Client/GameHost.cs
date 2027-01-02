@@ -79,7 +79,29 @@ internal static partial class GameHost
         if (mode == HostMode.Prototype)
             settingsDirectory ??= Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "WorldsYetUnseen", "Alpha");
-        var (flightDirectory, restoreFocus, newWorld, freeTestWorld) = await RunStageAsync(mode, saveDirectory, settingsDirectory,
+        var refusal = "";
+        string MissionFolder(int setup) => setup != 0 ? TestMissionFolder(setup) : saveDirectory ?? DefaultMissionFolder;
+        while (mode == HostMode.Prototype && GameInterface.Requested)
+        {
+            var start = new StartRequest(MissionFolder, refusal);
+            await RunExplorationAsync(null, false, diagnostics, cancellationToken, settingsDirectory, start: start).ConfigureAwait(false);
+            if (!GameInterface.Requested)
+                break;
+            if (start.Mission is null || cancellationToken.IsCancellationRequested)
+                return;
+            var played = await RunStageAsync(mode, saveDirectory, settingsDirectory, false, true, diagnostics, cancellationToken, start.Mission)
+                .ConfigureAwait(false);
+            if (played.Refusal is not null)
+            {
+                refusal = played.Refusal;
+                continue;
+            }
+            if (played.FlightDirectory is not null && !cancellationToken.IsCancellationRequested)
+                await RunStageAsync(HostMode.Flight, played.FlightDirectory, settingsDirectory, true, played.RestoreFocus, diagnostics, cancellationToken)
+                    .ConfigureAwait(false);
+            return;
+        }
+        var (flightDirectory, restoreFocus, newWorld, freeTestWorld, _) = await RunStageAsync(mode, saveDirectory, settingsDirectory,
             false, false, diagnostics, cancellationToken)
             .ConfigureAwait(false);
         if ((newWorld || freeTestWorld) && !cancellationToken.IsCancellationRequested)
@@ -90,10 +112,17 @@ internal static partial class GameHost
                 .ConfigureAwait(false);
     }
 
-    private static async Task<(string? FlightDirectory, bool RestoreFocus, bool NewWorld, bool FreeTestWorld)> RunStageAsync(HostMode mode, string? saveDirectory,
+    private static string DefaultMissionFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "WorldsYetUnseen", "WP07");
+
+    private static string TestMissionFolder(int setup) => Path.Combine(FreeTestWorldRoot(), $"RescueMission-{setup}");
+
+    /// <param name="mission">A mission that was already chosen, or null to show the text menu. A refusal says why it did not start.</param>
+    private static async Task<(string? FlightDirectory, bool RestoreFocus, bool NewWorld, bool FreeTestWorld, string? Refusal)> RunStageAsync(HostMode mode, string? saveDirectory,
         string? settingsDirectory, bool alphaFlight, bool restoreFocus, AlphaDiagnostics? alphaDiagnostics,
-        CancellationToken hostCancellation)
+        CancellationToken hostCancellation, int? mission = null)
     {
+        string? refusal = null;
         var smokeClock = mode is HostMode.HeadlessSmoke or HostMode.FaultSmoke ? new SmokeClock() : null;
         TimeProvider clock = smokeClock ?? TimeProvider.System;
         var timing = new RuntimeTimingLimits(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
@@ -173,14 +202,11 @@ internal static partial class GameHost
                 }
                 if (mode == HostMode.Prototype)
                 {
-                    var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "WorldsYetUnseen");
-                    saveDirectory ??= Path.Combine(data, "WP07");
+                    saveDirectory ??= DefaultMissionFolder;
                     alphaDiagnostics?.Enter("SaveLoad");
                     new PrototypeCaption().Update("WYU | Checking save slot");
                     var normalSave = saveDirectory;
-                    string TestSave(int setup) => Path.Combine(FreeTestWorldRoot(), $"RescueMission-{setup}");
-                    string SaveFor(int setup) => setup == 0 ? normalSave : TestSave(setup);
+                    string SaveFor(int setup) => setup == 0 ? normalSave : TestMissionFolder(setup);
                     async Task<PrototypeSave> LoadMission(int setup)
                     {
                         var opened = await PrototypeSave.OpenAsync(SaveFor(setup),
@@ -199,17 +225,31 @@ internal static partial class GameHost
                     if (alphaDiagnostics?.BeforeSaveLoad is not null)
                         await LoadMission(0).ConfigureAwait(false);
                     new PrototypeCaption().Update("Worlds Yet Unseen");
-                    alphaDiagnostics?.Enter("StartMenu");
-                    var startMenu = new AlphaStartMenu(window, LoadMission, new AlphaSettingsStore(settingsDirectory!),
-                        overlay!, performance!, setup => SaveTime.OfMission(SaveFor(setup)));
-                    startGame = await startMenu.ChooseAsync(cancellationToken).ConfigureAwait(false);
-                    prototypeSave = startMenu.MissionSave;
-                    if (startMenu.TestMissionSetup != 0)
-                        saveDirectory = TestSave(startMenu.TestMissionSetup);
-                    launchNewWorld = startMenu.NewWorldRequested;
-                    launchFreeTestWorld = startMenu.FreeTestWorldRequested;
+                    if (mission is { } chosen)
+                    {
+                        settings = new AlphaSettingsStore(settingsDirectory!).Load().Value;
+                        AlphaWindow.TryOpen(ref settings);
+                        overlay!.Look = settings.Look;
+                        prototypeSave = await LoadMission(chosen).ConfigureAwait(false);
+                        saveDirectory = SaveFor(chosen);
+                        startGame = prototypeSave.Checkpoint is not null || prototypeSave.InitialLoad.Status == SaveSlotStatus.Empty;
+                        if (!startGame)
+                            refusal = $"The mission cannot be loaded ({prototypeSave.InitialLoad.Status}). Its files were kept.";
+                    }
+                    else
+                    {
+                        alphaDiagnostics?.Enter("StartMenu");
+                        var startMenu = new AlphaStartMenu(window, LoadMission, new AlphaSettingsStore(settingsDirectory!),
+                            overlay!, performance!, setup => SaveTime.OfMission(SaveFor(setup)));
+                        startGame = await startMenu.ChooseAsync(cancellationToken).ConfigureAwait(false);
+                        prototypeSave = startMenu.MissionSave;
+                        if (startMenu.TestMissionSetup != 0)
+                            saveDirectory = TestMissionFolder(startMenu.TestMissionSetup);
+                        launchNewWorld = startMenu.NewWorldRequested;
+                        launchFreeTestWorld = startMenu.FreeTestWorldRequested;
+                        settings = startMenu.Settings;
+                    }
                     overlay!.Menu = null;
-                    settings = startMenu.Settings;
                     launchFlight = startGame && prototypeSave?.Checkpoint is { Progress.BeaconOnline: true };
                     startGame &= !launchFlight;
                     if (startGame)
@@ -331,7 +371,7 @@ internal static partial class GameHost
                 requireNvidia: mode == HostMode.PlanetSmoke || IsFlightSmoke(mode));
         if (success is not null)
             Console.WriteLine(success);
-        return (launchFlight ? Path.Combine(saveDirectory!, $"flight-{prototypeSave!.Lineage:N}") : null, handoffFocus, launchNewWorld, launchFreeTestWorld);
+        return (launchFlight ? Path.Combine(saveDirectory!, $"flight-{prototypeSave!.Lineage:N}") : null, handoffFocus, launchNewWorld, launchFreeTestWorld, refusal);
     }
 
     private static async Task<bool> WatchWindowCloseAsync(WindowsHostModule window, CancellationTokenSource stage)

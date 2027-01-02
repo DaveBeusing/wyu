@@ -1,6 +1,3 @@
-using System.Buffers.Binary;
-using System.Globalization;
-using System.IO.Compression;
 using System.Text.Json;
 using Groundwork.Rendering.UserInterface;
 using WorldsYetUnseen.Client;
@@ -11,32 +8,23 @@ namespace WorldsYetUnseen.Interface.Tests;
 /// <summary>Draws every view into pictures without starting the game.</summary>
 internal static class Previews
 {
-    private static readonly (int Width, int Height, float Player, bool HighContrast)[] Pages =
-        [(1920, 1080, 1, false), (1920, 1080, 2, false), (960, 540, 1, false), (960, 540, 1, true)];
     private static readonly JsonSerializerOptions RecipeOptions = new() { WriteIndented = true, NewLine = "\n" };
 
     internal static int Write(string directory)
     {
         Directory.CreateDirectory(directory);
-        var drawing = new InterfaceDrawing(ReadArt());
+        var drawing = new InterfaceDrawing(Pictures.ReadArt());
         foreach (var entry in ViewTests.All)
-        foreach (var (width, height, player, contrast) in Pages)
-        {
-            var name = string.Create(CultureInfo.InvariantCulture, $"{entry.Name}-{width}x{height}-{player * 100:F0}{(contrast ? "-contrast" : "")}.png");
-            File.WriteAllBytes(Path.Combine(directory, name), EncodePng(Render(drawing, entry, width, height, player, contrast), width, height));
-            Console.WriteLine(Path.Combine(directory, name));
-        }
+            Pictures.Write(directory, drawing, entry.Name, entry.Show);
         // All parts together, as the game shows them.
-        var composer = new InterfaceComposer(ReadArt());
+        var composer = new InterfaceComposer(Pictures.ReadArt());
         foreach (var (name, content) in ComposerTests.Examples())
-        foreach (var (width, height, player, contrast) in Pages.Where(page => !page.HighContrast))
-        {
-            var pixels = Scene(width, height);
-            composer.Compose(content, InterfacePage.Fit(width, height, 1, player, contrast));
-            if (composer.List is { } list)
-                InterfaceRasterizer.Draw(list, pixels, width, height);
-            File.WriteAllBytes(Path.Combine(directory, string.Create(CultureInfo.InvariantCulture, $"game-{name}-{width}x{height}-{player * 100:F0}.png")), EncodePng(pixels, width, height));
-        }
+            Pictures.Write(directory, $"game-{name}", (pixels, width, height, page) =>
+            {
+                composer.Compose(content, page);
+                if (composer.List is { } list)
+                    InterfaceRasterizer.Draw(list, pixels, width, height);
+            });
         return 0;
     }
 
@@ -76,7 +64,7 @@ internal static class Previews
         using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "manifest.json")));
         var expected = manifest.RootElement.GetProperty("recipeSha256").GetString();
         Check(expected == Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(recipe))), "The atlas belongs to another recipe");
-        var art = File.ReadAllBytes(ArtPath);
+        var art = File.ReadAllBytes(Pictures.ArtPath);
         Check(manifest.RootElement.GetProperty("outputSha256").GetString() == Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(art)), "The atlas is damaged");
     }
 
@@ -84,14 +72,14 @@ internal static class Previews
     {
         foreach (var entry in ViewTests.All)
         {
-            var first = Render(new(ReadArt()), entry, 960, 540, 1, false);
-            var drawing = new InterfaceDrawing(ReadArt());
+            var first = Render(new(Pictures.ReadArt()), entry, 960, 540, 1, false);
+            var drawing = new InterfaceDrawing(Pictures.ReadArt());
             Render(drawing, entry, 1920, 1080, 2, true);
             Check(first.AsSpan().SequenceEqual(Render(drawing, entry, 960, 540, 1, false)), $"{entry.Name} depends on an earlier picture");
 
             var page = InterfacePage.Fit(1920, 1080);
             var text = new InterfaceText();
-            var art = ReadArt();
+            var art = Pictures.ReadArt();
             foreach (ref readonly var mark in entry.Show(drawing, page).Marks)
             {
                 Check(art.TryGetFont(mark.Style.Font.ToString().ToLowerInvariant(), out var font), "The font is missing");
@@ -103,7 +91,7 @@ internal static class Previews
 
     internal static void TextKeepsItsLinesAtEveryScale()
     {
-        var drawing = new InterfaceDrawing(ReadArt());
+        var drawing = new InterfaceDrawing(Pictures.ReadArt());
         foreach (var scale in new[] { 1f, 1.25f, 4 / 3f, 1.5f, 2f, 4f })
         {
             var sketch = new Sketch(drawing);
@@ -116,72 +104,32 @@ internal static class Previews
         }
     }
 
-    private static string ArtPath => Path.Combine(AppContext.BaseDirectory, "interface.gwui");
+    /// <summary>Gray is gray for everybody, and nobody loses the brightness that carries the text.</summary>
+    internal static void SimulatedSightKeepsGrayAndReadableText()
+    {
+        var palette = Palette.Standard;
+        foreach (var sight in Enum.GetValues<Pictures.Sight>())
+        {
+            for (var shade = 0; shade < 256; shade++)
+                Check(Pictures.See([(byte)shade, (byte)shade, (byte)shade, 255], sight).Take(3).All(value => Math.Abs(value - shade) <= 1), $"{sight} colors the gray {shade}");
+            var ink = Light(palette.Ink);
+            foreach (var tone in new[] { palette.Paper, palette.Muted, palette.Signal, palette.Danger, palette.Cold, palette.Heat, palette.Good })
+                Check((Light(tone) + 0.05) / (ink + 0.05) >= 4.5, $"{tone} is too dark for {sight}");
 
-    internal static InterfaceArt ReadArt() => InterfaceArt.Read(File.ReadAllBytes(ArtPath));
+            double Light(Tone tone)
+            {
+                var seen = Pictures.See([tone.Red, tone.Green, tone.Blue, 255], sight);
+                return 0.2126 * Part(seen[0]) + 0.7152 * Part(seen[1]) + 0.0722 * Part(seen[2]);
+                static double Part(byte value) => value / 255d is var part && part <= 0.04045 ? part / 12.92 : Math.Pow((part + 0.055) / 1.055, 2.4);
+            }
+        }
+    }
 
     private static byte[] Render(InterfaceDrawing drawing, ViewCatalogue.Entry entry, int width, int height, float player, bool contrast)
     {
         var page = InterfacePage.Fit(width, height, 1, player, contrast);
-        var pixels = Scene(width, height);
+        var pixels = Pictures.Scene(width, height);
         InterfaceRasterizer.Draw(drawing.CreateList(entry.Show(drawing, page).Marks, page.Scale), pixels, width, height);
         return pixels;
-    }
-
-    private static byte[] Scene(int width, int height)
-    {
-        var pixels = new byte[width * height * 4];
-        // Bright sky above dark ground stands for the hardest scenes.
-        for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
-        {
-            var shade = (byte)(y < height / 2 ? 235 - 60 * y / height : 70 - 50 * y / height);
-            pixels.AsSpan((y * width + x) * 4, 3).Fill(shade);
-            pixels[(y * width + x) * 4 + 3] = 255;
-        }
-        return pixels;
-    }
-
-    private static byte[] EncodePng(byte[] pixels, int width, int height)
-    {
-        using var file = new MemoryStream();
-        file.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]);
-        var header = new byte[13];
-        BinaryPrimitives.WriteInt32BigEndian(header, width);
-        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
-        (header[8], header[9]) = (8, 6);
-        Chunk("IHDR"u8, header);
-        using var data = new MemoryStream();
-        using (var packed = new ZLibStream(data, CompressionLevel.Optimal, leaveOpen: true))
-            for (var y = 0; y < height; y++)
-            {
-                packed.WriteByte(0);
-                packed.Write(pixels, y * width * 4, width * 4);
-            }
-        Chunk("IDAT"u8, data.ToArray());
-        Chunk("IEND"u8, []);
-        return file.ToArray();
-
-        void Chunk(ReadOnlySpan<byte> name, ReadOnlySpan<byte> content)
-        {
-            Span<byte> number = stackalloc byte[4];
-            BinaryPrimitives.WriteInt32BigEndian(number, content.Length);
-            file.Write(number);
-            file.Write(name);
-            file.Write(content);
-            BinaryPrimitives.WriteUInt32BigEndian(number, ~Checksum(content, Checksum(name, uint.MaxValue)));
-            file.Write(number);
-        }
-
-        static uint Checksum(ReadOnlySpan<byte> bytes, uint value)
-        {
-            foreach (var part in bytes)
-            {
-                value ^= part;
-                for (var bit = 0; bit < 8; bit++)
-                    value = (value & 1) != 0 ? value >> 1 ^ 0xEDB88320 : value >> 1;
-            }
-            return value;
-        }
     }
 }

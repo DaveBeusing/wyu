@@ -1,14 +1,19 @@
+using System.Diagnostics;
 using Groundwork.Core;
 using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
 
-/// <summary>Brings the input of the window to the menus. Codes are numbers of <see cref="InputControl"/>, and places are client pixels.</summary>
+/// <summary>Brings the input of the window to the menus. Codes are numbers of <see cref="InputControl"/>, the same for both sides of Shift and Ctrl, and places are client pixels.</summary>
 internal sealed class MenuEvents
 {
     // The window reports a place only with a movement, not with a button.
     private InputPoint _pointer;
     private bool _known;
+    // The window reports the second press of a double click like any other. These are the usual limits of Windows.
+    private const int TwicePixels = 4;
+    private static readonly TimeSpan TwiceTime = TimeSpan.FromMilliseconds(500);
+    private (InputPoint Place, long Time)? _press;
 
     /// <summary>True when events were lost or the window lost the focus.</summary>
     internal static bool IsInterrupted(InputSnapshot input) =>
@@ -34,10 +39,14 @@ internal sealed class MenuEvents
                     else if (entry.Control == InputControl.RightShift)
                         right = down;
                     if (down)
-                        events.Add(MenuEvent.Press(Key(entry.Control, left || right), (int)entry.Control));
+                        events.Add(MenuEvent.Press(Key(entry.Control, left || right), (int)KeyBindings.Unify(entry.Control)));
                     break;
                 case InputEventKind.Pressed or InputEventKind.Released when entry.Control == InputControl.PointerPrimary:
-                    events.Add(down ? MenuEvent.Down(_pointer.X, _pointer.Y) : MenuEvent.Up(_pointer.X, _pointer.Y));
+                    events.Add(!down ? MenuEvent.Up(_pointer.X, _pointer.Y) : IsSecondPress(entry.Timestamp)
+                        ? MenuEvent.DownTwice(_pointer.X, _pointer.Y) : MenuEvent.Down(_pointer.X, _pointer.Y));
+                    break;
+                case InputEventKind.CharacterTyped:
+                    events.Add(MenuEvent.Type(entry.Character));
                     break;
                 case InputEventKind.PointerMoved:
                     _pointer = entry.Position;
@@ -49,6 +58,15 @@ internal sealed class MenuEvents
             }
         }
         return [.. events];
+    }
+
+    private bool IsSecondPress(long time)
+    {
+        var second = _press is { } first && Stopwatch.GetElapsedTime(first.Time, time) <= TwiceTime &&
+            Math.Abs(_pointer.X - first.Place.X) <= TwicePixels && Math.Abs(_pointer.Y - first.Place.Y) <= TwicePixels;
+        // A third press starts again.
+        _press = second ? null : (_pointer, time);
+        return second;
     }
 
     private static MenuKey Key(InputControl control, bool shift) => control switch

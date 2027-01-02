@@ -9,6 +9,13 @@ internal static class SaveTime
     internal static DateTimeOffset? OfVolume(string root, Guid id, ulong generation) =>
         OfFile(Path.Combine(root, id.ToString("N"), generation % 2 == 1 ? "volume.a" : "volume.b"));
 
+    /// <summary>The newest file of a world, without a check if it is its last good save.</summary>
+    internal static DateTimeOffset? NewestOfWorld(string root, Guid id)
+    {
+        var (odd, even) = (OfVolume(root, id, 1), OfVolume(root, id, 2));
+        return odd > even || even is null ? odd : even;
+    }
+
     // The newest save of a mission, including the flight that continues it.
     internal static DateTimeOffset? OfMission(string directory)
     {

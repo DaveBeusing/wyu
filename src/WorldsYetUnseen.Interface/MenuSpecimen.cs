@@ -40,6 +40,7 @@ public static class MenuSpecimen
         }
         yield return ("hover", At(MenuRegion.Items, 0) with { Hover = new(MenuSpot.Item, 2) });
         yield return ("editing", Asking("text", MenuMode.Edit) with { Draft = "Summit Sea, the second world", Caret = 10 });
+        yield return ("marked", Asking("text", MenuMode.Edit) with { Draft = "Summit Sea", Caret = 10, IsMarked = true });
         yield return ("listening", Asking("key", MenuMode.Listen));
         yield return ("question", At(MenuRegion.Actions, 2) with { Mode = MenuMode.Ask, Asking = Controls.Actions[2] });
         yield return ("question-confirm", At(MenuRegion.Actions, 2) with { Mode = MenuMode.Ask, Asking = Controls.Actions[2], OnConfirm = true });

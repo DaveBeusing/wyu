@@ -6,6 +6,6 @@
     <EmbeddedResource Include="Assets/Relief/*.relief.br" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.53213892804.1]" />
+    <PackageReference Include="Groundwork.Voxels" Version="[0.1.0-dev.53278983089.1]" />
   </ItemGroup>
 </Project>
