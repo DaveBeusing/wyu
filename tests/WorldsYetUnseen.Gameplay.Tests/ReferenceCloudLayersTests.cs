@@ -17,7 +17,7 @@ internal static class ReferenceCloudLayersTests
             Require(genus.BaseMeters >= 2000 && genus.TopMeters <= 7000);
         foreach (var genus in new[] { ReferenceCloudLayers.Cirrus, ReferenceCloudLayers.Cirrostratus })
             Require(genus.BaseMeters >= 5000 && genus.TopMeters <= 13_000);
-        // Compression keeps the order, clears the highest mountain (66 m) and stays below the orbit (160 m).
+        // Compression keeps the order, clears the highest mountain (66 m) and stays far below the orbit (500 m).
         float previous = 0;
         for (var meters = 500; meters <= 11_500; meters += 100)
         {
@@ -25,6 +25,7 @@ internal static class ReferenceCloudLayersTests
             Require(altitude > previous && altitude is >= 82 and < 148.01f);
             previous = altitude;
         }
+        Require(ReferencePlanet.OrbitHeight > 3 * previous);
         // Above high mountains the clouds lie in front of the peaks, and the air and the orbit above everything.
         previous = 0;
         for (var meters = 500; meters <= 11_500; meters += 100)

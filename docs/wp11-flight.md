@@ -12,8 +12,11 @@ The craft starts and lands at the same approved site. The controller
 integrates bounded thrust at 60 Hz for ascent, injection, braking and
 descent. The unpowered leg uses inverse-square gravity and velocity Verlet
 integration at the generated planet's radius. The route completes at least
-one unpowered revolution at roughly 160 m reference altitude before
-returning to the departure azimuth. The desktop demo accelerates simulation
+one unpowered revolution at roughly 500 m reference altitude before
+returning to the departure azimuth. The height grows with the radius of the
+planet. It is more than three times that of the highest clouds, because a
+flight moves on by 20 to 60 m between two pictures and clouds close below
+would flicker. The desktop demo accelerates simulation
 time. Flight does not move the ground avatar while it runs.
 
 Takeoff loads the wider terrain window of the landing pad. The client builds

@@ -62,9 +62,9 @@ internal static class FlightSkyVerification
             }
             var eye = Raise(flight.State.Position, 2.6);
             if (phase is ProceduralFlightPhase.Ascent or ProceduralFlightPhase.Descent or ProceduralFlightPhase.FinalApproach)
-                Require(flight.Weather.Cloudiness(clouds, eye, start, 0) == FlightWeather.At(eye).Cloudiness(clouds, eye, start, 0) &&
-                    flight.Weather.Biome(clouds, eye) == FlightWeather.At(eye).Biome(clouds, eye),
-                    "Above the pad a flight must show the weather at the craft.");
+                Require(flight.Weather.Cloudiness(clouds, start, 0) == FlightWeather.At(pad).Cloudiness(clouds, start, 0) &&
+                    flight.Weather.Biome(clouds) == FlightWeather.At(pad).Biome(clouds),
+                    "Above the pad a flight must show the weather of the pad.");
             var now = start + (ulong)flight.Tick;
             var frame = Look(weather, clouds, eye, flight.Weather, now);
             RequireSteady(previous, frame, now - tick, $"seed {seed}, start {start}, {phase}, flight tick {flight.Tick}");
@@ -105,13 +105,13 @@ internal static class FlightSkyVerification
                 radius: planet.Descriptor.RadiusMeters, air: planet.AirScale);
             sky = VolumeAuroraProfile.Apply(VolumeAuroraProfile.SelectBackground(sky, now, 0), seed, now, 0, Options);
             var regional = shown ?? FlightWeather.At(eye);
-            Require(VolumeCloudProfile.TryApply(sky, seed, now, 0, regional.Cloudiness(slow, eye, now, 0),
-                regional.Biome(slow, eye), Options, out sky) &&
+            Require(VolumeCloudProfile.TryApply(sky, seed, now, 0, regional.Cloudiness(slow, now, 0),
+                regional.Biome(slow), Options, out sky) &&
                 VolumeGroundFogProfile.TryApply(sky, eye, now, 0, slow, out sky, flight: regional), "The flight has no clouds or fog.");
             var camera = ReferenceSunlight.Apply(new VolumeCamera(default, eye, forward, up, ProceduralGlobe.FieldOfView,
                 0.08f, 210, air.Tint, air.Sky) { Sky = sky }, now, 0);
             RenderWater? water = planet.HasSea ? ReferenceWater.Create(planet, eye, sky,
-                regional.Cloudiness(slow, eye, now, 0), now, 0) : null;
+                regional.Cloudiness(slow, now, 0), now, 0) : null;
             return new(sky, camera.Sunlight!.Value, air.Sky, water);
         }
     }

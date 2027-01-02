@@ -27,7 +27,7 @@ About 6 % of the planet lies in high mountains. Everything above the ground leav
 | Highest ground | 150 m | 870 m |
 | Clouds | 164 to 296 m | 450 to 1,300 m, with cells six times as wide and twice the wind |
 | Air | 224 m, scale height 80 m | 1,792 m, scale height 640 m, and an eighth of the density |
-| Orbit | 320 m | 1,900 m, a flight takes 10 minutes |
+| Orbit | 1,000 m | 1,900 m, a flight takes 10 minutes |
 | Aurora | 128 to 224 m | 1,400 to 1,800 m |
 | Loss of temperature for each metre | 0.16 °C | 0.05 °C |
 | Distance fog | from 24 to 128 m on | eight times as far |

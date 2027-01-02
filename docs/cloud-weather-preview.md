@@ -75,7 +75,7 @@ The [scene views](scene-views.md) `layers-fair`, `layers-rain` and `layers-storm
 | Cirrus, cirrostratus | 8 to 9.5 km | 140 to 144 m | 0.4 to 1.2 | fibres in fair weather, veil before rain |
 
 The levels follow the [WMO cloud atlas](https://cloudatlas.wmo.int/en/some-useful-concepts-levels.html) for temperate
-latitudes. The planet is small and the orbit lies at 160 m, so heights shrink on a logarithmic scale and optical depths
+latitudes. The planet is small and the orbit lies at 500 m, so heights shrink on a logarithmic scale and optical depths
 stay real. All clouds therefore lie between the highest mountain and the orbit, and a flight to orbit crosses every layer.
 Exact heights, optical depths and the change points between the genera are game choices within the real ranges.
 

@@ -39,7 +39,7 @@ internal sealed partial class VolumeExploration
     // The pad of another landing place is known only after its ground is loaded. Two metres of slow approach allow for this.
     private const double ArrivalTolerance = 1;
 
-    private double OrbitMeters => reference?.OrbitMeters ?? 160 * Descriptor.RadiusMeters / ReferencePlanet.RadiusMeters;
+    private double OrbitMeters => reference?.OrbitMeters ?? ReferencePlanet.OrbitHeight * Descriptor.RadiusMeters / ReferencePlanet.RadiusMeters;
 
     private static FlightReadings ReadFlight(ProceduralFlight flight, bool aborted = false) =>
         new((FlightLeg)flight.Phase, flight.Height, Length(flight.State.Velocity), aborted);

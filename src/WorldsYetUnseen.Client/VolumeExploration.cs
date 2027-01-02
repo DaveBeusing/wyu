@@ -1280,8 +1280,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 Math.Abs(camera.Position.Z) <= 2d * sky.PlanetRadiusMeters &&
                 (camera.Position.X != 0 || camera.Position.Y != 0 || camera.Position.Z != 0) &&
                 VolumeCloudProfile.TryApply(sky, Descriptor.Seed, cloudTick, cloudFraction,
-                    regional.Cloudiness(_opticalWeather, camera.Position, cloudTick, cloudFraction),
-                    regional.Biome(_opticalWeather, camera.Position),
+                    regional.Cloudiness(_opticalWeather, cloudTick, cloudFraction),
+                    regional.Biome(_opticalWeather),
                     volumeAurora, out var cloudSky))
                 sky = cloudSky;
             if (volumeAurora.PreviewGroundFog && _opticalWeather is not null &&

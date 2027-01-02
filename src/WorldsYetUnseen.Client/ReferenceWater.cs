@@ -185,7 +185,7 @@ internal sealed partial class VolumeExploration
         clock = (tick, fraction);
         // The clouds of the sky, whose clock is slower than that of the regional weather.
         var cloudiness = _opticalWeather is null ? 0 : (_flightWeather ?? FlightWeather.At(camera.Position))
-            .Cloudiness(_opticalWeather, camera.Position, clock.Tick, clock.Fraction);
+            .Cloudiness(_opticalWeather, clock.Tick, clock.Fraction);
         return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction) with
         {
             Lakes = VisibleLakes(reference, camera.Position),

@@ -124,9 +124,9 @@ internal sealed partial class VolumeExploration
 
         float Cirrus()
         {
-            var (eye, tick) = (flight.State.Position, route.Tick + (ulong)flight.Tick);
+            var tick = route.Tick + (ulong)flight.Tick;
             Check(ReferenceCloudWeather.TryEvaluate(planet.Descriptor.Seed, (float)planet.Descriptor.RadiusMeters, tick, 0,
-                flight.Weather.Cloudiness(weather, eye, tick, 0), flight.Weather.Biome(weather, eye), out var clouds), "The flight has no clouds.");
+                flight.Weather.Cloudiness(weather, tick, 0), flight.Weather.Biome(weather), out var clouds), "The flight has no clouds.");
             return clouds.Cirrus.Weight;
         }
 

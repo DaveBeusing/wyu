@@ -91,8 +91,12 @@ public sealed partial class ReferencePlanet
     /// <summary>Whether the mountains of this world rise to 800 m instead of 150 m. Its air, clouds, climate and flights leave room for them.</summary>
     public bool HasHighMountains => World is ReferenceWorld.AlpineSummitSea;
 
-    /// <summary>Height of a flight around the planet, above its air and its mountains.</summary>
-    public double OrbitMeters => HasHighMountains ? 1900 : 160 * Descriptor.RadiusMeters / RadiusMeters;
+    /// <summary>Height of a flight around the planet, above its air and its mountains. A flight moves on by 20 to 60 m between two
+    /// pictures. Clouds close below it would jump by half of their width, so it keeps several widths of distance.</summary>
+    public double OrbitMeters => HasHighMountains ? 1900 : OrbitHeight * Descriptor.RadiusMeters / RadiusMeters;
+
+    /// <summary>Height of the orbit over Far Horizon.</summary>
+    public const double OrbitHeight = 500;
 
     /// <summary>Height of the air and everything in it, as a multiple of that on Far Horizon.</summary>
     public double AirScale => HasHighMountains ? 16 : Descriptor.RadiusMeters / RadiusMeters;

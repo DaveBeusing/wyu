@@ -46,8 +46,8 @@ internal static class VolumeGroundFogProfile
             return true;
         }
         var regional = flight ?? FlightWeather.At(position);
-        var biome = regional.Biome(weather, position);
-        float cloudiness = regional.Cloudiness(weather, position, weatherTick, weatherFraction);
+        var biome = regional.Biome(weather);
+        float cloudiness = regional.Cloudiness(weather, weatherTick, weatherFraction);
         var up = Vector3.Normalize(sky.EyeMeters);
         // Dawn mist belongs to the saved clock, like the weather. A lighting preview cannot summon it.
         if (!ReferenceGroundMist.TryEvaluate(Elevation(0), Elevation(ReferenceGroundMist.QuarterDayTicks),
