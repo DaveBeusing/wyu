@@ -47,6 +47,16 @@ internal static class InterfaceWarmUp
         foreach (var leg in Enum.GetValues<FlightLeg>())
             yield return new(Performance: diagnostics, Instruments: new FlightReadings(leg, 161.2, 42.4));
         yield return new(Menu: new Menu().Show(PausePages.PausePage(new()), page));
+        // Typing, a question and two lists beside each other have code of their own.
+        foreach (var (_, state) in MenuSpecimen.States())
+            yield return new(Menu: state);
+        yield return new(Menu: new Menu().Show(new("pack", "Pack")
+        {
+            Heading = new("CARRIED", "2 of 20"), Items = [new MenuButton("ore", "Ore") { Value = "30", Columns = ["9.0 kg", "3.0 l"] }, new MenuButton("tool", "Tool") { Value = "1" }],
+            Beside = new(new("CHEST", "1 of 20") { IsWarning = true }) { Items = [new MenuButton("metal", "Metal") { Value = "6" }] },
+            Slots = [new("worn", "Coat") { Icon = Icon.Warmth }, new("free", "Back")], Gauges = [new("WEIGHT", "20 / 30 kg", .66f, .8f)],
+            Actions = [new("move", "Move"), new MenuAmount("amount", "Amount", 3, 30)],
+        }, page));
         yield return new(Sidebar: "WYU\n\nWorkbench\n> Dig module");
         yield return new(Console: new("help", 4, 4, ["> help", "Ready"]));
     }

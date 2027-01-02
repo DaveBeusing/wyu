@@ -44,6 +44,9 @@ public sealed partial class ReferencePlanet
         Reliefs = ReferenceReliefs.All,
     }));
 
+    /// <summary>The ground of Summit Sea without any crash.</summary>
+    public static PlanetDepositRecipe GroundOf(ReferenceWorld world) => world == ReferenceWorld.SummitSea ? SmoothGround : AlpineGround.Value;
+
     // Ore belongs to the mountains and coal to the plains, so a base needs both kinds of land. Beaches have neither.
     private static PlanetDepositRecipe AddDeposits(PlanetLandscapeShape shape) => new(
         new(shape, 48, (ushort)ReferenceTerrainMaterial.Basalt, (ushort)ReferenceTerrainMaterial.OchreStone),
@@ -299,7 +302,7 @@ public sealed partial class ReferencePlanet
             var supplied = HasOreAndCoal(candidate);
             scenic &= supplied;
             var rest = sea ? supplied ? coast : bareCoast : supplied ? plain : barePlain;
-            if (!scenic && rest.Count == 16 || !IsLevelGround(candidate))
+            if (!scenic && rest.Count == 16 || IsNearCrash(candidate) || !IsLevelGround(candidate))
                 continue;
             if (supplied && !CanWalkToOreAndCoal(candidate))
             {
@@ -355,7 +358,7 @@ public sealed partial class ReferencePlanet
             if (DistantHeight(rough) is < LowestStart or > HighestStart || !HasOreAndCoal(rough) || hasView?.Invoke(rough) == false)
                 continue;
             var candidate = Settle(rough);
-            if (IsMild(candidate) && hasView?.Invoke(candidate) != false && IsLevelGround(candidate) && CanWalkToOreAndCoal(candidate))
+            if (IsMild(candidate) && !IsNearCrash(candidate) && hasView?.Invoke(candidate) != false && IsLevelGround(candidate) && CanWalkToOreAndCoal(candidate))
                 yield return candidate;
         }
     }
@@ -446,7 +449,7 @@ public sealed partial class ReferencePlanet
     private bool IsShore(PlanetVector candidate) =>
         double.IsFinite(candidate.X) && double.IsFinite(candidate.Y) && double.IsFinite(candidate.Z) &&
         Math.Abs(Math.Sqrt(Dot(candidate, candidate)) - SummitSeaRadiusMeters) <= HighestStart &&
-        Math.Abs(Height(candidate) - GroundHeight(candidate)) < 1 && IsMild(candidate) && IsLevelGround(candidate);
+        Math.Abs(Height(candidate) - GroundHeight(candidate)) < 1 && IsMild(candidate) && !IsNearCrash(candidate) && IsLevelGround(candidate);
 
     // Unlike a start, a viewpoint may lie in the snow, in a gorge or directly at the water.
     private bool IsViewpoint(PlanetVector candidate) =>

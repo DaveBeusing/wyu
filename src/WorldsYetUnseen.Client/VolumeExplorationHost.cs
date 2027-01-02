@@ -291,7 +291,8 @@ internal static partial class GameHost
                     throw new InvalidDataException("Tree preview cannot start without the Orbit profile and all twelve atomic material targets.");
                 Console.WriteLine("Tree preview admitted: Orbit Demo seed42; twelve atomic material targets.");
             }
-            var outposts = slot is { HasOutposts: true } && planet is not null ? new OutpostSites(planet) : null;
+            IRuinSites? outposts = slot is not { HasOutposts: true } || planet is null ? null :
+                slot.HasWrecks ? new WorldRuins(new OutpostSites(planet), new WreckSites(planet)) : new OutpostSites(planet);
             if (outposts is not null && renderHost.ConstructionVisuals is { } shown)
                 shown.OutpostsEnabled = true;
             exploration = new VolumeExploration(world, planet, window, overlay, mouse, slot, diagnostics, freeTestWorld, orbitDemo, volumeAurora)

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Groundwork.Voxels;
 
 namespace WorldsYetUnseen.Gameplay;
@@ -52,26 +53,56 @@ public sealed partial class ReferencePlanet
         (-80, -80), (-80, 80), (80, -80), (80, 80),
     ];
 
-    public ReferencePlanet(Guid worldId, ulong seed, ReferenceWorld world = ReferenceWorld.FarHorizon)
+    /// <param name="wrecks">Whether crash sites are part of the ground. Only a world with a sea can have them, and a saved world keeps
+    /// what it was created with.</param>
+    public ReferencePlanet(Guid worldId, ulong seed, ReferenceWorld world = ReferenceWorld.FarHorizon, bool wrecks = false)
     {
         World = world;
         // The search reads many places, and the beacon, the plants and the start all ask for it.
         _shore = new(() => FindShores().Cast<PlanetVector?>().FirstOrDefault());
         if (HasSea)
         {
-            var ground = world == ReferenceWorld.SummitSea ? SmoothGround : AlpineGround.Value;
-            Descriptor = new(worldId, SummitSeaId, seed, PlanetDensityField.DepositGeneratorVersion,
-                PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, ground.ParameterSha256, SummitSeaRadiusMeters);
-            Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, ground);
+            var ground = GroundOf(world);
+            if (wrecks)
+                Crashes = WreckCrash.Find(new(worldId, seed, world));
+            if (Crashes.IsEmpty)
+            {
+                Descriptor = Describe(PlanetDensityField.DepositGeneratorVersion, ground.ParameterSha256);
+                Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, ground);
+            }
+            else
+            {
+                var shaped = new PlanetShapeRecipe(ground, Crashes.SelectMany(static (crash, index) => crash.Shapes((uint)index * 2, SummitSeaRadiusMeters)));
+                Descriptor = Describe(shaped.GeneratorVersion, shaped.ParameterSha256);
+                Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, shaped);
+                _wrecks = new(Crashes, SummitSeaRadiusMeters);
+            }
             Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes, HasHighMountains);
             return;
         }
-        if (world != ReferenceWorld.FarHorizon)
+        if (world != ReferenceWorld.FarHorizon || wrecks)
             throw new ArgumentOutOfRangeException(nameof(world));
         Descriptor = new(worldId, PlanetId, seed, PlanetDensityField.GeneratorVersion,
             PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, Recipe.ParameterSha256, RadiusMeters);
         Field = new PlanetDensityField(Descriptor, Recipe);
+
+        PlanetDescriptor Describe(uint generator, string recipe) => new(worldId, SummitSeaId, seed, generator,
+            PlanetDensityField.TerrainSchemaVersion, MaterialCatalogVersion, recipe, SummitSeaRadiusMeters);
     }
+
+    private readonly WreckMap? _wrecks;
+
+    /// <summary>The crashes whose craters are part of this ground.</summary>
+    public ImmutableArray<WreckCrash> Crashes { get; } = [];
+
+    /// <summary>Whether an impact is so close that no game begins and no outpost stands here.</summary>
+    public bool IsNearCrash(PlanetVector place) => _wrecks?.Find(place) is not null;
+
+    /// <summary>Place in <see cref="Crashes"/> of the crash that is as close, or -1.</summary>
+    internal int FindCrash(PlanetVector place) => _wrecks?.FindIndex(place) ?? -1;
+
+    /// <summary>How much fire and impact of a crash left at a place, from 0 to 1.</summary>
+    public double Scorch(PlanetVector place) => _wrecks?.Find(place) is { } crash ? crash.Scorch(place, Descriptor.RadiusMeters) : 0;
 
     private readonly Lazy<PlanetVector?> _shore;
 
