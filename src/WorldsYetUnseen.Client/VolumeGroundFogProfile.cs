@@ -13,6 +13,8 @@ internal static class VolumeGroundFogProfile
     // The lowest ground in the field may lie this far below the walker.
     private const double GroundBelowMeters = 24;
     private const float ExtinctionPerMeter = .04f;
+    // The share of the sun that a closed sky takes, and what average ground sends back.
+    private const float CloudShade = .8f, GroundReflectance = .25f;
 
     internal static bool TryFootprint(PlanetVector position, double radius, out NorthGroundFogFootprint footprint)
     {
@@ -53,15 +55,14 @@ internal static class VolumeGroundFogProfile
         // Match the actual presented lighting, including a presentation-only
         // night override, while regional weather keeps the saved-world clock.
         var sun = Vector3.Normalize(sky.SunDirection);
-        float daylight = Math.Clamp(Vector3.Dot(up, sun) * 2 + .3f, 0, 1);
+        float elevation = Vector3.Dot(up, sun);
         // Existing regional weather/biome and saved clock supply the recipe.
         // Native heights are upper geometric proxies, not exact terrain heights
         // or a conservative bound on physical fog density.
         var fog = new GroundFogProfile(GroundFogShape.ValleyMist,
             -24, 96, mist.MaximumHeightMeters, fogOverride == true ? ReferenceGroundMist.MaximumDensity : mist.Density,
             new Vector3(ExtinctionPerMeter),
-            // Dense fog reaches the radiance in brackets. It stays darker than a lit cloud at night.
-            ExtinctionPerMeter * Vector3.Lerp(new(.02f, .028f, .042f), new(.9f, 1.03f, 1.24f), daylight))
+            ExtinctionPerMeter * Radiance(elevation, sky.CloudLayers is null && sky.Clouds is null ? 0 : cloudiness))
         { MountainHazeBlend = mist.MountainHazeBlend };
         if (!fog.IsValid(sky.PlanetRadiusMeters)) return false;
         result = sky with { GroundFog = fog };
@@ -73,6 +74,20 @@ internal static class VolumeGroundFogProfile
             return Vector3.Dot(up, orbitDemo ? OrbitDemoPreset.SunDirection(clock, weatherFraction)
                 : ReferenceWeather.SunDirection(clock, weatherFraction));
         }
+    }
+
+    /// <summary>What dense fog looks like from inside, in the units of a white surface on the ground. Fog takes the light of the
+    /// same sun and sky as that surface, so it never outshines it.</summary>
+    internal static Vector3 Radiance(float elevation, float cloudiness)
+    {
+        var (sun, air) = SunlightColor.Evaluate(elevation);
+        sun *= 1 - CloudShade * Math.Clamp(cloudiness, 0, 1);
+        // A droplet sends the sun to all sides, a quarter of what a surface across its way sends back. Half of its sky is
+        // above it, and the other half is the ground that sun and sky light.
+        var ground = GroundReflectance * (air + sun * Math.Max(elevation, 0));
+        // The skylight of the night is brighter than a real one, so that the ground stays readable. Fog keeps dark.
+        float daylight = Math.Clamp(elevation * 2 + .3f, 0, 1);
+        return Vector3.Lerp(new(.02f, .028f, .042f), sun / 4 + (air + ground) / 2, daylight);
     }
 
     private static bool ValidPosition(PlanetVector p, double radius) => double.IsFinite(radius) && radius is >= 1 and <= 1e9 &&

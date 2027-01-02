@@ -58,6 +58,7 @@ internal static class VolumeGroundFogProof
             dayFog.Density == nightFog.Density && dayFog.ExtinctionPerMeter == nightFog.ExtinctionPerMeter &&
             dayFog.SourceRadiancePerMeter.X > nightFog.SourceRadiancePerMeter.X,
             "Presentation-only sunlight must change local lighting while retaining the same regional weather density.");
+        VerifyLight();
         Require(VolumeGroundFogProfile.TryApply(sky, position, tick, 0, weather, out var regional) &&
             regional.GroundFog is not null, "Automatic fog must use the existing regional recipe.");
         // Ordinary weather must show: over 30 m of ground-level fog, at least a quarter of the view is haze.
@@ -80,6 +81,26 @@ internal static class VolumeGroundFogProof
         Require(VolumeGroundFogProfile.TryApply(cleared, position, tick, 0, weather, out var reset) &&
             reset == regional, "Fog auto must restore regional weather after an explicit override.");
         Console.WriteLine("PASS: explicit fog option, shared combinations, finite binary north request and unchanged walking policy.");
+    }
+
+    // Fog that outshines a white surface beside it looks like a lamp and washes out every shadow behind it.
+    private static void VerifyLight()
+    {
+        for (var step = -200; step <= 200; step++)
+        {
+            var elevation = step / 200f;
+            var (sun, air) = SunlightColor.Evaluate(elevation);
+            foreach (var clouds in new[] { 0f, .5f, 1f })
+            {
+                var fog = VolumeGroundFogProfile.Radiance(elevation, clouds);
+                var white = air + sun;
+                Require(fog.X > 0 && fog.X < white.X && fog.Y < white.Y && fog.Z < white.Z, $"Fog outshines the light at height {elevation}.");
+                Require(Vector3.Distance(fog, VolumeGroundFogProfile.Radiance(elevation + .005f, clouds)) < .02f, $"Fog jumps at height {elevation}.");
+            }
+        }
+        float Bright(float elevation, float clouds) => SunlightColor.Luminance(VolumeGroundFogProfile.Radiance(elevation, clouds));
+        Require(Bright(1, 0) > Bright(.1f, 0) && Bright(.1f, 0) > 2 * Bright(-.3f, 0), "Fog must follow the height of the sun.");
+        Require(Bright(.5f, 1) < .8f * Bright(.5f, 0), "Fog under clouds must be darker than fog in the sun.");
     }
 
     // The saved clock brings the mist at sunrise. The presented sun only lights it.
