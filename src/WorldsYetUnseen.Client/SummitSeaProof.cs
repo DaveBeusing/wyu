@@ -79,7 +79,7 @@ internal static partial class GameHost
             if (orbiting && flight.Tick % 12 == 0)
                 clearance = Math.Min(clearance, Length(next.Position) - planet.Descriptor.RadiusMeters - planet.FlightFloor(next.Position));
         }
-        if (!flight.CompletedOrbit || flight.Tick > (planet.HasHighMountains ? 40_000 : 30_000) || clearance < 100)
+        if (!flight.CompletedOrbit || flight.Tick > (planet.HasHighMountains ? ProceduralFlight.StepLimit - 5_000 : 30_000) || clearance < 100)
             throw new InvalidOperationException($"The flight of seed {planet.Descriptor.Seed} passes {clearance:0} m above the ground in {flight.Tick} steps.");
         Console.WriteLine(FormattableString.Invariant(
             $"PASS: Summit Sea flight seed {planet.Descriptor.Seed}: {flight.Tick / 60} s, at least {clearance:0} m above the ground."));

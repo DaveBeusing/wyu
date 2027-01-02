@@ -225,7 +225,7 @@ internal static class GameplayAudioProof
             Check(!orbiting || flight.Throttle==0,"The engine burns while the craft coasts");
             highest=Math.Max(highest,flight.Throttle);
             if(flight.Phase==ProceduralFlightPhase.FinalApproach) hover=flight.Throttle;
-            var pressure=CraftExhaust.AirPressure(FlightVector.Length(flight.State.Position)-radius,radius);
+            var pressure=CraftExhaust.AirPressure(FlightVector.Length(flight.State.Position)-radius,1,160);
             thin=Math.Min(thin,pressure);
             if(flight.Tick%12!=0) continue;
             audio.Engine(CraftExhaust.Sound(flight.Throttle,pressure)); audio.RenderProof(samples); audio.RenderProof(samples);

@@ -16,7 +16,8 @@ internal sealed partial class VolumeExploration
     {
         if (_audio is not { } audio) return;
         var place = flight.State.Position;
-        var target = CraftExhaust.Sound(flight.Throttle, CraftExhaust.AirPressure(Length(place) - Descriptor.RadiusMeters, Descriptor.RadiusMeters));
+        var target = CraftExhaust.Sound(flight.Throttle, CraftExhaust.AirPressure(Length(place) - Descriptor.RadiusMeters,
+            reference?.AirScale ?? Descriptor.RadiusMeters / ReferencePlanet.RadiusMeters, OrbitMeters));
         _engineSound = new(Ease(_engineSound.Rumble, target.Rumble), Ease(_engineSound.Roar, target.Roar));
         audio.ObserveListener(new(place, heading, default));
         audio.Cabin();

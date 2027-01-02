@@ -55,7 +55,8 @@ internal sealed partial class VolumeExploration
         if (overlay is null)
             return;
         overlay.Mirror = _hudText;
-        if (overlay.Interface is not { } shown)
+        // The page that covers the window says more. Behind it, a hold would fade out over the first picture of the world.
+        if (overlay.Interface is not { } shown || Loading is not null)
             return;
         var waits = state.Hold?.IsExclusive == true;
         var look = AudioSettings.Look;
@@ -67,6 +68,19 @@ internal sealed partial class VolumeExploration
 
     /// <summary>Shows why the world stands still. The next frame on foot ends it.</summary>
     private void ShowHold(HudHold hold) => ShowHud(_hud with { Hold = hold });
+
+    /// <summary>The page that covers the window until the world is there for the first time.</summary>
+    internal LoadingState? Loading { get; set; }
+
+    /// <param name="step">What happens now, or null when the world is there. Later holds of the game have their own words.</param>
+    private void ShowLoading(string? step)
+    {
+        if (Loading is not { } loading || overlay?.Interface is not { } shown)
+            return;
+        Loading = step is null ? null : loading with { Step = step };
+        shown.SetLoading(Loading);
+        shown.Publish();
+    }
 
     /// <summary>Turns the compass with the camera of the next frame. The places are those of the last state.</summary>
     private void ShowCompass(PlanetWalkState state)

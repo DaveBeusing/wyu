@@ -24,6 +24,7 @@ internal static class SessionMenuSmoke
         VerifyControls();
         VerifyKeys();
         VerifyMenuEvents();
+        VerifyInterfaceArgument();
         VerifySkyEffects();
         VerifySkyEffectsMode();
         VerifyGlobeSky();
@@ -497,6 +498,25 @@ internal static class SessionMenuSmoke
                 throw new InvalidOperationException($"Session menu must show '{line}': {menu.Caption(null)}");
     }
 
+    private static void VerifyInterfaceArgument()
+    {
+        const string preview = "--spatial-audio-preview", look = GameInterface.Argument;
+        Require([preview, "root"], false, true, preview, "root");
+        Require([look, preview, "root"], true, true, preview, "root");
+        Require([preview, "root", look], true, true, preview, "root");
+        Require([look], true, true);
+        Require([look, preview], true, false, preview);
+        Require([preview, look, "--demo"], true, false, preview, "--demo");
+        Require([preview, "root", "--demo"], false, false, preview, "root", "--demo");
+
+        static void Require(string[] args, bool taken, bool valid, params string[] left)
+        {
+            var given = string.Join(' ', args);
+            if (GameInterface.TakeArgument(ref args) != taken || !args.SequenceEqual(left) || Program.IsAudioPreviewAlone(args) != valid)
+                throw new InvalidOperationException($"'{given}' left '{string.Join(' ', args)}' for the modes of the game.");
+        }
+    }
+
     // The pages of the new interface have their own tests. Only the way from the window to them needs the types of the engine.
     private static void VerifyMenuEvents()
     {
@@ -510,8 +530,11 @@ internal static class SessionMenuSmoke
         ], [], new(70, 80), false));
         Require([MenuEvent.Wheel(-120)], new(6, [Mouse(InputEventKind.WheelScrolled, InputControl.WheelVertical, delta: -120), Mouse(InputEventKind.WheelScrolled, InputControl.WheelHorizontal, delta: 120)], [], null, false));
         Require([MenuEvent.Press(MenuKey.Enter, (int)InputControl.NumpadEnter), MenuEvent.Press(MenuKey.Other, (int)InputControl.K)], Keys(InputControl.NumpadEnter, InputControl.K));
+        Require([MenuEvent.Press(MenuKey.Other, (int)InputControl.K), MenuEvent.Type(new('ä'))], new(7,
+            [.. Keys(InputControl.K).Events, Mouse(InputEventKind.CharacterTyped, InputControl.None) with { Device = InputDevice.Keyboard, Character = new('ä') }], [], null, false));
         Require([MenuEvent.Press(MenuKey.Next, (int)InputControl.Tab)], Keys(InputControl.Tab));
-        Require([MenuEvent.Press(MenuKey.Other, (int)InputControl.RightShift), MenuEvent.Press(MenuKey.Previous, (int)InputControl.Tab)], Keys(InputControl.RightShift, InputControl.Tab));
+        // Both sides of Shift and Ctrl are one key, as in the settings.
+        Require([MenuEvent.Press(MenuKey.Other, (int)InputControl.LeftShift), MenuEvent.Press(MenuKey.Previous, (int)InputControl.Tab)], Keys(InputControl.RightShift, InputControl.Tab));
         Require([MenuEvent.Press(MenuKey.Previous, (int)InputControl.Tab)], Keys(InputControl.Tab) with { HeldControls = [InputControl.LeftShift, InputControl.Tab] });
         if (!MenuEvents.IsInterrupted(FocusLoss(InputControl.Enter)) || !MenuEvents.IsInterrupted(Keys() with { TransitionLoss = true }) || MenuEvents.IsInterrupted(Keys(InputControl.Enter)))
             throw new InvalidOperationException("Lost input must interrupt the menus, and only lost input.");

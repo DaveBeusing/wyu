@@ -70,6 +70,14 @@ public static class StartSpecimen
         yield return ("autosave-unreadable", StartPages.AutosavePage(new("Summit Sea") { Saved = Time }), null);
 
         yield return ("import", StartPages.ImportPage("Summit Sea"), null);
+        yield return ("rename", StartPages.RenamePage(Longest.Title, Longest.Name), null);
+        yield return ("briefing", StartPages.BriefingPage("Rescue: ready for flight",
+        [
+            new("Move", "Move with W, A, S and D. Look and aim with the mouse."),
+            new("Mine", "Follow the objective marker. Aim at orange stone and press E to mine."),
+            new("Build", "Follow the build marker. Aim at the marked pad and press E to build and activate."),
+            new("Save", "Esc opens Pause. Select Save to keep progress. Continue resumes it from this menu."),
+        ]), null);
         yield return ("missions", StartPages.MissionPage(
         [
             new("0", "Rescue", "The whole mission from the start.", Time), new("1", "Rescue: three stone", "Starts with the stone in the pack."),

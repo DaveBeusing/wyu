@@ -223,6 +223,7 @@ internal sealed partial class VolumeExploration
         Check(Panel().Contains(WaypointCommand.Result(WaypointChangeStatus.InvalidName), StringComparison.Ordinal) && State().Items[0].Name == "Waypoint 1", "An empty name was accepted.");
         await PressAsync(InputControl.Escape).ConfigureAwait(false);
         await PressAsync(InputControl.R).ConfigureAwait(false);
+        await PressAsync(InputControl.End).ConfigureAwait(false);
         await PressAsync(InputControl.M).ConfigureAwait(false);
         await PressAsync(InputControl.N).ConfigureAwait(false);
         await PressAsync(InputControl.Enter).ConfigureAwait(false);

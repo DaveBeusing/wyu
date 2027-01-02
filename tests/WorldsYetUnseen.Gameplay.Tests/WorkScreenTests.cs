@@ -67,8 +67,8 @@ internal static class WorkScreenTests
         Check(map.Show().Page.Items is [MenuButton { Label: "Home beacon", Value: "248 m · +166° behind" }], $"{map.Show().Page.Items[0]}");
         Check(map.Press(InputControl.Enter).Screen.Notice == "The home beacon always shows." && map.Press(InputControl.X).Screen.Notice == "The home beacon cannot be renamed or deleted.", map.Screen.Notice);
         // The key that asks for the name is not a part of it.
-        Check(map.Press(InputControl.N).Show() is { Mode: MenuMode.Edit, Draft: "Waypoint 1", Page.Title: "Name this waypoint" }, $"{map.Show()}");
-        map.Press(InputControl.M);
+        Check(map.Press(InputControl.N).Show() is { Mode: MenuMode.Edit, Draft: "Waypoint 1", Page.Title: "Name this waypoint", IsMarked: true }, $"{map.Show()}");
+        map.Press(InputControl.End, InputControl.M);
         map.Send(MenuKeys.Read(WaypointExample.Input(InputControl.N, InputControl.LeftShift), typing: true));
         Check(map.Show().Draft == "Waypoint 1mN", map.Show().Draft);
         map.Press(InputControl.Enter);
@@ -81,7 +81,7 @@ internal static class WorkScreenTests
         Check(map.Press(InputControl.Enter).State.Target is null && map.Screen.Notice == "Showing only the home beacon.", map.Screen.Notice);
 
         // A wrong name keeps what was typed and says why.
-        map.Press(InputControl.R, InputControl.Backspace, InputControl.Backspace, InputControl.Enter);
+        map.Press(InputControl.R, InputControl.End, InputControl.Backspace, InputControl.Backspace, InputControl.Enter);
         Check(map.Show() is { Mode: MenuMode.Edit, Draft: "Waypoint 1", Page: var asked } && asked.Items[0].Error == "Another waypoint already has this name.", $"{map.Show()}");
         map.Press(InputControl.Digit2, InputControl.Enter);
         Check(map.State.Items[0].Name == "Waypoint 12" && map.Show().Selected?.Label == "Waypoint 12" && map.Screen.Notice == "Renamed to Waypoint 12.", map.Screen.Notice);
@@ -90,6 +90,8 @@ internal static class WorkScreenTests
         Check(map.State.Items.Length == 2, "A deletion starts on the safe answer");
         map.Press(InputControl.X, InputControl.Right, InputControl.Enter);
         Check(map.State.Items is [{ Name: "Waypoint 1" }] && map.Screen.Notice == "Waypoint 12 deleted." && map.Screen.IsOpen, map.Screen.Notice);
+        map.Press(InputControl.N, InputControl.C, InputControl.Enter);
+        Check(map.State.Items is [_, { Name: "c" }], $"A typed name takes the place of the suggested one: {map.Screen.Notice}");
         Check(!map.Press(InputControl.M).Screen.IsOpen, "The key that opens the list closes it");
     }
 
