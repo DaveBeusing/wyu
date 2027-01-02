@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Groundwork.Core;
 using WorldsYetUnseen.Client;
 using WorldsYetUnseen.Interface;
 
@@ -45,6 +46,11 @@ internal static class BuildExample
         yield return ("build-nothing", building with { Build = Build(WorkbenchExample.Carry(), ConstructionBlockType.Workbench, "Carry the ore required by the block.") });
         yield return ("build-everything", building with { Build = Build(Rich, ConstructionBlockType.FuelGenerator, "Placement valid.", ready: true) });
         yield return ("build-cable", building with { Build = Build(Rich, ConstructionBlockType.Battery, "Placement valid.", ready: true, cable: "coal generator", snap: false) });
+        // The number pad is a natural place for the nine blocks, and its keys have long names.
+        var pad = KeyBindings.Standard;
+        for (var index = 0; index < 9; index++)
+            pad = pad.With(GameKey.Block1 + index, InputControl.Numpad1 + index);
+        yield return ("build-number-pad", building with { Build = BuildStrip.Read(Rich, ConstructionBlockType.Battery, true, true, "Placement valid.", null, pad) });
         yield return ("build-lamp", building with { Build = Build(Rich, ConstructionBlockType.FloorLamp, "Placement valid.", ready: true) });
         yield return ("build-question", building with { Build = Build(Rich, ConstructionBlockType.Battery, null) with { Question = BuildStrip.AskOverload("34.2/30 kg · 31/40 L\nLoad 114% · weight limits") } });
         var notices = new HudNotices();

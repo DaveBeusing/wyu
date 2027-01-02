@@ -1,5 +1,6 @@
 using System.Text;
 using WorldsYetUnseen.Client;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client.Tests;
 
@@ -11,6 +12,7 @@ internal static class Program
     private static readonly string[] InvalidAudioVolumes = ["-0.1", "1.1", "1e100", "null", "true", "\"0.5\""];
     private static readonly string[] InvalidPictureFields = ["\"nightSky\":\"Moon\"", "\"nightSky\":\"1\"", "\"nightSky\":1", "\"clouds\":\"low\"", "\"clouds\":\"Low, High\"", "\"clouds\":null", "\"groundFog\":\"true\"", "\"distantHills\":0", "\"rain\":\"On\"", "\"propShadows\":1",
         "\"brightness\":49", "\"brightness\":201", "\"brightness\":100.5", "\"brightness\":\"100\"", "\"brightness\":null", "\"autosave\":1", "\"autosave\":\"false\"", "\"autosave\":null"];
+    private static readonly string[] InvalidLookFields = ["\"interfaceSize\":99", "\"interfaceSize\":201", "\"interfaceSize\":\"150\"", "\"hudMode\":\"always\"", "\"hudMode\":1", "\"highContrast\":1", "\"panelOpacity\":85", "\"panelOpacity\":101", "\"reducedMotion\":null"];
     private static readonly string[] InvalidAudioMutes = ["null", "0", "\"true\""];
 
     private static int Main()
@@ -41,6 +43,23 @@ internal static class Program
             (nameof(MenuKeysTests.ChangedKeysShowInEveryHint), MenuKeysTests.ChangedKeysShowInEveryHint),
             (nameof(MenuKeysTests.KeysPageShowsEveryActionAndConflict), MenuKeysTests.KeysPageShowsEveryActionAndConflict),
             (nameof(MenuKeysTests.KeyFieldsKeepTheRulesOfTheKeys), MenuKeysTests.KeyFieldsKeepTheRulesOfTheKeys),
+            (nameof(PauseScreensTests.ApplyCancelAndUndo), PauseScreensTests.ApplyCancelAndUndo),
+            (nameof(PauseScreensTests.AFailedSaveKeepsThePageAndTheSettings), PauseScreensTests.AFailedSaveKeepsThePageAndTheSettings),
+            (nameof(PauseScreensTests.TheWindowKeepsItsSizeForTheWayBack), PauseScreensTests.TheWindowKeepsItsSizeForTheWayBack),
+            (nameof(PauseScreensTests.TheLookChangesAtOnceAndComesBack), PauseScreensTests.TheLookChangesAtOnceAndComesBack),
+            (nameof(PauseScreensTests.KeysFollowTheSameDraft), PauseScreensTests.KeysFollowTheSameDraft),
+            (nameof(PauseScreensTests.LeavingAsksOnlyWhenSomethingIsLost), PauseScreensTests.LeavingAsksOnlyWhenSomethingIsLost),
+            (nameof(PauseScreensTests.PlayTimesAreWords), PauseScreensTests.PlayTimesAreWords),
+            (nameof(StartScreensTests.ContinueGoesOnWithTheLastGame), StartScreensTests.ContinueGoesOnWithTheLastGame),
+            (nameof(StartScreensTests.WorldsAreNamedCopiedAndDeleted), StartScreensTests.WorldsAreNamedCopiedAndDeleted),
+            (nameof(StartScreensTests.NothingHappensWhileFilesAreWritten), StartScreensTests.NothingHappensWhileFilesAreWritten),
+            (nameof(StartScreensTests.AWorldWithTwoSavesAsksWhichOne), StartScreensTests.AWorldWithTwoSavesAsksWhichOne),
+            (nameof(StartScreensTests.OldAndRefusedWorlds), StartScreensTests.OldAndRefusedWorlds),
+            (nameof(StartScreensTests.NewWorldsTakeKindNameAndSeed), StartScreensTests.NewWorldsTakeKindNameAndSeed),
+            (nameof(StartScreensTests.MissionsExplainThemselvesOnce), StartScreensTests.MissionsExplainThemselvesOnce),
+            (nameof(StartScreensTests.LongListsGoOn), StartScreensTests.LongListsGoOn),
+            (nameof(StartScreensTests.TheWorldsAloneAndTheSettings), StartScreensTests.TheWorldsAloneAndTheSettings),
+            (nameof(InterfaceSettingsRoundTripAndValidation), InterfaceSettingsRoundTripAndValidation),
             (nameof(KeyBindingsTests.ChangedKeysSurviveARestart), KeyBindingsTests.ChangedKeysSurviveARestart),
             (nameof(KeyBindingsTests.StandardKeysHaveNoConflictsAndStay), KeyBindingsTests.StandardKeysHaveNoConflictsAndStay),
             (nameof(KeyBindingsTests.OldAndDamagedKeysAreHandled), KeyBindingsTests.OldAndDamagedKeysAreHandled),
@@ -65,8 +84,12 @@ internal static class Program
             (nameof(PropRevealTests.LongFrameShowsMissedWavesAtOnce), PropRevealTests.LongFrameShowsMissedWavesAtOnce),
             (nameof(PropRevealTests.SmallPlacementsKeepTheirOrder), PropRevealTests.SmallPlacementsKeepTheirOrder),
             (nameof(PlayCheckTests.GuardToleratesOnlyTheJiggler), PlayCheckTests.GuardToleratesOnlyTheJiggler),
+            (nameof(PlayCheckTests.InterfaceTimesAreWrittenAndRead), PlayCheckTests.InterfaceTimesAreWrittenAndRead),
             (nameof(PlayCheckTests.PicturesAreMeasuredAndWritten), PlayCheckTests.PicturesAreMeasuredAndWritten),
             (nameof(PlayCheckTests.PanelTextsAreRead), PlayCheckTests.PanelTextsAreRead),
+            (nameof(PlayCheckMenuTests.WorldsAreCreatedOpenedAndNamed), PlayCheckMenuTests.WorldsAreCreatedOpenedAndNamed),
+            (nameof(PlayCheckMenuTests.SettingsAreChosenAndSaved), PlayCheckMenuTests.SettingsAreChosenAndSaved),
+            (nameof(PlayCheckMenuTests.LeavingSavesOrNot), PlayCheckMenuTests.LeavingSavesOrNot),
             (nameof(PlayCheckTests.AimFindsAThingBesideTheFirstView), PlayCheckTests.AimFindsAThingBesideTheFirstView),
             (nameof(PlayCheckTests.CopiedWorldsKeepEmptyFolders), PlayCheckTests.CopiedWorldsKeepEmptyFolders),
             (nameof(AutosaveScheduleTests.WaitsForIntervalAndQuietMoment), AutosaveScheduleTests.WaitsForIntervalAndQuietMoment),
@@ -182,6 +205,25 @@ internal static class Program
         }
         Check(!(Expected with { Sky = new((NightSkyEffect)9) }).IsValid && !(Expected with { Sky = new(Clouds: (CloudEffect)9) }).IsValid,
             "Unknown sky effects accepted");
+    });
+
+    private static void InterfaceSettingsRoundTripAndValidation() => WithDirectory(directory =>
+    {
+        using (var legacy = new MemoryStream(Encoding.UTF8.GetBytes(Valid)))
+            Check(AlphaSettingsStore.LoadFrom(legacy).Value is { Interface: null, Look: { Size: 100, Opacity: Palette.MinimumOpacity } }, "A file of today keeps the standard look");
+        var store = new AlphaSettingsStore(directory);
+        foreach (var look in new InterfaceSettings?[] { null, new(200, HudMode.Essential, true, Palette.MaximumOpacity, true), new(125, HudMode.Always) })
+        {
+            store.Publish(Expected with { Interface = look });
+            Check(store.Load() == (Expected with { Interface = look }, null), $"Look lost: {look}");
+        }
+        foreach (var field in InvalidLookFields)
+        {
+            using var input = new MemoryStream(Encoding.UTF8.GetBytes(Valid[..^1] + "," + field + "}"));
+            KeepsTheOthers(AlphaSettingsStore.LoadFrom(input));
+        }
+        Check(!(Expected with { Interface = new(Size: 99) }).IsValid && !(Expected with { Interface = new(Hud: (HudMode)9) }).IsValid && !(Expected with { Interface = new(Opacity: 101) }).IsValid,
+            "An impossible look is accepted");
     });
 
     private static void ExactByteBoundaryAndShortReads()

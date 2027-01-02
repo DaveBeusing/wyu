@@ -16,6 +16,11 @@ internal static class Program
             ComposerTests.Measure();
             return 0;
         }
+        if (args is ["--measure-start", ("cold" or "warm") and var start])
+        {
+            ComposerTests.MeasureStart(warm: start == "warm");
+            return 0;
+        }
         (string Name, Action Run)[] tests =
         [
             (nameof(PageTests.ScaleFollowsDisplayWindowAndPlayer), PageTests.ScaleFollowsDisplayWindowAndPlayer),
@@ -28,6 +33,8 @@ internal static class Program
             (nameof(ViewTests.ClipsInsideEachOtherKeepTheirCommonPart), ViewTests.ClipsInsideEachOtherKeepTheirCommonPart),
             (nameof(ViewTests.TextBelowTheSmallestSizeIsRefused), ViewTests.TextBelowTheSmallestSizeIsRefused),
             (nameof(ViewTests.EveryIconHasAPathInsideItsField), ViewTests.EveryIconHasAPathInsideItsField),
+            (nameof(ComposerTests.InstrumentsStayUntilTheNextScreen), ComposerTests.InstrumentsStayUntilTheNextScreen),
+            (nameof(ComposerTests.EveryKindOfScreenIsPrepared), ComposerTests.EveryKindOfScreenIsPrepared),
             (nameof(CompassTests.DirectionsAreRightInAllQuadrants), CompassTests.DirectionsAreRightInAllQuadrants),
             (nameof(CompassTests.LettersFadeAtBothPoles), CompassTests.LettersFadeAtBothPoles),
             (nameof(CompassTests.TargetsWithoutADirectionStayVisible), CompassTests.TargetsWithoutADirectionStayVisible),
@@ -37,6 +44,11 @@ internal static class Program
             (nameof(CompassTests.TurningBuildsNoText), CompassTests.TurningBuildsNoText),
             (nameof(CompassTests.TheTextNamesEveryTarget), CompassTests.TheTextNamesEveryTarget),
             (nameof(CompassTests.TheStripHidesWithoutATarget), CompassTests.TheStripHidesWithoutATarget),
+            (nameof(HudNoticeTests.ErrorsOutrankWarningsAndHints), HudNoticeTests.ErrorsOutrankWarningsAndHints),
+            (nameof(HudNoticeTests.ANoticeIsNeverQueuedTwice), HudNoticeTests.ANoticeIsNeverQueuedTwice),
+            (nameof(HudNoticeTests.NoticesEndOnTime), HudNoticeTests.NoticesEndOnTime),
+            (nameof(HudNoticeTests.WarningsNameTheNextStep), HudNoticeTests.WarningsNameTheNextStep),
+            (nameof(HudNoticeTests.TrendsShowTheDirection), HudNoticeTests.TrendsShowTheDirection),
             (nameof(InstrumentTests.OnlyOneInstrumentIsShown), InstrumentTests.OnlyOneInstrumentIsShown),
             (nameof(InstrumentTests.EveryTextHasItsOwnPlace), InstrumentTests.EveryTextHasItsOwnPlace),
             (nameof(InstrumentTests.DigitsDoNotFlicker), InstrumentTests.DigitsDoNotFlicker),
@@ -49,8 +61,17 @@ internal static class Program
             (nameof(ConsoleTests.TextFieldsEditWholeCharacters), ConsoleTests.TextFieldsEditWholeCharacters),
             (nameof(PerformanceTests.TheLongestTextIsComplete), PerformanceTests.TheLongestTextIsComplete),
             (nameof(PerformanceTests.TheCostIsReadableAndHonest), PerformanceTests.TheCostIsReadableAndHonest),
+            (nameof(Previews.TheAtlasHasTheIconsOfTheCode), Previews.TheAtlasHasTheIconsOfTheCode),
+            (nameof(Previews.TextKeepsItsLinesAtEveryScale), Previews.TextKeepsItsLinesAtEveryScale),
+            (nameof(Previews.SimulatedSightKeepsGrayAndReadableText), Previews.SimulatedSightKeepsGrayAndReadableText),
+            (nameof(StateSignTests.MenusNeedNoColor), StateSignTests.MenusNeedNoColor),
+            (nameof(StateSignTests.TheDisplayNeedsNoColor), StateSignTests.TheDisplayNeedsNoColor),
+            (nameof(Previews.PicturesAreFixedAndUseEveryGlyph), Previews.PicturesAreFixedAndUseEveryGlyph),
+            (nameof(ComposerTests.OnlyVisiblePartsAreDrawn), ComposerTests.OnlyVisiblePartsAreDrawn),
+            (nameof(ComposerTests.LongTextFitsBelowTheCompass), ComposerTests.LongTextFitsBelowTheCompass),
             (nameof(MenuTests.KeyboardAloneReachesAndUsesEverything), MenuTests.KeyboardAloneReachesAndUsesEverything),
             (nameof(MenuTests.MouseAloneReachesAndUsesEverything), MenuTests.MouseAloneReachesAndUsesEverything),
+            (nameof(MenuTests.EveryPageWorksWithOneDeviceAlone), MenuTests.EveryPageWorksWithOneDeviceAlone),
             (nameof(MenuTests.EnterConfirmsOnlyWhatWasDrawn), MenuTests.EnterConfirmsOnlyWhatWasDrawn),
             (nameof(MenuTests.LostInputTriggersNothing), MenuTests.LostInputTriggersNothing),
             (nameof(MenuTests.FocusSurvivesEveryChangeOfThePage), MenuTests.FocusSurvivesEveryChangeOfThePage),
@@ -68,6 +89,7 @@ internal static class Program
             (nameof(MenuTests.FastSteppingCountsEveryPress), MenuTests.FastSteppingCountsEveryPress),
             (nameof(MenuTests.AKeyEndsAHeldMouseButton), MenuTests.AKeyEndsAHeldMouseButton),
             (nameof(MenuTests.AShortcutIsNotTypedIntoItsField), MenuTests.AShortcutIsNotTypedIntoItsField),
+            (nameof(MenuTests.AnotherTextTakesThePlaceOfAMarkedOne), MenuTests.AnotherTextTakesThePlaceOfAMarkedOne),
             (nameof(MenuTests.AQuestionEndsOrStartsAgainWhenItChanges), MenuTests.AQuestionEndsOrStartsAgainWhenItChanges),
             (nameof(MenuTests.TwoListsShareOneFocus), MenuTests.TwoListsShareOneFocus),
             (nameof(MenuTests.InvalidPagesAreRefused), MenuTests.InvalidPagesAreRefused),
@@ -76,6 +98,7 @@ internal static class Program
             (nameof(StartTests.WithoutAWorldTheActionsSayWhy), StartTests.WithoutAWorldTheActionsSayWhy),
             (nameof(StartTests.EveryWorldSaysWhatIsWrong), StartTests.EveryWorldSaysWhatIsWrong),
             (nameof(StartTests.NewWorldsRefuseWrongSeedsAndNames), StartTests.NewWorldsRefuseWrongSeedsAndNames),
+            (nameof(StartTests.RenamingStartsInTheField), StartTests.RenamingStartsInTheField),
             (nameof(StartTests.LoadingInventsNoProgress), StartTests.LoadingInventsNoProgress),
             (nameof(StartTests.NoExplanationIsCutOff), StartTests.NoExplanationIsCutOff),
             (nameof(SettingsTests.EverySettingCanBeChangedByItsRow), SettingsTests.EverySettingCanBeChangedByItsRow),
@@ -85,16 +108,6 @@ internal static class Program
             (nameof(SettingsTests.LeavingNamesWhatIsLostAndStartsSafe), SettingsTests.LeavingNamesWhatIsLostAndStartsSafe),
             (nameof(SettingsTests.ARunningSaveLocksThePause), SettingsTests.ARunningSaveLocksThePause),
             (nameof(StartTests.AClickSelectsAWorldBeforeAnotherOpensIt), StartTests.AClickSelectsAWorldBeforeAnotherOpensIt),
-            (nameof(HudNoticeTests.ErrorsOutrankWarningsAndHints), HudNoticeTests.ErrorsOutrankWarningsAndHints),
-            (nameof(HudNoticeTests.ANoticeIsNeverQueuedTwice), HudNoticeTests.ANoticeIsNeverQueuedTwice),
-            (nameof(HudNoticeTests.NoticesEndOnTime), HudNoticeTests.NoticesEndOnTime),
-            (nameof(HudNoticeTests.WarningsNameTheNextStep), HudNoticeTests.WarningsNameTheNextStep),
-            (nameof(HudNoticeTests.TrendsShowTheDirection), HudNoticeTests.TrendsShowTheDirection),
-            (nameof(Previews.TheAtlasHasTheIconsOfTheCode), Previews.TheAtlasHasTheIconsOfTheCode),
-            (nameof(Previews.TextKeepsItsLinesAtEveryScale), Previews.TextKeepsItsLinesAtEveryScale),
-            (nameof(Previews.PicturesAreFixedAndUseEveryGlyph), Previews.PicturesAreFixedAndUseEveryGlyph),
-            (nameof(ComposerTests.OnlyVisiblePartsAreDrawn), ComposerTests.OnlyVisiblePartsAreDrawn),
-            (nameof(ComposerTests.LongTextFitsBelowTheCompass), ComposerTests.LongTextFitsBelowTheCompass),
             (nameof(HudViewTests.NothingCoversAnything), HudViewTests.NothingCoversAnything),
             (nameof(HudViewTests.AHealthyPlayerSeesOnlyTheReticle), HudViewTests.AHealthyPlayerSeesOnlyTheReticle),
             (nameof(HudViewTests.LostHealthIsAlwaysExplained), HudViewTests.LostHealthIsAlwaysExplained),
@@ -104,6 +117,7 @@ internal static class Program
             (nameof(HudViewTests.AStillHudAllocatesNothing), HudViewTests.AStillHudAllocatesNothing),
             (nameof(HudViewTests.TheMirrorKeepsTheSidebar), HudViewTests.TheMirrorKeepsTheSidebar),
             (nameof(HudViewTests.ErrorsAreNeverCrowdedOut), HudViewTests.ErrorsAreNeverCrowdedOut),
+            (nameof(HudViewTests.AdviceAboutAPlaceIsWholeOrWaits), HudViewTests.AdviceAboutAPlaceIsWholeOrWaits),
             (nameof(HudViewTests.ARefusalStaysAtItsTarget), HudViewTests.ARefusalStaysAtItsTarget),
             (nameof(HudViewTests.ATouchedWallChangesNothing), HudViewTests.ATouchedWallChangesNothing),
             (nameof(HudViewTests.ASessionStartsQuiet), HudViewTests.ASessionStartsQuiet),

@@ -57,7 +57,6 @@ internal sealed partial class VolumeExploration
         int attempts = 0, accepted = 0;
         string status = "Ready";
         var mode = CraftMode.Ready;
-        using var instruments = new InstrumentScope(overlay);
         CraftSolverStep lastStep = default;
         bool heldReported = false;
         using var cadence = new PeriodicTimer(TimeSpan.FromSeconds(1d / 60));
@@ -67,13 +66,13 @@ internal sealed partial class VolumeExploration
             using var audioIteration = _audioEvidence?.MeasureIteration();
             var input = window.Capture(); var renderer = renderHost.Active; var surface = window.Read();
             bool focused = surface.Focused && !input.TransitionLoss;
-            if (!focused || session.Menu.IsOpen || PrototypeMenu.Pressed(input, InputControl.Escape) ||
+            if (!focused || session.IsOpen || PrototypeMenu.Pressed(input, InputControl.Escape) ||
                 Keys.Pressed(input, GameKey.Save) || Keys.Pressed(input, GameKey.SaveAndLeave)) SuspendAudio();
             if (renderer.Read() is { Lifecycle: Groundwork.Rendering.RendererLifecycle.Stopping or Groundwork.Rendering.RendererLifecycle.Stopped })
                 return;
             bool drawable = RequireHealthyRenderer(renderer.Read()).Surface == Groundwork.Rendering.RenderSurfaceState.Drawable;
             if (!drawable) SuspendAudio();
-            if (session.Menu.IsOpen || !scripted && PrototypeMenu.Pressed(input, InputControl.Escape))
+            if (session.IsOpen || !scripted && PrototypeMenu.Pressed(input, InputControl.Escape))
             {
                 if (await HandleSessionMenuAsync(session, terrain, input, drawable && focused, token).ConfigureAwait(false)) return;
                 continue;

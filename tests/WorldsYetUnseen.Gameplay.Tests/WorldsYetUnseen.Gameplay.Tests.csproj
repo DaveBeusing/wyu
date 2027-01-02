@@ -21,6 +21,8 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyBindings.cs" Link="KeyBindings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyInput.cs" Link="KeyInput.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/MenuKeys.cs" Link="MenuKeys.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/MenuEvents.cs" Link="MenuEvents.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/GamePages.cs" Link="GamePages.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/BuildStrip.cs" Link="BuildStrip.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/DeviceTarget.cs" Link="DeviceTarget.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/DeviceWork.cs" Link="DeviceWork.cs" />
@@ -35,8 +37,13 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/SolidProps.cs" Link="SolidProps.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/SurfaceSites.cs" Link="SurfaceSites.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/WorldConsole.cs" Link="WorldConsole.cs" />
-    <!-- The pages of the game are tested here, so the tests of the interface need no Groundwork package. -->
+    <!-- The pages of the game are tested and drawn here, so the tests of the interface need no rules of the game. -->
     <Compile Include="../WorldsYetUnseen.Interface.Tests/ViewFit.cs" Link="ViewFit.cs" />
+    <Compile Include="../WorldsYetUnseen.Interface.Tests/PageUse.cs" Link="PageUse.cs" />
+    <Compile Include="../WorldsYetUnseen.Interface.Tests/Pictures.cs" Link="Pictures.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/InterfaceDrawing.cs" Link="InterfaceDrawing.cs" />
+    <None Include="../../src/WorldsYetUnseen.Client/Assets/Interface/interface.gwui" Link="interface.gwui" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="Groundwork.Rendering" Version="[0.1.0-dev.53278983089.1]" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj" />
     <ProjectReference Include="../../src/WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj" />
   </ItemGroup>

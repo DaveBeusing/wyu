@@ -1,5 +1,32 @@
 # WYU Windows alpha build and verification
-The current consumer uses twelve exact original packages at `0.1.0-dev.53213892804.1`,
+The current consumer uses twelve exact original packages at `0.1.0-dev.53278983089.1`,
+source `022b0388134b62b75c75cdfb2508cd762f25a5ee`, from successful regular
+[master-push producer 53278983089, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53278983089/attempts/1).
+Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53278983089.1-immutable-complete)
+contains twelve unchanged packages, the original manifest, exact-source LICENSE and archive record.
+Manifest SHA-256: `5CAA4F8EA6607A26340D1713F6A7EEA215AE0205C876F2116DEBD062C97E3101`;
+archive record: `2AB08415E32664EB4EF734D9B4D5A440452A9264299A068D26191D0BDD6C4BA3`;
+original artifact ZIP: `E96DC6CF463E9DD76F30FF98F40DBDBE6751096AB2F4D205E6A61877EE2CFBC3`.
+All fifteen published assets were freshly downloaded and matched the reviewed inventory.
+The LICENSE digest remains `B1D2870F1A00E4D7F56576E5F0870CBA109E041F8AF66866CF5B499478E654E7`.
+
+This handoff carries Groundwork #524, #580, #587, #591, #608, #657, #658, #659, #664, #665,
+#669, #673, #675, #676 and #680. One change shows without a switch: with temporal cloud
+layers the ground of the globe and pixels at edges take their clouds from the last frames.
+The optional parts are wet ground in rain, ribs and ledges on steep rock, ambient occlusion,
+light of sky and ground on plants, shadows on plants and rocks, craters, arches and carved
+shapes in landscapes, distant ground with its own color and height, rougher small mips for
+normal maps, and an interface that keeps moving while the window holds the image of the
+globe. The far ground that closes without gaps belongs to the horizon, which is optional
+too. WYU uses none of these parts yet. Two references for reflections and near light run on
+the CPU only and change no image. On the reference machine wet ground took about 0.08 ms of
+its 0.1 ms limit. Packaging grants no installed, owner visual, performance or default
+qualification. The [Summit performance diagnostics](summit-performance.md) admit this
+package; results from the preceding one do not carry over.
+
+## Previous interface and high mountain handoff
+
+The preceding consumer used twelve exact original packages at `0.1.0-dev.53213892804.1`,
 source `bb609e714191dace99af72eba3d483c0829b8076`, from successful regular
 [master-push producer 53213892804, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53213892804/attempts/1).
 Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53213892804.1-immutable-complete)
@@ -21,13 +48,12 @@ cursor in the host. WYU keeps the sea on the smooth sphere with `RenderWater.Sim
 because the GPU time of waves with height is not measured yet. It does not use the other
 optional parts yet. On the reference machine the new grain took 0.12 ms of its 0.15 ms
 limit. The GPU time of the smooth sea with foam is not measured for this package. Packaging
-grants no installed, owner visual, performance or default qualification. The [Summit
-performance diagnostics](summit-performance.md) admit this package; results from the
-preceding one do not carry over.
+grants no installed, owner visual, performance or default qualification. The Summit
+performance diagnostics admitted this package then.
 
-## Previous mountain relief and prop model handoff
+## Earlier mountain relief and prop model handoff
 
-The preceding consumer used twelve exact original packages at `0.1.0-dev.53176899773.1`,
+The consumer before it used twelve exact original packages at `0.1.0-dev.53176899773.1`,
 source `3b08b3b483dea206667b654fb1532f34736ecfaf`, from successful regular
 [master-push producer 53176899773, attempt 1](https://github.com/DaveBeusing/Groundwork/actions/runs/53176899773/attempts/1).
 Its [immutable archive](https://github.com/DaveBeusing/Groundwork/releases/tag/archive-groundwork-0.1.0-dev.53176899773.1-immutable-complete)

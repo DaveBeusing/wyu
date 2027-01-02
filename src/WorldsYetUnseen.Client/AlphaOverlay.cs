@@ -66,6 +66,16 @@ internal sealed partial class AlphaOverlay : IDisposable
 
     /// <summary>The words of a screen that <see cref="Interface"/> draws in another form.</summary>
     internal string? Mirror { set => _menu = value; }
+    /// <summary>The look from the settings. Only <see cref="Interface"/> has one.</summary>
+    internal InterfaceSettings Look
+    {
+        set
+        {
+            if (Interface is not null)
+                Interface.Look = value;
+        }
+    }
+
     internal string? Performance { set => _performance = value; }
     internal bool Reticle
     {
@@ -84,6 +94,8 @@ internal sealed partial class AlphaOverlay : IDisposable
     {
         _stop.Set();
         _thread.Join();
+        if (Interface is not null)
+            InterfaceTimes.Requested?.Write();
         _stop.Dispose();
     }
 
@@ -128,7 +140,7 @@ internal sealed partial class AlphaOverlay : IDisposable
                 var display = WindowDpi.Of(owner);
                 var (unitWidth, unitHeight) = (display.Units(bounds.Right), display.Units(bounds.Bottom));
                 _consoleFits = WorldConsole.Fits(unitWidth, unitHeight);
-                Interface?.Update(InterfacePage.Fit(Math.Max(1, bounds.Right), Math.Max(1, bounds.Bottom), display.Factor), _performance, cost.Last);
+                Interface?.Update(Math.Max(1, bounds.Right), Math.Max(1, bounds.Bottom), display.Factor, _performance, cost.Last);
                 if (Interface is { IsDrawing: true } drawn)
                 {
                     menu.Hide();

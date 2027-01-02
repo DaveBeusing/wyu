@@ -167,7 +167,8 @@ internal sealed partial class ReferenceProps
                 worst = Math.Max(worst, FlightVector.Length(FlightVector.Subtract(near.Position, hill.Position)));
             }
         // Coarse meshing and the landform differ a little. A tree is about five metres high.
-        Check(same > 50 && worst < 0.5, $"Trees move by up to {worst:F2} m when the window reaches them ({same} compared).");
+        // Few trees stand on the walls of high mountains.
+        Check(same > (planet.HasHighMountains ? 30 : 50) && worst < 0.5, $"Trees move by up to {worst:F2} m when the window reaches them ({same} compared).");
         return $"{hills} on {plan.Cells.Length} hill cells, {plan.Window.Length} cells in the window, {same} shared props move at most {worst:F2} m, " +
             $"{elapsed.TotalMilliseconds:F0} ms";
     }

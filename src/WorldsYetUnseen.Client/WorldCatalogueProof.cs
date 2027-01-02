@@ -4,6 +4,7 @@ using Groundwork.Core;
 using Groundwork.Persistence;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
+using WorldsYetUnseen.Interface;
 using static System.Buffers.Binary.BinaryPrimitives;
 
 namespace WorldsYetUnseen.Client;
@@ -25,6 +26,7 @@ internal static class WorldCatalogueProof
             ("world copies", () => VerifyCopies(root)),
             ("deleted world input", VerifyTrashInput),
             ("deleted and restored worlds", () => VerifyTrash(root)),
+            ("worlds of the start menu", () => VerifyLibrary(root)),
             ("existing slots remain discoverable from new-world choice", VerifySlotHint),
             ("verified actual checkpoint projection", () => VerifyHealthy(root)),
             ("biomes after Save and Continue", () => GameHost.VerifyBiomeContinue(root)),
@@ -595,6 +597,62 @@ internal static class WorldCatalogueProof
             using var reader = new WorldCatalogueReader(path);
             return [.. reader.ReadNext().Slots];
         }
+    }
+
+    // The start menu does everything through this class, so it has to keep the same files as the text menu.
+    private static void VerifyLibrary(string root)
+    {
+        var (older, newer) = (Create(root, "library"), Create(root, "library"));
+        older.Write(2);
+        newer.Write(2);
+        var time = older.StampMembers();
+        File.SetLastWriteTimeUtc(newer.Member(1), time.AddHours(3).UtcDateTime);
+        File.SetLastWriteTimeUtc(newer.Member(2), time.AddHours(4).UtcDateTime);
+        var (first, second) = (newer.Id.ToString("N"), older.Id.ToString("N"));
+        using var library = new WorldLibrary(older.Root);
+        Check(library.FindNewest() is { } last && last.Id == first && last.Saved == time.AddHours(4), "Continue does not find the last save");
+        var shelf = library.List(deleted: false, "");
+        Check(shelf is { More: false, Deleted: false, Problem: "" } && shelf.Worlds.Select(static world => world.Id).SequenceEqual([first, second]), "the worlds are not listed by their last save");
+        var world = library.Inspect(deleted: false, shelf.Worlds[1]);
+        Check(world is { Condition: WorldCondition.Good, Seed: 42, Profile: ReferencePlanet.DisplayName } && world.Saved == SaveTime.Format(time.AddHours(2)), $"the details are wrong: {world}");
+
+        library.Rename(second, "Red Moon");
+        Check(library.List(deleted: false, second).Worlds.Single(entry => entry.Id == second).Name == "Red Moon", "the new name is not listed");
+        var copy = library.Copy(second).Id;
+        Check(copy != second && library.List(deleted: false, copy).Worlds.Count == 3, "the copy is not listed");
+        library.Delete(copy);
+        shelf = library.List(deleted: false, copy);
+        Check(shelf is { Worlds.Count: 2, Deleted: true } && library.List(deleted: true, "").Worlds.Single().Id == copy, "the deleted world is in the wrong list");
+        Check(library.Restore(copy).Id == copy && library.List(deleted: false, copy).Worlds.Count == 3 && library.Restore(copy).Id.Length == 0, "the world did not come back, or came back twice");
+
+        Autosave(older, older.Planet).Write(3);
+        Check(library.FindNewest()?.Id == second && library.List(deleted: false, "").Worlds[0].Id == second, "a newer autosave does not count as the last save");
+        var unsaved = Create(root, "library-unsaved");
+        Autosave(unsaved, unsaved.Planet).Write(1);
+        using (var only = new WorldLibrary(unsaved.Root))
+            Check(only.FindNewest()?.Id == unsaved.Id.ToString("N"), "Continue misses a world that has only an autosave");
+        bool old;
+        using (var slot = VolumeWorldSlot.OpenForCatalogue(older.Root, older.Id, out _))
+            old = slot!.NeedsInventoryImport;
+        var step = library.Open(second);
+        Check(step.Opening == (old ? WorldOpening.Import : WorldOpening.Autosave), $"a world with a newer autosave opened as {step.Opening}");
+        if (!old)
+        {
+            Check(step.Autosave is { World: "Red Moon", Autosaved.Length: > 0, Saved.Length: > 0, Damaged: false } && library.Answer(StartPages.LastSave).Opening == WorldOpening.Ready, "the last save did not open");
+            using var opened = library.Take();
+            Check(opened.Id == older.Id && !opened.ResumesAutosave, "another save opened");
+        }
+        library.Close();
+        File.WriteAllText(newer.Manifest, "damaged");
+        Check(library.Open(first) is { Opening: WorldOpening.Refused, Reason.Length: > 0 }, "a damaged world opened");
+
+        var fixedKind = library.Kinds.ToList().FindIndex(static kind => kind.Seed is not null);
+        Check(library.Create(fixedKind, "Caves", 7).Opening == WorldOpening.Ready, "a world was not created");
+        using (var created = library.Take())
+            Check(created.Cave?.Descriptor.Seed == library.Kinds[fixedKind].Seed && WorldName.Read(older.Root, created.Id) == "Caves", "a kind with one seed took another one or lost its name");
+        Check(library.Create(1, "", 7).Opening == WorldOpening.Ready, "a second world was not created");
+        using (var created = library.Take())
+            Check(created.Planet?.Descriptor.Seed == 7 && WorldName.Read(older.Root, created.Id) is null, "the seed is lost");
     }
 
     private static void VerifyHealthy(string root)

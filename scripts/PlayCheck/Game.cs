@@ -76,17 +76,21 @@ internal static class GameDriver
     internal static void UntilText(this IGame game, string text, double seconds = MenuSeconds) =>
         game.Until(() => game.Sidebar.Contains(text, StringComparison.Ordinal), $"\"{text}\"", seconds);
 
-    /// <summary>Moves the mark to the entry that starts with a text.</summary>
+    /// <summary>Moves the mark to the entry that starts with a text. At the end of a list that does not go around, it turns back.</summary>
     internal static void Select(this IGame game, string entry, Key direction = Key.Down)
     {
-        for (var step = 0; step < 24; step++)
+        for (var (step, turned) = (0, false); step < 32; step++)
         {
             game.Until(() => MenuText.Selected(game.Sidebar) is not null, "a menu");
             var before = MenuText.Selected(game.Sidebar)!;
             if (before.StartsWith(entry, StringComparison.Ordinal))
                 return;
             game.Press(direction);
-            game.TryUntil(() => MenuText.Selected(game.Sidebar) != before, 1);
+            if (game.TryUntil(() => MenuText.Selected(game.Sidebar) != before, 1))
+                continue;
+            if (turned)
+                break;
+            (direction, turned) = (direction == Key.Down ? Key.Up : Key.Down, true);
         }
         throw new FeatureMissingException($"No menu entry \"{entry}\". Panel: \"{OneLine(game.Sidebar)}\"");
     }

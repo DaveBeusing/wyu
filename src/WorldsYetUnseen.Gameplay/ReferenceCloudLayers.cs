@@ -42,13 +42,21 @@ public static class ReferenceCloudLayers
 
     // The lowest possible cloud base stands clear of the highest mountain, the highest top below the orbit at 160 m.
     private const float ReferenceRadius = 4096, LowestBase = 82, HighestTop = 148;
+    // Above mountains of 800 m. Fair-weather clouds lie in front of the peaks, and everything ends below the orbit at 1,900 m.
+    private const float HighMountainLowestBase = 450, HighMountainHighestTop = 1300;
+    // Cells grow with the thickness of the layers, or the clouds would become narrow columns. The wind is twice as fast.
+    private const float HighMountainCells = 6, HighMountainWind = 2;
     private const float LowestReal = 500, HighestReal = 11_500, Compression = 600;
 
     /// <summary>Altitude in the game for a real height above ground. The atmosphere shrinks from 11.5 km to 66 m.
     /// The logarithm spares the low clouds, which would otherwise be too thin to fly through.</summary>
-    public static float GameAltitude(float realMeters, float planetRadiusMeters) => planetRadiusMeters / ReferenceRadius *
-        (LowestBase + (HighestTop - LowestBase) * MathF.Log(1 + (Math.Clamp(realMeters, LowestReal, HighestReal) - LowestReal) / Compression) /
-            MathF.Log(1 + (HighestReal - LowestReal) / Compression));
+    public static float GameAltitude(float realMeters, float planetRadiusMeters, bool highMountains = false)
+    {
+        var part = MathF.Log(1 + (Math.Clamp(realMeters, LowestReal, HighestReal) - LowestReal) / Compression) /
+            MathF.Log(1 + (HighestReal - LowestReal) / Compression);
+        return highMountains ? HighMountainLowestBase + (HighMountainHighestTop - HighMountainLowestBase) * part
+            : planetRadiusMeters / ReferenceRadius * (LowestBase + (HighestTop - LowestBase) * part);
+    }
 
     /// <summary>The height above ground in nature that a game altitude stands for. Below the lowest clouds both grow evenly from zero.</summary>
     public static float RealAltitude(float gameAltitude, float planetRadiusMeters)
@@ -59,7 +67,7 @@ public static class ReferenceCloudLayers
     }
 
     public static bool TryEvaluate(ulong planetSeed, float planetRadiusMeters, ulong tick, double fraction,
-        float cloudiness, ReferenceBiomeBlend biome, out CloudLayerWeatherRecipe recipe)
+        float cloudiness, ReferenceBiomeBlend biome, out CloudLayerWeatherRecipe recipe, bool highMountains = false)
     {
         recipe = default;
         if (!ReferenceCloudWeather.TryEvaluate(planetSeed, planetRadiusMeters, tick, fraction, cloudiness, biome, out var weather))
@@ -93,11 +101,12 @@ public static class ReferenceCloudLayers
 
         CloudLayerWeather Layer(CloudGenus genus, float coverage, float cell, float streaks, float metersPerSecond)
         {
-            float bottom = GameAltitude(genus.BaseMeters, planetRadiusMeters);
+            float bottom = GameAltitude(genus.BaseMeters, planetRadiusMeters, highMountains);
+            var (wider, faster) = highMountains ? (HighMountainCells, HighMountainWind) : (1f, 1f);
             // Streaks draw the chart out to eight times its length, so the same phase carries them eight times as far.
-            float cellsPerPeriod = metersPerSecond * DriftPeriodTicks / 60f / (cell * (1 + 7 * streaks));
-            return new(bottom, GameAltitude(genus.TopMeters, planetRadiusMeters) - bottom, coverage, genus.OpticalDepth,
-                cell * planetRadiusMeters / ReferenceRadius, genus.Convection, streaks, genus.Anvil)
+            float cellsPerPeriod = metersPerSecond * DriftPeriodTicks / 60f * faster / (cell * wider * (1 + 7 * streaks));
+            return new(bottom, GameAltitude(genus.TopMeters, planetRadiusMeters, highMountains) - bottom, coverage, genus.OpticalDepth,
+                cell * wider * planetRadiusMeters / ReferenceRadius, genus.Convection, streaks, genus.Anvil)
             { AdvectionOffsetCells = Drift(Vector3.Normalize(weather.WindMetersPerSecond), cellsPerPeriod, tick, fraction) };
         }
     }

@@ -96,6 +96,8 @@ internal static class BuildStripTests
             var words = string.Join('\n', small.Marks.ToArray().Select(static mark => mark.Text));
             if (state.Target?.Reading?.Warning is { } warning)
                 Check(words.Contains(warning, StringComparison.Ordinal), $"{name} hides {warning}");
+            foreach (var block in state.Build is { Question: null } strip ? strip.Blocks.Span : default)
+                Check(small.Marks.ToArray().Any(mark => mark.Text == block.Key && mark.Box.Width >= new ViewTests.WideMeasure().Measure(block.Key, mark.Style).Width), $"{name} cuts the key {block.Key}");
             if (state.Build is { Question: null } build)
                 foreach (var cost in build.Cost.Span)
                     Check(cost.Missing == 0 || words.Contains($"{cost.Missing} MISSING", StringComparison.Ordinal), $"{name} hides {cost}");

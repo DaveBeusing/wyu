@@ -1,11 +1,25 @@
 using System.Text.Json;
+using WorldsYetUnseen.Interface;
 
 namespace WorldsYetUnseen.Client;
+
+/// <summary>How the interface looks. Sizes and opacities are percent.</summary>
+internal sealed record InterfaceSettings(int Size = InterfaceSettings.MinimumSize, HudMode Hud = HudMode.Contextual, bool HighContrast = false,
+    int Opacity = Palette.MinimumOpacity, bool ReducedMotion = false)
+{
+    internal const int MinimumSize = 100, MaximumSize = 200;
+    internal static InterfaceSettings Standard { get; } = new();
+    internal bool IsValid => Size is >= MinimumSize and <= MaximumSize && Enum.IsDefined(Hud) && Opacity is >= Palette.MinimumOpacity and <= Palette.MaximumOpacity;
+
+    /// <summary>Null for the standard, so that equal settings stay equal.</summary>
+    internal InterfaceSettings? OrStandard() => this == Standard ? null : this;
+}
 
 internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bool InvertVertical,
     float MasterVolume = 1, float EffectsVolume = 1, float EnvironmentVolume = 1, bool Muted = false,
     SkyEffects Sky = default, int Brightness = AlphaSettings.StandardBrightness, bool Autosave = true,
-    KeyBindings? Keys = null, bool FullScreen = false, bool Sea = true)
+    KeyBindings? Keys = null, bool FullScreen = false, bool Sea = true,
+    InterfaceSettings? Interface = null)
 {
     /// <summary>Percent of the authored exposure. The range keeps nights darker than days and highlights readable.</summary>
     internal const int StandardBrightness = 100;
@@ -16,12 +30,15 @@ internal readonly record struct AlphaSettings(int SizeIndex, int Sensitivity, bo
     internal static AlphaSettings Defaults => new(0, 100, false);
     /// <summary>The keys in use. <see cref="Keys"/> is null while all of them are standard.</summary>
     internal KeyBindings KeyMap => Keys ?? KeyBindings.Standard;
+    /// <summary>The look in use. <see cref="Interface"/> is null while it is standard.</summary>
+    internal InterfaceSettings Look => Interface ?? InterfaceSettings.Standard;
     internal static int SizeCount => Sizes.Length;
     internal (int Width, int Height) Size => Sizes[SizeIndex];
     internal WindowLayout Window => new(Size, FullScreen);
     internal bool IsValid => SizeIndex >= 0 && SizeIndex < SizeCount && Sensitivity is >= MinimumSensitivity and <= MaximumSensitivity &&
         ValidVolume(MasterVolume) && ValidVolume(EffectsVolume) && ValidVolume(EnvironmentVolume) && Sky.IsValid &&
-        Brightness is >= MinimumBrightness and <= MaximumBrightness && KeyMap.FindConflict() is null;
+        Brightness is >= MinimumBrightness and <= MaximumBrightness && KeyMap.FindConflict() is null &&
+        Look.IsValid;
     private static bool ValidVolume(float value) => float.IsFinite(value) && value is >= 0 and <= 1;
 }
 
@@ -119,6 +136,11 @@ internal sealed class AlphaSettingsStore(string directory)
                     sea = settings.Sea,
                     brightness = settings.Brightness,
                     autosave = settings.Autosave,
+                    interfaceSize = settings.Look.Size,
+                    hudMode = settings.Look.Hud.ToString(),
+                    highContrast = settings.Look.HighContrast,
+                    panelOpacity = settings.Look.Opacity,
+                    reducedMotion = settings.Look.ReducedMotion,
                     keys = settings.KeyMap.Write()
                 });
                 stream.Flush(flushToDisk: true);
@@ -187,6 +209,7 @@ internal sealed class AlphaSettingsStore(string directory)
         var rejected = false;
         // Files from before a setting existed do not have it, and then it keeps its standard as well.
         var standard = AlphaSettings.Defaults;
+        var look = standard.Look;
         var settings = new AlphaSettings(
             Integer("sizeIndex", standard.SizeIndex, 0, AlphaSettings.SizeCount - 1, required: true),
             Integer("sensitivity", standard.Sensitivity, AlphaSettings.MinimumSensitivity, AlphaSettings.MaximumSensitivity, required: true),
@@ -196,7 +219,10 @@ internal sealed class AlphaSettingsStore(string directory)
             new(Name("nightSky", standard.Sky.NightSky), Name("clouds", standard.Sky.Clouds), Flag("groundFog", standard.Sky.GroundFog),
                 Flag("distantHills", standard.Sky.DistantHills), Flag("rain", standard.Sky.Rain), Flag("propShadows", standard.Sky.PropShadows)),
             Integer("brightness", standard.Brightness, AlphaSettings.MinimumBrightness, AlphaSettings.MaximumBrightness),
-            Flag("autosave", standard.Autosave), FullScreen: Flag("fullScreen", standard.FullScreen), Sea: Flag("sea", standard.Sea));
+            Flag("autosave", standard.Autosave), FullScreen: Flag("fullScreen", standard.FullScreen), Sea: Flag("sea", standard.Sea),
+            Interface: new InterfaceSettings(Integer("interfaceSize", look.Size, InterfaceSettings.MinimumSize, InterfaceSettings.MaximumSize), Name("hudMode", look.Hud),
+                Flag("highContrast", look.HighContrast), Integer("panelOpacity", look.Opacity, Palette.MinimumOpacity, Palette.MaximumOpacity),
+                Flag("reducedMotion", look.ReducedMotion)).OrStandard());
         var keysRejected = false;
         if (root.TryGetProperty("keys", out var chosen))
         {

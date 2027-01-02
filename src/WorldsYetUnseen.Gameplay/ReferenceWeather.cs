@@ -45,7 +45,9 @@ public sealed class ReferenceWeather(ReferencePlanet planet)
         var altitude = radius - planet.Descriptor.RadiusMeters;
         var density = altitude >= 72 ? 0f : (float)Density(position, densityTick, densityFraction);
         var opacity = density * (float)(1 - Smooth(32, 72, altitude));
-        return new(tint, sky, 128 - 104 * density, 768 - 640 * density, opacity);
+        // High mountains stand some kilometres away. The fog of low ones would hide them on most days.
+        var far = planet.HasHighMountains ? 8 : 1;
+        return new(tint, sky, far * (128 - 104 * density), far * (768 - 640 * density), opacity);
     }
 
     /// <summary>Existing regional density without the surface-fog altitude fade. Caller supplies canonical
@@ -57,6 +59,12 @@ public sealed class ReferenceWeather(ReferencePlanet planet)
             Math.Abs(position.X) > limit || Math.Abs(position.Y) > limit || Math.Abs(position.Z) > limit ||
             position.X == 0 && position.Y == 0 && position.Z == 0 || !double.IsFinite(fraction) || fraction is < 0 or >= 1)
             throw new ArgumentOutOfRangeException(nameof(position));
+        // The regions are 256 m high. A climb above high mountains crosses many, and the sky would change with each.
+        if (planet.HasHighMountains)
+        {
+            var scale = planet.Descriptor.RadiusMeters / Math.Sqrt(position.X * position.X + position.Y * position.Y + position.Z * position.Z);
+            position = new(position.X * scale, position.Y * scale, position.Z * scale);
+        }
         return Density(position, tick, fraction);
     }
 
@@ -71,6 +79,9 @@ public sealed class ReferenceWeather(ReferencePlanet planet)
             throw new ArgumentOutOfRangeException(nameof(position));
         return _biomes.Evaluate(planet.HasSea ? planet.SettleDistant(position) : position);
     }
+
+    /// <summary>See <see cref="ReferencePlanet.HasHighMountains"/>.</summary>
+    internal bool HasHighMountains => planet.HasHighMountains;
 
     public static Vector3 SunDirection(ulong tick, double fraction = 0)
     {

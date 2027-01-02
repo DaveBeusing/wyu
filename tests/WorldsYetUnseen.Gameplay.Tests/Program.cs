@@ -8,6 +8,8 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        if (args is ["--previews", var pictures])
+            return GamePagePictures.Write(pictures);
         (string Name, Action Run)[] inventory =
         [
             (nameof(InventoryTests.LoadAndRecovery), InventoryTests.LoadAndRecovery),
@@ -156,6 +158,7 @@ internal static class Program
         [
             (nameof(ConnectedPlanetTests.RecipeIdentities), ConnectedPlanetTests.RecipeIdentities),
             (nameof(ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre), ConnectedPlanetTests.SeamsOnlyReplaceTheRockOfOre),
+            (nameof(ConnectedPlanetTests.OnlyEditsAboveThePlayerMoveTheStartOfTheLook), ConnectedPlanetTests.OnlyEditsAboveThePlayerMoveTheStartOfTheLook),
             (nameof(ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo), ConnectedPlanetTests.TakeoffHoldsTellThePlayerWhatToDo),
             (nameof(ConnectedPlanetTests.PublishedSpawnWalkAndLanding), ConnectedPlanetTests.PublishedSpawnWalkAndLanding),
             (nameof(CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole), CaveMouthTests.ClosedMouthsAreFoundAndOpenedByOneHole),
@@ -231,8 +234,12 @@ internal static class Program
             (nameof(WorkScreenTests.WaypointsAreNamedFollowedAndDeleted), WorkScreenTests.WaypointsAreNamedFollowedAndDeleted),
             (nameof(WorkScreenTests.WaypointsNameEveryRefusal), WorkScreenTests.WaypointsNameEveryRefusal),
             (nameof(WorkScreenTests.TheMouseWorksBothScreens), WorkScreenTests.TheMouseWorksBothScreens),
+            (nameof(GamePagePictures.EveryPageWorksWithOneDeviceAlone), GamePagePictures.EveryPageWorksWithOneDeviceAlone),
             (nameof(WorkScreenTests.EveryPageFitsEveryWindow), WorkScreenTests.EveryPageFitsEveryWindow),
             (nameof(WorkScreenTests.UnchangedScreensDoNoWork), WorkScreenTests.UnchangedScreensDoNoWork),
+            (nameof(GamePagesTests.TheMouseMovesAStack), GamePagesTests.TheMouseMovesAStack),
+            (nameof(GamePagesTests.NamesTakeTypedCharacters), GamePagesTests.NamesTakeTypedCharacters),
+            (nameof(GamePagesTests.WithoutTheInterfaceOnlyWordsAndKeysStay), GamePagesTests.WithoutTheInterfaceOnlyWordsAndKeysStay),
             (nameof(BuildStripTests.DevicesShowTheirValuesAsBars), BuildStripTests.DevicesShowTheirValuesAsBars),
             (nameof(BuildStripTests.TheStripCountsWhatIsMissing), BuildStripTests.TheStripCountsWhatIsMissing),
             (nameof(BuildStripTests.TheSidebarKeepsTheWordsOfBuilding), BuildStripTests.TheSidebarKeepsTheWordsOfBuilding),

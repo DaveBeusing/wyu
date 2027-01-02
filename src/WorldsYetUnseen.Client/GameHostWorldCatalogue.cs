@@ -179,7 +179,7 @@ internal static partial class GameHost
                     var profile = choice.Kind switch
                     {
                         WorldCatalogueChoiceKind.NewDefault => defaultProfile,
-                        WorldCatalogueChoiceKind.SummitSea => VolumeWorldSlot.WorldProfile.SummitSea,
+                        WorldCatalogueChoiceKind.SummitSea => VolumeWorldSlot.WorldProfile.AlpineSummitSea,
                         _ => VolumeWorldSlot.WorldProfile.Reference,
                     };
                     ulong? seed = profile == VolumeWorldSlot.WorldProfile.Cave ? CavePlanet.Seed :

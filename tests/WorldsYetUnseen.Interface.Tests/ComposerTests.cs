@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using Groundwork.Rendering.UserInterface;
 using WorldsYetUnseen.Client;
 using static WorldsYetUnseen.Interface.Tests.Program;
@@ -18,12 +19,14 @@ internal static class ComposerTests
         yield return ("menu", walking with { Hud = null, Sidebar = "Paused\n\n> Resume\n  Controls\n  Save\n  Save and leave\n\nUp / Down / Enter\nEsc to resume" });
         yield return ("full", walking with { Hud = HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame });
         yield return ("loading", new(Hud: HudViewTests.Frames().Single(frame => frame.Name == "loading").Frame));
+        yield return ("paused", walking with { Menu = new Menu().Show(PausePages.PausePage(new() { LastSave = "2027-01-01 20:15", Unsaved = "12 minutes of play" }), Page) });
+        yield return ("opening", walking with { Loading = new("Summit Sea", "Shaping the ground") { Seed = 7919 } });
         yield return ("orbit", new(Instruments: new FlightReadings(FlightLeg.Orbit, 161.2, 42.4)));
     }
 
     internal static void OnlyVisiblePartsAreDrawn()
     {
-        var composer = new InterfaceComposer(Previews.ReadArt());
+        var composer = new InterfaceComposer(Pictures.ReadArt());
         Check(composer.Compose(default, Page) && composer.List is null, "An empty interface has a list");
         Check(!composer.Compose(default, Page), "An empty interface is drawn twice");
         Check(composer.Compose(new(Sidebar: "Health 80"), Page) && composer.List is not null, "The text is missing");
@@ -38,6 +41,14 @@ internal static class ComposerTests
         var console = composer.List!.Count;
         composer.Compose(new(Console: new("", 0, 0, ["Ready"])), Page);
         Check(composer.List!.Count == console, "Something stays beside the console");
+        // So does a page of a menu. Under the console it waits.
+        var paused = new Menu().Show(PausePages.PausePage(new()), Page);
+        composer.Compose(all with { Menu = paused }, Page);
+        var menu = composer.List!.Count;
+        composer.Compose(new(Menu: paused), Page);
+        Check(composer.List!.Count == menu && menu != count, "Something stays beside the menu");
+        composer.Compose(all with { Menu = paused, Console = new("", 0, 0, ["Ready"]) }, Page);
+        Check(composer.List!.Count == console, "The menu covers the console");
         composer.Compose(all, Page);
         Check(composer.List!.Count == count, "The interface is incomplete after the console");
         // Diagnostics cover the place of the compass only on a small page.
@@ -56,6 +67,35 @@ internal static class ComposerTests
         Check(composer.List is null, "The interface stays after its last part is gone");
     }
 
+    internal static void EveryKindOfScreenIsPrepared()
+    {
+        InterfaceContent[] screens = [.. InterfaceWarmUp.Screens(Page)];
+        foreach (var part in typeof(InterfaceContent).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Where(part => part.CanWrite))
+            Check(screens.Any(screen => !Equals(part.GetValue(screen), part.GetValue(default(InterfaceContent)))), $"Nothing prepares {part.Name}");
+        InterfaceWarmUp.Run(Pictures.ReadArt());
+    }
+
+    internal static void InstrumentsStayUntilTheNextScreen()
+    {
+        var flight = new InterfaceContent(Reticle: true, Instruments: new FlightReadings(FlightLeg.FinalApproach, 0, 0));
+        var display = HudViewTests.Frames().First().Frame;
+        Check(InterfaceScreens.Latest(flight) == flight, "The instruments vanish before the next screen is there");
+        Check(InterfaceScreens.Latest(flight with { Compass = Compass }) == flight, "The compass stands beside the instruments");
+        var foot = flight with { Compass = Compass, Hud = display };
+        Check(InterfaceScreens.Latest(foot) == foot with { Instruments = default }, "The instruments stay beside the display on foot");
+        var menu = flight with { Sidebar = "WYU paused" };
+        Check(InterfaceScreens.Latest(menu) == menu with { Instruments = default }, "The instruments stay beside a menu");
+        var walking = foot with { Instruments = default };
+        Check(InterfaceScreens.Latest(walking) == walking, "The display on foot changes without a vehicle");
+        // Everything that stays visible while a screen is missing. Counting it would hide the gap.
+        var gap = new InterfaceContent("", new("Frame 9.1 ms"), Reticle: true, Compass: Compass);
+        Check(!InterfaceScreens.HasScreen(gap), "Diagnostics count as a screen");
+        foreach (var screen in new[] { gap with { Hud = display }, gap with { Instruments = flight.Instruments }, gap with { Sidebar = "WYU paused" },
+            gap with { Loading = new("Summit Sea", "Shaping the ground") }, gap with { Console = new("", 0, 0, ["Ready"]) },
+            gap with { Menu = new Menu().Show(PausePages.PausePage(new()), Page) } })
+            Check(InterfaceScreens.HasScreen(screen), "A screen does not count");
+    }
+
     internal static void LongTextFitsBelowTheCompass()
     {
         var text = string.Join('\n', Enumerable.Range(1, 30).Select(line => $"Line {line} of a long menu | with two parts"));
@@ -70,10 +110,30 @@ internal static class ComposerTests
         }
     }
 
+    /// <summary>Time of the first drawing of each screen. Only a fresh process with the settings of the game shows it:
+    /// DOTNET_TieredCompilation=1, DOTNET_TC_QuickJitForLoops=0 and DOTNET_TC_CallCountingDelayMs=0.</summary>
+    internal static void MeasureStart(bool warm)
+    {
+        var art = Pictures.ReadArt();
+        var started = Stopwatch.GetTimestamp();
+        if (warm)
+            InterfaceWarmUp.Run(art);
+        var preparation = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        var examples = Examples().ToArray();
+        var composer = new InterfaceComposer(art);
+        foreach (var (name, content) in examples)
+        {
+            started = Stopwatch.GetTimestamp();
+            composer.Compose(content, Page);
+            Console.WriteLine(FormattableString.Invariant($"{name}: {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F2} ms"));
+        }
+        Console.WriteLine(FormattableString.Invariant($"INTERFACE START warm={warm} preparation={preparation:F0}ms"));
+    }
+
     /// <summary>Time for a full display while the player turns, so the compass changes in every frame.</summary>
     internal static void Measure()
     {
-        var composer = new InterfaceComposer(Previews.ReadArt());
+        var composer = new InterfaceComposer(Pictures.ReadArt());
         var content = new InterfaceContent(null, new("Seed 42\nFrame 9.1 ms\nX 1.0 Y 2.0 Z 3.0"), Compass: Compass,
             Hud: HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame);
         var times = new double[4_000];
