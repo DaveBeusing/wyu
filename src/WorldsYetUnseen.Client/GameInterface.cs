@@ -61,6 +61,8 @@ internal sealed class GameInterface
     internal void SetHud(in HudFrame frame) { lock (_gate) _content = _content with { Hud = frame, Sidebar = null }; }
     /// <summary>A page of a menu, or null to show the game again.</summary>
     internal void SetMenu(MenuState? state) { lock (_gate) _content = _content with { Menu = state }; }
+    /// <summary>Covers the window until a world is there, or null to show it.</summary>
+    internal void SetLoading(LoadingState? state) { lock (_gate) _content = _content with { Loading = state }; }
     internal void SetReticle(bool visible) { lock (_gate) _content = _content with { Reticle = visible }; }
     internal void SetConsole(ConsoleState? state) { lock (_gate) _content = _content with { Console = state }; }
     internal void SetCompass(in CompassState state) { lock (_gate) _content = _content with { Compass = state }; }
