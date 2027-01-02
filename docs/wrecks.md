@@ -1,6 +1,7 @@
 # Wrecks
 
-New Summit Sea worlds contain crashed capsules and debris fields with their craters. Far Horizon has none, because its
+New Summit Sea worlds contain crashed capsules and debris fields with their craters. The mountains do not matter: smooth
+and high ones have about as many, because a crash only lies on ground that is nearly level. Far Horizon has none, because its
 generator cannot change the ground. Cave worlds and every world that was created before this feature have none either.
 
 ## Rules

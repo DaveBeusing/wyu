@@ -110,10 +110,11 @@ internal static class OutpostProof
             var seed = profile == VolumeWorldSlot.WorldProfile.Cave ? CavePlanet.Seed : 42;
             using var old = VolumeWorldSlot.Create(root, seed, profile);
             using var created = VolumeWorldSlot.CreateNew(root, seed, profile);
-            var allowed = profile is VolumeWorldSlot.WorldProfile.Reference or VolumeWorldSlot.WorldProfile.SummitSea;
+            var allowed = profile is VolumeWorldSlot.WorldProfile.Reference or VolumeWorldSlot.WorldProfile.SummitSea or
+                VolumeWorldSlot.WorldProfile.AlpineSummitSea;
             var (before, after) = (Manifest(old.Id), Manifest(created.Id));
             Check(!old.HasOutposts && before.Length == 49 && before.AsSpan().StartsWith("WYUVOL05"u8), $"The older kind of {profile} world changed.");
-            var wrecks = profile == VolumeWorldSlot.WorldProfile.SummitSea;
+            var wrecks = profile is VolumeWorldSlot.WorldProfile.SummitSea or VolumeWorldSlot.WorldProfile.AlpineSummitSea;
             Check(created.HasOutposts == allowed && created.HasWrecks == wrecks && after.Length == (wrecks ? 51 : allowed ? 50 : 49) &&
                 after.AsSpan().StartsWith(wrecks ? "WYUVOL07"u8 : allowed ? "WYUVOL06"u8 : "WYUVOL05"u8),
                 $"A new {profile} world has the wrong manifest.");
@@ -225,7 +226,11 @@ internal static partial class GameHost
         OutpostProof.VerifySaves();
         OutpostProof.VerifyShapes();
         using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(120));
-        foreach (var (profile, wrecks) in new[] { (ReferenceWorld.FarHorizon, false), (ReferenceWorld.SummitSea, false), (ReferenceWorld.SummitSea, true) })
+        foreach (var (profile, wrecks) in new[]
+        {
+            (ReferenceWorld.FarHorizon, false), (ReferenceWorld.SummitSea, false), (ReferenceWorld.SummitSea, true),
+            (ReferenceWorld.AlpineSummitSea, false), (ReferenceWorld.AlpineSummitSea, true),
+        })
         {
             var planet = new ReferencePlanet(new Guid("87ac32eb-b206-4aa9-8a58-c066e950e678"), 42, profile, wrecks);
             var saved = RunEditProofWorld(world => VolumeExploration.ProveOutpostAsync(world, planet, null, cancel.Token),
@@ -235,7 +240,7 @@ internal static partial class GameHost
             var again = RunEditProofWorld(world => VolumeExploration.ProveOutpostAsync(world, planet, saved, cancel.Token), saved.Tick,
                 id => new CaveInventory(id, items!) { Construction = blocks!, Life = life, Outposts = changes });
             Check(again.Game.SequenceEqual(saved.Game), "Continue changed a site or an item.");
-            Console.WriteLine($"PASS: {planet.Name}: a searched crate and a {(wrecks ? "hull panel" : "wall")} that was taken down stay so after Continue.");
+            Console.WriteLine($"PASS: {profile}: a searched crate and a {(wrecks ? "hull panel" : "wall")} that was taken down stay so after Continue.");
         }
     }
 
@@ -249,7 +254,7 @@ internal static partial class GameHost
             var (outposts, wrecks) = (ruins >= VolumeWorldSlot.WorldRuinSet.Outposts, ruins >= VolumeWorldSlot.WorldRuinSet.OutpostsAndWrecks);
             var root = Path.Combine(fixtureRoot, "outposts", ruins.ToString(), "v2");
             Guid id;
-            using (var slot = VolumeWorldSlot.Create(root, 42, wrecks ? VolumeWorldSlot.WorldProfile.SummitSea : VolumeWorldSlot.WorldProfile.Reference, ruins))
+            using (var slot = VolumeWorldSlot.Create(root, 42, wrecks ? VolumeWorldSlot.WorldProfile.AlpineSummitSea : VolumeWorldSlot.WorldProfile.Reference, ruins))
             {
                 id = slot.Id;
                 _ = RunEditProofWorld(world => VolumeExploration.ProveBiomeCheckpoint(world, slot, cancel.Token));
@@ -452,7 +457,7 @@ internal sealed partial class VolumeExploration
     /// <summary>A player runs 1.2 km over two outposts. Searches stay in the background, and no step waits for one.</summary>
     internal static void VerifyOutpostWalk()
     {
-        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea })
+        foreach (var world in new[] { ReferenceWorld.FarHorizon, ReferenceWorld.SummitSea, ReferenceWorld.AlpineSummitSea })
         {
             var sites = new OutpostSites(new(Guid.NewGuid(), 42, world));
             var site = Enumerable.Range(0, sites.Count).Select(sites.Get).OfType<OutpostSite>().First();

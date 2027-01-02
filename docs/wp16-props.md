@@ -60,6 +60,16 @@ for views without texture maps. Prop IDs, places, scales, model spheres, LOD dis
 The number of models and draws stays the same. GPU time and native pictures are NOT RUN. `--cooked-static-asset-proof` checks
 the meshes and colors, `--tree-cutout-material-contract-proof` checks the mapped tree.
 
+### Trees in the wind
+
+Each vertex of a near tree model knows its branch and its leaf: a bough of the spruce, a clump of the broadleaf tree, a pad of the
+acacia or a frond of the palm. `ReferenceFoliage.SwayingTrees` gives these values in the order of the mesh, with the largest turns
+of trunk, branches and leaves in a storm. Models, colors and places stay byte for byte the same.
+
+**Nothing moves yet.** The pinned engine has no wind for props. Once it contains DaveBeusing/Groundwork#656, `PropWindWeights.Create`
+takes the values as they are and the weather sets `VolumeCamera.PropWind`. Far models stand still. `--cooked-static-asset-proof`
+checks that parts which hang together move together and that the foot of each tree stays in place.
+
 ## Plants of each biome
 
 A normal game grows all plants of [Summit Sea](summit-sea.md#ground-cover) in Far Horizon too. Scripted runs, scene proofs and the Orbit Demo

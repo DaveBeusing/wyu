@@ -15,7 +15,14 @@ public enum ReferenceTerrainMaterial : ushort
 public readonly record struct ReferenceSpawn(PlanetVector Foot, VolumePublicationInfo Terrain);
 
 /// <summary>Worlds without caves. The first one is Far Horizon, whose ground never changes.</summary>
-public enum ReferenceWorld : byte { FarHorizon, SummitSea }
+public enum ReferenceWorld : byte
+{
+    FarHorizon,
+    /// <summary>Summit Sea with low, smooth mountains, as older worlds keep it.</summary>
+    SummitSea,
+    /// <summary>Summit Sea as new games get it, with mountains of up to 800 m after the relief of real ones.</summary>
+    AlpineSummitSea,
+}
 
 public sealed partial class ReferencePlanet
 {
@@ -53,23 +60,24 @@ public sealed partial class ReferencePlanet
         World = world;
         // The search reads many places, and the beacon, the plants and the start all ask for it.
         _shore = new(() => FindShores().Cast<PlanetVector?>().FirstOrDefault());
-        if (world == ReferenceWorld.SummitSea)
+        if (HasSea)
         {
+            var ground = GroundOf(world);
             if (wrecks)
                 Crashes = WreckCrash.Find(new(worldId, seed, world));
             if (Crashes.IsEmpty)
             {
-                Descriptor = Describe(PlanetDensityField.DepositGeneratorVersion, Ground.ParameterSha256);
-                Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, Ground);
+                Descriptor = Describe(PlanetDensityField.DepositGeneratorVersion, ground.ParameterSha256);
+                Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, ground);
             }
             else
             {
-                var shaped = new PlanetShapeRecipe(Ground, Crashes.SelectMany(static (crash, index) => crash.Shapes((uint)index * 2, SummitSeaRadiusMeters)));
+                var shaped = new PlanetShapeRecipe(ground, Crashes.SelectMany(static (crash, index) => crash.Shapes((uint)index * 2, SummitSeaRadiusMeters)));
                 Descriptor = Describe(shaped.GeneratorVersion, shaped.ParameterSha256);
                 Field = PlanetTerrainGenerator.CreateLandscape(Descriptor, shaped);
                 _wrecks = new(Crashes, SummitSeaRadiusMeters);
             }
-            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes);
+            Climate = new(seed, SummitSeaRadiusMeters, place => Field.SampleLandscape(Descriptor.SampleAt(place).Vertex).Inland, FindLakes, HasHighMountains);
             return;
         }
         if (world != ReferenceWorld.FarHorizon || wrecks)

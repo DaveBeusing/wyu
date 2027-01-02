@@ -12,22 +12,30 @@ internal static class WreckTests
     private const int Seeds = 10_000;
     private static readonly ConstructionFrame Flat = new(default, new(1, 0, 0), new(0, 1, 0), new(0, 0, 1));
 
-    private static ReferencePlanet World(ulong seed, bool wrecks = true) => new(Guid.NewGuid(), seed, ReferenceWorld.SummitSea, wrecks);
+    private static readonly ReferenceWorld[] Worlds = [ReferenceWorld.SummitSea, ReferenceWorld.AlpineSummitSea];
+
+    private static ReferencePlanet World(ReferenceWorld world, ulong seed, bool wrecks = true) => new(Guid.NewGuid(), seed, world, wrecks);
 
     internal static void CrashesLeaveTheRestOfTheWorldAlone()
+    {
+        foreach (var kind in Worlds)
+            CrashesLeaveTheRestAlone(kind);
+    }
+
+    private static void CrashesLeaveTheRestAlone(ReferenceWorld kind)
     {
         int found = 0, capsules = 0;
         var nearest = double.MaxValue;
         foreach (var seed in new ulong[] { 42, 7, 1234 })
         {
             var watch = Stopwatch.StartNew();
-            var (plain, world) = (World(seed, wrecks: false), World(seed));
+            var (plain, world) = (World(kind, seed, wrecks: false), World(kind, seed));
             var created = watch.ElapsedMilliseconds;
             Check(plain.Crashes.IsEmpty && plain.Scorch(new(0, 8192, 0)) == 0, "A world without wrecks has some.");
             Check(plain.Descriptor.GeneratorVersion == PlanetDensityField.DepositGeneratorVersion &&
                 world.Descriptor.GeneratorVersion == PlanetDensityField.ShapeDepositGeneratorVersion &&
                 plain.Descriptor.ParameterSha256 != world.Descriptor.ParameterSha256, "A save of one world would load into the other.");
-            Check(World(seed).Crashes.SequenceEqual(world.Crashes), "The same seed has other crashes.");
+            Check(World(kind, seed).Crashes.SequenceEqual(world.Crashes), "The same seed has other crashes.");
             Check(world.Crashes.Select(static crash => crash.Number).Distinct().Count() == world.Crashes.Length &&
                 world.Crashes.All(crash => crash.Number >= new OutpostSites(plain).Count && crash.Number <= ushort.MaxValue), "Two sites share a number.");
             var start = world.PredictSpawn()!.Value;
@@ -50,7 +58,7 @@ internal static class WreckTests
                         world.Scorch(place) == 0, "The ground far from all crashes changed.");
             }
             (found, capsules) = (found + world.Crashes.Length, capsules + world.Crashes.Count(static crash => crash.IsCapsule));
-            Console.WriteLine($"Seed {seed}: {world.Crashes.Length} crashes, two worlds created in {created} ms.");
+            Console.WriteLine($"{kind}, seed {seed}: {world.Crashes.Length} crashes, two worlds created in {created} ms.");
         }
         Check(nearest > OutpostSites.RadiusMeters + 120, $"An outpost stands {nearest:F0} m from an impact.");
         Check(found > 150 && capsules > found / 5 && capsules < found * 3 / 5, $"{found} crashes, {capsules} of them capsules.");
@@ -114,7 +122,12 @@ internal static class WreckTests
     /// <summary>Real sites on real ground: parts touch it, a player can take them and the site comes back from its save.</summary>
     internal static void SitesLieOnTheirOwnGround()
     {
-        var world = World(42);
+        foreach (var kind in Worlds)
+            SitesLieOnTheGroundOf(World(kind, 42));
+    }
+
+    private static void SitesLieOnTheGroundOf(ReferencePlanet world)
+    {
         var sites = new WreckSites(world);
         var watch = Stopwatch.StartNew();
         var slowest = 0d;
@@ -136,14 +149,18 @@ internal static class WreckTests
         var taken = OutpostOperations.TakeDown(state, InventoryState.Empty, first, 0, allowOverload: true);
         Check(taken.Status == ConstructionStatus.Applied && taken.Outposts.IsTaken(first.Number, 0) && !taken.Received.IsEmpty, "A player cannot take a part of a wreck.");
         Check(sites.FindNear(first.Anchor.Position, 10).Single() == first && sites.Covers(first.Anchor.Position), "The nearest crash site is another.");
-        Console.WriteLine($"A crash site takes at most {slowest:F0} ms to design.");
+        Console.WriteLine($"A crash site of {world.World} takes at most {slowest:F0} ms to design.");
     }
 
     /// <summary>Saved worlds have the crater in their ground and name parts by their number, so the version freezes both.</summary>
     internal static void CrashesStayTheSameUnderTheirVersion()
     {
-        const string Frozen = "12CDC9EAD8FD4AAB";
-        var world = World(42);
+        foreach (var (kind, frozen) in new[] { (ReferenceWorld.SummitSea, "12CDC9EAD8FD4AAB"), (ReferenceWorld.AlpineSummitSea, "2E0F61DBC5C29E94") })
+            CrashesStayTheSame(World(kind, 42), frozen);
+    }
+
+    private static void CrashesStayTheSame(ReferencePlanet world, string frozen)
+    {
         var sites = new WreckSites(world);
         var lines = world.Crashes.Select(static crash => FormattableString.Invariant(
             $"{crash.Number} {crash.Up.X:F6} {crash.Up.Y:F6} {crash.Heading.X:F4} {crash.Heading.Y:F4} {crash.IsCapsule} {crash.Radius:F3} {crash.Depth:F3} {crash.Trail:F3}"))
@@ -153,7 +170,7 @@ internal static class WreckTests
                 return FormattableString.Invariant($"{(int)part.Kind} {pose.X:F2} {pose.Y:F2} {pose.Z:F2} {pose.Along.X:F2} {pose.Up.X:F2} {size.X} {size.Y} {size.Z}");
             })).Prepend(world.Descriptor.ParameterSha256);
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines))))[..16];
-        Check((WreckPlanner.Version, hash) == (1, Frozen), $"The crashes of version {WreckPlanner.Version} are {hash}.");
+        Check((WreckPlanner.Version, hash) == (1, frozen), $"The crashes of {world.World} in version {WreckPlanner.Version} are {hash}.");
     }
 
     /// <summary>The last bits of a sine differ between processors, but the digest of the craters must not: a save opens only with the same one.</summary>
@@ -161,24 +178,24 @@ internal static class WreckTests
     {
         var random = new Random(5);
         var crashes = 0;
-        foreach (var seed in new ulong[] { 42, 7, 1234, 99, 100 })
+        foreach (var (kind, seed) in Worlds.SelectMany(static _ => new ulong[] { 42, 7, 1234, 99, 100 }, static (kind, seed) => (kind, seed)))
         {
-            var world = World(seed);
+            var world = World(kind, seed);
             crashes += world.Crashes.Length;
-            var exact = Digest(world.Crashes);
+            var exact = Digest(kind, world.Crashes);
             Check(exact == world.Descriptor.ParameterSha256, "The digest is not the one of the world.");
-            Check(Digest(world.Crashes.Select(crash => crash with
+            Check(Digest(kind, world.Crashes.Select(crash => crash with
             {
                 Up = Other(crash.Up), Heading = Other(crash.Heading), Radius = Bits(crash.Radius), Depth = Bits(crash.Depth), Trail = Bits(crash.Trail),
-            })) == exact, $"Another processor gives seed {seed} another ground.");
+            })) == exact, $"Another processor gives seed {seed} of {kind} another ground.");
             // A change that is larger than the rounding must still count.
-            Check(Digest(world.Crashes.Select(static crash => crash with { Trail = crash.Trail + .01 })) != exact, "The digest ignores a longer trail.");
+            Check(Digest(kind, world.Crashes.Select(static crash => crash with { Trail = crash.Trail + .01 })) != exact, "The digest ignores a longer trail.");
         }
-        Check(crashes > 400, $"Only {crashes} crashes.");
+        Check(crashes > 800, $"Only {crashes} crashes.");
 
         PlanetVector Other(PlanetVector value) => new(Bits(value.X), Bits(value.Y), Bits(value.Z));
         double Bits(double value) => value * (1 + (random.Next(9) - 4) * 2.3e-16);
-        static string Digest(IEnumerable<WreckCrash> crashes) => new PlanetShapeRecipe(ReferencePlanet.SummitSeaGround,
+        static string Digest(ReferenceWorld kind, IEnumerable<WreckCrash> crashes) => new PlanetShapeRecipe(ReferencePlanet.GroundOf(kind),
             crashes.SelectMany(static (crash, index) => crash.Shapes((uint)index * 2, ReferencePlanet.SummitSeaRadiusMeters))).ParameterSha256;
     }
 

@@ -1,0 +1,454 @@
+{
+  "texelsPerEm": 48,
+  "distanceRange": 6,
+  "width": 1024,
+  "fonts": [
+    {
+      "name": "text",
+      "file": "Barlow-Medium.ttf",
+      "source": "https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/barlow",
+      "license": "OFL-1.1",
+      "characters": [
+        "0020-007E",
+        "00A0-00AC",
+        "00AE-00FF",
+        "0152-0153",
+        "0160-0161",
+        "0178",
+        "017D-017E",
+        "2013-2014",
+        "2018-201A",
+        "201C-201E",
+        "2022",
+        "20AC",
+        "2212"
+      ],
+      "symbols": [
+        {
+          "name": "2190",
+          "path": "M20 12 H4 M10 6 L4 12 L10 18",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "2191",
+          "path": "M12 20 V4 M6 10 L12 4 L18 10",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "2192",
+          "path": "M4 12 H20 M14 6 L20 12 L14 18",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "2193",
+          "path": "M12 4 V20 M6 14 L12 20 L18 14",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        }
+      ]
+    },
+    {
+      "name": "condensed",
+      "file": "BarlowCondensed-Medium.ttf",
+      "source": "https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/barlowcondensed",
+      "license": "OFL-1.1",
+      "characters": [
+        "0020-007E",
+        "00A0-00AC",
+        "00AE-00FF",
+        "0152-0153",
+        "0160-0161",
+        "0178",
+        "017D-017E",
+        "2013-2014",
+        "2018-201A",
+        "201C-201E",
+        "2022",
+        "20AC",
+        "2212"
+      ],
+      "symbols": [
+        {
+          "name": "2190",
+          "path": "M20 12 H4 M10 6 L4 12 L10 18",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "2191",
+          "path": "M12 20 V4 M6 10 L12 4 L18 10",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "2192",
+          "path": "M4 12 H20 M14 6 L20 12 L14 18",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "2193",
+          "path": "M12 4 V20 M6 14 L12 20 L18 14",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        }
+      ]
+    },
+    {
+      "name": "fixed",
+      "file": "DMMono-Medium.ttf",
+      "source": "https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/dmmono",
+      "license": "OFL-1.1",
+      "characters": [
+        "0020-007E",
+        "00A0-00AC",
+        "00AE-00FF",
+        "0152-0153",
+        "0160-0161",
+        "0178",
+        "017D-017E",
+        "2013-2014",
+        "2018-201A",
+        "201C-201E",
+        "2022",
+        "20AC",
+        "2212"
+      ],
+      "symbols": [
+        {
+          "name": "2190",
+          "path": "M20 12 H4 M10 6 L4 12 L10 18",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "2191",
+          "path": "M12 20 V4 M6 10 L12 4 L18 10",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "2192",
+          "path": "M4 12 H20 M14 6 L20 12 L14 18",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "2193",
+          "path": "M12 4 V20 M6 14 L12 20 L18 14",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        },
+        {
+          "name": "0394",
+          "path": "M12 3 L21 21 H3 Z",
+          "box": 24,
+          "stroke": 2,
+          "source": "https://github.com/DaveBeusing/wyu",
+          "license": "LicenseRef-WYU"
+        }
+      ]
+    }
+  ],
+  "icons": [
+    {
+      "name": "Health",
+      "path": "M12 20 C5 15 3 12 3 8.5 A4.5 4.5 0 0 1 12 7 A4.5 4.5 0 0 1 21 8.5 C21 12 19 15 12 20 Z",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Warmth",
+      "path": "M9 14 V5 A3 3 0 0 1 15 5 V14 A4.5 4.5 0 1 1 9 14 Z M12 9 V17",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Air",
+      "path": "M3 9 H14 A3 3 0 1 0 11 6 M3 13 H18 A3 3 0 1 1 15 16 M3 17 H10",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Hunger",
+      "path": "M7 3 V21 M4 3 V8 A3 3 0 0 0 10 8 V3 M17 21 V3 C14 5 14 10 14 13 H17",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Radiation",
+      "path": "M15.5 11.9 L21 11.7 A9 9 0 0 0 16.8 4.4 L13.9 9 Z M10.1 9 L7.2 4.4 A9 9 0 0 0 3 11.7 L8.5 11.9 Z M10.4 15.1 L7.8 19.9 A9 9 0 0 0 16.2 19.9 L13.6 15.1 Z M12 12 V12.1",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Injury",
+      "path": "M9 3 H15 V9 H21 V15 H15 V21 H9 V15 H3 V9 H9 Z",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Load",
+      "path": "M6 9 H18 L20 20 H4 Z M9 9 V7 A3 3 0 0 1 15 7 V9",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Home",
+      "path": "M3 12 L12 4 L21 12 M6 10 V20 H18 V10",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Waypoint",
+      "path": "M12 21 C7 15 5 12 5 9 A7 7 0 0 1 19 9 C19 12 17 15 12 21 Z M12 7 A2 2 0 1 1 12 11 A2 2 0 1 1 12 7",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Bundle",
+      "path": "M4 8 L12 4 L20 8 V16 L12 20 L4 16 Z M4 8 L12 12 L20 8 M12 12 V20",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Warning",
+      "path": "M12 4 L21 20 H3 Z M12 10 V14 M12 17 V17.1",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Error",
+      "path": "M8 3 H16 L21 8 V16 L16 21 H8 L3 16 V8 Z M9 9 L15 15 M15 9 L9 15",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Hint",
+      "path": "M12 3 A9 9 0 1 1 12 21 A9 9 0 1 1 12 3 M12 11 V16 M12 8 V8.1",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Done",
+      "path": "M4 13 L9 18 L20 6",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Locked",
+      "path": "M5 11 H19 V21 H5 Z M8 11 V8 A4 4 0 0 1 16 8 V11",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Tool",
+      "path": "M4 20 L13 11 M5 7 C10 3 16 5 20 12 M13 11 L16 8",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Backpack",
+      "path": "M6 20 V9 A6 5 0 0 1 18 9 V20 Z M9 15 H15 M10 4 V3 H14 V4",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Coat",
+      "path": "M9 4 L4 7 L2 12 L6 13 V20 H18 V13 L22 12 L20 7 L15 4 A3 3 0 0 1 9 4 Z",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Weapon",
+      "path": "M3 8 H21 V12 H12 L10 15 H8 L6 20 H3 L5 12 H3 Z",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Module",
+      "path": "M7 7 H17 V17 H7 Z M10 10 H14 V14 H10 Z M9 7 V4 M15 7 V4 M9 20 V17 M15 20 V17 M7 9 H4 M7 15 H4 M20 9 H17 M20 15 H17",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Ore",
+      "path": "M8 4 L17 5 L21 12 L16 20 L7 19 L3 11 Z M8 4 L11 12 L21 12 M11 12 L7 19",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Coal",
+      "path": "M4 12 L8 6 H16 L20 11 L17 18 H7 Z M4 12 L11 11 L16 6 M11 11 L13 18",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Stone",
+      "path": "M3 17 L6 10 L12 6 L18 9 L21 17 Z",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Metal",
+      "path": "M7 8 H17 L21 17 H3 Z M7 8 L8 13 H16 L17 8",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Chest",
+      "path": "M4 11 V8 A3 3 0 0 1 7 5 H17 A3 3 0 0 1 20 8 V11 M3 11 H21 V19 H3 Z M10 11 V14 H14 V11",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Block",
+      "path": "M12 4 L19 8 V16 L12 20 L5 16 V8 Z M5 8 L12 12 L19 8 M12 12 V20",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "LongBlock",
+      "path": "M7 7 L22 7 V13 L17 18 H2 V12 Z M2 12 H17 L22 7 M17 12 V18",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Generator",
+      "path": "M3 9 H21 V19 H3 Z M6 9 V4 H10 V9 M13 11 L10 14.5 H14 L11 17.5",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Battery",
+      "path": "M6 6 H18 V21 H6 Z M10 6 V3 H14 V6 M12 10 V16 M9 13 H15",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Smelter",
+      "path": "M5 21 V9 L9 3 H15 L19 9 V21 Z M9 21 V16 A3 3 0 0 1 15 16 V21 M9 9 H15",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Junction",
+      "path": "M8 8 H16 V16 H8 Z M12 8 V3 M12 21 V16 M3 12 H8 M16 12 H21",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Workbench",
+      "path": "M3 10 H21 V13 H3 Z M5 13 V21 M19 13 V21 M8 10 V5 H14 M14 3 V7 M5 17 H19",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Heater",
+      "path": "M4 10 H20 V19 H4 Z M8 13 V16 M12 13 V16 M16 13 V16 M8 7 C7 5 9 5 8 3 M12 7 C11 5 13 5 12 3 M16 7 C15 5 17 5 16 3",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Bed",
+      "path": "M3 6 V19 M3 16 H21 V19 M21 16 V13 A3 3 0 0 0 18 10 H10 V16 M6 10 V13",
+      "box": 24,
+      "stroke": 2,
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    }
+  ]
+}

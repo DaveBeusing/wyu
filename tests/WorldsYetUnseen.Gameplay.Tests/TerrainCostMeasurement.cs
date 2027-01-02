@@ -37,6 +37,8 @@ internal static class TerrainCostMeasurement
         ("far-horizon", FarHorizon),
         ("summit-sea", static seed => SummitSea(seed, summit: false)),
         ("summit-sea-peak", static seed => SummitSea(seed, summit: true)),
+        ("high-mountains", static seed => SummitSea(seed, summit: false, ReferenceWorld.AlpineSummitSea)),
+        ("high-mountains-peak", static seed => SummitSea(seed, summit: true, ReferenceWorld.AlpineSummitSea)),
         ("high-relief", static seed => Landform(HighRelief, seed, sampled: false)),
         ("caves", Caves),
         ("sampled-only", static seed => Landform(FarHorizonRecipe(seed), seed, sampled: true)),
@@ -232,9 +234,9 @@ internal static class TerrainCostMeasurement
     }
 
     // The start lies at a coast. The peak has the steepest and highest ground, and the walk leads down from it.
-    private static Case SummitSea(ulong seed, bool summit)
+    private static Case SummitSea(ulong seed, bool summit, ReferenceWorld world = ReferenceWorld.SummitSea)
     {
-        var planet = new ReferencePlanet(World, seed, ReferenceWorld.SummitSea);
+        var planet = new ReferencePlanet(World, seed, world);
         var start = summit ? Summit(planet) : planet.PredictSpawn() ?? throw new InvalidOperationException("Summit Sea has no start.");
         var up = Scale(start, 1 / Length(start));
         var heading = Math.Abs(up.X) < .9 ? new PlanetVector(1 - up.X * up.X, -up.X * up.Y, -up.X * up.Z)

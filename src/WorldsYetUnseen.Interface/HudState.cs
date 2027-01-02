@@ -11,10 +11,10 @@ namespace WorldsYetUnseen.Interface;
 /// <param name="Guide">Advice about the place where the player is, or null.</param>
 /// <param name="Notices">At most <see cref="HudNotices.Shown"/>, the most important first.</param>
 /// <param name="Latest">The newest notice, also when more important ones come before it.</param>
-/// <param name="Panel">Text of the open building panel. It includes the newest notice.</param>
+/// <param name="Build">The open building strip, or null.</param>
 public readonly record struct HudState(string World, HudVitals Vitals, HudHold? Hold = null, HudTarget? Target = null,
     HudGuide? Guide = null, HudTool Tool = default, HudLoad Load = default, HudCarried Carried = default,
-    HudList<HudNotice> Notices = default, HudNotice? Latest = null, HudList<HudPlace> Places = default, string? Panel = null);
+    HudList<HudNotice> Notices = default, HudNotice? Latest = null, HudList<HudPlace> Places = default, HudBuild? Build = null);
 
 /// <summary>How urgent a value is. The rules of the game decide it, never the display.</summary>
 public enum HudLevel { Normal, Notable, Warning, Danger }
@@ -30,9 +30,10 @@ public readonly record struct HudVital(int Value, HudLevel Level, HudTrend Trend
 /// <param name="Health">From 0 to 100.</param>
 /// <param name="Warmth">From -100 (hypothermia) over 0 to 100 (heat stroke). Rising means warmer.</param>
 /// <param name="Air">Seconds of breath.</param>
+/// <param name="AirSeconds">Seconds of a full breath.</param>
 /// <param name="Celsius">Temperature of the water, or else of the air, once it is known.</param>
 public readonly record struct HudVitals(HudVital Health, HudVital Warmth, HudVital Air, HudHarm Harm = HudHarm.None,
-    int? Celsius = null, bool InWater = false);
+    int? Celsius = null, bool InWater = false, int AirSeconds = 60);
 
 /// <summary>Turns a value that changes about once in a second into a direction. It is steady after a pause without a change.</summary>
 public struct HudTrendMeter
@@ -63,7 +64,10 @@ public sealed record HudHold(HudHoldKind Kind, string Title, string? Details = n
     public bool IsExclusive => Kind is HudHoldKind.Construction or HudHoldKind.Loading;
 }
 
-public enum HudActionKind { Use, Take, Mine, HoleSize, Fill, Scan, Dive, Rise, Menu, Save, SaveAndLeave }
+public enum HudActionKind
+{
+    Use, Take, Mine, HoleSize, Fill, Scan, Dive, Rise, Menu, Save, SaveAndLeave, Place, Dismantle, Cable, Turn, Snap, NewGrid, Close, Confirm, Cancel
+}
 
 /// <param name="Key">Name of the key or keys.</param>
 public readonly record struct HudAction(HudActionKind Kind, string Key, string Label);
@@ -71,7 +75,19 @@ public readonly record struct HudAction(HudActionKind Kind, string Key, string L
 /// <summary>Ground is terrain without anything special. With OutOfReach the name says where to aim.</summary>
 public enum HudTargetKind { Device, Bed, Deposit, Ground, OutOfReach }
 
-public sealed record HudTarget(HudTargetKind Kind, string Name, HudList<HudAction> Actions, string? Details = null);
+/// <param name="Details">Everything about the target as text.</param>
+/// <param name="Reading">The same as values for a view that draws them, or null.</param>
+public sealed record HudTarget(HudTargetKind Kind, string Name, HudList<HudAction> Actions, string? Details = null, HudReading? Reading = null);
+
+/// <summary>One value of a device. A name that is empty leaves its place free.</summary>
+/// <param name="Name">Short name in capitals.</param>
+/// <param name="Value">Filled part from 0 to 1.</param>
+public readonly record struct HudBar(string Name, string Number, float Value, HudLevel Level = HudLevel.Normal);
+
+/// <param name="Bars">Two belong in a row.</param>
+/// <param name="State">What the device does now, or null.</param>
+/// <param name="Warning">What is missing, or null.</param>
+public sealed record HudReading(HudList<HudBar> Bars, string? State = null, string? Warning = null);
 
 public enum HudGuideKind { Swimming, CaveMouth, CaveExit }
 
@@ -88,6 +104,30 @@ public readonly record struct HudLoad(long Weight, long WeightCapacity, long Vol
 
 /// <param name="Coal">Null in a world without coal.</param>
 public readonly record struct HudCarried(int Ore, int? Coal, int Stone);
+
+/// <summary>One material of the chosen block.</summary>
+/// <param name="Carried">All that the player carries of it.</param>
+public readonly record struct HudCost(string Item, int Needed, int Carried)
+{
+    public int Missing => Math.Max(0, Needed - Carried);
+}
+
+/// <param name="Name">Short name for a narrow place.</param>
+/// <param name="Affordable">How many of them the carried material pays for.</param>
+public readonly record struct HudBlock(Icon Icon, string Key, string Name, int Affordable);
+
+/// <summary>What must be confirmed before anything happens.</summary>
+public sealed record HudQuestion(string Title, string Details, HudList<HudAction> Actions);
+
+/// <summary>The open building strip.</summary>
+/// <param name="Name">The chosen block.</param>
+/// <param name="Chosen">Its place in the blocks.</param>
+/// <param name="Ready">The preview can be placed.</param>
+/// <param name="Reason">Why the preview can or cannot be placed, or null while nothing is known.</param>
+/// <param name="Cable">How to go on with a started cable, or null.</param>
+/// <param name="Question">Takes the place of everything else, or null.</param>
+public sealed record HudBuild(string Name, int Chosen, HudList<HudCost> Cost, bool Snap, bool Ready, string? Reason, string? Cable,
+    HudList<HudBlock> Blocks, HudList<HudAction> Actions, HudQuestion? Question = null);
 
 public enum HudPlaceKind { Bundle, Home, Waypoint, Mark }
 

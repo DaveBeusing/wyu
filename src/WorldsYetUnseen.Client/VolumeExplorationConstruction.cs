@@ -32,7 +32,8 @@ internal sealed partial class VolumeExploration
     private ConstructionBlockType _buildType = ConstructionBlockType.StoneCube;
     private BuildPreview? _buildPreview;
     private BuildCommand? _buildRefund;
-    private string? _buildPanel;
+    private HudQuestion? _buildQuestion;
+    private HudMemo<(InventoryState, ConstructionBlockType, bool, bool, string?, string?, KeyBindings), HudBuild> _buildMemo;
     internal ConstructionVisuals? ConstructionRenderer { get; init; }
 
     private ConstructionCollision Collision(ConstructionState state)
@@ -100,6 +101,18 @@ internal sealed partial class VolumeExploration
         (_presentedConstruction is not null || !state.Blocks.IsEmpty || requireEmpty) &&
         (!ReferenceEquals(_presentedConstruction, state) || _presentedConstructionTerrain != _published);
 
+    /// <summary>Ends building together with its preview, cable and question.</summary>
+    private void CloseConstruction()
+    {
+        _constructionOpen = false;
+        _cableFrom = 0;
+        _buildPreview = null;
+        _buildRefund = null;
+        _buildQuestion = null;
+        if (overlay is not null)
+            overlay.Reticle = cave is not null;
+    }
+
     private async Task<bool> HandleConstructionAsync(VolumeStreamingCoordinator terrain, D3D12Renderer renderer,
         PlanetWalkState player, InputSnapshot input, CancellationToken token)
     {
@@ -110,20 +123,15 @@ internal sealed partial class VolumeExploration
 
         if (_constructionOpen && (Pressed(GameKey.Build) || Fixed(InputControl.Escape) && _buildRefund is null))
         {
-            _constructionOpen = false;
-            _cableFrom = 0;
-            _buildPreview = null;
-            _buildRefund = null;
-            _buildPanel = null;
+            CloseConstruction();
             if (overlay is not null)
-            {
                 overlay.Menu = null;
-                overlay.Reticle = cave is not null;
-            }
             return true;
         }
         if (slot?.ReadOnly != false)
         {
+            // A world can become read-only while a question is open. Nobody could answer it then.
+            CloseConstruction();
             Notice("This world is read-only.", HudTopic.Build, HudSeverity.Warning);
             return true;
         }
@@ -141,22 +149,24 @@ internal sealed partial class VolumeExploration
             if (Fixed(InputControl.Escape))
             {
                 _buildRefund = null;
+                _buildQuestion = null;
                 Notice("Dismantle canceled.", HudTopic.Build);
             }
             else if (Fixed(InputControl.Enter))
             {
                 _buildRefund = null;
+                _buildQuestion = null;
                 await CommitConstructionAsync(terrain, refund with { Input = input.LastSequence, AllowOverload = true }, token)
                     .ConfigureAwait(false);
             }
             return true;
         }
 
-        var chosen = BuildTypes.Length - 1;
+        var chosen = BuildStrip.Types.Length - 1;
         while (chosen >= 0 && !Pressed(GameKey.Block1 + chosen))
             chosen--;
         var changed = chosen >= 0 || Pressed(GameKey.Turn) || Pressed(GameKey.Snap) || Pressed(GameKey.NewGrid);
-        if (chosen >= 0) _buildType = BuildTypes[chosen];
+        if (chosen >= 0) _buildType = BuildStrip.Types[chosen];
         if (Pressed(GameKey.Snap)) _constructionSnap = !_constructionSnap;
         if (Pressed(GameKey.NewGrid)) { _buildAnchorId = 0; _forceNewAnchor = true; }
         var level = ConstructionBlocks.TryGet(_buildType, out var type) && type.StaysLevel;
@@ -207,8 +217,8 @@ internal sealed partial class VolumeExploration
                     if (plan is { Status: ConstructionStatus.OverloadConfirmation, ProjectedLoad: { } projected })
                     {
                         _buildRefund = command;
-                        _buildPanel = $"Dismantle would overload you\n{InventoryLoadText(projected)}\nEnter to confirm · Esc to cancel";
-                        if (overlay is not null) overlay.Menu = _buildPanel;
+                        _buildQuestion = BuildStrip.AskOverload(InventoryLoadText(projected));
+                        ShowHud(_hud with { Build = ReadBuild(current) });
                         return true;
                     }
                     _buildPreview = null;
@@ -238,13 +248,17 @@ internal sealed partial class VolumeExploration
             return true;
         }
 
-        _buildPanel = $"Build · {BlockName(_buildType)} · {BlockCost(_buildType)} · Snap {(_constructionSnap ? "on" : "off")}\n" +
-            $"{_buildPreview?.Reason}{(_cableFrom == 0 ? "" : $"\nCable from the {DeviceName(current, _cableFrom)}. Aim at the other device and press {Keys.Name(GameKey.Cable)}.")}\n\n" +
-            $"{Keys.Name(GameKey.Block1)} cube · {Keys.Name(GameKey.Block2)} long · {Keys.Name(GameKey.Block3)} generator\n{Keys.Name(GameKey.Block4)} battery · {Keys.Name(GameKey.Block5)} smelter · {Keys.Name(GameKey.Block6)} junction · {Keys.Name(GameKey.Block7)} workbench · {Keys.Name(GameKey.Block8)} heater · {Keys.Name(GameKey.Block9)} bed\n" +
-            $"{Keys.Name(GameKey.Cable)} cable · {Keys.Name(GameKey.Turn)}/{Keys.Name(GameKey.Second)}+{Keys.Name(GameKey.Turn)} turn · {Keys.Name(GameKey.Snap)} snap · {Keys.Name(GameKey.NewGrid)} new grid\n" +
-            $"{Keys.Name(GameKey.Place)} place · {Keys.Name(GameKey.Dismantle)} dismantle · {Keys.Name(GameKey.Build)}/Esc close" +
-            (CurrentNotice is { } feedback ? $"\n\n{feedback}" : "");
         return false;
+    }
+
+    /// <summary>The building strip, or null without a pack to build from.</summary>
+    private HudBuild? ReadBuild(CaveInventory? current)
+    {
+        if (current is null)
+            return null;
+        var key = (current.Items, _buildType, _constructionSnap, _buildPreview?.Ready == true, _buildPreview?.Reason, _cableFrom == 0 ? null : DeviceName(current, _cableFrom), Keys);
+        var build = _buildMemo.TryGet(key, out var known) ? known : _buildMemo.Set(key, BuildStrip.Read(key.Items, key._buildType, key._constructionSnap, key.Item4, key.Item5, key.Item6, Keys));
+        return _buildQuestion is null ? build : build with { Question = _buildQuestion };
     }
 
     private BuildPreview PreviewConstruction(VolumeStreamingLease lease, CaveInventory current, PlanetWalkState player,

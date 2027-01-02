@@ -119,6 +119,60 @@ internal static class ReferenceFoliageVerification
                 Require(kind is not (2 or 4 or 5 or 7 or 8 or 9) || green > red, "A plant tint is not green.");
             }
         Console.WriteLine("PASS: plants, fallen trunks and plain stones: triangle counts, model spheres, shared outline, area and light of crowns at both LODs and natural tints.");
+        VerifySway(textured: false);
+        VerifySway(textured: true);
+        Console.WriteLine("PASS: trees in the wind: branches and leaves of the near models, whole parts, fixed feet and places inside of each tree.");
+    }
+
+    /// <summary>The engine takes one value for each vertex. Parts that hang together must move together.</summary>
+    private static void VerifySway(bool textured)
+    {
+        var spruce = textured ? ReferenceFoliage.TexturedTree
+            : new D3D12PropAsset(new(3, 3, 4.5f, 128, 22, 28), ReferenceFoliage.Tree(0), ReferenceFoliage.Tree(1));
+        var trees = ReferenceFoliage.SwayingTrees(spruce, textured);
+        // Boughs of the spruce, clumps of the broadleaf tree, pads of the acacia and fronds of the palm.
+        foreach (var ((asset, vertices, bend), branches) in trees.Zip([92, 10, 6, 17]))
+        {
+            var mesh = asset.Near;
+            Require(vertices.Length == mesh.Positions.Length, "A tree needs one value for each vertex.");
+            Require(bend is { Trunk: > 0 and <= 0.8f, Branch: > 0 and <= 0.8f, Leaf: >= 0 and <= 0.8f }, "A tree bends too far.");
+            var (low, high) = ReferenceFoliage.Bounds(mesh.Positions);
+            var found = new HashSet<(Vector3, Vector3, float)>();
+            var places = new Dictionary<Vector3, (Vector3, Vector3, float)>();
+            for (var vertex = 0; vertex < vertices.Length; vertex++)
+            {
+                var (place, sway) = (mesh.Positions[vertex], vertices[vertex]);
+                var branch = (sway.BranchRoot, sway.BranchDirection, sway.BranchFlexibility);
+                Require(places.TryAdd(place, branch) || places[place] == branch, "A connected branch tears in the wind.");
+                // A leaf reaches less than an arm's length from its stalk.
+                Require(Inside(sway.LeafRoot) && Vector3.Distance(place, sway.LeafRoot) < 0.9f, "A leaf hangs outside of its tree.");
+                if (sway.BranchFlexibility == 0)
+                {
+                    Require(sway.LeafRoot == place, "A trunk has no leaves of its own.");
+                    continue;
+                }
+                found.Add(branch);
+                Require(sway.BranchFlexibility is > 0 and <= 1 && Inside(sway.BranchRoot) && sway.BranchRoot.Y > 0 &&
+                    MathF.Abs(sway.BranchDirection.Length() - 1) < 1e-4f, "A branch does not start on its tree.");
+                Require(place.Y > 0.3f, "A branch moves the foot of its tree.");
+            }
+            Require(found.Count == branches, $"A tree has {found.Count} branches instead of {branches}.");
+            for (var first = 0; first < mesh.Indices.Length; first += 3)
+            {
+                var corners = mesh.Indices.Slice(first, 3).ToArray().Select(index => (Place: mesh.Positions[(int)index], Sway: vertices[index])).ToArray();
+                // The root of a branch stays with the trunk.
+                var moving = corners.Where(static corner => corner.Sway.BranchFlexibility > 0).ToArray();
+                if (moving.Length == 0)
+                    continue;
+                var part = moving[0].Sway;
+                Require(corners.All(corner => corner.Sway.BranchFlexibility > 0 || corner.Place == part.BranchRoot) &&
+                    moving.All(corner => corner.Sway with { LeafRoot = default } == part with { LeafRoot = default }), "A triangle of a branch tears in the wind.");
+                Require(moving.All(static corner => corner.Sway.LeafRoot == corner.Place) || moving.All(corner => corner.Sway.LeafRoot == part.LeafRoot),
+                    "A leaf tears in the wind.");
+            }
+
+            bool Inside(Vector3 place) => Vector3.Clamp(place, low, high) == place;
+        }
     }
 
     /// <summary>The mapped tree uses the maps and the alpha test that the textured world already has.</summary>

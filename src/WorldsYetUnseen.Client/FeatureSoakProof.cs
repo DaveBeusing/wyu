@@ -773,7 +773,7 @@ internal sealed partial class VolumeExploration
         private async Task WorkAsync()
         {
             await UseAsync(PowerDeviceKind.Workbench).ConfigureAwait(false);
-            Check(game._workbench != 0, "The changed key does not open the workbench.");
+            Check(game._workbench.Device != 0, "The changed key does not open the workbench.");
             var modules = World.Items.HasScannerModule || World.Items.Count(InventoryItem.ScannerModule) != 0;
             if (modules)
             {
@@ -801,10 +801,10 @@ internal sealed partial class VolumeExploration
 
             async Task SelectAsync(WorkbenchRecipe wanted)
             {
-                for (var press = 0; WorkbenchRecipes.All[game._workbenchRow] != wanted; press++)
+                for (var press = 0; game._workbench.Selected != wanted; press++)
                 {
                     Check(press < WorkbenchRecipes.All.Length, $"The workbench does not list {wanted}.");
-                    await PressAsync(WorkbenchRecipes.All.IndexOf(wanted) < game._workbenchRow ? InputControl.Up : InputControl.Down).ConfigureAwait(false);
+                    await PressAsync(WorkbenchRecipes.All.IndexOf(wanted) < WorkbenchRecipes.All.IndexOf(game._workbench.Selected) ? InputControl.Up : InputControl.Down).ConfigureAwait(false);
                 }
             }
 
@@ -820,7 +820,7 @@ internal sealed partial class VolumeExploration
             await AimAtAsync(id).ConfigureAwait(false);
             var before = World;
             Check(await game.HandlePowerAsync(terrain, _player, take ? Press(InputControl.LeftShift, _keys[GameKey.UseDevice]) : Press(_keys[GameKey.UseDevice]), token).ConfigureAwait(false) &&
-                (!ReferenceEquals(before, World) || game._workbench != 0), $"The {kind} did nothing: {game.CurrentNotice}");
+                (!ReferenceEquals(before, World) || game._workbench.Device != 0), $"The {kind} did nothing: {game.CurrentNotice}");
         }
 
         private async Task<uint> PlaceAsync(ConstructionBlockType type, short aside)
@@ -1029,11 +1029,11 @@ internal sealed partial class VolumeExploration
         private async Task ChangeWaypointsAsync(int number)
         {
             var name = $"Place {number}";
-            await game.ChangeWaypointsAsync(terrain, state => (state.TryAdd(_player.Position, name, out var next), next), "", token).ConfigureAwait(false);
+            await game.ChangeWaypointsAsync(terrain, new(WaypointAction.Add, null, name), _player.Position, token).ConfigureAwait(false);
             var added = World.Waypoints;
             Check(added.Items[^1] == new Waypoint(_player.Position, name) && added.Target == added.Items.Length - 1, "A waypoint was not set.");
             if (added.Items.Length > WaypointState.Maximum / 2)
-                await game.ChangeWaypointsAsync(terrain, static state => (state.TryRemove(0, out var next), next), "", token).ConfigureAwait(false);
+                await game.ChangeWaypointsAsync(terrain, new(WaypointAction.Delete, added.Items[0]), _player.Position, token).ConfigureAwait(false);
         }
 
         /// <summary>A whole flight with the terrain windows, checks and steps of the game. Only the pictures are missing.</summary>
@@ -1051,7 +1051,7 @@ internal sealed partial class VolumeExploration
             }
             var before = World;
             var revision = game._published.TerrainRevision;
-            var flight = new ProceduralFlight(game.Descriptor.RadiusMeters, pad, _player.Heading);
+            var flight = new ProceduralFlight(game.Descriptor.RadiusMeters, pad, _player.Heading, game.OrbitMeters);
             var far = false;
             while (flight.Phase != ProceduralFlightPhase.Landed)
             {
