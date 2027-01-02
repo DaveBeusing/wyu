@@ -142,6 +142,23 @@ internal sealed class CavePlanet
     internal static uint GlobeColor(ushort material) => Pack(GlobeGain *
         (material is Ore or Coal ? Albedo(material) : Vector3.Lerp(Albedo(material), DustTone(0.5f), DustShare)));
 
+    /// <summary>The color of the globe at one place. Wide patches with more or less dust let a flight show the movement over the ground.
+    /// Around the landing pad the color stays at the mean, so it does not jump when the globe replaces the ground.</summary>
+    internal static uint GlobeColor(PlanetVector position, ushort material, PlanetVector pad)
+    {
+        var fade = Smooth(Math.Clamp((FlightVector.Length(FlightVector.Subtract(position, pad)) - GlobePlainMeters) / GlobePlainMeters, 0, 1));
+        if (fade == 0 || material is Ore or Coal)
+            return GlobeColor(material);
+        // The corners of the globe lie about 100 m apart, so narrower patches would not show.
+        var patches = 0.6f * Noise(position.X / 700, position.Y / 700, position.Z / 700) +
+            0.4f * Noise(position.X / 280, position.Y / 280, position.Z / 280);
+        // From -1, bare rock, to 1, pale dust.
+        var change = fade * Math.Clamp(4 * (patches - 0.5f), -1, 1);
+        return Pack(GlobeGain * Vector3.Lerp(Albedo(material), DustTone(0.5f + 0.5f * change), DustShare + 0.4f * Math.Min(change, 0)));
+    }
+
+    private const double GlobePlainMeters = 150;
+
     private static Vector3 DustTone(float patches) => DustAlbedo * (0.8f + 0.3f * patches);
 
     /// <summary>The color of bare rock, as a wall shows it.</summary>

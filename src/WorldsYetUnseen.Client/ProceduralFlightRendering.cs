@@ -567,7 +567,11 @@ internal static partial class ProceduralGlobe
             var start = batch * batchSize;
             var end = Math.Min(start + batchSize, samples.Length);
             for (var i = start; i < end; i++)
-                samples[i] = Sample(descriptor, landform, material, plan.Directions[i], biomes, CellWidth(descriptor));
+            {
+                var sample = Sample(descriptor, landform, material, plan.Directions[i], biomes, CellWidth(descriptor));
+                samples[i] = biomes is null && CavePlanet.SupportsMaterial(sample.Material)
+                    ? sample with { Color = CavePlanet.GlobeColor(sample.Position, sample.Material, pad) } : sample;
+            }
         });
 
         if (biomes is not null)
@@ -828,9 +832,13 @@ internal static partial class ProceduralGlobe
             { Sunlight = camera.Sunlight, Water = camera.Water })
         { Sky = camera.Sky };
 
-    internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere)
+    /// <param name="rise">0 where the globe replaces the ground and 1 in orbit. The view rises with it from the ground below to the
+    /// horizon. Looking down all the time, an orbit over even ground filled the window with one color.</param>
+    internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere,
+        double rise)
     {
-        var (forward, up) = ViewBasis(position, heading, 0.65f);
+        rise = Math.Clamp(rise, 0, 1);
+        var (forward, up) = ViewBasis(position, heading, (float)(0.65 + 0.85 * rise * rise * (3 - 2 * rise)));
         return new(sequence, atmosphere?.Sky ?? Space, new RenderScene(Matrix4x4.Identity, atmosphere?.Tint ?? Vector4.One,
             Matrix4x4.CreateLookTo(Float(position), forward, up), FieldOfView, 1f, 10_000f));
     }

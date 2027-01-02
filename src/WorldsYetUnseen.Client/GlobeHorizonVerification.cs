@@ -13,8 +13,28 @@ internal static class GlobeHorizonVerification
     // Pixels for a unit of the tangent at 1080 lines.
     private static readonly double Focal = 540 / Math.Tan(ProceduralGlobe.FieldOfView / 2);
 
+    // Worlds without a sky have a view of their own. Looking down all the time it showed even ground of one color and nothing else.
+    private static void RequireHorizonInOrbit()
+    {
+        const double orbit = CavePlanet.Radius + 160;
+        var horizon = Math.Acos(CavePlanet.Radius / orbit) + ProceduralGlobe.FieldOfView / 2;
+        Require(Below(0) > horizon + 0.1, "The view at the change between ground and globe must look down like the one of the ground.");
+        Require(Below(1) < horizon - 0.1, "The horizon is out of view in orbit.");
+        for (var step = 1; step <= 100; step++)
+            Require(Math.Abs(Below(step / 100d) - Below((step - 1) / 100d)) < 0.01, "The view jumps while the craft climbs.");
+
+        // Angle between the middle of the view and the level.
+        static double Below(double rise)
+        {
+            var up = Unit(CavePlanet.SurfaceProbe);
+            var view = ProceduralGlobe.LegacyFrame(1, Scale(up, orbit), CavePlanet.Heading, null, rise).Scene!.Value.View;
+            return Math.Asin(Vector3.Dot(new(view.M13, view.M23, view.M33), ProceduralGlobe.Float(up)));
+        }
+    }
+
     internal static void Run()
     {
+        RequireHorizonInOrbit();
         foreach (var seed in new ulong[] { 42, 20261111 })
         {
             var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), seed);

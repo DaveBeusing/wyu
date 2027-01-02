@@ -725,7 +725,8 @@ internal sealed partial class VolumeExploration
 
     private RenderFrame LegacyGlobeFrame(ulong sequence, PlanetVector craft, PlanetVector heading,
         (ulong Tick, double Fraction) clock) =>
-        ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), clock.Tick, clock.Fraction));
+        ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), clock.Tick, clock.Fraction),
+            (Length(craft) - FlightBoundary(craft)) / (Descriptor.RadiusMeters + OrbitMeters - FlightBoundary(craft)));
 
     // Without a sky the camera carries no sun direction, so the light must use the same clock as the flight camera.
     private VolumeCamera ApplyFlightSunlight(VolumeCamera camera, ulong tick, double fraction)
