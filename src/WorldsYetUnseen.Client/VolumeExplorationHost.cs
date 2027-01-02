@@ -148,7 +148,7 @@ internal static partial class GameHost
             }
             else if (!scripted && sceneView is not null)
                 slot = await Task.Run(() => VolumeWorldSlot.Create(sceneView.Recorder?.WorldRoot ?? SceneView.SaveRoot, sceneView.Seed,
-                    VolumeWorldSlot.WorldProfile.Reference), token).ConfigureAwait(false);
+                    sceneView.World), token).ConfigureAwait(false);
             else if (!scripted)
             {
                 slot = await ChooseVolumeSlotAsync(window, overlay!, interactiveRoot,

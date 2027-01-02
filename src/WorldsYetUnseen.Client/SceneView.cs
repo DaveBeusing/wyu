@@ -10,6 +10,10 @@ internal sealed record SceneView(string Name, string Shows, ulong Seed, ulong Ti
     private SceneView(string name, string shows, ReferenceViewpoint place, params string[] options)
         : this(name, shows, place.Seed, place.Tick, place.Yaw, place.Pitch, options) => Place = (place.X, place.Z);
 
+    internal VolumeWorldSlot.WorldProfile World { get; init; } = VolumeWorldSlot.WorldProfile.Reference;
+    /// <summary>A place on the ground where a recorded flight lands. Null returns to the pad, like every flight of a player.</summary>
+    internal PlanetVector? Landing { get; init; }
+
     /// <summary>A verified start place. Without one the view starts where a new world starts.</summary>
     internal (int X, int Z)? Place { get; }
 

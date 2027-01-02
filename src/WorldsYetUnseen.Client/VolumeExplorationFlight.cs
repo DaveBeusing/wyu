@@ -36,6 +36,9 @@ internal sealed partial class VolumeExploration
         ProceduralFlightPhase.Descent => "return", ProceduralFlightPhase.FinalApproach => "landing", _ => "diagnostic",
     };
 
+    // The pad of another landing place is known only after its ground is loaded. Two metres of slow approach allow for this.
+    private const double ArrivalTolerance = 1;
+
     private double FlightFloor(PlanetVector place) => cave is null ? planet.FlightFloor(place) : 0;
     private double FlightBoundary(PlanetVector place) => Descriptor.RadiusMeters + FlightFloor(place) + LandingFootprint.OuterHeight;
 
@@ -108,7 +111,13 @@ internal sealed partial class VolumeExploration
         var orbitalEpoch = 0UL;
         var orbitalGroups = 0;
         var orbitalHorizon = false;
-        var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading);
+        // Only a recorded route names another place. A player always returns to the pad.
+        var landingPlace = _sceneView?.Landing;
+        var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading, landingPlace);
+        var (arrival, arrivalCenter, arrivalAnchor) = (player, center, anchor);
+        if (landingPlace is { } place)
+            (arrival, arrivalCenter, arrivalAnchor) = (player with { Position = place },
+                LandingFootprint.CoverageCenter(Descriptor, place, FlightFloor(place)), place);
         if (scripted)
             FlightTrace("launch", flight, revision, digest);
         // The globe shows the same hills as the ground, so the horizon stays in place when the view changes.
@@ -180,7 +189,7 @@ internal sealed partial class VolumeExploration
                         var handoffStarted = MeasureR09 ? Stopwatch.GetTimestamp() : 0;
                         // Freeze flight at the normal return boundary before starting measured Recovery.
                         if (recoveryAtHandoff)
-                            returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, player, center, revision, texturedOrbit,
+                            returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, arrival, arrivalCenter, revision, texturedOrbit,
                                 returnCancellation.Token, handoffStarted).ConfigureAwait(false);
                         if (skySmoke)
                         {
@@ -206,8 +215,8 @@ internal sealed partial class VolumeExploration
                             recoveryTiming is null ? null : recoveryTiming.RecordGroundRendererStarted);
                         try
                         {
-                            await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, prepared.View.Frame, token,
-                                coverageCenter: center, flightCamera: flight.State.Position, supportCells: LandingFootprint.SupportCells,
+                            await LoadAsync(terrain, renderHost.Active, arrival.Position, player.Heading, prepared.View.Frame, token,
+                                coverageCenter: arrivalCenter, flightCamera: flight.State.Position, supportCells: LandingFootprint.SupportCells,
                                 rendererReady: nearReady, returnTerrain: prepared,
                                 flightTick: checked(_environmentTick + (ulong)flight.Tick), handoffStarted: handoffStarted,
                                 warpReturn: warpReadback is null ? null : new(warpReadback, flight.Tick, digest, pad)).ConfigureAwait(false);
@@ -225,9 +234,12 @@ internal sealed partial class VolumeExploration
                             beforeSky = null;
                             handoffTick = null;
                         }
-                        if (_published.TerrainRevision != revision || !TryFlightPad(terrain, anchor, out var returned,
-                                out var returnedDigest, out blocked) || returnedDigest != digest || Length(Subtract(pad, returned)) > 0.01)
+                        if (_published.TerrainRevision != revision || !TryFlightPad(terrain, arrivalAnchor, out var returned,
+                                out var returnedDigest, out blocked) || returnedDigest != digest ||
+                            Length(Subtract(landingPlace ?? pad, returned)) > (landingPlace is null ? 0.01 : ArrivalTolerance))
                             throw new InvalidOperationException($"Landing coverage or revision changed ({blocked}).");
+                        if (landingPlace is not null)
+                            pad = returned;
                         if (scripted)
                         {
                             // A ray outside the admitted volume must fail closed before the descent proceeds.
@@ -332,6 +344,8 @@ internal sealed partial class VolumeExploration
                         break;
                     }
                 }
+                if (landingPlace is not null)
+                    _flightPad = flight.WeatherPlace;
                 var frameStarted = far && flight.Phase == ProceduralFlightPhase.Orbit ? BiomeMeasurements.Start() : 0;
                 var sequence = ++_sequence;
                 var renderer = renderHost.Active;
@@ -517,7 +531,7 @@ internal sealed partial class VolumeExploration
                     nextHeldView++;
                 }
                 if (far && returnTerrain is null && !recoveryAtHandoff)
-                    returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, player, center, revision, texturedOrbit, returnCancellation.Token).ConfigureAwait(false);
+                    returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, arrival, arrivalCenter, revision, texturedOrbit, returnCancellation.Token).ConfigureAwait(false);
                 if (abortAtFar && far)
                     return (player, true);
                 if (Recorder is { } recorder)
@@ -555,6 +569,9 @@ internal sealed partial class VolumeExploration
         }
         if (!flight.CompletedOrbit || !usedFar || far)
             throw new InvalidOperationException("Flight did not complete the near/far/near orbital route.");
+        // The recorded flight ends here. The player of the world never left the start, so there is no landing to save.
+        if (landingPlace is not null)
+            return (player, false);
         var landing = new ProceduralLanding(flight.State.Position, revision, flight.Tick);
         var position = await PublishLandingAsync(terrain, player, landing, token).ConfigureAwait(false);
         _environmentTick = checked(_environmentTick + (ulong)flight.Tick);

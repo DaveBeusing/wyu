@@ -24,11 +24,16 @@ internal sealed class FlightRecorder : IDisposable
     private static readonly string[] Look = ["--preview-clouds", "--preview-ground-fog", "--preview-tree-cutouts",
         "--preview-prop-mips", "--preview-distant-terrain"];
 
-    // A flight takes 20,000 to 21,000 steps and a day 36,000. Both pass the night side in orbit.
+    // A flight takes 17,000 to 21,000 steps and a day 36,000. Every route passes the night side in orbit.
     internal static readonly SceneView[] Routes =
     [
         new("noon", "Takeoff under the high sun, landing at night", 486, 9_000, 0, 0, Look),
         new("evening", "Takeoff in the last light, landing in the morning sun", 18, 17_000, 0, 0, Look),
+        // From one coast of Summit Sea to another, 50 and 53 degrees of the planet away, by day at both.
+        new("coast-morning", "Takeoff at a morning coast, landing at another coast", 14, 0, 0, 0, Look)
+            { World = VolumeWorldSlot.WorldProfile.SummitSea, Landing = new(-3079.64, 6212.59, -4392.83) },
+        new("coast-evening", "Takeoff at an afternoon coast, landing at another coast", 31, 16_500, 0, 0, Look)
+            { World = VolumeWorldSlot.WorldProfile.SummitSea, Landing = new(-2919.94, 5998.43, 4761.09) },
     ];
 
     private readonly SceneView _route;
@@ -53,7 +58,7 @@ internal sealed class FlightRecorder : IDisposable
     internal int DrawnTick { get; private set; } = -1;
 
     internal static string Usage => "Usage: WorldsYetUnseen.Client --flight-recording <route> <new absolute directory> [timed]\n" +
-        string.Join('\n', Routes.Select(route => $"  {route.Name,-10} {route.Shows}"));
+        string.Join('\n', Routes.Select(route => $"  {route.Name,-14} {route.Shows}"));
 
     /// <summary>Returns the view that starts the recording, or null for wrong arguments.</summary>
     internal static SceneView? Parse(string[] args)
@@ -156,6 +161,9 @@ internal sealed partial class VolumeExploration
                 await WaitAsync(renderer, () => renderer.Read().LastPresentedSequence >= sequence, token).ConfigureAwait(false);
                 settled = Props is { PlacementActive: true } || Props?.DistantReady.IsCompleted == false ? 0 : settled + 1;
             }
+            // The pad lies five metres ahead and the camera looks ahead, so both follow the way to the landing place.
+            if (_sceneView?.Landing is { } landing)
+                state = state with { Heading = LevelHeading(landing, FlightVector.Unit(state.Position)) };
             var (_, quit) = await FlyAsync(terrain, renderHost, state, null, scripted: false, token).ConfigureAwait(false);
             if (quit)
                 throw new InvalidOperationException("The recorded flight was stopped with Esc.");

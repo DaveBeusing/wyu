@@ -13,8 +13,10 @@ dotnet run --project scripts/PlayCheck -c Release -- --flight C:\Temp\report-2 C
 | --- | ---: | ---: | --- |
 | `noon` | 486 | 9,000 | high sun at takeoff, landing at night |
 | `evening` | 18 | 17,000 | low sun at takeoff, landing in the morning |
+| `coast-morning` | 14 | 0 | Summit Sea, low morning sun at takeoff, landing 7 km away by day |
+| `coast-evening` | 31 | 16,500 | Summit Sea, afternoon at takeoff, landing 8 km away by day |
 
-Both routes cross the night side in orbit. They use clouds, ground fog, tree cutouts and distant hills. Worlds are created inside the new directory, and the settings of the player are neither read nor written. The log goes to the usual log directory.
+All routes cross the night side in orbit. They use clouds, ground fog, tree cutouts and distant hills. Worlds are created inside the new directory, and the settings of the player are neither read nor written. The log goes to the usual log directory.
 
 A recording needs a directory that does not exist yet, room for a window of 1920x1080 pixels and a desktop that nobody uses meanwhile. Panels stay hidden. Esc stops the flight. A recording with pictures takes about four minutes, because each of its 1,700 frames waits until it is on the screen. Its frame times are therefore not judged. A `timed` recording takes no pictures.
 
@@ -35,4 +37,16 @@ A recording needs a directory that does not exist yet, room for a window of 1920
 - **Frame times**: with an earlier timed recording, median and 95 % of each phase are at most 1.0 ms longer. The renderer presents in step with the display, so at 60 Hz the times are multiples of about 16.7 ms. This check finds missed frames, but not more GPU work that still fits into the same frame. The limit of #508 therefore also needs measured GPU times, which a recording does not contain yet.
 - Small pictures of two recordings are shown where they differ most. They are judged by eye.
 
-The flight returns to its own landing pad. A landing at another coast needs a new flight path and a route on a world with a sea.
+## Landing at another coast
+
+`noon` and `evening` return to their pad, like every flight of a player. The two coast routes fly one full orbit and then land at another coast, on the shortest way from the pad. Only a recorded route can name such a place. The steps, the camera and the landing of a player's flight do not change.
+
+- The ground of the landing place is loaded during the orbit. The pad there is known only then, so it may lie up to 1 m above or below the expected height. The last two metres are a slow approach in any case.
+- The weather around the craft belongs to the pad until the orbit starts. During the orbit it moves to the landing place.
+- The recording ends with the touchdown. The player of its world stays at the start, and the landing is not saved.
+- The marker on the globe stays at the pad.
+
+## What a recording shows today
+
+- The camera looks along the heading of the takeoff. A quarter of the planet later this direction points straight up or down, and the view turns by 113 degrees within one step. This happens four times in a flight back to the pad and twice on the coast routes, always in orbit. The mean color can jump there. It is the behavior of the game, so the recording keeps it.
+- The globe has detailed hills only around the takeoff. At another coast more outlines can move at the change to the ground than at the pad.

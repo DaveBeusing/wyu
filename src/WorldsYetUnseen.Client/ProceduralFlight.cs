@@ -18,19 +18,33 @@ internal sealed class ProceduralFlight
     private readonly double _padRadius;
     private readonly PlanetVector _up;
     private readonly PlanetVector _east;
+    private readonly PlanetVector _landingUp;
+    private readonly double _landingRadius;
+    private readonly double _landingAngle;
     private int _legTick;
     private double _angle, _orbitStart, _brakeStart, _brakeRadius;
     private int _brakeTicks;
 
-    internal ProceduralFlight(double radius, PlanetVector pad, PlanetVector heading)
+    /// <param name="landing">Ends the flight above this place on the ground, on the shortest way from the pad after one full orbit.
+    /// The heading then follows that way. Without it the craft returns to its pad.</param>
+    internal ProceduralFlight(double radius, PlanetVector pad, PlanetVector heading, PlanetVector? landing = null)
     {
         _padRadius = Length(pad);
         _up = Unit(pad);
-        _east = Unit(Subtract(heading, Scale(_up, Dot(_up, heading))));
+        var course = landing ?? heading;
+        _east = Unit(Subtract(course, Scale(_up, Dot(_up, course))));
         _mu = PlanetSurfaceWalker.GravityStrength * radius * radius;
         // 160 m on Far Horizon. A larger planet has higher mountains and more air.
         _orbitRadius = radius + 160 * (radius / ReferencePlanet.RadiusMeters);
         _angularSpeed = Math.Sqrt(_mu / _orbitRadius / _orbitRadius / _orbitRadius);
+        (_landingUp, _landingRadius, _landingAngle) = (_up, _padRadius, 2 * Math.Tau);
+        if (landing is { } place)
+        {
+            (_landingUp, _landingRadius, _landingAngle) = (Unit(place), Length(place), Math.Tau + Angle(place));
+            // A full orbit at full speed ends ten seconds of flight past the pad, and braking starts ten seconds before the landing place.
+            if (_landingAngle - Math.Tau < _angularSpeed * 21)
+                throw new ArgumentOutOfRangeException(nameof(landing), "The landing place is too close to the pad.");
+        }
         State = new PlanetFlightState(pad, default, PlanetFlightOrientation.Identity, Grounded: true);
     }
 
@@ -39,7 +53,21 @@ internal sealed class ProceduralFlight
     internal int Tick { get; private set; }
     internal bool CompletedOrbit { get; private set; }
     internal double OrbitDrift { get; private set; }
-    internal double Height => Length(State.Position) - _padRadius;
+    internal double Height => Length(State.Position) - (Phase >= ProceduralFlightPhase.Descent ? _landingRadius : _padRadius);
+
+    /// <summary>The place whose weather surrounds the craft. It moves from the pad to the landing place during the orbit.</summary>
+    internal PlanetVector WeatherPlace
+    {
+        get
+        {
+            if (Phase < ProceduralFlightPhase.Orbit)
+                return Scale(_up, _padRadius);
+            if (Phase > ProceduralFlightPhase.Orbit)
+                return Scale(_landingUp, _landingRadius);
+            var part = Smooth(Math.Clamp((_angle - _orbitStart) / (_landingAngle - _angularSpeed * 10 - _orbitStart), 0, 1));
+            return Circle(Mix(_padRadius, _landingRadius, part), part * Math.IEEERemainder(_landingAngle, Math.Tau));
+        }
+    }
 
     internal PlanetFlightState Propose()
     {
@@ -50,9 +78,9 @@ internal sealed class ProceduralFlight
             ProceduralFlightPhase.Injection => Track(Circle(_orbitRadius, _angularSpeed * 20 * RampIntegral(tick / 1200d))),
             ProceduralFlightPhase.Orbit => Coast(),
             ProceduralFlightPhase.Brake => Track(Circle(Mix(_brakeRadius, _orbitRadius, Smooth(tick / (double)_brakeTicks)),
-                Mix(_brakeStart, 2 * Math.Tau, 2 * (tick / (double)_brakeTicks - RampIntegral(tick / (double)_brakeTicks))))),
-            ProceduralFlightPhase.Descent => Track(Scale(_up, Mix(_orbitRadius, _padRadius + 2.0, Smooth(tick / 1440d)))),
-            ProceduralFlightPhase.FinalApproach => Track(Add(State.Position, Scale(_up, -0.45 * Dt))),
+                Mix(_brakeStart, _landingAngle, 2 * (tick / (double)_brakeTicks - RampIntegral(tick / (double)_brakeTicks))))),
+            ProceduralFlightPhase.Descent => Track(Scale(_landingUp, Mix(_orbitRadius, _landingRadius + 2.0, Smooth(tick / 1440d)))),
+            ProceduralFlightPhase.FinalApproach => Track(Add(State.Position, Scale(_landingUp, -0.45 * Dt))),
             _ => throw new InvalidOperationException("The craft has landed.")
         };
     }
@@ -79,13 +107,13 @@ internal sealed class ProceduralFlight
                 if (OrbitDrift > 12)
                     throw new InvalidOperationException("Procedural orbit exceeded the 12 m radial envelope.");
                 CompletedOrbit |= _angle - _orbitStart >= Math.Tau;
-                if (CompletedOrbit && _angle >= 2 * Math.Tau - _angularSpeed * 10)
+                if (CompletedOrbit && _angle >= _landingAngle - _angularSpeed * 10)
                 {
                     _brakeStart = _angle;
                     _brakeRadius = Length(next.Position);
                     var omega = Dot(next.Velocity, Unit(Subtract(Scale(_east, Math.Cos(_angle)),
                         Scale(_up, Math.Sin(_angle))))) / _brakeRadius;
-                    _brakeTicks = (int)Math.Round(2 * (2 * Math.Tau - _angle) / omega / Dt);
+                    _brakeTicks = (int)Math.Round(2 * (_landingAngle - _angle) / omega / Dt);
                     Change(ProceduralFlightPhase.Brake);
                 }
                 break;

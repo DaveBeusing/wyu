@@ -25,7 +25,7 @@ internal static partial class GameHost
             if (Directory.Exists(root))
                 Directory.Delete(root, recursive: true);
         }
-        Console.WriteLine($"PASS: {FlightRecorder.Routes.Length} recorded routes start on a landing pad, cross the night side and write every step. No renderer.");
+        Console.WriteLine($"PASS: {FlightRecorder.Routes.Length} recorded routes start on a landing pad, cross the night side, touch down on real ground and write every step. No renderer.");
     }
 }
 
@@ -34,35 +34,53 @@ internal sealed partial class VolumeExploration
     /// <summary>Flies a route with the frame steps of the game and records made-up pictures.</summary>
     internal static async Task VerifyRecordedRouteAsync(WorldSafetyPorts world, SceneView route, string directory)
     {
-        var planet = new ReferencePlanet(new Guid("9b0b8cfe-00e1-42e7-b651-709edf108998"), route.Seed);
+        var planet = new ReferencePlanet(new Guid("9b0b8cfe-00e1-42e7-b651-709edf108998"), route.Seed,
+            route.World == VolumeWorldSlot.WorldProfile.SummitSea ? ReferenceWorld.SummitSea : ReferenceWorld.FarHorizon);
         using var exploration = new VolumeExploration(world, planet, null!, null, null, null, null);
         using var terrain = exploration.CreateTerrain(restore: false);
         var foot = route.Starts(planet).First();
-        var state = new PlanetWalkState(foot, planet.StartHeading(foot), default);
+        var state = new PlanetWalkState(foot, route.Landing is { } course ? LevelHeading(course, Unit(foot)) : planet.StartHeading(foot), default);
         var center = LandingFootprint.CoverageCenter(planet.Descriptor, foot, exploration.FlightFloor(foot));
         await exploration.PublishScanTerrainAsync(terrain, center, default, supportCells: LandingFootprint.SupportCells).ConfigureAwait(false);
         exploration._selection = exploration.SelectTerrain(center, East, supportCells: LandingFootprint.SupportCells);
         var (pad, blocked) = (default(PlanetVector), "");
-        Check(LandingFootprint.Anchors(state).Any(anchor => exploration.TryFlightPad(terrain, anchor, out pad, out _, out blocked)),
+        var anchor = LandingFootprint.Anchors(state).FirstOrDefault(anchor => exploration.TryFlightPad(terrain, anchor, out pad, out _, out blocked));
+        Check(anchor != default,
             $"Route {route.Name} cannot take off: {blocked}.");
 
-        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, state.Heading);
-        var (far, usedFar, lowestSun) = (false, false, 1f);
+        var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, state.Heading, route.Landing);
+        var (far, usedFar, lowestSun, weatherStep) = (false, false, 1f, 0d);
+        var weather = flight.WeatherPlace;
+        Check(Length(Subtract(weather, pad)) < 1e-6, $"Route {route.Name} starts in the weather of another place.");
         float Sun() => (float)Dot(Unit(flight.State.Position), ToPlanet(ReferenceWeather.SunDirection(route.Tick + (ulong)flight.Tick)));
         var takeoffSun = Sun();
         var picture = new SkyPixels(16, 12, [.. Enumerable.Range(0, 16 * 12 * 4).Select(static index => (byte)(index / 4 / 64 * 100))]);
         using (var recorder = FlightRecorder.Parse(["--flight-recording", route.Name, directory])!.Recorder!)
         {
-            while (flight.Phase != ProceduralFlightPhase.FinalApproach)
+            while (flight.Phase != ProceduralFlightPhase.Landed)
             {
-                for (var step = 0; step < 12 && flight.Phase != ProceduralFlightPhase.FinalApproach; step++)
+                for (var step = 0; step < 12 && flight.Phase != ProceduralFlightPhase.Landed; step++)
                 {
-                    flight.Accept(flight.Propose());
+                    var next = flight.Propose();
+                    flight.Accept(flight.Phase == ProceduralFlightPhase.FinalApproach
+                        ? exploration.ResolveTouchdown(terrain, flight.State, next, pad, exploration._published.TerrainRevision) : next);
+                    weatherStep = Math.Max(weatherStep, Length(Subtract(flight.WeatherPlace, weather)));
+                    weather = flight.WeatherPlace;
                     if (far != Length(flight.State.Position) > exploration.FlightBoundary(flight.State.Position) && far == usedFar)
                     {
                         recorder.Add(flight.Tick, flight.Phase, far, flight.Height, 1, picture);
                         recorder.Change(far ? "to-ground" : "to-orbit");
                         (far, usedFar) = (!far, true);
+                        if (!far && route.Landing is { } place)
+                        {
+                            // The ground of the other place replaces that of the start, as in the game.
+                            center = LandingFootprint.CoverageCenter(planet.Descriptor, place, exploration.FlightFloor(place));
+                            exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, default).ConfigureAwait(false));
+                            await exploration.PublishScanTerrainAsync(terrain, center, default, supportCells: LandingFootprint.SupportCells).ConfigureAwait(false);
+                            exploration._selection = exploration.SelectTerrain(center, East, supportCells: LandingFootprint.SupportCells);
+                            Check(exploration.TryFlightPad(terrain, place, out pad, out _, out blocked), $"Route {route.Name} cannot land: {blocked}.");
+                            Check(Length(Subtract(pad, place)) < ArrivalTolerance, $"The pad of route {route.Name} lies {Length(Subtract(pad, place)):F2} m away.");
+                        }
                         break;
                     }
                 }
@@ -72,7 +90,13 @@ internal sealed partial class VolumeExploration
             recorder.Complete(flight.Tick);
         }
         Check(lowestSun < -.5f, $"Route {route.Name} misses the night side ({lowestSun}).");
-        Check(route.Name == "noon" ? takeoffSun > .9f : takeoffSun is > 0 and < .3f && Sun() > .1f, $"Route {route.Name} starts or ends in another light.");
+        Check(route.Landing is not null ? takeoffSun > .2f && Sun() > .2f :
+            route.Name == "noon" ? takeoffSun > .9f : takeoffSun is > 0 and < .3f && Sun() > .1f, $"Route {route.Name} starts or ends in another light.");
+        var distance = Math.Acos(Math.Clamp(Dot(Unit(anchor), Unit(flight.State.Position)), -1, 1)) * planet.Descriptor.RadiusMeters;
+        Check(flight.CompletedOrbit && flight.State.Grounded && (route.Landing is null ? distance < .1 : distance > 5_000),
+            $"Route {route.Name} lands {distance:F1} m from its pad.");
+        // At most a quarter of the smallest cell of the weather in one second.
+        Check(weatherStep * 60 < 128, $"The weather of route {route.Name} moves {weatherStep:F2} m in one step.");
         var lines = File.ReadAllLines(Path.Combine(directory, FlightRecorder.FramesFile));
         Check(lines[0] == FlightRecorder.Header && lines.All(static line => line.Count(static letter => letter == ',') == 15), "The frames have another layout.");
         Check(lines.Count(static line => line.Contains(",to-", StringComparison.Ordinal)) == 2 &&
@@ -80,7 +104,7 @@ internal sealed partial class VolumeExploration
         foreach (var file in new[] { "to-orbit-before.bmp", "to-orbit-after.bmp", "to-ground-before.bmp", "to-ground-after.bmp", FlightRecorder.SummaryFile })
             Check(File.Exists(Path.Combine(directory, file)), $"The recording misses {file}.");
         Check(new FileInfo(Directory.EnumerateFiles(directory, "tick-*.bmp").First()).Length == 54 + 4 * 3 * 4, "A small picture has another size.");
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Route {route.Name}: {lines.Length - 1} frames, {flight.Tick} steps, sun {takeoffSun:F2} at takeoff, {lowestSun:F2} at its lowest, {Sun():F2} at landing."));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Route {route.Name}: {lines.Length - 1} frames, {flight.Tick} steps, sun {takeoffSun:F2} at takeoff, {lowestSun:F2} at its lowest, {Sun():F2} at landing, {distance:F0} m from the pad, weather {weatherStep:F2} m a step."));
 
         static PlanetVector ToPlanet(System.Numerics.Vector3 value) => new(value.X, value.Y, value.Z);
     }
