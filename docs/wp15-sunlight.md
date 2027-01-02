@@ -65,7 +65,8 @@ approved. `WYU_GROUND_TEXTURES=on` or `off` before the start replaces the settin
 
 `GroundTextures` computes six textures of 512 x 512 texels at the start, in parallel to the window. They need no file and
 no license. They hold slope, lightness and height but no color, so the ground keeps the color of its climate and looks the
-same from far away. `ReferenceClimate.WithGroundKinds` names two kinds and their share in the top byte of the ground color:
+same from far away. The height decides which of two kinds shows where they meet. It leaves out broad hills, so sand fills the
+cracks of rock first and stones rise out of snow. At equal shares both kinds cover about the same area. `ReferenceClimate.WithGroundKinds` names two kinds and their share in the top byte of the ground color:
 the climate zone gives grass, soil, sand or gravel, and the floor of forests, beaches, steep rock and snow cover it with
 the same shares as the colors. Far Horizon has no climate. There meadow shows grass, steppe grass and soil, highland rock
 and gravel, and steep ground rock. The engine draws them (`VolumeCamera.GroundTextures`,

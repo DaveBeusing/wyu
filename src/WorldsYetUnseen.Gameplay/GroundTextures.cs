@@ -96,7 +96,7 @@ public static class GroundTextures
         }
         for (var leaf = 0; leaf < 420; leaf++)
             Leaf(random, height, light, texel);
-        return Finish(height, light, texel, new(.95f, .86f, .74f), 1.6f, .8f, cavity: 9, .7f);
+        return Finish(height, light, texel, new(.95f, .86f, .74f), 1.6f, .8f, cavity: 9, .7f, level: 20);
     }
 
     private static void Leaf(Random random, float[] height, float[] light, float texel)
@@ -156,7 +156,7 @@ public static class GroundTextures
         var random = new Random(0x80C4);
         for (var spot = 0; spot < 6_000; spot++)
             light[random.Next(Texels)] += .4f;
-        return Finish(height, light, texel, new(.55f, .55f, .54f), 1.6f, 1, cavity: 11, 1.8f) with { Larger = 8 };
+        return Finish(height, light, texel, new(.55f, .55f, .54f), 1.6f, 1, cavity: 11, 1.8f, level: 18) with { Larger = 8 };
     }
 
     private static GroundTexture Sand()
@@ -185,7 +185,7 @@ public static class GroundTextures
             float x = Next(random) * Size, y = Next(random) * Size, size = .7f + 1.1f * Next(random) * Next(random);
             Stamp(height, light, x, y, size, height[At((int)x, (int)y)] + .003f, .004f * size, Next(random) < .5f ? 1f : -.8f);
         }
-        return Finish(height, light, texel, new(.40f, .42f, .46f), 1, .55f, cavity: 5, 5);
+        return Finish(height, light, texel, new(.40f, .42f, .46f), 1, .55f, cavity: 5, 5, level: 20);
 
         // A gentle and a steep side.
         static float Ripple(float phase)
@@ -213,7 +213,7 @@ public static class GroundTextures
         for (var glint = 0; glint < 2_600; glint++)
             light[random.Next(Texels)] += 1.1f;
         // Shade in snow is blue.
-        return Finish(height, light, texel, new(.22f, .19f, .14f), .7f, .5f, cavity: 13, 3) with { Larger = 4 };
+        return Finish(height, light, texel, new(.22f, .19f, .14f), .7f, .5f, cavity: 13, 3, level: 24) with { Larger = 4 };
     }
 
     private static GroundTexture Gravel()
@@ -289,8 +289,9 @@ public static class GroundTextures
     /// <param name="slopeEnd">Rise per metre of the full byte. Steeper places are cut.</param>
     /// <param name="cavity">Half width in texels of the surroundings that shade a hollow.</param>
     /// <param name="cavityShade">Loss of lightness for each 10 cm below the surroundings.</param>
+    /// <param name="level">Half width in texels of the hills that the height channel leaves out.</param>
     private static GroundTexture Finish(float[] height, float[] light, float texel, Vector3 tone, float slopeEnd, float structure, int cavity,
-        float cavityShade)
+        float cavityShade, int level = 32)
     {
         // Hollows get less light from the sky than their surroundings.
         var around = Blur(height, cavity);
@@ -300,7 +301,11 @@ public static class GroundTextures
         var broad = Blur(light, Size / 8);
         for (var index = 0; index < Texels; index++)
             light[index] -= .85f * broad[index];
-        var (low, high) = Range(height);
+        // Broad hills would decide alone where two kinds meet. Without them cracks are low and stones are high everywhere.
+        var hills = Blur(height, level);
+        for (var index = 0; index < Texels; index++)
+            hills[index] = height[index] - hills[index];
+        var (middle, spread) = Levels(hills);
         float[] slopeX = new float[Texels], slopeY = new float[Texels];
         for (var y = 0; y < Size; y++)
         for (var x = 0; x < Size; x++)
@@ -318,7 +323,7 @@ public static class GroundTextures
             pixels[index * 4] = Signed(slopeX[index]);
             pixels[index * 4 + 1] = Signed(slopeY[index]);
             pixels[index * 4 + 2] = Signed(light[index]);
-            pixels[index * 4 + 3] = (byte)(255 * Math.Clamp((height[index] - low) / (high - low), 0, 1) + .5f);
+            pixels[index * 4 + 3] = Level((hills[index] - middle) / spread);
         }
         return new(pixels, tone, slopeEnd, structure, (int)MathF.Round(PeriodMeters / (texel * Size)));
 
@@ -335,16 +340,16 @@ public static class GroundTextures
             values[index] -= mean;
     }
 
-    // Single stones and blades must not flatten the height of all others.
-    private static (float Low, float High) Range(float[] values)
+    // Half of all texels lie above the middle, so two kinds with equal shares cover equal parts of the ground.
+    private static (float Middle, float Spread) Levels(float[] values)
     {
-        double sum = 0, squares = 0;
-        foreach (var value in values)
-            (sum, squares) = (sum + value, squares + (double)value * value);
-        var mean = sum / Texels;
-        var spread = Math.Sqrt(Math.Max(1e-12, squares / Texels - mean * mean));
-        return ((float)(mean - 2 * spread), (float)(mean + 2 * spread));
+        var sorted = (float[])values.Clone();
+        Array.Sort(sorted);
+        return (sorted[Texels / 2], .9f * (sorted[3 * Texels / 4] - sorted[Texels / 4]));
     }
+
+    // Nearly even around the middle and flatter toward both ends, which nothing reaches. So the highest stone keeps its shape.
+    private static byte Level(float height) => (byte)(128 + 127 * height / MathF.Sqrt(1 + height * height));
 
     // Three box filters in each direction come close to a round one.
     private static float[] Blur(float[] values, int width)

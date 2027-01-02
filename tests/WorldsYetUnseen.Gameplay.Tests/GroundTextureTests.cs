@@ -31,11 +31,35 @@ internal static class GroundTextureTests
             }
             var broad = BroadContrast(pixels);
             Require(broad < .06, $"{name} keeps broad light and dark areas: {broad:F3}.");
+            HeightsShowStonesAndCracks(name, pixels);
         }
         // Even ripples showed as stripes on the sea floor: the slope matched itself to 18 % some ripples further.
         var sand = StrongestRepeat(textures[(int)GroundKind.Sand].Pixels);
         Require(sand < .10, $"The ripples in the sand repeat like stripes: {sand:F3}.");
         Rejects(() => GroundTextures.Create((GroundKind)GroundTextures.Kinds));
+    }
+
+    // The height decides which of two kinds shows at a place.
+    private static void HeightsShowStonesAndCracks(GroundKind name, byte[] pixels)
+    {
+        var heights = new int[256];
+        for (var at = 3; at < pixels.Length; at += 4)
+            heights[pixels[at]]++;
+        Require(heights[0] + heights[255] == 0, $"{name} cuts {heights[0]} low and {heights[255]} high places.");
+        int middle = 0, below = heights[0];
+        while (below < Size * Size / 2)
+            below += heights[++middle];
+        Require(middle is >= 126 and <= 129, $"{name} would cover more or less ground than its share: middle {middle}.");
+        var (inside, border) = Steps(pixels, 3);
+        Require(border < 1.25 * inside, $"{name} shows a seam in the height: {border:F2} against {inside:F2}.");
+        // Hills of half a metre would hide every crack and stone.
+        var hills = BroadContrast(pixels, 3);
+        Require(hills < .32, $"{name} keeps hills in the height: {hills:F3}.");
+        if (name != GroundKind.Rock)
+            return;
+        // Cracks are the darkest places of rock.
+        var dark = Enumerable.Range(0, Size * Size).OrderBy(index => pixels[index * 4 + 2]).Take(Size * Size / 50).Average(index => pixels[index * 4 + 3] / 255d);
+        Require(dark < .15, $"Cracks in rock are not low: {dark:F2}.");
     }
 
     internal static void EveryGroundShowsItsKind()
@@ -111,14 +135,14 @@ internal static class GroundTextureTests
         return (inside / (2 * Size * (Size - 1)), border / (2 * Size));
     }
 
-    // Spread of the mean lightness of squares an eighth of the texture wide. The eye finds a repeat there first.
-    private static double BroadContrast(byte[] pixels)
+    // Spread of the mean of squares an eighth of the texture wide. The eye finds a repeat there first.
+    private static double BroadContrast(byte[] pixels, int channel = 2)
     {
         const int block = Size / 8;
         var means = new double[64];
         for (var y = 0; y < Size; y++)
         for (var x = 0; x < Size; x++)
-            means[y / block * 8 + x / block] += (pixels[(y * Size + x) * 4 + 2] - 128) / 127d / (block * block);
+            means[y / block * 8 + x / block] += (pixels[(y * Size + x) * 4 + channel] - 128) / 127d / (block * block);
         return Math.Sqrt(means.Average(value => value * value));
     }
 
