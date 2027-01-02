@@ -7,21 +7,25 @@ public readonly record struct EngineMix(float Rumble, float Roar);
 public static class CraftExhaust
 {
     public const string RecipeId = "wyu.craft-exhaust.v1";
-    private const float ReferenceRadius = 4096, OrbitMeters = 160;
+    private const float ReferenceRadius = 4096;
 
     /// <summary>Pressure of the air from 1 at the sea to 0 in orbit. It follows the same squeezed heights as the clouds: what is
     /// the top of a thundercloud in the sky has the pressure of 11.5 km.</summary>
     /// <param name="altitudeMeters">Height above the reference radius in the game.</param>
-    public static float AirPressure(double altitudeMeters, double planetRadiusMeters)
+    /// <param name="airScale">See <see cref="ReferencePlanet.AirScale"/>.</param>
+    /// <param name="orbitMeters">See <see cref="ReferencePlanet.OrbitMeters"/>.</param>
+    public static float AirPressure(double altitudeMeters, double airScale, double orbitMeters)
     {
         if (!double.IsFinite(altitudeMeters))
             throw new ArgumentOutOfRangeException(nameof(altitudeMeters));
-        if (!(planetRadiusMeters >= 1) || !double.IsFinite(planetRadiusMeters))
-            throw new ArgumentOutOfRangeException(nameof(planetRadiusMeters));
-        var top = OrbitMeters * (float)(planetRadiusMeters / ReferenceRadius);
+        if (!(airScale > 0) || !double.IsFinite(airScale))
+            throw new ArgumentOutOfRangeException(nameof(airScale));
+        if (!(orbitMeters >= 1) || !double.IsFinite(orbitMeters))
+            throw new ArgumentOutOfRangeException(nameof(orbitMeters));
+        var top = (float)orbitMeters;
         var altitude = (float)Math.Clamp(altitudeMeters, 0, top);
         // The last air leaves over the third of the way below the orbit.
-        return MathF.Exp(-ReferenceCloudLayers.RealAltitude(altitude, (float)planetRadiusMeters) / 8_400) * Smooth(3 * (1 - altitude / top));
+        return MathF.Exp(-ReferenceCloudLayers.RealAltitude(altitude, ReferenceRadius * (float)airScale) / 8_400) * Smooth(3 * (1 - altitude / top));
     }
 
     /// <summary>A crew hears its engine through the hull at any height. The roar outside needs air.</summary>
