@@ -121,6 +121,7 @@ internal static partial class GameHost
             {
                 overlay = new AlphaOverlay(activateOwner: true);
                 _ = VolumeExploration.PrepareFirstStepsAsync(token);
+                _ = VolumeExploration.PrepareWorldAsync();
                 AlphaWindow.TryOpen(ref settings);
             }
             if (constructionContinue || terrainEditFeedback || NativeSummitPerformance.Current is not null)
@@ -168,6 +169,7 @@ internal static partial class GameHost
                 return;
             }
 
+            var setupStarted = BiomeMeasurements.Start();
             string? skyEffectsReason = null;
             var skyEffectsFromSettings = false;
             if (!scripted && volumeAurora is null)
@@ -323,7 +325,10 @@ internal static partial class GameHost
                 LooseBodyFleetOwner.BodyContactsRequested);
             diagnostics?.Enter("GraphicsStartup");
             diagnostics?.CheckGraphics();
+            BiomeMeasurements.Write("world-setup", setupStarted);
+            var graphicsStarted = BiomeMeasurements.Start();
             await renderHost.NearAsync(terrain, token).ConfigureAwait(false);
+            BiomeMeasurements.Write("graphics-start", graphicsStarted);
             renderer = renderHost.Active;
             diagnostics?.Write("adapter", renderer.ReadDiagnostics().Adapter?.Description);
             if (!scripted && slot?.NeedsInventoryImport == true)
