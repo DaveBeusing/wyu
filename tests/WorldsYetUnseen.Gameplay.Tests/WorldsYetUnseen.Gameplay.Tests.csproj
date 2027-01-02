@@ -21,6 +21,8 @@
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyBindings.cs" Link="KeyBindings.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/KeyInput.cs" Link="KeyInput.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/MenuKeys.cs" Link="MenuKeys.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/MenuEvents.cs" Link="MenuEvents.cs" />
+    <Compile Include="../../src/WorldsYetUnseen.Client/GamePages.cs" Link="GamePages.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/BuildStrip.cs" Link="BuildStrip.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/DeviceTarget.cs" Link="DeviceTarget.cs" />
     <Compile Include="../../src/WorldsYetUnseen.Client/DeviceWork.cs" Link="DeviceWork.cs" />

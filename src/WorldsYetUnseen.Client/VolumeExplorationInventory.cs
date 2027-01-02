@@ -12,8 +12,7 @@ internal sealed partial class VolumeExploration
     private const double InventoryReach = 3;
     private const double InventoryEyeHeight = 1.2;
     private readonly Guid _inventorySession = Guid.NewGuid();
-    // The present panel has no mouse. Its room only sets how far Page Up and Page Down go.
-    private static readonly InterfacePage PanelRoom = InterfacePage.Fit(1920, 1080);
+    private readonly GamePages _pages = new(overlay?.Interface, text => overlay?.Menu = text, text => overlay?.Mirror = text, wanted => window.SetTextInput(wanted));
     private readonly PackScreen _pack = new();
     private MenuState? _packShown;
     private string? _packText;
@@ -31,15 +30,14 @@ internal sealed partial class VolumeExploration
     {
         PackCommand? command = null;
         if (_pack.IsOpen)
-            command = _pack.Handle(MenuKeys.Read(input), Keys, input.TransitionLoss);
+            command = _pack.Handle(_pages.Read(input), Keys, _pages.IsInterrupted(input));
         else if (Keys.Pressed(input, GameKey.Inventory))
             _pack.Open();
         else
             return false;
         if (!_pack.IsOpen)
         {
-            if (overlay is not null)
-                overlay.Menu = null;
+            _pages.Close();
             return true;
         }
         if (command is { } wanted)
@@ -51,10 +49,10 @@ internal sealed partial class VolumeExploration
         if (ReadInventory() is { } root && overlay is not null)
         {
             var near = root.Items.Containers.Where(owner => InReach(player.Position, owner.Position)).ToImmutableArray();
-            var state = _pack.Show(new(root.Items, _published.TerrainRevision, player.Position, near, slot?.ReadOnly != false), Keys, PanelRoom);
+            var state = _pack.Show(new(root.Items, _published.TerrainRevision, player.Position, near, slot?.ReadOnly != false), Keys, _pages.Room);
             if (!ReferenceEquals(state, _packShown))
                 (_packShown, _packText) = (state, PackScreen.Panel(state));
-            overlay.Menu = _packText;
+            _pages.Show(state, _packText!);
         }
         return true;
     }

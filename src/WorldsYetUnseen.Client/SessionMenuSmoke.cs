@@ -513,7 +513,8 @@ internal static class SessionMenuSmoke
         Require([MenuEvent.Press(MenuKey.Other, (int)InputControl.K), MenuEvent.Type(new('ä'))], new(7,
             [.. Keys(InputControl.K).Events, Mouse(InputEventKind.CharacterTyped, InputControl.None) with { Device = InputDevice.Keyboard, Character = new('ä') }], [], null, false));
         Require([MenuEvent.Press(MenuKey.Next, (int)InputControl.Tab)], Keys(InputControl.Tab));
-        Require([MenuEvent.Press(MenuKey.Other, (int)InputControl.RightShift), MenuEvent.Press(MenuKey.Previous, (int)InputControl.Tab)], Keys(InputControl.RightShift, InputControl.Tab));
+        // Both sides of Shift and Ctrl are one key, as in the settings.
+        Require([MenuEvent.Press(MenuKey.Other, (int)InputControl.LeftShift), MenuEvent.Press(MenuKey.Previous, (int)InputControl.Tab)], Keys(InputControl.RightShift, InputControl.Tab));
         Require([MenuEvent.Press(MenuKey.Previous, (int)InputControl.Tab)], Keys(InputControl.Tab) with { HeldControls = [InputControl.LeftShift, InputControl.Tab] });
         if (!MenuEvents.IsInterrupted(FocusLoss(InputControl.Enter)) || !MenuEvents.IsInterrupted(Keys() with { TransitionLoss = true }) || MenuEvents.IsInterrupted(Keys(InputControl.Enter)))
             throw new InvalidOperationException("Lost input must interrupt the menus, and only lost input.");
