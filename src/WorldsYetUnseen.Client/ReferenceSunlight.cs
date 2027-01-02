@@ -14,6 +14,9 @@ internal static class ReferenceSunlight
     /// <summary>Fine structure on the ground and on cave walls. It needs the sunlight. WYU_TERRAIN_GRAIN=off leaves both smooth.</summary>
     internal static bool Grain { get; } = Enabled && IsEnabled(Environment.GetEnvironmentVariable("WYU_TERRAIN_GRAIN"));
 
+    /// <summary>Ribs, ledges and broken faces on rock walls. They build on the fine structure. WYU_TERRAIN_CLIFFS=off leaves them out.</summary>
+    internal static bool Cliffs { get; } = Grain && IsEnabled(Environment.GetEnvironmentVariable("WYU_TERRAIN_CLIFFS"));
+
     /// <summary>Warm sunlight and blue skylight instead of gray light. WYU_SUN_COLOR=off keeps the gray light.</summary>
     internal static bool Color { get; } = Enabled && IsEnabled(Environment.GetEnvironmentVariable("WYU_SUN_COLOR"));
 
@@ -33,7 +36,7 @@ internal static class ReferenceSunlight
     }
 
     internal static VolumeCamera Apply(VolumeCamera camera, ulong tick, double fraction, bool orbitDemo = false,
-        bool propShadows = false)
+        bool propShadows = false, double groundRadiusMeters = 0)
     {
         var sun = camera.Sky?.SunDirection ??
             (orbitDemo ? OrbitDemoPreset.SunDirection(tick, fraction) : ReferenceWeather.SunDirection(tick, fraction));
@@ -67,6 +70,7 @@ internal static class ReferenceSunlight
             PropShadows = propShadows && sunlight.Direct.X > 0,
             PropSunlight = Props,
             TerrainGrain = Grain,
+            TerrainCliffRadiusMeters = Cliffs ? (float)groundRadiusMeters : 0,
         };
     }
 

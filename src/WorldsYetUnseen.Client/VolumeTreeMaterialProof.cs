@@ -98,6 +98,8 @@ internal static class VolumeTreeMaterialProof
             "Plants and rocks must follow the sun by day and stay in the ambient light at night.");
         Require(day.TerrainGrain == ReferenceSunlight.Grain && night.TerrainGrain == ReferenceSunlight.Grain,
             "The ground must keep its fine structure by day and night.");
+        Require(ReferenceSunlight.Apply(camera, 9000, 0, groundRadiusMeters: 8192) ==
+            day with { TerrainCliffRadiusMeters = ReferenceSunlight.Cliffs ? 8192 : 0 }, "Rock walls must need the ground radius and change no other input.");
     }
 
     private static void Require(bool condition, string message)

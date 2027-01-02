@@ -64,6 +64,10 @@ it. In Summit Sea sand shows 45 % and snow 30 %, because the same bumps look dir
 blends with the same shares as the colors, see `ReferenceClimate.Surface`. `Color` stays opaque, and the globe uses
 only that one.
 
+Steep ground also shows ribs, ledges and broken faces of 3 to 50 m, so that walls 200 m to 3 km away look like rock
+(`VolumeCamera.TerrainCliffRadiusMeters`). They use the same strength, so snow shows less of them. Cave worlds have none,
+because their walls would change from the sun to the lamp. `WYU_TERRAIN_CLIFFS=off` before the start leaves them out.
+
 On the reference machine an engine build of 31 December 2026 needed 0.06 ms more GPU time for each picture of open
 ground and 0.10 to 0.20 ms more where a cave wall filled it. In the cave the GPU ran at 230 to 1,070 MHz. All with full
 strength at 1920 x 1080. Time and look of this version in the game are NOT RUN.
