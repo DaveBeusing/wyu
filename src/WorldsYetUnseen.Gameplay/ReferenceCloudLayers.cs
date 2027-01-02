@@ -40,7 +40,7 @@ public static class ReferenceCloudLayers
     public static readonly CloudGenus Cirrus = new("Cirrus", 8000, 9500, .4f, 0, 0);
     public static readonly CloudGenus Cirrostratus = new("Cirrostratus", 8000, 9500, 1.2f, 0, 0);
 
-    // The lowest possible cloud base stands clear of the highest mountain, the highest top below the orbit at 160 m.
+    // The lowest possible cloud base stands clear of the highest mountain, the highest top far below the orbit at 500 m.
     private const float ReferenceRadius = 4096, LowestBase = 82, HighestTop = 148;
     // Above mountains of 800 m. Fair-weather clouds lie in front of the peaks, and everything ends below the orbit at 1,900 m.
     private const float HighMountainLowestBase = 450, HighMountainHighestTop = 1300;

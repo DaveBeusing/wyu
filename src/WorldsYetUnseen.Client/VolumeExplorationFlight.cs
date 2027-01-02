@@ -16,7 +16,7 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     private ProceduralRenderHost? _flightRenderHost;
-    private PlanetVector? _flightPad;
+    private FlightWeather? _flightWeather;
 
     private VolumePublicationInfo? ReadCurrentOrbitalSource() =>
         _ports.Committed.Read().Root is VolumeWorldRoot root ? root.Terrain : null;
@@ -36,7 +36,10 @@ internal sealed partial class VolumeExploration
         ProceduralFlightPhase.Descent => "return", ProceduralFlightPhase.FinalApproach => "landing", _ => "diagnostic",
     };
 
-    private double OrbitMeters => reference?.OrbitMeters ?? 160 * Descriptor.RadiusMeters / ReferencePlanet.RadiusMeters;
+    // The pad of another landing place is known only after its ground is loaded. Two metres of slow approach allow for this.
+    private const double ArrivalTolerance = 1;
+
+    private double OrbitMeters => reference?.OrbitMeters ?? ReferencePlanet.OrbitHeight * Descriptor.RadiusMeters / ReferencePlanet.RadiusMeters;
 
     private static FlightReadings ReadFlight(ProceduralFlight flight, bool aborted = false) =>
         new((FlightLeg)flight.Phase, flight.Height, Length(flight.State.Velocity), aborted);
@@ -44,12 +47,15 @@ internal sealed partial class VolumeExploration
     private double FlightFloor(PlanetVector place) => cave is null ? planet.FlightFloor(place) : 0;
     private double FlightBoundary(PlanetVector place) => Descriptor.RadiusMeters + FlightFloor(place) + LandingFootprint.OuterHeight;
 
+    // A player exists from the first step on. A recording flies before that, from the confirmed start of a new world. It must not
+    // take the step: ground without the player is refused, and a coast route loads the ground of another coast.
+    private bool HasFlightPlayer => Recorder is not null || _ports.Committed.Read().Root is VolumeWorldRoot { Player: not null };
+
     private async Task<(PlanetWalkState Player, bool Quit)> FlyAsync(VolumeStreamingCoordinator terrain,
         ProceduralRenderHost renderHost, PlanetWalkState player, PlanetVector? scriptedAnchor, bool scripted,
         CancellationToken token, bool abortAtFar = false)
     {
-        if (slot is null || slot.ReadOnly ||
-            _ports.Committed.Read().Root is not VolumeWorldRoot { Player: not null })
+        if (slot is null || slot.ReadOnly || !HasFlightPlayer)
         {
             Notice("Flight needs a writable world and a verified player pose.", HudTopic.Flight, HudSeverity.Warning);
             return (player, false);
@@ -113,7 +119,13 @@ internal sealed partial class VolumeExploration
         var orbitalEpoch = 0UL;
         var orbitalGroups = 0;
         var orbitalHorizon = false;
-        var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading, OrbitMeters);
+        // Only a recorded route names another place. A player always returns to the pad.
+        var landingPlace = _sceneView?.Landing;
+        var flight = new ProceduralFlight(Descriptor.RadiusMeters, pad, player.Heading, OrbitMeters, landingPlace);
+        var (arrival, arrivalCenter, arrivalAnchor) = (player, center, anchor);
+        if (landingPlace is { } place)
+            (arrival, arrivalCenter, arrivalAnchor) = (player with { Position = place },
+                LandingFootprint.CoverageCenter(Descriptor, place, FlightFloor(place)), place);
         if (scripted)
             FlightTrace("launch", flight, revision, digest);
         // The globe shows the same hills as the ground, so the horizon stays in place when the view changes.
@@ -141,10 +153,11 @@ internal sealed partial class VolumeExploration
         var returnSkyChecked = false;
         var orbitPressurePrepared = false;
         var previousPhase = flight.Phase;
+        var orbitStepDrawn = false;
         using var returnCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         FlightReturnTerrain? returnTerrain = null;
         _flightRenderHost = renderHost;
-        _flightPad = pad;
+        _flightWeather = flight.Weather;
         try
         {
             while (flight.Phase != ProceduralFlightPhase.Landed)
@@ -160,7 +173,7 @@ internal sealed partial class VolumeExploration
                     return (player, true);
                 }
                 if (ReadHealthyRenderer(renderHost.Active).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
-                    !scripted && !window.Read().Focused)
+                    !scripted && Recorder is null && !window.Read().Focused)
                 {
                     SuspendAudio();
                     await Task.Delay(16, token).ConfigureAwait(false);
@@ -175,16 +188,20 @@ internal sealed partial class VolumeExploration
                 SkyPixels[]? beforeSky = null;
                 for (var step = 0; step < steps; step++)
                 {
-                    var next = flight.Propose();
+                    // A recording draws the step of a change of view with both renderers.
+                    var repeats = orbitStepDrawn && !usedFar;
+                    var next = repeats ? flight.State : flight.Propose();
                     if (far && Length(next.Position) <= FlightBoundary(next.Position))
                     {
+                        if (Recorder is { } recording && recording.DrawnTick != flight.Tick)
+                            break;
                         SkyMeasurements.BeginHandoff("to-ground");
                         transitionStarted = BiomeMeasurements.Start();
                         transition = "to-ground";
                         var handoffStarted = MeasureR09 ? Stopwatch.GetTimestamp() : 0;
                         // Freeze flight at the normal return boundary before starting measured Recovery.
                         if (recoveryAtHandoff)
-                            returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, player, center, revision, texturedOrbit,
+                            returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, arrival, arrivalCenter, revision, texturedOrbit,
                                 returnCancellation.Token, handoffStarted).ConfigureAwait(false);
                         if (skySmoke)
                         {
@@ -210,8 +227,8 @@ internal sealed partial class VolumeExploration
                             recoveryTiming is null ? null : recoveryTiming.RecordGroundRendererStarted);
                         try
                         {
-                            await LoadAsync(terrain, renderHost.Active, player.Position, player.Heading, prepared.View.Frame, token,
-                                coverageCenter: center, flightCamera: flight.State.Position, supportCells: LandingFootprint.SupportCells,
+                            await LoadAsync(terrain, renderHost.Active, arrival.Position, player.Heading, prepared.View.Frame, token,
+                                coverageCenter: arrivalCenter, flightCamera: flight.State.Position, supportCells: LandingFootprint.SupportCells,
                                 rendererReady: nearReady, returnTerrain: prepared,
                                 flightTick: checked(_environmentTick + (ulong)flight.Tick), handoffStarted: handoffStarted,
                                 warpReturn: warpReadback is null ? null : new(warpReadback, flight.Tick, digest, pad)).ConfigureAwait(false);
@@ -229,9 +246,12 @@ internal sealed partial class VolumeExploration
                             beforeSky = null;
                             handoffTick = null;
                         }
-                        if (_published.TerrainRevision != revision || !TryFlightPad(terrain, anchor, out var returned,
-                                out var returnedDigest, out blocked) || returnedDigest != digest || Length(Subtract(pad, returned)) > 0.01)
+                        if (_published.TerrainRevision != revision || !TryFlightPad(terrain, arrivalAnchor, out var returned,
+                                out var returnedDigest, out blocked) || returnedDigest != digest ||
+                            Length(Subtract(landingPlace ?? pad, returned)) > (landingPlace is null ? 0.01 : ArrivalTolerance))
                             throw new InvalidOperationException($"Landing coverage or revision changed ({blocked}).");
+                        if (landingPlace is not null)
+                            pad = returned;
                         if (scripted)
                         {
                             // A ray outside the admitted volume must fail closed before the descent proceeds.
@@ -240,16 +260,24 @@ internal sealed partial class VolumeExploration
                                 throw new InvalidOperationException("An unstreamed landing approach was admitted.");
                             FlightTrace("near-return", flight, revision, digest);
                         }
+                        if (Recorder is not null)
+                            break;
                     }
 
                     if (flight.Phase == ProceduralFlightPhase.FinalApproach)
                         next = ResolveTouchdown(terrain, flight.State, next, pad, revision);
                     _ = checked(_environmentTick + (ulong)flight.Tick + 1);
-                    flight.Accept(next);
+                    if (!repeats)
+                        flight.Accept(next);
                     acceptedAt = Stopwatch.GetTimestamp();
 
                     if (!far && !usedFar && Length(next.Position) > FlightBoundary(next.Position))
                     {
+                        if (Recorder is not null && !orbitStepDrawn)
+                        {
+                            orbitStepDrawn = true;
+                            break;
+                        }
                         if (SkyMeasurements.Enabled)
                         {
                             var measuredTick = checked(_environmentTick + (ulong)flight.Tick);
@@ -328,13 +356,15 @@ internal sealed partial class VolumeExploration
                         break;
                     }
                 }
+                if (landingPlace is not null)
+                    _flightWeather = flight.Weather;
                 ObserveFlightAudio(flight, player.Heading);
                 var frameStarted = far && flight.Phase == ProceduralFlightPhase.Orbit ? BiomeMeasurements.Start() : 0;
                 var sequence = ++_sequence;
                 var renderer = renderHost.Active;
                 OrbitMaterialHost?.RetryMaterials(renderer, sequence);
                 var tick = checked(_environmentTick + (ulong)flight.Tick);
-                var fraction = heldRoute is not null || SkyMeasurements.Enabled ||
+                var fraction = heldRoute is not null || SkyMeasurements.Enabled || Recorder is not null ||
                     acceptedAt == 0 || flight.Phase == ProceduralFlightPhase.Landed ? 1 :
                     Math.Clamp(Stopwatch.GetElapsedTime(acceptedAt).TotalSeconds * 60, 0, 1);
                 var presentationTick = fraction == 1 ? tick : tick - 1;
@@ -395,7 +425,7 @@ internal sealed partial class VolumeExploration
                     BiomeQueryCounters.Current?.Frame(far ? "orbit" : "flight-near",
                         far ? orbitalEpoch : _published.View.RendererEpoch, far ? 0 : _published.Generation, globeIdle: far);
                     orbitalHorizonHostEligible = far && renderHost.LastOrbitalHorizonHostEligible;
-                    if (scripted || flight.Phase == ProceduralFlightPhase.Landed)
+                    if (scripted || Recorder is not null || flight.Phase == ProceduralFlightPhase.Landed)
                     {
                         await FlightPresentationWait.WaitAsync(
                             waitToken => renderer.WaitForPresentedAsync(sequence, waitToken).AsTask(),
@@ -519,10 +549,16 @@ internal sealed partial class VolumeExploration
                     nextHeldView++;
                 }
                 if (far && returnTerrain is null && !recoveryAtHandoff)
-                    returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, player, center, revision, texturedOrbit, returnCancellation.Token).ConfigureAwait(false);
+                    returnTerrain = await PrepareFlightReturnAsync(terrain, renderHost, arrival, arrivalCenter, revision, texturedOrbit, returnCancellation.Token).ConfigureAwait(false);
                 if (abortAtFar && far)
                     return (player, true);
-                if (!scripted)
+                if (Recorder is { } recorder)
+                {
+                    if (transition is not null)
+                        recorder.Change(transition);
+                    await recorder.FrameAsync(renderer, flight, far, token).ConfigureAwait(false);
+                }
+                else if (!scripted)
                 {
                     if (overlay is not null)
                         overlay.Performance = AppendAuroraStatus(renderer, null);
@@ -534,7 +570,7 @@ internal sealed partial class VolumeExploration
         {
             EndFlightAudio();
             _flightRenderHost = null;
-            _flightPad = null;
+            _flightWeather = null;
             renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {
@@ -548,6 +584,9 @@ internal sealed partial class VolumeExploration
         }
         if (!flight.CompletedOrbit || !usedFar || far)
             throw new InvalidOperationException("Flight did not complete the near/far/near orbital route.");
+        // The recorded flight ends here. The player of the world never left the start, so there is no landing to save.
+        if (landingPlace is not null)
+            return (player, false);
         var landing = new ProceduralLanding(flight.State.Position, revision, flight.Tick);
         var position = await PublishLandingAsync(terrain, player, landing, token).ConfigureAwait(false);
         _environmentTick = checked(_environmentTick + (ulong)flight.Tick);

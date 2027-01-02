@@ -59,13 +59,26 @@ internal sealed partial class AlphaOverlay : IDisposable
     {
         set
         {
-            _menu = value;
+            _menu = Silent ? null : value;
             Interface?.SetSidebar(value);
         }
     }
 
     /// <summary>The words of a screen that <see cref="Interface"/> draws in another form.</summary>
-    internal string? Mirror { set => _menu = value; }
+    internal string? Mirror { set => _menu = Silent ? null : value; }
+    internal string? Performance { set => _performance = Silent ? null : value; }
+    /// <summary>Keeps the panels and the interface in the game empty from now on.</summary>
+    internal bool Silent
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value)
+                (_menu, _performance) = (null, null);
+            Interface?.SetSilent(value);
+        }
+    }
     /// <summary>The look from the settings. Only <see cref="Interface"/> has one.</summary>
     internal InterfaceSettings Look
     {
@@ -75,8 +88,6 @@ internal sealed partial class AlphaOverlay : IDisposable
                 Interface.Look = value;
         }
     }
-
-    internal string? Performance { set => _performance = value; }
     internal bool Reticle
     {
         set

@@ -297,13 +297,13 @@ internal sealed partial class VolumeExploration
     }
 
     private async Task<BarrierStamp> PublishScanTerrainAsync(VolumeStreamingCoordinator terrain, PlanetVector position, CancellationToken token,
-        ulong revision = 1)
+        ulong revision = 1, int supportCells = 8)
     {
-        var selection = SelectTerrain(position, East);
+        var selection = SelectTerrain(position, East, supportCells: supportCells);
         Check(terrain.View.Frame.TryRebase(position, out var frame), "Scan fixture frame refused.");
         var view = terrain.ChangeView(frame, 1);
         Check(terrain.ConfirmMask(view), "Scan fixture mask refused.");
-        Check(terrain.TryStage(VolumeWorkClass.Movement, selection, 0, revision, MeshBytes, Charge(selection), Field, out var staged) ==
+        Check(terrain.TryStage(VolumeWorkClass.Movement, selection, _published.TerrainRevision, revision, MeshBytes, Charge(selection), Field, out var staged) ==
             VolumeAdmission.Accepted && staged is not null, "Scan fixture terrain refused.");
         using var work = staged!;
         Check(await ExecuteTerrainAsync(work, token).ConfigureAwait(false), "Scan fixture terrain failed.");

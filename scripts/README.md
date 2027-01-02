@@ -70,6 +70,8 @@ starts single runs. `fog`, `brightness`, `waypoints` and `power` use the world o
 `sharp` also uses the world of `menus`. `autosave` starts only when it is named: the game saves by itself after five minutes,
 so the run takes almost six.
 
+`--flight` judges a [recorded flight](../docs/recorded-flight.md) or compares two. It starts no game.
+
 `--game-interface` starts every run with the interface inside the game instead of the separate panels. Each run then also
 fails when the game goes back to the panels. The checks then use the pages inside the game for worlds, settings and leaving. `--only interface` measures that interface in about three minutes, with or
 without this option: one flight from takeoff to landing without a picture that lacks its display or instruments, the CPU time of each new picture, and the

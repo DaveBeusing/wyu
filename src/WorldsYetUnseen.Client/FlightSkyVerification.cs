@@ -62,10 +62,11 @@ internal static class FlightSkyVerification
             }
             var eye = Raise(flight.State.Position, 2.6);
             if (phase is ProceduralFlightPhase.Ascent or ProceduralFlightPhase.Descent or ProceduralFlightPhase.FinalApproach)
-                Require(Length(Subtract(VolumeExploration.WeatherPosition(eye, pad), eye)) < 0.01,
-                    "Above the pad a flight must show the weather at the craft.");
+                Require(flight.Weather.Cloudiness(clouds, start, 0) == FlightWeather.At(pad).Cloudiness(clouds, start, 0) &&
+                    flight.Weather.Biome(clouds) == FlightWeather.At(pad).Biome(clouds),
+                    "Above the pad a flight must show the weather of the pad.");
             var now = start + (ulong)flight.Tick;
-            var frame = Look(weather, clouds, eye, pad, now);
+            var frame = Look(weather, clouds, eye, flight.Weather, now);
             RequireSteady(previous, frame, now - tick, $"seed {seed}, start {start}, {phase}, flight tick {flight.Tick}");
             (previous, tick) = (frame, now);
         }
@@ -95,7 +96,7 @@ internal static class FlightSkyVerification
             }
         }
 
-        Frame Look(ReferenceWeather near, ReferenceWeather slow, PlanetVector eye, PlanetVector? flightPad, ulong now)
+        Frame Look(ReferenceWeather near, ReferenceWeather slow, PlanetVector eye, FlightWeather? shown, ulong now)
         {
             var up = Vector3.Normalize(ProceduralGlobe.Float(eye));
             var forward = Vector3.Normalize(Vector3.Cross(up, Vector3.UnitX));
@@ -103,14 +104,14 @@ internal static class FlightSkyVerification
             var sky = ReferenceSky.Create(eye, forward, up, ProceduralGlobe.FieldOfView, seed, now, 0, air.FogOpacity,
                 radius: planet.Descriptor.RadiusMeters, air: planet.AirScale);
             sky = VolumeAuroraProfile.Apply(VolumeAuroraProfile.SelectBackground(sky, now, 0), seed, now, 0, Options);
-            var place = VolumeExploration.WeatherPosition(eye, flightPad);
-            Require(VolumeCloudProfile.TryApply(sky, seed, now, 0, (float)ReferenceCloudWeather.EvaluateCloudiness(slow, place, now, 0),
-                slow.EvaluateCloudBiome(place), Options, out sky) &&
-                VolumeGroundFogProfile.TryApply(sky, place, now, 0, slow, out sky), "The flight has no clouds or fog.");
+            var regional = shown ?? FlightWeather.At(eye);
+            Require(VolumeCloudProfile.TryApply(sky, seed, now, 0, regional.Cloudiness(slow, now, 0),
+                regional.Biome(slow), Options, out sky) &&
+                VolumeGroundFogProfile.TryApply(sky, eye, now, 0, slow, out sky, flight: regional), "The flight has no clouds or fog.");
             var camera = ReferenceSunlight.Apply(new VolumeCamera(default, eye, forward, up, ProceduralGlobe.FieldOfView,
                 0.08f, 210, air.Tint, air.Sky) { Sky = sky }, now, 0);
             RenderWater? water = planet.HasSea ? ReferenceWater.Create(planet, eye, sky,
-                (float)ReferenceCloudWeather.EvaluateCloudiness(slow, place, now, 0), now, 0) : null;
+                regional.Cloudiness(slow, now, 0), now, 0) : null;
             return new(sky, camera.Sunlight!.Value, air.Sky, water);
         }
     }
@@ -126,8 +127,7 @@ internal static class FlightSkyVerification
             Math.Abs(before.Sky.Celestial!.Value.StarRadiance - after.Sky.Celestial!.Value.StarRadiance) < 0.1f,
             $"The light or the stars jumped: {place}.");
         var (a, b) = (before.Sky.CloudLayers!.Value, after.Sky.CloudLayers!.Value);
-        // The climb on Summit Sea is twice as high in the same time, so it crosses the regions of the weather twice as fast.
-        var limit = before.Water is null ? 0.05f : 0.1f;
+        const float limit = 0.05f;
         Require(Steady(a.Low, b.Low, limit) && Steady(a.Middle, b.Middle, limit) && Steady(a.High, b.High, limit), $"The clouds jumped: {place}.");
         Require(Math.Abs(before.Sky.GroundFog!.Value.Density - after.Sky.GroundFog!.Value.Density) < 0.05f, $"The mist jumped: {place}.");
         if (before.Water is not { } sea || after.Water is not { } next)

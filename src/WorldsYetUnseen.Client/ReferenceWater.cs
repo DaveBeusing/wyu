@@ -184,8 +184,8 @@ internal sealed partial class VolumeExploration
             throw new ArgumentOutOfRangeException(nameof(clock));
         clock = (tick, fraction);
         // The clouds of the sky, whose clock is slower than that of the regional weather.
-        var cloudiness = _opticalWeather is null ? 0 : (float)ReferenceCloudWeather.EvaluateCloudiness(_opticalWeather,
-            WeatherPosition(camera.Position, _flightPad), clock.Tick, clock.Fraction);
+        var cloudiness = _opticalWeather is null ? 0 : (_flightWeather ?? FlightWeather.At(camera.Position))
+            .Cloudiness(_opticalWeather, clock.Tick, clock.Fraction);
         return ReferenceWater.Create(planet, camera.Position, sky, cloudiness, clock.Tick, clock.Fraction) with
         {
             Lakes = VisibleLakes(reference, camera.Position),

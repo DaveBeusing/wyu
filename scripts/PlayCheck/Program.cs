@@ -3,11 +3,14 @@ using System.Text;
 using WorldsYetUnseen.PlayCheck;
 
 const int QuietSeconds = 60, QuietLimitSeconds = 600, BusyLimitSeconds = 900;
+if (args is ["--flight", ..])
+    return FlightCheck.Run(args[1..]);
 var gameInterface = args.Contains(Checks.InterfaceOption, StringComparer.Ordinal);
 args = [.. args.Where(static value => value != Checks.InterfaceOption)];
 if (args is not ([_, _] or [_, _, "--only", _]))
 {
     Console.Error.WriteLine("Usage: PlayCheck <WorldsYetUnseen.Client.exe> <new output directory> [--only run,run] [--game-interface]");
+    Console.Error.WriteLine(FlightCheck.Usage);
     foreach (var run in Checks.All)
         Console.Error.WriteLine($"  {run.Name,-14} about {run.Seconds} s{(run.OnRequest ? ", only with --only" : "")}");
     Console.Error.WriteLine($"  all other runs: about {Checks.All.Where(static run => !run.OnRequest).Sum(static run => run.Seconds) / 60d:0.0} min in the foreground");

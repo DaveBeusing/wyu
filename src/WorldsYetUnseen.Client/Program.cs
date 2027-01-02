@@ -177,6 +177,16 @@ internal static class Program
             }
             args = sceneView.Arguments;
         }
+        if (args is ["--flight-recording", ..])
+        {
+            sceneView = FlightRecorder.Parse(args);
+            if (sceneView is null)
+            {
+                Console.Error.WriteLine(FlightRecorder.Usage);
+                return 2;
+            }
+            args = sceneView.Arguments;
+        }
         if (args is ["--volume-aurora-contract-proof"])
             return VolumeAuroraProof.Run();
         if (args is ["--volume-aurora", ..])
@@ -622,12 +632,14 @@ internal static class Program
         }
         catch (Exception error)
         {
+            sceneView?.Recorder?.Fail(error);
             if (error is OperationCanceledException cancelled)
                 Console.Error.WriteLine(ExplorationCancellation.Describe(guardAllowance.TotalMilliseconds,
                     System.Diagnostics.Stopwatch.GetElapsedTime(guardStarted).TotalMilliseconds,
                     guard.Token, consoleCancellation.Token, cancelled.CancellationToken));
             Console.Error.WriteLine(error);
-            if (terrainEditFeedback)
+            // Nobody watches a recording, so it ends without a dialog.
+            if (terrainEditFeedback || sceneView?.Recorder is not null)
                 diagnostics?.Write("fault", error.ToString());
             else
                 diagnostics?.Report(error);
