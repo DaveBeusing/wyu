@@ -230,6 +230,7 @@ internal static class StartScreensTests
         player.Press(MenuKey.Escape);
         Check(player.Page == "worlds" && worlds.Log.Length == 0, "Escape keeps the name");
         player.Press(MenuKey.Other, InputControl.F2);
+        player.Press(MenuKey.End);
         player.Type(" 2");
         Check(worlds.Log == "rename:b:Beta 2" && player.Page == "worlds" && player.State.Page.Notice == "World name saved.", $"The name is saved: {worlds.Log}");
         Check(player.State.Selected?.Id == StartPages.RowOf("b"), "The world stays selected");

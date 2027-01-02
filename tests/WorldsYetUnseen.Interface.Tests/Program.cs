@@ -83,6 +83,7 @@ internal static class Program
             (nameof(MenuTests.FastSteppingCountsEveryPress), MenuTests.FastSteppingCountsEveryPress),
             (nameof(MenuTests.AKeyEndsAHeldMouseButton), MenuTests.AKeyEndsAHeldMouseButton),
             (nameof(MenuTests.AShortcutIsNotTypedIntoItsField), MenuTests.AShortcutIsNotTypedIntoItsField),
+            (nameof(MenuTests.AnotherTextTakesThePlaceOfAMarkedOne), MenuTests.AnotherTextTakesThePlaceOfAMarkedOne),
             (nameof(MenuTests.AQuestionEndsOrStartsAgainWhenItChanges), MenuTests.AQuestionEndsOrStartsAgainWhenItChanges),
             (nameof(MenuTests.TwoListsShareOneFocus), MenuTests.TwoListsShareOneFocus),
             (nameof(MenuTests.InvalidPagesAreRefused), MenuTests.InvalidPagesAreRefused),
