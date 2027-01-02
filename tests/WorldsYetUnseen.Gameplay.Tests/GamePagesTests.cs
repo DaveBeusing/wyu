@@ -130,6 +130,10 @@ internal static class GamePagesTests
         Show();
         Check(host is { Mirror: null } && host.Panel!.StartsWith("Workbench\n", StringComparison.Ordinal), $"The panel shows {host.Panel}");
         Check(host.Pages.Read(host.Click()).Length == 0 && host.Pages.Read(host.Key(InputControl.N), text: true).Length == 2, "The panel has other input than before");
+        var words = host.Panel;
+        host.Panel = "A notice of the game";
+        Show();
+        Check(host.Panel == words, "A notice stays in the place of an open page");
         host.Pages.Show(bench.Show(), "name", text: true);
         Check(!host.Typing, "The panel reads the keys itself");
         host.Pages.Close();

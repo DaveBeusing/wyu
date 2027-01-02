@@ -22,7 +22,7 @@ internal sealed class GamePages(IPageView? drawn, Action<string?> panel, Action<
     // The side panel has no mouse. Its room only sets how far Page Up and Page Down go.
     private static readonly InterfacePage PanelRoom = InterfacePage.Fit(1920, 1080);
     private readonly MenuEvents _events = new();
-    private (MenuState State, string Words, bool IsDrawn)? _shown;
+    private (MenuState State, bool IsDrawn)? _shown;
     private bool _typing;
 
     private IPageView? Drawn => drawn is { HasFailed: false } ? drawn : null;
@@ -41,15 +41,17 @@ internal sealed class GamePages(IPageView? drawn, Action<string?> panel, Action<
         var target = Drawn;
         if (_typing != (text && target is not null))
             typing(_typing = !_typing);
-        if (_shown is { } shown && ReferenceEquals(shown.State, state) && shown.Words == words && shown.IsDrawn == target is not null)
-            return;
-        _shown = (state, words, target is not null);
+        // A notice may have taken the place of the words since the last call, so they are always set again.
+        var unchanged = _shown is { } shown && ReferenceEquals(shown.State, state) && shown.IsDrawn;
+        _shown = (state, target is not null);
         if (target is null)
         {
             panel(words);
             return;
         }
         mirror(words);
+        if (unchanged)
+            return;
         target.SetMenu(state);
         target.Publish();
     }
