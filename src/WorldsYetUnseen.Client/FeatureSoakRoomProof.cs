@@ -307,7 +307,7 @@ internal sealed partial class VolumeExploration
                 return;
             var look = new FeatureSoakLedger { Start = ledger.Start, Expected = (game._room!.Current, game._airTemperature!.Value), Camp = ledger.Camp };
             var (count, devices) = (FeatureSoakLedger.Count(World), World.Power.Devices);
-            GameHost.ReopenSoak(planet is null ? VolumeWorldSlot.WorldProfile.Seamed : planet.HasSea ? VolumeWorldSlot.WorldProfile.SummitSea : VolumeWorldSlot.WorldProfile.Reference,
+            GameHost.ReopenSoak(GameHost.SoakProfile(planet),
                 saved, look, token);
             Check(look.Found == (count, string.Join('|', devices)), $"A save holds {look.Found}, but the world has {(count, string.Join('|', devices))}.");
             ledger.Reopened++;
@@ -404,10 +404,12 @@ internal sealed partial class VolumeExploration
         {
             for (var way = 0; !TryLook(id); way++)
             {
-                Check(way < 16, $"The player at {_player.Position} cannot see block {id}.");
-                // Another place in the room, and at last from above.
+                Check(way < 24, $"The player at {_player.Position} cannot see block {id}.");
+                // Another place in the room, then from above, and at last from right beside the block.
                 if (way == 8 && _mouth is { } mouth)
                     await RelocateAsync(mouth).ConfigureAwait(false);
+                else if (way == 16)
+                    await RelocateAsync(Center(id)).ConfigureAwait(false);
                 for (var step = 0; step < 60; step++)
                     await WalkAsync(Math.Cos(way * Math.PI / 4), Math.Sin(way * Math.PI / 4)).ConfigureAwait(false);
             }

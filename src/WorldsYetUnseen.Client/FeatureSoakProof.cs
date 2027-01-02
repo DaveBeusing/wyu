@@ -120,6 +120,8 @@ internal static partial class GameHost
             return 2;
         }
         VerifyFeatureSoak(count);
+        // Nobody starts another world with low mountains, but older ones go on.
+        VerifyFeatureSoak(VolumeWorldSlot.WorldProfile.SummitSea, count);
         return 0;
     }
 
@@ -127,7 +129,7 @@ internal static partial class GameHost
     {
         VerifyFeatureSoak(VolumeWorldSlot.WorldProfile.Seamed, sessions);
         VerifyFeatureSoak(VolumeWorldSlot.WorldProfile.Reference, sessions);
-        VerifyFeatureSoak(VolumeWorldSlot.WorldProfile.SummitSea, sessions);
+        VerifyFeatureSoak(VolumeWorldSlot.WorldProfile.AlpineSummitSea, sessions);
     }
 
     private static void VerifyFeatureSoak(VolumeWorldSlot.WorldProfile profile, int sessions)
@@ -137,6 +139,7 @@ internal static partial class GameHost
         const int handleAllowance = 32;
         const int baselineSeconds = 35;
         const int idleSeconds = 90;
+        var sea = profile is VolumeWorldSlot.WorldProfile.SummitSea or VolumeWorldSlot.WorldProfile.AlpineSummitSea;
         var started = Stopwatch.GetTimestamp();
         var storage = Path.Combine(Path.GetTempPath(), "wyu-soak-" + Guid.NewGuid().ToString("N"));
         var root = Path.Combine(storage, "v2");
@@ -150,7 +153,7 @@ internal static partial class GameHost
             var files = OperatingSystem.IsWindows();
             Guid id = default;
             if (files)
-                using (var created = VolumeWorldSlot.Create(root, CavePlanet.Seed, profile))
+                using (var created = VolumeWorldSlot.Create(root, SoakSeed(profile), profile))
                     id = created.Id;
             for (var session = 0; session < sessions; session++)
             {
@@ -193,14 +196,14 @@ internal static partial class GameHost
             // A shaft is rare: one in about 40 rooms. More of them mean that closed rooms count as open.
             Check(ledger.Shafts <= 1 + ledger.Rooms / 8, $"{ledger.Shafts} of {ledger.Rooms} rooms had a shaft beside the lid.");
             // The run must have used what it is about.
-            var flights = profile == VolumeWorldSlot.WorldProfile.SummitSea ? sessions : sessions * SoakCycles;
+            var flights = sea ? sessions : sessions * SoakCycles;
             Check(ledger.Flights == flights && ledger.Deaths == sessions + ledger.ExtraDeaths && (profile == VolumeWorldSlot.WorldProfile.Reference ? ledger.Contacts > 0 && ledger.Edits > 0 :
-                profile == VolumeWorldSlot.WorldProfile.SummitSea ? ledger.Swims == sessions && ledger.Showers == sessions && ledger is { Drowned: > 0, Frozen: > 0, Kept: > 0, Ore: > 0, Coal: > 0, Metal: > 0, ModulesMade: > 0, ChestsMade: > 0, Rechecks: > 0, Refills: > 0, Recovered: > 0 } :
+                sea ? ledger.Swims == sessions && ledger.Showers == sessions && ledger is { Drowned: > 0, Frozen: > 0, Kept: > 0, Ore: > 0, Coal: > 0, Metal: > 0, ModulesMade: > 0, ChestsMade: > 0, Rechecks: > 0, Refills: > 0, Recovered: > 0 } :
                 ledger is { Ore: > 0, Coal: > 0, Metal: > 0, ChestsMade: > 0, ModulesMade: > 0 }), $"The run left out a feature: {ledger.Metal} metal, {ledger.ChestsMade} chests, {ledger.ModulesMade} modules, {ledger.Contacts} steps beside a prop, {ledger.Deaths} deaths, {ledger.Swims} dives, {ledger.Showers} showers, {ledger.Rechecks} mined places found again, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched.");
             Check(ledger.FullBuilds > 0 && (profile == VolumeWorldSlot.WorldProfile.Seamed || ledger.Colds == sessions && ledger.Heats == sessions), "The run left out a full build, frost or heat.");
-            Check(ledger.Beds == sessions && ledger.BedWakes > sessions && (ledger.BedRefusals > 0 || profile != VolumeWorldSlot.WorldProfile.SummitSea) && ledger.BedPlays.Count(static plays => plays > 0) >= 3, $"The run left out a bed: {ledger.Beds} plays, {ledger.BedWakes} awake at a bed, {ledger.BedRefusals} refused, {string.Join(", ", ledger.BedPlays)}, {ledger.BedsLeftOut} left out.");
+            Check(ledger.Beds == sessions && ledger.BedWakes > sessions && (ledger.BedRefusals > 0 || !sea) && ledger.BedPlays.Count(static plays => plays > 0) >= 3, $"The run left out a bed: {ledger.Beds} plays, {ledger.BedWakes} awake at a bed, {ledger.BedRefusals} refused, {string.Join(", ", ledger.BedPlays)}, {ledger.BedsLeftOut} left out.");
             Check(ledger.Rooms > 1 && ledger.BlockRooms > 0, "The run left out a heated room.");
-            Check(ledger.Course.Take(profile == VolumeWorldSlot.WorldProfile.SummitSea ? 6 : 4).All(static count => count > 0), "The run left out a place to die.");
+            Check(ledger.Course.Take(sea ? 6 : 4).All(static count => count > 0), "The run left out a place to die.");
             // The last save must be readable as well.
             if (files)
                 Continue(root, id, saved).Dispose();
@@ -210,7 +213,7 @@ internal static partial class GameHost
             if (Directory.Exists(storage))
                 Directory.Delete(storage, recursive: true);
         }
-        Console.WriteLine(FormattableString.Invariant($"PASS: features together, {VolumeWorldSlot.ProfileName(profile)}, {sessions} sessions, {ledger.Steps / 216_000d:F1} h in {Stopwatch.GetElapsedTime(started).TotalSeconds:F0} s: ") +
+        Console.WriteLine(FormattableString.Invariant($"PASS: features together, {VolumeWorldSlot.ProfileName(profile)}{(profile == VolumeWorldSlot.WorldProfile.AlpineSummitSea ? " with high mountains" : "")}, {sessions} sessions, {ledger.Steps / 216_000d:F1} h in {Stopwatch.GetElapsedTime(started).TotalSeconds:F0} s: ") +
             FormattableString.Invariant($"{ledger.Origins} render origins, {ledger.Edits} terrain edits, mined {ledger.Ore} ore and {ledger.Coal} coal, stone {ledger.Stone:+0;-0;0}, {ledger.Metal} metal, {ledger.ChestsMade} chests and {ledger.ModulesMade} scanner modules made, ") +
             FormattableString.Invariant($"{ledger.Contacts} steps beside a prop, {ledger.Swims} dives until the air ended, {ledger.Showers} snow showers, {ledger.Drowned} drowned, {ledger.Frozen} frozen, {ledger.Kept} without a bundle, {ledger.Rechecks} mined places still empty after loading, {ledger.Refills} filled and dug again, {ledger.Recovered} forgotten bundles fetched, {ledger.Flights} flights after {ledger.RefusedTakeoffs} refused places, {ledger.Saves} saves, {ledger.Autosaves} autosaves, {ledger.Copies} world copies, {ledger.Deaths} deaths with the way back (pit {ledger.Course[0]}, wall {ledger.Course[1]}, slope beside a pit {ledger.Course[2]}, blocks {ledger.Course[3]}, sea floor {ledger.Course[4]}, below the surface {ledger.Course[5]}, frost {ledger.Colds}, heat {ledger.Heats}). {ledger.FullBuilds} terrains after an edit equal a full build. {ledger.Rooms} heated rooms, {ledger.BlockRooms} of them below blocks, {ledger.Shafts} with a shaft beside the lid that more ground closed, {ledger.RoomsLeftOut} left out for want of material or space, read again from {ledger.Reopened} saves. {ledger.BedWakes} times awake at a bed, {ledger.BedRefusals} times at the start because the bed was buried or flooded (plays: dismantled {ledger.BedPlays[0]}, buried {ledger.BedPlays[1]}, closed in {ledger.BedPlays[2]}, undermined {ledger.BedPlays[3]}, flooded {ledger.BedPlays[4]}; {ledger.BedsLeftOut} left out), {ledger.BedsReopened} saves with a death at the bed. Nothing was lost. ") +
             FormattableString.Invariant($"Managed memory between sessions {memory >> 10} KiB, peak {ledger.BusyPeakBytes >> 10} KiB and {ledger.PeakBytes >> 10} KiB after {ledger.IdleSeconds} idle seconds; open handles {handles}, peak {ledger.PeakHandles}. ") +
@@ -228,6 +231,18 @@ internal static partial class GameHost
         Check(start.Status == InventoryChangeStatus.Applied, $"The player cannot carry the start ({start.Status}).");
         return start.State;
     }
+
+    /// <summary>The bases, pits and rooms of a session need firm ground around the start, well above the sea.</summary>
+    internal static ulong SoakSeed(VolumeWorldSlot.WorldProfile profile) =>
+        profile == VolumeWorldSlot.WorldProfile.AlpineSummitSea ? 5 : CavePlanet.Seed;
+
+    internal static VolumeWorldSlot.WorldProfile SoakProfile(ReferencePlanet? planet) => planet?.World switch
+    {
+        null => VolumeWorldSlot.WorldProfile.Seamed,
+        ReferenceWorld.SummitSea => VolumeWorldSlot.WorldProfile.SummitSea,
+        ReferenceWorld.AlpineSummitSea => VolumeWorldSlot.WorldProfile.AlpineSummitSea,
+        _ => VolumeWorldSlot.WorldProfile.Reference,
+    };
 
     /// <summary>Opens a save in a second game, looks at the room around the player and saves again.</summary>
     internal static void ReopenSoak(VolumeWorldSlot.WorldProfile profile, VolumeCheckpoint checkpoint, FeatureSoakLedger look, CancellationToken token) =>
@@ -299,8 +314,13 @@ internal sealed partial class VolumeExploration
     {
         var identity = new Guid("3f0f6f0a-52d8-4a0e-9d1c-6f1f2f6f7a10");
         var coal = profile == VolumeWorldSlot.WorldProfile.Seamed;
-        var planet = slot is not null ? slot.Planet : coal ? null : new ReferencePlanet(identity, CavePlanet.Seed,
-            profile == VolumeWorldSlot.WorldProfile.SummitSea ? ReferenceWorld.SummitSea : ReferenceWorld.FarHorizon);
+        var planet = slot is not null ? slot.Planet : coal ? null : new ReferencePlanet(identity, GameHost.SoakSeed(profile),
+            profile switch
+            {
+                VolumeWorldSlot.WorldProfile.SummitSea => ReferenceWorld.SummitSea,
+                VolumeWorldSlot.WorldProfile.AlpineSummitSea => ReferenceWorld.AlpineSummitSea,
+                _ => ReferenceWorld.FarHorizon,
+            });
         using var exploration = new VolumeExploration(world, planet, null!, null, null, slot, null,
             volumeAurora: planet is { HasSea: true } ? new(PreviewClouds: true, PreviewCloudLayers: true, PreviewRain: true) : null)
         {
@@ -945,7 +965,10 @@ internal sealed partial class VolumeExploration
         /// <summary>Back at the bed or at the start of the world, then on foot to the bundle.</summary>
         private async Task ReturnAsync(bool direct = false, bool relocate = true)
         {
+            var wakes = ledger.BedWakes;
             await WakeAsync().ConfigureAwait(false);
+            // From the start no way leads into a closed room.
+            relocate |= ledger.BedWakes == wakes;
             Check(await game.ReviveAsync(terrain, token).ConfigureAwait(false), "The player did not recover.");
             await StandAsync().ConfigureAwait(false);
             if ((direct || planet is { HasSea: true }) && World.Life.FindBundle(World.Items) is null)

@@ -147,7 +147,8 @@ and back, and is copied. The proof counts all material and energy itself and fai
 anything is missing. Managed memory counts only when it stays after up to 90 idle seconds,
 because the runtime keeps used buffers for a while. The baseline after the
 second session is taken after 35 idle seconds for the same reason. `--feature-soak-proof <sessions>` runs only this part, with as many
-sessions as wanted.
+sessions as wanted. Summit Sea means the one with high mountains, which every new world has.
+The command also plays one with low mountains, as in older saves.
 
 ## Autosave
 
