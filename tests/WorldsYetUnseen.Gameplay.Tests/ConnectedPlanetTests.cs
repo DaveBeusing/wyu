@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using Groundwork.Core;
 using Groundwork.Voxels;
 using System.Globalization;
@@ -251,6 +252,27 @@ internal static class ConnectedPlanetTests
         Check(raised == TakeoffStatus.OffGround, $"Seed {seed}: takeoff one metre above the ground answered {raised}.");
         var buried = LaunchSurface.Check(lease, planet, Add(start.Position, Scale(up, -3)));
         Check(buried == TakeoffStatus.UnderRoof, $"Seed {seed}: takeoff three metres below the surface answered {buried}.");
+    }
+
+    internal static void OnlyEditsAboveThePlayerMoveTheStartOfTheLook()
+    {
+        var planet = new ReferencePlanet(Guid.NewGuid(), 66, ReferenceWorld.AlpineSummitSea).Descriptor;
+        var foot = new PlanetVector(0, planet.RadiusMeters + 16, 0);
+        var ground = Length(foot);
+        Check(LaunchSurface.Exterior([], planet, foot) == ground, "The look starts at the feet");
+        Check(Look(0, 30, 0) == ground + 30 && Look(1, 30, 1) == Math.Sqrt((ground + 30) * (ground + 30) + 2), "A roof over the player counts");
+        Check(Look(2, 30, 0) == ground && Look(300, 400, 0) == ground && Look(0, -3, 0) == ground, "A hole in a mountain nearby or below the feet does not");
+        Check(LaunchSurface.Exterior(Row(0, -(long)planet.RadiusMeters - 800, 0), planet, foot) == ground, "The other side of the planet does not count");
+
+        double Look(long x, long above, long z) => LaunchSurface.Exterior(Row(x, (long)ground + above, z), planet, foot);
+
+        static byte[] Row(long x, long y, long z)
+        {
+            var overlay = new byte[40];
+            foreach (var (index, value) in new[] { x, y, z }.Index())
+                BinaryPrimitives.WriteInt64LittleEndian(overlay.AsSpan(8 + 8 * index), value);
+            return overlay;
+        }
     }
 
     internal static void TakeoffHoldsTellThePlayerWhatToDo()
