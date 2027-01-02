@@ -2,11 +2,11 @@
   "tool": "Groundwork.InterfaceAtlasCooker",
   "toolVersion": 1,
   "formatVersion": 1,
-  "recipeSha256": "4d21f7dea057f6af49acff4204c65c3b165d9d9b6679b2ded562c74d75493f8c",
-  "outputSha256": "d587d5b9886c7813e65863b78447429aff35b0393687efcbd20a1cb8e5795d31",
+  "recipeSha256": "9e45a36d9a4c051cabc5d5fbc7c408d17c93ecda06e0cd209b06b1d1ac726481",
+  "outputSha256": "f213455f0da315c528137f468529ac1ab12a873a3281417b34723b159878da6d",
   "atlas": {
     "width": 1024,
-    "height": 734,
+    "height": 769,
     "texelsPerEm": 48,
     "distanceRange": 6
   },
@@ -179,6 +179,96 @@
     },
     {
       "name": "Tool",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Backpack",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Coat",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Weapon",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Module",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Ore",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Coal",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Stone",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Metal",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Chest",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Block",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "LongBlock",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Generator",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Battery",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Smelter",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Junction",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Workbench",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Heater",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "Bed",
       "source": "https://github.com/DaveBeusing/wyu",
       "license": "LicenseRef-WYU"
     }

@@ -11,7 +11,9 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
 {
     /// <summary>Free space from the middle of the window to the first panel below it.</summary>
     public const float ReticleSpace = 28;
-    private const float Gap = Metrics.Step, Inner = 12, SegmentHeight = 8, Arrow = 14;
+    /// <summary>Free space at the top for the compass while the notices stand there.</summary>
+    private const float CompassSpace = 104;
+    private const float Gap = Metrics.Step, Inner = 12, SegmentHeight = 8, Arrow = 14, BarHeight = 5, BarsWidth = 480, StripWidth = 1000;
 
     protected override void Draw(HudFrame state, in InterfacePage page, Sketch sketch)
     {
@@ -31,8 +33,18 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
             return;
         }
         Reticle(sketch, page.Palette, middle, page.Height / 2);
-        Vitals(pen, state, Box.At(content.Left, content.Top, side, content.Height));
-        Pack(pen, state, new(content.Right - side, content.Top, content.Right, content.Bottom));
+        var bottom = content.Bottom;
+        if (state.Build is { IsVisible: true, Value: { } build })
+        {
+            var strip = Strip(pen, state, build, content, page.IsCompact);
+            // The sides step above the strip only where they would meet it.
+            if (strip.Left < content.Left + side + Gap)
+                bottom = strip.Top - Gap;
+            // Between the reticle and the strip is the preview, so the notices go to the top.
+            column = column with { Top = content.Top + CompassSpace, Bottom = page.Height / 2 - ReticleSpace };
+        }
+        Vitals(pen, state, new(content.Left, content.Top, content.Left + side, bottom));
+        Pack(pen, state, new(content.Right - side, content.Top, content.Right, bottom));
         Middle(pen, state, column, page.IsCompact);
     }
 
@@ -64,6 +76,12 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
     private static void Vitals(Pen pen, in HudFrame state, Box room)
     {
         var bottom = room.Bottom;
+        var label = TextStyle.Label with { MaximumLines = 1 };
+        var line = pen.Line(label);
+        var inside = room.Width - 2 * Inner;
+        var fixedHeight = Inner * 2 + line + Gap / 2 + SegmentHeight;
+        // Above the building strip three rows with long notes can need more room than there is.
+        var notes = TextStyle.Secondary with { MaximumLines = (fixedHeight + Gap / 2 + 2 * pen.Line(TextStyle.Secondary) + Gap) * 3 - Gap > room.Height ? 1 : 2 };
         Row(state.Air);
         Row(state.Warmth);
         Row(state.Health);
@@ -73,11 +91,8 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
             if (!part.IsVisible)
                 return;
             var gauge = part.Value;
-            var label = TextStyle.Label with { MaximumLines = 1 };
-            var line = pen.Line(label);
-            var inside = room.Width - 2 * Inner;
-            var note = gauge.Note is null ? 0 : pen.Sketch.Measure(gauge.Note, TextStyle.Secondary with { MaximumLines = 2 }, inside).Height;
-            var height = Inner * 2 + line + Gap / 2 + SegmentHeight + (note > 0 ? Gap / 2 + note : 0);
+            var note = gauge.Note is null ? 0 : pen.Sketch.Measure(gauge.Note, notes, inside).Height;
+            var height = fixedHeight + (note > 0 ? Gap / 2 + note : 0);
             var box = new Box(room.Left, bottom - height, room.Right, bottom);
             pen.Panel(box, part.Opacity);
             var tone = Tone(pen.Palette, gauge);
@@ -114,7 +129,7 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
                     pen.Sketch.Outline(segment, Pen.Fade(pen.Palette.Muted, part.Opacity), 1, 1);
             }
             if (note > 0)
-                pen.Write(new(box.Left + Inner, top + SegmentHeight + Gap / 2, box.Right - Inner, box.Bottom), gauge.Note!, TextStyle.Secondary with { MaximumLines = 2 },
+                pen.Write(new(box.Left + Inner, top + SegmentHeight + Gap / 2, box.Right - Inner, box.Bottom), gauge.Note!, notes,
                     pen.Palette.Paper, part.Opacity);
             bottom = box.Top - Gap;
         }
@@ -139,8 +154,10 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
         if (state.Tool > 0)
         {
             var load = state.State.Load;
-            var lines = new List<(Icon, string, Tone)> { (Icon.Tool, ToolName(state.State.Tool), pen.Palette.Paper),
-                (Icon.Load, LoadText(load), load.Level switch { HudLevel.Danger => pen.Palette.Danger, HudLevel.Normal => pen.Palette.Paper, _ => pen.Palette.Signal }) };
+            var lines = new List<(Icon, string, Tone)> { (Icon.Load, LoadText(load), load.Level switch { HudLevel.Danger => pen.Palette.Danger, HudLevel.Normal => pen.Palette.Paper, _ => pen.Palette.Signal }) };
+            // The building strip names the block already.
+            if (!state.Build.IsVisible)
+                lines.Insert(0, (Icon.Tool, ToolName(state.State.Tool), pen.Palette.Paper));
             if (LoadWarning(load.Level) is { } warning)
                 lines.Add((load.Level == HudLevel.Danger ? Icon.Error : Icon.Warning, warning, load.Level == HudLevel.Danger ? pen.Palette.Danger : pen.Palette.Signal));
             Block(lines, state.Tool);
@@ -167,7 +184,99 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
         }
     }
 
-    /// <summary>The target hangs below the reticle and the notices stand on the lower edge. When not everything fits, the refusal, the
+    /// <summary>Block, cost, reason, the nine blocks and the keys along the lower edge. A question takes the place of all of it.</summary>
+    private static Box Strip(Pen pen, in HudFrame state, HudBuild build, Box content, bool compact)
+    {
+        var opacity = state.Build.Opacity;
+        var (sketch, palette) = (pen.Sketch, pen.Palette);
+        if (build.Question is { } question)
+        {
+            var card = new Card(Icon.Warning, palette.Signal, question.Details, null, question.Actions, opacity) { Title = question.Title };
+            return pen.Lay(card, content with { Top = content.Bottom - card.Height(pen, content.Width) }, draw: true);
+        }
+
+        var width = Math.Min(content.Width, StripWidth);
+        var inside = width - 2 * Inner;
+        var (title, label, number) = (pen.Style with { MaximumLines = 1 }, TextStyle.Label with { MaximumLines = 1 }, TextStyle.Number with { MaximumLines = 1 });
+        var small = label with { Size = Metrics.SmallestText, Alignment = TextAlignment.Center };
+        var reason = TextStyle.Secondary with { MaximumLines = 2 };
+        var (icon, tone, words) = state.Refusal is { IsVisible: true, Value: { } refusal } ? (Icon.Warning, palette.Signal, refusal.Text.Replace('\n', ' '))
+            : build.Cable is { } cable ? (Icon.Hint, palette.Paper, cable)
+            : build.Ready ? (Icon.Done, palette.Good, build.Reason ?? "")
+            : (Icon.Warning, palette.Signal, build.Reason ?? "");
+        var head = Math.Max(pen.Line(title), pen.Line(number));
+        var said = Math.Max(Metrics.Icon, words.Length == 0 ? 0 : sketch.Measure(words, reason, inside - Metrics.Icon - Gap).Height);
+        // The names of the blocks need a second line. In a small window the picture and the key are enough, and the head names the choice.
+        var cell = Metrics.Icon + 10 + (compact ? 0 : pen.Line(small));
+        var keys = pen.Keys(build.Actions, default, inside, false, 0).Height;
+        var space = compact ? Gap / 2 : Gap;
+        var edge = compact ? Gap : Inner;
+        var height = 2 * edge + head + said + cell + keys + 3 * space;
+        var box = Box.At(content.Left + (content.Width - width) / 2, content.Bottom - height, width, height);
+        pen.Panel(box, opacity);
+        float left = box.Left + Inner, right = box.Right - Inner, top = box.Top + edge;
+
+        var snap = build.Snap ? "SNAP ON" : "SNAP OFF";
+        var taken = sketch.Measure(snap, label).Width + 1;
+        pen.Write(new(right - taken, top, right, top + head), snap, label, palette.Paper, opacity);
+        right -= taken + Gap * 2;
+        var name = $"{char.ToUpperInvariant(build.Name[0])}{build.Name.AsSpan(1)}";
+        taken = Math.Min(sketch.Measure(name, title).Width + 1, right - left);
+        pen.Write(new(left, top, left + taken, top + head), name, title, palette.Paper, opacity);
+        left += taken + Gap * 2;
+        foreach (var cost in build.Cost.Span)
+        {
+            var missing = cost.Missing > 0;
+            var text = string.Create(CultureInfo.InvariantCulture, $"{cost.Carried} / {cost.Needed} {cost.Item.ToUpperInvariant()}{(missing ? $" · {cost.Missing} MISSING" : "")}");
+            if (missing && left + Metrics.Icon < right)
+            {
+                sketch.Draw(Icon.Warning, left, top + (head - Metrics.Icon) / 2, Pen.Fade(palette.Signal, opacity));
+                left += Metrics.Icon + Gap / 2;
+            }
+            taken = Math.Min(sketch.Measure(text, number).Width + 1, right - left);
+            if (taken < Metrics.Icon)
+                break;
+            pen.Write(new(left, top, left + taken, top + head), text, number, missing ? palette.Signal : palette.Paper, opacity);
+            left += taken + Gap * 2;
+        }
+
+        top += head + space;
+        left = box.Left + Inner;
+        right = box.Right - Inner;
+        if (words.Length > 0)
+        {
+            sketch.Draw(icon, left, top, Pen.Fade(tone, opacity));
+            pen.Write(new(left + Metrics.Icon + Gap, top, right, top + said), words, reason, palette.Paper, opacity);
+        }
+
+        top += said + space;
+        var step = (inside + Gap / 2) / Math.Max(1, build.Blocks.Count);
+        for (var index = 0; index < build.Blocks.Count; index++)
+        {
+            var block = build.Blocks[index];
+            var chosen = index == build.Chosen;
+            var place = Box.At(left + index * step, top, step - Gap / 2, cell);
+            if (chosen)
+                sketch.Fill(place, Pen.Fade(palette.Signal, opacity), Metrics.Corner);
+            else
+                sketch.Outline(place, Pen.Fade(palette.Muted, opacity), 1, Metrics.Corner);
+            var ink = Pen.Fade(chosen ? palette.Ink : block.Affordable > 0 ? palette.Paper : palette.Muted, opacity);
+            // The place of the picture is fixed, so its two neighbours never push it. A narrow cell leaves more room to the number.
+            var middle = place.Left + (place.Width - Metrics.Icon) * (compact ? .36f : .5f);
+            var row = new Box(place.Left + 6, place.Top + 4, middle - 2, place.Top + 6 + Metrics.Icon);
+            sketch.Write(row, block.Key, number, ink);
+            sketch.Draw(block.Icon, middle, place.Top + 5, ink);
+            sketch.Write(row with { Left = middle + Metrics.Icon + 2, Right = place.Right - 6 }, string.Create(CultureInfo.InvariantCulture, $"×{Math.Min(block.Affordable, 99)}"),
+                number with { Alignment = TextAlignment.Right }, ink);
+            if (!compact)
+                sketch.Write(new(place.Left + 2, place.Top + 6 + Metrics.Icon, place.Right - 2, place.Bottom), block.Name.ToUpperInvariant(), small, ink);
+        }
+        top += cell + space;
+        pen.Keys(build.Actions, new(left, top, right, top + keys), inside, true, opacity);
+        return box;
+    }
+
+    /// <summary>The target hangs below the reticle and the notices stand on the lower edge, or from the upper one while the building strip is open. When not everything fits, the refusal, the
     /// errors and the target get their shortest form first and then grow in this order. The rest takes what is left.</summary>
     private static void Middle(Pen pen, in HudFrame state, Box room, bool compact)
     {
@@ -185,11 +294,14 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
         if (state.Guide is { IsVisible: true, Value: { } guide })
             others.Add(new(Icon.Hint, pen.Palette.Muted, guide.Text, null, guide.Text is null ? guide.Actions : default, state.Guide.Opacity));
 
-        if (state.Refusal is { IsVisible: true, Value: { } refusal })
+        if (state.Refusal is { IsVisible: true, Value: { } refusal } && !state.Build.IsVisible)
             main.Add(pen.Notice(refusal, state.Refusal.Opacity) with { Title = compact ? null : state.Target.Value?.Name, Hangs = true });
         main.AddRange(errors);
         if (main is not [{ Hangs: true }, ..] && state.Target is { IsVisible: true, Value: { } target })
-            main.Add(new(Icon.None, pen.Palette.Muted, target.Details, null, target.Actions, state.Target.Opacity) { Title = target.Name, Hangs = true });
+            main.Add(new(Icon.None, pen.Palette.Muted, target.Reading is { } reading ? reading.State : target.Details, target.Reading?.Warning, target.Actions, state.Target.Opacity)
+            {
+                Title = target.Name, Hangs = true, Bars = target.Reading?.Bars ?? default
+            });
 
         var shown = new List<(Card Card, float Height)>();
         foreach (var card in main)
@@ -197,7 +309,7 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
         for (var index = 0; index < shown.Count; index++)
         {
             var (card, height) = shown[index];
-            card = (card with { Lines = default }).Trim(pen, width, free + height);
+            card = (card with { Lines = default, Rows = 0 }).Trim(pen, width, free + height);
             shown[index] = (card, card.Height(pen, width));
             free += height - shown[index].Height;
         }
@@ -206,6 +318,12 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
                 break;
 
         var bottom = room.Bottom;
+        if (state.Build.IsVisible)
+        {
+            bottom = room.Top - Gap;
+            foreach (var (_, height) in shown)
+                bottom += height + Gap;
+        }
         for (var index = shown.Count - 1; index >= 0; index--)
         {
             var (card, height) = shown[index];
@@ -264,13 +382,16 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
     private readonly record struct Card(Icon Icon, Tone Tone, string? Text, string? Step, HudList<HudAction> Actions, float Opacity)
     {
         internal string? Title { get; init; }
+        internal HudList<HudBar> Bars { get; init; }
+        /// <summary>Most rows of bars. Zero sets no limit, and less hides them.</summary>
+        internal int Rows { get; init; }
         /// <summary>Stands below the reticle and not on the lower edge.</summary>
         internal bool Hangs { get; init; }
         /// <summary>Most lines of the text and of the step. Zero sets no limit, and less hides them.</summary>
         internal (int Text, int Step) Lines { get; init; }
 
         /// <summary>A target keeps its name and keys, everything else the first line of its text.</summary>
-        internal Card Shortest => this with { Lines = Actions.Count > 0 ? (-1, -1) : (1, -1) };
+        internal Card Shortest => this with { Lines = Actions.Count > 0 || Bars.Count > 0 ? (-1, -1) : (1, -1), Rows = -1 };
 
         internal float Height(Pen pen, float width) => pen.Lay(this, Box.At(0, 0, width, 0), draw: false).Height;
 
@@ -280,9 +401,18 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
             var card = this;
             if (card.Height(pen, width) <= height)
                 return card;
-            for (var lines = 12; lines > 0; lines--)
-                if ((card = this with { Lines = (lines, 2) }).Height(pen, width) <= height)
+            // The first bars are the own values of a device. The words about it matter more than the network below.
+            var least = Bars.Count > 0 ? 1 : 0;
+            for (var rows = (Bars.Count + 1) / 2 - 1; rows > 0; rows--)
+                if ((card = this with { Lines = (0, 2), Rows = rows }).Height(pen, width) <= height)
                     return card;
+            for (var lines = 12; lines > 0; lines--)
+                if ((card = this with { Lines = (lines, 2), Rows = least }).Height(pen, width) <= height)
+                    return card;
+            if (Bars.Count > 0)
+                for (var rows = (Bars.Count + 1) / 2; rows > 0; rows--)
+                    if ((card = this with { Lines = (-1, 2), Rows = rows }).Height(pen, width) <= height)
+                        return card;
             return Shortest;
         }
     }
@@ -328,8 +458,19 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
 
             var sketch = Sketch;
             float used = 0, height = 0;
+            // A short state of a device stands in the row of its name.
+            var beside = 0f;
+            if (card.Title is { } heading && text is not null && card.Bars.Count > 0 && !text.Contains('\n') &&
+                sketch.Measure(text, body).Width + 1 is var tail && sketch.Measure(heading, title).Width + 1 + Gap * 2 is var lead && lead + tail <= widest)
+                (beside, used) = (lead, lead + tail);
             Part(card.Title, title);
-            Part(text, body);
+            if (beside == 0)
+                Part(text, body);
+            var barStyle = TextStyle.Number with { MaximumLines = 1, Size = Style.Size < TextStyle.Body.Size ? Metrics.SmallestText : TextStyle.Number.Size };
+            var barRow = Line(barStyle) + 2 + BarHeight;
+            var bars = card.Rows < 0 ? 0 : Math.Min(card.Bars.Count, card.Rows == 0 ? int.MaxValue : card.Rows * 2);
+            if (bars > 0)
+                (used, height) = (Math.Max(used, Math.Min(widest, BarsWidth)), height + Gap / 2 + (bars + 1) / 2 * (barRow + Gap / 2) - Gap / 2);
             Part(step, next);
             if (card.Actions.Count > 0)
             {
@@ -347,10 +488,19 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
             if (card.Icon != Icon.None)
                 Sketch.Draw(card.Icon, box.Left + Inner, box.Top + Inner, Fade(card.Tone, card.Opacity));
             var inside = new Box(box.Left + Inner + indent, box.Top + Inner, box.Right - Inner, box.Bottom - Inner);
+            if (beside > 0)
+                Write(inside with { Left = inside.Left + beside }, text!, body with { MaximumLines = 1, Alignment = TextAlignment.Right }, Palette.Muted, card.Opacity);
             if (card.Title is { } name)
                 inside = inside with { Top = inside.Top + Write(inside, name, title, Palette.Paper, card.Opacity) + Gap / 2 };
-            if (text is not null)
+            if (text is not null && beside == 0)
                 inside = inside with { Top = inside.Top + Write(inside, text, body, card.Title is null || card.Icon != Icon.None ? Palette.Paper : Palette.Muted, card.Opacity) + Gap / 2 };
+            for (var index = 0; index < bars; index++)
+            {
+                var half = (inside.Width - Gap * 2) / 2;
+                Bar(card.Bars[index], Box.At(inside.Left + index % 2 * (half + Gap * 2), inside.Top, half, barRow), barStyle, card.Opacity);
+                if (index % 2 == 1 || index == bars - 1)
+                    inside = inside with { Top = inside.Top + barRow + Gap / 2 };
+            }
             if (step is not null)
                 inside = inside with { Top = inside.Top + Write(inside, step, next, Palette.Signal, card.Opacity) + Gap / 2 };
             if (card.Actions.Count > 0)
@@ -366,8 +516,24 @@ public sealed class HudView(ITextMeasure measure) : InterfaceView<HudFrame>(meas
             }
         }
 
+        /// <summary>Name on the left, number on the right and the bar below both.</summary>
+        private void Bar(in HudBar bar, Box room, in TextStyle style, float opacity)
+        {
+            if (string.IsNullOrEmpty(bar.Name))
+                return;
+            var tone = bar.Level switch { HudLevel.Danger => Palette.Danger, HudLevel.Warning => Palette.Signal, _ => Palette.Paper };
+            var number = Math.Min(Sketch.Measure(bar.Number, style).Width + 1, room.Width);
+            Write(room with { Left = room.Right - number }, bar.Number, style with { Alignment = TextAlignment.Right }, tone, opacity);
+            if (room.Width - number > Metrics.Icon)
+                Write(room with { Right = room.Right - number - Gap / 2 }, bar.Name, style, Palette.Muted, opacity);
+            var line = room with { Top = room.Bottom - BarHeight };
+            Sketch.Outline(line, Fade(Palette.Muted, opacity), 1, 1);
+            if (Math.Clamp(bar.Value, 0, 1) is > 0 and var value)
+                Sketch.Fill(line with { Right = line.Left + line.Width * value }, Fade(tone, opacity), 1);
+        }
+
         /// <summary>Each key in a frame and its action behind it, in as many rows as they need.</summary>
-        private TextSize Keys(HudList<HudAction> actions, Box place, float width, bool draw, float opacity)
+        internal TextSize Keys(HudList<HudAction> actions, Box place, float width, bool draw, float opacity)
         {
             var style = TextStyle.Label with { MaximumLines = 1 };
             float line = Line(style) + 4, x = 0, y = 0, used = 0;

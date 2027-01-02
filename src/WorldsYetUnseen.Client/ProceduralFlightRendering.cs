@@ -49,9 +49,7 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
                 VolumeAuroraPreview = volumeAurora,
                 PropMipTailPreview = propMipTailPreview,
                 TerrainMipTailPreview = TerrainFilteringEnabled,
-                // R09 receipts, native orbit captures and exact pixel readbacks keep the display route they were defined with.
-                SceneColorOutput = qualifyR09 || _orbitalCapture is not null || WarpReadback is not null
-                    ? null : SceneColor,
+                SceneColorOutput = SceneOutput,
                 VolumeForegroundOpticalPreview = groundFogPreview,
                 ObservedPropModel = qualifyR09 && R09IndependentTexturePressure.OrbitRequested ? OrbitDemoPreset.BoulderModel : 0,
                 ObservedPropMaterial = OrbitDemoPreset.BoulderMaterial,
@@ -71,6 +69,12 @@ internal sealed class ProceduralRenderHost(WindowsHostModule window, bool warp, 
 
     /// <summary>The device reads this once, when it is created.</summary>
     internal D3D12SceneColorOutput? SceneColor { get; set; } = ReferenceSceneColor.Requested;
+
+    // R09 receipts, native orbit captures and exact pixel readbacks keep the display route they were defined with.
+    private D3D12SceneColorOutput? SceneOutput => qualifyR09 || _orbitalCapture is not null || WarpReadback is not null ? null : SceneColor;
+
+    /// <summary>Whether a changed interface appears while the game sends no scene, as in a menu. The engine needs scene color for it.</summary>
+    internal bool DrawsInterfaceAlone => SceneOutput is not null;
 
     /// <summary>Selects the effects of the opened world. The device reads them once, when it is created.</summary>
     internal void EnableSkyEffects(VolumeAuroraOptions options)

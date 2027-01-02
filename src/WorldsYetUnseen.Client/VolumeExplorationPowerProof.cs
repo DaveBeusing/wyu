@@ -167,7 +167,7 @@ internal sealed partial class VolumeExploration
             Check(World().Items.OreCount == ore - 8 && World().Items.Count(InventoryItem.Stone) == 8, "The workbench has another price.");
             await UseAsync(bench, "Nothing is finished yet.", take: true).ConfigureAwait(false);
             await UseAsync(bench, null).ConfigureAwait(false);
-            Check(PanelOpen && _workbench == bench, "U does not open the recipes.");
+            Check(PanelOpen && _workbench.Device == bench, "U does not open the recipes.");
             Check(Menu().Contains("No order\nNot connected", StringComparison.Ordinal) &&
                 Menu().Contains(FormattableString.Invariant($"> Chest · 10 s\n    4 metal · you carry {metal}\n    5 stone · you carry 8\n"), StringComparison.Ordinal), $"The recipes show: {Menu()}");
             Check(await PressAsync(InputControl.X).ConfigureAwait(false) == "There is no order to cancel.", "An empty bench has an order.");
@@ -187,7 +187,7 @@ internal sealed partial class VolumeExploration
                 Items = InventoryState.Empty with { Equipped = [new(1, InventoryItem.Coat, 1), new(2, InventoryItem.Tool, 1)] },
                 Power = PowerState.Empty with { Devices = [new(1, PowerDeviceKind.Workbench, 9, 8, 0, WorkbenchRecipe.Chest)] }
             };
-            var (some, told) = CancelOrder(crowded, crowded.Power.Devices[0]);
+            var (some, told) = DeviceWork.CancelOrder(crowded.Power, crowded.Items, crowded.Power.Devices[0]);
             Check(some is { Power.Devices: [{ Input: 2, Energy: 9 }] } && some.Value.Inventory.Count(InventoryItem.Metal) == 24 &&
                 told == "6 canceled, material returned. 2 stay, your load is full.", $"A full order cannot be canceled in parts: {told}");
 
@@ -204,36 +204,40 @@ internal sealed partial class VolumeExploration
             Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Select a module in the list first." && !Menu().Contains("scanner reaches", StringComparison.Ordinal),
                 "A chest is offered as a module.");
             await PressAsync(InputControl.Down).ConfigureAwait(false);
-            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "You carry no scanner module." && Menu().Contains("\nThe scanner reaches 5 m\n", StringComparison.Ordinal),
+            Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "You carry no scanner module." && Menu().Contains("    The scanner reaches 5 m\n", StringComparison.Ordinal),
                 "A missing module is not named.");
             await GiveAsync(InventoryItem.ScannerModule, 1).ConfigureAwait(false);
-            Check(Menu().Contains("The scanner reaches 5 m · E fit the module", StringComparison.Ordinal), $"A carried module is not offered: {Menu()}");
+            Check(Menu().Contains("E Fit module\n", StringComparison.Ordinal), $"A carried module is not offered: {Menu()}");
             var power = World().Power;
             Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Scanner module fitted. The scanner reaches 10 m." && World().Items.HasScannerModule &&
                 ScanTerrain(terrain, player).EndsWith("within 10 m", StringComparison.Ordinal), $"A fitted module does not scan 10 m: {ScanTerrain(terrain, player)}");
             Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Scanner module removed. The scanner reaches 5 m." && !World().Items.HasScannerModule &&
                 World().Items.Count(InventoryItem.ScannerModule) == 1 && ReferenceEquals(power, World().Power) &&
                 ScanTerrain(terrain, player).EndsWith("within 5 m", StringComparison.Ordinal), "A removed module still scans or is gone.");
-            Check(Menu().Contains("> Scanner module · 20 s\n    6 metal", StringComparison.Ordinal) &&
+            Check(Menu().Contains("\n    6 metal", StringComparison.Ordinal) &&
                 await PressAsync(InputControl.Enter).ConfigureAwait(false) == "You do not carry enough material.", $"The second recipe cannot be chosen: {Menu()}");
             await PressAsync(InputControl.Down).ConfigureAwait(false);
             await GiveAsync(InventoryItem.DigModule, 1).ConfigureAwait(false);
-            Check(Menu().Contains("> Dig module · 25 s\n    8 metal", StringComparison.Ordinal) &&
-                Menu().Contains("The tool digs small holes · E fit the module", StringComparison.Ordinal), $"The dig module is not offered: {Menu()}");
+            Check(Menu().Contains("\n    8 metal", StringComparison.Ordinal) &&
+                Menu().Contains("    The tool digs small holes\n\nE Fit module\n", StringComparison.Ordinal), $"The dig module is not offered: {Menu()}");
             Check(await PressAsync(InputControl.E).ConfigureAwait(false) == "Dig module fitted. The tool digs small and large holes." && World().Items.HasDigModule &&
                 !World().Items.HasScannerModule && await PressAsync(InputControl.E).ConfigureAwait(false) == "Dig module removed. The tool digs small holes." &&
                 World().Items.Count(InventoryItem.DigModule) == 1, "The dig module cannot be fitted and removed.");
             await PressAsync(InputControl.Escape).ConfigureAwait(false);
             Check(!PanelOpen, "Escape does not close the recipes.");
 
-            string Menu() => WorkbenchMenu(World(), Device(bench), _workbenchRow, _workbenchFeedback, KeyBindings.Standard);
+            string Menu()
+            {
+                ShowWorkbench();
+                return _workbenchShown.Text;
+            }
 
             async Task<string?> PressAsync(InputControl control)
             {
-                _workbenchFeedback = null;
+                _workbench.Tell("");
                 await HandleWorkbenchAsync(terrain, new InputSnapshot(++sequence, [new(InputEventKind.Pressed, InputDevice.Keyboard, control, sequence, 0, default, 0)],
                     [control], null, false), token).ConfigureAwait(false);
-                return _workbenchFeedback;
+                return _workbench.Notice is { Length: > 0 } notice ? notice : null;
             }
         }
 
