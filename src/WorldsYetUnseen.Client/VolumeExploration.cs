@@ -623,7 +623,8 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
                 state = draft!.Result.State;
                 PrepareWalkTerrain(terrain, previousPosition, state, token);
                 _environmentTick = nextEnvironmentTick;
-                _powerSteps++;
+                if (_sceneView?.ClockStands != true)
+                    _powerSteps++;
                 if (!scripted)
                     FinishLife(priorLife, life, draft.Result);
                 steps++;

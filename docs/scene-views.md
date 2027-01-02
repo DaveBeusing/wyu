@@ -53,8 +53,8 @@ the first start candidate. The game confirms the start place against its collisi
 
 ## Fixed viewpoints for image checks
 
-Refs #504. These nine views are the one set that later image checks compare by name. Place, clock, weather and camera stand
-still, so two builds draw the same scene for as long as the game runs.
+Refs #504. These nine views are the one set that later image checks compare by name. Place, clock, weather, power and the health of
+the player stand still, and nothing moves the camera, so two builds draw the same scene for as long as the game runs.
 
 | View | Shows | World | Tick | Heading / pitch (rad) |
 | --- | --- | --- | ---: | --- |
@@ -77,7 +77,7 @@ still, so two builds draw the same scene for as long as the game runs.
   `--volume-aurora-contract-proof` fail when a place loses its walls, water, snow, trees, light or weather.
 
 `scripts/PlayCheck` takes a picture and the frame times of all nine with `--only viewpoints`. `WYU_DIAG_GPU=<file>` writes
-the GPU time of every frame to a table when the game ends. It works with every view and every start of the game.
+the GPU time of every frame to a table when the game ends, up to 65,536 frames. It works with every view and every start of the game.
 
 ## Distant terrain opt-in
 
