@@ -54,9 +54,9 @@ internal sealed partial class VolumeExploration
         Check(!exploration.HasFlightPlayer, $"Route {route.Name} starts with a player, so the next check is empty.");
 
         var flight = new ProceduralFlight(planet.Descriptor.RadiusMeters, pad, state.Heading, planet.OrbitMeters, route.Landing);
-        var (far, usedFar, lowestSun, weatherStep) = (false, false, 1f, 0d);
-        var weather = flight.WeatherPlace;
-        Check(Length(Subtract(weather, pad)) < 1e-6, $"Route {route.Name} starts in the weather of another place.");
+        var (far, usedFar, lowestSun, cloudStep) = (false, false, 1f, 0d);
+        var weather = new ReferenceWeather(planet);
+        var cirrus = Cirrus();
         float Sun() => (float)Dot(Unit(flight.State.Position), ToPlanet(ReferenceWeather.SunDirection(route.Tick + (ulong)flight.Tick)));
         var takeoffSun = Sun();
         var picture = new SkyPixels(16, 12, [.. Enumerable.Range(0, 16 * 12 * 4).Select(static index => (byte)(index / 4 / 64 * 100))]);
@@ -71,8 +71,6 @@ internal sealed partial class VolumeExploration
                     var next = flight.Propose();
                     flight.Accept(flight.Phase == ProceduralFlightPhase.FinalApproach
                         ? exploration.ResolveTouchdown(terrain, flight.State, next, pad, exploration._published.TerrainRevision) : next);
-                    weatherStep = Math.Max(weatherStep, Length(Subtract(flight.WeatherPlace, weather)));
-                    weather = flight.WeatherPlace;
                     if (far != Length(flight.State.Position) > exploration.FlightBoundary(flight.State.Position) && far == usedFar)
                     {
                         recorder.Add(flight.Tick, flight.Phase, far, flight.Height, 1, picture);
@@ -92,6 +90,9 @@ internal sealed partial class VolumeExploration
                     }
                 }
                 lowestSun = Math.Min(lowestSun, Sun());
+                var shown = Cirrus();
+                cloudStep = Math.Max(cloudStep, Math.Abs(shown - cirrus));
+                cirrus = shown;
                 recorder.Add(flight.Tick, flight.Phase, far, flight.Height, 1.5, picture);
             }
             recorder.Complete(flight.Tick);
@@ -102,8 +103,8 @@ internal sealed partial class VolumeExploration
         var distance = Math.Acos(Math.Clamp(Dot(Unit(anchor), Unit(flight.State.Position)), -1, 1)) * planet.Descriptor.RadiusMeters;
         Check(flight.CompletedOrbit && flight.State.Grounded && (route.Landing is null ? distance < .1 : distance > 5_000),
             $"Route {route.Name} lands {distance:F1} m from its pad.");
-        // At most a quarter of the smallest cell of the weather in one second.
-        Check(weatherStep * 60 < 128, $"The weather of route {route.Name} moves {weatherStep:F2} m in one step.");
+        // The pattern of the clouds depends on the share of cirrus. A large step would show other clouds in the next picture.
+        Check(cloudStep < .006, $"The clouds of route {route.Name} change by {cloudStep:F4} in one picture.");
         if (route.Landing is null)
         {
             exploration.Finish(await exploration.SealAsync(BarrierKind.CommitResults, default).ConfigureAwait(false));
@@ -119,7 +120,15 @@ internal sealed partial class VolumeExploration
         foreach (var file in new[] { "to-orbit-before.bmp", "to-orbit-after.bmp", "to-ground-before.bmp", "to-ground-after.bmp", FlightRecorder.SummaryFile })
             Check(File.Exists(Path.Combine(directory, file)), $"The recording misses {file}.");
         Check(new FileInfo(Directory.EnumerateFiles(directory, "tick-*.bmp").First()).Length == 54 + 4 * 3 * 4, "A small picture has another size.");
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Route {route.Name}: {lines.Length - 1} frames, {flight.Tick} steps, sun {takeoffSun:F2} at takeoff, {lowestSun:F2} at its lowest, {Sun():F2} at landing, {distance:F0} m from the pad, weather {weatherStep:F2} m a step."));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Route {route.Name}: {lines.Length - 1} frames, {flight.Tick} steps, sun {takeoffSun:F2} at takeoff, {lowestSun:F2} at its lowest, {Sun():F2} at landing, {distance:F0} m from the pad, clouds {cloudStep:F5} a picture."));
+
+        float Cirrus()
+        {
+            var (eye, tick) = (flight.State.Position, route.Tick + (ulong)flight.Tick);
+            Check(ReferenceCloudWeather.TryEvaluate(planet.Descriptor.Seed, (float)planet.Descriptor.RadiusMeters, tick, 0,
+                flight.Weather.Cloudiness(weather, eye, tick, 0), flight.Weather.Biome(weather, eye), out var clouds), "The flight has no clouds.");
+            return clouds.Cirrus.Weight;
+        }
 
         static PlanetVector ToPlanet(System.Numerics.Vector3 value) => new(value.X, value.Y, value.Z);
     }

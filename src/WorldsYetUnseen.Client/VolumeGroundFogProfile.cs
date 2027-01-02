@@ -33,7 +33,8 @@ internal static class VolumeGroundFogProfile
     }
 
     internal static bool TryApply(RenderSky sky, PlanetVector position, ulong tick, double fraction,
-        ReferenceWeather weather, out RenderSky result, bool? fogOverride = null, bool orbitDemo = false)
+        ReferenceWeather weather, out RenderSky result, bool? fogOverride = null, bool orbitDemo = false,
+        FlightWeather? flight = null)
     {
         result = sky;
         if (!VolumeCloudProfile.ValidSky(sky) || !ValidPosition(position, sky.PlanetRadiusMeters) ||
@@ -44,8 +45,9 @@ internal static class VolumeGroundFogProfile
             result = sky with { GroundFog = null };
             return true;
         }
-        var biome = weather.EvaluateCloudBiome(position);
-        float cloudiness = (float)ReferenceCloudWeather.EvaluateCloudiness(weather, position, weatherTick, weatherFraction);
+        var regional = flight ?? FlightWeather.At(position);
+        var biome = regional.Biome(weather, position);
+        float cloudiness = regional.Cloudiness(weather, position, weatherTick, weatherFraction);
         var up = Vector3.Normalize(sky.EyeMeters);
         // Dawn mist belongs to the saved clock, like the weather. A lighting preview cannot summon it.
         if (!ReferenceGroundMist.TryEvaluate(Elevation(0), Elevation(ReferenceGroundMist.QuarterDayTicks),

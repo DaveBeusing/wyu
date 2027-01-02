@@ -16,7 +16,7 @@ namespace WorldsYetUnseen.Client;
 internal sealed partial class VolumeExploration
 {
     private ProceduralRenderHost? _flightRenderHost;
-    private PlanetVector? _flightPad;
+    private FlightWeather? _flightWeather;
 
     private VolumePublicationInfo? ReadCurrentOrbitalSource() =>
         _ports.Committed.Read().Root is VolumeWorldRoot root ? root.Terrain : null;
@@ -157,7 +157,7 @@ internal sealed partial class VolumeExploration
         using var returnCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         FlightReturnTerrain? returnTerrain = null;
         _flightRenderHost = renderHost;
-        _flightPad = pad;
+        _flightWeather = flight.Weather;
         try
         {
             while (flight.Phase != ProceduralFlightPhase.Landed)
@@ -357,7 +357,7 @@ internal sealed partial class VolumeExploration
                     }
                 }
                 if (landingPlace is not null)
-                    _flightPad = flight.WeatherPlace;
+                    _flightWeather = flight.Weather;
                 ObserveFlightAudio(flight, player.Heading);
                 var frameStarted = far && flight.Phase == ProceduralFlightPhase.Orbit ? BiomeMeasurements.Start() : 0;
                 var sequence = ++_sequence;
@@ -570,7 +570,7 @@ internal sealed partial class VolumeExploration
         {
             EndFlightAudio();
             _flightRenderHost = null;
-            _flightPad = null;
+            _flightWeather = null;
             renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {

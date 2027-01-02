@@ -67,19 +67,10 @@ internal sealed class ProceduralFlight
     internal float Throttle => (float)Math.Min(1, Length(Thrust) / MaximumThrust);
     internal double Height => Length(State.Position) - (Phase >= ProceduralFlightPhase.Descent ? _landingRadius : _padRadius);
 
-    /// <summary>The place whose weather surrounds the craft. It moves from the pad to the landing place during the orbit.</summary>
-    internal PlanetVector WeatherPlace
-    {
-        get
-        {
-            if (Phase < ProceduralFlightPhase.Orbit)
-                return Scale(_up, _padRadius);
-            if (Phase > ProceduralFlightPhase.Orbit)
-                return Scale(_landingUp, _landingRadius);
-            var part = Smooth(Math.Clamp((_angle - _orbitStart) / (_landingAngle - _angularSpeed * 10 - _orbitStart), 0, 1));
-            return Circle(Mix(_padRadius, _landingRadius, part), part * Math.IEEERemainder(_landingAngle, Math.Tau));
-        }
-    }
+    /// <summary>The weather around the craft. During the orbit it turns from that of the pad into that of the landing place.</summary>
+    internal FlightWeather Weather => new(Scale(_up, _padRadius), Scale(_landingUp, _landingRadius), Phase < ProceduralFlightPhase.Orbit ? 0 :
+        Phase > ProceduralFlightPhase.Orbit ? 1 :
+        Smooth(Math.Clamp((_angle - _orbitStart) / (_landingAngle - _angularSpeed * 10 - _orbitStart), 0, 1)));
 
     /// <summary>Direction of travel along the orbit, level at the craft. Above the pad it is the heading of the takeoff.</summary>
     internal PlanetVector Heading => Unit(Subtract(Scale(_east, Dot(State.Position, _up)), Scale(_up, Dot(State.Position, _east))));

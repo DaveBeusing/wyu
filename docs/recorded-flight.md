@@ -42,10 +42,14 @@ A recording needs a directory that does not exist yet, room for a window of 1920
 `noon` and `evening` return to their pad, like every flight of a player. The two coast routes fly one full orbit and then land at another coast, on the shortest way from the pad. Only a recorded route can name such a place. The steps, the camera and the landing of a player's flight do not change.
 
 - The ground of the landing place is loaded during the orbit. The pad there is known only then, so it may lie up to 1 m above or below the expected height. The last two metres are a slow approach in any case.
-- The weather around the craft belongs to the pad until the orbit starts. During the orbit it moves to the landing place.
+- The weather around the craft belongs to the pad until the orbit starts. During the orbit it turns evenly into that of the landing place. The weather of the places in between is not shown: it would move the whole cloud field in every picture.
 - The recording ends with the touchdown. The player of its world stays at the start, and the landing is not saved.
 - The marker on the globe stays at the pad.
 
 ## What a recording shows today
 
+- The first two recordings of `coast-morning` on the reference laptop (73750878) reached the landing without an error, but fail three limits:
+  - At the two changes of view 86 and 89 % of the outlines are lost (limit 5 %), and 95 % of the others move by 7.8 and 8.9 pixels (limit 2).
+  - The change to the ground holds the picture for 241 ms (limit 100).
+  - In orbit at sunrise the color jumped by up to 28 % between two pictures (limit 2 %). The weather of the places in between had raised the clouds into the height of the craft and moved them in every picture. That weather is no longer shown. A new recording must confirm the effect.
 - The globe has detailed hills only around the takeoff. At another coast more outlines can move at the change to the ground than at the pad.
