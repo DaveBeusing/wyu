@@ -500,12 +500,12 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             }
             if (!scripted && !PanelOpen && await HandleConstructionAsync(terrain, renderer, state, input, token).ConfigureAwait(false))
                 continue;
-            if (!scripted && _workbench != 0)
+            if (!scripted && _workbench.Device != 0)
             {
                 await HandleWorkbenchAsync(terrain, input, token).ConfigureAwait(false);
                 continue;
             }
-            if (!scripted && !_constructionOpen && !_waypointsOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
+            if (!scripted && !_constructionOpen && !_waypoints.IsOpen && await HandleInventoryAsync(terrain, state, input, token).ConfigureAwait(false))
                 continue;
             if (!scripted && !_constructionOpen && await HandleWaypointsAsync(terrain, state, input, token).ConfigureAwait(false))
                 continue;
@@ -603,6 +603,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             {
                 ObserveSwimming(draft!.Result);
                 ObserveRain(terrain, draft.Result.State.Position);
+                ObserveWind(terrain, draft.Result.State.Position);
                 ObserveCaveSky(terrain, draft.Result.State.Position);
                 if (!consoleInput) ObserveWalkingAudio(terrain, state, draft.Result);
             }
@@ -664,6 +665,7 @@ internal sealed partial class VolumeExploration(WorldSafetyPorts world, Referenc
             var frame = ++_sequence;
             OrbitMaterialHost?.RetryMaterials(renderer, frame);
             var presentStarted = scripted ? BiomeMeasurements.Start() : 0;
+            ShowCompass(cameraPose);
             RequireFrame(renderer.TrySubmitVolumeCamera(_published.Generation, frame, SkyMeasurements.Submit(camera)));
             BiomeQueryCounters.Current?.Frame("ground", _published.View.RendererEpoch, _published.Generation, globeIdle: true);
             var scriptedProps = scripted ? Props : null;

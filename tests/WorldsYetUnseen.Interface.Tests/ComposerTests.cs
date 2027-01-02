@@ -1,0 +1,95 @@
+using System.Diagnostics;
+using Groundwork.Rendering.UserInterface;
+using WorldsYetUnseen.Client;
+using static WorldsYetUnseen.Interface.Tests.Program;
+
+namespace WorldsYetUnseen.Interface.Tests;
+
+internal static class ComposerTests
+{
+    private static readonly InterfacePage Page = InterfacePage.Fit(1920, 1080);
+    private static readonly CompassState Compass = new(40, 1, new("Home beacon", 312, 4, -24), new("Waypoint", 86, 41, 12));
+
+    internal static IEnumerable<(string Name, InterfaceContent Content)> Examples()
+    {
+        var walking = new InterfaceContent(Reticle: true, Compass: Compass, Hud: HudViewTests.Frames().Single(frame => frame.Name == "cold").Frame);
+        yield return ("walking", walking);
+        yield return ("diagnostics", walking with { Performance = new("Seed 42 / gen 7\n96 regions / LOD 1/2 40/56\nFrame 9.1 ms / Ready\nX 1.0 Y 2.0 Z 3.0 / origin 4") });
+        yield return ("menu", walking with { Hud = null, Sidebar = "Paused\n\n> Resume\n  Controls\n  Save\n  Save and leave\n\nUp / Down / Enter\nEsc to resume" });
+        yield return ("full", walking with { Hud = HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame });
+        yield return ("loading", new(Hud: HudViewTests.Frames().Single(frame => frame.Name == "loading").Frame));
+        yield return ("orbit", new(Instruments: new FlightReadings(FlightLeg.Orbit, 161.2, 42.4)));
+    }
+
+    internal static void OnlyVisiblePartsAreDrawn()
+    {
+        var composer = new InterfaceComposer(Previews.ReadArt());
+        Check(composer.Compose(default, Page) && composer.List is null, "An empty interface has a list");
+        Check(!composer.Compose(default, Page), "An empty interface is drawn twice");
+        Check(composer.Compose(new(Sidebar: "Health 80"), Page) && composer.List is not null, "The text is missing");
+        var text = composer.List;
+        Check(!composer.Compose(new(Sidebar: "Health 80"), Page) && ReferenceEquals(text, composer.List), "The same content builds another list");
+        Check(composer.Compose(new(Sidebar: "Health 80"), InterfacePage.Fit(1280, 720)) && !ReferenceEquals(text, composer.List), "A new size keeps the old list");
+        // The console covers everything, and closing it brings everything back.
+        var all = new InterfaceContent("Health 80", new("Frame 9.1 ms"), Reticle: true, Compass: Compass);
+        composer.Compose(all, Page);
+        var count = composer.List!.Count;
+        composer.Compose(all with { Console = new("", 0, 0, ["Ready"]) }, Page);
+        var console = composer.List!.Count;
+        composer.Compose(new(Console: new("", 0, 0, ["Ready"])), Page);
+        Check(composer.List!.Count == console, "Something stays beside the console");
+        composer.Compose(all, Page);
+        Check(composer.List!.Count == count, "The interface is incomplete after the console");
+        // Diagnostics cover the place of the compass only on a small page.
+        var small = InterfacePage.Fit(960, 540);
+        composer.Compose(all, small);
+        var crowded = composer.List!.Count;
+        composer.Compose(all with { Compass = default }, small);
+        Check(composer.List!.Count == crowded, "The diagnostics cover the compass");
+        // The display on foot has its own reticle.
+        var hud = new InterfaceContent(Hud: HudViewTests.Frames().First().Frame);
+        composer.Compose(hud, Page);
+        count = composer.List!.Count;
+        composer.Compose(hud with { Reticle = true }, Page);
+        Check(composer.List!.Count == count, "Two reticles are visible");
+        composer.Compose(default, Page);
+        Check(composer.List is null, "The interface stays after its last part is gone");
+    }
+
+    internal static void LongTextFitsBelowTheCompass()
+    {
+        var text = string.Join('\n', Enumerable.Range(1, 30).Select(line => $"Line {line} of a long menu | with two parts"));
+        foreach (var page in new[] { InterfacePage.Fit(960, 540), Page })
+        {
+            var view = new SidebarView(new ViewTests.WideMeasure());
+            view.Update(new("Health 80", BelowCompass: true), page);
+            var common = view.Marks[0].Box.Intersect(CompassView.Area(page));
+            Check(common.Width <= 0 || common.Height <= 0, "The text covers the compass");
+            view.Update(new(text), page);
+            Check(page.Content.Contains(view.Marks[0].Box) && view.Mirror == text, "A long text leaves the page");
+        }
+    }
+
+    /// <summary>Time for a full display while the player turns, so the compass changes in every frame.</summary>
+    internal static void Measure()
+    {
+        var composer = new InterfaceComposer(Previews.ReadArt());
+        var content = new InterfaceContent(null, new("Seed 42\nFrame 9.1 ms\nX 1.0 Y 2.0 Z 3.0"), Compass: Compass,
+            Hud: HudViewTests.Frames().Single(frame => frame.Name == "longest").Frame);
+        var times = new double[4_000];
+        for (var round = -1_000; round < times.Length; round++)
+        {
+            var state = content with { Compass = Compass with { Heading = (round + 1_000) * 0.37 % 360 } };
+            var started = Stopwatch.GetTimestamp();
+            composer.Compose(state, Page);
+            if (round >= 0)
+                times[round] = Stopwatch.GetElapsedTime(started).TotalMicroseconds;
+        }
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        composer.Compose(content, Page);
+        allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        Array.Sort(times);
+        Console.WriteLine(FormattableString.Invariant(
+            $"INTERFACE COMPOSE quads={composer.List!.Count} median={times[times.Length / 2]:F1}us p99={times[times.Length * 99 / 100]:F1}us allocated={allocated}B"));
+    }
+}

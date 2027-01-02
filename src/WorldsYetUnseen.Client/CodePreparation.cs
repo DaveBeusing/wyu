@@ -14,7 +14,7 @@ internal static class CodePreparation
     private const BindingFlags Declared = BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Static |
         BindingFlags.Public | BindingFlags.NonPublic;
     private static readonly string[] Owned = ["WorldsYetUnseen", "Groundwork.", "TerraFX."];
-    private static readonly bool Enabled = Environment.GetEnvironmentVariable("WYU_PREPARE_CODE") != "off";
+    internal static readonly bool Enabled = Environment.GetEnvironmentVariable("WYU_PREPARE_CODE") != "off";
 
     /// <summary>Prepares everything that <paramref name="roots"/> call, without the named methods and what only they call.</summary>
     internal static Task StartAsync(Func<IEnumerable<MethodBase>> roots, Func<MethodBase, bool> skip, CancellationToken token) =>

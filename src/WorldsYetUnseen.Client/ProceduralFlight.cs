@@ -21,6 +21,7 @@ internal sealed class ProceduralFlight
     private int _legTick;
     private double _angle, _orbitStart, _brakeStart, _brakeRadius;
     private int _brakeTicks;
+    private PlanetVector _proposedThrust;
 
     internal ProceduralFlight(double radius, PlanetVector pad, PlanetVector heading)
     {
@@ -39,6 +40,10 @@ internal sealed class ProceduralFlight
     internal int Tick { get; private set; }
     internal bool CompletedOrbit { get; private set; }
     internal double OrbitDrift { get; private set; }
+    /// <summary>Acceleration by the engines in the last accepted step. Zero while the craft coasts and after the touchdown.</summary>
+    internal PlanetVector Thrust { get; private set; }
+    /// <summary>Share of the full thrust in that step.</summary>
+    internal float Throttle => (float)Math.Min(1, Length(Thrust) / MaximumThrust);
     internal double Height => Length(State.Position) - _padRadius;
 
     /// <summary>Direction of travel along the orbit, level at the craft. Above the pad it is the heading of the takeoff.</summary>
@@ -66,6 +71,7 @@ internal sealed class ProceduralFlight
         var delta = Math.IEEERemainder(Angle(next.Position) - previous, Math.Tau);
         _angle += delta;
         State = next;
+        Thrust = next.Grounded ? default : _proposedThrust;
         Tick++;
         _legTick++;
         switch (Phase)
@@ -109,12 +115,14 @@ internal sealed class ProceduralFlight
         var gravity = Gravity(State.Position);
         var velocity = Scale(Subtract(target, State.Position), 1 / Dt);
         var thrust = Limit(Subtract(Scale(Subtract(velocity, State.Velocity), 1 / Dt), gravity), MaximumThrust);
+        _proposedThrust = thrust;
         velocity = Add(State.Velocity, Scale(Add(gravity, thrust), Dt));
         return new(Add(State.Position, Scale(velocity, Dt)), velocity, State.Orientation);
     }
 
     private PlanetFlightState Coast()
     {
+        _proposedThrust = default;
         var first = Gravity(State.Position);
         var position = Add(State.Position, Add(Scale(State.Velocity, Dt), Scale(first, 0.5 * Dt * Dt)));
         var velocity = Add(State.Velocity, Scale(Add(first, Gravity(position)), 0.5 * Dt));

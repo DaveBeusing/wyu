@@ -50,6 +50,14 @@ public static class ReferenceCloudLayers
         (LowestBase + (HighestTop - LowestBase) * MathF.Log(1 + (Math.Clamp(realMeters, LowestReal, HighestReal) - LowestReal) / Compression) /
             MathF.Log(1 + (HighestReal - LowestReal) / Compression));
 
+    /// <summary>The height above ground in nature that a game altitude stands for. Below the lowest clouds both grow evenly from zero.</summary>
+    public static float RealAltitude(float gameAltitude, float planetRadiusMeters)
+    {
+        var altitude = gameAltitude * ReferenceRadius / planetRadiusMeters;
+        return altitude <= LowestBase ? LowestReal * Math.Max(0, altitude) / LowestBase
+            : LowestReal + Compression * (MathF.Exp((altitude - LowestBase) / (HighestTop - LowestBase) * MathF.Log(1 + (HighestReal - LowestReal) / Compression)) - 1);
+    }
+
     public static bool TryEvaluate(ulong planetSeed, float planetRadiusMeters, ulong tick, double fraction,
         float cloudiness, ReferenceBiomeBlend biome, out CloudLayerWeatherRecipe recipe)
     {

@@ -119,8 +119,14 @@ internal static partial class GameHost
             renderHost.SceneColor = ReferenceSceneColor.ForBrightness(settings.Brightness);
             if (!scripted)
             {
-                overlay = new AlphaOverlay(activateOwner: true);
+                overlay = new AlphaOverlay(activateOwner: true, GameInterface.TryCreate(diagnostics));
+                // Menus send no scene. Without scene color they would stay invisible.
+                if (renderHost.DrawsInterfaceAlone)
+                    renderHost.Interface = overlay.Interface;
+                else
+                    overlay.Interface?.Refuse("It needs scene color, which is off.");
                 _ = VolumeExploration.PrepareFirstStepsAsync(token);
+                _ = VolumeExploration.PrepareWorldAsync();
                 AlphaWindow.TryOpen(ref settings);
             }
             if (constructionContinue || terrainEditFeedback || NativeSummitPerformance.Current is not null)
@@ -168,6 +174,7 @@ internal static partial class GameHost
                 return;
             }
 
+            var setupStarted = BiomeMeasurements.Start();
             string? skyEffectsReason = null;
             var skyEffectsFromSettings = false;
             if (!scripted && volumeAurora is null)
@@ -323,7 +330,10 @@ internal static partial class GameHost
                 LooseBodyFleetOwner.BodyContactsRequested);
             diagnostics?.Enter("GraphicsStartup");
             diagnostics?.CheckGraphics();
+            BiomeMeasurements.Write("world-setup", setupStarted);
+            var graphicsStarted = BiomeMeasurements.Start();
             await renderHost.NearAsync(terrain, token).ConfigureAwait(false);
+            BiomeMeasurements.Write("graphics-start", graphicsStarted);
             renderer = renderHost.Active;
             diagnostics?.Write("adapter", renderer.ReadDiagnostics().Adapter?.Description);
             if (!scripted && slot?.NeedsInventoryImport == true)
