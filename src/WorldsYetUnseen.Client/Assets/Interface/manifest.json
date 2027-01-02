@@ -2,11 +2,11 @@
   "tool": "Groundwork.InterfaceAtlasCooker",
   "toolVersion": 1,
   "formatVersion": 1,
-  "recipeSha256": "9e45a36d9a4c051cabc5d5fbc7c408d17c93ecda06e0cd209b06b1d1ac726481",
-  "outputSha256": "f213455f0da315c528137f468529ac1ab12a873a3281417b34723b159878da6d",
+  "recipeSha256": "d64d50e99eaf5f357dabaed9ac63499b1b2bf75fe454f067ed5f77c2c60e27ae",
+  "outputSha256": "b9e92283b280ee23c8626824891c0ef147092ea86ec87f1c90380ac8cc2f8e72",
   "atlas": {
     "width": 1024,
-    "height": 769,
+    "height": 773,
     "texelsPerEm": 48,
     "distanceRange": 6
   },
@@ -269,6 +269,16 @@
     },
     {
       "name": "Bed",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "WallLamp",
+      "source": "https://github.com/DaveBeusing/wyu",
+      "license": "LicenseRef-WYU"
+    },
+    {
+      "name": "FloorLamp",
       "source": "https://github.com/DaveBeusing/wyu",
       "license": "LicenseRef-WYU"
     }
