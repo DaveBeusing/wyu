@@ -18,7 +18,7 @@ light of sky and ground on plants, shadows on plants and rocks, craters, arches 
 shapes in landscapes, distant ground with its own color and height, rougher small mips for
 normal maps, and an interface that keeps moving while the window holds the image of the
 globe. The far ground that closes without gaps belongs to the horizon, which is optional
-too. WYU uses none of these parts yet. Two references for reflections and near light run on
+too. WYU uses [wet ground](summit-sea.md#wet-ground) for rain. Two references for reflections and near light run on
 the CPU only and change no image. On the reference machine wet ground took about 0.08 ms of
 its 0.1 ms limit. Packaging grants no installed, owner visual, performance or default
 qualification. The [Summit performance diagnostics](summit-performance.md) admit this
