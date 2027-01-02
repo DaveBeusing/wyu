@@ -72,7 +72,10 @@ internal static class HudTests
         Text("Saved generation 4", below with { Latest = latest });
         Text("Saved generation 4", Calm with { Latest = latest, Hold = new(HudHoldKind.Terrain, "Movement held", "Contact") });
         Text("Heater\nOff\nHeat 0 %\n\nU switch on\n\nSaved generation 4", Calm with { Target = heater, Latest = latest });
-        Text("Build · cube", Calm with { Target = heater, Latest = latest, Panel = "Build · cube" });
+        Text("Build · cube · 1 stone · Snap on\nPlacement valid.\n\n1 cube\nE place\n\nSaved generation 4", Calm with
+        {
+            Target = heater, Latest = latest, Build = new("cube", 0, [new("stone", 1, 4)], true, true, "Placement valid.", null, [new(Icon.Block, "1", "cube", 4)], [new(HudActionKind.Place, "E", "place")])
+        });
         Text("Movement held by carried load\nI inventory", below with { Hold = new(HudHoldKind.Overload, "Movement held by carried load", "I inventory") });
         Text("Climbing exit rope", below with { Hold = new(HudHoldKind.Climb, "Climbing exit rope") });
         Text("Loading planet terrain\n\nFar Horizon", below with { Latest = latest, Vitals = hurt, Hold = new(HudHoldKind.Loading, "Loading planet terrain", "\nFar Horizon") });

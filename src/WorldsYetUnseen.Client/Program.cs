@@ -126,6 +126,11 @@ internal static class Program
             Console.Error.WriteLine("Usage: --spatial-audio-preview <preview-root>; do not combine preview modes.");
             return 2;
         }
+        if (args.Contains(GameInterface.Argument, StringComparer.Ordinal))
+        {
+            GameInterface.Requested = true;
+            args = args.Where(value => value != GameInterface.Argument).ToArray();
+        }
         int audioFlags = args.Count(value => value == "--preview-spatial-audio");
         if (audioFlags > 1) { Console.Error.WriteLine("Specify --preview-spatial-audio only once."); return 2; }
         if (audioFlags == 1)

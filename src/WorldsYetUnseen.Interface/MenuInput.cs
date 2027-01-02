@@ -23,6 +23,10 @@ public readonly record struct MenuEvent(MenuEventKind Kind)
     public static MenuEvent Press(MenuKey key, int code = 0) => new(MenuEventKind.Key) { Key = key, Code = code };
     public static MenuEvent Type(Rune character) => new(MenuEventKind.Character) { Character = character };
     public static MenuEvent Move(float x, float y) => new(MenuEventKind.PointerMoved) { X = x, Y = y };
+    /// <summary>True for the second press of a double click.</summary>
+    public bool Twice { get; private init; }
+    /// <summary>The second press of a double click, instead of <see cref="Down"/>.</summary>
+    public static MenuEvent DownTwice(float x, float y) => Down(x, y) with { Twice = true };
     /// <summary>The first mouse button.</summary>
     public static MenuEvent Down(float x, float y) => new(MenuEventKind.PointerPressed) { X = x, Y = y };
     public static MenuEvent Up(float x, float y) => new(MenuEventKind.PointerReleased) { X = x, Y = y };

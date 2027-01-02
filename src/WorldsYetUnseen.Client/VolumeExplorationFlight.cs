@@ -39,6 +39,9 @@ internal sealed partial class VolumeExploration
     // The pad of another landing place is known only after its ground is loaded. Two metres of slow approach allow for this.
     private const double ArrivalTolerance = 1;
 
+    private static FlightReadings ReadFlight(ProceduralFlight flight, bool aborted = false) =>
+        new((FlightLeg)flight.Phase, flight.Height, Length(flight.State.Velocity), aborted);
+
     private double FlightFloor(PlanetVector place) => cave is null ? planet.FlightFloor(place) : 0;
     private double FlightBoundary(PlanetVector place) => Descriptor.RadiusMeters + FlightFloor(place) + LandingFootprint.OuterHeight;
 
@@ -160,7 +163,10 @@ internal sealed partial class VolumeExploration
                 var hostFrameBegin = FullFrameReceipts.Begin();
                 var input = window.Capture();
                 if (!scripted && PrototypeMenu.Pressed(input, InputControl.Escape))
+                {
+                    ShowInstruments(ReadFlight(flight, aborted: true));
                     return (player, true);
+                }
                 if (ReadHealthyRenderer(renderHost.Active).Surface != Groundwork.Rendering.RenderSurfaceState.Drawable ||
                     !scripted && Recorder is null && !window.Read().Focused)
                 {
@@ -395,6 +401,9 @@ internal sealed partial class VolumeExploration
                 var orbitalHorizonHostEligible = false;
                 var routeSubmit = route is null ? 0 : Stopwatch.GetTimestamp();
                 long routeObserved = 0;
+                // Flight and camera stand at the same step, so the numbers belong to this frame.
+                if (!scripted)
+                    ShowInstruments(ReadFlight(flight));
                 try
                 {
                     flightObserver?.RecordLive(R09ObserverPhase.SubmitEntered);
@@ -543,11 +552,7 @@ internal sealed partial class VolumeExploration
                 else if (!scripted)
                 {
                     if (overlay is not null)
-                    {
-                        overlay.Menu = FormattableString.Invariant(
-                            $"Flight: {flight.Phase}\nPad altitude {flight.Height:F1} m\nSpeed {Length(flight.State.Velocity):F1} m/s\nEsc aborts flight");
                         overlay.Performance = AppendAuroraStatus(renderer, null);
-                    }
                     await Task.Delay(16, token).ConfigureAwait(false);
                 }
             }
@@ -556,6 +561,7 @@ internal sealed partial class VolumeExploration
         {
             _flightRenderHost = null;
             _flightPad = null;
+            overlay?.Interface?.SetInstruments(default);
             renderHost.ClearOrbitalAdmission();
             if (returnTerrain is { } pending)
             {

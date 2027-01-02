@@ -31,7 +31,7 @@ public static class SettingsSpecimen
             yield return ($"settings-{tab}", SettingsPages.SettingsPage(Settings with { Tab = tab }), null);
         yield return ("settings-edited", SettingsPages.SettingsPage(Settings with
         {
-            Tab = SettingsPages.Interface, Draft = new() { Size = 150, HighContrast = true, Hud = HudMode.Minimal }, Notice = "Settings could not be saved",
+            Tab = SettingsPages.Interface, Draft = new() { Size = 150, HighContrast = true, Hud = HudMode.Essential }, Notice = "Settings could not be saved",
         }), null);
         yield return ("settings-opacity", SettingsPages.SettingsPage(Settings with { Tab = SettingsPages.Interface, Draft = new() { HighContrast = true } }), nameof(SettingsValues.Opacity));
         yield return ("settings-rain", SettingsPages.SettingsPage(Settings with { Tab = SettingsPages.World, Draft = new() { Rain = true, Clouds = 1 } }), nameof(SettingsValues.Rain));

@@ -36,7 +36,7 @@ try {
         $refs[0].GetAttribute('Include') -ceq '../WorldsYetUnseen.Gameplay/WorldsYetUnseen.Gameplay.csproj' -and
         $refs[1].GetAttribute('Include') -ceq '../WorldsYetUnseen.Interface/WorldsYetUnseen.Interface.csproj') 'Unexpected WYU host project dependency.'
     $packages = @($project.SelectNodes('//PackageReference'))
-    $expectedVersion = '0.1.0-dev.53176899773.1'
+    $expectedVersion = '0.1.0-dev.53213892804.1'
     $expectedIds = @('Audio', 'Core', 'Diagnostics', 'Ecs', 'Jobs', 'Persistence', 'Physics.Bepu', 'Platform.Windows', 'Rendering', 'Rendering.D3D12', 'Simulation', 'Voxels') |
         ForEach-Object { "Groundwork.$_" }
     Assert-True ($packages.Count -eq $expectedIds.Count) 'Unexpected WYU package reference count.'

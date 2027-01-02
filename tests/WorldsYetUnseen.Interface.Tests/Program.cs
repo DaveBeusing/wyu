@@ -2,8 +2,20 @@ namespace WorldsYetUnseen.Interface.Tests;
 
 internal static class Program
 {
-    private static int Main()
+    private static int Main(string[] args)
     {
+        if (args is ["--previews", var directory])
+            return Previews.Write(directory);
+        if (args is ["--recipe", var recipe])
+        {
+            File.WriteAllText(recipe, Previews.Recipe());
+            return 0;
+        }
+        if (args is ["--measure"])
+        {
+            ComposerTests.Measure();
+            return 0;
+        }
         (string Name, Action Run)[] tests =
         [
             (nameof(PageTests.ScaleFollowsDisplayWindowAndPlayer), PageTests.ScaleFollowsDisplayWindowAndPlayer),
@@ -16,6 +28,19 @@ internal static class Program
             (nameof(ViewTests.ClipsInsideEachOtherKeepTheirCommonPart), ViewTests.ClipsInsideEachOtherKeepTheirCommonPart),
             (nameof(ViewTests.TextBelowTheSmallestSizeIsRefused), ViewTests.TextBelowTheSmallestSizeIsRefused),
             (nameof(ViewTests.EveryIconHasAPathInsideItsField), ViewTests.EveryIconHasAPathInsideItsField),
+            (nameof(CompassTests.DirectionsAreRightInAllQuadrants), CompassTests.DirectionsAreRightInAllQuadrants),
+            (nameof(CompassTests.LettersFadeAtBothPoles), CompassTests.LettersFadeAtBothPoles),
+            (nameof(CompassTests.TargetsWithoutADirectionStayVisible), CompassTests.TargetsWithoutADirectionStayVisible),
+            (nameof(CompassTests.MarkersStackAndWaitAtTheEdges), CompassTests.MarkersStackAndWaitAtTheEdges),
+            (nameof(CompassTests.TargetsBehindKeepTheirEdge), CompassTests.TargetsBehindKeepTheirEdge),
+            (nameof(CompassTests.TheStripFollowsTheView), CompassTests.TheStripFollowsTheView),
+            (nameof(CompassTests.TurningBuildsNoText), CompassTests.TurningBuildsNoText),
+            (nameof(CompassTests.TheTextNamesEveryTarget), CompassTests.TheTextNamesEveryTarget),
+            (nameof(CompassTests.TheStripHidesWithoutATarget), CompassTests.TheStripHidesWithoutATarget),
+            (nameof(InstrumentTests.OnlyOneInstrumentIsShown), InstrumentTests.OnlyOneInstrumentIsShown),
+            (nameof(InstrumentTests.EveryTextHasItsOwnPlace), InstrumentTests.EveryTextHasItsOwnPlace),
+            (nameof(InstrumentTests.DigitsDoNotFlicker), InstrumentTests.DigitsDoNotFlicker),
+            (nameof(InstrumentTests.TheTextKeepsItsWords), InstrumentTests.TheTextKeepsItsWords),
             (nameof(ConsoleTests.EveryRowCanBeReached), ConsoleTests.EveryRowCanBeReached),
             (nameof(ConsoleTests.LongLinesContinueInTheNextRow), ConsoleTests.LongLinesContinueInTheNextRow),
             (nameof(ConsoleTests.TheCursorAndTheSelectionStayVisible), ConsoleTests.TheCursorAndTheSelectionStayVisible),
@@ -44,6 +69,7 @@ internal static class Program
             (nameof(MenuTests.AKeyEndsAHeldMouseButton), MenuTests.AKeyEndsAHeldMouseButton),
             (nameof(MenuTests.AShortcutIsNotTypedIntoItsField), MenuTests.AShortcutIsNotTypedIntoItsField),
             (nameof(MenuTests.AQuestionEndsOrStartsAgainWhenItChanges), MenuTests.AQuestionEndsOrStartsAgainWhenItChanges),
+            (nameof(MenuTests.TwoListsShareOneFocus), MenuTests.TwoListsShareOneFocus),
             (nameof(MenuTests.InvalidPagesAreRefused), MenuTests.InvalidPagesAreRefused),
             (nameof(StartTests.ContinueComesFirstWhenThereIsASave), StartTests.ContinueComesFirstWhenThereIsASave),
             (nameof(StartTests.ActionsBelongToTheSelectedWorld), StartTests.ActionsBelongToTheSelectedWorld),
@@ -64,6 +90,23 @@ internal static class Program
             (nameof(HudNoticeTests.NoticesEndOnTime), HudNoticeTests.NoticesEndOnTime),
             (nameof(HudNoticeTests.WarningsNameTheNextStep), HudNoticeTests.WarningsNameTheNextStep),
             (nameof(HudNoticeTests.TrendsShowTheDirection), HudNoticeTests.TrendsShowTheDirection),
+            (nameof(Previews.TheAtlasHasTheIconsOfTheCode), Previews.TheAtlasHasTheIconsOfTheCode),
+            (nameof(Previews.TextKeepsItsLinesAtEveryScale), Previews.TextKeepsItsLinesAtEveryScale),
+            (nameof(Previews.PicturesAreFixedAndUseEveryGlyph), Previews.PicturesAreFixedAndUseEveryGlyph),
+            (nameof(ComposerTests.OnlyVisiblePartsAreDrawn), ComposerTests.OnlyVisiblePartsAreDrawn),
+            (nameof(ComposerTests.LongTextFitsBelowTheCompass), ComposerTests.LongTextFitsBelowTheCompass),
+            (nameof(HudViewTests.NothingCoversAnything), HudViewTests.NothingCoversAnything),
+            (nameof(HudViewTests.AHealthyPlayerSeesOnlyTheReticle), HudViewTests.AHealthyPlayerSeesOnlyTheReticle),
+            (nameof(HudViewTests.LostHealthIsAlwaysExplained), HudViewTests.LostHealthIsAlwaysExplained),
+            (nameof(HudViewTests.ChangesStayFourSeconds), HudViewTests.ChangesStayFourSeconds),
+            (nameof(HudViewTests.PartsFadeAndReducedMotionSwitches), HudViewTests.PartsFadeAndReducedMotionSwitches),
+            (nameof(HudViewTests.RefusalsTakeThePlaceOfTheTarget), HudViewTests.RefusalsTakeThePlaceOfTheTarget),
+            (nameof(HudViewTests.AStillHudAllocatesNothing), HudViewTests.AStillHudAllocatesNothing),
+            (nameof(HudViewTests.TheMirrorKeepsTheSidebar), HudViewTests.TheMirrorKeepsTheSidebar),
+            (nameof(HudViewTests.ErrorsAreNeverCrowdedOut), HudViewTests.ErrorsAreNeverCrowdedOut),
+            (nameof(HudViewTests.ARefusalStaysAtItsTarget), HudViewTests.ARefusalStaysAtItsTarget),
+            (nameof(HudViewTests.ATouchedWallChangesNothing), HudViewTests.ATouchedWallChangesNothing),
+            (nameof(HudViewTests.ASessionStartsQuiet), HudViewTests.ASessionStartsQuiet),
         ];
         var failed = 0;
         foreach (var (name, run) in tests)

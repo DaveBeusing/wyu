@@ -105,6 +105,9 @@ internal static class Program
             (nameof(ModularCraftTests.ManualActuatorsProducePhysicalWrenches), ModularCraftTests.ManualActuatorsProducePhysicalWrenches),
             (nameof(ModularCraftTests.CompletionStagesMotionAndDebitTogether), ModularCraftTests.CompletionStagesMotionAndDebitTogether),
             (nameof(ModularCraftTests.InvalidAndInsufficientReserveStayBounded), ModularCraftTests.InvalidAndInsufficientReserveStayBounded),
+            (nameof(InstrumentReadingTests.TurnRatesFollowTheKeys), InstrumentReadingTests.TurnRatesFollowTheKeys),
+            (nameof(InstrumentReadingTests.ChargeNamesWhatTheDrivesCanDo), InstrumentReadingTests.ChargeNamesWhatTheDrivesCanDo),
+            (nameof(InstrumentReadingTests.EveryLegHasItsName), InstrumentReadingTests.EveryLegHasItsName),
         ];
         (string Name, Action Run)[] clouds = [(nameof(ReferenceCloudWeatherTests.RecipesAndClock), ReferenceCloudWeatherTests.RecipesAndClock),
             (nameof(ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions), ReferenceCloudWeatherContinuityTests.FormationsChangeWithoutJumpsThroughDayAndRegions),
@@ -191,6 +194,11 @@ internal static class Program
             (nameof(ReferenceDaylightTests.ClockAndRestoreParity), ReferenceDaylightTests.ClockAndRestoreParity),
             (nameof(ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather), ReferenceDaylightTests.PresetSunOverridesClockWithoutChangingWeather),
         ];
+        (string Name, Action Run)[] compass =
+        [
+            (nameof(CompassBearingTests.CompassAgreesWithTheBearingInWords), CompassBearingTests.CompassAgreesWithTheBearingInWords),
+            (nameof(CompassBearingTests.TheSunRisesInTheEast), CompassBearingTests.TheSunRisesInTheEast),
+        ];
         (string Name, Action Run)[] console =
         [
             (nameof(WorldConsoleTests.KeysEditCompleteAndRecall), WorldConsoleTests.KeysEditCompleteAndRecall),
@@ -198,6 +206,32 @@ internal static class Program
             (nameof(WorldConsoleTests.PastedLinesWaitForEnter), WorldConsoleTests.PastedLinesWaitForEnter),
             (nameof(WorldConsoleTests.UnsuitableTextIsRefusedWhole), WorldConsoleTests.UnsuitableTextIsRefusedWhole),
             (nameof(WorldConsoleTests.PagesScrollWithinTheText), WorldConsoleTests.PagesScrollWithinTheText),
+        ];
+        (string Name, Action Run)[] pack =
+        [
+            (nameof(PackScreenTests.EveryActionHasItsKey), PackScreenTests.EveryActionHasItsKey),
+            (nameof(PackScreenTests.AnOverloadIsConfirmedForWhatWasShown), PackScreenTests.AnOverloadIsConfirmedForWhatWasShown),
+            (nameof(PackScreenTests.TheSelectionStaysWithItsStack), PackScreenTests.TheSelectionStaysWithItsStack),
+            (nameof(PackScreenTests.EveryContainerInReachCanBeChosen), PackScreenTests.EveryContainerInReachCanBeChosen),
+            (nameof(PackScreenTests.TheMouseSelectsAndMoves), PackScreenTests.TheMouseSelectsAndMoves),
+            (nameof(PackScreenTests.ThePresentPanelShowsTheSelection), PackScreenTests.ThePresentPanelShowsTheSelection),
+            (nameof(PackScreenTests.NoOrderOfKeysLosesAThing), PackScreenTests.NoOrderOfKeysLosesAThing),
+            (nameof(PackScreenTests.AnUnchangedPackDoesNoWork), PackScreenTests.AnUnchangedPackDoesNoWork),
+        ];
+        (string Name, Action Run)[] work =
+        [
+            (nameof(WorkScreenTests.OrdersAreMadeTakenAndCanceled), WorkScreenTests.OrdersAreMadeTakenAndCanceled),
+            (nameof(WorkScreenTests.ModulesAreFittedAndRemoved), WorkScreenTests.ModulesAreFittedAndRemoved),
+            (nameof(WorkScreenTests.AFullBenchAndAShortageSayWhatHelps), WorkScreenTests.AFullBenchAndAShortageSayWhatHelps),
+            (nameof(WorkScreenTests.WaypointsAreNamedFollowedAndDeleted), WorkScreenTests.WaypointsAreNamedFollowedAndDeleted),
+            (nameof(WorkScreenTests.WaypointsNameEveryRefusal), WorkScreenTests.WaypointsNameEveryRefusal),
+            (nameof(WorkScreenTests.TheMouseWorksBothScreens), WorkScreenTests.TheMouseWorksBothScreens),
+            (nameof(WorkScreenTests.EveryPageFitsEveryWindow), WorkScreenTests.EveryPageFitsEveryWindow),
+            (nameof(WorkScreenTests.UnchangedScreensDoNoWork), WorkScreenTests.UnchangedScreensDoNoWork),
+            (nameof(BuildStripTests.DevicesShowTheirValuesAsBars), BuildStripTests.DevicesShowTheirValuesAsBars),
+            (nameof(BuildStripTests.TheStripCountsWhatIsMissing), BuildStripTests.TheStripCountsWhatIsMissing),
+            (nameof(BuildStripTests.TheSidebarKeepsTheWordsOfBuilding), BuildStripTests.TheSidebarKeepsTheWordsOfBuilding),
+            (nameof(BuildStripTests.EveryStateFitsEveryWindow), BuildStripTests.EveryStateFitsEveryWindow),
         ];
         (string Name, Action Run)[] aurora =
         [
@@ -228,7 +262,10 @@ internal static class Program
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
+            args.Contains("--compass-only", StringComparer.Ordinal) ? compass :
             args.Contains("--console-only", StringComparer.Ordinal) ? console :
+            args.Contains("--pack-only", StringComparer.Ordinal) ? pack :
+            args.Contains("--work-only", StringComparer.Ordinal) ? work :
             args.Contains("--craft-only", StringComparer.Ordinal) ? craft :
             args.Contains("--construction-only", StringComparer.Ordinal) ? construction :
             args.Contains("--outposts-only", StringComparer.Ordinal) ? outposts :
@@ -258,7 +295,9 @@ internal static class Program
             (nameof(ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase), ReferenceWeatherDeterminismTests.OldSavesStartAtTheDocumentedNoonPhase),
             .. climate,
             .. twilight,
+            .. compass,
             .. console,
+            .. pack, .. work,
             .. aurora,
             .. clouds,
             .. audio,

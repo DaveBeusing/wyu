@@ -163,7 +163,7 @@ internal static partial class GameHost
                     watchClose = WatchWindowCloseAsync(window, stageCancellation);
                 if (mode == HostMode.Prototype || alphaFlight)
                 {
-                    overlay = new AlphaOverlay(restoreFocus);
+                    overlay = new AlphaOverlay(restoreFocus, GameInterface.TryCreate(alphaDiagnostics));
                     performance = new AlphaPerformance(overlay);
                 }
                 if (alphaFlight && settingsDirectory is not null)
@@ -245,6 +245,7 @@ internal static partial class GameHost
                             ? D3D12Renderer.CreateWithMeshReplacement(window, runtime.RuntimeOwnership, terrain.CreateMeshes(), diagnostics)
                             : new D3D12Renderer(diagnostics, window, runtime.RuntimeOwnership);
                     }
+                    overlay?.Interface?.Attach(renderer);
                     await renderer.InitializeAsync(context, cancellationToken).ConfigureAwait(false);
                     alphaDiagnostics?.CheckGraphics();
                     await renderer.StartAsync(cancellationToken).ConfigureAwait(false);
