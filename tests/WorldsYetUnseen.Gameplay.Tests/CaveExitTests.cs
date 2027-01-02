@@ -207,7 +207,6 @@ internal static class CaveExitTests
         var pad = CavePlanet.SurfaceProbe;
         var up = FlightVector.Unit(pad);
         var plain = CavePlanet.GlobeColor(CavePlanet.ShallowRock);
-        Check(MathF.Abs(CavePlanet.GlobeGround.Y * 255 - (plain >> 8 & 255)) < 0.01f, "The ground beyond the loaded terrain has another color than the globe.");
         var (darkest, brightest) = (255u, 0u);
         for (var angle = 0; angle < 360; angle += 15)
         {

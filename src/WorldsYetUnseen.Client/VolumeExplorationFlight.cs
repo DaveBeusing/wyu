@@ -122,8 +122,7 @@ internal sealed partial class VolumeExploration
         {
             var buildSample = BiomeMeasurements.StartBuild();
             var globe = cave is { } geology
-                ? ProceduralGlobe.Build(Descriptor, geology.Field.SampleLandform, geology.Field.SampleMaterial, pad, null, token,
-                    mode: globeMode)
+                ? ProceduralGlobe.Build(geology, pad, token, globeMode, hills)
                 : ProceduralGlobe.Build(planet, pad, renderHost.Biomes, token, renderHost.BuildsOrbitalMaterials, globeMode, hills);
             BiomeMeasurements.WriteBuild("globe-build", buildSample);
             return globe;
@@ -723,12 +722,13 @@ internal sealed partial class VolumeExploration
         ulong tick, double fraction) => camera.Sky is not null || orbitDemo || (reference is not null && ReferenceSky.Enabled)
         ? ProceduralGlobe.Frame(sequence, camera.Sky is { } sky && volumeAurora is not null
             ? camera with { Sky = VolumeAuroraProfile.OverGlobe(sky, volumeAurora) } : camera)
+        : cave is not null && ReferenceSky.Enabled
+        ? ProceduralGlobe.CaveFrame(sequence, camera, (Length(craft) - FlightBoundary(craft)) / (Descriptor.RadiusMeters + OrbitMeters - FlightBoundary(craft)))
         : LegacyGlobeFrame(sequence, craft, heading, FlightPresentationClock((tick, fraction), _previewTime));
 
     private RenderFrame LegacyGlobeFrame(ulong sequence, PlanetVector craft, PlanetVector heading,
         (ulong Tick, double Fraction) clock) =>
-        ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), clock.Tick, clock.Fraction), Sky,
-            (Length(craft) - FlightBoundary(craft)) / (Descriptor.RadiusMeters + OrbitMeters - FlightBoundary(craft)));
+        ProceduralGlobe.LegacyFrame(sequence, craft, heading, Atmosphere(FlightEye(craft), clock.Tick, clock.Fraction));
 
     // Without a sky the camera carries no sun direction, so the light must use the same clock as the flight camera.
     private VolumeCamera ApplyFlightSunlight(VolumeCamera camera, ulong tick, double fraction)
@@ -1032,14 +1032,6 @@ internal sealed partial class VolumeExploration
         return obstacles.Sweep(LandingFootprint.GearBody(start, up), LandingFootprint.GearBody(end, up)).Status == VolumeQueryStatus.Clear;
     }
 
-    internal const float LegacyGroundFieldOfView = 0.95f;
-
-    internal static (Vector3 Forward, Vector3 Up) LegacyGroundView(PlanetVector position, PlanetVector heading)
-    {
-        var up = Vector3.Normalize(ProceduralGlobe.Float(position));
-        return (Vector3.Normalize(-up + ProceduralGlobe.Float(heading) * 0.35f), up);
-    }
-
     private VolumeCamera FlightCamera(VolumeViewIdentity view, PlanetVector position, PlanetVector heading, ulong tick,
         double fraction = 0)
     {
@@ -1047,11 +1039,11 @@ internal sealed partial class VolumeExploration
         var visualClock = FlightPresentationClock(actualClock, _previewTime);
         if (!ReferenceSky.Enabled && !RenderSkyEnabled)
         {
-            var (legacyForward, legacyUp) = LegacyGroundView(position, heading);
+            var legacyUp = Vector3.Normalize(ProceduralGlobe.Float(position));
+            var legacyForward = Vector3.Normalize(-legacyUp + ProceduralGlobe.Float(heading) * 0.35f);
             var legacyEye = FlightEye(position);
-            // Only the ground around the pad is loaded. This view never reaches the horizon, so beyond that ground lies more of it.
-            return ApplyAtmosphere(new(view, legacyEye, legacyForward, legacyUp, LegacyGroundFieldOfView,
-                0.08f, FlightViewFarPlane, Vector4.One, cave is null ? Sky : CavePlanet.GlobeGround), Atmosphere(legacyEye, visualClock.Tick, visualClock.Fraction));
+            return ApplyAtmosphere(new(view, legacyEye, legacyForward, legacyUp, 0.95f,
+                0.08f, FlightViewFarPlane, Vector4.One, Sky), Atmosphere(legacyEye, visualClock.Tick, visualClock.Fraction));
         }
         var (forward, up) = ProceduralGlobe.ViewBasis(position, heading);
         var eye = FlightEye(position);

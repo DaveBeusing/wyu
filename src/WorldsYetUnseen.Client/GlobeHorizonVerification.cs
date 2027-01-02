@@ -1,5 +1,6 @@
 using System.Numerics;
 using Groundwork.Rendering;
+using Groundwork.Rendering.D3D12;
 using Groundwork.Voxels;
 using WorldsYetUnseen.Gameplay;
 using static WorldsYetUnseen.Client.FlightVector;
@@ -13,39 +14,48 @@ internal static class GlobeHorizonVerification
     // Pixels for a unit of the tangent at 1080 lines.
     private static readonly double Focal = 540 / Math.Tan(ProceduralGlobe.FieldOfView / 2);
 
-    // Worlds without a sky have a view of their own. Looking down all the time it showed even ground of one color and nothing else.
-    private static void RequireHorizonInOrbit()
+    // Cave worlds have no sky, but the same view as other worlds and hills around the landing pad.
+    private static void RunCave(CavePlanet cave)
     {
-        const double orbit = CavePlanet.Radius + 160;
-        var horizon = Math.Acos(CavePlanet.Radius / orbit) + ProceduralGlobe.FieldOfView / 2;
-        Require(Below(0) > horizon + 0.1, "The view at the change between ground and globe must look down like the one of the ground.");
-        Require(Below(1) < horizon - 0.1, "The horizon is out of view in orbit.");
-        for (var step = 1; step <= 100; step++)
-            Require(Math.Abs(Below(step / 100d) - Below((step - 1) / 100d)) < 0.01, "The view jumps while the craft climbs.");
+        var up = Unit(CavePlanet.SurfaceProbe);
+        var pad = ProceduralGlobe.Sample(cave.Descriptor, cave.Field.SampleLandform, cave.Field.SampleMaterial, up, null).Position;
+        var boundary = CavePlanet.Radius + LandingFootprint.OuterHeight;
+        var eye = Scale(up, boundary + 2.6);
+        var selection = CaveTerrain.Select(cave.Descriptor, LandingFootprint.CoverageCenter(cave.Descriptor, pad),
+            CavePlanet.Heading, null, LandingFootprint.SupportCells);
+        var hills = PlanetDistantTerrain.Build(cave.Field, selection, VolumeExploration.FlightDistantTerrainRange(null));
+        var ground = new Horizon(eye);
+        foreach (ref readonly var triangle in hills.Mesh.Triangles)
+            ground.Add(Point(triangle.A), Point(triangle.B), Point(triangle.C));
+        var globe = ProceduralGlobe.Build(cave, pad, CancellationToken.None, hills: hills).Meshes;
+        var change = Compare(ground, OfGlobe(eye, globe));
+        var line = FormattableString.Invariant($"{cave.DisplayName} median={change.Median:F2} p95={change.High:F2} px, {hills.Mesh.Triangles.Length} triangles");
+        Require(change.Median < 0.1 && change.High < 8, $"The horizon moves between ground and globe: {line}.");
+        Require(ProceduralGlobe.MarkerAimPoint(globe) == ProceduralGlobe.MarkerAimPoint(ProceduralGlobe.Build(cave, pad, CancellationToken.None).Meshes),
+            "The landing marker must keep the last indices.");
 
-        // Near the ground the background has the color of the ground. That is right as long as no corner reaches the horizon.
-        var place = Scale(Unit(CavePlanet.SurfaceProbe), CavePlanet.Radius + LandingFootprint.OuterHeight + 10);
-        var (forward, up) = VolumeExploration.LegacyGroundView(place, CavePlanet.Heading);
-        var right = Vector3.Normalize(Vector3.Cross(forward, up));
-        var half = MathF.Tan(VolumeExploration.LegacyGroundFieldOfView / 2);
-        var corner = Vector3.Normalize(forward + half * Vector3.Cross(right, forward) + half * 32 / 9 * right);
-        Require(-Math.Asin(Vector3.Dot(corner, up)) > Math.Acos(CavePlanet.Radius / Length(place)) + 0.05,
-            "The view near the ground reaches the horizon, where the background must be sky.");
-        Require(ProceduralGlobe.LegacyFrame(1, place, CavePlanet.Heading, null, Vector4.One, 0).ClearColor == Vector4.One,
-            "The sky over the ground changes its color with the view.");
+        // At the change the globe has the view and the sky of the ground. In orbit the sky is dark and the horizon still in view.
+        var sky = new Vector4(.2f, .3f, .4f, 1);
+        var (forward, upward) = ProceduralGlobe.ViewBasis(eye, CavePlanet.Heading);
+        var camera = new VolumeCamera(default, eye, forward, upward, ProceduralGlobe.FieldOfView, .08f, 2400, Vector4.One, sky);
+        var frame = ProceduralGlobe.CaveFrame(1, camera, 0);
+        Require(frame.IsValid && frame.ClearColor == sky && frame.Scene!.Value.Sunlight is null &&
+            frame.Scene.Value.View == Matrix4x4.CreateLookTo(ProceduralGlobe.Float(eye), forward, upward) &&
+            ProceduralGlobe.CaveFrame(1, camera, 1).ClearColor.Z < .1f, "The view or the sky changes between ground and globe.");
+        var highest = Math.Asin(Dot(Unit(new(forward.X, forward.Y, forward.Z)), up)) + ProceduralGlobe.FieldOfView / 2;
+        Require(highest > -Math.Acos(CavePlanet.Radius / (CavePlanet.Radius + 160d)) + .1, "The horizon is out of view in orbit.");
+        Console.WriteLine("Horizon change " + line);
 
-        // Angle between the middle of the view and the level.
-        static double Below(double rise)
-        {
-            var up = Unit(CavePlanet.SurfaceProbe);
-            var view = ProceduralGlobe.LegacyFrame(1, Scale(up, orbit), CavePlanet.Heading, null, Vector4.One, rise).Scene!.Value.View;
-            return Math.Asin(Vector3.Dot(new(view.M13, view.M23, view.M33), ProceduralGlobe.Float(up)));
-        }
+        PlanetVector Point(in VolumeVertex vertex) => new(hills.Mesh.Origin.X + (double)vertex.Position.X,
+            hills.Mesh.Origin.Y + (double)vertex.Position.Y, hills.Mesh.Origin.Z + (double)vertex.Position.Z);
     }
 
     internal static void Run()
     {
-        RequireHorizonInOrbit();
+        var world = new Guid("8a11e630-9070-4fc7-b38b-44131254ca04");
+        RunCave(new(world, CavePlanet.Seed));
+        RunCave(new(world, 42, connected: true));
+        RunCave(new(world, 42, coal: true));
         foreach (var seed in new ulong[] { 42, 20261111 })
         {
             var planet = new ReferencePlanet(new Guid("8a11e630-9070-4fc7-b38b-44131254ca04"), seed);

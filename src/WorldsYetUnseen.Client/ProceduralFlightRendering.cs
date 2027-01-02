@@ -552,6 +552,16 @@ internal static partial class ProceduralGlobe
         return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
     }
 
+    internal static Geometry Build(CavePlanet cave, PlanetVector pad, CancellationToken token, MeshMode mode = MeshMode.Baseline,
+        PlanetDistantTerrain? hills = null)
+    {
+        var globe = Build(cave.Descriptor, cave.Field.SampleLandform, cave.Field.SampleMaterial, pad, null, token, mode: mode);
+        if (hills is null || mode != MeshMode.Baseline)
+            return globe;
+        var pair = AddHills(globe.Meshes, hills, null, null, token, cave, pad);
+        return globe with { Legacy = new Lazy<RenderMeshPair>(() => pair) };
+    }
+
     internal static Geometry Build(PlanetDescriptor descriptor, Func<LatticeCoordinate, PlanetLandform> landform,
         Func<LatticeCoordinate, ushort> material, PlanetVector pad, ReferenceBiomes? biomes, CancellationToken token,
         bool textured = false, MeshMode mode = MeshMode.Baseline)
@@ -832,16 +842,18 @@ internal static partial class ProceduralGlobe
             { Sunlight = camera.Sunlight, Water = camera.Water })
         { Sky = camera.Sky };
 
-    /// <param name="sky">The sky over the ground. It darkens on the way to orbit.</param>
-    /// <param name="rise">0 where the globe replaces the ground and 1 in orbit. The view rises with it from the ground below to the
-    /// horizon. Looking down all the time, an orbit over even ground filled the window with one color.</param>
-    internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere,
-        Vector4 sky, double rise)
+    /// <summary>The globe of a cave world with the view of the ground. Its colors already contain the light.</summary>
+    /// <param name="rise">0 where the globe replaces the ground and 1 in orbit. The sky darkens with it.</param>
+    internal static RenderFrame CaveFrame(ulong sequence, VolumeCamera camera, double rise) =>
+        Frame(sequence, camera with { Tint = Vector4.One, Sunlight = null }) with
+        {
+            ClearColor = Vector4.Lerp(camera.ClearColor, Space, (float)Math.Clamp(rise, 0, 1)),
+        };
+
+    internal static RenderFrame LegacyFrame(ulong sequence, PlanetVector position, PlanetVector heading, ReferenceAtmosphere? atmosphere)
     {
-        rise = Math.Clamp(rise, 0, 1);
-        var share = (float)(rise * rise * (3 - 2 * rise));
-        var (forward, up) = ViewBasis(position, heading, 0.65f + 0.85f * share);
-        return new(sequence, atmosphere?.Sky ?? Vector4.Lerp(sky, Space, share), new RenderScene(Matrix4x4.Identity, atmosphere?.Tint ?? Vector4.One,
+        var (forward, up) = ViewBasis(position, heading, 0.65f);
+        return new(sequence, atmosphere?.Sky ?? Space, new RenderScene(Matrix4x4.Identity, atmosphere?.Tint ?? Vector4.One,
             Matrix4x4.CreateLookTo(Float(position), forward, up), FieldOfView, 1f, 10_000f));
     }
 
