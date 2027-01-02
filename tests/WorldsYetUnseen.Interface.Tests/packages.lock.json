@@ -2,6 +2,20 @@
   "version": 1,
   "dependencies": {
     "net10.0": {
+      "Groundwork.Rendering": {
+        "type": "Direct",
+        "requested": "[0.1.0-dev.53213892804.1, 0.1.0-dev.53213892804.1]",
+        "resolved": "0.1.0-dev.53213892804.1",
+        "contentHash": "5BnH8IHZ0u4VrUHb1F8Iy3A+6FiDPjNiu5/JWmLQbOoHfsb+ir7IWOIyDNiB2YFaZkJfxePBxK0qIUHCIQq/5A==",
+        "dependencies": {
+          "Groundwork.Core": "0.1.0-dev.53213892804.1"
+        }
+      },
+      "Groundwork.Core": {
+        "type": "Transitive",
+        "resolved": "0.1.0-dev.53213892804.1",
+        "contentHash": "zBC+5jYcd38HyfOyu2P2ZEM8cedsxbWr72zF8IwZZMpWF/b1FQioy+UAhbGPNgXq21ij5Go6TID/oiGk1RzfPA=="
+      },
       "worldsyetunseen.interface": {
         "type": "Project"
       }
