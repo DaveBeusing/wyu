@@ -249,6 +249,13 @@ internal static class Program
             (nameof(AuroraScheduleTests.TimeSkipsAndTravelKeepTheEventPhase), AuroraScheduleTests.TimeSkipsAndTravelKeepTheEventPhase),
             (nameof(AuroraScheduleTests.InvalidInputsAreRejected), AuroraScheduleTests.InvalidInputsAreRejected),
         ];
+        (string Name, Action Run)[] lightning =
+        [
+            (nameof(LightningTests.OnlyStormsHaveLightningAndItStaysBelowTheFlashLimit), LightningTests.OnlyStormsHaveLightningAndItStaysBelowTheFlashLimit),
+            (nameof(LightningTests.BoltsStandStillInTheWorldAndPreferHighGround), LightningTests.BoltsStandStillInTheWorldAndPreferHighGround),
+            (nameof(LightningTests.ThunderArrivesAfterItsBoltAndSurvivesALoad), LightningTests.ThunderArrivesAfterItsBoltAndSurvivesALoad),
+            (nameof(LightningTests.ThunderIsSharpNearbyAndDullFarAwayAndInCaves), LightningTests.ThunderIsSharpNearbyAndDullFarAwayAndInCaves),
+        ];
         (string Name, Action Run)[] audio =
         [
             (nameof(GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership), GameplayAudioRecipesTests.PublishedMaterialMappingAndOwnership),
@@ -265,6 +272,7 @@ internal static class Program
             args.Contains("--cloud-weather-only", StringComparer.Ordinal) ? clouds :
             args.Contains("--connected-only", StringComparer.Ordinal) ? connected :
             args.Contains("--viewpoints-only", StringComparer.Ordinal) ? viewpoints :
+            args.Contains("--lightning-only", StringComparer.Ordinal) ? lightning :
             args.Contains("--audio-only", StringComparer.Ordinal) ? audio :
             args.Contains("--aurora-only", StringComparer.Ordinal) ? aurora :
             args.Contains("--climate-only", StringComparer.Ordinal) ? climate :
@@ -307,6 +315,7 @@ internal static class Program
             .. aurora,
             .. clouds,
             .. audio,
+            .. lightning,
             (nameof(ReferencePlanetTests.SeedAudit), ReferencePlanetTests.SeedAudit),
             (nameof(ReferencePlanetTests.ChartContinuity), ReferencePlanetTests.ChartContinuity),
             (nameof(ReferencePlanetTests.PublishedSpawnAndLanding), ReferencePlanetTests.PublishedSpawnAndLanding),

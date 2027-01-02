@@ -110,6 +110,23 @@ the other. The [scene views](scene-views.md) `rain-shower` and `rain-storm` star
 - Rain gets quieter under a roof and is silent deep in a cave. Trees do not keep it off.
 - **Environment** in the settings also sets the rain level.
 
+#### Lightning and thunder
+
+Thunder belongs to the rain and needs the same switches. The picture of the bolts follows with the engine pass for lightning.
+
+- `ReferenceLightning` (`wyu.lightning.v1`) finds each bolt from the seed, the weather clock and the place. Bolts need a
+  thundercloud and cloudiness above 0.7. They take the best of four places within about 50 m, where a tree counts like
+  higher ground. They change nothing in the world, and nothing is saved.
+- Bolts belong to cubes of 768 m that stand still in the world. The game follows the eight cubes nearest to the player.
+  In each period of 2 s exactly one of them has its turn. So two bolts never start within 1.5 s. With at most three
+  strokes in a bolt, no second holds more than three flashes, which is the limit of WCAG 2.3.1.
+- A stormy world has about 20 to 45 bolts in its busiest ten minutes.
+- `Thunder` lets the sound travel at 343 m/s from the nearest point of the bolt. It ends at 1,500 m. A save between a bolt and
+  its thunder keeps both.
+- Up to 450 m a sharp crack starts the thunder, up to 850 m it rolls, and beyond that only a low rumble is left. Roofs,
+  caves and water leave only the rumble, at half the loudness. All three sounds are computed like the others.
+- A worker thread searches each bolt one period ahead, because the weather of Summit Sea can take 2 ms.
+
 ## First world-start attempt and interpolation correction
 
 The owned 15 December 2026 attempt (`world-composition-preview-20261215/native-1`) ran

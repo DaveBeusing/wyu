@@ -70,6 +70,7 @@ internal static class GameplayAudioProof
             VerifyActions(player);
             GameHost.VerifyGameplayActionAudio();
             VerifyRain(player);
+            VerifyThunder(player);
             GameHost.VerifyRainAudio();
             GameHost.VerifySnowfall();
             Console.WriteLine("PASS: CPU-only game audio mixer command fixture: original PCM, mute, suspension, machinery, canonical stride and discontinuity guards. Native/publication/save acceptance remains open.");
@@ -156,6 +157,28 @@ internal static class GameplayAudioProof
         for(int i=0;i<2;i++) { audio.RenderProof(samples); audio.Rain(0); }
         audio.RenderProof(samples); audio.RenderProof(samples);
         Check(!Nonzero(samples),"Rain kept sounding after a full queue");
+    }
+    private static void VerifyThunder(PlanetWalkState player)
+    {
+        var samples=new float[512];
+        var source=new PlanetVector(300,4096,0);
+        var clap=new ThunderClap(new(0,1,source,source),source,300);
+        using(var audio=new GameplayAudioRuntime(openDevice:false))
+        {
+            audio.SetLevels(1,1,1,false); audio.Thunder(clap,Thunder.Mix(300,0)); audio.RenderProof(samples);
+            Check(audio.StatisticsProof().StartedVoices==0,"Thunder sounds during a pause");
+            audio.ObserveListener(player,Vector3.UnitX); audio.Thunder(clap,Thunder.Mix(300,0));
+            // The roll swells within a tenth of a second.
+            for(int i=0;i<30;i++) audio.RenderProof(samples);
+            Check(audio.StatisticsProof().StartedVoices==3 && Energy(samples,1)>Energy(samples,0)*4,"Thunder does not come from its bolt");
+            audio.SetLevels(1,1,0,false); audio.RenderProof(samples);
+            Check(!Nonzero(samples),"Thunder ignored the environment level");
+        }
+        using(var audio=new GameplayAudioRuntime(openDevice:false))
+        {
+            audio.SetLevels(1,1,1,false); audio.ObserveListener(player); audio.Thunder(clap,Thunder.Mix(300,1)); audio.RenderProof(samples);
+            Check(audio.StatisticsProof().StartedVoices==1,"Thunder is sharp in a cave");
+        }
     }
     private static void VerifyListenerStereo()
     {
